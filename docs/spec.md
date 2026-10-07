@@ -1197,7 +1197,7 @@ property clause names its property by name.
 **The panel** under the title is a "Search" disclosure: "Match all | any
 of", the clauses (dragged by a grip to reorder), "No filters yet. Add one
 below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
-"+ Meaning", "+ Date", "+ Task", "+ Shape".
+"+ Meaning", "+ Date", "+ Task", "+ Shape", "+ Kind".
 
 **The criteria:**
 
@@ -1232,6 +1232,9 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.
+- **Kind** (TR1): is or is not a trail, a search node, or a code block,
+  read from the block's `:KIND:`. In the `:QUERY:` JSON it is
+  `{"kind":"block-kind","is":"trail"}`.
 
 **Results** leave out the search node and its ancestors, anchors, calendar
 levels, tag blocks, definitions, containers, trashed blocks and value blocks
@@ -2056,6 +2059,7 @@ Ctrl+click is a right-click.
 | Cmd+Opt+→ / ← | Expand / collapse one level across the view. |
 | Cmd+. / Cmd+Shift+. | Hoist the focused row / go up one level. |
 | Cmd+[ / Cmd+] | Back / Forward. |
+| Cmd+Opt+↑ / ↓ | On a trail's stop, the previous / next stop; on a trail's page, ↓ opens its first stop (§11.15). |
 | Bullet: click, double-click, drag | Fold / hoist / move (§10.3). |
 | Click a pill | Go to its target. |
 | Alt+click a link | Peek at the node in place, under the row; Escape closes. |
@@ -2494,7 +2498,9 @@ Groups, each a disclosure with a count, in order:
 2. **Mentioned in**: blocks whose text links to the node, newest edit first.
 3. **Cloned in**: each other place, drawn as its parent's row, under a
    breadcrumb to the grandparent. It leaves out the place you came from, the
-   Library, Favorites and trashed parents.
+   Library, Favorites and trashed parents. A place on a trail is a junction:
+   the trail's row carries the stop's place on it ("2 of 5"), which opens the
+   node on that trail (§11.15).
 4. **Appears as <property>**, one group per field: the blocks whose value is
    the node, or holds a pill of it.
 5. **Used by tags**, on a definition: the tags whose `Fields` bind it.
@@ -2514,6 +2520,38 @@ entries at a time, with "Show more…".
 
 The search criterion "references" (§6.7) matches the same links, clones and
 values from the other side.
+
+### 11.15 Trails
+
+A trail is a named, ordered path through nodes, after Bush's memex
+(`docs/plans/trails.md`, TR1, 2026-10-07). It is a row of kind `trail`:
+its children are its stops, in order. A stop is a node placed elsewhere (a
+clone, a placement line in the file) or a row of the trail's own, a comment
+read in turn with the rest; a trail among the stops is a side trail. Its
+bullet is three stops joined by a line, and an untitled one reads "Untitled
+trail". In the file it is the heading with `:KIND: trail` in its drawer and
+its stops under it, which Emacs reads as a heading with links.
+
+- **Making one.** The row menu's "Turn into trail" makes a plain row a trail,
+  its children its stops, and gives it every tag set to join new trails;
+  "Turn into plain block" turns it back, stops and tags kept. Each is one
+  undo step. Search nodes, code blocks, tags, containers and definitions
+  don't offer it.
+- **Walking.** A page whose path ends at a trail is a stop on it: a stop
+  hoisted from the trail's page, a step, or a junction opens it so. A bar
+  under the path reads "Previous · Reading · 2 of 5 · Next"; the name opens
+  the trail. Cmd+Opt+↑ and ↓ step too, held to step quickly. The trail is the
+  path's, so Back and Forward retrace a walk. A side trail is a branch: Next
+  on its page goes on along the outer trail, a stop hoisted from it enters
+  it, and its last stop's "Back to <trail>" goes on to the stop after it.
+- **Junctions.** On a stop's page, References' Cloned in lists each trail
+  through it with the stop's place (§11.14).
+- **A tag for new trails.** A tag's settings end with `◦ New trails · Add` or
+  `Don't add` (the default), kept as `:TRAILS: on` after the task keys. A
+  tag that extends it doesn't inherit it.
+- **Finding trails.** The Kind criterion (§6.7).
+
+Recording walks (TR2) and "Came by" with Keep (TR3) are planned, not built.
 
 ---
 ## 12. Visual Graph
@@ -3006,7 +3044,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :CREATED: [YYYY-MM-DD Dow HH:MM]        local time
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
-:KIND: search|code|fields|template|options
+:KIND: search|code|trail|fields|template|options
 :QUERY: <one-line JSON>                 search nodes
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies
@@ -3021,7 +3059,7 @@ A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 when they differ from the defaults. The reserved keys are `ID CREATED UPDATED
 ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED HIDDEN VALUES SUGGEST KIND
 QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
-TASK_FIELD TASK_DONE TASK_TODO`, case-sensitive. `:ALIASES:` separates names
+TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four
 forms (with or without the time, RFC 3339, epoch milliseconds) and are

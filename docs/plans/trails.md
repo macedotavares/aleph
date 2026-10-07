@@ -5,8 +5,9 @@ We May Think" on 2026-10-06, and a conversation in another Claude chat on
 how trails could be found and cleaned up by themselves
 (<https://claude.ai/share/f3d52e73-9d16-426a-8cf0-6fac4bcd5382>).
 
-**Status: planned 2026-10-07.** Three stages, one PR each, in phase 1
-before its exit: TR1 the trail node, TR2 recording, TR3 Came by and Keep.
+**Status: planned 2026-10-07; TR1 shipped the same day** (As built under
+TR1). Three stages, one PR each, in phase 1 before its exit: TR1 the trail
+node, TR2 recording, TR3 Came by and Keep.
 
 ## Your answers (2026-10-07)
 
@@ -190,6 +191,43 @@ The breadcrumbs' "trail" becomes "path": spec §11.12, the plan
 The org round trip for `:KIND: trail` and `:TRAILS:`; stop positions and
 neighbours across comments and side trails; e2e: a trail made by hand,
 walked to its end and back, and its junction in a stop's References.
+
+### TR1 as built (2026-10-07)
+
+Where the build differs from the text above, or settles what it left open:
+
+- **The trail the view came by is the path.** The plan put it in a field
+  on `AppView`. The path already is one: a page whose path ends at a trail
+  is a stop on it, so a hoist from the trail's page, a step and a junction
+  all open it that way, Back and Forward carry it, and a side trail is the
+  entry before it. No new view state (`lib/trail-walk.ts`,
+  `useTrailWalk`). One consequence: a jump into a row whose home is a trail
+  (a comment) shows the bar too, since the trail is its parent.
+- **Every child is a stop**, comments included: read in turn like the rest,
+  and counted in "3 of 5".
+- **A side trail is a branch.** On its own page, Next and Cmd+Opt+↓ go on
+  along the outer trail; a stop hoisted from it enters it. Its last stop's
+  "Back to <trail>" opens the stop after it on the outer trail, or the side
+  trail itself when it is the last there.
+- **On a trail's own page**, Cmd+Opt+↓ opens its first stop. No bar shows
+  there.
+- **The bar** is Previous, the trail's glyph and name (a crumb: it opens the
+  trail), the place, and Next, with the `.btn` primitive the calendar's
+  Previous day uses (design-system D57). A step cross-fades as a day to the
+  next does, and the page waits for its bar as it waits for its rows.
+- **The junction** is a chip on the trail's row in Cloned in, "2 of 5". It
+  opens the page's own node under the trail's path, so it navigates by the
+  path, as a crumb on an entry does.
+- **The Kind clause** is `{"kind":"block-kind","is":"trail"}`, with search
+  nodes and code blocks as the other two, and Not for the rest.
+- **The rename** covers the code, its comments and spec §11.12;
+  [`library-out-of-paths.md`](./library-out-of-paths.md) gained a note on
+  the new word at its top, its text left as written, since a find-and-replace
+  there collided with the "path" it already used for an entry's crumbs.
+
+Tests: `org/src/trail.test.ts`, `services/trails.test.ts`,
+`lib/trail-walk.test.ts`, the kept-index and writer cases, and
+`e2e/trails.spec.ts`.
 
 ## TR2 — Recording (S, then two weeks of use)
 

@@ -1,5 +1,8 @@
-import { useCallback } from 'react'
-import type { ClonedInEntry, BlockWithPlacement } from '@aleph/shared'
+import { useCallback, useEffect, useState } from 'react'
+import { TRAIL_KIND, type ClonedInEntry, type BlockWithPlacement } from '@aleph/shared'
+import { useTopicVersion } from '../contexts/DataVersion.js'
+import { localDataService } from '../services/local-data-service.js'
+import { trailStep, type TrailStep } from '../lib/trail-walk.js'
 import { dayContextFromAncestors } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
@@ -11,6 +14,28 @@ interface ClonedBlockEntryProps {
   selfIndex: number
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
+}
+
+/**
+ * Where `blockId` sits on the trail `trailId`, or null when `trailId` is no
+ * trail (TR1). Asked again when the trail's stops change.
+ */
+function useTrailPlace(trailId: string | null, blockId: string): TrailStep | null {
+  const version = useTopicVersion(`children:${trailId}`)
+  const [step, setStep] = useState<TrailStep | null>(null)
+  useEffect(() => {
+    if (trailId === null) {
+      setStep(null)
+      return
+    }
+    let cancelled = false
+    localDataService
+      .getChildren(trailId)
+      .then((children) => { if (!cancelled) setStep(trailStep(children.map(c => c.block.id), blockId)) })
+      .catch(() => { if (!cancelled) setStep(null) })
+    return () => { cancelled = true }
+  }, [trailId, blockId, version])
+  return step
 }
 
 // Renders one "Cloned in" entry. We surface the *parent* block (where
@@ -49,6 +74,30 @@ export function ClonedBlockEntry({
     },
     [onHoist],
   )
+
+  // A junction (TR1, docs/plans/trails.md): the place is a stop on a trail.
+  // The trail's row says which stop, and the chip opens the node with that
+  // trail in the view, so its bar appears: the stop's path is the entry's,
+  // through the trail. It is the page's own node, opened under another path,
+  // so it navigates by the path, as a crumb on the entry does; a hoist of
+  // the node on screen would do nothing.
+  const isTrail = entry.parentBlock.kind === TRAIL_KIND
+  const place = useTrailPlace(isTrail ? entry.parentBlock.id : null, entry.clonedBlockId)
+  const junction = place === null ? undefined : [
+    <button
+      key="junction"
+      type="button"
+      className="chip chip--muted row-inline-chip trail-junction-chip"
+      title="Open it here, on this trail"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onNavigateAbsolute(entry.clonedBlockId, [...ancestorIds, entry.parentBlock.id])
+      }}
+    >
+      {place.position} of {place.count}
+    </button>,
+  ]
 
   const parentItem: BlockWithPlacement = {
     block: entry.parentBlock,
@@ -92,7 +141,7 @@ export function ClonedBlockEntry({
         // over: `OutlineItem` renders children regardless of `editors`, and
         // a "Cloned in" entry's parent block has at least one child BY
         // CONSTRUCTION — the clone the panel was opened from.
-        decorationOverrides={listingRow({ editors: true })}
+        decorationOverrides={junction === undefined ? listingRow({ editors: true }) : { ...listingRow({ editors: true }), trailingChips: junction }}
       />
     </div>
   )

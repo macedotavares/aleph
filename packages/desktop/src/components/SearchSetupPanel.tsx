@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { MEANING_DEFAULT_COUNT, tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -45,6 +45,7 @@ export type ClauseDraft =
   | { id: string; kind: 'meaning'; text: string; count: number; not: boolean }
   | { id: string; kind: 'task'; state: TaskFilterState; not: boolean }
   | { id: string; kind: 'shape'; shape: ShapeFilter; not: boolean }
+  | { id: string; kind: 'block-kind'; is: KindFilter; not: boolean }
   | {
       id: string
       kind: 'time'
@@ -96,6 +97,8 @@ function clauseToFilter(
     inner = { kind: 'task', state: c.state }
   } else if (c.kind === 'shape') {
     inner = { kind: 'shape', shape: c.shape }
+  } else if (c.kind === 'block-kind') {
+    inner = { kind: 'block-kind', is: c.is }
   } else if (c.kind === 'time') {
     if (c.op === 'within') {
       if (!(c.days > 0)) return null
@@ -199,6 +202,9 @@ function filterToClause(
   }
   if (inner.kind === 'shape') {
     return { id: nextDraftId(), kind: 'shape', shape: inner.shape, not }
+  }
+  if (inner.kind === 'block-kind') {
+    return { id: nextDraftId(), kind: 'block-kind', is: inner.is, not }
   }
   if (inner.kind === 'time') {
     return {
@@ -799,6 +805,11 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 onClick={() => addClause({ id: nextDraftId(), kind: 'shape', shape: 'children', not: false })}
               >
                 + Shape
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() => addClause({ id: nextDraftId(), kind: 'block-kind', is: 'trail', not: false })}
+              >
+                + Kind
               </DashedAddButton>
             </div>
             {draft.clauses.some((c) => c.kind === 'meaning') && <SemanticIndexNote />}

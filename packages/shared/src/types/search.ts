@@ -105,6 +105,14 @@ export type FilterNode =
       shape: ShapeFilter
     }
   | {
+      // Kind (TR1, docs/plans/trails.md): what a block is for, from its
+      // `:KIND:`: a trail, a search node, or a code block. Not + one finds
+      // the rest. A kind is set, where a type would be read from the content
+      // (TASKS.md, "Types on blocks").
+      kind: 'block-kind'
+      is: KindFilter
+    }
+  | {
       kind: 'time'
       field: TimeField
       // `before` / `after` a local day (`date`, `YYYY-MM-DD` or `today`),
@@ -136,6 +144,11 @@ export type TimeField = 'created' | 'edited' | 'done'
 export type TaskFilterState = 'any' | 'todo' | 'done'
 
 export type ShapeFilter = 'children' | 'multi-placed'
+
+/** Which kind a Kind clause matches (TR1). */
+export type KindFilter = 'trail' | 'search' | 'code'
+
+export const KIND_FILTERS: readonly KindFilter[] = ['trail', 'search', 'code']
 
 export interface SearchQuery {
   filter: FilterNode | null

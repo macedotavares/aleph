@@ -1,6 +1,6 @@
-import { displayTagName } from '@aleph/shared'
+import { KIND_FILTERS, displayTagName } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -264,6 +264,8 @@ export function SearchClauseRow({
         <TaskClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'shape' ? (
         <ShapeClauseEditor clause={clause} onChange={onChange} />
+      ) : clause.kind === 'block-kind' ? (
+        <KindClauseEditor clause={clause} onChange={onChange} />
       ) : (
         <TimeClauseEditor clause={clause} onChange={onChange} />
       )}
@@ -626,6 +628,48 @@ function ShapeClauseEditor({
         }}
       >
         {SHAPE_CHOICES.map((c) => (
+          <option key={c.key} value={c.key}>{c.label}</option>
+        ))}
+      </Select>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Kind clause (TR1): what a block is for, from its `:KIND:`.
+// ---------------------------------------------------------------------------
+
+const KIND_LABELS: Record<KindFilter, string> = {
+  trail: 'a trail',
+  search: 'a search node',
+  code: 'a code block',
+}
+
+const KIND_CHOICES: Array<{ key: string; label: string; is: KindFilter; not: boolean }> = [
+  ...KIND_FILTERS.map(is => ({ key: is, label: `is ${KIND_LABELS[is]}`, is, not: false })),
+  ...KIND_FILTERS.map(is => ({ key: `not-${is}`, label: `is not ${KIND_LABELS[is]}`, is, not: true })),
+]
+
+function KindClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'block-kind' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  const selected = KIND_CHOICES.find((c) => c.is === clause.is && c.not === clause.not) ?? KIND_CHOICES[0]!
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Kind</span>
+      <Select
+        className="search-clause-op-select"
+        value={selected.key}
+        onChange={(e) => {
+          const pick = KIND_CHOICES.find((c) => c.key === e.target.value)
+          if (pick) onChange({ is: pick.is, not: pick.not })
+        }}
+      >
+        {KIND_CHOICES.map((c) => (
           <option key={c.key} value={c.key}>{c.label}</option>
         ))}
       </Select>

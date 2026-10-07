@@ -1149,6 +1149,22 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, TR1 — the trail node (✅ shipped 2026-10-07)
+
+Moved from `docs/roadmap.md`'s TR table when it shipped:
+
+| TR1 | The trail node: `:KIND: trail`, walking it, junctions in References, a tag setting that joins new trails, a Kind criterion, the breadcrumbs' "trail" renamed "path" | M |
+
+What shipped ([`plans/trails.md`](../plans/trails.md), TR1, As built): a
+trail is a row of kind `trail`, its children its stops. "Turn into trail"
+makes one with every tag whose `:TRAILS: on` says so (V38's `tag_trails`), in
+one undo step. A page whose path ends at a trail is a stop on it: a bar under
+the path steps to the previous and next stop, Cmd+Opt+↑/↓ too, and a side
+trail's last stop leads back to the stop after it on the trail that holds
+it. References' Cloned in shows each trail through a node with the stop's
+place, which opens the node there. A Kind clause finds trails, search nodes
+and code blocks. The breadcrumbs became the page's path.
+
 ## Phase 1, C3 — code blocks (✅ shipped 2026-10-06)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

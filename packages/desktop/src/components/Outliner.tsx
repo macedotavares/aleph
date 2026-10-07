@@ -62,6 +62,9 @@ import { BlockTagInput } from './BlockTagInput.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { FileNodeBody, FileNodeTitle } from './FileNodePage.js'
 import { parseSoleFileLink, parseSoleLink, untitledLabel } from '../lib/render-links.js'
+import { useTrailWalk } from '../hooks/useTrailWalk.js'
+import { useTrailKeys } from '../hooks/useTrailKeys.js'
+import { TrailBar } from './TrailBar.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
@@ -1367,6 +1370,28 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     navigateToBlock(blockId, fullPath, seenPathFrom(fullPath))
   }, [navigateToBlock])
 
+  // Walking a trail (TR1, docs/plans/trails.md): the page is a stop when its
+  // path ends at a trail. A step opens the neighbouring stop under the same
+  // path, cross-fading as a day to the next does, with the path shown from
+  // where it was.
+  const trailWalk = useTrailWalk(hoistStack, hoistedBlockId)
+  const openStop = useCallback(async (stopId: string, stack: string[]) => {
+    const [children, properties] = await Promise.allSettled([
+      localDataService.getChildren(stopId),
+      localDataService.getBlockProperties(stopId),
+    ])
+    if (children.status === 'fulfilled') primeChildren(stopId, children.value)
+    if (properties.status === 'fulfilled') primeBlockProperties(stopId, properties.value)
+    const newPathFrom = Math.min(pathFromRef.current, stack.length)
+    crossFade(() => {
+      setHoistStack(stack)
+      setPathFrom(newPathFrom)
+      setHoistedBlockId(stopId)
+      navigateToBlock(stopId, stack, newPathFrom)
+    })
+  }, [navigateToBlock, primeChildren, crossFade])
+  useTrailKeys(trailWalk, hoistStack, hoistedBlockId, openStop)
+
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
   const calendarDepth = isCalendar
     ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
@@ -1427,6 +1452,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       onUnhoist={unhoistOneLevel}
     >
       <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} onNavigate={navigateTo} />
+      {trailWalk.walk !== null && (
+        <TrailBar
+          walk={trailWalk.walk}
+          onOpenStop={(stopId, stack) => { void openStop(stopId, stack) }}
+          onOpenTrail={() => { void navigateTo(hoistStack.length - 1) }}
+        />
+      )}
       {title && hoistedBlockId === rootId ? (
         <div className="section-title">{title}</div>
       ) : title && hoistedBlockId !== rootId ? (
