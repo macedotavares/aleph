@@ -144,6 +144,31 @@ describe('the walk log', () => {
     ])
   })
 
+  it('names the nodes a save links anew, across the saves it folds (TR3)', () => {
+    const s = setup()
+    s.index.prepare('INSERT INTO blocks VALUES (?, ?, NULL)').run('a', 'See [[id:p][P]]')
+    const log = s.open()
+    call(log, s.index, 'update_block', { id: 'a', content: 'See [[id:p][P]] and [[id:q][Q]]', blockType: null })
+    s.index.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('See [[id:p][P]] and [[id:q][Q]]', 'a')
+    s.tick(2000)
+    call(log, s.index, 'update_block', { id: 'a', content: 'See [[id:p][P]], [[id:q][Q]], [[id:r][R]]', blockType: null })
+    expect(s.rows().filter(r => r.kind === 'action').map(r => r.detail?.['linked'])).toEqual([['q', 'r']])
+  })
+
+  it('folds a save that only relabels into none that edits', () => {
+    const s = setup()
+    s.index.prepare('INSERT INTO blocks VALUES (?, ?, NULL)').run('a', '1:1 [[id:p][Joana]]')
+    const log = s.open()
+    call(log, s.index, 'update_block', { id: 'a', content: '1:1 [[id:p][Irene Duarte]]', blockType: null })
+    s.index.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('1:1 [[id:p][Irene Duarte]]', 'a')
+    s.tick(2000)
+    call(log, s.index, 'update_block', { id: 'a', content: '1:1 with [[id:p][Irene Duarte]]', blockType: null })
+    expect(s.rows().filter(r => r.kind === 'action').map(r => r.detail)).toEqual([
+      { channel: 'update_block', labels: true },
+      { channel: 'update_block' },
+    ])
+  })
+
   it('marks the writes an undo replays, and folds none across its ends', () => {
     const s = setup()
     const log = s.open()

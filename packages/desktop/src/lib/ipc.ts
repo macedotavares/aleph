@@ -1,6 +1,8 @@
 import type {
   FileNode,
   WalkReport,
+  ShownWalk,
+  KeptWalk,
   RelabelReceipt,
   RenamedAsset,
   TaggedBlock,
@@ -590,6 +592,21 @@ export async function getRecordWalks(): Promise<boolean> {
 
 export async function setRecordWalks(on: boolean): Promise<void> {
   return invoke<void>('set_record_walks', { on })
+}
+
+/** The walks a day's Walks section lists, newest first (TR3). */
+export async function listDayWalks(year: number, month: number, day: number): Promise<ShownWalk[]> {
+  return invoke<ShownWalk[]>('list_day_walks', { year, month, day })
+}
+
+/** A node's Came by: the walks to it, newest first (TR3). */
+export async function listWalksTo(blockId: string): Promise<ShownWalk[]> {
+  return invoke<ShownWalk[]>('list_walks_to', { blockId })
+}
+
+/** The log's note of a walk Keep made a trail of (TR3). */
+export async function rememberKeptWalk(kept: KeptWalk): Promise<void> {
+  return invoke<void>('remember_kept_walk', { kept })
 }
 
 /** The live trails that don't carry the tag: what turning its New trails on tags. */

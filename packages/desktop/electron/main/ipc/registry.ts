@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, GraphPosition, RelabelReceipt, SearchQuery, WalkReport } from '@aleph/shared'
+import type { BlockKind, GraphPosition, KeptWalk, RelabelReceipt, SearchQuery, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -33,6 +33,7 @@ import * as codeBlocks from '../services/code-blocks.js'
 import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
+import * as walks from '../services/walks.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -233,6 +234,10 @@ export const HANDLERS: Record<string, Handler> = {
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),
   get_record_walks: c => c.walks?.isRecording() ?? false,
   set_record_walks: (c, x) => c.walks?.setRecording(a<boolean>(x, 'on')),
+  // --- walks read from it (TR3) ------------------------------------------------
+  list_day_walks: (c, x) => walks.dayWalks(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
+  list_walks_to: (c, x) => walks.walksTo(c, a(x, 'blockId')),
+  remember_kept_walk: (c, x) => walks.rememberKeptWalk(c, a<KeptWalk>(x, 'kept')),
 }
 
 export const CHANNEL_NAMES = Object.keys(HANDLERS)

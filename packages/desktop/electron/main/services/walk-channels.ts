@@ -86,6 +86,11 @@ function withoutLabels(text: string): string {
   return text.replace(/\[\[([^\]]+)\]\[[^\]]*\]\]/g, '[[$1]]')
 }
 
+/** The nodes a text's `[[id:…]]` links name. */
+function linkIds(text: string): Set<string> {
+  return new Set([...text.matchAll(/\[\[id:([^\][]*)\]/g)].map(m => m[1]!))
+}
+
 /** A `BlockWithPlacement` the call made. */
 function madeRow(result: unknown): ActionTarget {
   const block = str(field(field(result, 'block'), 'id'))
@@ -114,7 +119,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // editor's text, and its save follows. A save that changes only its links'
   // labels is marked: mostly a mention following a rename, which the
   // renderer writes back (`useAutoRenamePills`), and now and then a label
-  // edited by hand.
+  // edited by hand. A save that adds links names the nodes they link
+  // (`linked`): a link made, for TR3's rules.
   update_block: {
     ...on('id'),
     compare: (index, x) => {
@@ -124,7 +130,10 @@ export const CHANNELS: Record<string, ChannelUse> = {
       const content = x['content']
       if (row === undefined || typeof content !== 'string' || row.type !== (x['blockType'] ?? null)) return null
       if (row.content === content) return 'same'
-      return withoutLabels(row.content) === withoutLabels(content) ? { labels: true } : null
+      if (withoutLabels(row.content) === withoutLabels(content)) return { labels: true }
+      const before = linkIds(row.content)
+      const linked = [...linkIds(content)].filter(id => !before.has(id))
+      return linked.length > 0 ? { linked } : null
     },
   },
   settle_labels: UPKEEP,
@@ -269,4 +278,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   record_walk_event: READ,
   get_record_walks: READ,
   set_record_walks: UPKEEP,
+  list_day_walks: READ,
+  list_walks_to: READ,
+  // After Keep's own writes, which are logged: the log's note of the walk.
+  remember_kept_walk: UPKEEP,
 }

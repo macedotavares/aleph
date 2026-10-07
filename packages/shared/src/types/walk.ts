@@ -1,7 +1,10 @@
 // Walks (TR2, docs/plans/trails.md): what Aleph records as you move through
 // the workspace, in a rolling log beside the index. Local, never in the file.
-// TR3 reads it into walks under rules of its own; this is only what is
-// recorded, kept generous so a rule can change with the data already there.
+// TR3 reads it into walks under rules of its own (`walk-rules.ts` in the main
+// process); the log itself is kept generous, so a rule can change with the
+// data already there.
+
+import type { BlockWithPlacement } from './block.js'
 
 /**
  * How a view was reached: one word per way in. The jumps (`link`, `search`,
@@ -91,3 +94,44 @@ export type WalkEventKind =
 
 /** Days the log keeps. Older events go when the workspace opens. */
 export const WALK_RETENTION_DAYS = 14
+
+// --- Walks read from the log (TR3, docs/plans/trails.md) ----------------------
+
+/**
+ * A step of a walk: a node's page you opened, or a node you peeked. The
+ * rules keep it as a stop or drop it; a node visited again is one step, at
+ * its first visit.
+ */
+export interface WalkStep {
+  block: string
+  /** The first visit. */
+  at: number
+  /** Whether the rules keep it. */
+  stop: boolean
+}
+
+/** A walk as a door shows it: the day's Walks section, or Came by. */
+export interface ShownWalk {
+  /** The walk's first event in the log: what a kept walk is remembered by. */
+  key: number
+  /** When it started. */
+  at: number
+  /**
+   * The node it ends at: the last stop on the day; on Came by, the node
+   * whose page it is, which a kept trail ends at.
+   */
+  end: string
+  /** Its steps in order, each node with its home placement, the dropped ones too. */
+  steps: Array<WalkStep & { row: BlockWithPlacement }>
+  /** It made something: a node, or a link. */
+  made: boolean
+  /** The trail it was kept as, while the trail is live. */
+  kept: BlockWithPlacement | null
+}
+
+/** What Keep remembers: the walk, by its first event and the node it ends at. */
+export interface KeptWalk {
+  key: number
+  end: string
+  trailId: string
+}

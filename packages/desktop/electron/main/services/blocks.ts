@@ -1095,14 +1095,20 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
  * (O2b), as a real outline row.
  */
 export function getBlockRow(ctx: Ctx, blockId: string): BlockWithPlacement | null {
+  return getBlockRows(ctx, [blockId]).get(blockId) ?? null
+}
+
+/** Several blocks as rows, as `getBlockRow` makes one, in one read: a walk's stops (TR3). */
+export function getBlockRows(ctx: Ctx, blockIds: string[]): Map<string, BlockWithPlacement> {
+  const ids = [...new Set(blockIds)]
+  if (ids.length === 0) return new Map()
   const rows = rawRows(
     ctx.db,
     `${SEARCH_ROW_SELECT}
-         WHERE b.id = ? AND b.id NOT IN (SELECT block_id FROM trash)`,
-    [LIBRARY_BLOCK_ID, blockId],
+         WHERE b.id IN (${ids.map(() => '?').join(', ')}) AND b.id NOT IN (SELECT block_id FROM trash)`,
+    [LIBRARY_BLOCK_ID, ...ids],
   )
-  if (rows.length === 0) return null
-  return decorateSearchItems(ctx, rows.map(toSearchItem))[0] ?? null
+  return new Map(decorateSearchItems(ctx, rows.map(toSearchItem)).map(r => [r.block.id, r]))
 }
 
 /**

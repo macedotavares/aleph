@@ -1,5 +1,7 @@
 import type {
   WalkReport,
+  ShownWalk,
+  KeptWalk,
   FileNode,
   RelabelReceipt,
   RenamedAsset,
@@ -189,6 +191,12 @@ export interface LocalDataService {
   /** Settings › Trails › Record walks. */
   getRecordWalks(): Promise<boolean>
   setRecordWalks(on: boolean): Promise<void>
+  /** The walks a day's Walks section lists, newest first (TR3). */
+  listDayWalks(year: number, month: number, day: number): Promise<ShownWalk[]>
+  /** A node's Came by: the walks to it, newest first. */
+  listWalksTo(blockId: string): Promise<ShownWalk[]>
+  /** The log's note of a walk Keep made a trail of. */
+  rememberKeptWalk(kept: KeptWalk): Promise<void>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
@@ -413,6 +421,9 @@ class ElectronLocalDataService implements LocalDataService {
   recordWalkEvent(report: WalkReport) { return ipc.recordWalkEvent(report) }
   getRecordWalks() { return ipc.getRecordWalks() }
   setRecordWalks(on: boolean) { return ipc.setRecordWalks(on) }
+  listDayWalks(year: number, month: number, day: number) { return ipc.listDayWalks(year, month, day) }
+  listWalksTo(blockId: string) { return ipc.listWalksTo(blockId) }
+  rememberKeptWalk(kept: KeptWalk) { return ipc.rememberKeptWalk(kept) }
   listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

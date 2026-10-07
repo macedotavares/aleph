@@ -10,10 +10,11 @@
 // carries the page on screen, the node of the last view.
 
 import type { Database } from 'better-sqlite3'
-import { WALK_RETENTION_DAYS, type WalkEventKind, type WalkReport } from '@aleph/shared'
+import { WALK_RETENTION_DAYS, type KeptWalk, type WalkEventKind, type WalkReport } from '@aleph/shared'
 import { openWalksDb } from '../db/walks/index.js'
 import type { PreferenceStore } from '../preferences.js'
 import { CHANNELS, type Placed } from './walk-channels.js'
+import type { LoggedEvent } from './walk-rules.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -40,6 +41,15 @@ export interface WalkLog {
   system(what: 'lock' | 'unlock' | 'suspend' | 'resume'): void
   isRecording(): boolean
   setRecording(on: boolean): void
+  /**
+   * The events from `since` on, in order (TR3): those with an id from
+   * `fromId` up, when given, which a reader that keeps the rest asks for.
+   */
+  events(since: number, fromId?: number): LoggedEvent[]
+  /** The walks kept as trails (TR3). */
+  keptWalks(): KeptWalk[]
+  /** Remember a walk kept as a trail. */
+  keep(kept: KeptWalk): void
   /** Ends what is open, records the close, and closes the file. */
   close(): void
 }
@@ -47,6 +57,10 @@ export interface WalkLog {
 export interface WalkLogOptions {
   preferences: PreferenceStore
   now?: () => number
+}
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 }
 
 /** Open the workspace's walk log in its index folder `dir`. */
@@ -61,6 +75,10 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
   const extend = db.prepare('UPDATE walk_events SET detail = ? WHERE id = ?')
 
   db.prepare('DELETE FROM walk_events WHERE at < ?').run(now() - WALK_RETENTION_DAYS * DAY_MS)
+  // A kept walk whose events have gone: its trail is in the file, and no
+  // walk reads by it any more.
+  db.prepare('DELETE FROM kept_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
+  const readEvents = db.prepare('SELECT id, at, kind, block, page, detail FROM walk_events WHERE at >= ? AND id >= ? ORDER BY at, id')
 
   /** The node of the last view: the page on screen. */
   let page: string | null = null
@@ -97,9 +115,14 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
   function action(channel: string, block: string | null, detail: Record<string, unknown>): void {
     const at = now()
     const last = lastAction
-    if (last !== null && last.channel === channel && last.block === block && at - last.at < REPEAT_MS && recording()) {
+    // A save that only relabels links folds with its own kind: a rule leaves
+    // those out, and an edit folded into one would go with it.
+    const sameKind = last !== null && (last.detail['labels'] === true) === (detail['labels'] === true)
+    if (last !== null && sameKind && last.channel === channel && last.block === block && at - last.at < REPEAT_MS && recording()) {
       const n = typeof last.detail['n'] === 'number' ? last.detail['n'] : 1
-      last.detail = { ...last.detail, n: n + 1, last: at }
+      // The links each save added (`linked`), all of them.
+      const linked = [...new Set([...strings(last.detail['linked']), ...strings(detail['linked'])])]
+      last.detail = { ...last.detail, n: n + 1, last: at, ...(linked.length > 0 ? { linked } : {}) }
       last.at = at
       try {
         extend.run(JSON.stringify(last.detail), last.id)
@@ -215,6 +238,23 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
       if (!on) write(now(), 'system', null, { what: 'recording-off' })
       opts.preferences.set({ recordWalks: on })
       if (on) write(now(), 'system', null, { what: 'recording-on' })
+    },
+
+    events(since, fromId = 0) {
+      if (!open) return []
+      const rows = readEvents.all(since, fromId) as Array<Omit<LoggedEvent, 'detail'> & { detail: string | null }>
+      return rows.map(r => ({ ...r, detail: r.detail === null ? null : (JSON.parse(r.detail) as Record<string, unknown>) }))
+    },
+
+    keptWalks() {
+      if (!open) return []
+      return (db.prepare('SELECT walk_key AS key, end_block AS "end", trail_id AS trailId FROM kept_walks').all() as KeptWalk[])
+    },
+
+    keep(kept) {
+      if (!open) return
+      db.prepare('INSERT OR REPLACE INTO kept_walks (trail_id, walk_key, end_block, kept_at) VALUES (?, ?, ?, ?)')
+        .run(kept.trailId, kept.key, kept.end, now())
     },
 
     close() {
