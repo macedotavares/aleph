@@ -24,10 +24,6 @@ files:
 extraResources:
   - from: build/models
     to: models
-  # The Dock's light and dark icons, set from the theme at runtime
-  # (electron/main/dock-icon.ts); the bundle's own icon is the dark one.
-  - from: build/dock
-    to: dock
 
 # better-sqlite3 and onnxruntime-node are native modules: unpacked from the
 # asar so their binaries can be dlopen'd. better-sqlite3 is rebuilt against
