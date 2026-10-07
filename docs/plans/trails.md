@@ -5,7 +5,7 @@ We May Think" on 2026-10-06, and a conversation in another Claude chat on
 how trails could be found and cleaned up by themselves
 (<https://claude.ai/share/f3d52e73-9d16-426a-8cf0-6fac4bcd5382>).
 
-**Status: planned 2026-10-07; TR1 and TR2 shipped the same day** (As
+**Status: planned 2026-10-07; TR1 and TR2 shipped the same day, TR3 planned for the build** (As
 built under each). Three stages, one PR each, in phase 1 before its exit: TR1 the trail
 node, TR2 recording, TR3 Came by and Keep.
 
@@ -442,6 +442,110 @@ by on the page it ended on lists it, with the page's node as the last stop.
 `compressWalk` per rule; Came by's threshold and its count; the day's
 Walks; Keep's trail on its day, its tags, and its undo; e2e in the hidden window (`ALEPH_BACKGROUND=1`): a
 walk, a node made at its end, Came by, Keep.
+
+### TR3 for the build (2026-10-07)
+
+Planned against the code TR1 and TR2 left, the same day TR2 shipped.
+
+**No two weeks first.** TR2's plan had two weeks of your walks set TR3's
+numbers. You pointed out that your sessions while Aleph is being built try
+features and test changes, and say nothing about real use. So the numbers
+above stay first guesses, each rule is tested on hand-written logs, and the
+replay script tunes them once Aleph is in real use. The log keeps
+recording meanwhile.
+
+**Your answers.**
+
+- **Every making has its Came by, counted from the walk's start.** In a
+  walk A → B → C → D (a row written on D) → E → F → G (a row written on
+  G), D's Came by is A → B → C → D and G's is A → … → G. The walk goes on
+  past D. The day's Walks section shows the whole walk once. A long
+  stretch with no break makes a long walk; a cap is one rule away if that
+  turns out noisy.
+- **Keep happens in place.** The walk's row, in Came by or on the day,
+  becomes the trail's own row, its text selected. You stay on the page.
+
+**The rules** (`electron/main/services/walk-rules.ts`), as data with a
+line each:
+
+- **Breaks.** A walk runs between two breaks: the workspace opening or
+  closing, recording turned off, or 30 minutes without input in Aleph (an
+  idle span, the window away, the screen locked or the machine asleep).
+- **Steps.** Each view of a node's page and each peek is a step. A
+  section's page, a calendar year, month or day, a tag or a property's
+  page, a tag's Fields and Template, and the graph are never steps.
+- **Actions.** A write counts for the step whose page it was made on (the
+  log's `page`); during a peek, a write to the peeked node or a row under
+  it counts for the peek. Writes an undo or a redo replays don't count.
+- **Stops.** A step stays when it has an action, or 20 s of focus without
+  idle before the next step (for a peek, while it was open).
+- **Revisits.** A node stays once, at its first visit, with every visit's
+  actions and dwell.
+- **Makings.** A node made (a row written, a node made from a link, rows
+  pasted or duplicated) or a link made (a link typed into a row's text, a
+  node placed by a clone, an unlinked mention linked, a value that names a
+  node). A made node counts while it is live and has text, checked when
+  the walk is read, so a row emptied, deleted or undone makes nothing.
+  TR2's log gains `linked` on a text save, the nodes its new links name.
+- **An ending** is a stop with a making. The walk to it is every stop from
+  the walk's start up to it. It qualifies with at least 3 stops before the
+  node it ends at.
+- **The day's walks**: 3 stops or more, the ones with an ending marked.
+  A walk belongs to the day it started.
+- **Retention**: 14 days, as the log keeps.
+
+`compressWalk(events, rules)` is pure: the raw events of one walk in, the
+stops with their actions and makings out, and the steps it dropped in
+place between them. The main process reads the log through it when asked.
+Closed walks are kept in memory once read (the log never changes them),
+so a page's Came by reads the open walk alone; whether a making is live
+is read from the index each time.
+
+**Came by.** On a node's page, under the title and its other names: the
+walks to this node, from the last 14 days, that qualify. To this node
+means an ending on its page (a row or a link made there), or the node
+among what an ending made. The line is read when the page opens and holds
+while you stay, so writing on a page doesn't push it down; you see it
+the next time. "Came by 5 stops" with one walk, "Came by 3 walks" with
+several, "Came by · Why step 3 loses people" when kept, with "· 2 more
+walks" while others aren't. A click opens the walks under the line, in the
+page, and closes them again: the rows are live, which a popover can't
+host.
+
+**The Walks section.** On a day's page, a "Walks" heading below the
+outline, above References, styled as References is. That day's walks,
+newest first. A day older than 14 days, or with no walk, shows none.
+
+**A walk, shown.** One component for both doors. Closed: "First → Last ·
+5 stops", the time (with the date in Came by), and a mark when it has an
+ending. Opened: its stops as `OutlineItem` rows (`listingRow`), live and
+editable, a hoist opening the node where it lives; the steps it dropped,
+dimmed, in place between them. Each row ends in a small toggle on hover:
+`+` brings a dropped step in, `−` takes a stop out. The choices last the
+session. "Keep as trail" at the foot.
+
+**Keep** (renderer, `services/trail.ts`, one undo step through recorded
+calls, as "Turn into trail" is): the day the walk started, made if
+needed; a row at the end of that day, its text the last stop's plain text
+with each link reduced to its label (a row that is one link stands in for
+its node); its kind `trail`; a placement of each stop, in order, with the
+node Came by was opened on last when it isn't; and the trail tag. Then
+`walks.db` remembers the trail against the walk (a second migration,
+`kept_walks`: the walk's first event, its last stop, the trail). A kept
+walk whose trail is trashed reads as a walk again. The walk's row is now
+the trail's `OutlineItem` row, its text selected.
+
+**The replay script** moves to TypeScript (`scripts/walks.ts`, run by
+`tsx`) to share `compressWalk`: `--walks` prints the walks under the
+rules, and `--rules other.json` prints what changes under other numbers.
+
+**Tests.** `walk-rules.test.ts`: each rule on a hand-written log (breaks,
+never-steps, dwell, peeks, revisits, the undo's writes, each making,
+endings and the threshold, the walk's day). `walks.test.ts`: Came by's
+walks and count against an index, a making gone, kept walks. The renderer's
+Keep on a test data service: the trail on its day, its stops, its tag, one
+undo. `e2e/walks.spec.ts` gains a walk recorded in the packaged app, Came
+by on the node made at its end, the day's Walks, and Keep.
 
 ## Later phases
 

@@ -149,9 +149,11 @@ Rationale:
 - **C3** (✅ shipped 2026-10-06; its rationale is archived).
 - **Trails before the exit** (the author's call, 2026-10-07). TR1 first:
   a trail made by hand works on its own, and TR3 needs the kind to keep a
-  walk into. TR2 ships with nothing to see, and two weeks of its log set
-  TR3's numbers, so TR3 waits for them. Other work fits in that gap. TR2
-  shipped 2026-10-07, so the two weeks run to 2026-10-21.
+  walk into. TR2 shipped 2026-10-07 with nothing to see. Its plan had two
+  weeks of its log set TR3's numbers; the author dropped that wait the same
+  day, since sessions while Aleph is being built say nothing about real use.
+  TR3's numbers are first guesses, tested on hand-written logs and tuned
+  once Aleph is in real use.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
