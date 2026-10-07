@@ -9,6 +9,8 @@ shipped stage write-ups.
 
 ## 2026-10-07
 
+- [x] [IMPROVEMENT] No multiple-line breadcrumbs: when the path overflows, hide the intermediate levels inside an ellipsis and show them in a popover on click. Filed 2026-10-07, from the session, with a screenshot of a day's path on two lines.
+  Status: done 2026-10-07. A path stays on one line, above a page and in References: the crumbs after the first fold into a `…`, as many of the last as fit stay, and the `…` lists the folded ones, a pick opening the place. Checked in the packaged app in both themes; `e2e/crumb-fold.spec.ts`, `crumb-fold.test.ts`. Design-system D58.
 - [x] [BUG] Undoing the creation of the only row on a day puts the caret at the end of a reference. On 8 October, empty: click +, type a character, undo twice, and the caret lands at the end of "A Marta Pereira é a minha MULHER". Filed 2026-10-07, from the session.
   Status: done 2026-10-07. The focus keeper, which puts the caret back when its row goes, took the first row of the day's References for the row that moved up into the gone row's place. The + of an empty outline is a row to it now, as it already was to the arrow keys, so the caret lands on the +, where a typed key starts a new row. `e2e/undo-only-row.spec.ts`.
 - [x] [FEATURE] [ASK FIRST] Rows on the clipboard: copy and cut of selected rows with their structure and links, a paste of Org or indented text that keeps its hierarchy (stars and indentation paste as text today), and a second Cmd+A that selects every row. Also Duplicate (Cmd+D); the row menu takes a Duplicate entry when it is built (the disabled placeholder went 2026-10-05). Found 2026-09-29 by the spec audit; all four were in Draft 18.
