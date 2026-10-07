@@ -2753,7 +2753,9 @@ Cmd+A. Every `title` in the app shows in its own tooltip.
 
 Light and dark, following the system by default (Auto), with the choice in
 Settings → Appearance, applied before the first paint and passed to the
-system so native controls match. The same section holds the chrome tint and
+system so native controls match. The Dock's icon follows it while Aleph
+runs, the light icon in light and the dark one in dark; Finder, Launchpad
+and the Dock while Aleph is closed show the dark one, the bundle's. The same section holds the chrome tint and
 the accent, each one 2D pad (hue across, saturation up, Aleph fixing every
 lightness): one choice drives both themes and every chromatic token derives
 from it live. The two pads are mutually safe by construction — the inks

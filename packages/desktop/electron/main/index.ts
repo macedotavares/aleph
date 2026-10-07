@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { registerIpc } from './ipc/index.js'
 import { buildAppMenu } from './menu.js'
+import { followThemeWithDockIcon } from './dock-icon.js'
 import { buildStamp } from './org-file-state.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { resolveAssetPath } from './services/assets.js'
@@ -336,6 +337,7 @@ void app.whenReady().then(() => {
       // Nothing further to try.
     }
   }
+  followThemeWithDockIcon()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
