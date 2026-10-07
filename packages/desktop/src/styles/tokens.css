@@ -163,15 +163,21 @@
      replaced the first palette's OKLCH wheel (2026-10-01): twelve hues at
      one lightness left cyan, blue and indigo hard to split in small areas,
      and Carbon separates same-hue entries by lightness grade instead, so
-     each neighbour differs in hue or in weight. The names describe the
-     light rendering where the themes disagree (maroon and navy are pale
-     tints in the dark set — Carbon pairs a deep shade with a light one),
-     and they are written into the user's file for good. Nobody "fixes" the
-     names later.
+     each neighbour differs in hue or in weight. The names are written into
+     the user's file for good. Nobody "fixes" the names later.
 
-     Measured (WCAG, sRGB, text on the surface): purple, teal, magenta,
-     maroon, green, blue and navy hold 4.5:1 and up; cyan, red, pink,
-     yellow and aqua sit at Carbon's graphics floor, 3.2:1. Carbon buys
+     Maroon and navy leave Carbon in the dark set (2026-10-07). Carbon pairs
+     their deep light shades with its palest tints in the dark (Red 10, Cyan
+     20), which read as a near-white pink and a pale sky. Its own deep reds
+     and blues fall to 2.2:1 on the dark surface, so these two are muted:
+     the lightness of purple, teal and pink, the dark set's darkest, and a
+     low chroma that keeps them apart from red, pink and blue by at least
+     the gap between cyan and blue, the set's closest pair.
+
+     Measured (WCAG, sRGB, text on the surface), light: purple, teal,
+     magenta, maroon, green, blue and navy hold 4.5:1 and up; cyan, red,
+     pink, yellow and aqua sit at Carbon's graphics floor, 3.2:1. Dark:
+     purple, teal, pink, maroon and navy are the lowest, about 3:1. Carbon buys
      distinctness with lightness spread, and the spread costs the uniform
      text floor the old wheel had — a known trade of the palette, not of
      this file. The fixed hexes also drop the old `--tag-c` rise with
@@ -196,13 +202,13 @@
   --tag-teal: light-dark(#005d5d, #007d79); /* Carbon 03, Teal 70 / 60 */
   --tag-magenta: light-dark(#9f1853, #ff7eb6); /* Carbon 04, Magenta 70 / 40 */
   --tag-red: light-dark(#fa4d56, #fa4d56); /* Carbon 05, Red 50 / 50 */
-  --tag-maroon: light-dark(#570408, #fff1f1); /* Carbon 06, Red 90 / 10 */
+  --tag-maroon: light-dark(#570408, #b05551); /* Carbon 06, Red 90 / oklch(0.56 0.12 24) */
   --tag-green: light-dark(#198038, #6fdc8c); /* Carbon 07, Green 60 / 30 */
   --tag-blue: light-dark(#002d9c, #4589ff); /* Carbon 08, Blue 80 / 50 */
   --tag-pink: light-dark(#ee538b, #d12771); /* Carbon 09, Magenta 50 / 60 */
   --tag-yellow: light-dark(#b28600, #d2a106); /* Carbon 10, Yellow 50 / 40 */
   --tag-aqua: light-dark(#009d9a, #08bdba); /* Carbon 11, Teal 50 / 40 */
-  --tag-navy: light-dark(#012749, #bae6ff); /* Carbon 12, Cyan 90 / 20 */
+  --tag-navy: light-dark(#012749, #4671b7); /* Carbon 12, Cyan 90 / oklch(0.55 0.12 260) */
   --tint-soft: 32%;
   --tint-press: 22%;
   --tag-wash-mix: 10%;
