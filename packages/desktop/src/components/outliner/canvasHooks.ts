@@ -1351,8 +1351,11 @@ export function useOutlinerShortcuts(
 
 // The hoisted title matches too (it carries its block id), so it is a row
 // here like any other: the row above the first one, where a keyboard hoist
-// lands, and what a view with no children resumes on.
-const ROW_FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]'
+// lands, and what a view with no children resumes on. So is the + of an
+// empty outline (`data-row-stop`), as for the arrow keys (`OutlinerContext`):
+// when an undo takes away a day's only row, the + takes its place, not the
+// first row of the references below.
+const ROW_FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id], [data-row-stop]'
 // Anything that owns the keyboard while it is open.
 const KEYBOARD_OWNER = '.overlay-surface, [role="dialog"], .global-search-modal'
 // A click or an Escape this recent means the user chose where focus went.

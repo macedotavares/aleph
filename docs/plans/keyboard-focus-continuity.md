@@ -59,6 +59,10 @@ The restore target, in order:
 4. the focusable at `index - 1` (the row above the deleted one), else at
    `index` (the row that moved up into its place), caret at the end.
 
+The + of an empty outline is a focusable here, as it is for the arrow keys
+(2026-10-07). Without it, undoing the only row of a day, which has no title
+row above, put the caret at the end of the first row of the day's References.
+
 This fixes every delete path at once (Backspace on empty, Cmd+Shift+Backspace, the
 context menu's Delete, a tag input closing) without touching each handler.
 The handlers' own `prevInfo.el.focus()` calls stay. When they land, activeElement
