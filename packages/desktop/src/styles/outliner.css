@@ -3732,7 +3732,10 @@ code.inline-code {
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
   color: var(--ink-faint);
-  padding: 0 0 12px 20px;
+  /* On the rule's edge, with the page title (2026-10-07): a section's title
+     sits where titles do, and the disclosure headings under it keep the
+     bullet column, 6px in. */
+  padding: 0 0 12px 0;
 }
 
 .references-subsection {
@@ -3748,7 +3751,7 @@ code.inline-code {
   gap: 5px;
   /* Left padding centers the 12px chevron at x=10px so it aligns with
      sibling row bullets (.outline-item-toggle is 20px wide, bullet centered),
-     and the label starts at 21px, where the body below lines up. */
+     and the label starts at 21px. */
   padding: 4px 0 4px 4px;
   cursor: pointer;
   user-select: none;
@@ -3793,15 +3796,12 @@ code.inline-code {
   color: var(--ink-muted);
 }
 
-/* Shared wrapper for the body of any subsection that uses the
-   .disclosure-toggle header (References > MENTIONED IN / CLONED IN /
-   APPEARS AS …, TagView > Properties / Default content / Tagged blocks).
-   Owns the indent that aligns the body's bullet column with the
-   header label start. Entries themselves have no padding — they slot
-   into whichever body wraps them. Change this in one place and every
-   subsection moves together. */
+/* The body of a References subsection (Mentioned in, Cloned in, Appears
+   as …). No indent: each entry's bullet sits under the header's chevron,
+   as the Properties table starts under its own (2026-10-07). Entries have
+   no padding of their own, so this one place moves every subsection. */
 .references-subsection-body {
-  padding-left: 20px;
+  padding-left: 0;
 }
 
 .references-entry {
@@ -3820,7 +3820,7 @@ code.inline-code {
   background: none;
   border: none;
   padding: 4px 8px;
-  margin-left: 40px;
+  margin-left: 20px;
   cursor: pointer;
   font-size: var(--type-caption-size);
   color: var(--color-accent);
