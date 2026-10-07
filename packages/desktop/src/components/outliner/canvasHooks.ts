@@ -1258,7 +1258,7 @@ export function useOutlinerShortcuts(
     }
 
     function hoistFocused() {
-      // A selected chip opens its file's page, as a jump: no trail, as a
+      // A selected chip opens its file's page, as a jump: no path, as a
       // pill's click (docs/plans/clones-pills-links.md).
       const active = document.activeElement
       const chip = active instanceof HTMLElement ? active.querySelector<HTMLElement>('.file-chip[data-selected="true"]') : null

@@ -3,15 +3,15 @@ import type { AncestorEntry } from '@aleph/shared'
 import { pathCrumbs } from '../lib/paths.js'
 import { Icon } from './Icon.js'
 
-// The one breadcrumb primitive (architecture audit V5): the trail above a
+// The one breadcrumb primitive (architecture audit V5): the path above a
 // page and each References entry's path. What a path names is
 // `lib/paths.ts`'s rule.
 
 /**
- * A path's frame: full above a page, where it is the page's trail
+ * A path's frame: full above a page, where it is the page's path
  * (`.breadcrumb-bar`), or compact above a References entry.
  */
-export function CrumbTrail({ compact = false, children }: { compact?: boolean; children: ReactNode }) {
+export function CrumbPath({ compact = false, children }: { compact?: boolean; children: ReactNode }) {
   return <nav className={compact ? 'crumbs crumbs--compact' : 'crumbs breadcrumb-bar'}>{children}</nav>
 }
 
@@ -39,10 +39,10 @@ export function EntryPath({ ancestors, onNavigate }: { ancestors: AncestorEntry[
   const crumbs = pathCrumbs(ancestors)
   if (crumbs.length === 0) return null
   return (
-    <CrumbTrail compact>
+    <CrumbPath compact>
       {crumbs.map((c) => (
         <CrumbItem key={c.blockId} label={c.label} onClick={() => onNavigate(c.index)} />
       ))}
-    </CrumbTrail>
+    </CrumbPath>
   )
 }

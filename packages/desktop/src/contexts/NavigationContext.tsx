@@ -43,12 +43,12 @@ export type AppView =
        */
       hoistStack: string[]
       /**
-       * Where the way you came starts in `hoistStack`: the trail above the
+       * Where the way you came starts in `hoistStack`: the path above the
        * page is the stack from here on (docs/plans/library-out-of-paths.md,
        * §1). 0 for a walk from a section's root, `hoistStack.length` for a
-       * jump (a link, Cmd+F, the graph, a pin), which shows no trail.
+       * jump (a link, Cmd+F, the graph, a pin), which shows no path.
        */
-      trailFrom: number
+      pathFrom: number
     }
 
 /** How the current view was reached: Back and Forward give back its scroll. */
@@ -65,11 +65,11 @@ interface NavigationContextValue {
   navigateToSchemaSegment: (segment: SchemaSegment) => void
   navigateToGraphFocused: (blockId: string) => void
   navigateToTag: (tag: string) => void
-  /** Opens a block through `fullPath`, the trail starting at `trailFrom` (all of it by default). */
-  navigateToBlock: (blockId: string, fullPath: string[], trailFrom?: number) => void
+  /** Opens a block through `fullPath`, the path starting at `pathFrom` (all of it by default). */
+  navigateToBlock: (blockId: string, fullPath: string[], pathFrom?: number) => void
   /**
    * Opens a block from a gesture with no "from" in the outline: where it
-   * lives, with no trail. Back returns to the page you left.
+   * lives, with no path. Back returns to the page you left.
    */
   jumpToBlock: (blockId: string) => Promise<void>
   navigateBack: () => void
@@ -111,28 +111,28 @@ function sectionForRoot(rootId: string): Section {
  */
 function sectionOf(view: AppView): Section | null {
   if (view.type === 'section') return view.section
-  if ((view.rootId === LIBRARY_BLOCK_ID || view.rootId === FAVORITES_BLOCK_ID) && view.trailFrom > 0) return null
+  if ((view.rootId === LIBRARY_BLOCK_ID || view.rootId === FAVORITES_BLOCK_ID) && view.pathFrom > 0) return null
   return sectionForRoot(view.rootId)
 }
 
 /**
- * Where the trail starts on a path you saw (a References entry's, or the
+ * Where the path starts on one you saw (a References entry's, or the
  * place Move to… sent a block): all of it, but for a Library or Pinned at
  * its head. You didn't come through those; a list's path leaves them out,
- * and only a walk from the Library page itself starts its trail with
+ * and only a walk from the Library page itself starts its path with
  * "Library" (docs/plans/library-out-of-paths.md, §1).
  */
-export function seenTrailFrom(path: string[]): number {
+export function seenPathFrom(path: string[]): number {
   return path[0] === LIBRARY_BLOCK_ID || path[0] === FAVORITES_BLOCK_ID ? 1 : 0
 }
 
 /**
- * Where a jump's trail starts in the stack it opens with: at its end, so no
- * trail, except on a page with a frame of its own. A year, month or day keeps
+ * Where a jump's path starts in the stack it opens with: at its end, so no
+ * path, except on a page with a frame of its own. A year, month or day keeps
  * Calendar › year › month, and a tag or a property keeps Schema › Tags or
  * Schema › Properties.
  */
-export function jumpTrailFrom(stack: string[]): number {
+export function jumpPathFrom(stack: string[]): number {
   const root = stack[0]
   if (root === DAYS_BLOCK_ID && stack.length <= 3) return 0
   if ((root === TAGS_BLOCK_ID || root === PROPERTIES_BLOCK_ID) && stack.length === 1) return 0
@@ -165,11 +165,11 @@ function isSameView(a: AppView, b: AppView): boolean {
   // A block seen from two sections is two views: a tagged node opened by a
   // link sits under the Library, the same node hoisted in Home under Home.
   // Read as one, Home's sidebar row, returning to that node, did nothing.
-  // So is a block walked to and the same block jumped to: one has a trail.
+  // So is a block walked to and the same block jumped to: one has a path.
   if (a.type === 'block' && b.type === 'block') {
     return a.blockId === b.blockId
       && a.rootId === b.rootId
-      && a.trailFrom === b.trailFrom
+      && a.pathFrom === b.pathFrom
       && a.hoistStack.join('/') === b.hoistStack.join('/')
   }
   return false
@@ -244,7 +244,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const sectionViewsRef = useRef<Partial<Record<Section, AppView>>>({})
   useEffect(() => {
     if (activeSection === null) return
-    if (view.type === 'block' && view.trailFrom !== 0) return
+    if (view.type === 'block' && view.pathFrom !== 0) return
     sectionViewsRef.current = {
       ...sectionViewsRef.current,
       [activeSection]: view,
@@ -312,19 +312,19 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         // dropped the tag's references panel and listed its own placement
         // under "Cloned in".
         hoistStack: [TAGS_BLOCK_ID],
-        trailFrom: 0,
+        pathFrom: 0,
       })
     })
   }, [pushView])
 
-  const navigateToBlock = useCallback((blockId: string, fullPath: string[], trailFrom = 0) => {
+  const navigateToBlock = useCallback((blockId: string, fullPath: string[], pathFrom = 0) => {
     // Clicking a breadcrumb all the way back to the section root → treat it
     // as a section navigation so we don't end up with an empty hoist stack.
     // Calendar is the exception: its section view auto-jumps to today's day
     // node, but a breadcrumb click on "Calendar" means "show me the calendar
     // root". Push a block view at the root so the today-default is bypassed.
     if (fullPath.length === 0) {
-      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], trailFrom: 0 })
+      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 })
       else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' })
       else if (blockId === HOME_BLOCK_ID) pushView({ type: 'section', section: 'home' })
       else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'schema', segment: 'properties' })
@@ -334,7 +334,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       return
     }
     const rootId = fullPath[0]!
-    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, trailFrom: Math.min(trailFrom, fullPath.length) })
+    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) })
   }, [pushView])
 
   const jumpToBlock = useCallback(async (blockId: string) => {
@@ -354,7 +354,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
     // A section's own anchor opens the section.
     if (stack.length === 0) navigateToBlock(blockId, [])
-    else navigateToBlock(blockId, stack, jumpTrailFrom(stack))
+    else navigateToBlock(blockId, stack, jumpPathFrom(stack))
   }, [navigateToBlock, primeChildren])
 
   // The stacks as of the last render, to choose whether a step fades.

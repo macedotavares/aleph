@@ -1,5 +1,5 @@
-// The Library out of paths (docs/plans/library-out-of-paths.md): no trail
-// names the Library or Pinned, a pin opens with no trail, a path under a
+// The Library out of paths (docs/plans/library-out-of-paths.md): no path
+// names the Library or Pinned, a pin opens with no path, a path under a
 // search result names where the node lives, and a pin goes with the node's
 // last place.
 
@@ -35,7 +35,7 @@ ${drawer('lp000000-0000-4000-a000-000000000005')}`
 
 const pin = (page: Page, name: string) => page.locator('.sidebar-pinned-title', { hasText: name }).first()
 
-test('a pin opens its node with no trail', async () => {
+test('a pin opens its node with no path', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -76,7 +76,7 @@ test('a node hoisted from the Library page has a Library crumb back to the list'
     const crumbs = page.locator('.breadcrumb-bar .crumb')
     await expect(crumbs).toHaveText(['Library'])
 
-    // One level further down, the trail runs on.
+    // One level further down, the path runs on.
     await page.locator('.outline-item-row', { hasText: 'a note under Zeferino' }).first().locator('.outline-item-bullet').first().dblclick()
     await expect(crumbs).toHaveText(['Library', 'Zeferino'])
 

@@ -2422,33 +2422,34 @@ on a pill, a References entry, a global search result, a tag chip (its page),
 a pinned item. Anchors don't hoist. **Ways out**: Cmd+Shift+. up a level, a
 breadcrumb, Back.
 
-**The breadcrumbs are the way you came** through the outline
-(`docs/plans/library-out-of-paths.md`, since 2026-10-06). A hoist from a row
-continues the page's trail with the row's path; Cmd+. reads it from the rows
+**The breadcrumbs are the way you came** through the outline, its path
+(`docs/plans/library-out-of-paths.md`, since 2026-10-06; called the trail
+until TR1 gave that word to trail nodes, §11.15). A hoist from a row
+continues the page's path with the row's; Cmd+. reads it from the rows
 around the focused one. A References entry's crumb, or a hoist under the
 entry, takes the path the entry showed. A gesture with no "from" in the
 outline is a jump, and its page has no breadcrumbs: a pill or link, a value's
 bullet, Cmd+F, the graph, a pin, a node picked in a search clause, a row in
 a link's Alt+click peek, Cmd+. with no row. Two frames stay on a jump: a year, month or day keeps Calendar ›
 year › month, and a tag's or a property's page keeps Schema › Tags or Schema
-› Properties. After the title's Move to…, the trail is the path to where the
-block went.
+› Properties. After the title's Move to…, the path runs to where the block
+went.
 
-The trail names the Library only for a page you walked to from the Library
+The path names the Library only for a page you walked to from the Library
 page, where "Library" is its first crumb and the way back to the list. No
-other trail names it: a jump has none, and a path you saw in References
+other path names it: a jump has none, and one you saw in References
 starts past it. Pinned, Root and Schema are never shown. The hoisted
 block is the title and has no crumb. Crumbs are cut at 30 characters, with
 the full label in a tooltip only when cut. Days read "Friday, 1 May", tags
 read with spaces. At a section's root, and on a jump, there is no bar and it
 takes no space.
 
-Unhoisting returns along the trail, and the title flies back into its row (a FLIP on a spring that looks
+Unhoisting returns along the path, and the title flies back into its row (a FLIP on a spring that looks
 settled at 220 ms, both ways; under reduced motion it appears). The text
 leaves from the words it was and grows or shrinks to its new size on the way,
-above the rows it crosses. On a page with no trail, Cmd+Shift+. goes Back.
+above the rows it crosses. On a page with no path, Cmd+Shift+. goes Back.
 
-Behind the trail, a jump opens the node through its home path, so the
+Behind the path, a jump opens the node through its home path, so the
 title's row menu acts on its home placement as before, and References lists
 every place, the one the page sits on included. A jump into a node the
 Library files marks no section in the sidebar or the profile menu.

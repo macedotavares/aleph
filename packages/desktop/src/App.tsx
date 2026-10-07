@@ -468,7 +468,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         rootId={view.rootId}
         initialHoistId={view.blockId}
         initialHoistStack={view.hoistStack}
-        initialTrailFrom={view.trailFrom}
+        initialPathFrom={view.pathFrom}
       />
     )
   } else {

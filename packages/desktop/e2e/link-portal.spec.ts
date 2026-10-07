@@ -59,7 +59,7 @@ test('a link in a References entry opens its portal there', async () => {
   }
 })
 
-test('a row hoisted from inside a portal opens with no trail, and Back returns', async () => {
+test('a row hoisted from inside a portal opens with no path, and Back returns', async () => {
   // A portal shows a link's target, so opening anything in it is a jump, as
   // the link's click is (docs/plans/library-out-of-paths.md, §1).
   const ws = await launchWith(ORG)

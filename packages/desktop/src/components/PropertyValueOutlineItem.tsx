@@ -412,9 +412,9 @@ function PropertyValueRow({
     [value.id, blockId, optionsConstrained, bump, ctx],
   )
 
-  // The bullet opens the value as a link does: a jump, with no trail
+  // The bullet opens the value as a link does: a jump, with no path
   // (docs/plans/library-out-of-paths.md, §1). The holder isn't the value's
-  // parent, so a trail through it would make "up" and the title's menu act on
+  // parent, so a path through it would make "up" and the title's menu act on
   // a place the value isn't in.
   const handleBulletHoist = useCallback((id: string) => {
     onHoist(id, [])

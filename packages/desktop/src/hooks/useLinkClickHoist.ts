@@ -4,7 +4,7 @@ import { localDataService } from '../services/local-data-service.js'
 
 // Returns a mouseDown handler that, when the event target is inside an
 // `.inline-link` span, opens the linked block. A link is a jump: the page
-// opens with no trail, and Back returns here
+// opens with no path, and Back returns here
 // (docs/plans/library-out-of-paths.md, §1).
 //
 // The handler must run on mouseDown (not click) so it can preventDefault

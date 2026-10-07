@@ -45,7 +45,7 @@ import { useIsTagBlock, useTagColors } from '../hooks/useTagColors.js'
 import { useTagWave } from '../hooks/useTagWave.js'
 import { blendTagTints, tagTintVar } from '../lib/tag-tint.js'
 import { PortalView } from './PortalView.js'
-import { seenTrailFrom, useNavigationContext } from '../contexts/NavigationContext.js'
+import { seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedPlacementRows, selectedTagTargets } from '../lib/selected-tag-targets.js'
@@ -2986,7 +2986,7 @@ export function OutlineItem({
               blockId={item.block.id}
               currentParentId={parentBlockId || null}
               onHoist={onHoist}
-              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenTrailFrom(fullPath))}
+              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath))}
             />
           )}
           {hasInheritedFields && !collapsed && (

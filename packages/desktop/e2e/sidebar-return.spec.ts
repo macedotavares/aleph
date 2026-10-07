@@ -34,7 +34,7 @@ test('Home returns to its own view of a node a link opened from the Library', as
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
     await expect(crumbs).toContainText('Home')
 
-    // The link is a jump: no trail, and no section lit for a node the
+    // The link is a jump: no path, and no section lit for a node the
     // Library files (docs/plans/library-out-of-paths.md).
     await gotoSection(page, 'Calendar')
     await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
@@ -54,7 +54,7 @@ test('Home returns to its own view of a node a link opened from the Library', as
 // Your steps from TASKS.md (Outliner, 2026-10-05): a tagged node created in
 // Home, linked from today. Its page opens with no Library in the
 // breadcrumbs, and Back returns to today.
-test('a link to a tagged node opens it with no trail, and Back returns to today', async () => {
+test('a link to a tagged node opens it with no path, and Back returns to today', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws

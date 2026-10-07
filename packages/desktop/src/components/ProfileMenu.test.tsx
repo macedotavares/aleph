@@ -104,7 +104,7 @@ describe('ProfileMenu', () => {
     act(() => nav!.navigateToSection('home'))
     press(trigger())
     press(items()[0] as HTMLElement)
-    expect(nav!.view).toMatchObject({ type: 'block', blockId: 'solaris', trailFrom: 0 })
+    expect(nav!.view).toMatchObject({ type: 'block', blockId: 'solaris', pathFrom: 0 })
   })
 
   it('hands Settings to the shell and closes', () => {

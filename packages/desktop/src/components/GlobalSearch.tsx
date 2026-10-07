@@ -75,7 +75,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
           return
         }
       }
-      // A result is a jump: the node where it lives, with no trail
+      // A result is a jump: the node where it lives, with no path
       // (docs/plans/library-out-of-paths.md, §1).
       await jumpToBlock(id)
       onClose()

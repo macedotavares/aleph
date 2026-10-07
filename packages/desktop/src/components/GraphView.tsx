@@ -371,7 +371,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     el.style.top = `${y + 14}px`
   }, [])
   // Opening a node from the graph is a jump: the node where it lives, with
-  // no trail (docs/plans/library-out-of-paths.md, §1). A value with no place
+  // no path (docs/plans/library-out-of-paths.md, §1). A value with no place
   // of its own opens under the block that holds it.
   const openBlock = useCallback((id: string) => {
     void jumpToBlock(id)

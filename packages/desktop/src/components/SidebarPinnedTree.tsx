@@ -96,7 +96,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   }, [block.block.id, blockVersion])
   const label = formatBlockLabel(content, ancestors)
 
-  // A pin opens its node as a jump: where it lives, with no trail, so
+  // A pin opens its node as a jump: where it lives, with no path, so
   // Pinned is never a breadcrumb (docs/plans/library-out-of-paths.md, §1).
   const navigate = useCallback(() => {
     void jumpToBlock(block.block.id)

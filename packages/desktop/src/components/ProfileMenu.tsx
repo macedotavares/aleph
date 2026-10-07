@@ -112,7 +112,7 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
                 className={activeSection === section ? 'app-menu-item is-selected' : 'app-menu-item'}
                 onClick={() => {
                   // Back to where you were, as the sidebar's sections do: a
-                  // page walked to from the Library starts its trail with a
+                  // page walked to from the Library starts its path with a
                   // "Library" crumb, the way to the list
                   // (docs/plans/library-out-of-paths.md).
                   navigateToSection(section)
