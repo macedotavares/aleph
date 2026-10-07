@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06 and ends the queue; the phase's exit is a judgement of feel. X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel. X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -114,6 +114,8 @@ a later one, or is parked
 - Four features: tag inheritance (T7), tag-driven tasks (T9), export (X1,
   deferred 2026-09-30),
   semantic search (S1–S4). The table view in search nodes (T8) is parked.
+- Trails (TR1–TR3), picked by the author 2026-10-07: F5 from
+  [Beyond the other tools](#beyond-the-other-tools-2026-10-05).
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
 - The open backlog in `TASKS.md`. Its bugs and improvements belong to this
@@ -125,7 +127,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 → TR2 → TR3
 ```
 
 Rationale:
@@ -145,6 +147,10 @@ Rationale:
 - **U3c** (✅ shipped 2026-10-05; its rationale is archived).
 - **C2** (✅ shipped 2026-10-05; its rationale is archived).
 - **C3** (✅ shipped 2026-10-06; its rationale is archived).
+- **Trails before the exit** (the author's call, 2026-10-07). TR1 first:
+  a trail made by hand works on its own, and TR3 needs the kind to keep a
+  walk into. TR2 ships with nothing to see, and two weeks of its log set
+  TR3's numbers, so TR3 waits for them. Other work fits in that gap.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -447,6 +453,22 @@ way.
    criterion in search nodes
    ([`plans/s4-meaning-in-search-nodes.md`](./plans/s4-meaning-in-search-nodes.md)).
 
+### TR — Trails
+
+After Bush's memex: an ordered path through nodes, read with previous and
+next, met at the nodes it passes through, and kept from the way you walked
+without writing it by hand. The plan is
+[`plans/trails.md`](./plans/trails.md), with the author's answers of
+2026-10-07: a trail is a node kind with no tag required, recording is
+always on and reaches the file only when a walk is kept, and the rules that
+clean a walk up stay pliable, tuned on the author's own walks.
+
+| Stage | What | Size | Status |
+|---|---|---|---|
+| TR1 | The trail node: `:KIND: trail`, walking it, junctions in References, a tag setting that joins new trails, a Kind criterion, the breadcrumbs' "trail" renamed "path" | M | |
+| TR2 | Recording: walks logged locally, a switch, a replay script; nothing else on screen | S, then two weeks of use | |
+| TR3 | Came by and Keep: the walk rules as data, the caption line, a kept walk becomes a trail on today | M | |
+
 ### Parked in phase 1
 
 - **T5, inverse relations** (the former Part 1 Stage 5), parked 2026-09-27.
@@ -743,6 +765,13 @@ day one ([Gaps against other tools](#gaps-against-other-tools-2026-10-07)).
   source is unpublished.
 - **Provenance on the wire** (F6): whether a published block carries its
   `:ORIGIN:`, or N2's canonical JSON leaves it out.
+- **Published trails** (F5, 2026-10-07, [`plans/trails.md`](./plans/trails.md)):
+  a trail through private stops needs a public stand-in for each before it
+  publishes, since a gap tells a reader nothing. Its stops are live, or
+  pinned to a version with F1's embed modes, so the argument holds when a
+  source changes. It reads on the plain web with previous and next, for
+  readers without Aleph. Within one instance, a stop's author sees "on a
+  trail by @…".
 
 ### Effort estimate (Claude-Code-paced)
 
@@ -820,6 +849,12 @@ and search across workspaces (§9.5).
   model. Within one instance, backlinks could come with phase 3. §8.5's
   restore "notifies embedders", so the detached-embed flow needs this
   first.
+- **Trails between workspaces** (F5, 2026-10-07, Bush's trail passed to a
+  friend "there to be linked into the more general trail"): a trail you take
+  in lands on the nodes you already hold, by address for published blocks
+  and by a standard key for outside sources (URL, DOI, ISBN), so your notes
+  on a stop meet the sender's trail where it arrives. Following a trail's
+  author: their new stops arrive as changes you approve (F3, rule §11).
 
 ---
 
@@ -898,7 +933,7 @@ takes when the author picks them. Where each one went:
 | F2 | Backlinks across the network | Phase 5, Decide first |
 | F3 | Forks that follow their source | Phase 3, Open decisions |
 | F4 | Typed links | Relations are fields: `TASKS.md`, Properties & tags (a mention into a value) and Graph (edges by field). Ad-hoc keys and T5 were already filed. |
-| F5 | Trails | `TASKS.md`, Outliner |
+| F5 | Trails | Phase 1, TR1–TR3 ([`plans/trails.md`](./plans/trails.md)); published trails in phase 3's Open decisions, trails between workspaces in phase 5's Decide first |
 | F6 | Where a block came from | `TASKS.md`, Org file & data integrity; on the wire, phase 3 |
 | F7 | Time travel and a block's history | `TASKS.md`, Org file & data integrity, on [Versioning and history](#versioning-and-history) |
 
@@ -1000,6 +1035,14 @@ Settled questions, kept here so they aren't relitigated:
 - **Three principles adopted** → a configured view is a block in the file;
   outside writes wait for approval; the Emacs test. In spec §2 and
   `CLAUDE.md`. *(2026-10-05)*
+- **A trail is a node kind** → `:KIND: trail`, like code blocks and search
+  nodes; no tag is required, and a tag's setting can add it to every new
+  trail. Replaces F5's filing note (a `#trail` tag). See TR, phase 1.
+  *(2026-10-07)*
+- **Walks are recorded always, locally** → a rolling 14-day log in the
+  index, a local convenience beside the trash list; a walk reaches the file
+  only when kept. No per-block exclusion: sharing's privacy features cover
+  what leaves the machine. *(2026-10-07)*
 
 ---
 

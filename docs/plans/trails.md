@@ -1,0 +1,321 @@
+# Trails: the trail node, the walk, and Came by
+
+From F5 in the backlog (the 2026-10-05 brainstorm), a reading of Bush's "As
+We May Think" on 2026-10-06, and a conversation in another Claude chat on
+how trails could be found and cleaned up by themselves
+(<https://claude.ai/share/f3d52e73-9d16-426a-8cf0-6fac4bcd5382>).
+
+**Status: planned 2026-10-07.** Three stages, one PR each, in phase 1
+before its exit: TR1 the trail node, TR2 recording, TR3 Came by and Keep.
+
+## Your answers (2026-10-07)
+
+- A trail is a kind of node of its own, like a code block or a search node.
+  No tag is required. A tag can carry a setting that adds it to every new
+  trail.
+- Recording is always on. Nothing reaches the file until you keep a walk.
+- Came by is a caption line under the title.
+- A kept trail goes to today's day.
+- The stop rule below matches how people would work in Aleph. The
+  mechanism has to stay pliable, so it can be tuned as we go.
+- No "never record this block" setting: sharing's privacy features cover
+  what leaves the machine. Parked.
+- Before phase 1's exit.
+
+## From Bush
+
+Bush's memex (1945) ties two items together, "the important thing", and a
+chain of ties is a trail: named, entered in a code book, read in turn with a
+lever, fast or slow. Each tie is recorded on both items, an item sits on any
+number of trails, and the owner inserts comments and branches side trails
+along the way. The trail is built while working: the bow-and-arrow
+researcher ties items as they turn up, and years later the trail is there when a
+conversation turns to it.
+
+Aleph has most of the 1945 mechanism. A clone is the node in another place,
+so a node sits on many trails; References lists every place, so the tie
+shows from both ends. What a hand-made list of clones lacks is the reading
+(next and previous along the trail, and the trails that meet at a node) and
+the making: a trail nobody had to write. TR1 adds the reading, TR2 and TR3
+the making.
+
+Bush's social half, trails passed to a friend and "linked into the more
+general trail", belongs to phases 3 and 5 ([Later phases](#later-phases)).
+
+## Words
+
+- **Walk**: what Aleph records as you move through the workspace. Local,
+  rolling, never in the file.
+- **Stop**: a node on a walk or a trail.
+- **Trail**: a node of kind `trail`, made by hand or kept from a walk. In
+  the file.
+- **Path**: the breadcrumbs, the way you came through the outline (spec
+  §11.12). The spec and the code call these "the trail" today; TR1 renames
+  them, since References already calls an entry's crumbs its path.
+
+## What the app has today
+
+Read from the code on 2026-10-07.
+
+- **Kinds.** `BlockKind` in `packages/shared/src/types/block.ts` is
+  `search | code | options | fields | template`. The parser reads any
+  `:KIND:` value (`packages/org/src/parse.ts:372`) and the loader checks
+  only the kinds it handles, so `:KIND: trail` loads today, as a kind
+  nothing acts on.
+- **Clones.** A node appears at most once under any one parent (spec §7.1).
+  A clone's children and note are the node's own: they show at every place
+  the node sits.
+- **Navigation.** `NavigationContext` keeps the hoist stack and Back and
+  Forward in memory. Every view change goes through `pushView`. The path's
+  start is `trailFrom` (`jumpTrailFrom` for a jump).
+- **Writes.** Every renderer call reaches the main process through one
+  dispatcher, `electron/main/ipc/index.ts:57`, which looks the channel up
+  in `ipc/registry.ts`. Aleph's upkeep (Library filing, template copies,
+  labels following renames) runs inside the services, behind those calls.
+- **Local tables.** `loadIntoSqlite` keeps `trash`, `graph_node_positions`,
+  `asset_widths` and `schema_version` through a rebuild
+  (`org-sync/load.ts:84`). Spec §3.2 calls them local conveniences: losing
+  the index loses them and nothing else.
+- **Tag settings.** T9 added task rows to a tag's settings and four drawer
+  keys after `:EXTENDS:`, written only when set
+  ([`t9-tag-driven-tasks.md`](./t9-tag-driven-tasks.md)).
+- **Peeks.** An Alt+click on a link opens the target in place
+  (`PortalView`), with no navigation.
+
+## TR1 — The trail node (M)
+
+### In the file
+
+```org
+*** Why step 3 loses people
+:PROPERTIES:
+:ID: …
+:CREATED: …
+:UPDATED: …
+:KIND: trail
+:END:
+**** [[id:…][Onboarding funnel]]
+**** [[id:…][Interview 14]]
+**** The interview and the funnel disagree on where people stop.
+:PROPERTIES:
+:ID: …
+:END:
+**** [[id:…][Habit formation]]
+**** [[id:…][Step 3 asks for commitment before value]]
+```
+
+(Times left out of the comment row's drawer.)
+
+A trail's children are its stops, in order: placement lines for nodes that
+live elsewhere, and rows of its own. A row of its own is a comment, Bush's
+"comment of his own", linked into the main trail. A side trail is a trail
+nested among the stops, with stops of its own. Emacs reads the whole thing
+as a heading with links under it, so rule 4 of `CLAUDE.md` holds with no
+companion.
+
+A stop's children and note belong to the node, so they show everywhere the
+node sits. A remark about a stop on this trail goes in a row next to it.
+
+`TRAIL_KIND = 'trail'` joins `BlockKind` first (rule §3), then the loader,
+the serializer's round trip, and a test.
+
+### Making one by hand
+
+The row menu's "Turn into trail" and "Turn into plain block", as for search
+nodes. A plain block keeps its children, which become the stops. Code
+blocks, search nodes and the system containers don't offer it. An untitled
+trail reads "Untitled trail". Its bullet's mark goes through
+`design-system.md` before it's drawn.
+
+### Walking
+
+Hoist a stop from a trail's page, and the stop's page shows a bar under the
+breadcrumbs: previous, "Why step 3 loses people · 4 of 6", next. Previous
+and next open the neighbouring stops with the trail kept in the view, so
+the bar stays as you go. A key steps each way, held to step quickly (Bush's
+lever, "rapidly or slowly"); the keys are chosen against the keyboard model
+(spec §11.4) in the stage's pass. On a side trail the bar is the side
+trail's, and its last stop offers the way back to the main trail.
+
+The trail the view came by is view state: a field on `AppView`, beside the
+path's start. It's in no file, and Back returns along it.
+
+The bar is a decoration on the hoisted view (rule §10).
+
+### Junctions
+
+On any node's page, References lists the places the node sits. A place
+under a trail reads "Why step 3 loses people · 4 of 6", and a click opens
+the node with that trail in the view, so the bar appears. A node reached by
+a jump shows every trail through it this way. This is a decoration on the
+References entry (`ListedBlockEntry`, `ClonedBlockEntry`), per rule §10.
+
+### A tag for new trails
+
+A tag's settings gain a row after the task rows: `◦ New trails · Add` (or
+`Don't add`, the default). The drawer key is `:TRAILS: on`, after the task
+keys, written only when on. Every trail made from then on carries the tag,
+by "Turn into trail" or by Keep (TR3). A tag that extends this one doesn't
+inherit the setting. `CLAUDE.md`'s list of a tag block's drawer keys gains
+`:TRAILS:` in the same commit.
+
+### Finding trails
+
+A Kind criterion in search nodes: is a trail, a search node, or a code
+block. It sits with the open question about types on blocks (`TASKS.md`,
+Properties & tags), which it doesn't settle: a kind is what the block is
+for, and a type was inferred from content.
+
+### The path rename
+
+The breadcrumbs' "trail" becomes "path": spec §11.12, the plan
+[`library-out-of-paths.md`](./library-out-of-paths.md), `trailFrom`,
+`jumpTrailFrom`, and their comments. No behaviour changes.
+
+### TR1 tests
+
+The org round trip for `:KIND: trail` and `:TRAILS:`; stop positions and
+neighbours across comments and side trails; e2e: a trail made by hand,
+walked to its end and back, and its junction in a stop's References.
+
+## TR2 — Recording (S, then two weeks of use)
+
+TR2 records walks and shows nothing but a switch. TR3's numbers come from
+two weeks of your own walks.
+
+### What's recorded
+
+More than TR3's first rules use, so a rule can change later with the data
+already there:
+
+- **Views**: every view change, with the node, the gesture (hoist, jump,
+  Back, Forward, a section, a References entry) and the path. The renderer
+  sends it from `pushView` through the data service, a call that returns
+  nothing.
+- **Peeks**: an Alt+click portal opening and closing.
+- **Row focus**: the row holding the caret, as a span from entering to
+  leaving.
+- **Actions**: after a write channel returns, the dispatcher
+  (`ipc/index.ts:57`) logs the channel, the block, its parent, and the page
+  on screen. A map in the walk service names the write channels and how to
+  read each one's block, and a new or renamed channel shows up as a test
+  failure. Upkeep inside the services makes no calls of its own, so the log
+  holds what you did.
+- **Attention**: window focus and blur, and the system's idle time
+  (Electron's `powerMonitor`) sampled while the window has focus.
+- **Sessions**: launch and quit.
+
+### Where
+
+A table, `walk_events`: time, kind, block, page, and a JSON detail. A new
+kind of event needs no migration. The table is a local convenience: it
+joins the keep-list in `loadIntoSqlite`, stays out of
+`kept-index.test.ts`'s comparison, and no writer trigger reads it. Events
+older than 14 days go at launch. Leaving a workspace's recents deletes its
+index, and the log with it. A new migration file creates it (rule §6).
+
+A day of heavy use is a few thousand events, so 14 days is tens of
+thousands of rows.
+
+### The switch
+
+"Record walks", on by default, with the app's other preferences. Off, the
+log takes nothing.
+
+### The replay script
+
+A script reads a workspace's index (read-only, beside the running app) and
+prints the last days' walks: the raw events, the walks under the current
+rules, and with a second rules file, what changes between the two. Each
+stop shows its title, its time, and what kept it. A tuning session: you
+mark the walks you'd have kept, a rule changes, the script runs again.
+
+## TR3 — Came by and Keep (M)
+
+### The rules
+
+One file, `services/walk-rules.ts`, holds every rule as data, each with a
+line on why:
+
+- **A stop** is a node you opened (a hoist, a jump, Back, Forward, a
+  References entry) or peeked.
+- **An action on a page** is a write to the page's node or to a row on it.
+  It counts for the page.
+- **Never stops**: section roots, calendar years, months and days, Schema.
+  You pass through them all day.
+- **Dwell**: a stop with no action stays after 20 s of focus without idle.
+- **Revisits**: A → B → A keeps A once, at its first visit, with the
+  actions of both. A node sits once under a parent anyway.
+- **A walk ends** after 30 minutes idle, or at quit.
+- **A walk qualifies** when it ends in a node made or a link made, with at
+  least 3 stops before it.
+- **Retention**: 14 days.
+
+The numbers are the first guesses; the two weeks after TR2 set them.
+
+Compression is a pure function, `compressWalk(events, rules)`, run when
+asked and never stored. A changed rule reads the whole log anew at once,
+with nothing to migrate. With the raw log recorded generously, the rules
+as data, and the replay script, a rule can be tried on the last two weeks
+before it ships. Each rule has a unit test on a hand-written log.
+
+### Came by
+
+On a node's page, when the node was made at the end of a qualifying walk in
+the last 14 days, a caption line under the title, as the other names show:
+"Came by 5 stops". It's hidden otherwise and takes no space.
+
+A click opens the stops under it, as node rows: `OutlineItem`, live and
+editable, tree gestures refused, as a search node's results are (rule
+§10). The steps the rules dropped show dimmed between them, and a click
+brings one in or takes one out. "Keep as trail" sits at the foot.
+
+### Keep
+
+Keep makes a trail at the end of today's day: the stops in order, then the
+node itself as the last stop. Its title starts as the node's text,
+selected, so you name it by typing. It carries every tag set to join new
+trails. One undo step takes it back.
+
+Once kept, the line reads "Came by · Why step 3 loses people", and the
+junction shows it in References.
+
+A walk that ended in a link, with no new node, is kept from the title's row
+menu, "Keep the walk here as a trail", with the page's node as the last
+stop.
+
+### TR3 tests
+
+`compressWalk` per rule; Came by's threshold; Keep's trail on today, its
+tags, and its undo; e2e in the hidden window (`ALEPH_BACKGROUND=1`): a
+walk, a node made at its end, Came by, Keep.
+
+## Later phases
+
+- **Phase 3, Open decisions**: a published trail. Its private stops need a
+  public stand-in each before it publishes, since a gap tells a reader
+  nothing. Its stops are live or pinned to a version (F1's embed modes), so
+  the argument holds when a source changes. It reads on the plain web with
+  previous and next, for readers without Aleph. And within one instance, a
+  stop's author sees "on a trail by @…".
+- **Phase 5, Decide first**: a trail you take in lands on the nodes you
+  already hold, by address for published blocks and by a standard key for
+  outside sources (URL, DOI, ISBN), so your notes on a stop meet the
+  sender's trail where it arrives. And following a trail's author: their
+  new stops arrive as changes you approve (F3, rule §11).
+
+## Parked
+
+- **Never record a block**, at your word: sharing's privacy features cover
+  what leaves the machine, and the log holds IDs and times of nodes already
+  on the same disk. Brings it back: a walk you'd rather Aleph hadn't kept.
+
+## Out of this plan
+
+- **Trails the machine proposes** (Bush's later "Memex II"): generative AI is
+  parked. The meaning index could offer a stop near in meaning at a
+  junction later.
+- **Walking a search node's results**: a search node stays a search node,
+  and its sort is an open item of its own.
+- **A list of recent walks**: if Came by turns out to be too narrow a door,
+  after the two weeks.
