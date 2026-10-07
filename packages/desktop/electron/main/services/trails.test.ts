@@ -11,7 +11,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { executeSearchQuery, setBlockKind } from './search.js'
-import { getTagTrails, listTrailTags, setTagTrails, trailsWithoutTag } from './tag-trails.js'
+import { getTrailTag, setTrailTag, trailsWithoutTag } from './tag-trails.js'
 import { addTag, createBlock, syncTagTemplate } from './blocks.js'
 import { getChildren } from './placements.js'
 import { trashBlock } from './trash.js'
@@ -89,22 +89,29 @@ describe('the Kind criterion', () => {
     }))
 })
 
-describe('a tag that joins new trails', () => {
-  it('is read from the file, listed by name, and set and cleared', () =>
+describe('the trail tag', () => {
+  it('is read from the file, chosen, changed and cleared, one tag at most', () =>
     withCtx((ctx) => {
-      expect(getTagTrails(ctx, CLAIM)).toBe(true)
-      expect(getTagTrails(ctx, NOTE_TAG)).toBe(false)
-      expect(listTrailTags(ctx)).toEqual(['claim'])
-      setTagTrails(ctx, NOTE_TAG, true)
-      expect(listTrailTags(ctx)).toEqual(['claim', 'note'])
-      setTagTrails(ctx, CLAIM, false)
-      expect(listTrailTags(ctx)).toEqual(['note'])
+      expect(getTrailTag(ctx)).toEqual({ tagId: CLAIM, name: 'claim' })
+      setTrailTag(ctx, NOTE_TAG)
+      expect(getTrailTag(ctx)).toEqual({ tagId: NOTE_TAG, name: 'note' })
       expect(serializeWorkspace(ctx.db).match(/:TRAILS: on/gu)).toHaveLength(1)
+      setTrailTag(ctx, null)
+      expect(getTrailTag(ctx)).toBeNull()
+      expect(serializeWorkspace(ctx.db)).not.toContain(':TRAILS:')
+    }))
+
+  it('reads the first under Tags when the file has the key on several', () =>
+    withCtx((ctx) => {
+      ctx.db.prepare('INSERT INTO tag_trails (tag_id) VALUES (?)').run(NOTE_TAG)
+      expect(getTrailTag(ctx)?.tagId).toBe(CLAIM)
+      setTrailTag(ctx, NOTE_TAG)
+      expect(ctx.db.prepare('SELECT tag_id FROM tag_trails').pluck().all()).toEqual([NOTE_TAG])
     }))
 
   it('is refused on a block that is no tag', () =>
     withCtx((ctx) => {
-      expect(() => setTagTrails(ctx, PLAIN, true)).toThrow()
+      expect(() => setTrailTag(ctx, PLAIN)).toThrow()
     }))
 })
 

@@ -9,10 +9,11 @@ import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { ColorPad } from './ColorPad.js'
 import { Icon } from '../Icon.js'
 import { StorageSection } from './StorageSection.js'
+import { TrailsSection } from './TrailsSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
- * with a section rail, Appearance first and alone for now. It casts no
+ * with a section rail: Appearance, Storage, and Trails. It casts no
  * scrim on purpose — the app behind it IS the preview — and it behaves as a
  * window: a click outside does nothing, its header drags it, its corner
  * resizes it, and only Esc or the close button dismiss it.
@@ -53,7 +54,7 @@ function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
 }
 
-type SettingsSection = 'appearance' | 'storage'
+type SettingsSection = 'appearance' | 'storage' | 'trails'
 
 export function SettingsPane({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SettingsSection>('appearance')
@@ -71,10 +72,12 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onClose()
-      }
+      if (e.key !== 'Escape') return
+      // A popover the pane opened (the trail tag's picker) takes its own
+      // Escape first: the pane's listener runs before it, and closed both.
+      if ('popoverOpen' in document.documentElement.dataset) return
+      e.stopPropagation()
+      onClose()
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
@@ -187,10 +190,23 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             <Icon name="folder_open" size={24} className="app-menu-icon" />
             Storage
           </button>
+          <button
+            type="button"
+            className={section === 'trails' ? 'app-menu-item is-selected' : 'app-menu-item'}
+            aria-current={section === 'trails' ? 'page' : undefined}
+            onClick={() => setSection('trails')}
+          >
+            <Icon name="directions" size={20} className="app-menu-icon" />
+            Trails
+          </button>
         </nav>
         {section === 'storage' ? (
           <div className="settings-pane-content">
             <StorageSection />
+          </div>
+        ) : section === 'trails' ? (
+          <div className="settings-pane-content">
+            <TrailsSection />
           </div>
         ) : (
         <div className="settings-pane-content">

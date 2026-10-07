@@ -162,8 +162,8 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
    name, `docs/plans/t7-tag-inheritance.md`), and its task setting,
    `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
-   (`docs/plans/t9-tag-driven-tasks.md`), then `:TRAILS: on` when every
-   new trail takes it (`docs/plans/trails.md`). A note (body text under the
+   (`docs/plans/t9-tag-driven-tasks.md`), then `:TRAILS: on` on the one
+   tag every trail takes (Settings › Trails, `docs/plans/trails.md`). A note (body text under the
    heading) follows the drawer.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text

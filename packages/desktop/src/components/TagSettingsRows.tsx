@@ -3,7 +3,6 @@ import { TAG_COLOR_NAMES, displayTagName, type TagColorName, type TagTaskInfo, t
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends } from '../hooks/useTagExtends.js'
 import { useTagTask } from '../hooks/useTagTask.js'
-import { useTagTrails } from '../hooks/useTagTrails.js'
 import { localDataService } from '../services/local-data-service.js'
 import { tagTintVar } from '../lib/tag-tint.js'
 import { SettingRow, SettingsBullet, type Choice } from './PropertySettingsRows.js'
@@ -12,9 +11,8 @@ import { TagChip } from './TagChip.js'
 
 // A tag's settings, as rows inside the outline: Colour
 // (docs/plans/tag-colours.md), Extends (T7,
-// docs/plans/t7-tag-inheritance.md), the task rows (T9,
-// docs/plans/t9-tag-driven-tasks.md), and New trails (TR1,
-// docs/plans/trails.md). Synthesised like a definition's rows
+// docs/plans/t7-tag-inheritance.md), and the task rows (T9,
+// docs/plans/t9-tag-driven-tasks.md). Synthesised like a definition's rows
 // (`PropertySettingsRows`, D13), drawn wherever the tag's row is expanded
 // and under its hoisted title. Colour's value is `● teal`, the dot in the
 // tint before the word; the popover offers the twelve, each with its dot.
@@ -191,22 +189,6 @@ function TaskRows({ tagId }: { tagId: string }) {
   )
 }
 
-const TRAILS_CHOICES: Choice<boolean>[] = [
-  { value: false, label: "Don't add" },
-  { value: true, label: 'Add' },
-]
-
-/**
- * Whether trails take this tag (TR1, docs/plans/trails.md): turned on, every
- * trail there is, and every one made after, by "Turn into trail" or later
- * kept from a walk. Turned off, none loses it. A tag that extends this one
- * doesn't inherit it.
- */
-function TrailsRow({ tagId, tag }: { tagId: string; tag: string }) {
-  const { on, set } = useTagTrails(tagId, tag)
-  return <SettingRow label="New trails" value={on} choices={TRAILS_CHOICES} onPick={(next) => set(next)} />
-}
-
 export function TagSettingsRows({ tagId }: { tagId: string }) {
   const { byId, byName, setColor } = useTagColors()
   const tag = byId.get(tagId)
@@ -224,7 +206,6 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
       />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
       {tag !== undefined && <TaskRows tagId={tagId} />}
-      {tag !== undefined && <TrailsRow tagId={tagId} tag={tag} />}
     </div>
   )
 }

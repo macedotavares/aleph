@@ -180,6 +180,16 @@ export interface BlockWithPlacement {
   ancestors?: AncestorEntry[]
 }
 
+/**
+ * The workspace's trail tag (TR1, docs/plans/trails.md): the one tag every
+ * trail takes, chosen in Settings › Trails, kept as `:TRAILS: on` on the
+ * tag's own drawer.
+ */
+export interface TrailTag {
+  tagId: string
+  name: string
+}
+
 export interface BlockTag {
   blockId: string
   tag: string

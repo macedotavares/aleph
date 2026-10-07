@@ -50,6 +50,7 @@ import type {
   ReferenceEntry,
   SearchQuery,
   TagColor,
+  TrailTag,
   TagSchemaProperty,
   ThemePreference,
   UnlinkedMentions,
@@ -567,18 +568,13 @@ export async function setTagColor(tagId: string, color: string): Promise<void> {
   return invoke<void>('set_tag_color', { tagId, color })
 }
 
-/** Whether a tag joins every new trail (docs/plans/trails.md, TR1). */
-export async function getTagTrails(tagId: string): Promise<boolean> {
-  return invoke<boolean>('get_tag_trails', { tagId })
+/** The workspace's trail tag, or null (docs/plans/trails.md, TR1). */
+export async function getTrailTag(): Promise<TrailTag | null> {
+  return invoke<TrailTag | null>('get_trail_tag')
 }
 
-export async function setTagTrails(tagId: string, on: boolean): Promise<void> {
-  return invoke<void>('set_tag_trails', { tagId, on })
-}
-
-/** The names of the tags that join every new trail. */
-export async function listTrailTags(): Promise<string[]> {
-  return invoke<string[]>('list_trail_tags')
+export async function setTrailTag(tagId: string | null): Promise<void> {
+  return invoke<void>('set_trail_tag', { tagId })
 }
 
 /** The live trails that don't carry the tag: what turning its New trails on tags. */

@@ -37,7 +37,7 @@ import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.
 import { copyRows } from '../services/rows-clipboard.js'
 import type { PasteReceipt } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
-import { setTagTrails } from '../services/tag-trails.js'
+import { setTrailTag } from '../services/tag-trails.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
 
@@ -363,13 +363,13 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       ctx => {
         setBlockKind(ctx, PROJECT, 'trail')
         createPlacement(ctx, PERSON, PROJECT, 'zz')
-        setTagTrails(ctx, TASK, true)
+        setTrailTag(ctx, TASK)
         setBlockKind(ctx, DETAIL, 'trail')
       },
       ctx => {
         setBlockKind(ctx, DETAIL, null)
-        setTagTrails(ctx, TASK, false)
-        setTagTrails(ctx, TASK, true)
+        setTrailTag(ctx, null)
+        setTrailTag(ctx, TASK)
       },
     )
     expect(path).toBe('kept')

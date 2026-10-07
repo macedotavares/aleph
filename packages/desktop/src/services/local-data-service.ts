@@ -40,6 +40,7 @@ import type {
   ReferenceEntry,
   SearchQuery,
   TagColor,
+  TrailTag,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -177,11 +178,9 @@ export interface LocalDataService {
   renameTag(oldName: string, newName: string): Promise<void>
   /** Every live tag's colour (docs/plans/tag-colours.md). */
   listTagColors(): Promise<TagColor[]>
-  /** Whether a tag joins every new trail (docs/plans/trails.md, TR1). */
-  getTagTrails(tagId: string): Promise<boolean>
-  setTagTrails(tagId: string, on: boolean): Promise<void>
-  /** The names of the tags that join every new trail. */
-  listTrailTags(): Promise<string[]>
+  /** The workspace's trail tag, or null (docs/plans/trails.md, TR1). */
+  getTrailTag(): Promise<TrailTag | null>
+  setTrailTag(tagId: string | null): Promise<void>
   /** The live trails that don't carry the tag. */
   listTrailsWithoutTag(tagId: string): Promise<string[]>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
@@ -403,9 +402,8 @@ class ElectronLocalDataService implements LocalDataService {
   listFileNodes() { return ipc.listFileNodes() }
   fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
-  getTagTrails(tagId: string) { return ipc.getTagTrails(tagId) }
-  setTagTrails(tagId: string, on: boolean) { return ipc.setTagTrails(tagId, on) }
-  listTrailTags() { return ipc.listTrailTags() }
+  getTrailTag() { return ipc.getTrailTag() }
+  setTrailTag(tagId: string | null) { return ipc.setTrailTag(tagId) }
   listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

@@ -163,34 +163,55 @@ test('a stop\'s References show the trail with its place, which opens it there',
   }
 })
 
-test('a tag\'s New trails row writes :TRAILS:, and turned on tags the trails there are, with no Template rows', async () => {
+test('Settings › Trails picks the trail tag, which goes on the trails there are with no Template rows, in one undo step', async () => {
   const org0 = ORG
     .replace(`${drawer(READING)}`, drawer(READING, ':KIND: trail\n'))
-    .replace(`*** Funnel\n${drawer(FUNNEL)}`, `*** Funnel  :claim:\n${drawer(FUNNEL)}`)
     .replace(`${drawer(CLAIM, ':TRAILS: on\n')}`, `${drawer(CLAIM)}**** Template\n${drawer(TEMPLATE, ':KIND: template\n')}***** Checklist\n`)
   const ws = await launchWith(org0)
   const page = ws.page
   try {
     await gotoSection(page, 'Home')
-    await rowOf(page, FUNNEL).locator('.block-tag', { hasText: 'claim' }).click()
-    await expect(title(page)).toHaveText('claim')
-    const trailsRow = page.locator('.settings-row').filter({ hasText: 'New trails' }).first()
-    await expect(trailsRow.locator('.settings-row-value')).toHaveText("Don't add")
+    // No tag's own settings carry it any more.
+    await page.keyboard.press('Meta+,')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Trails' }).click()
+    const button = page.locator('.settings-trail-tag')
+    await expect(button).toHaveText('None')
 
-    await trailsRow.locator('.settings-row-value').click()
-    await page.locator('.settings-popover').getByText('Add', { exact: true }).click()
-    await expect(trailsRow.locator('.settings-row-value')).toHaveText('Add')
+    await button.click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.locator('.picker-item', { hasText: '#claim' }).click()
+    await expect(button.locator('.block-tag')).toHaveText(/claim/)
     await expect.poll(() => org(ws.dir)).toContain(':TRAILS: on\n')
     // The trail there was takes the tag, and none of its Template's rows.
     await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading +:claim:\n/)
     const reading = org(ws.dir).split('*** Reading')[1]!.split('\n*** ')[0]!
     expect(reading).not.toContain('Checklist')
 
-    // One undo takes the setting and the tag back.
+    // A new tag, typed: it replaces claim, which stays on the trail.
+    await button.click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.keyboard.type('Leituras')
+    await page.locator('.picker-item', { hasText: 'Create #leituras' }).click()
+    await expect(button.locator('.block-tag')).toHaveText(/leituras/)
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading +:claim:leituras:\n/)
+    expect(org(ws.dir).match(/:TRAILS: on/g)).toHaveLength(1)
+
+    // Escape closes a picker the pane opened, and then the pane.
+    await button.click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.picker-search')).toHaveCount(0)
+    await expect(page.locator('.settings-pane')).toBeVisible()
+
+    // One undo in the outline takes the choice and its tag back.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.settings-pane')).not.toBeVisible()
     await page.keyboard.press('Meta+z')
-    await expect(trailsRow.locator('.settings-row-value')).toHaveText("Don't add")
-    await expect.poll(() => org(ws.dir)).not.toContain(':TRAILS:')
-    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading\n/)
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading +:claim:\n/)
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Trails' }).click()
+    await expect(page.locator('.settings-trail-tag .block-tag')).toHaveText(/claim/)
   } finally {
     await ws.close()
   }

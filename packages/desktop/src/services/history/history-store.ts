@@ -521,7 +521,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       // The definition IS a block, so focus can land on it.
       return cmd.id
     case 'setTagColor':
-    case 'setTagTrails':
+    case 'setTrailTag':
       return null
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
@@ -712,8 +712,8 @@ async function applyCommand(
       await svc.setTagColor(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
-    case 'setTagTrails': {
-      await svc.setTagTrails(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
+    case 'setTrailTag': {
+      await svc.setTrailTag(dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'bindTypedFieldRow': {

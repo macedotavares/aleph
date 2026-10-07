@@ -166,6 +166,9 @@ References entry (`ListedBlockEntry`, `ClonedBlockEntry`), per rule §10.
 
 ### A tag for new trails
 
+*Superseded 2026-10-07 by one trail tag chosen in Settings › Trails (TR1 as
+built, below).*
+
 A tag's settings gain a row after the task rows: `◦ New trails · Add` (or
 `Don't add`, the default). The drawer key is `:TRAILS: on`, after the task
 keys, written only when on. Every trail made from then on carries the tag,
@@ -218,14 +221,21 @@ Where the build differs from the text above, or settles what it left open:
 - **The junction** is a chip on the trail's row in Cloned in, "2 of 5". It
   opens the page's own node under the trail's path, so it navigates by the
   path, as a crumb on an entry does.
-- **New trails reaches the trails there are** (your answer, 2026-10-07,
+- **The trail tag reaches the trails there are** (your answer, 2026-10-07,
   after "My first trail" stayed without `#diário`, which was set after it
-  was made): turning the setting on tags every live trail outside the
-  schema, in the same undo step; turning it off takes it from none. A trail
-  never takes a tag from its stops.
+  was made): choosing it tags every live trail outside the schema, in the
+  same undo step; choosing another, or none, takes the old one from no
+  trail. A trail never takes a tag from its stops.
 - **A trail takes no Template rows** (your answer, 2026-10-07): a tag's
   Template would add rows that read as stops, so `seedLineageTemplates` and
   `broadcastTemplate` leave trails out, whoever tags them.
+- **One trail tag, chosen in Settings** (your word, 2026-10-07: "I don't
+  want to pollute the settings of all the tags just because of one or two
+  that will be chosen for trails"). Settings › Trails picks one tag or
+  none, or makes a new one from what is typed; the row left the tag's own
+  settings. The file is unchanged: `:TRAILS: on` on that tag's drawer, now
+  on one tag at most (`getTrailTag`, `setTrailTag`). The Settings pane drew
+  over its own popovers, so it sits under every popover now (990).
 - **The Kind clause** is `{"kind":"block-kind","is":"trail"}`, with search
   nodes and code blocks as the other two, and Not for the rest.
 - **The rename** covers the code, its comments and spec §11.12;

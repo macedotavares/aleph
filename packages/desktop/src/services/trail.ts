@@ -1,24 +1,24 @@
-// Making and unmaking trails (TR1, docs/plans/trails.md), each one undo
-// step. Every surface goes through here: the row menu's entries, a tag's
-// New trails row, and later Keep (TR3).
+// Making and unmaking trails (TR1, docs/plans/trails.md), and choosing the
+// workspace's trail tag, each one undo step. Every surface goes through
+// here: the row menu's entries, Settings › Trails, and later Keep (TR3).
 
-import { TRAIL_KIND } from '@aleph/shared'
+import { TRAIL_KIND, type TrailTag } from '@aleph/shared'
 import { historyStore } from './history/index.js'
 import { localDataService } from './local-data-service.js'
 
 /**
  * A row becomes a trail: its children become its stops, as they stand, and
- * it takes every tag set to join new trails that it doesn't carry yet.
+ * it takes the trail tag when it doesn't carry it yet.
  */
 export async function turnIntoTrail(blockId: string): Promise<void> {
-  const [joining, carried] = await Promise.all([
-    localDataService.listTrailTags(),
+  const [trailTag, carried] = await Promise.all([
+    localDataService.getTrailTag(),
     localDataService.getBlockTags(blockId),
   ])
-  const has = new Set(carried.map(t => t.tag))
+  const tag = trailTag !== null && !carried.some(t => t.tag === trailTag.name) ? trailTag.name : null
   await historyStore.batch('turn-into-trail', async () => {
     await localDataService.setBlockKind(blockId, TRAIL_KIND)
-    for (const tag of joining) if (!has.has(tag)) await localDataService.addTag(blockId, tag)
+    if (tag !== null) await localDataService.addTag(blockId, tag)
   }, blockId)
 }
 
@@ -28,17 +28,17 @@ export async function unmakeTrail(blockId: string): Promise<void> {
 }
 
 /**
- * A tag's New trails setting. Turned on, the tag goes on every trail there
- * is as well as every trail made from then on (your answer, 2026-10-07);
- * turned off, it comes off none. The trails tagged, through the recorded
- * `addTag`, and the setting are one undo step.
+ * Choose the trail tag, or none. A tag chosen goes on every trail there is
+ * as well as every trail made after (your answer, 2026-10-07); the one it
+ * replaces comes off none. The choice and the tags it adds are one undo
+ * step, through the recorded `addTag`.
  */
-export async function setTagJoinsTrails(tagId: string, tag: string, on: boolean): Promise<void> {
-  const before = await localDataService.getTagTrails(tagId)
-  if (before === on) return
-  const trails = on ? await localDataService.listTrailsWithoutTag(tagId) : []
-  await historyStore.batch('tag-joins-trails', async () => {
-    await localDataService.setTagTrails(tagId, on)
-    for (const id of trails) await localDataService.addTag(id, tag)
-  }, tagId)
+export async function chooseTrailTag(tag: TrailTag | null): Promise<void> {
+  const before = await localDataService.getTrailTag()
+  if ((before?.tagId ?? null) === (tag?.tagId ?? null)) return
+  const trails = tag !== null ? await localDataService.listTrailsWithoutTag(tag.tagId) : []
+  await historyStore.batch('trail-tag', async () => {
+    await localDataService.setTrailTag(tag?.tagId ?? null)
+    for (const id of trails) await localDataService.addTag(id, tag!.name)
+  }, tag?.tagId ?? before?.tagId ?? null)
 }

@@ -2549,11 +2549,13 @@ its stops under it, which Emacs reads as a heading with links.
   it, and its last stop's "Back to <trail>" goes on to the stop after it.
 - **Junctions.** On a stop's page, References' Cloned in lists each trail
   through it with the stop's place (§11.14).
-- **A tag for trails.** A tag's settings end with `◦ New trails · Add` or
-  `Don't add` (the default), kept as `:TRAILS: on` after the task keys.
-  Turned on, it tags every trail there is and every trail made after;
-  turned off, no trail loses it; one undo step either way. A trail never
-  takes a tag from its stops. A tag that extends it doesn't inherit it.
+- **The trail tag.** Settings › Trails picks one tag, or none, from the
+  tags or typed as a new one; every trail takes it, those there are when it
+  is chosen and every one made after. Another choice, or None, takes the old
+  tag from no trail. It applies at once and is one undo step in the outline.
+  The file keeps it as `:TRAILS: on` on that tag's drawer, after the task
+  keys; a file with the key on several tags reads as the first under Tags.
+  A trail never takes a tag from its stops.
 - **No Template rows.** A trail takes a tag's fields and colour, and none of
   its Template's rows, however it gets the tag: they would read as stops.
 - **Finding trails.** The Kind criterion (§6.7).
@@ -2727,10 +2729,11 @@ top strip, and the gap they need opens and closes with the sidebar.
 **The profile menu** holds Library and Schema, then "Settings…" (a gear).
 Library and Schema moved here on 2026-09-26, on trial. Settings (also Cmd+,)
 opens the Settings pane: a floating window with a section rail, Appearance
-first and alone for now (2026-10-01, `docs/plans/appearance-settings.md`).
-It casts no scrim, since the app behind it previews what it changes, and it
-behaves as a window: a click outside does nothing, its header drags it, its
-corner resizes it, and only Esc or its close button dismiss it.
+(2026-10-01, `docs/plans/appearance-settings.md`), Storage and Trails
+(§11.15). It casts no scrim, since the app behind it previews what it
+changes, and it behaves as a window: a click outside does nothing, its
+header drags it, its corner resizes it, and only Esc or its close button
+dismiss it. The popovers it opens draw above it.
 
 **Popovers** (the menus, the pickers, the calendar, the label and names
 editors) close by one rule: a press anywhere outside one, the title bar
