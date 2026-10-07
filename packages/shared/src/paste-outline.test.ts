@@ -10,10 +10,14 @@ describe('pasteHasStructure', () => {
     expect(pasteHasStructure('    indented line')).toBe(false)
     expect(pasteHasStructure('one\ntwo\nthree')).toBe(false)
     expect(pasteHasStructure('one\n\ntwo\n')).toBe(false)
+    // A first line alone indented carries on a sentence; lines indented alike are flat.
+    expect(pasteHasStructure(' 1\ntwo\nthree')).toBe(false)
+    expect(pasteHasStructure('  a\n  b')).toBe(false)
   })
 
   it('says yes to indentation, list items, Markdown headings and Org headings', () => {
     expect(pasteHasStructure('one\n  two')).toBe(true)
+    expect(pasteHasStructure('  a\n    b')).toBe(true)
     expect(pasteHasStructure('- one\n- two')).toBe(true)
     expect(pasteHasStructure('1. one\n2. two')).toBe(true)
     expect(pasteHasStructure('# Title\ntext')).toBe(true)

@@ -50,14 +50,17 @@ export function pasteIsOrg(text: string): boolean {
 
 /**
  * Whether a paste of several lines holds rows with depth or marks: Org
- * headings, an indented line, a list item or a Markdown heading. One line,
- * or lines with none of these, paste the old way.
+ * headings, a line deeper than the first, a list item or a Markdown heading.
+ * One line, or lines with none of these, paste the old way. The first line
+ * alone indented is no depth: " 1" pasted after "Plans for May" carries on
+ * its sentence.
  */
 export function pasteHasStructure(text: string): boolean {
   const ls = lines(text)
   if (ls.length < 2) return false
   if (pasteIsOrg(text)) return true
-  return ls.some(l => indentOf(l) > 0 || LIST_ITEM.test(l) || MD_HEADING.test(l))
+  const first = indentOf(ls[0]!)
+  return ls.some((l, i) => (i > 0 && indentOf(l) > first) || LIST_ITEM.test(l.trimStart()) || MD_HEADING.test(l))
 }
 
 /**
