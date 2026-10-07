@@ -669,7 +669,7 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
  * parent through every placement, since a cloned block has more than one
  * way to the root and any of them can lead back to `blockId`.
  */
-function isInsideItself(db: Ctx['db'], blockId: string, parentId: string): boolean {
+export function isInsideItself(db: Ctx['db'], blockId: string, parentId: string): boolean {
   const parentsOf = db
     .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL')
     .pluck()

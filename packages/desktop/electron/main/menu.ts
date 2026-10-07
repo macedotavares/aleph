@@ -26,6 +26,10 @@ export interface MenuActions {
   rebuildIndex: () => void
   /** Open the Settings pane in the renderer (the app menu's Settings…). */
   openSettings: () => void
+  /** Select All, which the renderer decides: a row's text, or every row (docs/plans/rows-on-the-clipboard.md). */
+  selectAll: () => void
+  /** Paste the clipboard's rows as clones of their nodes. */
+  pasteAsClones: () => void
 }
 
 export function buildAppMenu(actions: MenuActions): void {
@@ -74,9 +78,14 @@ export function buildAppMenu(actions: MenuActions): void {
       { role: 'cut' },
       { role: 'copy' },
       { role: 'paste' },
-      { role: 'pasteAndMatchStyle' },
+      // Aleph pastes plain text only, so Paste and Match Style did what
+      // Paste does; its shortcut places copied rows as clones
+      // (docs/plans/rows-on-the-clipboard.md).
+      { label: 'Paste as Clones', accelerator: 'Shift+CmdOrCtrl+V', click: () => actions.pasteAsClones() },
       { role: 'delete' },
-      { role: 'selectAll' },
+      // The renderer decides what Select All takes: a row's text first, then
+      // every row. Its Cmd+A never reaches the window (the note above).
+      { label: 'Select All', accelerator: 'CmdOrCtrl+A', click: () => actions.selectAll() },
     ],
   })
 

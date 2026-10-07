@@ -15,7 +15,6 @@ export function escapeHtml(s: string): string {
 import {
   UNTITLED_SEARCH_LABEL,
   codeTitle,
-  findBacktickSpans,
   formatOrgFileLink,
   isImageFileName,
   readInline,
@@ -267,27 +266,9 @@ export function joinContent(...contents: string[]): string {
   return writeInline(contents.flatMap(contentPieces))
 }
 
-/**
- * Typed or pasted text as a row's content: backticks around a word make it
- * code, as they do as you type (C2); anything that reads as Org's code
- * markup stays text.
- */
-export function textToContent(text: string): string {
-  return writeInline(backtickPieces(text))
-}
-
-/** `text` with its backtick pairs as code: the editor's rule for what is typed. */
-export function backtickPieces(text: string): InlinePiece[] {
-  const out: InlinePiece[] = []
-  let at = 0
-  for (const span of findBacktickSpans(text)) {
-    if (span.start > at) out.push({ kind: 'text', text: text.slice(at, span.start) })
-    out.push({ kind: 'code', text: text.slice(span.start + 1, span.end - 1), mark: '~' })
-    at = span.end
-  }
-  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
-  return out
-}
+// Typed or pasted text as a row's content lives in @aleph/shared, where a
+// paste of rows in the main process reads it too.
+export { backtickPieces, textToContent } from '@aleph/shared'
 
 /** The `[[file:…]]` attachments named in `content`, in order. */
 export function fileLinksIn(content: string): Array<{ path: string; label: string }> {

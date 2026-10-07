@@ -1,0 +1,343 @@
+// Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): what a copy
+// writes, and what a paste, a cut's paste, Paste as Clones and Duplicate
+// make of it. Each case drives the services the IPC calls.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { CopyRowsRequest, PasteTarget, RowsClipboardPayload } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import type { Ctx } from './context.js'
+import { deleteRendering } from './delete-rendering.js'
+import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
+import { copyRows } from './rows-clipboard.js'
+
+const STAMP = '[2026-10-07 Wed 09:00]'
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const CALENDAR = '00000000-0000-0000-0000-000000000003'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const MEETING = 'cb000000-0000-4000-a000-000000000001'
+const BUDGET = 'cb000000-0000-4000-a000-000000000002'
+const JOSE = 'cb000000-0000-4000-a000-000000000003'
+const ANDRE = 'cb000000-0000-4000-a000-000000000004'
+const PLANS = 'cb000000-0000-4000-a000-000000000005'
+const FIRST = 'cb000000-0000-4000-a000-000000000006'
+const CALL = 'cb000000-0000-4000-a000-000000000007'
+const EMPTY = 'cb000000-0000-4000-a000-000000000008'
+const YEAR = 'cb000000-0000-4000-a000-000000000009'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+// Meeting holds a plain row, José (tagged, so the Library files him) and
+// Bruno as an @-mention's clone. Bruno lives in Home. Plans is where rows
+// get pasted.
+const SOURCE = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** Meeting
+${drawer(MEETING)}**** Agreed on budget
+${drawer(BUDGET)}**** José  :pessoa:
+${drawer(JOSE)}**** [[ref:${ANDRE}][Bruno]]
+*** Bruno
+${drawer(ANDRE)}*** Plans
+${drawer(PLANS)}**** first
+${drawer(FIRST)}*** Call Ana about [[id:${JOSE}][José]]  :task:
+${drawer(CALL)}***
+${drawer(EMPTY)}** Library
+${drawer(LIBRARY)}** Calendar
+${drawer(CALENDAR)}*** 2026
+${drawer(YEAR)}`
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-paste-rows-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      return fn({ db, requestOrgSync: () => {}, workspace: 'test' })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const placementUnder = (ctx: Ctx, blockId: string, parentId: string) =>
+  ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as
+    | string
+    | undefined
+
+/** A parent's live rows, as [block id, content], in order. */
+const rowsUnder = (ctx: Ctx, parentId: string) =>
+  ctx.db
+    .prepare(
+      `SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
+        WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`,
+    )
+    .raw()
+    .all(parentId) as Array<[string, string]>
+
+const contents = (ctx: Ctx, parentId: string) => rowsUnder(ctx, parentId).map(r => r[1])
+
+function copy(ctx: Ctx, request: CopyRowsRequest): string {
+  return JSON.stringify(copyRows(ctx, request).payload)
+}
+
+function paste(ctx: Ctx, payload: string | null, target: PasteTarget, text = '', asClones = false) {
+  return pasteRows(ctx, { target, payload, text, asClones })
+}
+
+const endOfPlans: PasteTarget = { kind: 'end', parentId: PLANS }
+
+describe('a copy', () => {
+  it('writes a row in full, and what lives elsewhere as placement lines', () => {
+    withCtx(ctx => {
+      const copied = copyRows(ctx, { rows: [{ placementId: placementUnder(ctx, MEETING, HOME)!, blockId: MEETING }], mode: 'copy' })
+      const org = copied.payload.org
+      expect(org).toContain(`* Meeting\n:PROPERTIES:\n:ID: ${MEETING}\n`)
+      expect(org).toContain(`** Agreed on budget\n:PROPERTIES:\n:ID: ${BUDGET}\n`)
+      expect(org).toContain(`** [[id:${JOSE}][José]]\n`)
+      expect(org).toContain(`** [[ref:${ANDRE}][Bruno]]\n`)
+      expect(copied.plain).toBe(`* Meeting\n** Agreed on budget\n** [[id:${JOSE}][José]]\n** [[ref:${ANDRE}][Bruno]]\n`)
+      expect(copied.html).toContain('<li>Meeting<ul><li>Agreed on budget</li><li>José</li><li>Bruno</li></ul></li>')
+      expect(copied.payload.placements).toHaveLength(4)
+      expect(copied.payload.placements[0]).toBe(placementUnder(ctx, MEETING, HOME))
+      expect(copied.payload.workspace).toBe('test')
+      expect(copied.count).toBe(1)
+    })
+  })
+
+  it('writes a row that shows as a clone as its placement line', () => {
+    withCtx(ctx => {
+      const copied = copyRows(ctx, { rows: [{ placementId: placementUnder(ctx, ANDRE, MEETING)!, blockId: ANDRE }], mode: 'copy' })
+      expect(copied.payload.org).toBe(`* [[ref:${ANDRE}][Bruno]]\n`)
+      expect(copied.payload.rows[0]!.clone).toBe(true)
+    })
+  })
+
+  it('takes no calendar year, no anchor, and no tag', () => {
+    withCtx(ctx => {
+      const tag = ctx.db.prepare("SELECT id FROM blocks WHERE content = 'pessoa'").pluck().get() as string
+      const copied = copyRows(ctx, {
+        rows: [
+          { placementId: placementUnder(ctx, YEAR, CALENDAR)!, blockId: YEAR },
+          { placementId: placementUnder(ctx, HOME, ROOT)!, blockId: HOME },
+          { placementId: null, blockId: tag, listed: true },
+        ],
+        mode: 'copy',
+      })
+      expect(copied.count).toBe(0)
+    })
+  })
+})
+
+describe('a paste of copied rows', () => {
+  it('makes copies, and keeps what they hold that lives elsewhere the same node', () => {
+    withCtx(ctx => {
+      const payload = copy(ctx, { rows: [{ placementId: placementUnder(ctx, MEETING, HOME)!, blockId: MEETING }], mode: 'copy' })
+      const pasted = paste(ctx, payload, endOfPlans)
+      expect(contents(ctx, PLANS)).toEqual(['first', 'Meeting'])
+      const copyId = pasted.rows[0]!.blockId
+      expect(copyId).not.toBe(MEETING)
+      const inside = rowsUnder(ctx, copyId)
+      expect(inside.map(r => r[1])).toEqual(['Agreed on budget', 'José', 'Bruno'])
+      expect(inside[0]![0]).not.toBe(BUDGET)
+      expect(inside[1]![0]).toBe(JOSE)
+      expect(inside[2]![0]).toBe(ANDRE)
+      // The original is untouched.
+      expect(contents(ctx, MEETING)).toEqual(['Agreed on budget', 'José', 'Bruno'])
+      expect(pasted.headingPlacements).toHaveLength(4)
+      expect(pasted.headingPlacements[0]).toBe(pasted.rows[0]!.placementId)
+    })
+  })
+
+  it('carries tags, and a tagged copy gets its own Library entry', () => {
+    withCtx(ctx => {
+      const payload = copy(ctx, { rows: [{ placementId: placementUnder(ctx, CALL, HOME)!, blockId: CALL }], mode: 'copy' })
+      const pasted = paste(ctx, payload, endOfPlans)
+      const copyId = pasted.rows[0]!.blockId
+      expect(ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(copyId)).toEqual(['task'])
+      expect(placementUnder(ctx, copyId, LIBRARY)).toBeDefined()
+      // Its mention still names José.
+      expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(copyId)).toBe(
+        `Call Ana about [[id:${JOSE}][José]]`,
+      )
+    })
+  })
+
+  it('places a clone row as a clone, and refuses one under a parent that holds the node', () => {
+    withCtx(ctx => {
+      const payload = copy(ctx, { rows: [{ placementId: placementUnder(ctx, ANDRE, MEETING)!, blockId: ANDRE }], mode: 'copy' })
+      paste(ctx, payload, endOfPlans)
+      expect(placementUnder(ctx, ANDRE, PLANS)).toBeDefined()
+      const again = paste(ctx, payload, endOfPlans)
+      expect(again.refused).toBe(1)
+      expect(again.rows).toEqual([])
+      expect(contents(ctx, PLANS)).toEqual(['first', 'Bruno'])
+    })
+  })
+
+  it('lands after a row, before it, or in place of an empty one', () => {
+    withCtx(ctx => {
+      const text = 'one\n  two'
+      paste(ctx, null, { kind: 'after', placementId: placementUnder(ctx, FIRST, PLANS)! }, text)
+      expect(contents(ctx, PLANS)).toEqual(['first', 'one'])
+      paste(ctx, null, { kind: 'before', placementId: placementUnder(ctx, FIRST, PLANS)! }, 'zero\n  half')
+      expect(contents(ctx, PLANS)).toEqual(['zero', 'first', 'one'])
+      const pasted = paste(ctx, null, { kind: 'replace', placementId: placementUnder(ctx, EMPTY, HOME)! }, 'filled\n  in')
+      expect(pasted.receipt.replaced).toBe(EMPTY)
+      expect(contents(ctx, HOME)).toContain('filled')
+      expect(contents(ctx, HOME)).not.toContain('')
+    })
+  })
+
+  it('refuses the Library, a calendar year, and a tag\'s Fields, writing nothing', () => {
+    withCtx(ctx => {
+      const before = ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
+      expect(() => paste(ctx, null, { kind: 'end', parentId: LIBRARY }, 'a\n  b')).toThrow()
+      expect(() => paste(ctx, null, { kind: 'end', parentId: YEAR }, 'a\n  b')).toThrow()
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBe(before)
+    })
+  })
+})
+
+describe('a paste of text from outside', () => {
+  it('reads Org: an ID the index holds is a copy, one it lacks is kept', () => {
+    withCtx(ctx => {
+      const foreign = 'ff000000-0000-4000-a000-000000000001'
+      const text = `* Kept\n${drawer(foreign)}* Copied\n${drawer(BUDGET)}`
+      paste(ctx, null, endOfPlans, text)
+      const rows = rowsUnder(ctx, PLANS)
+      expect(rows.map(r => r[1])).toEqual(['first', 'Kept', 'Copied'])
+      expect(rows[1]![0]).toBe(foreign)
+      expect(rows[2]![0]).not.toBe(BUDGET)
+    })
+  })
+
+  it('turns a link to a node this workspace lacks into its label', () => {
+    withCtx(ctx => {
+      paste(ctx, null, endOfPlans, '* see [[id:ff000000-0000-4000-a000-0000000000ff][Ghost]] now\n* and [[id:' + JOSE + '][José]]\n')
+      expect(contents(ctx, PLANS)).toEqual(['first', 'see Ghost now', `and [[id:${JOSE}][José]]`])
+    })
+  })
+
+  it('reads indentation and Markdown as rows with depth, and task boxes', () => {
+    withCtx(ctx => {
+      const pasted = paste(ctx, null, endOfPlans, '- [ ] buy milk\n  - call `Ana`\nnext')
+      expect(contents(ctx, PLANS)).toEqual(['first', 'buy milk', 'next'])
+      const milk = pasted.rows[0]!.blockId
+      expect(contents(ctx, milk)).toEqual(['call ~Ana~'])
+      expect(ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(milk)).toBe('todo')
+    })
+  })
+})
+
+describe('a cut, pasted', () => {
+  it('moves the rows back in with their IDs, and a mention of them still resolves', () => {
+    withCtx(ctx => {
+      const placement = placementUnder(ctx, MEETING, HOME)!
+      const payload = copy(ctx, { rows: [{ placementId: placement, blockId: MEETING }], mode: 'cut' })
+      deleteRendering(ctx, placement)
+      expect(contents(ctx, HOME)).not.toContain('Meeting')
+      const pasted = paste(ctx, payload, endOfPlans)
+      expect(pasted.rows[0]).toEqual({ placementId: placement, blockId: MEETING })
+      expect(rowsUnder(ctx, PLANS).map(r => r[0])).toEqual([FIRST, MEETING])
+      expect(rowsUnder(ctx, MEETING).map(r => r[0])).toEqual([BUDGET, JOSE, ANDRE])
+      // A second paste of the same cut makes copies.
+      const again = paste(ctx, payload, endOfPlans)
+      expect(again.rows[0]!.blockId).not.toBe(MEETING)
+    })
+  })
+
+  it('places a cut clone again', () => {
+    withCtx(ctx => {
+      const placement = placementUnder(ctx, ANDRE, MEETING)!
+      const payload = copy(ctx, { rows: [{ placementId: placement, blockId: ANDRE }], mode: 'cut' })
+      deleteRendering(ctx, placement)
+      paste(ctx, payload, endOfPlans)
+      expect(placementUnder(ctx, ANDRE, MEETING)).toBeUndefined()
+      expect(placementUnder(ctx, ANDRE, PLANS)).toBeDefined()
+    })
+  })
+})
+
+describe('undo and redo', () => {
+  it('take a paste back and put it back with the same IDs', () => {
+    withCtx(ctx => {
+      const payload = copy(ctx, { rows: [{ placementId: placementUnder(ctx, MEETING, HOME)!, blockId: MEETING }], mode: 'copy' })
+      const pasted = paste(ctx, payload, endOfPlans)
+      const copyId = pasted.rows[0]!.blockId
+      undoPasteRows(ctx, pasted.receipt)
+      expect(contents(ctx, PLANS)).toEqual(['first'])
+      const receipt = redoPasteRows(ctx, pasted.receipt)
+      expect(rowsUnder(ctx, PLANS).map(r => r[0])).toEqual([FIRST, copyId])
+      undoPasteRows(ctx, receipt)
+      expect(contents(ctx, PLANS)).toEqual(['first'])
+    })
+  })
+
+  it('put a cut back where the cut left it', () => {
+    withCtx(ctx => {
+      const placement = placementUnder(ctx, MEETING, HOME)!
+      const payload = copy(ctx, { rows: [{ placementId: placement, blockId: MEETING }], mode: 'cut' })
+      deleteRendering(ctx, placement)
+      const pasted = paste(ctx, payload, endOfPlans)
+      undoPasteRows(ctx, pasted.receipt)
+      expect(contents(ctx, PLANS)).toEqual(['first'])
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(placement)).toBe(HOME)
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(MEETING)).toBeDefined()
+    })
+  })
+
+  it('give a replaced empty row back', () => {
+    withCtx(ctx => {
+      const pasted = paste(ctx, null, { kind: 'replace', placementId: placementUnder(ctx, EMPTY, HOME)! }, 'a\n  b')
+      undoPasteRows(ctx, pasted.receipt)
+      expect(rowsUnder(ctx, HOME).map(r => r[0])).toContain(EMPTY)
+    })
+  })
+})
+
+describe('Paste as Clones', () => {
+  it('places the copied rows themselves', () => {
+    withCtx(ctx => {
+      const payload = copy(ctx, { rows: [{ placementId: placementUnder(ctx, MEETING, HOME)!, blockId: MEETING }], mode: 'copy' })
+      const pasted = paste(ctx, payload, endOfPlans, '', true)
+      expect(pasted.rows[0]!.blockId).toBe(MEETING)
+      expect(ctx.db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(MEETING, PLANS)).toBe(1)
+      expect(pasted.receipt.placed).toHaveLength(1)
+    })
+  })
+})
+
+describe('Duplicate', () => {
+  it('puts copies right after each run of rows, a clone row as a copy', () => {
+    withCtx(ctx => {
+      const rows = [
+        { placementId: placementUnder(ctx, BUDGET, MEETING)!, blockId: BUDGET },
+        { placementId: placementUnder(ctx, JOSE, MEETING)!, blockId: JOSE },
+        { placementId: placementUnder(ctx, ANDRE, MEETING)!, blockId: ANDRE },
+      ]
+      const made = duplicateRows(ctx, { rows })
+      expect(contents(ctx, MEETING)).toEqual(['Agreed on budget', 'José', 'Bruno', 'Agreed on budget', 'José', 'Bruno'])
+      const ids = rowsUnder(ctx, MEETING).map(r => r[0])
+      expect(new Set(ids).size).toBe(6)
+      expect(made.rows).toHaveLength(3)
+      undoPasteRows(ctx, made.receipt)
+      expect(contents(ctx, MEETING)).toEqual(['Agreed on budget', 'José', 'Bruno'])
+    })
+  })
+})
+
+describe('the payload', () => {
+  it('is refused when its version is unknown, and the text pastes instead', () => {
+    withCtx(ctx => {
+      const payload = JSON.parse(copy(ctx, { rows: [{ placementId: placementUnder(ctx, MEETING, HOME)!, blockId: MEETING }], mode: 'copy' })) as RowsClipboardPayload
+      const stale = JSON.stringify({ ...payload, version: 99 })
+      paste(ctx, stale, endOfPlans, 'from the text\n  below')
+      expect(contents(ctx, PLANS)).toEqual(['first', 'from the text'])
+    })
+  })
+})

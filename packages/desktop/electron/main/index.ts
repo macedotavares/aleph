@@ -308,6 +308,18 @@ void app.whenReady().then(() => {
       const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
       win?.webContents.send('aleph:open-settings')
     },
+    // The Edit menu's own items (docs/plans/rows-on-the-clipboard.md). With
+    // DevTools in front, they act there as the roles did.
+    selectAll: () => {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.selectAll()
+      else win?.webContents.send('aleph:select-all')
+    },
+    pasteAsClones: () => {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.paste()
+      else win?.webContents.send('aleph:paste-as-clones')
+    },
   })
   // The workspace opens once the app is ready, so an edit made outside Aleph
   // can be asked about before the window shows (P2). The first launch after

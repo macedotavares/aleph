@@ -33,6 +33,9 @@ import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
+import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
+import { copyRows } from '../services/rows-clipboard.js'
+import type { PasteReceipt } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
@@ -378,5 +381,51 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.blocks.filter(b => b['kind'] === 'code').map(b => b['code_header'])).toContain('python :results output')
     // The template row's copy on the project is a code block too.
     expect(kept.blocks.filter(b => b['kind'] === 'code' && b['content'] === 'echo one\necho two')).toHaveLength(2)
+  })
+
+  // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): what a
+  // paste writes is what a load of the saved file builds.
+  const copyOf = (ctx: Ctx, blockId: string, parentId: string, mode: 'copy' | 'cut' = 'copy') =>
+    JSON.stringify(copyRows(ctx, { rows: [{ placementId: placementOf(ctx, blockId, parentId), blockId }], mode }).payload)
+
+  it('after pastes of copied rows, of Org with tags and fields, and of indented text', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: copyOf(ctx, PROJECT, HOME), text: '' })
+      pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: copyOf(ctx, WRITE, HOME), text: '' })
+      pasteRows(ctx, {
+        target: { kind: 'end', parentId: HOME },
+        payload: null,
+        text: `* TODO Pasted task  :task:\n:PROPERTIES:\n:status: [[id:${TODO}][Todo]]\n:END:\n** under it\n* new [[id:${PERSON}][Ana]] and [[id:ff000000-0000-4000-a000-0000000000ff][Ghost]]  :fresh_tag:\n`,
+      })
+      pasteRows(ctx, { target: { kind: 'end', parentId: PROJECT }, payload: null, text: '- one\n  - two\n- three' })
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after a cut pasted elsewhere, Paste as Clones, and a Duplicate', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const payload = copyOf(ctx, STEP, PROJECT, 'cut')
+      deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))
+      pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload, text: '' })
+      pasteRows(ctx, { target: { kind: 'end', parentId: PROJECT }, payload: copyOf(ctx, PERSON, HOME), text: '', asClones: true })
+      duplicateRows(ctx, { rows: [{ placementId: placementOf(ctx, WRITE, HOME), blockId: WRITE }] })
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after a paste undone in a second session', () => {
+    let receipt: PasteReceipt | null = null
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        receipt = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: copyOf(ctx, PROJECT, HOME), text: '' }).receipt
+      },
+      ctx => {
+        undoPasteRows(ctx, receipt!)
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
   })
 })

@@ -9,12 +9,13 @@
 // unchanged.
 
 import { dialog, ipcMain, nativeTheme, shell } from 'electron'
-import { isThemePreference, type RenamedAsset } from '@aleph/shared'
+import { isThemePreference, type CopyRowsRequest, type RenamedAsset } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
 import { relinkAsset } from '../services/asset-links.js'
+import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import {
   adoptWorkspace,
@@ -81,6 +82,24 @@ export function registerIpc(deps: IpcDeps): void {
       throw ipcFailure(channel, args, err)
     }
   })
+
+  // A copy of rows (docs/plans/rows-on-the-clipboard.md): synchronous, the
+  // only channel that is, since the copy event sets its data before it
+  // returns. A failure travels back as a value; a throw here would leave
+  // the renderer waiting.
+  ipcMain.on('aleph:copy-rows-sync', (event, request: CopyRowsRequest) => {
+    const ctx = deps.getCtx()
+    try {
+      if (ctx === null) throw new Error('No workspace is open; cannot copy rows')
+      event.returnValue = { ok: true, value: copyRows(ctx, request) }
+    } catch (err) {
+      console.error('[ipc] copy-rows-sync failed:', err)
+      event.returnValue = { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  // The window's own paste, as the Edit menu's Paste runs it: Paste as
+  // Clones marks the next paste, then asks for it.
+  ipcMain.handle('aleph:trigger-paste', event => event.sender.paste())
 
   ipcMain.handle('aleph:get_org_path', () => deps.getOrgPath())
   ipcMain.handle('aleph:get_workspace_status', () => deps.getWorkspaceStatus())

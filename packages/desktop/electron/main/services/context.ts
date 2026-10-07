@@ -7,6 +7,7 @@
 import type { SemanticIndex } from './semantic-search.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
+import type { SerializeData } from '@aleph/org'
 import { readNames } from './names.js'
 
 /**
@@ -23,6 +24,14 @@ export interface Ctx {
   requestOrgSync: () => void
   /** The open workspace's semantic index; absent in tests and without a model. */
   semantic?: SemanticIndex
+  /**
+   * The org writer's input as of now, for a copy of rows
+   * (docs/plans/rows-on-the-clipboard.md): the session's writer brought up
+   * to the index. Absent in tests, where a copy reads it whole.
+   */
+  serializeData?: () => SerializeData
+  /** The open workspace's key, which a copy of rows stamps on its payload. */
+  workspace?: string
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

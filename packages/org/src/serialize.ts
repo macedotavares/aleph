@@ -408,6 +408,8 @@ export interface SubtreeOptions {
   childAsLink: (blockId: string, parentId: string) => boolean
   /** Filled with each heading's block and parent, in the order written. */
   headings?: Array<{ blockId: string; parentId: string }>
+  /** The roots' level; 1 unless the caller wrote a heading above them. */
+  level?: number
 }
 
 /**
@@ -435,6 +437,6 @@ export function serializeSubtree(data: SerializeData, roots: SubtreeRoot[], opti
     }
     path.delete(blockId)
   }
-  for (const root of roots) walk(root.blockId, root.parentId, 1, root.asLink)
+  for (const root of roots) walk(root.blockId, root.parentId, options.level ?? 1, root.asLink)
   return out.join('')
 }

@@ -31,6 +31,7 @@ import * as globalSearch from '../services/global-search.js'
 import * as codeBlocks from '../services/code-blocks.js'
 import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
+import * as pasteRows from '../services/paste-rows.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -159,6 +160,12 @@ export const HANDLERS: Record<string, Handler> = {
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
   undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
+  // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). The copy is
+  // the synchronous 'aleph:copy-rows-sync' in ./index.ts.
+  paste_rows: (c, x) => pasteRows.pasteRows(c, a(x, 'request')),
+  undo_paste_rows: (c, x) => pasteRows.undoPasteRows(c, a(x, 'receipt')),
+  redo_paste_rows: (c, x) => pasteRows.redoPasteRows(c, a(x, 'receipt')),
+  duplicate_rows: (c, x) => pasteRows.duplicateRows(c, a(x, 'request')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
   create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
   get_block_references: (c, x) =>

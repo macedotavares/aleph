@@ -36,6 +36,9 @@ import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement, pinBlock, unpinBlock } from '../services/placements.js'
+import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
+import { copyRows } from '../services/rows-clipboard.js'
+import type { PasteReceipt } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
 import { settleLabels } from '../services/labels.js'
@@ -138,7 +141,8 @@ async function withWorkspace(fn: (ctx: Ctx, check: (label: string) => void) => v
         )
       }
     }
-    await fn({ db, requestOrgSync: () => {} }, check)
+    // A copy of rows reads the writer's own model, as the session's does.
+    await fn({ db, requestOrgSync: () => {}, serializeData: () => writer.currentData() }, check)
     writer.uninstall()
   } finally {
     db.close()
@@ -350,6 +354,24 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('turned back')
     })
   })
+
+  it('after a copy, a paste, a cut pasted, a Duplicate and an undo (docs/plans/rows-on-the-clipboard.md)', () => {
+    return withWorkspace((ctx, check) => {
+      const copied = (blockId: string, parentId: string, mode: 'copy' | 'cut' = 'copy') =>
+        JSON.stringify(copyRows(ctx, { rows: [{ placementId: placementOf(ctx.db, blockId, parentId), blockId }], mode }).payload)
+      const pasted = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: copied(PROJECT, HOME), text: '' })
+      check('pasted')
+      const cut = copied(PERSON, HOME, 'cut')
+      deleteRendering(ctx, placementOf(ctx.db, PERSON, HOME))
+      check('cut')
+      pasteRows(ctx, { target: { kind: 'end', parentId: PROJECT }, payload: cut, text: '' })
+      check('the cut pasted')
+      duplicateRows(ctx, { rows: [{ placementId: placementOf(ctx.db, STEP, PROJECT), blockId: STEP }] })
+      check('duplicated')
+      undoPasteRows(ctx, pasted.receipt)
+      check('the paste undone')
+    })
+  })
 })
 
 describe('a tag change writes what it touches (P3)', () => {
@@ -413,6 +435,9 @@ describe('a random walk over the same operations', () => {
           .all(TAGS) as string[]
       const trashed = () => ctx.db.prepare('SELECT block_id FROM trash ORDER BY 1').pluck().all() as string[]
       let n = 0
+      const pastes: PasteReceipt[] = []
+      // The clipboard steps that went through, so a walk that only ever refuses them fails.
+      let clipboardSteps = 0
       const ops: Array<() => void> = [
         () => updateBlock(ctx, pick(live()), `Text ${n}`, null),
         () => updateBlock(ctx, pick(live()), `Link to [[id:${pick(live())}][x]] ${n}`, null),
@@ -460,6 +485,38 @@ describe('a random walk over the same operations', () => {
             .all() as string[]
           if (codes.length > 0) setBlockKind(ctx, pick(codes), null)
         },
+        // Rows on the clipboard: copied, cut and pasted, as clones, duplicated, undone.
+        () => {
+          const placement = pick(placements())
+          const blockId = ctx.db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck().get(placement) as string
+          const mode = random() < 0.3 ? 'cut' : 'copy'
+          const payload = JSON.stringify(copyRows(ctx, { rows: [{ placementId: placement, blockId }], mode }).payload)
+          if (mode === 'cut') deleteRendering(ctx, placement)
+          pastes.push(
+            pasteRows(ctx, { target: { kind: 'end', parentId: pick([HOME, ...live()]) }, payload, text: '', asClones: random() < 0.2 })
+              .receipt,
+          )
+          clipboardSteps++
+        },
+        () => {
+          const placement = pick(placements())
+          const blockId = ctx.db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck().get(placement) as string
+          pastes.push(duplicateRows(ctx, { rows: [{ placementId: placement, blockId }] }).receipt)
+          clipboardSteps++
+        },
+        () => {
+          const receipt = pastes.pop()
+          if (receipt !== undefined) undoPasteRows(ctx, receipt)
+          if (receipt !== undefined) clipboardSteps++
+        },
+        () =>
+          pastes.push(
+            pasteRows(ctx, {
+              target: { kind: 'end', parentId: pick([HOME, ...live()]) },
+              payload: null,
+              text: `- pasted ${n}\n  - [[id:${pick(live())}][x]] under\n- next ${n}`,
+            }).receipt,
+          ),
       ]
       for (n = 0; n < 2000; n++) {
         // A statement's native memory goes back when the process yields, as
@@ -473,6 +530,7 @@ describe('a random walk over the same operations', () => {
         }
         check(`step ${n}`)
       }
+      expect(clipboardSteps).toBeGreaterThan(100)
     })
   }, 120_000)
 })

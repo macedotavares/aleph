@@ -13,7 +13,7 @@
 // rollback takes their rows with it.
 
 import type { Database } from 'better-sqlite3'
-import { serialize, type OwnLinesCache } from '@aleph/org'
+import { serialize, type OwnLinesCache, type SerializeData } from '@aleph/org'
 import { holdsRows, isAnchor } from '../org-file-state.js'
 import { SerializeModel } from './serialize-data.js'
 
@@ -167,8 +167,44 @@ export class OrgWriter {
     this.coldReason = reason
   }
 
+  /**
+   * The writer's input as of now: the model brought up to the index, with no
+   * save. A copy of rows writes its clipboard text from it
+   * (docs/plans/rows-on-the-clipboard.md), so a copy reads what changed and
+   * no more, as a save does. Call it outside a transaction that may roll
+   * back: the model would keep what the rollback undid.
+   */
+  currentData(): SerializeData {
+    return this.refresh().model.data
+  }
+
   /** The text the file should hold now. */
   render(): RenderedOrg {
+    const { model, full, read, lists } = this.refresh()
+    const db = this.db
+
+    this.cache.rendered = 0
+    const written = new Set<string>()
+    const text = serialize(model.data, written, this.cache)
+
+    const unwritten: string[] = []
+    let ask: ((id: string) => boolean) | null = null
+    for (const id of model.blockIds) {
+      if (written.has(id) || isAnchor(id)) continue
+      let held = this.holds.get(id)
+      if (held === undefined) {
+        ask ??= holdsRows(db)
+        held = ask(id)
+        this.holds.set(id, held)
+      }
+      if (held) unwritten.push(id)
+    }
+
+    return { text, written, unwritten, full, read, lists, rendered: this.cache.rendered }
+  }
+
+  /** Bring the model up to the index: what the writes since the last call touched, or all of it. */
+  private refresh(): { model: SerializeModel; full: string | null; read: number; lists: number } {
     const db = this.db
     const changed = db.prepare(`SELECT id FROM ${CHANGES}`).pluck().all() as string[]
     const parents = db.prepare(`SELECT id FROM ${PARENTS}`).pluck().all() as string[]
@@ -191,32 +227,6 @@ export class OrgWriter {
       for (const id of changed) this.holds.delete(id)
       for (const id of parents) this.holds.delete(id)
     }
-
-    this.cache.rendered = 0
-    const written = new Set<string>()
-    const text = serialize(this.model.data, written, this.cache)
-
-    const unwritten: string[] = []
-    let ask: ((id: string) => boolean) | null = null
-    for (const id of this.model.blockIds) {
-      if (written.has(id) || isAnchor(id)) continue
-      let held = this.holds.get(id)
-      if (held === undefined) {
-        ask ??= holdsRows(db)
-        held = ask(id)
-        this.holds.set(id, held)
-      }
-      if (held) unwritten.push(id)
-    }
-
-    return {
-      text,
-      written,
-      unwritten,
-      full,
-      read,
-      lists: full === null ? parents.length : 0,
-      rendered: this.cache.rendered,
-    }
+    return { model: this.model, full, read, lists: full === null ? parents.length : 0 }
   }
 }

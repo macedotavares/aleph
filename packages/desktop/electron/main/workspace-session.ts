@@ -35,7 +35,7 @@ import {
   type OutsideEditAnswer,
   type OutsideEditQuestion,
 } from './outside-edit.js'
-import { adoptLegacyIndex, workspaceIndexDir } from './workspace-index.js'
+import { adoptLegacyIndex, workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
@@ -402,7 +402,13 @@ export function createWorkspaceSession(
     }
 
     current = {
-      ctx: semantic === null ? { db, requestOrgSync } : { db, requestOrgSync, semantic },
+      ctx: {
+        db,
+        requestOrgSync,
+        ...(semantic === null ? {} : { semantic }),
+        serializeData: () => writer.currentData(),
+        workspace: workspaceKey(next.dir ?? orgPath),
+      },
       orgPath,
       release: lock.release,
       cancel,
