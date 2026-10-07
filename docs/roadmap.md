@@ -467,7 +467,7 @@ clean a walk up stay pliable, tuned on the author's own walks.
 |---|---|---|---|
 | TR1 | The trail node: `:KIND: trail`, walking it, junctions in References, a tag setting that joins new trails, a Kind criterion, the breadcrumbs' "trail" renamed "path" | M | |
 | TR2 | Recording: walks logged locally, a switch, a replay script; nothing else on screen | S, then two weeks of use | |
-| TR3 | Came by and Keep: the walk rules as data, the caption line, a kept walk becomes a trail on today | M | |
+| TR3 | Came by and Keep: the walk rules as data, a Walks section on each day, the caption line, a kept walk becomes a trail on its day | M | |
 
 ### Parked in phase 1
 

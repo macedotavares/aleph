@@ -22,6 +22,18 @@ before its exit: TR1 the trail node, TR2 recording, TR3 Came by and Keep.
   what leaves the machine. Parked.
 - Before phase 1's exit.
 
+Later the same day:
+
+- The keys that step along a trail are Cmd+Opt+↑ and ↓. A chord on `[`
+  or `]` takes Option on a Portuguese layout, three keys for one step.
+- A trail's bullet is three dots joined by a line. You may redraw it later.
+- Walks are reviewed on the day they were walked: a Walks section on each
+  day's page ([Walks on the day](#walks-on-the-day)). It shows every walk of
+  3 stops or more, the ones that ended in something made marked, and a walk
+  kept from an earlier day becomes a trail on that day.
+- Proposed, for your word: Came by with several walks
+  ([Came by](#came-by)).
+
 ## From Bush
 
 Bush's memex (1945) ties two items together, "the important thing", and a
@@ -124,17 +136,18 @@ the serializer's round trip, and a test.
 The row menu's "Turn into trail" and "Turn into plain block", as for search
 nodes. A plain block keeps its children, which become the stops. Code
 blocks, search nodes and the system containers don't offer it. An untitled
-trail reads "Untitled trail". Its bullet's mark goes through
-`design-system.md` before it's drawn.
+trail reads "Untitled trail". Its bullet is three dots joined by a line,
+a line glyph like the search node's, entered in `design-system.md` with it.
 
 ### Walking
 
 Hoist a stop from a trail's page, and the stop's page shows a bar under the
 breadcrumbs: previous, "Why step 3 loses people · 4 of 6", next. Previous
 and next open the neighbouring stops with the trail kept in the view, so
-the bar stays as you go. A key steps each way, held to step quickly (Bush's
-lever, "rapidly or slowly"); the keys are chosen against the keyboard model
-(spec §11.4) in the stage's pass. On a side trail the bar is the side
+the bar stays as you go. Cmd+Opt+↑ and ↓ step each way, held to step quickly
+(Bush's lever, "rapidly or slowly"). The arrows read as the trail's page
+lists its stops, top to bottom, and they sit beside Cmd+Opt+← and →, which
+act on the whole view too. Arrows are the same on every layout. On a side trail the bar is the side
 trail's, and its last stop offers the way back to the main trail.
 
 The trail the view came by is view state: a field on `AppView`, beside the
@@ -259,35 +272,58 @@ with nothing to migrate. With the raw log recorded generously, the rules
 as data, and the replay script, a rule can be tried on the last two weeks
 before it ships. Each rule has a unit test on a hand-written log.
 
+### A walk, shown
+
+One rendering of a walk serves the day's Walks section and Came by: a
+closed row reading "Onboarding funnel → Step 3 asks for commitment ·
+5 stops", with its time, and a mark when it ended in something made. Opened,
+its stops show under it as node rows: `OutlineItem`, live and editable, tree
+gestures refused, as a search node's results are (rule §10). The steps the
+rules dropped show dimmed between them, and a click brings one in or takes
+one out. "Keep as trail" sits at the foot. A kept walk reads by its trail's
+name.
+
+### Walks on the day
+
+Each day's page in Calendar shows a Walks section below its outline, beside
+References: that day's walks of 3 stops or more, newest first, the ones that
+ended in something made marked. It's view state, in no file, and a day older
+than 14 days shows none, as the log keeps no more. A day with no walks shows
+no section. This is where a walk that made nothing is found: reading,
+looking something up.
+
 ### Came by
 
-On a node's page, when the node was made at the end of a qualifying walk in
-the last 14 days, a caption line under the title, as the other names show:
-"Came by 5 stops". It's hidden otherwise and takes no space.
+On a node's page, a caption line under the title, as the other names show,
+for the walks of the last 14 days that ended in something made on this
+node: the node itself, a link, a row. A walk that only stopped here, idle,
+shows on its day alone. The line is hidden when there are none and takes no
+space.
 
-A click opens the stops under it, as node rows: `OutlineItem`, live and
-editable, tree gestures refused, as a search node's results are (rule
-§10). The steps the rules dropped show dimmed between them, and a click
-brings one in or takes one out. "Keep as trail" sits at the foot.
+Proposed, for your word (2026-10-07): with one walk the line reads "Came by
+5 stops", and a click opens its stops. With several it reads "Came by 3
+walks", and a click opens them, newest first, each a closed walk with its
+date. A kept walk shows by its trail's name: "Came by · Why step 3 loses
+people", and "· 2 more walks" while others stay unkept.
 
 ### Keep
 
-Keep makes a trail at the end of today's day: the stops in order, then the
-node itself as the last stop. Its title starts as the node's text,
+Keep makes a trail at the end of the day the walk was walked: today's for a
+walk of today, that day's for an earlier one. The stops come in order, then
+the node itself as the last stop. Its title starts as the node's text,
 selected, so you name it by typing. It carries every tag set to join new
 trails. One undo step takes it back.
 
-Once kept, the line reads "Came by · Why step 3 loses people", and the
-junction shows it in References.
+Once kept, the walk reads by the trail's name in Came by and on its day,
+and the junction shows it in References.
 
-A walk that ended in a link, with no new node, is kept from the title's row
-menu, "Keep the walk here as a trail", with the page's node as the last
-stop.
+A walk that ended in a link, with no new node, is kept the same way: Came
+by on the page it ended on lists it, with the page's node as the last stop.
 
 ### TR3 tests
 
-`compressWalk` per rule; Came by's threshold; Keep's trail on today, its
-tags, and its undo; e2e in the hidden window (`ALEPH_BACKGROUND=1`): a
+`compressWalk` per rule; Came by's threshold and its count; the day's
+Walks; Keep's trail on its day, its tags, and its undo; e2e in the hidden window (`ALEPH_BACKGROUND=1`): a
 walk, a node made at its end, Came by, Keep.
 
 ## Later phases
@@ -317,5 +353,6 @@ walk, a node made at its end, Came by, Keep.
   junction later.
 - **Walking a search node's results**: a search node stays a search node,
   and its sort is an open item of its own.
-- **A list of recent walks**: if Came by turns out to be too narrow a door,
-  after the two weeks.
+- **A list of every walk** across days: the day's Walks section and Came by
+  are the two doors. One more comes if both turn out too narrow, after the
+  two weeks.

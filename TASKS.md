@@ -26,7 +26,7 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 4. **C3** ✅ shipped 2026-10-06, code blocks: rows of kind `code`, an Org source block in the file, coloured, with a copy button ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)). The Outliner entry "Inline code and code blocks" below.
 5. **TR1**, the trail node: `:KIND: trail`, walked with previous and next, its junctions in References, a tag setting that joins new trails, a Kind criterion, and the breadcrumbs' "trail" renamed "path" ([`docs/plans/trails.md`](docs/plans/trails.md)). The Outliner entry "Trails" below.
 6. **TR2**, recording: walks logged locally, always on, with a switch and a replay script, and nothing else on screen. Two weeks of your walks then set TR3's numbers.
-7. **TR3**, Came by and Keep: the walk rules as data, the "Came by" line under a node's title, and a kept walk as a trail on today.
+7. **TR3**, Came by and Keep: the walk rules as data, a Walks section on each day's page, the "Came by" line under a node's title, and a kept walk as a trail on the day it was walked.
 
 Trails joined the queue 2026-10-07, before the phase's exit, which is a judgement of feel.
 
