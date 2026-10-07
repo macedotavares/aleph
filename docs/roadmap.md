@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1–H3) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled, with F7's time travel. X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -116,9 +116,9 @@ a later one, or is parked
   semantic search (S1–S4). The table view in search nodes (T8) is parked.
 - Trails (TR1–TR3), picked by the author 2026-10-07: F5 from
   [Beyond the other tools](#beyond-the-other-tools-2026-10-05).
-- History (H1–H3), picked by the author 2026-10-08: versioning from
-  [Unscheduled](#unscheduled), with F7's time travel
-  ([`plans/history.md`](./plans/history.md)).
+- History (H1, H2), picked by the author 2026-10-08: versioning from
+  [Unscheduled](#unscheduled) ([`plans/history.md`](./plans/history.md)).
+  H3, F7's time travel, parked the same night.
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
 - The open backlog in `TASKS.md`. Its bugs and improvements belong to this
@@ -130,7 +130,7 @@ Tabs, a command palette and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 → H2 → H3
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 → H2
 ```
 
 Rationale:
@@ -154,7 +154,7 @@ Rationale:
 - **History after the queue.** Picked by the author 2026-10-08, with the
   queue done. H1, the store, comes first and shows nothing: every version
   it keeps from then on is one H2 can show, so it should run before the
-  views exist. H3 is mostly H2's view opened on a date, so it comes last.
+  views exist.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -478,14 +478,16 @@ clean a walk up stay pliable, tuned on the author's own walks.
 Versioning, from [Unscheduled](#versioning-and-history), joined phase 1 on
 2026-10-08. The plan is [`plans/history.md`](./plans/history.md), with the
 author's answers of that day: Aleph bundles its own git from H1; a version
-of a node is the page, the node and the outline below it; Restore is an
-exact revert; history tracks the org file alone.
+of a node is the page, the node and the outline below it; Restore stays
+inside the page, rows added since stay, rows removed since come back, and a
+row that also lives elsewhere comes back as a copy; history tracks the org
+file alone. H3, time travel, was parked the same night.
 
 | Stage | What | Size | Status |
 |---|---|---|---|
 | H1 | The history store: commits with no UI, each naming the blocks and pages it changed and its writer; the bundled git; survival and upkeep | M | |
 | H2 | A node's history: the page at a version, read-only through `OutlineItem`, its versions, Restore | L | |
-| H3 | Time travel: the outline and search nodes as of a date | S–M | |
+| H3 | Time travel: the outline and search nodes as of a date. Parked 2026-10-08 | S–M | Parked |
 
 ### Parked in phase 1
 
@@ -959,7 +961,7 @@ takes when the author picks them. Where each one went:
 | F4 | Typed links | Relations are fields: `TASKS.md`, Properties & tags (a mention into a value) and Graph (edges by field). Ad-hoc keys and T5 were already filed. |
 | F5 | Trails | Phase 1, TR1–TR3 ([`plans/trails.md`](./plans/trails.md)); published trails in phase 3's Open decisions, trails between workspaces in phase 5's Decide first |
 | F6 | Where a block came from | `TASKS.md`, Org file & data integrity; on the wire, phase 3 |
-| F7 | Time travel and a block's history | Phase 1, H2–H3 ([`plans/history.md`](./plans/history.md)) |
+| F7 | Time travel and a block's history | Phase 1, H2; time travel (H3) parked ([`plans/history.md`](./plans/history.md)) |
 
 Its three principles, narrowed, went into spec §2 and `CLAUDE.md` the same
 day: a view the user configures is a block in the file; content written by
@@ -1070,8 +1072,10 @@ Settled questions, kept here so they aren't relitigated:
 - **History joins phase 1** as H1–H3, after the queue. Aleph bundles its
   own git from H1 (dugite's build); commits are plumbing from the text
   Aleph holds, with no work tree; history tracks the org file alone; a
-  version of a node is the page; Restore is an exact revert. See
-  [`plans/history.md`](./plans/history.md). *(2026-10-08)*
+  version of a node is the page; Restore stays inside the page: rows added
+  since stay, rows removed since come back, and nothing outside the page
+  changes, a node that also lives elsewhere coming back as a copy. H3, time
+  travel, parked. See [`plans/history.md`](./plans/history.md). *(2026-10-08)*
 
 ---
 

@@ -15,6 +15,10 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
+- [BUG] switching sections (in the sidebar) while the settings window is open leads to outline content first rendering *over* the settings, before disappearing behind it. If this is unsolvable, i'd be ok with blocking the rest of the UI when the settings are open.
+- [IMPROVEMENT] settings window: give transparency and glass blur to the settings sidebar.
+- [IMPROVEMENT] Workspace picker: the hover state color should be more neutral and possibly have some transparency. the tinted bg clashes with the colors from (or seen through) the sidebar.
+
 ## Next up
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
@@ -28,10 +32,9 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 7. **TR3** ✅ shipped 2026-10-07, Came by and Keep: the walk rules as data, a Walks section on each day's page, the "Came by" line under a node's title, and a kept walk as a trail on the day it was walked ([`docs/plans/trails.md`](docs/plans/trails.md), TR3 as built). The Outliner entry "Trails" below.
 
 8. **H1**, the history store: Aleph commits the org file to a git repo of its own in app data, with its own bundled git, and keeps every version; each commit names the blocks and pages it changed and who made it (Aleph, an edit outside it). Nothing on screen ([`docs/plans/history.md`](docs/plans/history.md)).
-9. **H2**, a node's history: "History" on a row's menu and the title's, the page as it was at each version, read-only, and Restore as an exact revert. Takes the Org file entry "Time travel and a block's history" below, with H3.
-10. **H3**, time travel: the outline and search nodes as of a date.
+9. **H2**, a node's history: "History" on a row's menu and the title's, the page as it was at each version, read-only, under a bar; Restore stays inside the page, a node that also lives elsewhere coming back as a copy. Takes the Org file entry "Time travel and a block's history" below. H3, time travel, is Parked.
 
-Trails joined the queue 2026-10-07, before the phase's exit, which is a judgement of feel. History (H1–H3) joined it 2026-10-08, at your pick. After H3, what's left before the exit is your call on feel, and a decision on each `[ASK FIRST]` item (the roadmap's Gaps against other tools).
+Trails joined the queue 2026-10-07, before the phase's exit, which is a judgement of feel. History (H1, H2) joined it 2026-10-08, at your pick. After H2, what's left before the exit is your call on feel, and a decision on each `[ASK FIRST]` item (the roadmap's Gaps against other tools).
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it. An item tagged `[ASK FIRST]` waits for your go-ahead, and each gets a decision at phase 1's exit ([`docs/roadmap.md`](docs/roadmap.md), Gaps against other tools).
 
@@ -210,7 +213,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 - [ ] [QUESTION] Should a property value keep children? Found 2026-09-28 with the item above. Two shapes: (a) write them, under the block that holds the value, in a heading the loader knows by `:KIND: value`, beside the drawer line that keeps the value (O5's decision stands; CLAUDE.md's reserved kinds gain `value`; a value several blocks point at needs a rule for where its heading goes); (b) keep the refusal. `docs/plans/o5-value-serialization.md` has the drawer decision; `property-value-fold.md` turned down values as child headings; in (a) the value stays on its drawer line.
 - [ ] [FEATURE] [ASK FIRST] Time travel and a block's history: the outline, or a search node's results, as of a past date, and every version a block has had, when, and which writer made it (Aleph, an edit outside it, the phone). F7 from the 2026-10-05 brainstorm. It stands on versioning's history store, git kept in app data ([`docs/roadmap.md`](docs/roadmap.md), Versioning and history), and comes with it.
-  Your go-ahead, 2026-10-08: picked, as H1–H3 (Next up). Your answers: git bundled from H1; a version of a node is the page; Restore is an exact revert; history tracks the org file alone ([`docs/plans/history.md`](docs/plans/history.md)).
+  Your go-ahead, 2026-10-08: picked, as H1 and H2 (Next up). Your answers: git bundled from H1; a version of a node is the page; Restore stays inside the page, a node that also lives elsewhere coming back as a copy; history tracks the org file alone ([`docs/plans/history.md`](docs/plans/history.md)). Time travel, H3, is Parked.
 - [ ] [FEATURE] Where a block came from: `:ORIGIN:` in its drawer when it wasn't typed in Aleph (pasted, written in Emacs, captured on the phone; later, copied from another author or forked), and a search criterion over it. F6 from the 2026-10-05 brainstorm (provenance).
   Claude, 2026-10-05, filing: the brainstorm's payoff, "AI-written blocks I haven't edited", waits on AI, which is parked and undecided (spec §16). Without it the origins are the ones above. The key is written only when it differs from the default, the way an empty field writes nothing, so a typed block's drawer gains no line. Two things for its plan. Whether an Emacs edit counts as an origin: P2 knows the file changed outside Aleph, and a load can tell which headings changed. And whether "edited since" is tracked, or read from `:UPDATED:`. Whether a published block carries its origin is phase 3's (roadmap, Open decisions).
 The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as one item and split into four by the backlog autopilot the same day. Each changes a few lines of the file once.
@@ -235,6 +238,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] H3, time travel: the outline and search nodes as of a date, opened from a day's page or the history bar's calendar ([`docs/plans/history.md`](docs/plans/history.md)). Parked 2026-10-08, at your word, while H2 was planned. Brings it back: your call. H2's past pages already keep links in the past, so most of it would be a way to pick a date.
 
 - [ ] [FEATURE] Never record a block: a setting that keeps a block's visits out of the walk log (TR2, [`docs/plans/trails.md`](docs/plans/trails.md)). Parked 2026-10-07, at your word: sharing's privacy features cover what leaves the machine, and the log holds IDs and times of nodes already on the same disk. Brings it back: a walk you'd rather Aleph hadn't kept.
 

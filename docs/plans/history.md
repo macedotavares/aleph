@@ -4,10 +4,10 @@ From the roadmap's [Versioning and history](../roadmap.md#versioning-and-history
 (decided 2026-10-05: git, under the hood) and F7 in the backlog (time travel
 and a block's history).
 
-**Status: planned 2026-10-08.** Three stages, one PR each, in phase 1:
-H1 the history store, H2 a node's history, H3 time travel. H1 is planned in
-full here; H2 and H3 are sketched, each with its Decide first, and get their
-full plan before their code.
+**Status: planned 2026-10-08.** Two stages, one PR each, in phase 1: H1
+the history store, H2 a node's history. H3, time travel, was parked the
+same night. H1 is planned in full here; H2's Decide first was answered the
+same night, and its full plan follows below before its code.
 
 ## Your answers (2026-10-08)
 
@@ -17,8 +17,8 @@ full plan before their code.
 - **A version of a node is the page**: the node and the outline below it,
   as they were. A node's versions are the ones that touched it or anything
   under it.
-- **Restore is an exact revert**: the page becomes the version, and rows
-  added since go to the trash.
+- ~~**Restore is an exact revert**: the page becomes the version, and rows
+  added since go to the trash.~~ Replaced the same night, below.
 - **History tracks the org file alone.** An edit never deletes an
   attachment's bytes; only the cleanup command does
   ([`attachments.md`](./attachments.md), Lifecycle), so a past version's
@@ -39,6 +39,31 @@ Taken as proposed, with no objection the same day:
   process.
 - What spec §8.5's "history scoped to the block's public life" means for a
   published block stays phase 3's.
+
+Later the same night, H2's Decide first:
+
+- **Restore stays inside the page.** "Reverts must have their effects
+  contained to the reverted row. I'm willing to give up on exact reverts to
+  achieve that. Added rows stay, removed since come back. But nothing on
+  other rows can change, even if it means duplicating nodes."
+- **A row that also lives elsewhere** (a clone, or a row moved to another
+  page since) comes back as a copy: a new node with the version's text,
+  fields and children takes its place on the page, and the node elsewhere
+  stays exactly as it is. A clone whose text hasn't changed since stays the
+  clone.
+- **The surface**: a bar above the page, which takes the main view
+  read-only, like a hoist: the date and the writer, Older and Newer, the
+  list from a click on the date, Restore and Close.
+- **Marks**: a version marks the rows it added or changed, and shows the
+  rows it removed, faint and struck through, where they were.
+- **Restore doesn't ask**: one undo step, marked by undo's wash.
+- **Links stay in the past**: a pill or a bullet in a past page opens that
+  node as it was at the same version, with the bar above it. Close returns
+  to today.
+- **Every version, by day**: the list holds each version, newest first,
+  under day headings, with its time, its writer and how many rows it
+  changed.
+- **H3, time travel, is parked.** Brings it back: your call.
 
 ## Measured (2026-10-07)
 
