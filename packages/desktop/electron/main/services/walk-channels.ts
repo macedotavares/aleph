@@ -38,8 +38,11 @@ export interface Placed {
 export interface WriteChannel {
   /** The argument holding the placement the call acts on. */
   placement?: string
-  /** True when the call, read before it runs, would change nothing: it isn't logged. */
-  unchanged?: (index: Database, args: Args) => boolean
+  /**
+   * Read before the call: `same` when it would change nothing, and it isn't
+   * logged; otherwise what the log adds to its detail, or null.
+   */
+  compare?: (index: Database, args: Args) => 'same' | Record<string, unknown> | null
   target: (args: Args, result: unknown, placed: Placed | null) => ActionTarget
 }
 
@@ -78,6 +81,11 @@ function about(extra: (x: Args) => Record<string, unknown>): WriteChannel {
 /** A write that hands back a receipt, an undo's or a redo's: the channel says it all. */
 const RECEIPT: WriteChannel = { target: () => ({ block: null }) }
 
+/** Org links with their labels dropped: `[[id:…][Name]]` reads `[[id:…]]`. */
+function withoutLabels(text: string): string {
+  return text.replace(/\[\[([^\]]+)\]\[[^\]]*\]\]/g, '[[$1]]')
+}
+
 /** A `BlockWithPlacement` the call made. */
 function madeRow(result: unknown): ActionTarget {
   const block = str(field(field(result, 'block'), 'id'))
@@ -103,14 +111,20 @@ export const CHANNELS: Record<string, ChannelUse> = {
   link_unlinked_mention: on('sourceBlockId', x => ({ to: x['targetBlockId'] })),
   create_block: { target: (x, r) => ({ ...madeRow(r), parent: str(x['parentId']) }) },
   // A save of the text a row already holds is no edit: an undo sets the
-  // editor's text, and its save follows.
+  // editor's text, and its save follows. A save that changes only its links'
+  // labels is marked: mostly a mention following a rename, which the
+  // renderer writes back (`useAutoRenamePills`), and now and then a label
+  // edited by hand.
   update_block: {
     ...on('id'),
-    unchanged: (index, x) => {
+    compare: (index, x) => {
       const row = statement(index, 'SELECT content, type FROM blocks WHERE id = ?').get(x['id']) as
         | { content: string; type: string | null }
         | undefined
-      return row !== undefined && row.content === x['content'] && row.type === (x['blockType'] ?? null)
+      const content = x['content']
+      if (row === undefined || typeof content !== 'string' || row.type !== (x['blockType'] ?? null)) return null
+      if (row.content === content) return 'same'
+      return withoutLabels(row.content) === withoutLabels(content) ? { labels: true } : null
     },
   },
   settle_labels: UPKEEP,
@@ -166,7 +180,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   remove_property_value: about(x => ({ value: x['valueId'] })),
   hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   show_block_field: on('blockId', x => ({ property: x['propertyId'] })),
-  reorder_property_values: about(x => ({ property: x['propertyId'] })),
+  // The field's row, which no title names: its id alone.
+  reorder_property_values: about(x => ({ field: x['propertyId'] })),
   get_block_row: READ,
   get_property_value_counts: READ,
   get_property_value_suggestions: READ,

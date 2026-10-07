@@ -340,6 +340,10 @@ Where the build departs from the text above, or settles what it left open:
   between carry the step (`step: undo`), and one span is kept. A save of the
   text a row already holds isn't logged, since an undo sets the editor's
   text and its save follows.
+- **A save that changes only its links' labels** is marked `labels: true`:
+  mostly a mention following a rename, which the renderer writes back
+  (`useAutoRenamePills`), so it reached the log as an edit of the node
+  that holds the mention (found in the first day's log).
 - **The switch** is "Record walks", On or Off, in Settings › Trails. It's
   an app preference, in `app-preferences.json` in app data, since the main
   process records half the events. Off, nothing is written; what was

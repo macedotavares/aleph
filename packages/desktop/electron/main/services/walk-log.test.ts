@@ -130,6 +130,20 @@ describe('the walk log', () => {
     expect(s.rows().filter(r => r.kind === 'action')).toHaveLength(1)
   })
 
+  it('marks a save that changes only its links\' labels', () => {
+    const s = setup()
+    s.index.prepare('INSERT INTO blocks VALUES (?, ?, NULL)').run('a', '1:1 [[id:p][Joana]]')
+    const log = s.open()
+    call(log, s.index, 'update_block', { id: 'a', content: '1:1 [[id:p][Irene Duarte]]', blockType: null })
+    call(log, s.index, 'update_block', { id: 'b', content: 'x', blockType: null })
+    call(log, s.index, 'update_block', { id: 'a', content: '1:1 with [[id:p][Joana]]', blockType: null })
+    expect(s.rows().filter(r => r.kind === 'action').map(r => r.detail)).toEqual([
+      { channel: 'update_block', labels: true },
+      { channel: 'update_block' },
+      { channel: 'update_block' },
+    ])
+  })
+
   it('marks the writes an undo replays, and folds none across its ends', () => {
     const s = setup()
     const log = s.open()

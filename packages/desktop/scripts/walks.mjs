@@ -80,6 +80,9 @@ if (flag('json')) {
   process.exit(0)
 }
 
+/** The detail keys that name a node (`walk-channels.ts`). */
+const NODE_KEYS = new Set(['to', 'ref', 'property'])
+
 const titleOf = index?.prepare('SELECT content FROM blocks WHERE id = ?')
 const titles = new Map()
 function title(id) {
@@ -118,9 +121,14 @@ function describe(e) {
     case 'action': {
       const repeat = typeof d.n === 'number' ? `  ×${d.n} to ${clock(d.last)}` : ''
       const made = Array.isArray(d.made) ? `  made ${d.made.map(title).join(', ')}` : ''
+      // Nodes by title; a value's or a field row's id is no node, so it shows short.
       const rest = Object.entries(d)
         .filter(([k]) => !['channel', 'n', 'last', 'made', 'parent'].includes(k))
-        .map(([k, v]) => `${k}=${typeof v === 'string' && v.length === 36 ? title(v) : JSON.stringify(v)}`)
+        .map(([k, v]) => `${k}=${
+          typeof v === 'string' && NODE_KEYS.has(k) ? title(v)
+          : typeof v === 'string' && v.length === 36 ? v.slice(0, 8)
+          : JSON.stringify(v)
+        }`)
         .join(' ')
       return `${d.channel}  ${title(e.block)}${made}${repeat}${rest ? `  ${rest}` : ''}`
     }

@@ -150,8 +150,11 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
     beforeCall(index, channel, args) {
       const use = CHANNELS[channel]
       if (use === undefined || typeof use === 'string' || !recording()) return null
+      let compared: Record<string, unknown> | null = null
       try {
-        if (use.unchanged?.(index, args) === true) return null
+        const c = use.compare?.(index, args) ?? null
+        if (c === 'same') return null
+        compared = c
       } catch (err) {
         console.error(`[walks] ${channel} was not compared:`, err)
       }
@@ -174,6 +177,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
             ...(t.parent != null ? { parent: t.parent } : {}),
             ...(t.made !== undefined && t.made.length > 0 ? { made: t.made } : {}),
             ...t.detail,
+            ...compared,
           })
         } catch (err) {
           console.error(`[walks] ${channel} was not recorded:`, err)
