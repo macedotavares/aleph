@@ -32,7 +32,7 @@ Later the same day:
   day's page ([Walks on the day](#walks-on-the-day)). It shows every walk of
   3 stops or more, the ones that ended in something made marked, and a walk
   kept from an earlier day becomes a trail on that day.
-- Proposed, for your word: Came by with several walks
+- Came by with several walks counts them, as proposed
   ([Came by](#came-by)).
 
 ## From Bush
@@ -338,7 +338,7 @@ node: the node itself, a link, a row. A walk that only stopped here, idle,
 shows on its day alone. The line is hidden when there are none and takes no
 space.
 
-Proposed, for your word (2026-10-07): with one walk the line reads "Came by
+Your answer, 2026-10-07, accepting the proposal: with one walk the line reads "Came by
 5 stops", and a click opens its stops. With several it reads "Came by 3
 walks", and a click opens them, newest first, each a closed walk with its
 date. A kept walk shows by its trail's name: "Came by · Why step 3 loses

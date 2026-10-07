@@ -123,9 +123,11 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 - [ ] [IMPROVEMENT] Search is broken or half-baked at best. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: which search, and what does it get wrong? There are four: Cmd+F (Matches and By meaning), the @ menu and the other pickers (a prefix match on words, newest edit first), search nodes (clauses), and unlinked mentions. A query that fails, with what you expected it to find, makes this a bug to fix. Other names (2026-10-06) made Cmd+F, the pickers and unlinked mentions find a node by any of its names.
-- [ ] [FEATURE] A search clause for code blocks, so a search node can list them. Filed 2026-10-06, from the Inbox.
+- [x] [FEATURE] A search clause for code blocks, so a search node can list them. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: a code block is a row of kind `code` (C3), so this is a clause on a block's kind, the first one: search has none. Its kin is the "Types on blocks" question under Properties & tags. To decide in the plan: whether the clause also takes a language (the first word of `code_header`).
   Claude, 2026-10-07: TR1's Kind clause lists them now ("Kind · is a code block"). Left: a language. Does that close this, or should the clause take one?
+  Your answer, 2026-10-07: it closes it.
+  Status: done 2026-10-07 by TR1's Kind clause, with no language.
 - [ ] [FEATURE] [ASK FIRST] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.
