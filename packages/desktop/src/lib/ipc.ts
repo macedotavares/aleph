@@ -55,6 +55,12 @@ import type {
   UnlinkedMentions,
   RecentWorkspace,
   WorkspaceStatus,
+  CopyRowsRequest,
+  CopiedRows,
+  PasteRowsRequest,
+  PastedRows,
+  PasteReceipt,
+  DuplicateRowsRequest,
 } from '@aleph/shared'
 
 // Typed wrappers over the preload bridge.
@@ -70,6 +76,10 @@ declare global {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       onGraphChanged(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
+      copyRowsSync(request: CopyRowsRequest): CopiedRows
+      onSelectAll(callback: () => void): () => void
+      onPasteAsClones(callback: () => void): () => void
+      triggerPaste(): Promise<void>
       getOrgPath(): Promise<string>
       getWorkspaceStatus(): Promise<{ path: string | null; dir: string | null; status: string }>
       openWorkspaceDir(dir: string): Promise<void>
@@ -111,6 +121,29 @@ export function onOpenSettings(callback: () => void): () => void {
     // No bridge under test; the renderer's own listener still serves Cmd+,.
     return () => {}
   }
+}
+
+/** The Edit menu's Select All (and its Cmd+A). Returns the unsubscribe. */
+export function onSelectAll(callback: () => void): () => void {
+  try {
+    return window.aleph.onSelectAll(callback)
+  } catch {
+    return () => {} // No bridge under test.
+  }
+}
+
+/** The Edit menu's Paste as Clones (and its Shift+Cmd+V). Returns the unsubscribe. */
+export function onPasteAsClones(callback: () => void): () => void {
+  try {
+    return window.aleph.onPasteAsClones(callback)
+  } catch {
+    return () => {} // No bridge under test.
+  }
+}
+
+/** Run the window's own paste, as the Edit menu's Paste does. */
+export async function triggerPaste(): Promise<void> {
+  return window.aleph.triggerPaste()
 }
 
 export async function getOrgPath(): Promise<string> {
@@ -346,6 +379,36 @@ export async function dissolveLibraryNode(blockId: string): Promise<DissolvedLib
 
 export async function undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void> {
   return invoke<void>('undissolve_library_node', { receipt })
+}
+
+// Rows on the clipboard (docs/plans/rows-on-the-clipboard.md).
+
+/**
+ * A copy or cut of selected rows, as its clipboard flavours. Synchronous: a
+ * copy event sets its data before it returns.
+ */
+export function copyRowsSync(request: CopyRowsRequest): CopiedRows {
+  return window.aleph.copyRowsSync(request)
+}
+
+/** Put the clipboard's rows at `request.target`, in one transaction. */
+export async function pasteRows(request: PasteRowsRequest): Promise<PastedRows> {
+  return invoke<PastedRows>('paste_rows', { request })
+}
+
+/** Take a paste or a Duplicate back. */
+export async function undoPasteRows(receipt: PasteReceipt): Promise<void> {
+  return invoke<void>('undo_paste_rows', { receipt })
+}
+
+/** Put a paste back with the same IDs; returns the receipt with the placements it made afresh. */
+export async function redoPasteRows(receipt: PasteReceipt): Promise<PasteReceipt> {
+  return invoke<PasteReceipt>('redo_paste_rows', { receipt })
+}
+
+/** Copies of the rows, each sibling run's right after it. */
+export async function duplicateRows(request: DuplicateRowsRequest): Promise<PastedRows> {
+  return invoke<PastedRows>('duplicate_rows', { request })
 }
 
 /** What deleting a Library row would touch, for its warning. */

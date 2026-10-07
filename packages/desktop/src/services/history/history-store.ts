@@ -535,6 +535,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
+    case 'pasteRows':
+      return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':
       return cmd.containerBlockId
     case 'reifyPlacementToWrapper':
@@ -743,6 +745,13 @@ async function applyCommand(
     case 'dissolveLibraryNode': {
       if (dir === 'undo') await svc.undissolveLibraryNode(cmd.receipt)
       else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId)
+      return
+    }
+    case 'pasteRows': {
+      // The main process takes the paste back, or puts it back with the same
+      // IDs; a clone it places again gets a fresh placement, in the receipt.
+      if (dir === 'undo') await svc.undoPasteRows(cmd.receipt)
+      else cmd.receipt = await svc.redoPasteRows(cmd.receipt)
       return
     }
     case 'promoteAdhocKey': {

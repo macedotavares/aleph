@@ -37,6 +37,45 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:open-settings', listener)
   },
 
+  /**
+   * A copy or cut of selected rows, as its clipboard flavours
+   * (docs/plans/rows-on-the-clipboard.md). Synchronous on purpose, and the
+   * only call that is: a copy event must set its data before it returns,
+   * and the subtrees live in the main process. Throws what the main process
+   * threw.
+   */
+  copyRowsSync(request: unknown): unknown {
+    const reply = ipcRenderer.sendSync('aleph:copy-rows-sync', request) as
+      | { ok: true; value: unknown }
+      | { ok: false; error: string }
+    if (!reply.ok) throw new Error(reply.error)
+    return reply.value
+  },
+
+  /**
+   * Hear the Edit menu's Select All, whose Cmd+A the OS handles before the
+   * window sees the key (main/menu.ts). Returns the unsubscribe.
+   */
+  onSelectAll(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:select-all', listener)
+    return () => ipcRenderer.removeListener('aleph:select-all', listener)
+  },
+
+  /** Hear the Edit menu's Paste as Clones (Shift+Cmd+V). Returns the unsubscribe. */
+  onPasteAsClones(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:paste-as-clones', listener)
+    return () => ipcRenderer.removeListener('aleph:paste-as-clones', listener)
+  },
+
+  /**
+   * Run the window's own paste, as the Edit menu's Paste does: the renderer
+   * gets a paste event with the clipboard's flavours. Paste as Clones marks
+   * the next paste first, then asks for it.
+   */
+  triggerPaste: (): Promise<void> => ipcRenderer.invoke('aleph:trigger-paste'),
+
   getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
   getWorkspaceStatus: (): Promise<{ path: string | null; dir: string | null; status: string }> =>
     ipcRenderer.invoke('aleph:get_workspace_status'),

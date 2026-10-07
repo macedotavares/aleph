@@ -32,6 +32,10 @@ import type {
   UnlinkedMentions,
   DissolvedLibraryNode,
   TaskState,
+  CopyRowsRequest,
+  PasteRowsRequest,
+  PasteReceipt,
+  DuplicateRowsRequest,
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -217,6 +221,12 @@ export class RecordedLocalDataService implements LocalDataService {
   deleteRendering(placementId: string) { return this.raw.deleteRendering(placementId) }
   dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }
+  // Rows on the clipboard: passthroughs until the paste records itself.
+  copyRows(request: CopyRowsRequest) { return this.raw.copyRows(request) }
+  pasteRows(request: PasteRowsRequest) { return this.raw.pasteRows(request) }
+  undoPasteRows(receipt: PasteReceipt) { return this.raw.undoPasteRows(receipt) }
+  redoPasteRows(receipt: PasteReceipt) { return this.raw.redoPasteRows(receipt) }
+  duplicateRows(request: DuplicateRowsRequest) { return this.raw.duplicateRows(request) }
   libraryNodeUsage(blockId: string) { return this.raw.libraryNodeUsage(blockId) }
   // A pin is a placement under Favorites: undo takes it off, or puts it
   // back where it was in the list.

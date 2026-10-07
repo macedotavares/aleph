@@ -51,6 +51,12 @@ import type {
   LibraryNodeUsage,
   TaskState,
   SavedAsset,
+  CopyRowsRequest,
+  CopiedRows,
+  PasteRowsRequest,
+  PastedRows,
+  PasteReceipt,
+  DuplicateRowsRequest,
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
@@ -203,6 +209,17 @@ export interface LocalDataService {
   dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode>
   undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
   libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage>
+  /**
+   * Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). A copy or
+   * cut as its flavours, synchronously, for the copy event to set.
+   */
+  copyRows(request: CopyRowsRequest): CopiedRows
+  /** The clipboard's rows at the target, in one transaction. Recorded as one step. */
+  pasteRows(request: PasteRowsRequest): Promise<PastedRows>
+  undoPasteRows(receipt: PasteReceipt): Promise<void>
+  redoPasteRows(receipt: PasteReceipt): Promise<PasteReceipt>
+  /** Copies of the rows, each sibling run's after it. Recorded as one step. */
+  duplicateRows(request: DuplicateRowsRequest): Promise<PastedRows>
   /** A node made from an @-mention: filed in the Library as a link target. */
   createLinkTarget(content: string): Promise<BlockWithPlacement>
   pinBlock(blockId: string): Promise<Placement>
@@ -399,6 +416,12 @@ class ElectronLocalDataService implements LocalDataService {
   undissolveLibraryNode(receipt: DissolvedLibraryNode) {
     return touchesDefinitions(touchesLibrary(ipc.undissolveLibraryNode(receipt), receipt.blockId))
   }
+  // A paste can file tagged copies in the Library and take them out again.
+  copyRows(request: CopyRowsRequest) { return ipc.copyRowsSync(request) }
+  pasteRows(request: PasteRowsRequest) { return touchesLibrary(ipc.pasteRows(request)) }
+  undoPasteRows(receipt: PasteReceipt) { return touchesLibrary(ipc.undoPasteRows(receipt)) }
+  redoPasteRows(receipt: PasteReceipt) { return touchesLibrary(ipc.redoPasteRows(receipt)) }
+  duplicateRows(request: DuplicateRowsRequest) { return touchesLibrary(ipc.duplicateRows(request)) }
   libraryNodeUsage(blockId: string) { return ipc.libraryNodeUsage(blockId) }
   pinBlock(blockId: string) { return ipc.pinBlock(blockId) }
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }

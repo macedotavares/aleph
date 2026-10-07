@@ -1,8 +1,16 @@
-import type { RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
 export type Command =
+  | {
+      // A paste of rows, a Paste as Clones or a Duplicate
+      // (docs/plans/rows-on-the-clipboard.md), in one transaction: undo
+      // hands the receipt back to the main process, and redo puts the same
+      // IDs back and returns the receipt with the placements it made afresh.
+      kind: 'pasteRows'
+      receipt: PasteReceipt
+    }
   | {
       // An attachment's file renamed, and every link to it with it
       // (docs/plans/clones-pills-links.md): undo renames it back. `blocks`

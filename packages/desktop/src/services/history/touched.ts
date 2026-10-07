@@ -70,6 +70,17 @@ export function touchedBy(commands: readonly Command[]): Touched {
         blocks.add(c.receipt.blockId)
         for (const copy of c.receipt.copies) placements.add(copy.placementId)
         break
+      case 'pasteRows':
+        for (const row of c.receipt.created) {
+          blocks.add(row.blockId)
+          placements.add(row.placementId)
+        }
+        for (const row of c.receipt.placed) placements.add(row.placementId)
+        for (const row of c.receipt.restored) {
+          blocks.add(row.blockId)
+          placements.add(row.placementId)
+        }
+        break
       case 'promoteAdhocKey':
         blocks.add(c.receipt.definitionId)
         break
