@@ -197,12 +197,13 @@ const TRAILS_CHOICES: Choice<boolean>[] = [
 ]
 
 /**
- * Whether every new trail takes this tag (TR1, docs/plans/trails.md): one
- * made by "Turn into trail", or later kept from a walk. A tag that extends
- * this one doesn't inherit it.
+ * Whether trails take this tag (TR1, docs/plans/trails.md): turned on, every
+ * trail there is, and every one made after, by "Turn into trail" or later
+ * kept from a walk. Turned off, none loses it. A tag that extends this one
+ * doesn't inherit it.
  */
-function TrailsRow({ tagId }: { tagId: string }) {
-  const { on, set } = useTagTrails(tagId)
+function TrailsRow({ tagId, tag }: { tagId: string; tag: string }) {
+  const { on, set } = useTagTrails(tagId, tag)
   return <SettingRow label="New trails" value={on} choices={TRAILS_CHOICES} onPick={(next) => set(next)} />
 }
 
@@ -223,7 +224,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
       />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
       {tag !== undefined && <TaskRows tagId={tagId} />}
-      {tag !== undefined && <TrailsRow tagId={tagId} />}
+      {tag !== undefined && <TrailsRow tagId={tagId} tag={tag} />}
     </div>
   )
 }

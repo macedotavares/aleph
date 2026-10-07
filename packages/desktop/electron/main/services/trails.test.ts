@@ -11,7 +11,9 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { executeSearchQuery, setBlockKind } from './search.js'
-import { getTagTrails, listTrailTags, setTagTrails } from './tag-trails.js'
+import { getTagTrails, listTrailTags, setTagTrails, trailsWithoutTag } from './tag-trails.js'
+import { addTag, createBlock, syncTagTemplate } from './blocks.js'
+import { getChildren } from './placements.js'
 import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
@@ -21,6 +23,8 @@ const CODE = 'tr000000-0000-4000-a000-000000000003'
 const CLAIM = 'tr000000-0000-4000-a000-000000000004'
 const NOTE_TAG = 'tr000000-0000-4000-a000-000000000005'
 const PLAIN = 'tr000000-0000-4000-a000-000000000006'
+const TEMPLATE = 'tr000000-0000-4000-a000-000000000007'
+const OLD_TRAIL = 'tr000000-0000-4000-a000-000000000008'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
 const SOURCE = `* Root
@@ -33,11 +37,14 @@ ${drawer(CODE, ':KIND: code\n')}#+begin_src sh
 echo hi
 #+end_src
 *** Plain
-${drawer(PLAIN)}** Library
+${drawer(PLAIN)}*** An older trail  :note:
+${drawer(OLD_TRAIL, ':KIND: trail\n')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** claim
 ${drawer(CLAIM, ':TRAILS: on\n')}*** note
-${drawer(NOTE_TAG)}`
+${drawer(NOTE_TAG)}**** Template
+${drawer(TEMPLATE, ':KIND: template\n')}***** Checklist
+`
 
 async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-trails-'))
@@ -61,7 +68,7 @@ const run = async (ctx: Ctx, filter: FilterNode) =>
 describe('the Kind criterion', () => {
   it('finds each kind, and Not finds the rest', () =>
     withCtx(async (ctx) => {
-      expect(await run(ctx, kind('trail'))).toEqual([TRAIL])
+      expect((await run(ctx, kind('trail'))).sort()).toEqual([OLD_TRAIL, TRAIL].sort())
       expect(await run(ctx, kind('code'))).toEqual([CODE])
       const notTrail = await run(ctx, { kind: 'not', child: kind('trail') })
       expect(notTrail).toContain(PLAIN)
@@ -71,9 +78,9 @@ describe('the Kind criterion', () => {
   it('follows a kind change, and leaves a trashed trail out', () =>
     withCtx(async (ctx) => {
       setBlockKind(ctx, PLAIN, 'trail')
-      expect((await run(ctx, kind('trail'))).sort()).toEqual([PLAIN, TRAIL].sort())
+      expect((await run(ctx, kind('trail'))).sort()).toEqual([OLD_TRAIL, PLAIN, TRAIL].sort())
       trashBlock(ctx, TRAIL)
-      expect(await run(ctx, kind('trail'))).toEqual([PLAIN])
+      expect((await run(ctx, kind('trail'))).sort()).toEqual([OLD_TRAIL, PLAIN].sort())
     }))
 
   it('matches nothing for a kind it doesn\'t know', () =>
@@ -105,5 +112,35 @@ describe('the trail kind on a tag', () => {
   it('is refused, as code is', () =>
     withCtx((ctx) => {
       expect(() => setBlockKind(ctx, CLAIM, 'trail')).toThrow(/tag cannot be turned into a trail/u)
+    }))
+})
+
+describe('the trails a tag would join', () => {
+  it('are the live trails without it, the schema\'s left out', () =>
+    withCtx((ctx) => {
+      expect(trailsWithoutTag(ctx, NOTE_TAG)).toEqual([TRAIL])
+      expect(trailsWithoutTag(ctx, CLAIM).sort()).toEqual([OLD_TRAIL, TRAIL].sort())
+      trashBlock(ctx, TRAIL)
+      expect(trailsWithoutTag(ctx, NOTE_TAG)).toEqual([])
+      // A trail inside a tag's Template is configuration.
+      setBlockKind(ctx, createBlock(ctx, 'A template trail', null, TEMPLATE, 'zz').block.id, 'trail')
+      expect(trailsWithoutTag(ctx, CLAIM)).toEqual([OLD_TRAIL])
+    }))
+})
+
+describe('a trail and a tag\'s Template', () => {
+  it('takes no Template rows when tagged, where a plain row does', () =>
+    withCtx((ctx) => {
+      addTag(ctx, TRAIL, 'note')
+      expect(getChildren(ctx, TRAIL).map(c => c.block.content)).toEqual(['A stop'])
+      addTag(ctx, PLAIN, 'note')
+      expect(getChildren(ctx, PLAIN).map(c => c.block.content)).toEqual(['Checklist'])
+    }))
+
+  it('takes none when the Template grows', () =>
+    withCtx((ctx) => {
+      createBlock(ctx, 'Another', null, TEMPLATE, 'zz')
+      syncTagTemplate(ctx, 'note', Date.now())
+      expect(getChildren(ctx, OLD_TRAIL)).toEqual([])
     }))
 })

@@ -218,6 +218,14 @@ Where the build differs from the text above, or settles what it left open:
 - **The junction** is a chip on the trail's row in Cloned in, "2 of 5". It
   opens the page's own node under the trail's path, so it navigates by the
   path, as a crumb on an entry does.
+- **New trails reaches the trails there are** (your answer, 2026-10-07,
+  after "My first trail" stayed without `#diário`, which was set after it
+  was made): turning the setting on tags every live trail outside the
+  schema, in the same undo step; turning it off takes it from none. A trail
+  never takes a tag from its stops.
+- **A trail takes no Template rows** (your answer, 2026-10-07): a tag's
+  Template would add rows that read as stops, so `seedLineageTemplates` and
+  `broadcastTemplate` leave trails out, whoever tags them.
 - **The Kind clause** is `{"kind":"block-kind","is":"trail"}`, with search
   nodes and code blocks as the other two, and Not for the rest.
 - **The rename** covers the code, its comments and spec §11.12;

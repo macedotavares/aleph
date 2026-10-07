@@ -581,6 +581,11 @@ export async function listTrailTags(): Promise<string[]> {
   return invoke<string[]>('list_trail_tags')
 }
 
+/** The live trails that don't carry the tag: what turning its New trails on tags. */
+export async function listTrailsWithoutTag(tagId: string): Promise<string[]> {
+  return invoke<string[]>('list_trails_without_tag', { tagId })
+}
+
 /** The tags a tag extends and the tags below it (T7, docs/plans/t7-tag-inheritance.md). */
 export async function getTagExtends(tagId: string): Promise<TagExtends> {
   return invoke<TagExtends>('get_tag_extends', { tagId })

@@ -428,6 +428,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   getTagTrails(tagId: string) { return this.raw.getTagTrails(tagId) }
   listTrailTags() { return this.raw.listTrailTags() }
+  listTrailsWithoutTag(tagId: string) { return this.raw.listTrailsWithoutTag(tagId) }
   async setTagTrails(tagId: string, on: boolean) {
     const before = await this.raw.getTagTrails(tagId)
     await this.raw.setTagTrails(tagId, on)

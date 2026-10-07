@@ -83,6 +83,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_tag_trails: (c, x) => tagTrails.getTagTrails(c, a(x, 'tagId')),
   set_tag_trails: (c, x) => tagTrails.setTagTrails(c, a(x, 'tagId'), a<boolean>(x, 'on')),
   list_trail_tags: c => tagTrails.listTrailTags(c),
+  list_trails_without_tag: (c, x) => tagTrails.trailsWithoutTag(c, a(x, 'tagId')),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),

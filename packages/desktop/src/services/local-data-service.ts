@@ -182,6 +182,8 @@ export interface LocalDataService {
   setTagTrails(tagId: string, on: boolean): Promise<void>
   /** The names of the tags that join every new trail. */
   listTrailTags(): Promise<string[]>
+  /** The live trails that don't carry the tag. */
+  listTrailsWithoutTag(tagId: string): Promise<string[]>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
@@ -404,6 +406,7 @@ class ElectronLocalDataService implements LocalDataService {
   getTagTrails(tagId: string) { return ipc.getTagTrails(tagId) }
   setTagTrails(tagId: string, on: boolean) { return ipc.setTagTrails(tagId, on) }
   listTrailTags() { return ipc.listTrailTags() }
+  listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }

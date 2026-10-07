@@ -22,6 +22,7 @@ const READING = 'tw000000-0000-4000-a000-000000000004'
 const ASIDE = 'tw000000-0000-4000-a000-000000000005'
 const CLAIM = 'tw000000-0000-4000-a000-000000000006'
 const FINDER = 'tw000000-0000-4000-a000-000000000007'
+const TEMPLATE = 'tw000000-0000-4000-a000-000000000008'
 
 // "Reading" is a plain row holding three nodes placed elsewhere, a comment
 // of its own, and a side trail "Aside" with one stop.
@@ -162,24 +163,34 @@ test('a stop\'s References show the trail with its place, which opens it there',
   }
 })
 
-test('a tag\'s New trails row reads and writes :TRAILS:', async () => {
-  const ws = await launchWith(ORG.replace(`*** Funnel\n${drawer(FUNNEL)}`, `*** Funnel  :claim:\n${drawer(FUNNEL)}`))
+test('a tag\'s New trails row writes :TRAILS:, and turned on tags the trails there are, with no Template rows', async () => {
+  const org0 = ORG
+    .replace(`${drawer(READING)}`, drawer(READING, ':KIND: trail\n'))
+    .replace(`*** Funnel\n${drawer(FUNNEL)}`, `*** Funnel  :claim:\n${drawer(FUNNEL)}`)
+    .replace(`${drawer(CLAIM, ':TRAILS: on\n')}`, `${drawer(CLAIM)}**** Template\n${drawer(TEMPLATE, ':KIND: template\n')}***** Checklist\n`)
+  const ws = await launchWith(org0)
   const page = ws.page
   try {
     await gotoSection(page, 'Home')
     await rowOf(page, FUNNEL).locator('.block-tag', { hasText: 'claim' }).click()
     await expect(title(page)).toHaveText('claim')
     const trailsRow = page.locator('.settings-row').filter({ hasText: 'New trails' }).first()
-    await expect(trailsRow.locator('.settings-row-value')).toHaveText('Add')
+    await expect(trailsRow.locator('.settings-row-value')).toHaveText("Don't add")
 
     await trailsRow.locator('.settings-row-value').click()
-    await page.locator('.settings-popover').getByText("Don't add", { exact: true }).click()
-    await expect(trailsRow.locator('.settings-row-value')).toHaveText("Don't add")
-    await expect.poll(() => org(ws.dir)).not.toContain(':TRAILS:')
-
-    await page.keyboard.press('Meta+z')
+    await page.locator('.settings-popover').getByText('Add', { exact: true }).click()
     await expect(trailsRow.locator('.settings-row-value')).toHaveText('Add')
     await expect.poll(() => org(ws.dir)).toContain(':TRAILS: on\n')
+    // The trail there was takes the tag, and none of its Template's rows.
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading +:claim:\n/)
+    const reading = org(ws.dir).split('*** Reading')[1]!.split('\n*** ')[0]!
+    expect(reading).not.toContain('Checklist')
+
+    // One undo takes the setting and the tag back.
+    await page.keyboard.press('Meta+z')
+    await expect(trailsRow.locator('.settings-row-value')).toHaveText("Don't add")
+    await expect.poll(() => org(ws.dir)).not.toContain(':TRAILS:')
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading\n/)
   } finally {
     await ws.close()
   }
