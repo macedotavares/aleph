@@ -2078,7 +2078,7 @@ Ctrl+click is a right-click.
 | Key or gesture | Does |
 |---|---|
 | Shift+↑ / ↓ | Extend the text selection. At the start or end of the text, the next press selects the row; after that each press grows or shrinks the selection by a row. On a pill, the row is selected at once. |
-| Cmd+A | Select the row's text. |
+| Cmd+A | Select the row's text; pressed again (or in an empty row, or with rows selected) select every row of the page, References and the Properties table left out. On a pill, the first press selects the pill. The Edit menu's Select All carries it, since the menu takes the key on macOS. |
 | Shift+click | Select the range from the anchor, across levels. |
 | Cmd+click | Add or remove a row. |
 | Drag from empty space, or out of a row's text | A marquee; Cmd+drag adds one. |
@@ -2093,6 +2093,8 @@ Ctrl+click is a right-click.
 | Tab / Shift+Tab | Indent or outdent each run of selected siblings. |
 | Cmd+↑ / ↓ (with or without Shift) | Move the selected rows one slot. |
 | Cmd+Enter | Cycle their checkboxes (§5.6). |
+| Cmd+C / Cmd+X / Cmd+V | Copy, cut, or paste after the last selected row (§11.7). |
+| Cmd+D | Duplicate the rows: each run's copies right after it. |
 
 #### Typed triggers
 
@@ -2130,9 +2132,10 @@ press deletes the row.
 
 Cmd+Z undoes; Cmd+Shift+Z and Cmd+Y redo (§11.6).
 
-Not built: Cmd+D to duplicate (planned with the clipboard's rows; the row
-menu takes a Duplicate entry when it is built), Cmd+Home and Cmd+End, and a
-second Cmd+A that selects every row.
+Cmd+D duplicates the row right after it, the caret on the copy where it
+stood (§11.7).
+
+Not built: Cmd+Home and Cmd+End.
 
 ### 11.5 Split and Merge Semantics
 
@@ -2224,9 +2227,57 @@ undone again, then read back from the file after a reload) and
 since 2026-10-05, and a rename's labels since 2026-10-06. Not recorded yet:
 graph positions, and removing a key from a block's Properties.
 
-### 11.7 Paste Handling
+### 11.7 Clipboard and Paste
 
-Only plain text is read, and rich formatting is dropped.
+Rows travel as the org file would write them
+(`docs/plans/rows-on-the-clipboard.md`).
+
+**Copy and cut of rows.** With rows selected, Cmd+C copies the top-most
+selected rows, each with its whole subtree, closed rows included. The
+clipboard gets three flavours: Aleph's own (`application/x-aleph-rows`: the
+rows as Org with their drawers, and where they came from), Org headings
+without drawers as plain text (stars, `:tags:`, links as `[[id:…][label]]`;
+Emacs reads it as Org), and an HTML list for rich apps. A row that shows as
+a clone copies as its placement line; any other row in full. Inside a row
+copied in full, a node that lives elsewhere too (a tagged node, which the
+Library files, or a node placed twice) goes in as a placement line, so a
+paste keeps it the same node. Cmd+X is a copy and then the selection's
+delete, one step; it takes tree rows only.
+
+**A paste of rows** (Aleph's own, Org headings, indented text, Markdown
+lists and headings, `[ ]`/`[x]` boxes as checkboxes) reads as a load reads
+the file, in one transaction and one undo step:
+
+- **IDs** (rule 3): an `:ID:` the index holds, live or trashed, makes a copy
+  with a fresh ID and new times; one it doesn't hold is kept. A cut's rows,
+  pasted in the same session, come back with their IDs, tags, fields and
+  backlinks; a second paste of the same cut makes copies.
+- **Placement lines** place the live node they name; a node already under
+  that parent rings the bell for the row. A node the workspace lacks becomes
+  a row holding its label, and so does a link to one in text.
+- **A copy carries** text, note, tags, field values (a free-text value gets a
+  value block of its own), its kind (a code block, a search node with its
+  query), its task state, and template marks that come with their tag. It
+  leaves behind other names, graph positions and pins. Links between copied
+  rows keep pointing at the originals.
+- **Where it lands**: with the caret in a row, as whole rows, the row's text
+  untouched: after it, before it from its start, in its place when it is
+  empty. With rows selected, after the last of them, and the pasted rows
+  become the selection. With nothing focused, at the end of the page. Rows
+  pasted onto a tag go into its Template; the Library's top level, Calendar,
+  a year or a month, Properties and a tag's Fields refuse them with the bell.
+- **After**: rows come in open or closed as they were where they were
+  copied; text from outside arrives open. The caret goes to the end of the
+  last top-level row made.
+
+**Paste as Clones** (Shift+Cmd+V, the Edit menu's item in place of Paste and
+Match Style) places the copied rows themselves, as references.
+
+**Duplicate** (Cmd+D, and the row menu's Duplicate) copies the row, or each
+run of selected siblings, right after itself, by the rules of a paste; a
+clone row duplicates as a copy.
+
+**Text without depth** keeps the older rules:
 
 - **One line** goes in at the caret, replacing any selection.
 - **Several lines**: the row keeps its text before the caret plus the first
@@ -2236,11 +2287,11 @@ Only plain text is read, and rich formatting is dropped.
 - **Where lines can't be rows**, they join with spaces: a top-level Library
   row, the hoisted title, a value cell, a note.
 - **Links**: `[[id:…][…]]` text pasted in is saved as typed, so it is a real
-  link in the file. Web addresses stay text.
+  link in the file, and a copy of text holding a pill or a chip keeps its
+  links (A3). Web addresses stay text.
 
-Not built: a paste of Org or indented text that keeps its hierarchy (stars
-and indentation are pasted as text today), and copying rows with their links
-(a copied pill yields its label alone).
+Not built: reading `text/html` from other apps (Notion's or Docs' lists),
+Logseq's `key:: value` properties, and `#word` as a tag in plain text.
 
 ### 11.8 Multi-Block Selection Model
 
@@ -2268,9 +2319,10 @@ clears too.
   recent blocks. It leaves out the rows themselves, their descendants, anchors other
   than Home, the Library or search nodes; the rows go to the end), "Add tag
   to N blocks" (opening rows that miss a required field), "Delete N blocks".
+- **Copy, cut and paste** (§11.7): Cmd+C, Cmd+X, and Cmd+V after the last
+  selected row.
+- **Duplicate**: Cmd+D, or "Duplicate N blocks" in the row menu.
 - **Dragging** a selected row's bullet drags them all.
-
-Not built: copy and cut of a selection.
 
 ### 11.9 Drag and Drop
 
@@ -2423,7 +2475,8 @@ Right-click on a row (Ctrl+click on the Mac), with the entries its role
 allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
 Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
-block · Turn into Fields / Turn into Template · Show in graph · Delete block
+block · Turn into Fields / Turn into Template · Show in graph · Duplicate /
+Duplicate N blocks · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
 

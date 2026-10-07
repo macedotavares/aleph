@@ -51,6 +51,7 @@ import {
   type FragmentNode,
 } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
+import { statement } from '../db/statements.js'
 import { loadSerializeData } from '../org-sync/serialize-data.js'
 import { addTag, resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js'
 import { blockLabel } from './code-blocks.js'
@@ -123,7 +124,7 @@ export function pasteRows(ctx: Ctx, request: PasteRowsRequest): PastedRows {
 export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRows {
   const { db } = ctx
   const data = ctx.serializeData?.() ?? loadSerializeData(db)
-  const parentOf = db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck()
+  const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE id = ?', { pluck: true })
   const runs: Array<{ last: string; rows: DuplicateRowsRequest['rows'] }> = []
   let runParent: string | null | undefined
   for (const row of request.rows) {
@@ -196,7 +197,7 @@ export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
     for (const row of receipt.created) if (isTrashed(db, row.blockId)) restoreBlock(ctx, row.blockId)
     const placed = receipt.placed.map(row => {
       const placementId = randomUUID()
-      db.prepare(
+      statement(db,
         'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
       ).run(placementId, row.blockId, row.parentId, row.position, nowMs(), row.isReference ? 1 : 0)
       reconcileLibraryFiling(ctx, row.blockId)
@@ -221,6 +222,8 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
   const receipt = emptyReceipt()
 
   const payload = readPayload(request.payload)
+  // A cut moves rows within the workspace it was cut in; anywhere else it is a copy.
+  const sameWorkspace = payload !== null && payload.workspace === (ctx.workspace ?? '')
   const roots = payload !== null ? parseFragment(payload.org).roots : textRoots(request.text)
   if (roots.length === 0) throw AppError.invalidInput('nothing to paste')
 
@@ -236,8 +239,8 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
     const source = payload?.rows[i]
     let row: { placementId: string; blockId: string } | null = null
     let refused = false
-    if (source !== undefined && payload !== null && (payload.mode === 'cut' || request.asClones === true)) {
-      const back = bringBack(ctx, source, slot.parentId, key, payload.mode === 'cut', request.asClones === true, receipt, run)
+    if (source !== undefined && payload !== null && ((payload.mode === 'cut' && sameWorkspace) || request.asClones === true)) {
+      const back = bringBack(ctx, source, slot.parentId, key, payload.mode === 'cut' && sameWorkspace, request.asClones === true, receipt, run)
       if (back === 'refused' || back !== null) {
         run.headings.push(back === 'refused' ? null : back.placementId)
         skipHeadings(node, run)
@@ -313,7 +316,7 @@ function bringBack(
   const placement =
     source.placementId === null
       ? undefined
-      : (db.prepare('SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(source.placementId) as
+      : (statement(db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(source.placementId) as
           | { block_id: string; parent_id: string | null; position: string }
           | undefined)
   if (cut && trashed && placement !== undefined && placement.block_id === source.blockId && source.placementId !== null) {
@@ -346,13 +349,13 @@ function bringBack(
 /** A placement of a live node under `parentId`, or null (and a refusal) where one can't go. */
 function place(ctx: Ctx, blockId: string, parentId: string, key: string, isReference: boolean, run: Run): string | null {
   const { db } = ctx
-  const already = db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, parentId)
+  const already = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, parentId)
   if (already !== undefined || blockId === parentId || isInsideItself(db, blockId, parentId)) {
     run.refused += 1
     return null
   }
   const placementId = randomUUID()
-  db.prepare(
+  statement(db,
     'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(placementId, blockId, parentId, key, run.now, isReference ? 1 : 0)
   return placementId
@@ -398,7 +401,7 @@ function insertNode(
   const source = block.templateSourceId !== null && blockExists(db, block.templateSourceId) ? block.templateSourceId : null
   const aliases = kept ? namesColumn(normalizeNames(block.aliases, blockLabel(content, block.kind))) : null
 
-  db.prepare(
+  statement(db,
     'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header, aliases, created_at, updated_at) ' +
       'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
@@ -417,14 +420,14 @@ function insertNode(
     updatedAt,
   )
   if (block.kind === 'search' && block.queryJson !== null) {
-    db.prepare('INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)').run(
+    statement(db, 'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)').run(
       blockId,
       block.queryJson,
       run.now,
     )
   }
   const placementId = randomUUID()
-  db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
+  statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
     placementId,
     blockId,
     parentId,
@@ -464,12 +467,12 @@ function writeFields(
       grouped.push([key, parsed])
     }
   }
-  const insertProp = db.prepare(
+  const insertProp = statement(db,
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
-  const findProp = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
-  const insertValueBlock = db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
-  const insertValue = db.prepare(
+  const findProp = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
+  const insertValueBlock = statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
+  const insertValue = statement(db,
     'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
   const canonicalTags = tags.map(canonicalTagName)
@@ -504,11 +507,11 @@ function writeFields(
       insertValue.run(randomUUID(), actualPropId, label, ref, pos, now, now)
     })
   }
-  const hasFieldRow = db.prepare('SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
+  const hasFieldRow = statement(db, 'SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
   for (const key of hiddenKeys) {
     const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
     if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
-    db.prepare('INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(
+    statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(
       blockId,
       propertyId,
       now,
@@ -551,22 +554,18 @@ function resolveSlot(ctx: Ctx, target: PasteTarget): Slot {
   const { db } = ctx
   let slot: Slot
   if (target.kind === 'end') {
-    const last = db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck().get(target.parentId) as
+    const last = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ?', { pluck: true }).get(target.parentId) as
       | string
       | null
     slot = { parentId: target.parentId, lower: last ?? null, upper: null, replace: null }
   } else {
-    const p = db.prepare('SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(target.placementId) as
+    const p = statement(db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(target.placementId) as
       | { block_id: string; parent_id: string | null; position: string }
       | undefined
     if (p === undefined || p.parent_id === null) throw AppError.notFound(target.placementId)
-    const before = db
-      .prepare('SELECT MAX(position) FROM placements WHERE parent_id = ? AND position < ?')
-      .pluck()
+    const before = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ? AND position < ?', { pluck: true })
       .get(p.parent_id, p.position) as string | null
-    const after = db
-      .prepare('SELECT MIN(position) FROM placements WHERE parent_id = ? AND position > ?')
-      .pluck()
+    const after = statement(db, 'SELECT MIN(position) FROM placements WHERE parent_id = ? AND position > ?', { pluck: true })
       .get(p.parent_id, p.position) as string | null
     if (target.kind === 'before') slot = { parentId: p.parent_id, lower: before, upper: p.position, replace: null }
     else {
@@ -578,7 +577,7 @@ function resolveSlot(ctx: Ctx, target: PasteTarget): Slot {
   // Rows pasted onto a tag go into its Template, after what is there (C2).
   const routed = routeUnderTag(ctx, slot.parentId, { id: null, kind: null, content: 'row' })
   if (routed !== null && routed !== slot.parentId) {
-    const last = db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck().get(routed) as string | null
+    const last = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ?', { pluck: true }).get(routed) as string | null
     slot = { parentId: routed, lower: last ?? null, upper: null, replace: null }
   }
   return slot
@@ -591,15 +590,14 @@ function assertCanHoldRows(ctx: Ctx, parentId: string): void {
   if (CLOSED_PARENTS.has(parentId)) throw AppError.invalidInput('rows cannot be pasted here')
   const depth = calendarDepth(db, parentId)
   if (depth === 1 || depth === 2) throw AppError.invalidInput('rows cannot be pasted into a calendar year or month')
-  const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(parentId) as string | null | undefined
+  const kind = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(parentId) as string | null | undefined
   if (kind === undefined) throw AppError.notFound(parentId)
   if (kind === FIELDS_KIND) throw AppError.invalidInput("rows cannot be pasted into a tag's Fields")
 }
 
 /** A row with no text, no children, no tags and one place: what a paste may take the place of. */
 function isEmptyRow(db: Database, blockId: string): boolean {
-  const row = db
-    .prepare(
+  const row = statement(db,
       `SELECT b.content, b.kind,
               (SELECT COUNT(*) FROM placements c WHERE c.parent_id = b.id AND c.block_id NOT IN (SELECT block_id FROM trash)) AS kids,
               (SELECT COUNT(*) FROM placements p WHERE p.block_id = b.id) AS places,
@@ -615,11 +613,10 @@ function isEmptyRow(db: Database, blockId: string): boolean {
 // --- small reads ---------------------------------------------------------------
 
 function readLookups(db: Database): Lookups {
-  const propDefIds = new Set(db.prepare('SELECT id FROM property_definitions').pluck().all() as string[])
+  const propDefIds = new Set(statement(db, 'SELECT id FROM property_definitions', { pluck: true }).all() as string[])
   const propDefNames = new Map<string, string>(
     (
-      db
-        .prepare('SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
+      statement(db, 'SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
         .all() as Array<{ id: string; content: string }>
     ).map(r => [r.id, r.content]),
   )
@@ -632,7 +629,7 @@ function readLookups(db: Database): Lookups {
     else propSlugToIds.set(slug, [id])
   }
   const tagPropSet = new Set(
-    (db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>).map(
+    (statement(db, 'SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>).map(
       r => `${r.tag}|${r.property_id}`,
     ),
   )
@@ -640,11 +637,11 @@ function readLookups(db: Database): Lookups {
 }
 
 function blockExists(db: Database, id: string): boolean {
-  return db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+  return statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
 }
 
 function isTrashed(db: Database, id: string): boolean {
-  return db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  return statement(db, 'SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
 }
 
 function isLive(db: Database, id: string): boolean {
@@ -652,7 +649,7 @@ function isLive(db: Database, id: string): boolean {
 }
 
 function placementExists(db: Database, id: string): boolean {
-  return db.prepare('SELECT 1 FROM placements WHERE id = ?').get(id) !== undefined
+  return statement(db, 'SELECT 1 FROM placements WHERE id = ?').get(id) !== undefined
 }
 
 /** Whether a paste's top-level row placed a node that was already there, for the receipt. */

@@ -8,9 +8,10 @@ takes a Duplicate entry when it is built." All four were in Draft 18. Size
 L. No schema change: every write lands in tables the org writer already
 watches.
 
-**Status: planned 2026-10-07.** The four questions at the end were answered
+**Status: built 2026-10-07.** The four questions at the end were answered
 the same day, each as recommended. The seam between renderer and main
-process is typed in `packages/shared/src/types/rows-clipboard.ts`.
+process is typed in `packages/shared/src/types/rows-clipboard.ts`. Where the
+build differs from the design is under "As built".
 
 ## What exists today
 
@@ -251,6 +252,46 @@ only, so it does what Paste does. Its shortcut becomes Paste as Clones.
 - Folding `deepCopySubtree` and the dissolve's `copyChildren` into the new
   copier. Each has behaviour its own tests pin down to the byte, so it's a
   follow-up.
+
+## As built
+
+- **Where the code went.** `packages/org`: `parseFragment` and
+  `serializeSubtree` (the writer's renderers, the plain flavour being the
+  heading with no drawer). `@aleph/shared`: the reader for indented text and
+  Markdown, with the structure check the renderer makes, and `textToContent`,
+  moved there from the renderer so a paste in the main process makes
+  backticks into code as typing does. Main process: `rows-clipboard.ts`
+  (the copy) and `paste-rows.ts` (paste, Paste as Clones, Duplicate, undo,
+  redo). Renderer: the selection's handlers in `canvasHooks.ts`, the row's
+  in `useBlockEditor` and `OutlineItem`, the landing in `useRowsClipboard`,
+  the Edit menu's items in `lib/edit-menu.ts`.
+- **The copy reads the writer's own model.** `OrgWriter.currentData()`
+  brings the model up to the index the way a save does, with no save, so a
+  copy costs what a save costs. The writer's `render()` now runs the same
+  refresh first. The random walk in `org-writer.test.ts` copies through it,
+  among its other steps, and every save there still equals a full render.
+- **The caret after a paste** goes to the end of the last top-level row
+  made. §4 said the last new row; in document order that one can sit
+  inside a closed row, where no caret can go.
+- **Paste as Clones places references** (`[[ref:…]]` in the file), as a
+  mention's clone is, so the rows stay clones once the original goes.
+- **A cut takes tree rows only.** A selection holding a References entry, a
+  search result, a Library entry or a value row rings the bell on Cmd+X; a
+  copy of it still works. A Library entry's delete dissolves the node, which
+  a cut has no business doing.
+- **A pill's first Select All** goes through the pill's own handler, sent as
+  its key. The pill's Cmd+A handler (2026-10-06) was reached only over CDP
+  in the e2e; with a real keyboard the menu took the key first.
+- **Indentation now means depth.** The 2026-09-30 rule (a pasted line drops
+  its leading spaces, since a heading can't start with one) holds for text
+  with no depth; text with depth reads its indentation first, then drops it.
+- **Tests.** `fragment.test.ts` and `paste-outline.test.ts` for the
+  readers; `paste-rows.test.ts` (19 cases) for the services;
+  `kept-index.test.ts` and `org-writer.test.ts` for pastes, cuts, clones,
+  Duplicate and undo, the writer's walk among them (it fails if fewer than
+  100 clipboard steps go through); `history-store.test.ts` for the command;
+  `e2e/rows-clipboard.spec.ts` (7 cases) in the packaged app, Select All and
+  Paste as Clones clicked in the menu, as the OS does with their keys.
 
 ## Questions before code
 
