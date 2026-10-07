@@ -50,6 +50,12 @@ export interface WalkLog {
   keptWalks(): KeptWalk[]
   /** Remember a walk kept as a trail. */
   keep(kept: KeptWalk): void
+  /** Forget a trail kept from a walk: an undo of Keep. */
+  forget(trailId: string): void
+  /** The walks discarded as suggestions, by key. */
+  discardedWalks(): Set<number>
+  /** Discard a walk as a suggestion, or bring it back. */
+  discard(key: number, discarded: boolean): void
   /** Ends what is open, records the close, and closes the file. */
   close(): void
 }
@@ -78,6 +84,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
   // A kept walk whose events have gone: its trail is in the file, and no
   // walk reads by it any more.
   db.prepare('DELETE FROM kept_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
+  db.prepare('DELETE FROM discarded_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
   const readEvents = db.prepare('SELECT id, at, kind, block, page, detail FROM walk_events WHERE at >= ? AND id >= ? ORDER BY at, id')
 
   /** The node of the last view: the page on screen. */
@@ -256,6 +263,22 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
       if (!open) return
       db.prepare('INSERT OR REPLACE INTO kept_walks (trail_id, walk_key, end_block, kept_at) VALUES (?, ?, ?, ?)')
         .run(kept.trailId, kept.key, kept.end, now())
+    },
+
+    forget(trailId) {
+      if (!open) return
+      db.prepare('DELETE FROM kept_walks WHERE trail_id = ?').run(trailId)
+    },
+
+    discardedWalks() {
+      if (!open) return new Set()
+      return new Set(db.prepare('SELECT walk_key FROM discarded_walks').pluck().all() as number[])
+    },
+
+    discard(key, discarded) {
+      if (!open) return
+      if (discarded) db.prepare('INSERT OR REPLACE INTO discarded_walks (walk_key, discarded_at) VALUES (?, ?)').run(key, now())
+      else db.prepare('DELETE FROM discarded_walks WHERE walk_key = ?').run(key)
     },
 
     close() {

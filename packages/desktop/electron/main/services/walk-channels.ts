@@ -280,6 +280,9 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_record_walks: UPKEEP,
   list_day_walks: READ,
   list_walks_to: READ,
-  // After Keep's own writes, which are logged: the log's note of the walk.
+  // The log's own notes of a walk, kept or discarded: local to it, and
+  // Keep's writes are logged themselves.
   remember_kept_walk: UPKEEP,
+  forget_kept_walk: UPKEEP,
+  discard_walk: UPKEEP,
 }

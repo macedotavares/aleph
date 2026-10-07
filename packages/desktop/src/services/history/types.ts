@@ -1,4 +1,4 @@
-import type { PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -119,6 +119,11 @@ export type Command =
   | { kind: 'setTagColor'; tagId: string; before: string; after: string }
   // The workspace's trail tag chosen, or cleared (docs/plans/trails.md, TR1).
   | { kind: 'setTrailTag'; before: string | null; after: string | null }
+  // The walk log's note that a walk was kept as a trail (TR3): undo forgets
+  // it, so an undone Keep offers the walk again.
+  | { kind: 'keepWalk'; kept: KeptWalk }
+  // A walk discarded as a suggestion (TR3): undo offers it again.
+  | { kind: 'discardWalk'; key: number }
   // A plain row on a tag page that became a container, or went into
   // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
   // the operation again and keeps the fresh receipt, like the bind above.

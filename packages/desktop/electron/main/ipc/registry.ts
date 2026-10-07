@@ -238,6 +238,8 @@ export const HANDLERS: Record<string, Handler> = {
   list_day_walks: (c, x) => walks.dayWalks(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
   list_walks_to: (c, x) => walks.walksTo(c, a(x, 'blockId')),
   remember_kept_walk: (c, x) => walks.rememberKeptWalk(c, a<KeptWalk>(x, 'kept')),
+  forget_kept_walk: (c, x) => walks.forgetKeptWalk(c, a(x, 'trailId')),
+  discard_walk: (c, x) => walks.discardWalk(c, a(x, 'key'), a(x, 'discarded')),
 }
 
 export const CHANNEL_NAMES = Object.keys(HANDLERS)

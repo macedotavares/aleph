@@ -578,6 +578,24 @@ Where the build departs from the text above, or settles what it left open:
 - **A kept walk's row** shows its stops and time at the row's end.
 - **Kept again after an undo.** `kept_walks` keeps every trail kept from a
   walk, read newest first, and a walk reads by the latest live one.
+- **Your notes after the build, the same day.** Three changes:
+  - **Discard**, beside Keep (`btn--ghost`), drops the walk as a suggestion:
+    it leaves the day's Walks and every Came by it would show, and a trail
+    kept from it stays. By the walk's first event, in `discarded_walks`
+    (walks.db's third migration), one undo step.
+  - **A walk kept leaves the day's Walks.** The trail is in the day's
+    outline above, and its text is selected there; on Came by the walk's
+    row still becomes the trail's own.
+  - **Came by ends with its trail.** A walk kept for a node shows by its
+    trail while the trail is in the outline and holds the node as a stop;
+    a trail deleted, or the node taken out of it, ends it, and the walk is
+    offered no more. To tell that from an undo, Keep's note in the log is
+    part of its undo step (a `keepWalk` command): undone, the note goes and
+    the walk is offered again. A trail with a tag is filed in the Library,
+    so deleting its row on the day leaves the trail, still holding the node.
+  - Both doors read again on every way back to their page: a section keeps
+    its page mounted, so a page returned to by its section showed what it
+    had read before.
 - **A stop opens where the node lives**, a jump, from the walk's rows and
   from a kept trail's rows alike: no trail bar. The trail's own page, and
   References' junction, walk it.
@@ -586,11 +604,13 @@ Where the build departs from the text above, or settles what it left open:
 Tests: `walk-rules.test.ts` (26: breaks, steps, dwell, peeks, revisits,
 the undo's writes, makings, the walk to a node and its threshold, the day),
 `walks.test.ts` (Came by and its count, a making gone, the day, a kept walk
-and a walk kept again), `walk-log.test.ts` (`linked` across a fold, the
+leaving the day, a trail deleted or the node taken out, an undo of Keep, a
+walk kept again, a discarded walk and its undo), `walk-log.test.ts` (`linked` across a fold, the
 relabel fold), `walk-label.test.ts`, and `e2e/walks.spec.ts`: a walk in the
-packaged app, Came by on the page written at its end, Keep with its text
-selected, its undo, Keep again, the trail on today's day in the file with
-its stops and the trail tag, and the day's Walks section.
+packaged app, Came by on the page written at its end, Discard and its undo,
+Keep with its text selected, its undo, Keep again, the trail on today's day
+in the file with its stops and the trail tag, the day's Walks empty of it,
+and Came by gone once the node is taken out of the trail.
 
 ## Later phases
 

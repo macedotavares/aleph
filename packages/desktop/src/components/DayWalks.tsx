@@ -1,6 +1,7 @@
 // The Walks section on a day's page (TR3, docs/plans/trails.md): below the
 // outline, above References, styled as References is. That day's walks of 3
-// stops or more, newest first, the ones that made something marked. This is
+// stops or more, newest first, the ones that made something marked; a walk
+// kept as a trail, or discarded, leaves it. This is
 // where a walk that made nothing is found: reading, looking something up. A
 // day with no walk shows none, and so does a day older than the log's 14
 // days. View state: nothing here is in the file until a walk is kept.
@@ -29,7 +30,8 @@ export function DayWalks({ date, onHoist }: DayWalksProps) {
         <motion.div className="references-section day-walks" layout="position" layoutDependency={travel} transition={SPRING.row}>
           <div className="references-heading">Walks</div>
           {walks.map(w => (
-            <WalkEntry key={`${w.key}:${w.end}`} walk={w} onHoist={onHoist} />
+            // Kept, a walk leaves for its trail in the day's outline above.
+            <WalkEntry key={`${w.key}:${w.end}`} walk={w} keptInPlace={false} onHoist={onHoist} />
           ))}
         </motion.div>
       </ExpansionDepthBoundary>

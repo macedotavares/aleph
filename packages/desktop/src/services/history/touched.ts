@@ -104,6 +104,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'reorderPropertyValues':
       case 'rebindPropertyValueRef':
       case 'restoreTaskBoxes':
+      // The walk log's notes: no row of their own.
+      case 'keepWalk':
+      case 'discardWalk':
         break
       default: {
         // A new command kind says what it touches here.

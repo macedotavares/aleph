@@ -1,17 +1,22 @@
 // Walks read from the log (TR3, docs/plans/trails.md): a day's, and a node's
-// Came by. Each is read when its page opens and holds while you stay, so a
-// row written on the page doesn't push the page down; Keep bumps
-// `WALKS_TOPIC` to read again, and an undo or a redo bumps every topic.
+// Came by. Each is read when its page opens, by any way back to it (a
+// section keeps its page mounted, so the view says), and holds while you
+// stay, so a row written on the page doesn't push the page down. Keep and
+// Discard bump `WALKS_TOPIC` to read again, and an undo or a redo bumps
+// every topic.
 
 import { useEffect, useState } from 'react'
 import type { ShownWalk } from '@aleph/shared'
 import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 
 export const WALKS_TOPIC = 'walks'
 
 function useWalksRead(read: (() => Promise<ShownWalk[]>) | null, key: string): ShownWalk[] | null {
   const version = useTopicVersion(WALKS_TOPIC)
+  // A new view object for every way into a page.
+  const { view } = useNavigationContext()
   const [walks, setWalks] = useState<{ key: string; walks: ShownWalk[] } | null>(null)
   useEffect(() => {
     if (read === null) return
@@ -24,7 +29,7 @@ function useWalksRead(read: (() => Promise<ShownWalk[]>) | null, key: string): S
     return () => { live = false }
     // `read` is rebuilt each render; `key` names what it reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version])
+  }, [key, version, view])
   return walks !== null && walks.key === key ? walks.walks : null
 }
 

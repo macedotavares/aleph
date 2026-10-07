@@ -540,6 +540,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.id
     case 'setTagColor':
     case 'setTrailTag':
+    case 'keepWalk':
+    case 'discardWalk':
       return null
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
@@ -732,6 +734,15 @@ async function applyCommand(
     }
     case 'setTrailTag': {
       await svc.setTrailTag(dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'keepWalk': {
+      if (dir === 'undo') await svc.forgetKeptWalk(cmd.kept.trailId)
+      else await svc.rememberKeptWalk(cmd.kept)
+      return
+    }
+    case 'discardWalk': {
+      await svc.discardWalk(cmd.key, dir === 'redo')
       return
     }
     case 'bindTypedFieldRow': {

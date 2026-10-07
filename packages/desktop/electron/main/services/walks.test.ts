@@ -1,6 +1,7 @@
 // Walks read from the log (TR3, docs/plans/trails.md), against an index and
 // a log the way the app writes them: a node's Came by and its threshold, the
-// count of walks, a making gone, the day's walks, and a kept walk.
+// count of walks, a making gone, the day's walks, a kept walk and a
+// discarded one.
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,9 +13,10 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { Preferences, PreferenceStore } from '../preferences.js'
 import { createBlock } from './blocks.js'
 import type { Ctx } from './context.js'
+import { createPlacement, removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
 import { createWalkLog } from './walk-log.js'
-import { dayWalks, rememberKeptWalk, walksTo } from './walks.js'
+import { dayWalks, discardWalk, forgetKeptWalk, rememberKeptWalk, walksTo } from './walks.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -140,20 +142,66 @@ describe('the day', () => {
 })
 
 describe('a kept walk', () => {
-  it('reads by its trail while the trail is live', () => {
+  function kept() {
     const w = setup().read([A, B, C]).view(D)
     w.write(D)
     const walk = walksTo(w.ctx, D)[0]!
     const trail = createBlock(w.ctx, 'Why step 3 loses people', null, HOME, generateKeyBetween('a9', null)).block.id
+    const stop = createPlacement(w.ctx, D, trail, generateKeyBetween(null, null))
     rememberKeptWalk(w.ctx, { key: walk.key, end: D, trailId: trail })
+    return { w, walk, trail, stop }
+  }
+
+  it('reads by its trail on Came by, and leaves the day', () => {
+    const { w, trail } = kept()
     expect(walksTo(w.ctx, D)[0]!.kept?.block.id).toBe(trail)
-    // Kept from Came by on D, it ends at D: the whole walk, on the day, too.
-    expect(dayWalks(w.ctx, ...w.day)[0]!.kept?.block.id).toBe(trail)
+    expect(dayWalks(w.ctx, ...w.day)).toEqual([])
+  })
+
+  it('shows no more once no trail holds the node: trashed, or the node taken out', () => {
+    const trashed = kept()
+    trashBlock(trashed.w.ctx, trashed.trail)
+    expect(walksTo(trashed.w.ctx, D)).toEqual([])
+    const out = kept()
+    removePlacement(out.w.ctx, out.stop.id)
+    expect(walksTo(out.w.ctx, D)).toEqual([])
+  })
+
+  it('is offered again when Keep is undone, and reads by the latest trail kept again', () => {
+    const { w, walk, trail } = kept()
     trashBlock(w.ctx, trail)
+    forgetKeptWalk(w.ctx, trail)
     expect(walksTo(w.ctx, D)[0]!.kept).toBeNull()
-    // Kept again, after an undo: the live trail.
-    const again = createBlock(w.ctx, 'Why D', null, HOME, generateKeyBetween('a9', null)).block.id
+    expect(dayWalks(w.ctx, ...w.day)).toHaveLength(1)
+    const again = createBlock(w.ctx, 'Why D', null, HOME, generateKeyBetween('a9V', null)).block.id
+    createPlacement(w.ctx, D, again, generateKeyBetween(null, null))
     rememberKeptWalk(w.ctx, { key: walk.key, end: D, trailId: again })
     expect(walksTo(w.ctx, D)[0]!.kept?.block.id).toBe(again)
+  })
+})
+
+describe('a discarded walk', () => {
+  it('leaves the day and every Came by, and comes back undone', () => {
+    const w = setup().read([A, B, C]).view(D)
+    const row = w.write(D)
+    const walk = walksTo(w.ctx, D)[0]!
+    discardWalk(w.ctx, walk.key, true)
+    expect(walksTo(w.ctx, D)).toEqual([])
+    expect(walksTo(w.ctx, row)).toEqual([])
+    expect(dayWalks(w.ctx, ...w.day)).toEqual([])
+    discardWalk(w.ctx, walk.key, false)
+    expect(walksTo(w.ctx, D)).toHaveLength(1)
+    expect(dayWalks(w.ctx, ...w.day)).toHaveLength(1)
+  })
+
+  it('keeps a trail kept from it', () => {
+    const w = setup().read([A, B, C]).view(D)
+    w.write(D)
+    const walk = walksTo(w.ctx, D)[0]!
+    const trail = createBlock(w.ctx, 'Kept', null, HOME, generateKeyBetween('a9', null)).block.id
+    createPlacement(w.ctx, D, trail, generateKeyBetween(null, null))
+    rememberKeptWalk(w.ctx, { key: walk.key, end: D, trailId: trail })
+    discardWalk(w.ctx, walk.key, true)
+    expect(walksTo(w.ctx, D)[0]!.kept?.block.id).toBe(trail)
   })
 })

@@ -831,6 +831,8 @@ body.outliner-dnd-active * {
 }
 
 .walk-entry-foot {
+  display: flex;
+  gap: var(--space-3);
   padding: var(--space-2) 0 var(--space-4) 21px;
 }
 

@@ -3,9 +3,11 @@
 // stops", its time, and a mark when it made something. Opened, its steps as
 // node rows, live and editable as a References entry's (rule §10), the
 // steps the rules dropped dimmed in place between the stops; each row's
-// toggle brings a step in or takes it out, for the session. "Keep as trail"
-// at the foot makes the trail, and the walk's row becomes the trail's own,
-// its text selected so you name it by typing.
+// toggle brings a step in or takes it out, for the session. At the foot,
+// "Keep as trail" makes the trail, its text selected so you name it by
+// typing: on Came by the walk's row becomes the trail's own, and on its day
+// the walk leaves for the trail in the day's outline. "Discard" drops the
+// walk as a suggestion. Both are one undo step.
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement, ShownWalk } from '@aleph/shared'
@@ -14,7 +16,8 @@ import { WALKS_TOPIC } from '../hooks/useWalks.js'
 import { listingRow } from '../lib/decoration.js'
 import { blockTitleText } from '../lib/render-links.js'
 import { stopCount, walkTime } from '../lib/walk-label.js'
-import { keepWalk } from '../services/trail.js'
+import { selectRowText } from '../lib/select-row-text.js'
+import { discardWalk, keepWalk } from '../services/trail.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { Icon } from './Icon.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -36,39 +39,57 @@ interface WalkEntryProps {
   dated?: boolean
   /** Open as it mounts: Came by's one walk. */
   initiallyOpen?: boolean
+  /**
+   * Kept, the walk's row becomes the trail's (Came by). Off, the walk leaves
+   * and the trail is found where it was made: the day's outline.
+   */
+  keptInPlace?: boolean
   onHoist: OnHoist
 }
 
-export function WalkEntry({ walk, dated = false, initiallyOpen = false, onHoist }: WalkEntryProps) {
-  // Keep's trail shows at once. The walk read again names it, or, after an
-  // undo of Keep, doesn't: a walk read again is a new object.
-  const [justKept, setJustKept] = useState<{ row: BlockWithPlacement; walk: ShownWalk; stops: number } | null>(null)
-  const kept = walk.kept ?? (justKept !== null && justKept.walk === walk ? justKept.row : null)
+export function WalkEntry({ walk, dated = false, initiallyOpen = false, keptInPlace = true, onHoist }: WalkEntryProps) {
+  // Kept or discarded here, it shows so at once. The walk read again says
+  // the same, or, after an undo, offers itself again: a walk read again is a
+  // new object.
+  const [settled, setSettled] = useState<{ walk: ShownWalk; trail: BlockWithPlacement | null } | null>(null)
+  const [keptHere, setKeptHere] = useState<{ trailId: string; stops: number } | null>(null)
+  const pending = settled !== null && settled.walk === walk ? settled : null
+  const kept = walk.kept ?? (keptInPlace ? (pending?.trail ?? null) : null)
   if (kept !== null) {
     // The stops chosen, when kept here; the rules' otherwise.
-    const n = justKept?.row.block.id === kept.block.id ? justKept.stops : walk.steps.filter(s => s.stop).length
+    const n = keptHere?.trailId === kept.block.id ? keptHere.stops : walk.steps.filter(s => s.stop).length
     const meta = `${stopCount(n)} · ${walkTime(walk.at, dated)}`
-    return <KeptWalk row={kept} meta={meta} select={justKept?.row.block.id === kept.block.id} onHoist={onHoist} />
+    return <KeptWalk row={kept} meta={meta} select={keptHere?.trailId === kept.block.id} onHoist={onHoist} />
   }
+  if (pending !== null) return null
   return (
     <OpenWalk
       walk={walk}
       dated={dated}
       initiallyOpen={initiallyOpen}
       onHoist={onHoist}
-      onKept={(row, stops) => setJustKept({ row, walk, stops })}
+      onKept={(trail, stops) => {
+        setKeptHere({ trailId: trail.block.id, stops })
+        setSettled({ walk, trail })
+        // On its day, the trail is a row of the day's outline: named there.
+        if (!keptInPlace) selectRowText(trail.block.id, () => document, '.references-section')
+      }}
+      onDiscarded={() => setSettled({ walk, trail: null })}
     />
   )
 }
 
-function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept }: Required<Omit<WalkEntryProps, 'walk' | 'onHoist'>> & {
+function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept, onDiscarded }: {
   walk: ShownWalk
+  dated: boolean
+  initiallyOpen: boolean
   onHoist: OnHoist
-  onKept: (row: BlockWithPlacement, stops: number) => void
+  onKept: (trail: BlockWithPlacement, stops: number) => void
+  onDiscarded: () => void
 }) {
   const [open, setOpen] = useState(initiallyOpen)
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => choices.get(choiceKey(walk)) ?? new Map())
-  const [keeping, setKeeping] = useState(false)
+  const [busy, setBusy] = useState(false)
   const { bump } = useDataVersion()
   const jump = useJump(onHoist)
 
@@ -86,8 +107,8 @@ function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept }: Required<Omit
   }
 
   const keep = async () => {
-    if (keeping) return
-    setKeeping(true)
+    if (busy) return
+    setBusy(true)
     try {
       const trail = await keepWalk(walk, stops.map(s => s.block))
       choices.delete(choiceKey(walk))
@@ -95,7 +116,20 @@ function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept }: Required<Omit
       onKept(trail, stops.length)
     } catch (err) {
       console.error('[walks] keeping the walk failed:', err)
-      setKeeping(false)
+      setBusy(false)
+    }
+  }
+
+  const discard = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await discardWalk(walk)
+      bump([WALKS_TOPIC])
+      onDiscarded()
+    } catch (err) {
+      console.error('[walks] discarding the walk failed:', err)
+      setBusy(false)
     }
   }
 
@@ -152,8 +186,11 @@ function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept }: Required<Omit
           )
         })}
         <div className="walk-entry-foot">
-          <button type="button" className="btn" disabled={keeping} onClick={() => { void keep() }}>
+          <button type="button" className="btn" disabled={busy} onClick={() => { void keep() }}>
             Keep as trail
+          </button>
+          <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => { void discard() }}>
+            Discard
           </button>
         </div>
       </CollapsibleBody>
@@ -168,27 +205,8 @@ function KeptWalk({ row, meta, select, onHoist }: { row: BlockWithPlacement; met
   const jump = useJump(onHoist)
   useLayoutEffect(() => {
     if (!select || selected.current === row.block.id) return
-    // The row's editor mounts with the row, or a frame or two after it.
-    let frames = 0
-    let id = 0
-    const attempt = () => {
-      const editor = ref.current?.querySelector<HTMLElement>(
-        `.outline-item-row[data-row-block-id="${CSS.escape(row.block.id)}"] [contenteditable="true"]`,
-      )
-      if (!editor) {
-        if (++frames < 10) id = requestAnimationFrame(attempt)
-        return
-      }
-      selected.current = row.block.id
-      editor.focus()
-      const range = document.createRange()
-      range.selectNodeContents(editor)
-      const sel = window.getSelection()
-      sel?.removeAllRanges()
-      sel?.addRange(range)
-    }
-    id = requestAnimationFrame(attempt)
-    return () => cancelAnimationFrame(id)
+    selected.current = row.block.id
+    selectRowText(row.block.id, () => ref.current)
   }, [select, row.block.id])
   return (
     <div ref={ref} className="walk-entry walk-entry--kept">

@@ -609,6 +609,16 @@ export async function rememberKeptWalk(kept: KeptWalk): Promise<void> {
   return invoke<void>('remember_kept_walk', { kept })
 }
 
+/** Forget a trail kept from a walk: Keep undone (TR3). */
+export async function forgetKeptWalk(trailId: string): Promise<void> {
+  return invoke<void>('forget_kept_walk', { trailId })
+}
+
+/** Discard a walk as a suggestion, or bring it back (TR3). */
+export async function discardWalk(key: number, discarded: boolean): Promise<void> {
+  return invoke<void>('discard_walk', { key, discarded })
+}
+
 /** The live trails that don't carry the tag: what turning its New trails on tags. */
 export async function listTrailsWithoutTag(tagId: string): Promise<string[]> {
   return invoke<string[]>('list_trails_without_tag', { tagId })

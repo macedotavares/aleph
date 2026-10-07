@@ -197,6 +197,10 @@ export interface LocalDataService {
   listWalksTo(blockId: string): Promise<ShownWalk[]>
   /** The log's note of a walk Keep made a trail of. */
   rememberKeptWalk(kept: KeptWalk): Promise<void>
+  /** Forget a trail kept from a walk: Keep undone. */
+  forgetKeptWalk(trailId: string): Promise<void>
+  /** Discard a walk as a suggestion, or bring it back. */
+  discardWalk(key: number, discarded: boolean): Promise<void>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
@@ -424,6 +428,8 @@ class ElectronLocalDataService implements LocalDataService {
   listDayWalks(year: number, month: number, day: number) { return ipc.listDayWalks(year, month, day) }
   listWalksTo(blockId: string) { return ipc.listWalksTo(blockId) }
   rememberKeptWalk(kept: KeptWalk) { return ipc.rememberKeptWalk(kept) }
+  forgetKeptWalk(trailId: string) { return ipc.forgetKeptWalk(trailId) }
+  discardWalk(key: number, discarded: boolean) { return ipc.discardWalk(key, discarded) }
   listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

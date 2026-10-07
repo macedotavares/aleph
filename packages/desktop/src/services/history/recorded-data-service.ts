@@ -434,11 +434,20 @@ export class RecordedLocalDataService implements LocalDataService {
   recordWalkEvent(report: WalkReport) { return this.raw.recordWalkEvent(report) }
   getRecordWalks() { return this.raw.getRecordWalks() }
   setRecordWalks(on: boolean) { return this.raw.setRecordWalks(on) }
-  // Walks are read from the log; Keep's note of one is the log's, outside
-  // history: its trail's own writes are the undo step (`services/trail.ts`).
+  // Walks are read from the log. The log's notes of a walk kept or
+  // discarded are steps of history: an undone Keep, or Discard, offers the
+  // walk again (`services/trail.ts`).
   listDayWalks(year: number, month: number, day: number) { return this.raw.listDayWalks(year, month, day) }
   listWalksTo(blockId: string) { return this.raw.listWalksTo(blockId) }
-  rememberKeptWalk(kept: KeptWalk) { return this.raw.rememberKeptWalk(kept) }
+  async rememberKeptWalk(kept: KeptWalk) {
+    await this.raw.rememberKeptWalk(kept)
+    push({ kind: 'keepWalk', kept })
+  }
+  forgetKeptWalk(trailId: string) { return this.raw.forgetKeptWalk(trailId) }
+  async discardWalk(key: number, discarded: boolean) {
+    await this.raw.discardWalk(key, discarded)
+    if (discarded) push({ kind: 'discardWalk', key })
+  }
   async setTrailTag(tagId: string | null) {
     const before = (await this.raw.getTrailTag())?.tagId ?? null
     await this.raw.setTrailTag(tagId)

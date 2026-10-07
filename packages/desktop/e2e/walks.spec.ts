@@ -126,7 +126,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** reading
 :END:
 `
 
-test('a walk that made something shows as Came by, and Keep makes it a trail on its day', async () => {
+test('a walk that made something shows as Came by: Discard drops it, Keep makes it a trail on its day', async () => {
   const ws = await launchWith(WALK_ORG)
   const page = ws.page
   const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
@@ -165,6 +165,14 @@ test('a walk that made something shows as Came by, and Keep makes it a trail on 
       els.map(el => el.querySelector<HTMLElement>('.outline-item-row')?.dataset['rowBlockId']))).toEqual(NODES.map(n => n.id))
     expect(org()).not.toMatch(/:KIND: trail/)
 
+    // Discard: the walk is offered no more, and one undo offers it again.
+    await page.locator('.came-by-walks .walk-entry-foot .btn', { hasText: 'Discard' }).click()
+    await expect(cameBy).toHaveCount(0)
+    await page.keyboard.press('Meta+z')
+    await expect(cameBy).toHaveText(/Came by\s*4 stops/)
+    if ((await cameBy.getAttribute('aria-expanded')) !== 'true') await cameBy.click()
+    await expect(steps).toHaveCount(4)
+
     // Keep: the walk's row becomes the trail's, its text selected; one undo takes it back.
     await page.locator('.came-by-walks .walk-entry-foot .btn', { hasText: 'Keep as trail' }).click()
     const kept = page.locator('.came-by-walks .walk-entry--kept')
@@ -191,12 +199,29 @@ test('a walk that made something shows as Came by, and Keep makes it a trail on 
     const today = new Date()
     expect(file).toMatch(new RegExp(`\\*\\* ${today.getFullYear()}[\\s\\S]*\\*\\*\\*\\* ${today.getDate()}\\n[\\s\\S]*Why D`))
 
-    // The day's Walks section lists the walk, by its trail.
+    // Kept, the walk leaves the day's Walks: the trail is in the day's outline.
     await page.keyboard.press('Escape')
     await gotoSection(page, 'Calendar')
-    const walks = page.locator('.day-walks')
-    await expect(walks.locator('.references-heading')).toHaveText('Walks')
-    await expect(walks.locator('.walk-entry--kept .block-editor-input').first()).toHaveText('Why D')
+    const trailRow = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Why D$/ }) }).first()
+    await expect(trailRow).toBeVisible()
+    await expect(page.locator('.day-walks')).toHaveCount(0)
+
+    // D taken out of the trail: with no trail left holding D, D's Came by
+    // shows no more. (Deleting the trail's row on the day leaves a trail with
+    // a tag in the Library, still holding D.)
+    await trailRow.locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title').last()).toHaveText('Why D')
+    await rowOf(page, d.id).click({ button: 'right' })
+    await page.locator('.block-context-menu .block-context-menu-label', { hasText: 'Delete block' }).click()
+    await expect(rowOf(page, d.id)).toHaveCount(0)
+    // D itself stays: only its place on the trail went.
+    await expect.poll(org, { timeout: 5000 }).not.toMatch(new RegExp(`Why D[\\s\\S]*\\[\\[id:${d.id}\\]`))
+    expect(org()).toContain(`:ID: ${d.id}`)
+    // Home comes back on D's page, where it was, and reads Came by anew.
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.hoist-title').last()).toHaveText(d.name)
+    await page.waitForTimeout(500)
+    await expect(cameBy).toHaveCount(0)
   } finally {
     await ws.close()
   }

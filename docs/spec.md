@@ -2597,25 +2597,29 @@ its stops under it, which Emacs reads as a heading with links.
   node, or made the node, with 3 stops before it. The walk to it runs from
   the walk's start to the latest making there, the node last. "Came by 5
   stops" with one walk, "Came by 3 walks" with several, a kept walk by its
-  trail's name ("· 2 more walks" beside it). It is read when the page opens
-  and holds while you stay. A click opens the walks under the line, framed
-  as an inline References panel, and closes them.
+  trail's name ("· 2 more walks" beside it), while the trail is in the
+  outline and still holds the node: with no such trail left, the walk shows
+  no more. It is read when the page opens, by any way back to it, and holds
+  while you stay. A click opens the walks under the line, framed as an
+  inline References panel, and closes them.
 - **The day's walks.** A day's page shows a Walks section below its outline,
   above References: that day's walks of 3 stops or more, newest first, a
-  pencil on those that made something. View state; none for a day past the
-  log's 14 days.
+  pencil on those that made something. A walk kept as a trail, or
+  discarded, leaves it. View state; none for a day past the log's 14 days.
 - **A walk, shown.** One row for both doors: "First → Last · 5 stops", its
   time (with its date where days list together), the pencil. Opened, its
   steps as node rows, live and editable, a stop opening its node where it
   lives; the steps the rules dropped dimmed in place. A row's chip on hover
-  brings a step in or takes it out, for the session. "Keep as trail" at the
-  foot.
+  brings a step in or takes it out, for the session. "Keep as trail" and
+  "Discard" at the foot. Discard drops the walk as a suggestion, from the
+  day and every Came by, one undo step; a trail kept from it stays.
 - **Keep.** A trail at the end of the day the walk started, named as the node
   it ends at (plain text), its stops placed in order with that node last, and
-  the trail tag: one undo step. The walk's row becomes the trail's own, its
-  text selected, so you name it by typing. `walks.db` remembers the walk by
-  its trail; a trashed trail reads as unkept, and a walk kept again reads by
-  the latest.
+  the trail tag, and `walks.db`'s note of it: one undo step. Its text is
+  selected, so you name it by typing: on Came by, in the walk's row, which
+  becomes the trail's own; on the day, in the trail's row in the day's
+  outline, the walk leaving Walks. An undo of Keep forgets the note and
+  offers the walk again; a walk kept again reads by the latest trail.
 
 ---
 ## 12. Visual Graph

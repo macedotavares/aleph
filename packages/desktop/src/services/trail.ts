@@ -48,9 +48,9 @@ export async function chooseTrailTag(tag: TrailTag | null): Promise<void> {
  * Keep a walk as a trail (TR3): a row at the end of the day the walk
  * started, made if needed, named as the node it ends at (its plain text: a
  * row that is one link stands in for its node), its stops placed in order
- * with that node last, and the trail tag. One undo step; the walk log then
- * remembers the walk by its trail, outside history, since a trashed trail
- * reads as unkept anyway.
+ * with that node last, the trail tag, and the walk log's note of it, all one
+ * undo step. Undone, the log forgets the trail and offers the walk again;
+ * a trail deleted later ends the walk's Came by.
  *
  * `stops`: the steps chosen, in the walk's order.
  */
@@ -77,8 +77,17 @@ export async function keepWalk(walk: ShownWalk, stops: string[]): Promise<BlockW
       await localDataService.createPlacement(id, made.block.id, position)
     }
     if (trailTag !== null) await localDataService.addTag(made.block.id, trailTag.name)
+    await localDataService.rememberKeptWalk({ key: walk.key, end: walk.end, trailId: made.block.id })
     return made
   })
-  await localDataService.rememberKeptWalk({ key: walk.key, end: walk.end, trailId: trail.block.id })
   return { ...trail, block: { ...trail.block, kind: TRAIL_KIND } }
+}
+
+/**
+ * Discard a walk as a suggestion (TR3): it leaves the day's Walks and every
+ * Came by it would show; a trail kept from it stays. One undo step, which
+ * offers it again.
+ */
+export async function discardWalk(walk: ShownWalk): Promise<void> {
+  await historyStore.batch('discard-walk', () => localDataService.discardWalk(walk.key, true))
 }

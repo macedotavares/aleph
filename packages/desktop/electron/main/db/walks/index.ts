@@ -11,10 +11,11 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { v01 } from './v01.js'
 import { v02 } from './v02.js'
+import { v03 } from './v03.js'
 
 export const WALKS_DB_FILENAME = 'walks.db'
 
-const MIGRATIONS: Array<(db: Db) => void> = [v01, v02]
+const MIGRATIONS: Array<(db: Db) => void> = [v01, v02, v03]
 
 export function migrateWalksDb(db: Db): void {
   const version = db.pragma('user_version', { simple: true }) as number

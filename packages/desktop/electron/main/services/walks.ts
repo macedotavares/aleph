@@ -22,6 +22,7 @@ import {
   type CompressedStep,
   type CompressedWalk,
   type LoggedEvent,
+  type WalkFacts,
 } from './walk-rules.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -50,64 +51,80 @@ function logEvents(log: WalkLog, now: number): LoggedEvent[] {
   return all
 }
 
-function readWalks(ctx: Ctx): { walks: CompressedWalk[]; keptWalks: KeptWalk[] } {
-  const log = ctx.walks
-  if (log === undefined) return { walks: [], keptWalks: [] }
+interface Read {
+  walks: CompressedWalk[]
+  keptWalks: KeptWalk[]
+  discarded: Set<number>
+  facts: WalkFacts
+}
+
+function readWalks(ctx: Ctx): Read {
   const facts = readWalkFacts(ctx.db)
+  const log = ctx.walks
+  if (log === undefined) return { walks: [], keptWalks: [], discarded: new Set(), facts }
   const walks = splitWalks(logEvents(log, nowMs()), WALK_RULES)
     .map(w => compressWalk(w.events, WALK_RULES, facts))
     .filter((w): w is CompressedWalk => w !== null)
-  return { walks, keptWalks: log.keptWalks() }
+  return { walks, keptWalks: log.keptWalks(), discarded: log.discardedWalks(), facts }
 }
 
 /** A walk as a door shows it, each step with its row; null when no stop has one. */
-function show(
-  ctx: Ctx,
-  walk: CompressedWalk,
-  steps: CompressedStep[],
-  end: string,
-  keptWalks: KeptWalk[],
-): ShownWalk | null {
-  // Every trail kept from it, the latest first: a trashed one reads as unkept.
-  const trails = keptWalks.filter(x => x.key === walk.key && x.end === end).map(x => x.trailId)
-  const rows = getBlockRows(ctx, [...steps.map(s => s.block), ...trails])
+function show(ctx: Ctx, walk: CompressedWalk, steps: CompressedStep[], end: string, trail: string | null): ShownWalk | null {
+  const rows = getBlockRows(ctx, [...steps.map(s => s.block), ...(trail !== null ? [trail] : [])])
   const shown = steps.flatMap(s => {
     const row = rows.get(s.block)
     return row === undefined ? [] : [{ block: s.block, at: s.at, stop: s.stop, row }]
   })
   if (!shown.some(s => s.stop)) return null
-  const trail = trails.find(id => rows.has(id))
   return {
     key: walk.key,
     at: walk.at,
     end,
     steps: shown,
     made: walk.endings.length > 0,
-    kept: trail !== undefined ? rows.get(trail)! : null,
+    kept: trail !== null ? (rows.get(trail) ?? null) : null,
   }
 }
 
-/** The walks a day's Walks section lists: begun that day, newest first. */
+/**
+ * The walks a day's Walks section lists: begun that day, newest first. A
+ * walk kept as a trail leaves it (the trail is on the day, in its outline),
+ * and so does a walk discarded.
+ */
 export function dayWalks(ctx: Ctx, year: number, month: number, day: number): ShownWalk[] {
   const from = new Date(year, month - 1, day).getTime()
   const to = new Date(year, month - 1, day + 1).getTime()
-  const { walks, keptWalks } = readWalks(ctx)
+  const { walks, keptWalks, discarded } = readWalks(ctx)
+  const kept = new Set(keptWalks.map(k => k.key))
   return walks
-    .filter(w => w.at >= from && w.at < to && onTheDay(w, WALK_RULES))
+    .filter(w => w.at >= from && w.at < to && onTheDay(w, WALK_RULES) && !kept.has(w.key) && !discarded.has(w.key))
     .reverse()
     .flatMap(w => {
-      const end = lastWhere(w.steps, s => s.stop)!.block
-      const shown = show(ctx, w, w.steps, end, keptWalks)
+      const shown = show(ctx, w, w.steps, lastWhere(w.steps, s => s.stop)!.block, null)
       return shown === null ? [] : [shown]
     })
 }
 
-/** A node's Came by: the walks to it from the last 14 days, newest first. */
+/**
+ * A node's Came by: the walks to it from the last 14 days, newest first.
+ * A walk kept for this node shows by its trail while the trail is in the
+ * outline and holds the node; with no such trail left, it shows no more. An
+ * undo of Keep forgets the trail, so the walk is offered again. A walk
+ * discarded is offered nowhere.
+ */
 export function walksTo(ctx: Ctx, blockId: string): ShownWalk[] {
-  const { walks, keptWalks } = readWalks(ctx)
+  const { walks, keptWalks, discarded, facts } = readWalks(ctx)
+  const holds = ctx.db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?')
   return walks.reverse().flatMap(w => {
     const steps = walkTo(w, blockId, WALK_RULES)
-    const shown = steps === null ? null : show(ctx, w, steps, blockId, keptWalks)
+    if (steps === null) return []
+    const trails = keptWalks.filter(k => k.key === w.key && k.end === blockId).map(k => k.trailId)
+    let trail: string | null = null
+    if (trails.length > 0) {
+      trail = trails.find(id => facts.live(id) && holds.get(id, blockId) !== undefined) ?? null
+      if (trail === null) return []
+    } else if (discarded.has(w.key)) return []
+    const shown = show(ctx, w, steps, blockId, trail)
     return shown === null ? [] : [shown]
   })
 }
@@ -115,4 +132,14 @@ export function walksTo(ctx: Ctx, blockId: string): ShownWalk[] {
 /** Remember a walk kept as a trail, after Keep made it. */
 export function rememberKeptWalk(ctx: Ctx, keptWalk: KeptWalk): void {
   ctx.walks?.keep(keptWalk)
+}
+
+/** Forget a trail kept from a walk: Keep undone. */
+export function forgetKeptWalk(ctx: Ctx, trailId: string): void {
+  ctx.walks?.forget(trailId)
+}
+
+/** Discard a walk as a suggestion, or, undone, bring it back. */
+export function discardWalk(ctx: Ctx, key: number, discarded: boolean): void {
+  ctx.walks?.discard(key, discarded)
 }
