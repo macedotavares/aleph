@@ -139,6 +139,7 @@ interface Globals {
   tagColors: Map<string, string>
   tagExtends: Map<string, string[]>
   tagTasks: SerializeData['tagTasks']
+  tagTrails: Set<string>
   preamble: string
 }
 
@@ -750,6 +751,7 @@ export class SerializeModel {
     d.tagColors = g.tagColors
     d.tagExtends = g.tagExtends
     d.tagTasks = g.tagTasks
+    d.tagTrails = g.tagTrails
     d.preamble = g.preamble
   }
 
@@ -802,6 +804,9 @@ export class SerializeModel {
     diff(before.tagColors, after.tagColors)
     diff(before.tagExtends, after.tagExtends)
     diff(before.tagTasks, after.tagTasks)
+    for (const id of new Set([...before.tagTrails, ...after.tagTrails])) {
+      if (before.tagTrails.has(id) !== after.tagTrails.has(id)) dirty.add(id)
+    }
 
     this.setGlobals(after)
   }
@@ -970,6 +975,18 @@ function readGlobals(db: Database): Globals {
     })
   }
 
+  // The tags that join every new trail (docs/plans/trails.md, TR1), on the
+  // live tag blocks.
+  const tagTrails = new Set(
+    db
+      .prepare(
+        'SELECT t.tag_id FROM tag_trails t JOIN placements p ON p.block_id = t.tag_id ' +
+          'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
+      )
+      .pluck()
+      .all(TAGS_BLOCK_ID) as string[],
+  )
+
   return {
     propDefs,
     propDefNames,
@@ -979,6 +996,7 @@ function readGlobals(db: Database): Globals {
     tagColors,
     tagExtends,
     tagTasks,
+    tagTrails,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }

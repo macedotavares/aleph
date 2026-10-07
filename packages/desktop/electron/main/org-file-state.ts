@@ -113,7 +113,8 @@ export function holdsRows(db: Database): (id: string) => boolean {
         'OR EXISTS (SELECT 1 FROM property_definitions WHERE id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_colors WHERE tag_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_extends WHERE tag_id = @id OR parent_id = @id) ' +
-        'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id)',
+        'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_trails WHERE tag_id = @id)',
     )
     .pluck()
   return id => holds.get({ id }) === 1

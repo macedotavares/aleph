@@ -177,6 +177,11 @@ export interface LocalDataService {
   renameTag(oldName: string, newName: string): Promise<void>
   /** Every live tag's colour (docs/plans/tag-colours.md). */
   listTagColors(): Promise<TagColor[]>
+  /** Whether a tag joins every new trail (docs/plans/trails.md, TR1). */
+  getTagTrails(tagId: string): Promise<boolean>
+  setTagTrails(tagId: string, on: boolean): Promise<void>
+  /** The names of the tags that join every new trail. */
+  listTrailTags(): Promise<string[]>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
@@ -396,6 +401,9 @@ class ElectronLocalDataService implements LocalDataService {
   listFileNodes() { return ipc.listFileNodes() }
   fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
+  getTagTrails(tagId: string) { return ipc.getTagTrails(tagId) }
+  setTagTrails(tagId: string, on: boolean) { return ipc.setTagTrails(tagId, on) }
+  listTrailTags() { return ipc.listTrailTags() }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }

@@ -41,6 +41,7 @@ import { copyRows } from '../services/rows-clipboard.js'
 import type { PasteReceipt } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
+import { setTagTrails } from '../services/tag-trails.js'
 import { settleLabels } from '../services/labels.js'
 import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
@@ -269,6 +270,10 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('remove')
       setTagColor(ctx, TASK, 'red')
       check('colour')
+      setTagTrails(ctx, TASK, true)
+      check('joins new trails')
+      setTagTrails(ctx, TASK, false)
+      check('joins no more')
       setTagExtends(ctx, NOTE_TAG, [])
       check('extends cleared')
       setTagExtends(ctx, NOTE_TAG, ['task'])
@@ -468,6 +473,9 @@ describe('a random walk over the same operations', () => {
         },
         () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'status']) }),
         () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
+        () => setTagTrails(ctx, TASK, random() < 0.5),
+        // Trails (TR1): a kind like any other, on a row and off it.
+        () => setBlockKind(ctx, pick(live()), pick(['trail', null] as const)),
         () => hideBlockField(ctx, pick(live()), STATUS),
         () => showBlockField(ctx, pick(live()), STATUS),
         () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),

@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, holdsMeaningClause, meaningUnderNot, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -679,13 +679,14 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
   ) {
     throw AppError.invalidInput('A property cannot be turned into a search node.')
   }
-  // A tag block is written as a tag, whose heading is its name: it has no
-  // room for code (C3).
+  // A tag block is written as a tag, whose heading is its name and whose
+  // drawer has no `:KIND:`: it has no room for code (C3), and a trail's kind
+  // would be lost on the next save (TR1).
   if (
-    normalized === CODE_KIND &&
+    (normalized === CODE_KIND || normalized === TRAIL_KIND) &&
     ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)').pluck().get(blockId, TAGS_BLOCK_ID) === 1
   ) {
-    throw AppError.invalidInput('A tag cannot be turned into a code block.')
+    throw AppError.invalidInput(normalized === CODE_KIND ? 'A tag cannot be turned into a code block.' : 'A tag cannot be turned into a trail.')
   }
 
   // A code block's header goes with its kind (C3).

@@ -249,6 +249,9 @@ function renderTag(tagBlockId: string, data: SerializeData): string {
     if (task.done !== null) out.push(`:TASK_DONE: ${task.done}\n`)
     if (task.todo !== null) out.push(`:TASK_TODO: ${task.todo}\n`)
   }
+  // Whether it joins every new trail, after its task setting, written only
+  // when on (docs/plans/trails.md, TR1).
+  if (data.tagTrails.has(tagBlockId)) out.push(':TRAILS: on\n')
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
   return out.join('')

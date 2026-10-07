@@ -55,6 +55,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
         blocks.add(c.propertyId)
         break
       case 'setTagColor':
+      case 'setTagTrails':
       case 'setTagExtends':
       case 'setTagTask':
         blocks.add(c.tagId)

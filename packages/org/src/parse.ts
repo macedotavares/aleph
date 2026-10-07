@@ -137,6 +137,7 @@ interface Accum {
   color: string | null
   extends: string[]
   tagTask: OrgTagTask | null
+  tagTrails: boolean
   noteLines: string[]
   task: TaskState | null
   closedAt: number | null
@@ -181,6 +182,7 @@ function emptyAccum(): Accum {
     color: null,
     extends: [],
     tagTask: null,
+    tagTrails: false,
     noteLines: [],
     task: null,
     closedAt: null,
@@ -237,6 +239,7 @@ export function parse(content: string): OrgBlock[] {
       color: cur.color,
       extends: cur.extends,
       tagTask: cur.tagTask,
+      tagTrails: cur.tagTrails,
       note: normalizeNote(noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
@@ -382,6 +385,9 @@ export function parse(content: string): OrgBlock[] {
         // needs its own arm: the generic branch below drops a reserved key
         // it has no arm for.
         cur.color = emptyToNull(t.slice(':COLOR:'.length))
+      } else if (t.startsWith(':TRAILS:')) {
+        // A tag block's "New trails" setting (docs/plans/trails.md, TR1).
+        cur.tagTrails = t.slice(':TRAILS:'.length).trim() === 'on'
       } else if (/^:TASK(_FIELD|_DONE|_TODO)?:/u.test(t)) {
         // A tag block's task setting (docs/plans/t9-tag-driven-tasks.md).
         const key = t.slice(1, t.indexOf(':', 1))

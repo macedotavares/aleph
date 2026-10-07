@@ -117,6 +117,8 @@ export type Command =
   | { kind: 'bindTypedFieldRow'; bound: BoundFieldRow }
   // A tag's colour chosen (docs/plans/tag-colours.md): undo puts the one it had.
   | { kind: 'setTagColor'; tagId: string; before: string; after: string }
+  // A tag set to join every new trail, or not (docs/plans/trails.md, TR1).
+  | { kind: 'setTagTrails'; tagId: string; before: boolean; after: boolean }
   // A plain row on a tag page that became a container, or went into
   // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
   // the operation again and keeps the fresh receipt, like the bind above.

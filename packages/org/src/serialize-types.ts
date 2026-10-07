@@ -103,6 +103,11 @@ export interface SerializeData {
    * the tag-block writer alone; a tag with no setting is absent.
    */
   tagTasks: Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>
+  /**
+   * Tag block ids whose tag joins every new trail, written `:TRAILS: on`
+   * (docs/plans/trails.md, TR1). Written by the tag-block writer alone.
+   */
+  tagTrails: Set<string>
   /** The lines before the first heading, each ending in a newline, or ''. */
   preamble: string
 }
@@ -133,6 +138,7 @@ export function emptySerializeData(): SerializeData {
     tagColors: new Map(),
     tagExtends: new Map(),
     tagTasks: new Map(),
+    tagTrails: new Set(),
     preamble: '',
   }
 }

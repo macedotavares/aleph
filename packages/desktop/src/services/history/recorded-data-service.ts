@@ -426,6 +426,13 @@ export class RecordedLocalDataService implements LocalDataService {
       historyStore.run({ kind: 'setTagColor', tagId, before, after: color })
     }
   }
+  getTagTrails(tagId: string) { return this.raw.getTagTrails(tagId) }
+  listTrailTags() { return this.raw.listTrailTags() }
+  async setTagTrails(tagId: string, on: boolean) {
+    const before = await this.raw.getTagTrails(tagId)
+    await this.raw.setTagTrails(tagId, on)
+    if (before !== on) historyStore.run({ kind: 'setTagTrails', tagId, before, after: on })
+  }
   getTagExtends(tagId: string) { return this.raw.getTagExtends(tagId) }
   // Recorded by `recordSetTagExtends`, which has the receipt.
   setTagExtends(tagId: string, parents: string[]) { return this.raw.setTagExtends(tagId, parents) }

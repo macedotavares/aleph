@@ -19,6 +19,7 @@ import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as tagTrails from '../services/tag-trails.js'
 import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
@@ -79,6 +80,9 @@ export const HANDLERS: Record<string, Handler> = {
   list_file_nodes: c => assetLinks.listFileNodes(c),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
+  get_tag_trails: (c, x) => tagTrails.getTagTrails(c, a(x, 'tagId')),
+  set_tag_trails: (c, x) => tagTrails.setTagTrails(c, a(x, 'tagId'), a<boolean>(x, 'on')),
+  list_trail_tags: c => tagTrails.listTrailTags(c),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),

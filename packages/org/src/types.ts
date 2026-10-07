@@ -104,6 +104,13 @@ export interface OrgBlock {
    */
   tagTask: OrgTagTask | null
   /**
+   * `:TRAILS: on`, a tag block's setting that adds the tag to every new trail
+   * (docs/plans/trails.md, TR1). Any other value reads as off. Read on any
+   * heading; the loader keeps it only on a block directly under Tags, and the
+   * writer emits it only there.
+   */
+  tagTrails: boolean
+  /**
    * The body lines under the heading, as the block's note (O6): unescaped and
    * normalised by `normalizeNote`. Empty when there are none.
    */
@@ -159,6 +166,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_FIELD',
   'TASK_DONE',
   'TASK_TODO',
+  'TRAILS',
 ]
 
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is

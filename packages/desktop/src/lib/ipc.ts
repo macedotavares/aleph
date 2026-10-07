@@ -567,6 +567,20 @@ export async function setTagColor(tagId: string, color: string): Promise<void> {
   return invoke<void>('set_tag_color', { tagId, color })
 }
 
+/** Whether a tag joins every new trail (docs/plans/trails.md, TR1). */
+export async function getTagTrails(tagId: string): Promise<boolean> {
+  return invoke<boolean>('get_tag_trails', { tagId })
+}
+
+export async function setTagTrails(tagId: string, on: boolean): Promise<void> {
+  return invoke<void>('set_tag_trails', { tagId, on })
+}
+
+/** The names of the tags that join every new trail. */
+export async function listTrailTags(): Promise<string[]> {
+  return invoke<string[]>('list_trail_tags')
+}
+
 /** The tags a tag extends and the tags below it (T7, docs/plans/t7-tag-inheritance.md). */
 export async function getTagExtends(tagId: string): Promise<TagExtends> {
   return invoke<TagExtends>('get_tag_extends', { tagId })

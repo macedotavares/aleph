@@ -17,15 +17,19 @@ export type PrimitiveType =
  *
  * `search` gives a block a `block_search_queries` row. `code` makes the
  * block a code block (C3, docs/plans/code-and-type.md): its content is the
- * code, written as an Org source block under an empty heading. The other
- * three are system CONTAINERS, and they are identified by kind for a reason:
+ * code, written as an Org source block under an empty heading. `trail`
+ * makes it a trail (docs/plans/trails.md): its children are its stops, in
+ * order, read with previous and next. The other three are system CONTAINERS, and they are identified by kind for a reason:
  * by name would mean a typo in Emacs destroys a tag's schema, by position
  * would mean a reorder does.
  */
-export type BlockKind = 'search' | 'code' | 'options' | 'fields' | 'template'
+export type BlockKind = 'search' | 'code' | 'trail' | 'options' | 'fields' | 'template'
 
 /** A code block (C3): its content is the code, over as many lines as it needs. */
 export const CODE_KIND = 'code' satisfies BlockKind
+
+/** A trail (TR1): its children are its stops, in order. */
+export const TRAIL_KIND = 'trail' satisfies BlockKind
 
 /** The container holding a property definition's options. */
 export const OPTIONS_KIND = 'options' satisfies BlockKind

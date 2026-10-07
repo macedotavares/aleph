@@ -49,6 +49,7 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['tag_colors', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_extends', r => [[`${r}.tag_id`, CHANGES], [`${r}.parent_id`, CHANGES]]],
   ['tag_tasks', r => [[`${r}.tag_id`, CHANGES]]],
+  ['tag_trails', r => [[`${r}.tag_id`, CHANGES]]],
 ]
 
 /** Above this share of the index changed, a full read costs less than limited ones. */
