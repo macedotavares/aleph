@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type PasteReceipt } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -19,6 +19,8 @@ function recordingService(): Recorder {
         // Some methods need a non-undefined return shape.
         if (method === 'addPropertyValue') return Promise.resolve({ id: 'pv-new' })
         if (method === 'dissolveLibraryNode') return Promise.resolve({ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] })
+        // A paste put back places its clones again under fresh placements.
+        if (method === 'redoPasteRows') return Promise.resolve({ ...PASTE_RECEIPT, placed: [{ ...PASTE_RECEIPT.placed[0]!, placementId: 'fresh' }] })
         // A placement made again comes back under a new id, as the main
         // process mints one.
         if (method === 'createPlacement') return Promise.resolve({ id: `pl-${calls.length}` })
@@ -31,6 +33,14 @@ function recordingService(): Recorder {
 }
 
 const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', copies: [], standIns: [], mentions: [], values: [] }
+
+const PASTE_RECEIPT: PasteReceipt = {
+  created: [{ blockId: 'copy', placementId: 'p-copy' }],
+  placed: [{ placementId: 'p-clone', blockId: 'n2', parentId: 'home', position: 'a1', isReference: true }],
+  restored: [],
+  replaced: null,
+  tagBlocks: [],
+}
 
 function updateCommand(blockId: string, before: string, after: string): Command {
   return { kind: 'updateBlock', blockId, before, after, beforeKind: null, afterKind: null }
@@ -195,6 +205,19 @@ describe('historyStore', () => {
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
         args: ['p1', 'home', 'b0', false, false],
+      })
+    })
+
+    it('undoes a paste of rows by its receipt, and keeps the one redo returns (docs/plans/rows-on-the-clipboard.md)', async () => {
+      historyStore.run({ kind: 'pasteRows', receipt: PASTE_RECEIPT })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({ method: 'undoPasteRows', args: [PASTE_RECEIPT] })
+      await historyStore.redo()
+      expect(recorder.calls.at(-1)).toEqual({ method: 'redoPasteRows', args: [PASTE_RECEIPT] })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'undoPasteRows',
+        args: [{ ...PASTE_RECEIPT, placed: [{ ...PASTE_RECEIPT.placed[0]!, placementId: 'fresh' }] }],
       })
     })
 

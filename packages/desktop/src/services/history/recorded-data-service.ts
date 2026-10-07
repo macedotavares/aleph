@@ -221,12 +221,21 @@ export class RecordedLocalDataService implements LocalDataService {
   deleteRendering(placementId: string) { return this.raw.deleteRendering(placementId) }
   dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }
-  // Rows on the clipboard: passthroughs until the paste records itself.
+  // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). A paste
+  // or a Duplicate is one command, its receipt what undo hands back.
   copyRows(request: CopyRowsRequest) { return this.raw.copyRows(request) }
-  pasteRows(request: PasteRowsRequest) { return this.raw.pasteRows(request) }
+  async pasteRows(request: PasteRowsRequest) {
+    const result = await this.raw.pasteRows(request)
+    push({ kind: 'pasteRows', receipt: result.receipt }, result.rows[0]?.blockId ?? null)
+    return result
+  }
   undoPasteRows(receipt: PasteReceipt) { return this.raw.undoPasteRows(receipt) }
   redoPasteRows(receipt: PasteReceipt) { return this.raw.redoPasteRows(receipt) }
-  duplicateRows(request: DuplicateRowsRequest) { return this.raw.duplicateRows(request) }
+  async duplicateRows(request: DuplicateRowsRequest) {
+    const result = await this.raw.duplicateRows(request)
+    push({ kind: 'pasteRows', receipt: result.receipt }, result.rows[0]?.blockId ?? null)
+    return result
+  }
   libraryNodeUsage(blockId: string) { return this.raw.libraryNodeUsage(blockId) }
   // A pin is a placement under Favorites: undo takes it off, or puts it
   // back where it was in the list.

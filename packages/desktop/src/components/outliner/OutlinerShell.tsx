@@ -135,7 +135,7 @@ function ShellCanvasWithDnD({
 }) {
   const { clear } = useSelectionContext()
   const { rect, active } = useMarqueeSelection(containerRef)
-  const deleteDialog = useSelectionActions(containerRef)
+  const deleteDialog = useSelectionActions(containerRef, hoistedBlockId)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
   useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })

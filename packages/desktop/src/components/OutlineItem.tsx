@@ -3,6 +3,7 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 're
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
+import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -828,6 +829,40 @@ export function OutlineItem({
     ],
   )
 
+  // A paste of rows, and Duplicate (docs/plans/rows-on-the-clipboard.md):
+  // whole rows beside this one, its text as it is. After a paste the caret
+  // goes to the end of the last row made; after a Duplicate, to the copy,
+  // where it stood in this row.
+  const rowsClipboard = useRowsClipboard()
+  const handleRowsPaste = useCallback(
+    async ({ payload, text, asClones, at }: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => {
+      const placement = item.placement
+      if (placement === null) return
+      const result = await rowsClipboard.paste({ target: { kind: at, placementId: placement.id }, payload, text, asClones })
+      if (result === null || result.rows.length === 0) {
+        ringRowBell(divRef.current)
+        return
+      }
+      if (result.refused > 0) ringRowBell(divRef.current)
+      if (result.lastBlockId !== null) ctx.requestFocus(result.lastBlockId)
+    },
+    [item.placement, rowsClipboard, ctx],
+  )
+  const handleDuplicate = useCallback(
+    async (caret: number) => {
+      const placement = item.placement
+      if (placement === null) return
+      const result = await rowsClipboard.duplicate([{ placementId: placement.id, blockId: item.block.id }])
+      const copy = result?.rows[0]
+      if (copy === undefined) {
+        ringRowBell(divRef.current)
+        return
+      }
+      ctx.requestFocus(copy.blockId, caret)
+    },
+    [item.placement, item.block.id, rowsClipboard, ctx],
+  )
+
   // Multi-line paste: the editor has split the current block at the cursor
   // (head/tail) and already updated the DOM to show `head + lines[0]`. We
   // persist that change and create siblings for the remaining lines, with
@@ -1512,6 +1547,10 @@ export function OutlineItem({
     onMoveUp: listingOnly ? refuseGesture : onMoveUpRow,
     onMoveDown: listingOnly ? refuseGesture : onMoveDownRow,
     onMultiLinePaste: handleMultiLinePaste,
+    // Rows go where a row can be typed: not at the Library's top, not in a
+    // listing, not where the row has no place in the tree.
+    onRowsPaste: atLibraryTop || listingOnly || !decoration.structural ? undefined : handleRowsPaste,
+    onDuplicate: atLibraryTop || listingOnly || !decoration.structural ? undefined : handleDuplicate,
     singleRow: atLibraryTop || listingOnly,
     onToggleTask: taskActions.cmdEnter,
     onTaskPrefix: taskable && taskState === null ? taskActions.typedPrefix : undefined,
@@ -3020,7 +3059,17 @@ export function OutlineItem({
         blockIds: menuBatch,
         moveTo: (destinationId) => selectionActionsRef.current?.moveSelectedTo(destinationId) ?? Promise.resolve(),
         delete: () => { void selectionActionsRef.current?.deleteSelected() },
+        duplicate: () => { void selectionActionsRef.current?.duplicateSelected() },
       } : null}
+      // Duplicate where Cmd+D works: a row of the tree, not schema, not a calendar label.
+      onDuplicate={
+        atLibraryTop || listingOnly || !decoration.structural || isTagBlock || isPropertyDefinition || isCalendarBlock
+          ? undefined
+          : () => {
+              const end = (divRef.current?.textContent ?? '').length
+              void handleDuplicate(end)
+            }
+      }
       pill={menuPill}
     />
     </>

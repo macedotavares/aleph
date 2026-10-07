@@ -146,6 +146,12 @@ export interface PastedRows {
    * carries each copied row's open or closed state across with it.
    */
   headingPlacements: Array<string | null>
+  /**
+   * The placement each of those headings was copied from, aligned with
+   * `headingPlacements`: a Duplicate carries each row's open or closed state
+   * across from it, in the page it was made in.
+   */
+  sourcePlacements: Array<string | null>
   /** The last row made, in document order: where the caret goes. */
   lastBlockId: string | null
   /** Rows refused (a clone under a parent that holds its node): the renderer rings the bell. */

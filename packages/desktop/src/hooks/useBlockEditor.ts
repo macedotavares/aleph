@@ -36,6 +36,8 @@ import { joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
+import { takePasteAsClones } from '../lib/edit-menu.js'
+import { ROWS_CLIPBOARD_MIME, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
@@ -94,6 +96,15 @@ interface UseBlockEditorProps {
   // for `lines[1..N-1]` (with `tail` appended to the last line). Single-line
   // pastes are handled internally as plain-text insertion at the cursor.
   onMultiLinePaste?: (params: { head: string; tail: string; lines: string[] }) => void
+  // A paste of rows (docs/plans/rows-on-the-clipboard.md): Aleph's own
+  // rows, or text with depth (Org headings, indentation, a list). They land
+  // as whole rows and the row's text stays as it is: after the row, before
+  // it from the row's start, in its place when it is empty. Absent where a
+  // surface takes no rows; the paste then goes the old way.
+  onRowsPaste?: ((params: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => void) | undefined
+  // Cmd+D: a copy of the row right after it, the caret on the copy at
+  // `caret`. Absent where a row can't be copied; the key rings the bell.
+  onDuplicate?: ((caret: number) => void) | undefined
   // A row that takes no siblings: a top-level Library row (O7), since the
   // Library files itself. Enter does nothing there, and a multi-line paste
   // joins its lines into the row's text.
@@ -140,6 +151,8 @@ export function useBlockEditor({
   onMoveDown,
   onSearchPrefix,
   onMultiLinePaste,
+  onRowsPaste,
+  onDuplicate,
   onDeleteInstance,
   singleRow = false,
   onToggleTask,
@@ -210,6 +223,21 @@ export function useBlockEditor({
     },
     [blockId, parentBlockId, bump],
   )
+  // A save still waiting on its timer, written now: for a key that acts on
+  // the row in the main process (a paste of rows, Duplicate), which must
+  // see what was typed.
+  const flushPendingSave = useCallback(
+    (el: HTMLElement) => {
+      if (!saveTimer.current) return
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      void saveContent(content)
+    },
+    [blockId, saveContent],
+  )
+
   // Snapshot of content at focus time — used to build the content history entry on blur.
   const focusSnapshot = useRef('')
 
@@ -389,6 +417,8 @@ export function useBlockEditor({
     onMoveUp,
     onMoveDown,
     onMultiLinePaste,
+    onRowsPaste,
+    onDuplicate,
     onDeleteInstance,
     onToggleTask,
     onCodeExit,
@@ -408,6 +438,8 @@ export function useBlockEditor({
       onMoveUp,
       onMoveDown,
       onMultiLinePaste,
+      onRowsPaste,
+      onDuplicate,
       onDeleteInstance,
       onToggleTask,
       onCodeExit,
@@ -670,6 +702,21 @@ export function useBlockEditor({
       if (e.key === 'Escape') {
         e.preventDefault()
         el.blur()
+        return
+      }
+
+      // Cmd+D: a copy of the row right after it, code blocks included
+      // (docs/plans/rows-on-the-clipboard.md). The row saves first.
+      if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault()
+        const duplicate = handlersRef.current.onDuplicate
+        if (!duplicate) {
+          ringRowBell(el)
+          return
+        }
+        closeTypingRun()
+        flushPendingSave(el)
+        duplicate(getCursorOffset(el))
         return
       }
 
@@ -1105,6 +1152,20 @@ export function useBlockEditor({
         return
       }
       if (handleFilePaste(e)) return
+      // Rows: Aleph's own, or text with depth. They land as whole rows
+      // beside this one (docs/plans/rows-on-the-clipboard.md).
+      const payload = e.clipboardData.getData(ROWS_CLIPBOARD_MIME) || null
+      const asClones = takePasteAsClones()
+      const rowsPaste = handlersRef.current.onRowsPaste
+      if (rowsPaste && !singleRowRef.current && (payload !== null || pasteHasStructure(text))) {
+        e.preventDefault()
+        closeTypingRun()
+        flushPendingSave(el)
+        const visible = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
+        const at = visible.trim() === '' ? 'replace' : getCursorOffset(el) === 0 ? 'before' : 'after'
+        rowsPaste({ payload, text, asClones, at })
+        return
+      }
       e.preventDefault()
       // The rows the paste becomes, line endings from any system read alike:
       // no leading spaces where a line starts a row, and no blank rows

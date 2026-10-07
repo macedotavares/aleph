@@ -144,6 +144,7 @@ export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRo
     const all: PastedRows = {
       rows: [],
       headingPlacements: [],
+      sourcePlacements: [],
       lastBlockId: null,
       refused: 0,
       receipt: emptyReceipt(),
@@ -157,6 +158,7 @@ export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRo
       })
       all.rows.push(...one.rows)
       all.headingPlacements.push(...one.headingPlacements)
+      all.sourcePlacements.push(...one.sourcePlacements)
       all.lastBlockId = one.lastBlockId ?? all.lastBlockId
       all.refused += one.refused
       mergeReceipt(all.receipt, one.receipt)
@@ -282,6 +284,7 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
   return {
     rows: made,
     headingPlacements: run.headings,
+    sourcePlacements: run.headings.map((_, i) => payload?.placements[i] ?? null),
     lastBlockId: made[made.length - 1]?.blockId ?? null,
     refused: run.refused,
     receipt,

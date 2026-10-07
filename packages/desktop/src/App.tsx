@@ -10,7 +10,8 @@ import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
-import { onOpenSettings as onOpenSettingsFromMenu } from './lib/ipc.js'
+import { onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
+import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
   NavigationProvider,
   SEGMENT_ROOT,
@@ -578,6 +579,19 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // from the profile menu. It floats over the live app with no scrim: what
   // it changes — the chrome tint, the accent — previews on the real window.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // The Edit menu's Select All and Paste as Clones, whose keys the menu
+  // takes on macOS (docs/plans/rows-on-the-clipboard.md).
+  useEffect(() => {
+    const offSelectAll = onSelectAll(runSelectAll)
+    const offPasteAsClones = onPasteAsClones(() => {
+      markPasteAsClones()
+      void triggerPaste()
+    })
+    return () => {
+      offSelectAll()
+      offPasteAsClones()
+    }
+  }, [])
   useEffect(() => {
     // On macOS the app menu owns the Cmd+, accelerator and sends this
     // instead; the keydown below serves everywhere the menu doesn't.

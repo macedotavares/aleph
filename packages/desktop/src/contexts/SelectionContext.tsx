@@ -8,6 +8,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 export interface SelectionActions {
   deleteSelected: () => Promise<void>
   moveSelectedTo: (destinationId: string) => Promise<void>
+  /** Copies of the selected rows, each run's after it (docs/plans/rows-on-the-clipboard.md). */
+  duplicateSelected: () => Promise<void>
   /** Block ids of the rows a batch acts on (top-most selected). */
   selectedBlockIds: () => string[]
 }

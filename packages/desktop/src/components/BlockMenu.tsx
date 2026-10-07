@@ -13,6 +13,8 @@ export interface MenuBatch {
   blockIds: string[]
   moveTo: (destinationId: string) => Promise<void>
   delete: () => void
+  /** Copies of the selection's rows (docs/plans/rows-on-the-clipboard.md). */
+  duplicate: () => void
 }
 
 interface BlockMenuProps {
@@ -51,6 +53,8 @@ interface BlockMenuProps {
   onDelete: () => void
   deleteLabel?: string | undefined
   batch?: MenuBatch | null | undefined
+  /** A copy of the row right after it, as Cmd+D makes. Absent where a row can't be copied. */
+  onDuplicate?: (() => void) | undefined
   /** A link pill in the rendering's own text that the menu was opened on. */
   pill?: HTMLElement | null | undefined
   /** The editor holding the rendering's text, where that pill lives. */
@@ -100,6 +104,7 @@ export function BlockMenu({
   onDelete,
   deleteLabel,
   batch,
+  onDuplicate,
   pill,
   editorRef,
   parentBlockId,
@@ -157,6 +162,7 @@ export function BlockMenu({
           extraItems={extraItems}
           onMoveTo={batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo}
           batchCount={batch?.blockIds.length}
+          onDuplicate={batch ? batch.duplicate : onDuplicate}
           onEditLinkLabel={pill ? () => setLabelPill(pill) : undefined}
         />
       )}

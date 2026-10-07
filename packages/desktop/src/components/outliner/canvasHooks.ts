@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { chipPageId } from '../../lib/file-nodes.js'
-import { LIBRARY_BLOCK_ID, generateKeyBetween, type TaskState } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  ROWS_CLIPBOARD_MIME,
+  generateKeyBetween,
+  type ClipboardSourceRow,
+  type CopiedRows,
+  type PasteTarget,
+  type TaskState,
+} from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -21,7 +29,10 @@ import {
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
-import { isMacContextClick, isModKey } from '../../lib/keys.js'
+import { IS_MAC, isMacContextClick, isModKey } from '../../lib/keys.js'
+import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
+import { ringRowBell } from '../../lib/row-bell.js'
+import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
@@ -383,8 +394,18 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
 // applied, processed in DOM order so a contiguous group migrates as a unit).
 // Returns the dialog a delete of Library rows may open, for the canvas to
 // render.
-export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>): React.ReactNode {
+export function useSelectionActions(
+  containerRef: React.RefObject<HTMLDivElement>,
+  // The page the outline shows: a paste or Select All with nothing focused
+  // lands there. Null for a shell that isn't a page (the graph's preview).
+  pageId: string | null = null,
+): React.ReactNode {
   const { selectedIds, setSelectedIds, clear, anchorRef, actionsRef } = useSelectionContext()
+  const rowsClipboard = useRowsClipboard()
+  const rowsClipboardRef = useRef(rowsClipboard)
+  rowsClipboardRef.current = rowsClipboard
+  const pageIdRef = useRef(pageId)
+  pageIdRef.current = pageId
   const { requestDissolve, confirmDialog } = useLibraryDissolve()
   const requestDissolveRef = useRef(requestDissolve)
   requestDissolveRef.current = requestDissolve
@@ -729,9 +750,30 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       }, null)
     }
 
+    // Cmd+D on a selection (docs/plans/rows-on-the-clipboard.md): copies of
+    // its tree rows, each run's after it, and the copies become the selection.
+    async function duplicateSelected() {
+      const rows = structuralRows().filter((r) => r.dataset.libraryEntry !== 'true' && r.dataset.notTreePosition !== 'true')
+      const last = rows[rows.length - 1]
+      if (last === undefined) {
+        ringRowBell(topMostSelected(containerRef.current!, selectedIdsRef.current)[0])
+        return
+      }
+      const result = await rowsClipboardRef.current.duplicate(
+        rows.map((r) => ({ placementId: r.dataset.placementId!, blockId: r.dataset.rowBlockId! })),
+      )
+      if (result === null || result.rows.length === 0) {
+        ringRowBell(last)
+        return
+      }
+      anchorRef.current = result.rows[0]!.placementId
+      setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
+    }
+
     actionsRef.current = {
       deleteSelected,
       moveSelectedTo,
+      duplicateSelected,
       selectedBlockIds: () => structuralRows().map((r) => r.dataset.rowBlockId!).filter(Boolean),
     }
 
@@ -791,6 +833,10 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
         e.preventDefault()
         e.stopPropagation()
         void toggleSelectedTasks()
+      } else if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault()
+        e.stopPropagation()
+        void duplicateSelected()
       }
     }
 
@@ -804,6 +850,188 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       actionsRef.current = null
     }
   }, [containerRef, clear, bump, actionsRef, setSelectedIds, anchorRef])
+
+  // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): a copy, a
+  // cut and a paste with rows selected, a paste with nothing focused, and
+  // the Edit menu's Select All. A row's own editor handles a paste with the
+  // caret in it (`useBlockEditor`).
+  useEffect(() => {
+    /** What the selection copies as: its top-most rows. Null when a cut holds a row only a copy can take. */
+    function sourceRows(forCut: boolean): ClipboardSourceRow[] | null {
+      const container = containerRef.current
+      if (!container) return []
+      const out: ClipboardSourceRow[] = []
+      for (const row of topMostSelected(container, selectedIdsRef.current)) {
+        const blockId = row.dataset.rowBlockId
+        // A value row is part of a field: nothing a copy takes.
+        if (!blockId || row.dataset.propertyValueId) {
+          if (forCut) return null
+          continue
+        }
+        // A References entry or a search result stands for its node. A cut
+        // moves tree rows only: a Library entry's delete dissolves the node.
+        const listed = row.dataset.notTreePosition === 'true' || row.closest('.references-section') !== null
+        if (forCut && (listed || row.dataset.libraryEntry === 'true')) return null
+        out.push(listed ? { placementId: row.dataset.placementId ?? null, blockId, listed: true } : { placementId: row.dataset.placementId ?? null, blockId })
+      }
+      return out
+    }
+
+    function bellAtSelection(): void {
+      const container = containerRef.current
+      if (container) ringRowBell(topMostSelected(container, selectedIdsRef.current)[0])
+    }
+
+    function onCopyOrCut(e: ClipboardEvent) {
+      if (selectedIdsRef.current.size === 0 || e.defaultPrevented) return
+      const active = document.activeElement as HTMLElement | null
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return
+      const cut = e.type === 'cut'
+      e.preventDefault()
+      e.stopPropagation()
+      const rows = sourceRows(cut)
+      if (rows === null || rows.length === 0) {
+        bellAtSelection()
+        return
+      }
+      let copied: CopiedRows
+      try {
+        copied = localDataService.copyRows({ rows, mode: cut ? 'cut' : 'copy' })
+      } catch (err) {
+        console.warn('[clipboard] copy refused:', err)
+        bellAtSelection()
+        return
+      }
+      if (copied.count === 0) {
+        bellAtSelection()
+        return
+      }
+      const payload = { ...copied.payload, collapsed: rowsClipboardRef.current.collapsedOf(copied.payload.placements) }
+      e.clipboardData?.setData('text/plain', copied.plain)
+      if (copied.html !== '') e.clipboardData?.setData('text/html', copied.html)
+      e.clipboardData?.setData(ROWS_CLIPBOARD_MIME, JSON.stringify(payload))
+      // A cut is the selection's delete: one step, which a paste of it undoes into a move.
+      if (cut) void actionsRef.current?.deleteSelected()
+    }
+
+    function onPaste(e: ClipboardEvent) {
+      if (e.defaultPrevented) return
+      const container = containerRef.current
+      if (!container) return
+      const active = document.activeElement as HTMLElement | null
+      const field = active !== null && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
+      let target: PasteTarget | null = null
+      let selectAfter = false
+      if (selectedIdsRef.current.size > 0 && !field) {
+        // With rows selected the selection holds the keyboard: the rows go
+        // after its last tree row, and become the selection.
+        const rows = topMostSelected(container, selectedIdsRef.current).filter(
+          (r) => !!r.dataset.placementId && !!r.dataset.parentBlockId && !r.dataset.propertyValueId
+            && r.dataset.notTreePosition !== 'true' && r.dataset.libraryEntry !== 'true',
+        )
+        const last = rows[rows.length - 1]
+        e.preventDefault()
+        e.stopPropagation()
+        if (last === undefined) {
+          bellAtSelection()
+          return
+        }
+        target = { kind: 'after', placementId: last.dataset.placementId! }
+        selectAfter = true
+      } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body)) {
+        // Nothing focused: at the end of the page.
+        target = { kind: 'end', parentId: pageIdRef.current }
+      }
+      if (target === null) return
+      const payload = e.clipboardData?.getData(ROWS_CLIPBOARD_MIME) || null
+      const text = e.clipboardData?.getData('text/plain') ?? ''
+      if (payload === null && text.trim() === '') return
+      e.preventDefault()
+      e.stopPropagation()
+      const asClones = takePasteAsClones()
+      const request = { target, payload, text, asClones }
+      void (async () => {
+        const result = await rowsClipboardRef.current.paste(request)
+        const bellRow = selectAfter
+          ? topMostSelected(container, selectedIdsRef.current).at(-1)
+          : visibleRows(container).at(-1)
+        if (result === null || result.rows.length === 0) {
+          ringRowBell(bellRow)
+          return
+        }
+        if (result.refused > 0) ringRowBell(bellRow)
+        if (selectAfter) {
+          anchorRef.current = result.rows[0]!.placementId
+          setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
+        } else if (result.lastBlockId !== null) {
+          outlinerCtxRef.current.requestFocus(result.lastBlockId)
+        }
+      })()
+    }
+
+    /** Every row of the page, References and the Properties table left out. */
+    function selectEveryRow(container: HTMLElement): void {
+      const rows = visibleRows(container).filter((r) => !r.closest('.references-section, .block-properties-item'))
+      if (rows.length === 0) return
+      const active = document.activeElement as HTMLElement | null
+      active?.blur()
+      window.getSelection()?.removeAllRanges()
+      anchorRef.current = rows[0]!.dataset.rowKey ?? null
+      setSelectedIds(new Set(rows.map((r) => r.dataset.rowKey ?? '').filter(Boolean)))
+    }
+
+    /** Whether an editor's whole text is selected already, or it has none. */
+    function wholeTextSelected(el: HTMLElement): boolean {
+      const text = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
+      if (text.trim() === '') return true
+      const sel = window.getSelection()
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+      if (sel.toString().replace(/[\u200b\ufeff]/gu, '').trim() === text.trim()) return true
+      const all = document.createRange()
+      all.selectNodeContents(el)
+      const range = sel.getRangeAt(0)
+      return range.compareBoundaryPoints(Range.START_TO_START, all) <= 0 && range.compareBoundaryPoints(Range.END_TO_END, all) >= 0
+    }
+
+    // Select All: a row's text first (the browser's own), then every row.
+    function onSelectAll(): boolean {
+      const container = containerRef.current
+      if (!container) return false
+      const active = document.activeElement as HTMLElement | null
+      if (active && active !== container && container.contains(active)) {
+        if (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') return false
+        const pill = active.closest<HTMLElement>('[data-pill-widget]')
+        if (pill) {
+          if (pill.dataset.slot === 'selected') selectEveryRow(container)
+          // The pill selects itself on its own Cmd+A, which the menu takes.
+          else active.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', metaKey: IS_MAC, ctrlKey: !IS_MAC, bubbles: true, cancelable: true }))
+          return true
+        }
+        if (active.isContentEditable) {
+          if (!wholeTextSelected(active)) return false
+          selectEveryRow(container)
+          return true
+        }
+        return false
+      }
+      if (selectedIdsRef.current.size > 0 || (pageIdRef.current !== null && (active === null || active === document.body))) {
+        selectEveryRow(container)
+        return true
+      }
+      return false
+    }
+
+    window.addEventListener('copy', onCopyOrCut, true)
+    window.addEventListener('cut', onCopyOrCut, true)
+    window.addEventListener('paste', onPaste, true)
+    const unregister = registerSelectAll(onSelectAll)
+    return () => {
+      window.removeEventListener('copy', onCopyOrCut, true)
+      window.removeEventListener('cut', onCopyOrCut, true)
+      window.removeEventListener('paste', onPaste, true)
+      unregister()
+    }
+  }, [containerRef, actionsRef, setSelectedIds, anchorRef])
 
   return confirmDialog
 }
