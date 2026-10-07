@@ -1,6 +1,7 @@
 export { parse, parsePreamble } from './parse.js'
 export { formatAliases, parseAliases } from './aliases.js'
-export { serialize } from './serialize.js'
+export { serialize, serializeSubtree, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export { parseFragment, plainOrgBlock, type Fragment, type FragmentNode } from './fragment.js'
 export {
   emptySerializeData,
   placementKey,

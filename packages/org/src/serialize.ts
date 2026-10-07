@@ -90,8 +90,12 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
   return ` ${formatOrgLink(blockId, label, scheme)}\n`
 }
 
-/** A block's heading, planning line, drawer and note, after the stars. */
-function renderBlock(blockId: string, data: SerializeData): string {
+/**
+ * A block's heading, planning line, drawer and note, after the stars. The
+ * clipboard's plain flavour asks for it with no drawer
+ * (docs/plans/rows-on-the-clipboard.md); the file always has one.
+ */
+function renderBlock(blockId: string, data: SerializeData, drawer = true): string {
   const out: string[] = []
   // A missing block degrades to empty content and epoch 0 rather than
   // throwing. The Rust does the same, and a save that fails outright is worse
@@ -132,6 +136,12 @@ function renderBlock(blockId: string, data: SerializeData): string {
   const templateSource = data.templateSources.get(blockId)
   const props = data.blockProps.get(blockId)
   const note = data.notes.get(blockId) ?? ''
+
+  if (!drawer) {
+    if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
+    for (const line of noteBodyLines(note)) out.push(`${line}\n`)
+    return out.join('')
+  }
 
   // Every block heading carries a drawer: its :ID:, and when it was made
   // and last edited (docs/plans/row-ids-and-times.md). The placement lines
@@ -379,5 +389,52 @@ export function serialize(
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
   writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null, written, cache)
+  return out.join('')
+}
+
+/** A copied row at the top of a subtree (docs/plans/rows-on-the-clipboard.md). */
+export interface SubtreeRoot {
+  blockId: string
+  /** The parent it was copied under: a placement line's scheme reads it. */
+  parentId: string
+  /** Written as a placement line, a clone of its node, with nothing under it. */
+  asLink: boolean
+}
+
+export interface SubtreeOptions {
+  /** With drawers (Aleph's own flavour), or without (the plain one, for other apps). */
+  drawers: boolean
+  /** Whether a child goes in as a placement line: its node lives elsewhere too. */
+  childAsLink: (blockId: string, parentId: string) => boolean
+  /** Filled with each heading's block and parent, in the order written. */
+  headings?: Array<{ blockId: string; parentId: string }>
+}
+
+/**
+ * Rows as the file would write them, the roots at level 1: a block in full,
+ * its children under it, and a clone as a bare placement line. The rules of
+ * the walk are the caller's (`childAsLink`): unlike `serialize`, nothing here
+ * knows anchors, Tags, Properties or the calendar, which a copy never takes.
+ */
+export function serializeSubtree(data: SerializeData, roots: SubtreeRoot[], options: SubtreeOptions): string {
+  const out: string[] = []
+  const path = new Set<string>()
+  const walk = (blockId: string, parentId: string, level: number, asLink: boolean): void => {
+    options.headings?.push({ blockId, parentId })
+    out.push(starsFor(level))
+    if (asLink) {
+      out.push(renderLinkLine(blockId, parentId, data))
+      return
+    }
+    out.push(renderBlock(blockId, data, options.drawers))
+    path.add(blockId)
+    for (const child of data.children.get(blockId) ?? []) {
+      // A child that is one of its own ancestors can only be a link: in full
+      // it would be written for ever.
+      walk(child, blockId, level + 1, path.has(child) || options.childAsLink(child, blockId))
+    }
+    path.delete(blockId)
+  }
+  for (const root of roots) walk(root.blockId, root.parentId, 1, root.asLink)
   return out.join('')
 }

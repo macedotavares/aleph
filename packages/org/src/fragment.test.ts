@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { parseFragment } from './fragment.js'
+import { serializeSubtree } from './serialize.js'
+import { emptySerializeData, placementKey } from './serialize-types.js'
+
+const A = 'aaaaaaaa-0000-4000-8000-000000000001'
+const B = 'bbbbbbbb-0000-4000-8000-000000000002'
+const C = 'cccccccc-0000-4000-8000-000000000003'
+const D = 'dddddddd-0000-4000-8000-000000000004'
+const P = 'eeeeeeee-0000-4000-8000-000000000005'
+
+function shape(nodes: ReturnType<typeof parseFragment>['roots']): unknown[] {
+  return nodes.map(n => (n.children.length === 0 ? n.block.content : [n.block.content, shape(n.children)]))
+}
+
+describe('parseFragment', () => {
+  it('nests by stars, the shallowest headings as roots wherever they start', () => {
+    const { roots } = parseFragment('** one\n*** two\n**** three\n** four\n')
+    expect(shape(roots)).toEqual([['one', [['two', ['three']]]], 'four'])
+  })
+
+  it('puts a heading that skips a level under the nearest shallower one', () => {
+    const { roots } = parseFragment('* one\n**** deep\n** two\n')
+    expect(shape(roots)).toEqual([['one', ['deep', 'two']]])
+  })
+
+  it('reads drawers, tags, task keywords and notes as a load does', () => {
+    const { roots } = parseFragment(
+      `* TODO Call Ana  :task:\n:PROPERTIES:\n:ID: ${A}\n:END:\nbring the plan\n`,
+    )
+    const block = roots[0]!.block
+    expect(block).toMatchObject({ id: A, content: 'Call Ana', tags: ['task'], task: 'todo', note: 'bring the plan' })
+  })
+
+  it('keeps the lines before the first heading apart', () => {
+    const { roots, preamble } = parseFragment('loose line\n* row\n')
+    expect(shape(roots)).toEqual(['row'])
+    expect(preamble).toBe('loose line\n')
+  })
+
+  it('reads a code block that lost its drawer as code', () => {
+    const { roots } = parseFragment('* \n#+begin_src js\nconst a = 1\n,* not a heading\n#+end_src\nits note\n')
+    expect(roots).toHaveLength(1)
+    expect(roots[0]!.block).toMatchObject({
+      kind: 'code',
+      codeHeader: 'js',
+      content: 'const a = 1\n* not a heading',
+      note: 'its note',
+    })
+  })
+
+  it('reads Windows line endings', () => {
+    expect(shape(parseFragment('* one\r\n** two\r\n').roots)).toEqual([['one', ['two']]])
+  })
+})
+
+describe('serializeSubtree', () => {
+  function data() {
+    const d = emptySerializeData()
+    d.blocks.set(A, ['Meeting', 0, 0])
+    d.blocks.set(B, ['Agreed on budget', 0, 0])
+    d.blocks.set(C, ['José', 0, 0])
+    d.blocks.set(D, ['Bruno', 0, 0])
+    d.children.set(A, [B, C])
+    d.tags.set(C, ['pessoa'])
+    d.notes.set(B, 'a note')
+    d.referencePlacements.add(placementKey(D, P))
+    return d
+  }
+
+  it('writes a block in full, a child that lives elsewhere as a placement line', () => {
+    const headings: Array<{ blockId: string; parentId: string }> = []
+    const text = serializeSubtree(data(), [{ blockId: A, parentId: P, asLink: false }], {
+      drawers: true,
+      childAsLink: id => id === C,
+      headings,
+    })
+    expect(text).toContain(`* Meeting\n:PROPERTIES:\n:ID: ${A}\n`)
+    expect(text).toContain(`** Agreed on budget\n:PROPERTIES:\n:ID: ${B}\n`)
+    expect(text).toContain(':END:\na note\n')
+    expect(text).toContain(`** [[id:${C}][José]]\n`)
+    expect(headings).toEqual([
+      { blockId: A, parentId: P },
+      { blockId: B, parentId: A },
+      { blockId: C, parentId: A },
+    ])
+  })
+
+  it('writes a clone root as a link line in its own scheme', () => {
+    const text = serializeSubtree(data(), [{ blockId: D, parentId: P, asLink: true }], {
+      drawers: true,
+      childAsLink: () => false,
+    })
+    expect(text).toBe(`* [[ref:${D}][Bruno]]\n`)
+  })
+
+  it('leaves the drawers out of the plain flavour, and keeps tags and notes', () => {
+    const text = serializeSubtree(data(), [{ blockId: A, parentId: P, asLink: false }], {
+      drawers: false,
+      childAsLink: () => false,
+    })
+    expect(text).toBe('* Meeting\n** Agreed on budget\na note\n** José  :pessoa:\n')
+  })
+
+  it('round-trips through parseFragment', () => {
+    const text = serializeSubtree(data(), [{ blockId: A, parentId: P, asLink: false }], {
+      drawers: true,
+      childAsLink: id => id === C,
+    })
+    const { roots } = parseFragment(text)
+    expect(shape(roots)).toEqual([['Meeting', ['Agreed on budget', `[[id:${C}][José]]`]]])
+    expect(roots[0]!.block.id).toBe(A)
+    expect(roots[0]!.children[0]!.block.note).toBe('a note')
+    expect(roots[0]!.children[1]!.block.id).toBeNull()
+  })
+
+  it('writes a child that is its own ancestor as a link', () => {
+    const d = data()
+    d.children.set(B, [A])
+    const text = serializeSubtree(d, [{ blockId: A, parentId: P, asLink: false }], {
+      drawers: false,
+      childAsLink: () => false,
+    })
+    expect(text).toContain(`*** [[id:${A}][Meeting]]\n`)
+  })
+})
