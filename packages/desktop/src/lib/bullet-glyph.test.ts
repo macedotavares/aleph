@@ -15,8 +15,9 @@ describe('bulletGlyphFor', () => {
     expect(bulletGlyphFor({ ...plain, fieldType: 'boolean' })).toBe('field-boolean')
   })
 
-  it('gives tags, fields and search nodes no clone form', () => {
+  it('gives tags, fields, search nodes and trails no clone form', () => {
     expect(bulletGlyphFor({ ...plain, isSearch: true, isClone: true })).toBe('search')
+    expect(bulletGlyphFor({ ...plain, isTrail: true, isClone: true })).toBe('trail')
     expect(bulletGlyphFor({ ...plain, isTag: true, isClone: true })).toBe('tag')
     expect(bulletGlyphFor({ ...plain, fieldType: 'search-result', isClone: true })).toBe('field-search-result')
   })
@@ -27,6 +28,7 @@ describe('isLineGlyph', () => {
     expect(isLineGlyph('dot')).toBe(false)
     expect(isLineGlyph('diamond')).toBe(false)
     expect(isLineGlyph('search')).toBe(true)
+    expect(isLineGlyph('trail')).toBe(true)
     expect(isLineGlyph('tag')).toBe(true)
     expect(isLineGlyph('field-number')).toBe(true)
   })

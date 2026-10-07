@@ -14,6 +14,7 @@ export function escapeHtml(s: string): string {
 
 import {
   UNTITLED_SEARCH_LABEL,
+  UNTITLED_TRAIL_LABEL,
   codeTitle,
   formatOrgFileLink,
   isImageFileName,
@@ -330,13 +331,21 @@ export function contentToVisibleText(content: string): string {
 
 /**
  * A block's title as plain text, for surfaces that name a block (crumbs,
- * link labels). A search node with no title of its own is named
- * `UNTITLED_SEARCH_LABEL`; every other block reads as its content.
+ * link labels). A search node or a trail with no title of its own is named
+ * by its kind (`untitledLabel`); every other block reads as its content.
  */
 export function blockTitleText(block: { content: string; kind?: string | null }): string {
   if (block.kind === 'code') return codeTitle(block.content)
   const text = flattenLabel(block.content)
-  return block.kind === 'search' && text.trim() === '' ? UNTITLED_SEARCH_LABEL : text
+  const untitled = untitledLabel(block.kind)
+  return untitled !== undefined && text.trim() === '' ? untitled : text
+}
+
+/** What an empty title reads as for a kind that names itself: a search node's, a trail's. */
+export function untitledLabel(kind: string | null | undefined): string | undefined {
+  if (kind === 'search') return UNTITLED_SEARCH_LABEL
+  if (kind === 'trail') return UNTITLED_TRAIL_LABEL
+  return undefined
 }
 
 /** If content is exactly one org link and nothing else, return its id and label. */

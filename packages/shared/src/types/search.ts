@@ -201,6 +201,9 @@ export function emptySearchQuery(): SearchQuery {
  */
 export const UNTITLED_SEARCH_LABEL = 'Untitled search'
 
+/** What a trail with no title of its own is called (TR1, docs/plans/trails.md). */
+export const UNTITLED_TRAIL_LABEL = 'Untitled trail'
+
 /**
  * One value a property holds somewhere, as its cell shows it, with the
  * number of live blocks carrying it. Feeds the property clause's value

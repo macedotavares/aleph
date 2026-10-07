@@ -11,6 +11,7 @@ import {
   parseSoleLink,
   renderLinksHTML,
   splitUrlSegments,
+  blockTitleText,
 } from './render-links.js'
 
 // Pull just the URL slices for compact assertions.
@@ -239,5 +240,14 @@ describe('file links', () => {
     })
     expect(parseSoleFileLink('x [[file:assets/shot.png][shot.png]]')).toBeNull()
     expect(parseSoleFileLink('[[id:00000000-0000-0000-0000-000000000001][a]]')).toBeNull()
+  })
+})
+
+describe('blockTitleText for kinds that name themselves', () => {
+  it('names an empty search node and an empty trail by their kind, and nothing else', () => {
+    expect(blockTitleText({ content: '', kind: 'search' })).toBe('Untitled search')
+    expect(blockTitleText({ content: '  ', kind: 'trail' })).toBe('Untitled trail')
+    expect(blockTitleText({ content: 'Why step 3', kind: 'trail' })).toBe('Why step 3')
+    expect(blockTitleText({ content: '', kind: null })).toBe('')
   })
 })

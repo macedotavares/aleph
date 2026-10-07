@@ -40,8 +40,10 @@ interface BlockContextMenuProps {
   // "Turn into" submenu entries. Currently the only entry is Search node;
   // future block kinds can extend the array.
   onTurnIntoSearch?: (() => void) | undefined
-  // Already a search node — toggle back to a plain block.
+  // Already a search node or a trail — toggle back to a plain block.
   onTurnIntoPlain?: (() => void) | undefined
+  // A plain row into a trail (TR1): its children become its stops.
+  onTurnIntoTrail?: (() => void) | undefined
   // A row on a tag page that can become the tag's Fields or Template.
   onTurnIntoFields?: (() => void) | undefined
   onTurnIntoTemplate?: (() => void) | undefined
@@ -89,6 +91,7 @@ export function BlockContextMenu({
   deleteLabel,
   onTurnIntoSearch,
   onTurnIntoPlain,
+  onTurnIntoTrail,
   onTurnIntoFields,
   onTurnIntoTemplate,
   onTurnIntoCode,
@@ -237,6 +240,18 @@ export function BlockContextMenu({
           }}
         >
           <span className="block-context-menu-label">Turn into search node</span>
+        </button>
+      )}
+      {onTurnIntoTrail && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoTrail()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into trail</span>
         </button>
       )}
       {onTurnIntoPlain && (

@@ -6,6 +6,7 @@ import {
   FIELDS_KIND,
   PROPERTIES_BLOCK_ID,
   TEMPLATE_KIND,
+  TRAIL_KIND,
   type BlockKind,
   type Placement,
   type TagContainerKind,
@@ -18,6 +19,7 @@ import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { materializeSearchAsPlain } from '../services/search-node.js'
 import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js'
+import { turnIntoTrail, unmakeTrail } from '../services/trail.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useIsTagBlock } from './useTagColors.js'
 
@@ -43,6 +45,7 @@ export interface BlockMenuActions {
   onShowInGraph?: (() => void) | undefined
   onTurnIntoSearch?: (() => void) | undefined
   onTurnIntoPlain?: (() => void) | undefined
+  onTurnIntoTrail?: (() => void) | undefined
   onTurnIntoFields?: (() => void) | undefined
   onTurnIntoTemplate?: (() => void) | undefined
   // Code blocks (C3): a plain row into one, one back into rows, and its
@@ -98,6 +101,7 @@ export function useBlockMenuActions(
   const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false, editorRef, placement, onPickLanguage, namesFixed = false } = opts
   const isSearchKind = blockKind === 'search'
   const isCodeKind = blockKind === CODE_KIND
+  const isTrailKind = blockKind === TRAIL_KIND
   // A tag's heading is its name: it holds no code.
   const isTag = useIsTagBlock(blockId)
   // A container (Fields, Template, Options) is identified by its kind, so
@@ -165,6 +169,20 @@ export function useBlockMenuActions(
     return (await localDataService.getBlock(blockId)).content
   }, [blockId, editorRef])
 
+  // Trails (TR1): the children become the stops, and back.
+  const makeTrail = useCallback(async () => {
+    await turnIntoTrail(blockId)
+    onKindChanged?.()
+    // The tags it took file it in the Library and tint it: every view asks again.
+    bump()
+  }, [blockId, bump, onKindChanged])
+
+  const trailToPlain = useCallback(async () => {
+    await unmakeTrail(blockId)
+    onKindChanged?.()
+    bump([`block:${blockId}`])
+  }, [blockId, bump, onKindChanged])
+
   const makeCode = useCallback(async () => {
     await turnIntoCode(blockId, await currentText())
     onKindChanged?.()
@@ -194,8 +212,9 @@ export function useBlockMenuActions(
         }
       : undefined,
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
-    onTurnIntoSearch: !isSearchKind && !isCodeKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
-    onTurnIntoPlain: isSearchKind && !surfaceKindFixed ? turnIntoPlain : undefined,
+    onTurnIntoSearch: !isSearchKind && !isCodeKind && !isTrailKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
+    onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : isTrailKind ? () => void trailToPlain() : undefined,
+    onTurnIntoTrail: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeTrail() : undefined,
     onTurnIntoFields: promotions.includes(FIELDS_KIND) ? () => turnIntoContainer(FIELDS_KIND) : undefined,
     onTurnIntoTemplate: promotions.includes(TEMPLATE_KIND) ? () => turnIntoContainer(TEMPLATE_KIND) : undefined,
     onTurnIntoCode: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeCode() : undefined,

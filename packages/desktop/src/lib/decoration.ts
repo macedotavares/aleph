@@ -231,6 +231,10 @@ export function propertyValueRow(opts: { pillable: boolean }): Partial<Decoratio
  */
 export function defaultsFor(role: BlockRole): Decoration {
   switch (role.role) {
+    // A trail (TR1) is a row like any other: its stops are its children,
+    // and the trail's own affordances (the walking bar, the junctions) are
+    // decorations on the page and on References.
+    case 'trail':
     case 'regular':
       return {
         bullet: 'block',

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -59,7 +59,7 @@ import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolv
 import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, withFileNodes } from '../lib/render-links.js'
+import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -2151,6 +2151,7 @@ export function OutlineItem({
   const definitionTypes = usePropertyDefinitionTypes()
   const bulletGlyph = bulletGlyphFor({
     isSearch: isSearchKind,
+    isTrail: item.block.kind === TRAIL_KIND,
     // The fact wins over the placement: a tag block drawn anywhere takes
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
@@ -2794,7 +2795,7 @@ export function OutlineItem({
               ref={divRef}
               data-block-id={item.block.id}
               className="block-editor-input"
-              data-placeholder={isSearchKind ? UNTITLED_SEARCH_LABEL : undefined}
+              data-placeholder={untitledLabel(item.block.kind)}
               data-code={isCodeKind ? '' : undefined}
               contentEditable
               suppressContentEditableWarning

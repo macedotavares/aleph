@@ -1,6 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -61,7 +61,7 @@ import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { FileNodeBody, FileNodeTitle } from './FileNodePage.js'
-import { parseSoleFileLink, parseSoleLink } from '../lib/render-links.js'
+import { parseSoleFileLink, parseSoleLink, untitledLabel } from '../lib/render-links.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
@@ -613,7 +613,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           data-block-id={blockId}
           data-title-row=""
           data-task-count={taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined}
-          data-placeholder={block?.kind === 'search' ? UNTITLED_SEARCH_LABEL : undefined}
+          data-placeholder={untitledLabel(block?.kind)}
           data-code={isCode ? '' : undefined}
           contentEditable={!isCode}
           suppressContentEditableWarning

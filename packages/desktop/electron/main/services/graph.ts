@@ -13,7 +13,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, codeTitle, displayTagName, formatDayLabel, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, codeTitle, displayTagName, formatDayLabel, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -269,6 +269,7 @@ export function getGraphData(ctx: Ctx): GraphData {
   // workspace.
   const blockContent = new Map<string, string>()
   const searchBlockIds = new Set<string>()
+  const trailBlockIds = new Set<string>()
   // A tag's Fields container is configuration: its bindings are reference
   // placements of the property definitions, which drew the container and
   // every bound property as nodes. Edges that touch one are left out, so a
@@ -281,6 +282,7 @@ export function getGraphData(ctx: Ctx): GraphData {
     for (const { id, content, kind } of rows) {
       blockContent.set(id, content)
       if (kind === 'search') searchBlockIds.add(id)
+      if (kind === TRAIL_KIND) trailBlockIds.add(id)
       if (kind === FIELDS_KIND) fieldsContainers.add(id)
       if (kind === CODE_KIND) codeBlockIds.add(id)
     }
@@ -406,7 +408,7 @@ export function getGraphData(ctx: Ctx): GraphData {
     // its first line (C3).
     const rendered = codeBlockIds.has(id) ? codeTitle(raw) : plainInline(renderInlineLinks(raw))
     const trimmed = rendered.trim()
-    const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : '(empty)'
+    const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : trailBlockIds.has(id) ? UNTITLED_TRAIL_LABEL : '(empty)'
     const label = trimmed.length === 0 ? empty : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)
     blockLabels.set(id, label)
   }

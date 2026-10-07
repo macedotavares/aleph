@@ -57,6 +57,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   const definitionTypes = usePropertyDefinitionTypes()
   const glyph = bulletGlyphFor({
     isSearch,
+    isTrail: block.block.kind === 'trail',
     isTag: block.placement.parentId === TAGS_BLOCK_ID,
     fieldType: definitionTypes?.get(block.block.id) ?? null,
     isClone: block.placementCount + (block.propValueRefCount ?? 0) > 1,

@@ -62,6 +62,9 @@ export function getBlockRole(
   //    sits.
   if (block.kind === 'code') return { role: 'code' }
 
+  // 3b. Trail (TR1) — by data-layer kind, wherever it sits.
+  if (block.kind === 'trail') return { role: 'trail' }
+
   // 4. Calendar — DAYS_BLOCK_ID appears in the ancestor chain.
   //    Depth from Days determines year/month/day: parent of a year is Days,
   //    parent of a month is a year, parent of a day is a month.

@@ -46,6 +46,11 @@ describe('getBlockRole', () => {
     })
   })
 
+  it('detects trails by block.kind, wherever they sit (TR1)', () => {
+    expect(getBlockRole(block('x', 'trail'), placement(LIBRARY_BLOCK_ID), [ROOT_BLOCK_ID, LIBRARY_BLOCK_ID])).toEqual({ role: 'trail' })
+    expect(getBlockRole(block('x', 'trail'), placement('day'), [ROOT_BLOCK_ID, DAYS_BLOCK_ID, 'y', 'm', 'day'])).toEqual({ role: 'trail' })
+  })
+
   it('detects calendar year/month/day by depth below Days', () => {
     // Year: parent is Days. Ancestor chain ends at Days.
     expect(getBlockRole(block('year-uuid'), placement(DAYS_BLOCK_ID), [DAYS_BLOCK_ID])).toEqual({
