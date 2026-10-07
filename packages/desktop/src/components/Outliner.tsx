@@ -65,6 +65,7 @@ import { parseSoleFileLink, parseSoleLink } from '../lib/render-links.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
+import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
 import '../styles/outliner.css'
@@ -502,6 +503,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const parentId = ancestorIds[ancestorIds.length - 1] ?? null
   const grandparentId = ancestorIds[ancestorIds.length - 2] ?? null
   const row = useRowUnder(blockId, parentId)
+  // The title's Duplicate, as the row's (docs/plans/rows-on-the-clipboard.md).
+  const rowsClipboard = useRowsClipboard()
   const hasMenu = !ANCHOR_BLOCK_IDS.has(blockId)
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   useTagWave(blockId, () => wrapperRef.current?.querySelector<HTMLElement>('.hoist-title') ?? null)
@@ -754,6 +757,15 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           hasCheckbox={taskState !== null}
           canDelete={row !== null}
           onDelete={() => { void handleDelete() }}
+          // A copy of the block right after it, where its row is; the page
+          // stays on the original. Not on a Library entry, a tag, a
+          // definition or a calendar label, as on the row.
+          onDuplicate={
+            row !== null && parentId !== LIBRARY_BLOCK_ID && parentId !== TAGS_BLOCK_ID
+              && role.role !== 'calendar' && role.role !== 'property-definition'
+              ? () => { void rowsClipboard.duplicate([{ placementId: row.placement.id, blockId }]) }
+              : undefined
+          }
           pill={menuPill}
           editorRef={ref}
           parentBlockId={parentId}
