@@ -33,6 +33,10 @@ you start. When an item ships, check it and add a one-line `Status:` note
 under it in the same commit as the implementation. Checked items move to
 `docs/archive/done.md` at the next filing, once the user has seen them.
 
+An item also tagged `[ASK FIRST]` waits for the user. Raise it, wait for
+their go-ahead, and plan it with them (in `docs/plans/` when it needs a
+plan) before writing code. The backlog autopilot never takes one.
+
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
 `CLAUDE.md` is *how* to build, `docs/spec.md` is the original *what*,

@@ -102,7 +102,10 @@ at the level of Things, iA Writer and the Mac's own apps, and the
 single-player feature set complete.
 
 **Exit.** The author's call, from daily use. No release happens in this
-phase; that is phase 3's.
+phase; that is phase 3's. Before the call, each `[ASK FIRST]` item from the
+comparison with other tools gets a decision: it joins this phase, waits for
+a later one, or is parked
+([Gaps against other tools](#gaps-against-other-tools-2026-10-07)).
 
 **Scope.**
 - Interaction polish: the rest of U1's plan
@@ -557,6 +560,10 @@ nothing else.
    TestFlight (both need the Apple Developer Program, which phase 3's
    Developer ID needs too). When the app reaches the App Store is phase 3's
    question.
+7. **Editing on the phone.** Flagged 2026-10-07 by the comparison with
+   other tools: all four tools compared edit on the phone, so a switcher
+   will miss it here. The read-only decision above stands until you reopen
+   it.
 
 ### Proposed stages
 
@@ -711,7 +718,9 @@ author needs a build" (`plans/electron-port.md`, D6).
 - Distribution: a direct download (2026-09-29).
 
 **Decide first**: whether the phone app reaches the App Store with this
-release, and whether import (`TASKS.md`) is part of onboarding.
+release, whether import (`TASKS.md`) is part of onboarding, and which of the
+`[ASK FIRST]` items from the comparison with other tools a switcher needs on
+day one ([Gaps against other tools](#gaps-against-other-tools-2026-10-07)).
 
 ### Open decisions (when the phase begins)
 
@@ -897,6 +906,31 @@ Its three principles, narrowed, went into spec §2 and `CLAUDE.md` the same
 day: a view the user configures is a block in the file; content written by
 anyone or anything besides the user waits for their approval; a feature that
 degrades in Emacs needs a written reason.
+
+### Gaps against other tools (2026-10-07)
+
+What someone coming from Workflowy, Tana, Obsidian or Notion would miss in
+Aleph's local single player, from a comparison made that day. Every gap is a
+`TASKS.md` entry under its area, tagged `[ASK FIRST]`: none starts without
+the author, each is planned with the author when it needs a plan, and the
+backlog autopilot never takes one. New entries say "from the comparison with
+other tools"; entries that already existed took the tag.
+
+They come back at three points:
+- **Phase 1's exit.** Each gets a decision before the call: it joins phase 1,
+  waits for a later phase, or is parked.
+- **R1's Decide first** (phase 3). The first public release is when
+  switchers arrive, so R1 picks the gaps a newcomer meets on day one.
+  Claude's pick for the first three: import, export and rows on the
+  clipboard.
+- **"What's next?"** with Next up empty: Claude offers them, and asks.
+
+Some have a home in this file too. Tabs and split view, the command palette
+and functions (formulas and rollups) are [Unscheduled](#unscheduled), and a
+block's history is under [Versioning and history](#versioning-and-history).
+The phone is phase 2, whose Decide first flags editing on the phone. Sync
+between the author's devices is phase 4's question. Generative AI stays
+parked and undecided.
 
 ---
 
