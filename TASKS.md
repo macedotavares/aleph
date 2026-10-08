@@ -90,16 +90,12 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] Block styles: headings, quotes, dividers and callouts, as Workflowy, Obsidian and Notion have them. Code blocks are the only block style today. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: the plan starts with how each lands in the file so Emacs still reads it (the Emacs test, CLAUDE.md). A quote fits C3's pattern: `:KIND: quote` in the drawer, and Org's `#+begin_quote` after it. A heading level and a callout need a drawer key. Each is a decoration on the row (rule §10).
   Your answer, 2026-10-08: waits for phase 3, the first release, with the switchers' day-one set (R1's Decide first).
-- [ ] [FEATURE] [ASK FIRST] Tables in the outline, as Obsidian's Markdown tables and Notion's simple tables. Org has a table syntax of its own, which Emacs edits natively. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: a table spans several lines and a note holds one, so a table would be a block kind, as a code block is (C3). It is separate from T8's table view (Parked), which shows a search's results with fields as columns.
-- [ ] [FEATURE] [ASK FIRST] Math: LaTeX inline and as a block, rendered, as Obsidian and Notion do. Org reads `\(…\)` and `\[…\]` as LaTeX fragments. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: rendering takes a library (KaTeX, MIT), a new dependency.
-- [ ] [FEATURE] [ASK FIRST] Diagrams: a Mermaid code block drawn as its diagram, as Obsidian and Notion do. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: C3's code blocks already keep `#+begin_src mermaid` as written. This adds a rendering of the block, a decoration (rule §10), and a dependency (Mermaid, MIT).
 - [ ] [FEATURE] [ASK FIRST] Figures for PDFs, audio and video: an attached file of those kinds previews or plays under its row, the way an image's figure opens. Any file besides an image opens in the OS default app today. Obsidian and Notion show them inline. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: the figure is one rendering everywhere (spec §4.2a), so these are new kinds of figure, and the `aleph-asset:` protocol already serves the bytes.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] [ASK FIRST] Web embeds: a link to a video, a post or a page shown under its row as a player or a preview card, as Notion's embeds and bookmarks are. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: it fetches from the network while you read, so the plan settles privacy (opt in per link, per site, or once) and keeps the file to the URL, which Emacs reads as a link.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] [ASK FIRST] Hide completed tasks: one switch that hides done tasks across the outline and brings them back, as Workflowy's "Show completed" does. A done task stays in place today, struck through. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: it could be the first filter of "Sort, filter and group" above. A switch for the whole app is view state, kept out of the file like collapse; a filter set on one outline is a view the user configures, so it goes in the file (CLAUDE.md). The plan picks one.
   Your answer, 2026-10-08: joins phase 1.
@@ -109,6 +105,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 - [ ] [FEATURE] [ASK FIRST] Default values and system variables in properties.
   Claude, 2026-10-07: the comparison with other tools counts it for Tana (fields that fill themselves in, such as today's date) and Notion (Created time and Last edited time as properties). A system field reads the block's `:CREATED:` and `:UPDATED:`, the dates "Show created and modified dates" (Outliner) shows.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [QUESTION] Hand-made `Fields` rows, the two cases left from the item above. A row typed "Fields" inside a tag's Template stays template content ("Turn into Fields" does the promotion). A row typed "Fields" on a tag that already has Fields goes into Template, and its rows are copied onto tagged nodes. Refuse it, merge its rows into the existing Fields, or keep it as now?
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
   Claude, 2026-09-28: no read-only view shows a number value today; every value cell is an editor. This needs a display form in cells that aren't focused, formatted for the OS locale, swapped for the raw form on focus, and the formatted text must never be saved. M. Worth it now?
@@ -128,8 +125,6 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 - [ ] [IMPROVEMENT] A `#` typed straight after a character opens the tag picker too, except where a URL is being typed. Today it doesn't. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: the picker opens where a word starts, at the start of the text, after a space, or right after a pill (`findTriggerQuery`), so a `#` inside a word stays text. A URL is one case; others are "C#", "issue#42" and an anchor in a path. The plan names which of those still type a plain `#`.
-- [ ] [FEATURE] [ASK FIRST] Formulas and rollups: a field computed from other fields, or from the blocks a search finds (a count, a sum), as Notion and Obsidian's Bases have. This is Functions (spec §6.8, designed in Draft 18, in the roadmap's Unscheduled list), whose block-query primitives include `count` and `sum`. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: spec §6.8 lists three things built since Draft 18 that its design would meet as written (tags filing in the Library, templates, tasks as Org keywords), so it needs a planning pass before any code.
 - [x] [IMPROVEMENT] Optional fields that have no values are out of the Properties table by default; only their chips show, in the tray above it. Filed 2026-10-08.
   Status: an empty optional field is a "+ Name" chip in the tray, beside the fields × took off; its click opens the field in the table with the caret on its + row. A required field stays in the table. An opened field, and one whose last value goes, keep their row until the section next mounts.
 
@@ -140,11 +135,11 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] Search is broken or half-baked at best. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: which search, and what does it get wrong? There are four: Cmd+F (Matches and By meaning), the @ menu and the other pickers (a prefix match on words, newest edit first), search nodes (clauses), and unlinked mentions. A query that fails, with what you expected it to find, makes this a bug to fix. Other names (2026-10-06) made Cmd+F, the pickers and unlinked mentions find a node by any of its names.
 - [ ] [FEATURE] [ASK FIRST] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.
-- [ ] [FEATURE] [ASK FIRST] Find and replace: find a word or a phrase across the workspace, or in the open view, and replace it everywhere at once, in one undo step, as Obsidian does within a note. Cmd+F finds blocks today; nothing replaces. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: a replace edits many blocks through the data service, so the plan settles what it leaves alone: pill labels (they follow their node), code blocks, tag names and field values.
-- [ ] [IMPROVEMENT] [ASK FIRST] A search node's Text clause skips notes (spec §6.7), while Cmd+F's Matches reads them since V31. A switcher who keeps text in notes, as Workflowy users do, finds it with Cmd+F and loses it in a search node. Filed 2026-10-07, from the comparison with other tools.
+- [ ] [IMPROVEMENT] A search node's Text clause skips notes (spec §6.7), while Cmd+F's Matches reads them since V31. A switcher who keeps text in notes, as Workflowy users do, finds it with Cmd+F and loses it in a search node. Filed 2026-10-07, from the comparison with other tools.
+  Your answer, 2026-10-08: joins phase 1. The Text clause reads notes, as Matches does; spec §6.7 changes with it.
 
 ### Graph
 
@@ -152,11 +147,11 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] A backdrop behind the graph: something subtle and far away that moves with pan and zoom in parallax. Besides the eye-candy, it gives the graph a more material existence and somewhere to live, gives subtle context for the motion being made, and a notion of a "fixed" reference frame. A pattern of dots, a faint glow, or something else Claude suggests. Filed 2026-10-07, from the Inbox.
   Claude, 2026-10-07, filing: pan and zoom are d3-zoom's transform on the SVG (`GraphView.tsx`). A backdrop painted as a CSS background on the graph's container, its offset a fraction of the pan and its scale a damped power of the zoom, adds no SVG elements, so it costs nothing against the ~30fps zoom the canvas item below is about. Suggested: a sparse dot grid with a faint glow at the graph's centre of mass, so the glow says where the graph is when you pan away. It's a visual token, so it starts as a `design-system.md` entry; with Reduce Motion on, the backdrop moves 1:1 with the graph.
 - [ ] [FEATURE] Edges named by their field: a value's edge carries its field's name (on hover, and as a label once zoomed in), points from the block to the value, and can be filtered by field. Today every link draws as the same plain, undirected line (spec §12.3). F4's graph half, filed 2026-10-05 with "Turn a mention into a field value" (Properties & tags).
-- [ ] [FEATURE] [ASK FIRST] A local graph and graph filters: the graph around one node, to a depth you pick, and filters by tag and date, as Obsidian's local graph and its filters do. Spec §12.7 lists filtering by tag, depth or date as not built; "Show in graph" on a row finds it in the whole graph today. Filed 2026-10-07, from the comparison with other tools.
 
 ### Calendar & dates
 
 - [ ] [FEATURE] [ASK FIRST] Natural-language date input, auto-linked to the day node.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] Calendar continuous scrolling mode. As an alternative to the paged view currently implemented, users will be able to choose to view their day nodes in one continuous "page". Previous/Next day should be kept along with jump to day (calendar picker), but sticky. Consider performance issues of loading a potentially gigantic number of days: virtualization may be needed, and lazy loading. Animating the jump to day, while ensuring near-immediate availability of previous and following days, is also important. Plan if you think it's warranted here. Filed 2026-09-28.
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
 - [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
@@ -261,6 +256,29 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] A local graph and graph filters: the graph around one node, to a depth you pick, and filters by tag and date, as Obsidian's local graph and its filters do. Spec §12.7 lists filtering by tag, depth or date as not built; "Show in graph" on a row finds it in the whole graph today. Filed 2026-10-07, from the comparison with other tools.
+  Parked 2026-10-08, at your word. Brings it back: your call, or a graph too dense to find a node's neighbours in.
+
+- [ ] [FEATURE] Find and replace: find a word or a phrase across the workspace, or in the open view, and replace it everywhere at once, in one undo step, as Obsidian does within a note. Cmd+F finds blocks today; nothing replaces. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: a replace edits many blocks through the data service, so the plan settles what it leaves alone: pill labels (they follow their node), code blocks, tag names and field values.
+  Parked 2026-10-08, at your word: of the four tools only Obsidian has it, within one note, and pills already follow renames. Brings it back: a change you had to make by hand across many rows.
+
+- [ ] [FEATURE] Formulas and rollups: a field computed from other fields, or from the blocks a search finds (a count, a sum), as Notion and Obsidian's Bases have. This is Functions (spec §6.8, designed in Draft 18, in the roadmap's Unscheduled list), whose block-query primitives include `count` and `sum`. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: spec §6.8 lists three things built since Draft 18 that its design would meet as written (tags filing in the Library, templates, tasks as Org keywords), so it needs a planning pass before any code.
+  Parked 2026-10-08, at your word: Draft 18's design needs a full planning pass against what's built, and the roadmap keeps Functions in Unscheduled. Brings it back: a count or a sum you keep doing by hand.
+
+- [ ] [FEATURE] Tables in the outline, as Obsidian's Markdown tables and Notion's simple tables. Org has a table syntax of its own, which Emacs edits natively. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: a table spans several lines and a note holds one, so a table would be a block kind, as a code block is (C3). It is separate from T8's table view (Parked), which shows a search's results with fields as columns.
+  Parked 2026-10-08, at your word. Brings it back: wanting a table in the outline, or an import (phase 3) that brings tables from Obsidian or Notion.
+
+- [ ] [FEATURE] Math: LaTeX inline and as a block, rendered, as Obsidian and Notion do. Org reads `\(…\)` and `\[…\]` as LaTeX fragments. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: rendering takes a library (KaTeX, MIT), a new dependency.
+  Parked 2026-10-08, at your word: nothing in your use asks for it yet, and it adds a dependency. Brings it back: writing a formula.
+
+- [ ] [FEATURE] Diagrams: a Mermaid code block drawn as its diagram, as Obsidian and Notion do. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: C3's code blocks already keep `#+begin_src mermaid` as written. This adds a rendering of the block, a decoration (rule §10), and a dependency (Mermaid, MIT).
+  Parked 2026-10-08, at your word: Mermaid is a large dependency for a decoration nothing asks for yet. Brings it back: writing a mermaid block you want to see drawn.
 
 - [ ] [FEATURE] H3, time travel: the outline and search nodes as of a date, opened from a day's page or the history bar's calendar ([`docs/plans/history.md`](docs/plans/history.md)). Parked 2026-10-08, at your word, while H2 was planned. Brings it back: your call. H2's past pages already keep links in the past, so most of it would be a way to pick a date.
 
