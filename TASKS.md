@@ -52,6 +52,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
   Your note, 2026-10-05, with the Trash view: the Trash merges exact duplicates from the same place; consider the same merge everywhere later.
 - [ ] [FEATURE] Random node.
+  Your answer, 2026-10-08: joins phase 1: a gesture that opens a node picked at random, so old notes come back by chance.
 - [ ] [FEATURE] [ASK FIRST] Stacking headings while scrolling a long outline, the way VS Code does for Markdown: as you scroll down, headings stick to the top under their parents and are replaced by their siblings. Design it together with the sticky breadcrumbs below; both claim the top of the view.
   Your answer, 2026-10-08: joins phase 1, one stage with the sticky breadcrumbs below.
 - [ ] [FEATURE] [ASK FIRST] Sticky horizontal breadcrumbs at the top of every outline view, as in Tana. On load the trail runs up to the title's parent; once the title scrolls out of view, it joins the trail as the last level.
@@ -66,6 +67,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Claude, 2026-09-29, filing: the outline already draws a guide line under every expanded row (`.outline-item-children::before`, `outliner.css:456`), so this lights up the guide lines of the focused row's ancestors; the plugin also draws a curve from the line into each bullet on the path. Two things to settle in the plan. Each ancestor's whole line, which CSS does alone (`:has()` on the focused row), or only the stretch from the parent's bullet down to the child on the path, which needs a segment per row. And whether a selection of several rows shows a path. The highlight colour is a visual token, so it starts as a `design-system.md` entry; as ambient state it switches instantly or over `quick` (the polish plan's motion rule 6).
 - [ ] [FEATURE] Make Aleph readier for input: as soon as Home, a hoisted row or a day is opened, any alphanumeric character the user types goes at once into a new row at the bottom of the outline (maybe with a brief highlight like the one that marks an undo), and the user goes on writing. Aleph should feel "always on", snappier and faster to use. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: today a key typed with nothing focused does nothing on purpose: ↑, ↓ and Enter resume the last row, and "a letter typed into a row the user did not pick edits it" (`canvasHooks.ts`). A new row at the end edits nothing the user didn't pick, so the reason holds. To settle in the plan: which keys start a row (letters and digits, or any printable key, `#`, `@` and `?` included, which open menus or make a search node); where focus can be for it to apply (nothing focused, or also a sidebar button); and the first keys, which have to reach the new row before it takes the caret, the hand-off U3a solved for Enter's split (the title's Enter bug below is the same race). The highlight is D44's undo wash.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] [ASK FIRST] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
   Your answer, 2026-10-08: joins phase 1.
 - [x] [IMPROVEMENT] Undo doesn't cover pinning and unpinning, graph positions, "Remove from this block" on a key in a block's Properties (a live path, `BlockPropertiesSection.tsx:143–150`, through the unrecorded `removeBlockProperty`), a pill's automatic rename, or choosing a tag's colour (2026-09-29). Found 2026-09-29 by the spec audit.
@@ -87,6 +89,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] A copy that remembers its source: pinned, as a citation of a node as it was ("Copy as of now"), or following the source until someone edits it, with a mark when the source has changed since. F1's local half, from the 2026-10-05 brainstorm ([`docs/roadmap.md`](docs/roadmap.md), Beyond the other tools).
   Your answer, 2026-10-05: embed modes live on remote embeds (phase 3), and locally on copies that remember their source.
   Claude, 2026-10-05, filing: a clone stays the node (spec §2), so a pin lives on a copy. Template copies already work this way: a copy with `:TEMPLATE_SOURCE:` that follows its source while nobody edits it (spec §7.1). This takes that to any node. The copy keeps its text in the file, so it outlives a lost history (the Emacs test, CLAUDE.md). Showing what changed in the source needs versioning's history (roadmap, Versioning and history). Phase 3's forks (F3) and pinned remote embeds (F1) are the same copy with a remote source, so one design serves all three.
+  Your answer, 2026-10-08: waits for phase 3, with pinned remote embeds (F1) and forks (F3): one design serves the three.
 - [ ] [FEATURE] Block styles: headings, quotes, dividers and callouts, as Workflowy, Obsidian and Notion have them. Code blocks are the only block style today. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: the plan starts with how each lands in the file so Emacs still reads it (the Emacs test, CLAUDE.md). A quote fits C3's pattern: `:KIND: quote` in the drawer, and Org's `#+begin_quote` after it. A heading level and a callout need a drawer key. Each is a decoration on the row (rule §10).
   Your answer, 2026-10-08: waits for phase 3, the first release, with the switchers' day-one set (R1's Decide first).
@@ -99,6 +102,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] [ASK FIRST] Hide completed tasks: one switch that hides done tasks across the outline and brings them back, as Workflowy's "Show completed" does. A done task stays in place today, struck through. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: it could be the first filter of "Sort, filter and group" above. A switch for the whole app is view state, kept out of the file like collapse; a filter set on one outline is a view the user configures, so it goes in the file (CLAUDE.md). The plan picks one.
   Your answer, 2026-10-08: joins phase 1.
+- [ ] [IMPROVEMENT] [ASK FIRST] Virtualize the outliner. Trigger: thousands of Library items, or a slow first paint. Foundation first: DnD state out of per-row hooks, selection that survives unmount, a hoist morph whose source row isn't mounted. Notes: `docs/archive/fixes-and-improvements.md:198`.
+  Claude, 2026-10-07: Workflowy users keep outlines of tens of thousands of rows, and an import (Org file & data integrity) brings one in at once, so an import is a third trigger.
+  Your answer, 2026-10-08: out of Parked, joins phase 1. Live drag (Alongside, phase 1) and the calendar's continuous scrolling (Calendar & dates) stand on its foundation.
 
 
 ### Properties & tags
@@ -149,7 +155,6 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] Render the graph on a canvas, for 60fps zoom at real size. The SVG view repaints ~2,800 elements a frame on `showoff.org`, so zoom runs near 30fps. Filed 2026-10-01, by Claude, from the hover fix above.
 - [ ] [IMPROVEMENT] A backdrop behind the graph: something subtle and far away that moves with pan and zoom in parallax. Besides the eye-candy, it gives the graph a more material existence and somewhere to live, gives subtle context for the motion being made, and a notion of a "fixed" reference frame. A pattern of dots, a faint glow, or something else Claude suggests. Filed 2026-10-07, from the Inbox.
   Claude, 2026-10-07, filing: pan and zoom are d3-zoom's transform on the SVG (`GraphView.tsx`). A backdrop painted as a CSS background on the graph's container, its offset a fraction of the pan and its scale a damped power of the zoom, adds no SVG elements, so it costs nothing against the ~30fps zoom the canvas item below is about. Suggested: a sparse dot grid with a faint glow at the graph's centre of mass, so the glow says where the graph is when you pan away. It's a visual token, so it starts as a `design-system.md` entry; with Reduce Motion on, the backdrop moves 1:1 with the graph.
-- [ ] [FEATURE] Edges named by their field: a value's edge carries its field's name (on hover, and as a label once zoomed in), points from the block to the value, and can be filtered by field. Today every link draws as the same plain, undirected line (spec §12.3). F4's graph half, filed 2026-10-05 with "Turn a mention into a field value" (Properties & tags).
 
 ### Calendar & dates
 
@@ -157,6 +162,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] Calendar continuous scrolling mode. As an alternative to the paged view currently implemented, users will be able to choose to view their day nodes in one continuous "page". Previous/Next day should be kept along with jump to day (calendar picker), but sticky. Consider performance issues of loading a potentially gigantic number of days: virtualization may be needed, and lazy loading. Animating the jump to day, while ensuring near-immediate availability of previous and following days, is also important. Plan if you think it's warranted here. Filed 2026-09-28.
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
+  Your answer, 2026-10-08: joins phase 1, after virtualizing the outliner (Outliner), its foundation. Its sticky day controls are designed with the sticky breadcrumbs, which claim the same top of the view.
 - [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
   Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
 - [ ] [FEATURE] [ASK FIRST] Recurring tasks: a task that comes back on a schedule once done, as the Tasks plugin does for Obsidian. Org has repeaters for this (`SCHEDULED: <2026-10-09 Fri +1w>`), and Emacs moves the date on when the task is marked done. Filed 2026-10-07, from the comparison with other tools.
@@ -194,6 +200,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Your answer, 2026-10-08: joins phase 1, as the first part of the API, with the rest parked.
 - [ ] [FEATURE] [ASK FIRST] Custom keyboard shortcuts: rebind any action, as Obsidian's Hotkeys settings allow. The keymap is fixed today (spec §11.4). Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1, after the command palette: a section in Settings that lists every action with its keys, each one rebindable, read from the palette's list of actions.
+- [ ] [FEATURE] Sync between your own devices, built into Aleph, as Workflowy, Tana and Notion have and Obsidian sells as Sync. Today you bring your own sync (spec §4.3), safe while one machine runs Aleph at a time. Filed 2026-10-07, from the comparison with other tools.
+  Filed as parked 2026-10-07: bring-your-own sync is the design on record (spec §4.3), and phase 4's Decide first asks whether its collaboration machinery becomes sync between the author's devices (`docs/roadmap.md`). Brings it back: that question, or a conflict between two machines.
+  Your answer, 2026-10-08: out of Parked, waits for phase 4, multiplayer, whose machinery it shares (its Decide first, "The author's own devices").
 
 ### Styling
 
@@ -229,6 +238,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Status: a block's history shipped 2026-10-08 as H1 and H2. Every version of the org file is kept in a git repo of Aleph's own (H1); "History" on a row's menu or the title's shows the page as it was at each version, what each changed marked, and Restore brings it back inside the page, one undo step (H2). The outline as of a date, time travel, is Parked as H3.
 - [ ] [FEATURE] Where a block came from: `:ORIGIN:` in its drawer when it wasn't typed in Aleph (pasted, written in Emacs, captured on the phone; later, copied from another author or forked), and a search criterion over it. F6 from the 2026-10-05 brainstorm (provenance).
   Claude, 2026-10-05, filing: the brainstorm's payoff, "AI-written blocks I haven't edited", waits on AI, which is parked and undecided (spec §16). Without it the origins are the ones above. The key is written only when it differs from the default, the way an empty field writes nothing, so a typed block's drawer gains no line. Two things for its plan. Whether an Emacs edit counts as an origin: P2 knows the file changed outside Aleph, and a load can tell which headings changed. And whether "edited since" is tracked, or read from `:UPDATED:`. Whether a published block carries its origin is phase 3's (roadmap, Open decisions).
+  Your answer, 2026-10-08: waits for phase 2, with the phone's captures, the first origin worth marking.
 The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as one item and split into four by the backlog autopilot the same day. Each changes a few lines of the file once.
 
 - [ ] [IMPROVEMENT] A user property key that matches one of Org's or Aleph's reserved names, in any case, takes the `slug@…` form (change 7).
@@ -265,6 +275,9 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] Edges named by their field: a value's edge carries its field's name (on hover, and as a label once zoomed in), points from the block to the value, and can be filtered by field. Today every link draws as the same plain, undirected line (spec §12.3). F4's graph half, filed 2026-10-05 with "Turn a mention into a field value" (Properties & tags).
+  Parked 2026-10-08, at your word, with the local graph and graph filters (Parked), since a filter by field is one of them. Brings it back: those coming back.
 
 - [ ] [FEATURE] Cover images: an image across the top of a hoisted page, as Notion's covers are. Attachments already bring images in (spec §4.2a). Filed 2026-10-07, from the comparison with other tools.
   Parked 2026-10-08, at your word: a page decoration with little use in an outline. Brings it back: a page you want to dress.
@@ -336,11 +349,6 @@ Deferred on purpose, each with what would bring it back.
   Claude, 2026-09-28, read from the code (reproducing it needs a drag in Mission Control): the window is transparent under a `sidebar` vibrancy (design-system D17). Chromium stops producing frames for a window macOS reports as covered, and a transparent window with no frame shows only its shadow, which matches. Two candidate fixes: keep painting covered windows (the `disable-backgrounding-occluded-windows` switch, a battery cost while covered), or repaint when the window is shown or focused again (`webContents.invalidate()`, free, and it may miss a window that comes back without focus). Either needs you to try the drag.
   Parked 2026-09-28: you can't reproduce it any more, and nothing was changed for it. Brings it back: the blank window again; the two fixes above are ready to try.
 
-- [ ] [IMPROVEMENT] [ASK FIRST] Virtualize the outliner. Trigger: thousands of Library items, or a slow first paint. Foundation first: DnD state out of per-row hooks, selection that survives unmount, a hoist morph whose source row isn't mounted. Notes: `docs/archive/fixes-and-improvements.md:198`.
-  Claude, 2026-10-07: Workflowy users keep outlines of tens of thousands of rows, and an import (Org file & data integrity) brings one in at once, so an import is a third trigger.
-
-- [ ] [FEATURE] [ASK FIRST] Sync between your own devices, built into Aleph, as Workflowy, Tana and Notion have and Obsidian sells as Sync. Today you bring your own sync (spec §4.3), safe while one machine runs Aleph at a time. Filed 2026-10-07, from the comparison with other tools.
-  Filed as parked 2026-10-07: bring-your-own sync is the design on record (spec §4.3), and phase 4's Decide first asks whether its collaboration machinery becomes sync between the author's devices (`docs/roadmap.md`). Brings it back: that question, or a conflict between two machines.
-
-- [ ] [FEATURE] [ASK FIRST] Generative AI: ask, summarise and fill fields, as Notion AI and Tana's AI do. Filed 2026-10-07, from the comparison with other tools.
+- [ ] [FEATURE] Generative AI: ask, summarise and fill fields, as Notion AI and Tana's AI do. Filed 2026-10-07, from the comparison with other tools.
   Parked 2026-09-29 with the plan: no phase plans it, and spec §16 keeps it undecided (`docs/roadmap.md`, Unscheduled). Rules §8 (one provider-agnostic interface) and §11 (its writes wait for your approval) bind it whenever it comes. Semantic search already runs locally, with no generation. Brings it back: your call.
+  Your answer, 2026-10-08: stays parked, undecided (spec §16).
