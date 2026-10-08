@@ -46,6 +46,7 @@ export interface MentionTagPopups {
 }
 
 export function useMentionTagPopups({
+  blockId,
   mentionQuery,
   tagQuery,
   insertMention,
@@ -53,6 +54,8 @@ export function useMentionTagPopups({
   createTagFromQuery,
   createAndMentionBlock,
 }: {
+  /** The row being typed in: never a result of its own @ menu. */
+  blockId: string
   mentionQuery: string | null
   tagQuery: string | null
   insertMention: (blockId: string, label: string) => void
@@ -63,7 +66,7 @@ export function useMentionTagPopups({
   /** Cmd+Enter, or Enter with nothing highlighted: mint a block and mention it. */
   createAndMentionBlock: () => void | Promise<void>
 }): MentionTagPopups {
-  const found = useSearchBlocks(mentionQuery)
+  const found = useSearchBlocks(mentionQuery, blockId)
   const mentionResults = useMemo(() => mentionRows(found), [found])
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => {

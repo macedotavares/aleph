@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
-export function useSearchBlocks(query: string | null): BlockWithPlacement[] {
+/**
+ * `exclude`: a block left out of the results. A row's own link menus pass
+ * the row: its text holds what is typed after `@`, so it matched its own
+ * query, came first, and Enter linked the row to itself (TASKS.md,
+ * 2026-10-08).
+ */
+export function useSearchBlocks(query: string | null, exclude?: string): BlockWithPlacement[] {
   const [results, setResults] = useState<BlockWithPlacement[]>([])
 
   useEffect(() => {
@@ -11,10 +17,12 @@ export function useSearchBlocks(query: string | null): BlockWithPlacement[] {
       return
     }
     const timer = setTimeout(() => {
-      localDataService.searchBlocks(query).then(setResults)
+      localDataService.searchBlocks(query).then((found) => {
+        setResults(exclude === undefined ? found : found.filter((r) => r.block.id !== exclude))
+      })
     }, 150)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, exclude])
 
   return results
 }

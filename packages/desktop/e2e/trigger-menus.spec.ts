@@ -49,3 +49,38 @@ test('a pasted URL with a fragment opens no menu, a typed # at a word start does
     await ws.close()
   }
 })
+
+// Hit 2026-10-08: a pause after "@Livia Maranda" saved the row, the next key
+// searched again, and the row matched its own query, first and highlighted.
+// Enter linked the row to itself, and the link's label followed the row's
+// text: each save took in what was typed after it, for ever.
+test('the row typed in is no result of its own @ menu, and the text after a mention stays as typed', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator('.outline-item-add-row').first().click()
+    const editor = page.locator('.outline-item-row .block-editor-input:focus')
+    await expect(editor).toHaveCount(1)
+    const rowId = await editor.getAttribute('data-block-id')
+
+    await page.keyboard.type('@Livia Maranda')
+    // The row saves in the pause; the space searches again.
+    await page.waitForTimeout(1000)
+    await page.keyboard.type(' ')
+    await page.waitForTimeout(600)
+    await expect(page.locator('.mention-autocomplete-item')).toHaveCount(0)
+    await expect(page.locator('.mention-autocomplete-create.mention-autocomplete-item--selected')).toHaveCount(1)
+
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(300)
+    const pill = editor.locator('.inline-link')
+    await expect(pill).toHaveCount(1)
+    expect(await pill.getAttribute('data-link-id')).not.toBe(rowId)
+    await page.keyboard.type('vai ficar')
+    await page.waitForTimeout(1000)
+    await expect(editor).toHaveText(/^Livia Maranda ?vai ficar​?$/)
+  } finally {
+    await ws.close()
+  }
+})

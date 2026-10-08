@@ -1620,7 +1620,7 @@ export function OutlineItem({
     selectionMention === null
       ? null
       : (selectionSearchQuery.trim() || selectionMention.label)
-  const selectionMentionResults = useSearchBlocks(selectionEffectiveQuery)
+  const selectionMentionResults = useSearchBlocks(selectionEffectiveQuery, item.block.id)
   useEffect(() => {
     setSelectedSelectionMentionIndex(selectionMentionResults.length > 0 ? 0 : -1)
   }, [selectionMentionResults])
@@ -1739,6 +1739,7 @@ export function OutlineItem({
     setSelectedTagIndex,
     handlePopupKeys,
   } = useMentionTagPopups({
+    blockId: item.block.id,
     mentionQuery,
     tagQuery,
     insertMention: insertMentionAndReread,

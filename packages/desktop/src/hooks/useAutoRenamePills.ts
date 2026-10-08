@@ -63,6 +63,11 @@ export function useAutoRenamePills(
             else delete pill.dataset.trashed
           })
       }).catch(() => {})
+      // A link to the row it sits in keeps its label, as the main process
+      // keeps it (`rewriteMentionLabels`). Following the row's own text fed
+      // the label into the text it follows, and each save grew both, for
+      // ever (TASKS.md, 2026-10-08).
+      if (id === containingBlockId) return
       localDataService.getBlock(id).then(block => {
         if (cancelled) return
         // A pill's label is its target's text as plain text, the way the

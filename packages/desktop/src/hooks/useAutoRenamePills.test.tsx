@@ -152,6 +152,35 @@ describe('useAutoRenamePills', () => {
     expect(updateCalls).toEqual([])
   })
 
+  it('keeps the label of a link to the row it sits in', async () => {
+    // The row links to itself, and its text is the pill's label: a label
+    // that followed it would take in the text typed after it at each save.
+    blockContent.set('container-1', '[[id:container-1][Luísa]]')
+
+    const bumpRef = { current: null as ((topics?: string[]) => void) | null }
+    const { container } = render(
+      <DataVersionProvider>
+        <HarnessWithHook
+          containingBlockId="container-1"
+          childHtml='<span class="inline-link" data-link-id="container-1" contenteditable="false">Luísa</span> vai'
+          bumpRef={bumpRef}
+        />
+      </DataVersionProvider>,
+    )
+
+    await act(async () => { await Promise.resolve() })
+
+    blockContent.set('container-1', '[[id:container-1][Luísa]] vai')
+    await act(async () => {
+      bumpRef.current!([`block:container-1`])
+      await new Promise((r) => setTimeout(r, 0))
+    })
+
+    const pill = container.querySelector('span.inline-link[data-link-id="container-1"]') as HTMLElement
+    expect(pill.textContent).toBe('Luísa')
+    expect(updateCalls).toEqual([])
+  })
+
   it('marks the pill as trashed when the target is trashed', async () => {
     blockContent.set('target-1', 'Lady Gaga')
     trashed.add('target-1')
