@@ -51,15 +51,19 @@ test.describe('settings appearance', () => {
       await expect(page.locator('.settings-pane')).not.toBeVisible()
       expect(await resolved(page, '--ground')).toBe(stockGround)
 
-      // Saved, it holds — through the close and through a relaunch.
+      // Saved, it holds — through the close and through a relaunch. The
+      // tint compared is this pick's own: a press while the window still
+      // pops open lands a hair off the last one's point.
       await openSettings(page)
       await pickATint(page)
+      const chosenGround = await resolved(page, '--ground')
+      expect(chosenGround).not.toBe(stockGround)
       await page.getByRole('button', { name: 'Save' }).click()
       await page.keyboard.press('Escape')
-      expect(await resolved(page, '--ground')).toBe(tintedGround)
+      expect(await resolved(page, '--ground')).toBe(chosenGround)
 
       const reopened = await ws.relaunch()
-      expect(await resolved(reopened, '--ground')).toBe(tintedGround)
+      expect(await resolved(reopened, '--ground')).toBe(chosenGround)
 
       // Use defaults stages the stock palette; Save makes it stick.
       await openSettings(reopened)
