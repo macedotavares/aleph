@@ -45,7 +45,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 ### Property values
 
 - **Writes:** `:status: [[id:…][in progress]]` (`e2e/workspace.ts:138`); free text as typed; mixed text on the line, `:director: Directed by [[id:X][Chen Ka-wing]]` (`main/org-sync/serialize-data.ts:245-278`). A multi-value property repeats its key (`org/serialize.ts:203-205`).
-- **Org:** org-element keeps a value as a plain string; the links are fontified, and `org-entry-get` returns the raw markup **(Org)**. As I recall `org-entry-get`, the first of repeated keys is the value and only `:key+:` lines add to it **(Org, worth checking)**.
+- **Org:** org-element keeps a value as a plain string; the links are fontified, and `org-entry-get` returns the raw markup **(Org)**. `org-entry-get` returns the last of repeated keys, and only `:key+:` lines add to it **(Org, checked in 9.8.7 on 2026-10-08: `:cliente:` twice returned the second value alone; `:cliente+:` returned both, joined by a space)**.
 - **Verdict:** readable. Writing later values as `:key+:` is adaptable. Org then joins them with spaces, which blurs values that hold a space.
 
 ### Lazy IDs and `:CREATED:`
