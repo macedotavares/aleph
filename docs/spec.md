@@ -1747,15 +1747,21 @@ an ancestor is an open bug.
 
 Designed, and in no phase yet.
 
-- **Versioning.** History is git, under the hood (decided 2026-10-05).
-  Aleph owns one repo per workspace, kept in app data with the workspace
-  folder as its work tree, and commits to it on its own; the folder gains
-  no `.git`, and the user never sees git. A block's versions are the
-  commits that touched its `:ID:`, kept with no cap. The outline, and a
-  search node's results, can be read as of a past date (time travel). Once
-  a block is published, its public history starts there; the earlier
-  history stays private to the author. The design and its open questions
-  are in the roadmap, Unscheduled, Versioning and history.
+- **Versioning.** History is git, under the hood (decided 2026-10-05; H1
+  shipped 2026-10-08, `docs/plans/history.md`). Aleph ships its own git and
+  owns one bare repo per workspace in app data
+  (`workspaces/<key>/history.git`), committing the org file's text from
+  memory, with no work tree: the folder gains no `.git`, git never reads or
+  writes it, and the user never sees git. A version is committed at every
+  open, 30 s after the last save, every 10 minutes of unbroken editing,
+  around an edit made outside Aleph, and at quit and at a switch. Each
+  names its writer, Aleph or an edit outside it, and the blocks and pages it
+  changed; a block's versions are the commits that name it, kept with no
+  cap. Leaving the recents keeps a workspace's history. A node's history,
+  its page as it was at each version and a Restore that stays inside the
+  page, is H2 (phase 1). Reading the whole outline as of a date (time
+  travel) is parked. Once a block is published, its public history starts
+  there; the earlier history stays private to the author.
 - **Detached embeds.** When a published block is permanently deleted, its
   content survives where others embed it, marked as detached. The author's
   identity is stripped. Each embedder chooses which version to keep.

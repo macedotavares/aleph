@@ -6,6 +6,7 @@
 
 import type { SemanticIndex } from './semantic-search.js'
 import type { WalkLog } from './walk-log.js'
+import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
 import type { SerializeData } from '@aleph/org'
@@ -35,6 +36,8 @@ export interface Ctx {
   workspace?: string
   /** The open workspace's walk log (TR2, docs/plans/trails.md); absent in tests. */
   walks?: WalkLog
+  /** The open workspace's history (H1, docs/plans/history.md); absent without git. */
+  history?: WorkspaceHistory
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

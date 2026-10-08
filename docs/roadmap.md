@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, shipped the same day. X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -130,7 +130,7 @@ Tabs, a command palette and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 → H2
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2
 ```
 
 Rationale:
@@ -485,7 +485,7 @@ file alone. H3, time travel, was parked the same night.
 
 | Stage | What | Size | Status |
 |---|---|---|---|
-| H1 | The history store: commits with no UI, each naming the blocks and pages it changed and its writer; the bundled git; survival and upkeep | M | |
+| H1 | The history store (✅ shipped 2026-10-08; its write-up is archived) | M | ✅ |
 | H2 | A node's history: the page at a version, read-only through `OutlineItem`, its versions, Restore | L | |
 | H3 | Time travel: the outline and search nodes as of a date. Parked 2026-10-08 | S–M | Parked |
 

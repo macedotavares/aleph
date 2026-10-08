@@ -20,6 +20,7 @@ import { compactUnwritten, needsRebuild, settleFieldSources } from './org-sync/c
 import { serializeWorkspace, syncWorkspace } from './org-sync/sync.js'
 import { hashText, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
 import { keepVersion, recoveryFiles, type AskOutsideEdit } from './outside-edit.js'
+import type { HistoryWriter } from './history/workspace-history.js'
 
 /**
  * How the open went. `kept`: the index as it was. `recovered`: the open
@@ -45,6 +46,12 @@ export interface OpenOptions {
    * keep the index and write it over the file (P2). Loading, when absent.
    */
   askOutsideEdit?: AskOutsideEdit
+  /**
+   * The workspace's history (H1, docs/plans/history.md): the file as found is
+   * committed before the open writes it, and an outside edit's two versions
+   * in the order the answer leaves them.
+   */
+  history?: { record(text: string, writer: HistoryWriter): void }
   now?: () => number
 }
 
@@ -64,6 +71,15 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
     content = readFileSync(orgPath, 'utf8')
   } catch (error) {
     return { ok: false, error }
+  }
+
+  // The file as found goes into the history once, before anything writes it.
+  const found = content
+  let recorded = false
+  const recordFound = (writer: HistoryWriter) => {
+    if (recorded) return
+    recorded = true
+    opts.history?.record(found, writer)
   }
 
   let kept: Database | null = null
@@ -89,13 +105,18 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
         const answer = opts.askOutsideEdit?.({ orgPath, unsaved: state.dirty, keptAs }) ?? 'load'
         if (answer === 'keep') {
           keepVersion(keptAs.file, content, 'the version of the file changed outside Aleph')
+          recordFound('outside')
           content = writeAndRecord(kept, orgPath, opts.build, now())
           matches = true
           path = 'recovered'
         } else {
-          keepVersion(keptAs.aleph, serializeWorkspace(kept), 'Aleph’s version, replaced by the file’s')
+          const aleph = serializeWorkspace(kept)
+          keepVersion(keptAs.aleph, aleph, 'Aleph’s version, replaced by the file’s')
+          opts.history?.record(aleph, 'aleph')
+          recordFound('outside')
         }
       }
+      recordFound('aleph')
       if (state !== null && matches) {
         // The index holds an edit the file lacks, and nothing else has
         // written the file since Aleph did: writing the index loses nothing.
@@ -121,6 +142,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
     }
   }
 
+  recordFound('aleph')
   const local = kept === null ? null : readLocalState(kept)
   try {
     kept?.close()

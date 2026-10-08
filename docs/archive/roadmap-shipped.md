@@ -1149,6 +1149,26 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, H1 — the history store (✅ shipped 2026-10-08)
+
+Moved from `docs/roadmap.md`'s H table when it shipped:
+
+| H1 | The history store: commits with no UI, each naming the blocks and pages it changed and its writer; the bundled git; survival and upkeep | M |
+
+What shipped ([`plans/history.md`](../plans/history.md), H1 as built): a
+bare repo per workspace, `history.git` in its index folder, committed by
+plumbing from the text Aleph holds, with no work tree. The app ships one
+file of git, the 3.4 MB executable from dugite's download, and history is
+off without it. Each commit names its writer (Aleph, or an edit outside
+it), the build, the blocks whose own lines or child list changed and every
+page above them, found by a scan of the file by `:ID:` in `packages/org`.
+It commits the file as found at every open, what the open wrote, the saves
+30 s after the last one or every 10 minutes of unbroken editing, an outside
+edit's two versions in the order the answer leaves them, and everything
+still waiting at quit and at a switch, while the process waits. Leaving
+the recents keeps the history; a moved folder finds it by the file's last
+version. The repo packs itself past 20 loose commits.
+
 ## Phase 1, TR3 — Came by and Keep (✅ shipped 2026-10-07)
 
 Moved from `docs/roadmap.md`'s TR table when it shipped:

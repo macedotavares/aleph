@@ -4,8 +4,9 @@ From the roadmap's [Versioning and history](../roadmap.md#versioning-and-history
 (decided 2026-10-05: git, under the hood) and F7 in the backlog (time travel
 and a block's history).
 
-**Status: planned 2026-10-08.** Two stages, one PR each, in phase 1: H1
-the history store, H2 a node's history. H3, time travel, was parked the
+**Status: planned 2026-10-08; H1 shipped the same day** (H1 as built).
+Two stages, one PR each, in phase 1: H1 the history store, H2 a node's
+history. H3, time travel, was parked the
 same night. H1 is planned in full here; H2's Decide first was answered the
 same night, and its full plan follows below before its code.
 
@@ -279,6 +280,39 @@ Version creation and pruning are on CLAUDE.md's list of critical paths.
 Spec §8.5 (no work tree; bundled git), the roadmap (the stage marked, the
 write-up archived, the Decide first answered), `TASKS.md` (H1 checked), and
 `workspace-index.ts`'s header (history.git in the folder list).
+
+### H1 as built (2026-10-08)
+
+As planned, with these differences and facts:
+
+- **The git is one file.** dugite's download is 148 MB, 143 MB of it Git
+  Credential Manager (.NET) and Git LFS. The `git` executable alone, 3.4 MB
+  and linked only against the system's libraries, runs everything Aleph
+  asks of it (init, the plumbing, `repack`, `prune`, `log`, `cat-file`,
+  `fsck`), with `GIT_EXEC_PATH` at its own folder. So dugite is a dev
+  dependency that fetches it, and `extraResources` copies that one file to
+  `Resources/git/bin/git`; none of dugite reaches the app's asar. Git's
+  license, with its source, is `licenses/git-GPL-2.0.txt`.
+- **Files**: `packages/org/src/sections.ts` (the scan; 172 ms for 108,000
+  blocks, 201 ms to scan and compare), `electron/main/history/git.ts` (the
+  locator and the runner), `electron/main/history/workspace-history.ts`
+  (`WorkspaceHistory`: the repo, a commit as a generator of git calls that
+  one driver runs in the background and another while the process waits,
+  the messages, upkeep, `adoptMovedHistory`). The session puts it on
+  `Ctx.history`, for H2's reads (`versionsOf`, `textAt`).
+- **A version's date is when its text was saved**, passed to `commit-tree`,
+  so one that waited in the queue keeps its moment.
+- **Close commits everything still waiting**, in order, while the process
+  waits, and stops only a repack. The first build killed every git process
+  at close and lost the commits still running (caught by
+  `session-history.test.ts`).
+- **The open commits the file as found**, then what the open wrote (a new
+  build's rewrite, a recovery) as a version of its own.
+- **Upkeep**: past 60 loose objects (20 commits) or 32 MB of them, `repack
+  -a -d` and `prune --expire=now`, through a runner of its own.
+- Tests: `sections.test.ts` (10), `workspace-history.test.ts` (11),
+  `session-history.test.ts` (7), `e2e/history.spec.ts` against the packaged
+  app's own git.
 
 ---
 

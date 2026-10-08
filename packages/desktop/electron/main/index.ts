@@ -11,6 +11,7 @@ import path from 'node:path'
 import { registerIpc } from './ipc/index.js'
 import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
+import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { resolveAssetPath } from './services/assets.js'
 import { pathToFileURL } from 'node:url'
@@ -251,12 +252,21 @@ function bootstrap(): void {
       ...files,
     })
   }
+  // The git the history runs on ships in the app (extraResources); `pnpm
+  // dev` reads dugite's download (docs/plans/history.md, "The git").
+  const gitPath = locateGit([
+    app.isPackaged
+      ? path.join(process.resourcesPath, 'git', 'bin', 'git')
+      : path.join(app.getAppPath(), 'node_modules', 'dugite', 'git', 'bin', 'git'),
+  ])
+  if (gitPath === null) console.warn('[history] no git in the app; no history is kept')
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
     startSemantic,
     outsideEditPrompts,
     preferenceStore(appDataDir),
+    gitPath,
   )
   session = current
 

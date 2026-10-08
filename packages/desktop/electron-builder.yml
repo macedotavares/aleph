@@ -24,6 +24,11 @@ files:
 extraResources:
   - from: build/models
     to: models
+  # The git each workspace's history runs on (docs/plans/history.md, "The
+  # git"): the one executable from dugite's download, a dev dependency. The
+  # rest of the download (Git LFS, the credential manager) Aleph never runs.
+  - from: node_modules/dugite/git/bin/git
+    to: git/bin/git
 
 # better-sqlite3 and onnxruntime-node are native modules: unpacked from the
 # asar so their binaries can be dlopen'd. better-sqlite3 is rebuilt against

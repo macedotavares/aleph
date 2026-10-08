@@ -6,6 +6,7 @@
 //   <userData>/workspaces/<key>/unsaved-*.org  an index's edits a file changed under
 //   <userData>/workspaces/<key>/last-open.json how the last open went: kept, recovered or rebuilt
 //   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
+//   <userData>/workspaces/<key>/history.git    every version of the org file (H1, docs/plans/history.md)
 //
 // `<key>` is the first 16 hex digits of the SHA-256 of the workspace
 // folder's canonical path (docs/plans/workspace-vault.md), so one folder
@@ -18,6 +19,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync }
 import { join } from 'node:path'
 import { DB_FILENAME, LEGACY_DB_FILENAME, indexFiles } from './db/index.js'
 import { canonicalPath } from './recents.js'
+import { HISTORY_REPO } from './history/workspace-history.js'
 
 const WORKSPACES_DIR = 'workspaces'
 
@@ -81,15 +83,28 @@ export function adoptLegacyIndex(appDataDir: string, dir: string): void {
   }
 }
 
-/** Delete every workspace's folder but those of `keep`, the recent list. */
+/**
+ * Delete what every workspace but those of `keep`, the recent list, kept in
+ * its folder. Its history stays, with `workspace.json` to say whose it is:
+ * leaving the recents forgets the index, which a load rebuilds, and never
+ * the versions, which nothing does (docs/plans/history.md, "Survival").
+ */
 export function pruneWorkspaceIndexes(appDataDir: string, keep: readonly string[]): void {
   const root = join(appDataDir, WORKSPACES_DIR)
   if (!existsSync(root)) return
   const kept = new Set(keep.map(workspaceKey))
   for (const name of readdirSync(root)) {
     if (kept.has(name)) continue
+    const folder = join(root, name)
     try {
-      rmSync(join(root, name), { recursive: true, force: true })
+      if (!existsSync(join(folder, HISTORY_REPO))) {
+        rmSync(folder, { recursive: true, force: true })
+        continue
+      }
+      for (const entry of readdirSync(folder)) {
+        if (entry === HISTORY_REPO || entry === 'workspace.json') continue
+        rmSync(join(folder, entry), { recursive: true, force: true })
+      }
     } catch (err) {
       console.error(`[workspace] failed to remove the index folder ${name}:`, err)
     }

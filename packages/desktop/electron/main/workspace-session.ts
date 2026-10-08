@@ -11,7 +11,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { DB_FILENAME } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
@@ -39,12 +39,20 @@ import { adoptLegacyIndex, workspaceIndexDir, workspaceKey } from './workspace-i
 import { settleAllLabels } from './services/labels.js'
 import { openWalkLog, type WalkLog } from './services/walk-log.js'
 import type { PreferenceStore } from './preferences.js'
+import { adoptMovedHistory, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
 
 /** How long after a save, with no write since, a full render checks it. */
 const IDLE_CHECK_MS = 30_000
+
+/**
+ * Unbroken editing is committed this often (H1, docs/plans/history.md), so an
+ * hour of typing isn't one version. Otherwise a version waits for the quiet
+ * stretch the idle check takes.
+ */
+const HISTORY_MAX_WAIT_MS = 10 * 60_000
 
 export interface OpenRequest {
   /** Move the index every workspace shared before P1 into this one's folder. */
@@ -102,6 +110,7 @@ interface OpenWorkspace {
   discard: () => void
   writer: OrgWriter
   semantic: SemanticIndex | null
+  history: WorkspaceHistory | null
 }
 
 export function createWorkspaceSession(
@@ -111,6 +120,8 @@ export function createWorkspaceSession(
   prompts: OutsideEditPrompts = UNASKED,
   /** The app's preferences, for the walk log; without them, as in tests, none is kept. */
   preferences?: PreferenceStore,
+  /** The bundled git, for the history; without it no history is kept. */
+  gitPath: string | null = null,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -141,13 +152,27 @@ export function createWorkspaceSession(
     // workspace folder itself is `next.dir` (docs/plans/workspace-vault.md).
     const dir = workspaceIndexDir(appDataDir, next.dir ?? orgPath, orgPath)
     if (request.adoptLegacy === true) adoptLegacyIndex(appDataDir, dir)
+    // Every version of the file, in a repo beside the index (H1,
+    // docs/plans/history.md). A workspace whose folder moved finds its
+    // history by the file's content.
+    let history: WorkspaceHistory | null = null
+    if (gitPath !== null) {
+      try {
+        adoptMovedHistory(join(appDataDir, 'workspaces'), dir, () => readFileSync(orgPath, 'utf8'), gitPath)
+      } catch (err) {
+        console.error('[history] looking for a moved workspace’s history failed:', err)
+      }
+      history = WorkspaceHistory.open({ gitPath, dir, fileName: basename(orgPath), build })
+    }
     const opened = openWorkspaceIndex(dir, orgPath, {
       load,
       build,
       rebuild: request.rebuild === true,
       askOutsideEdit: prompts.ask,
+      ...(history === null ? {} : { history }),
     })
     if (!opened.ok) {
+      history?.close()
       // Nothing is written: the file stays as it is (./open-workspace.ts).
       const detail = opened.error instanceof Error ? (opened.error.stack ?? opened.error.message) : String(opened.error)
       console.error('[org] the workspace could not be loaded:', detail)
@@ -173,6 +198,16 @@ export function createWorkspaceSession(
     }
 
     const db = opened.db
+    // What the open wrote (a new build's rewrite, a recovery) is a version
+    // of its own, after the file as found.
+    if (history !== null) {
+      try {
+        history.saved(readFileSync(orgPath, 'utf8'))
+        history.commitPending()
+      } catch (err) {
+        console.error('[history] the opened file could not be read:', err)
+      }
+    }
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md).
     const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
@@ -229,6 +264,10 @@ export function createWorkspaceSession(
       dirty = false
       // A save is the semantic index's cue: it embeds what changed.
       semantic?.changed()
+      if (history !== null) {
+        history.saved(text)
+        if (history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
+      }
       scheduleIdleCheck()
     }
 
@@ -295,6 +334,8 @@ export function createWorkspaceSession(
         } catch (err) {
           console.error('[org] the idle check failed:', err)
         }
+        // A quiet stretch: what the saves wrote becomes a version.
+        history?.commitPending()
       }, IDLE_CHECK_MS)
     }
 
@@ -309,18 +350,34 @@ export function createWorkspaceSession(
      * goes ahead. Load: Aleph's version goes aside, nothing more is written,
      * and the caller reopens the workspace from the file.
      */
-    const settle = (question: OutsideEditQuestion, answer: OutsideEditAnswer): boolean => {
-      if (answer === 'keep') {
-        let theirs = ''
-        try {
-          theirs = readFileSync(orgPath, 'utf8')
-        } catch {
-          // A file that is gone has nothing to keep.
+    const settle = (question: OutsideEditQuestion, answer: OutsideEditAnswer, waits: boolean): boolean => {
+      let theirs = ''
+      try {
+        theirs = readFileSync(orgPath, 'utf8')
+      } catch {
+        // A file that is gone has nothing to keep.
+      }
+      // The history takes both versions, the one that loses first. At quit
+      // the commits hold the process; at a save they run in the background.
+      const keep = (text: string, writer: HistoryWriter) => {
+        if (history === null) return
+        if (waits) {
+          history.flushSync()
+          history.recordSync(text, writer)
+        } else {
+          history.commitPending()
+          history.record(text, writer)
         }
+      }
+      if (answer === 'keep') {
         keepVersion(question.keptAs.file, theirs, 'the version of the file changed outside Aleph')
+        if (theirs !== '') keep(theirs, 'outside')
         return true
       }
-      keepVersion(question.keptAs.aleph, renderWorkspace(db).text, 'Aleph’s version, replaced by the file’s')
+      const aleph = renderWorkspace(db).text
+      keepVersion(question.keptAs.aleph, aleph, 'Aleph’s version, replaced by the file’s')
+      keep(aleph, 'aleph')
+      if (theirs !== '') keep(theirs, 'outside')
       discard()
       return false
     }
@@ -380,7 +437,7 @@ export function createWorkspaceSession(
             .then(answer => {
               asking = false
               if (current?.ctx.db !== db || discarded) return
-              if (settle(question, answer)) save()
+              if (settle(question, answer, false)) save()
               else prompts.reload()
             })
             .catch(err => console.error('[org] background sync failed:', err))
@@ -398,7 +455,7 @@ export function createWorkspaceSession(
       cancel()
       if (discarded) return
       const question = dirty ? outsideQuestion() : null
-      if (question !== null && !settle(question, prompts.ask(question))) {
+      if (question !== null && !settle(question, prompts.ask(question), true)) {
         // Loaded at the next open, without asking again: the record goes,
         // so the open rebuilds from the file.
         db.prepare('DELETE FROM org_file_state').run()
@@ -422,6 +479,7 @@ export function createWorkspaceSession(
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
         ...(walks === null ? {} : { walks }),
+        ...(history === null ? {} : { history }),
       },
       orgPath,
       release: lock.release,
@@ -430,6 +488,7 @@ export function createWorkspaceSession(
       discard,
       writer,
       semantic,
+      history,
     }
   }
 
@@ -448,11 +507,13 @@ export function createWorkspaceSession(
   function close(): void {
     if (current === null) return
     flush()
-    const { ctx, release, semantic, writer } = current
+    const { ctx, release, semantic, writer, history } = current
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
     current = null
+    // The last version, committed while the process waits.
+    history?.close()
     semantic?.stop()
     ctx.walks?.close()
     try {
