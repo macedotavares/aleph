@@ -5,7 +5,7 @@ import {
   recordRemovePropertyValue,
   recordReorderPropertyValues,
 } from '../services/history/index.js'
-import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 
@@ -45,19 +45,28 @@ export function useBlockProperties(blockId: string) {
   const early = current === null ? primedFor(blockId) : null
   const properties = current ?? early ?? NONE
 
+  // A table an edit changes lands with the rows' travel topic, so its rows
+  // and those below slide as an outline's do; one that loads snaps.
+  const land = useTravelLanding()
   const setProperties = useCallback((update: (prev: BlockProperty[]) => BlockProperty[]) => {
-    setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId) ?? []) }))
-  }, [blockId])
+    land(() => setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId) ?? []) })))
+  }, [blockId, land])
 
+  /** The block and version of the last read, to tell an edit's read from a load. */
+  const lastRead = useRef<{ blockId: string; version: number } | null>(null)
   useEffect(() => {
     let cancelled = false
     localDataService.getBlockProperties(blockId).then((fresh) => {
       if (cancelled) return
       primed.delete(blockId)
-      setRead({ blockId, properties: fresh })
+      const edited = lastRead.current?.blockId === blockId && lastRead.current.version !== version
+      lastRead.current = { blockId, version }
+      const update = () => setRead({ blockId, properties: fresh })
+      if (edited) land(update)
+      else update()
     })
     return () => { cancelled = true }
-  }, [blockId, version])
+  }, [blockId, version, land])
   // A row opening around this one grows once its properties are here.
   useHoldReveal(current === null && early === null)
 

@@ -89,6 +89,36 @@ test('undo brings a field taken off a block back, value and all', async () => {
   }
 })
 
+// A field taken off slides the rows below it up, as an outline's rows do
+// when an edit moves them; they used to snap (TASKS.md, Outliner, "Rows in a
+// Properties table snap…").
+test('the fields below one taken off slide up', async () => {
+  const ws = await launchWith(TWO_FIELDS)
+  const { page } = ws
+  try {
+    await openTask(page)
+    await expect(keys(page)).toHaveText(['status', 'where'])
+    const frames = page.evaluate(() => new Promise<number[]>((resolve) => {
+      const out: number[] = []
+      const t0 = performance.now()
+      const tick = () => {
+        const el = [...document.querySelectorAll('.property-table-key .clone-pill')].find((e) => e.textContent === 'where')
+        if (el) out.push(Math.round(el.getBoundingClientRect().top * 10) / 10)
+        if (performance.now() - t0 < 700) requestAnimationFrame(tick)
+        else resolve(out)
+      }
+      requestAnimationFrame(tick)
+    }))
+    await keys(page).filter({ hasText: /^status$/ }).click()
+    await page.keyboard.press('Backspace')
+    const tops = await frames
+    const distinct = tops.filter((v, i) => i === 0 || v !== tops[i - 1])
+    expect(distinct.length).toBeGreaterThan(3)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a hidden field stays hidden after a relaunch', async () => {
   const ws = await launchWith(TWO_FIELDS)
   try {

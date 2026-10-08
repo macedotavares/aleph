@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
+import { flushSync } from 'react-dom'
 import { setBumpBridge } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence } from '../lib/row-presence.js'
@@ -375,6 +376,23 @@ export function useTopicVersion(topic: string): number {
  */
 export function useRowTravel(): number {
   return useTopicVersion(ROW_TRAVEL_TOPIC)
+}
+
+/**
+ * For a list an edit changes outside a bump's lists (a Properties table):
+ * `land(update)` applies the list's state update and moves the travel topic
+ * in one commit, so its rows, and the rows it pushes, travel as a child
+ * list's do. A list that loads, rather than one an edit moved, sets its
+ * state plainly and snaps (motion rule 2).
+ */
+export function useTravelLanding(): (update: () => void) => void {
+  const { bump } = useContext(DataVersionContext)
+  return useCallback((update: () => void) => {
+    flushSync(() => {
+      update()
+      bump([ROW_TRAVEL_TOPIC])
+    })
+  }, [bump])
 }
 
 export function useDataVersion() {

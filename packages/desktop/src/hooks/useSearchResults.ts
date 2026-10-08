@@ -4,7 +4,7 @@ import { holdsMeaningClause } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useSemanticFillSettled } from './useSemanticSearch.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
-import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 
 interface SearchResultsOptions {
   /**
@@ -41,6 +41,8 @@ export function useSearchResults(
   const [items, setItems] = useState<BlockWithPlacement[]>([])
   const [loading, setLoading] = useState(query !== null)
   const [releases, setReleases] = useState(0)
+  // A refresh that moves rows lands with their travel topic, so they slide.
+  const land = useTravelLanding()
   // What the list shows, and for which node and query: rows are held only
   // across writes, so a new query starts from a clean list.
   const shown = useRef({ key: '', items: [] as BlockWithPlacement[], json: '[]' })
@@ -83,11 +85,15 @@ export function useSearchResults(
 
   useEffect(() => {
     let cancelled = false
-    const show = (next: BlockWithPlacement[], nextHeld: Set<string>) => {
+    const show = (next: BlockWithPlacement[], nextHeld: Set<string>, refreshed = false) => {
       held.current = nextHeld
-      // A refresh that finds the same rows leaves the list as it is.
+      // A refresh that finds the same rows leaves the list as it is; one
+      // that moves them, on the list already shown, lets them travel.
       const json = JSON.stringify(next)
-      if (shown.current.json !== json) setItems(next)
+      if (shown.current.json !== json) {
+        if (refreshed && shown.current.key === listKey) land(() => setItems(next))
+        else setItems(next)
+      }
       shown.current = { key: listKey, items: next, json }
       setLoading(false)
     }
@@ -104,8 +110,8 @@ export function useSearchResults(
         const next = holding ? await keepLeavers(previous, fresh) : { items: fresh, held: new Set<string>() }
         if (cancelled) return
         // The user may have moved on while the query ran.
-        if (holding && !inside.current) show(fresh, new Set())
-        else show(next.items, next.held)
+        if (holding && !inside.current) show(fresh, new Set(), true)
+        else show(next.items, next.held, true)
       } catch (err) {
         if (cancelled) return
         // Surface the error to the console; the panel already renders the
@@ -117,7 +123,7 @@ export function useSearchResults(
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed, fillTick])
+  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed, fillTick, land])
 
   return { items, loading }
 }

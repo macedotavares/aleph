@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockReferences, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 
 const PAGE_SIZE = 20
 
@@ -17,6 +17,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   // bumping that topic. Also subscribes to the global topic via the
   // DataVersion context so a `bump()` with no args still works.
   const refsVersion = useTopicVersion(`references:${blockId}`)
+  const land = useTravelLanding()
 
   const [references, setReferences] = useState<BlockReferences | null>(null)
   const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(null)
@@ -78,8 +79,6 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     ])
       .then(([refs, unlinked]) => {
         if (stale) return
-        setReferences(refs)
-        setUnlinkedMentions(unlinked)
         const pages = new Map<string, PropertyPagination>()
         for (const group of refs.appearsAsProperty) {
           pages.set(group.propertyId, {
@@ -88,7 +87,14 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
             total: group.total,
           })
         }
-        setPropertyPages(pages)
+        const update = () => {
+          setReferences(refs)
+          setUnlinkedMentions(unlinked)
+          setPropertyPages(pages)
+        }
+        // A refresh of the lists on screen lets their rows travel.
+        if (refresh) land(update)
+        else update()
       })
       .catch(() => {
         // A failed refresh leaves the panel as it was.
@@ -98,7 +104,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
         if (!stale) setLoading(false)
       })
     return () => { stale = true }
-  }, [blockId, currentParentId, refsVersion])
+  }, [blockId, currentParentId, refsVersion, land])
 
   // First page of unlinked entries is loaded with the initial fetch above —
   // no separate fetch on expand needed.
