@@ -43,12 +43,12 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. X1, export, is deferred and T8, the table view, parked. |
-| **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. |
+| **2 — Mobile companion** | Not started. Six decisions taken (two in the round of 2026-10-08 and 09); five questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
 | **5 — Federation** | Not planned. Decide-first list only. |
-| **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R4, R6, R9, R12 open. [`design-system.md`](./design-system.md): D8, D10 open. Both run alongside phase 1. |
+| **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R4, R6, R12 open; R9 found shipped. [`design-system.md`](./design-system.md): D8 open; D10 decided 2026-10-09, to do. Both run alongside phase 1. |
 
 The Parts this roadmap used until 2026-09-29 are mapped to phases under
 [Former Parts](#former-parts).
@@ -101,36 +101,48 @@ file for the first time, and this is the rule they answer to.
 at the level of Things, iA Writer and the Mac's own apps, and the
 single-player feature set complete.
 
-**Exit.** The author's call, from daily use. No release happens in this
-phase; that is phase 3's. Before the call, each `[ASK FIRST]` item from the
-comparison with other tools gets a decision: it joins this phase, waits for
-a later one, or is parked
-([Gaps against other tools](#gaps-against-other-tools-2026-10-07)).
+**Exit.** The author's call, from daily use, after the queue. No release
+happens in this phase; that is phase 3's. Each `[ASK FIRST]` item from the
+comparison with other tools has its decision, taken 2026-10-08 and 09: it
+joined this phase, waits for a later one, or is parked
+([Gaps against other tools](#gaps-against-other-tools-2026-10-07)). The
+ones that joined are the queue's DT1 to VZ2, and seven small items beside
+it.
 
 **Scope.**
 - Interaction polish: the rest of U1's plan
   ([`plans/ui-polish.md`](./plans/ui-polish.md)).
 - The index at scale (P1–P3).
 - Four features: tag inheritance (T7), tag-driven tasks (T9), export (X1,
-  deferred 2026-09-30),
+  deferred 2026-09-30, and moved to phase 3 with import on 2026-10-08),
   semantic search (S1–S4). The table view in search nodes (T8) is parked.
 - Trails (TR1–TR3), picked by the author 2026-10-07: F5 from
   [Beyond the other tools](#beyond-the-other-tools-2026-10-05).
 - History (H1, H2), picked by the author 2026-10-08: versioning from
   [Unscheduled](#unscheduled) ([`plans/history.md`](./plans/history.md)).
   H3, F7's time travel, parked the same night.
+- The decision round of 2026-10-08 and 09, on every `[ASK FIRST]` and
+  `[QUESTION]` item in `TASKS.md`: Datetime (DT1–DT3), inline emphasis
+  (E1), the command palette and custom shortcuts (K1, K2), the Trash view
+  (TV1), the sticky trail (ST1), sort, filter and group (V1), the fields
+  stage (FD), figures, PDF annotation and web embeds (MD1–MD3), tabs, quick
+  capture and split view (W1–W3), text settings (E2), and virtualization
+  with the calendar's continuous scrolling (VZ1, VZ2). The answers are under
+  each entry in `TASKS.md`.
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
 - The open backlog in `TASKS.md`. Its bugs and improvements belong to this
   phase. A `[FEATURE]` there joins when the author picks it.
 
-Tabs, a command palette and functions wait, in no phase yet
-([Unscheduled](#unscheduled)).
+Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
+(formulas and rollups) stay parked, in [Unscheduled](#unscheduled).
 
 ### Queue
 
 ```
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
+→ DT1 → DT2 → DT3 → E1 → K1 → K2 → TV1 → ST1 → V1 → FD → MD1 → MD2 → MD3
+→ W1 → W2 → W3 → E2 → VZ1 → VZ2
 ```
 
 Rationale:
@@ -152,11 +164,34 @@ Rationale:
 - **C3** (✅ shipped 2026-10-06; its rationale is archived).
 - **Trails before the exit** (✅ shipped 2026-10-07; its rationale is archived).
 - **History after the queue** (✅ shipped 2026-10-08; its rationale is archived).
+- **The decision round's stages** (set 2026-10-09, in the author's order).
+  Each entry in `TASKS.md` holds its answers; each stage is planned first.
+  - **DT1 first**, at the author's word: a meeting field that takes only a
+    date "already bugs" the author. Every Date value becomes an active Org
+    timestamp, so Emacs's agenda reads them (checked in Org 9.8.7). DT2
+    (natural-language dates) and DT3 (repeaters) stand on its timestamp
+    reading.
+  - **E1 next**: the gesture a newcomer tries within minutes; it follows
+    C2's pattern for markers.
+  - **K1 before K2**: the palette builds the list of actions and their
+    keys that the Settings section for shortcuts reads.
+  - **TV1** pairs the Trash view with the sidebar's folded group, the one
+    surface they share.
+  - **ST1 before VZ2**: the calendar's sticky day controls are designed
+    against the sticky trail, which claims the same top of the view.
+  - **V1 before FD**: group labels and filters set the view layer the
+    fields stage's clauses meet.
+  - **MD1 before MD2**: the figure brings pdf.js in, and annotation is the
+    step on top.
+  - **W1 before W2**: the capture window is a second window, drawing one
+    real row.
+  - **VZ1 before VZ2**: continuous scrolling stands on virtualization's
+    foundation, and so does live drag.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
 pinned nodes. Live drag and drop waits for virtualization's foundation
-(Parked in `TASKS.md`).
+(VZ1).
 
 **Migration discipline** (from the former Part 1). CLAUDE.md rule §6 wants
 one file per migration. T7 split `electron/main/db/migrations.ts` into
@@ -490,41 +525,20 @@ file alone. H3, time travel, was parked the same night.
 
 - **T5, inverse relations** (the former Part 1 Stage 5), parked 2026-09-27.
   The item and what would bring it back are in `TASKS.md`, Parked; the old
-  write-up is in the archive.
+  write-up is in the archive. Stays parked, at the author's word
+  (2026-10-08), though FD's "this node" clause is what its first shape
+  needs.
 - **T8, the table view in search nodes**, parked 2026-09-29: more
   planning than it's worth now, and not a priority. The author wants views
   that apply anywhere in the outline, the table among them, so the stage
   would come back as a view layer, larger than T8. The item and what would
   bring it back are in `TASKS.md`, Parked; the old write-up is in the
-  archive.
-- **Virtualization**, on its own triggers (thousands of Library items, or a
-  slow first paint). Live drag shares its foundation. `TASKS.md`,
-  Parked.
-- **X1, export**, deferred 2026-09-30 at the author's word ("Defer this").
-  It was queued after the tag stages so the Markdown and OPML exports meet
-  the tag layer's final shape (inherited fields, task status) the first
-  time, which still holds when it comes back. Brings it back: the author's
-  call; import, its reverse, fits the first release's onboarding (phase 3,
-  R1). `TASKS.md`, Parked. Its write-up:
-
-  **X1 — Export (S–M)**
-
-  Spec §15.2: on demand, any block or subtree, to org, Markdown
-  (Obsidian-flavoured), OPML and HTML. The org file itself stays the complete
-  export (§15.1).
-
-  **Decide first** (the planning pass):
-  - What each construct becomes in each format: clones, mentions and pills,
-    tags, fields and their values, notes, tasks and their state, date links,
-    and search nodes (their query, or their results at export time).
-  - Where it starts (the block menu, a selection's actions) and where it goes
-    (a file, the clipboard).
-  - Whether an org export of a subtree carries the drawers its links need, so
-    it opens whole in another workspace.
-
-  Import (from Obsidian, Tana, Workflowy and Notion) is the reverse. It stays
-  a `[FEATURE]` in `TASKS.md`, and it fits the first release's onboarding
-  (phase 3, R1).
+  archive. Stays parked, at the author's word (2026-10-08): V1's sort,
+  filter and group come first, and the views once those have been lived
+  with.
+- Moved out on 2026-10-08: **virtualization** joined the queue (VZ1), and
+  **X1, export**, waits for phase 3 with import; its write-up is there,
+  under [Waiting for this phase](#waiting-for-this-phase).
 
 ---
 
@@ -588,10 +602,13 @@ nothing else.
    because a desktop write makes it a second writer. One file per capture,
    which the desktop deletes once filed, keeps every file to one writer.
    Recommended: one file per capture, confirmed by M1.
-2. **When the desktop files captures**: at launch only, or also as they
-   arrive (the live-reload watcher)?
-3. **What a capture holds**: plain text only, or also `#tags`, mentions and
-   a note? Recommended: text with `#tags`, parsed on the desktop.
+2. **When the desktop files captures**: answered 2026-10-08, as they
+   arrive, through the live-reload watcher, which waits for this phase to
+   serve both (`TASKS.md`, "Live reload").
+3. **What a capture holds**: answered 2026-10-08 with quick capture on the
+   Mac (W2, phase 1): one real row, with `#tags`, mentions, a note and a
+   task box. The phone's capture holds the same, in text the desktop
+   parses.
 4. **Which folders**: iCloud Drive only, or any folder the Files app
    reaches (Dropbox and others through their File Provider)?
 5. **Which devices**: iPhone only, or iPad too? Android is not planned.
@@ -603,6 +620,13 @@ nothing else.
    other tools: all four tools compared edit on the phone, so a switcher
    will miss it here. The read-only decision above stands until you reopen
    it.
+
+**Waiting for this phase** (from the decision round of 2026-10-08 and 09,
+each with its answers in `TASKS.md`):
+- **Live reload**, built with M2's watcher: edits made outside Aleph
+  arrive while it runs.
+- **Where a block came from** (`:ORIGIN:`, F6), with the phone's captures,
+  the first origin worth marking.
 
 ### Proposed stages
 
@@ -757,9 +781,45 @@ author needs a build" (`plans/electron-port.md`, D6).
 - Distribution: a direct download (2026-09-29).
 
 **Decide first**: whether the phone app reaches the App Store with this
-release, whether import (`TASKS.md`) is part of onboarding, and which of the
-`[ASK FIRST]` items from the comparison with other tools a switcher needs on
-day one ([Gaps against other tools](#gaps-against-other-tools-2026-10-07)).
+release, and whether import is part of onboarding. Which gaps a switcher
+needs on day one was decided 2026-10-08: the list below.
+
+### Waiting for this phase
+
+From the decision round of 2026-10-08 and 09 (each entry's answers are in
+`TASKS.md`):
+- **Import** from Obsidian, Tana, Workflowy and Notion, and with it
+  **export** (X1, below), the onboarding pair.
+- **The duplicates clean-up** and **ad-hoc keys**, which import needs: a
+  Tana or Workflowy import brings duplicates in bulk, and an Obsidian
+  note's frontmatter is a set of ad-hoc keys.
+- **Block styles** (headings, quotes, dividers, callouts), **icons** on
+  nodes and tags, and **UI translation** (Portuguese and French first).
+- **A copy that remembers its source**, designed once with F1's pinned
+  embeds and F3's forks (Open decisions, below).
+
+X1 was deferred from phase 1 on 2026-09-30 at the author's word ("Defer
+this") and moved here on 2026-10-08. It was queued after the tag stages so
+the Markdown and OPML exports meet the tag layer's final shape (inherited
+fields, task status) the first time, which still holds. Its write-up:
+
+  **X1 — Export (S–M)**
+
+  Spec §15.2: on demand, any block or subtree, to org, Markdown
+  (Obsidian-flavoured), OPML and HTML. The org file itself stays the complete
+  export (§15.1).
+
+  **Decide first** (the planning pass):
+  - What each construct becomes in each format: clones, mentions and pills,
+    tags, fields and their values, notes, tasks and their state, date links,
+    and search nodes (their query, or their results at export time).
+  - Where it starts (the block menu, a selection's actions) and where it goes
+    (a file, the clipboard).
+  - Whether an org export of a subtree carries the drawers its links need, so
+    it opens whole in another workspace.
+
+  Import (from Obsidian, Tana, Workflowy and Notion) is the reverse, and
+  waits for this phase with it.
 
 ### Open decisions (when the phase begins)
 
@@ -825,7 +885,8 @@ mechanism, a CRDT (Yjs or Automerge), and nothing more is planned.
   file. Either answer amends that rule, so it gets its own decision.
 - **The author's own devices.** Whether the same machinery becomes sync
   between the author's devices, retiring phase 2's capture files, or the
-  capture files stay as the offline path.
+  capture files stay as the offline path. `TASKS.md`'s "Sync between your
+  own devices" waits for this phase (2026-10-08).
 - **Yjs or Automerge.**
 - **Where changes travel**: through the publishing instance
   (`packages/api`), peer to peer, or a relay. CLAUDE.md rule §9 (no
@@ -878,12 +939,13 @@ and search across workspaces (§9.5).
 ## Unscheduled
 
 In the spec, in no phase yet (2026-09-29):
-- Tabs (§13.1) and split view.
-- A command palette and slash commands.
+- Tabs (§13.1), split view, a command palette and slash commands joined
+  phase 1 on 2026-10-08 (W1, W3, K1).
 - The detached-embed flow (§8.5), with publishing. Versioning, on git
   since 2026-10-05 ([below](#versioning-and-history)), joined phase 1 as
   H1–H3 on 2026-10-08, with time travel (F7).
-- Functions (§6.8), designed in full in Draft 18.
+- Functions (§6.8), designed in full in Draft 18. Formulas and rollups,
+  its first face, were parked on 2026-10-08 (`TASKS.md`).
 - Archival export (§15.3).
 - **AI (§16): undecided, parked 2026-09-29.** No phase plans generative
   features. Whether Part 4's "no generative models" holds for all of Aleph
@@ -974,21 +1036,31 @@ the author, each is planned with the author when it needs a plan, and the
 backlog autopilot never takes one. New entries say "from the comparison with
 other tools"; entries that already existed took the tag.
 
-They come back at three points:
-- **Phase 1's exit.** Each gets a decision before the call: it joins phase 1,
-  waits for a later phase, or is parked.
-- **R1's Decide first** (phase 3). The first public release is when
-  switchers arrive, so R1 picks the gaps a newcomer meets on day one.
-  Claude's pick for the first three: import, export and rows on the
-  clipboard.
-- **"What's next?"** with Next up empty: Claude offers them, and asks.
+**Decided 2026-10-08 and 09**, in a decision round on every `[ASK FIRST]`
+and `[QUESTION]` item, the gaps among them. Each entry in `TASKS.md` holds
+its answer, and no gap carries `[ASK FIRST]` any more.
+- **Joined phase 1**: inline emphasis, spellcheck as a switch, created and
+  modified dates, the sticky trail, sort, filter and group with hiding
+  completed tasks, figures for PDFs, audio and video, web embeds, default
+  values and system fields, clauses relative to the search node, notes in
+  the Text clause, natural-language dates, Org's repeaters, the Trash view,
+  the command palette, custom shortcuts, tabs and split view, quick capture,
+  a URL scheme (the first part of an API), text settings, and Datetime.
+  Annotating a PDF joined from the answer on PDF figures. The queue is
+  above (DT1 to VZ2).
+- **Phase 2**: live reload, with the capture watcher.
+- **Phase 3**, the first release, as the switchers' day-one set: import and
+  export, block styles, icons and UI translation. Rows on the clipboard,
+  once Claude's third pick here, shipped 2026-10-07.
+- **Phase 4**: sync between the author's devices.
+- **Parked**, each with what brings it back: tables, math, diagrams,
+  formulas and rollups, find and replace, the local graph and its filters,
+  reminders, the web clipper, plugins, the API's reading and writing part,
+  vim mode, themes and custom CSS, cover images, links in notes, T5, T8's
+  views, and generative AI.
 
-Some have a home in this file too. Tabs and split view, the command palette
-and functions (formulas and rollups) are [Unscheduled](#unscheduled), and a
-block's history is under [Versioning and history](#versioning-and-history).
-The phone is phase 2, whose Decide first flags editing on the phone. Sync
-between the author's devices is phase 4's question. Generative AI stays
-parked and undecided.
+Editing on the phone stays phase 2's Decide first, question 7. Generative
+AI stays parked and undecided (spec §16).
 
 ---
 
@@ -1073,6 +1145,28 @@ Settled questions, kept here so they aren't relitigated:
   since stay, rows removed since come back, and nothing outside the page
   changes, a node that also lives elsewhere coming back as a copy. H3, time
   travel, parked. See [`plans/history.md`](./plans/history.md). *(2026-10-08)*
+- **Every `[ASK FIRST]` and `[QUESTION]` item decided** in one round:
+  twenty stages join phase 1's queue in the author's order (DT1 to VZ2),
+  the rest wait for a named phase or are parked with what brings them
+  back. The answers sit under each entry in `TASKS.md`; the Gaps section
+  above has the tally. *(2026-10-09)*
+- **Date values are Org timestamps** → every Date value is an active
+  timestamp, `<2026-10-08 Thu 14:00-15:30>`, a day `<2026-10-01 Wed>`;
+  the day links written today are rewritten once. Emacs's agenda shows
+  them at their hour and its date keys edit them (checked in Org 9.8.7);
+  the day's "Appears as" comes from the index matching dates. Time is a
+  flag on Date, and a duration one range in one field. See DT1.
+  *(2026-10-08)*
+- **The Emacs decisions** ([`plans/emacs-org-file.md`](./plans/emacs-org-file.md))
+  → the Library layout stays (D1); the calendar takes datetree names
+  (`2026-09-24 Thursday`); a field's later values are written as
+  `:key+:`, since Org returns only the last of repeated keys (checked);
+  tags are read after one space, as Org reads them; `ref:` stays; user
+  keys that match Org's special or meaningful properties take the
+  `slug@…` form. *(2026-10-08)*
+- **A property value can hold children**, and a value several blocks
+  share is a clone under the outline's clone rules. Joins phase 1 in FD.
+  *(2026-10-09)*
 
 ---
 
