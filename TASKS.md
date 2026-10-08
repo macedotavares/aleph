@@ -15,10 +15,6 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
-- [BUG] switching sections (in the sidebar) while the settings window is open leads to outline content first rendering *over* the settings, before disappearing behind it. If this is unsolvable, i'd be ok with blocking the rest of the UI when the settings are open.
-- [IMPROVEMENT] settings window: give transparency and glass blur to the settings sidebar.
-- [IMPROVEMENT] Workspace picker: the hover state color should be more neutral and possibly have some transparency. the tinted bg clashes with the colors from (or seen through) the sidebar.
-
 ## Next up
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
@@ -189,6 +185,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Styling
 
+- [ ] [IMPROVEMENT] Settings window: give transparency and glass blur to the settings sidebar. Filed 2026-10-08, from the Inbox.
+  Claude, 2026-10-08, autopilot, filing: the window is glass already (the `.overlay-surface` floor, D38), and its rail paints `--surface-sunken` over it, opaque (`.settings-pane-nav`, `primitives.css`). A blur of the rail's own adds nothing: the window's blur is the rail's backdrop, so what the rail can show is the window's glass. Two looks: the rail as the app's sidebar is, a translucent veil over the glass, a step darker than the content column; or the rail clear, the two columns one surface with the divider between them. Which?
+- [ ] [IMPROVEMENT] Workspace picker: the hover state color should be more neutral and possibly have some transparency. The tinted bg clashes with the colors from (or seen through) the sidebar. Filed 2026-10-08, from the Inbox.
+  Claude, 2026-10-08, autopilot, filing: the picker's hover is `--surface-hover`, the one every menu and the crumb fold share (`.app-menu-item:hover`), an opaque grey tinted by the chrome's hue (`tokens.css`). A neutral, translucent hover (ink at a few percent over whatever is behind) is one token. The choice: every menu takes it, which keeps them alike, or the picker alone, the one menu that opens over the sidebar. Which?
 - [ ] [IMPROVEMENT] I feel that the chrome and accent color picking mechanism still doesn't allow as much expression as it could. Even at the top of the band, accent colors look to bland, and reducing the saturation of chrome in light makes everything near-white. Let's consider two 1D Hue pickers, and one 1D vibrancy/lightness control, their limits being whatever accessible contrast rules enforce. I'm open to challenges and suggestions as always. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: this reopens two decisions of 2026-10-01 ([`docs/plans/appearance-settings.md`](docs/plans/appearance-settings.md)): one 2D pad per colour (hue × saturation), and Aleph fixing the lightness, which is why the label on the accent (`--accent-on`) never flips. A lightness control needs that label to flip by the colour's lightness, which the selected pill's fill now does (design-system D51), so it's within reach. The bland top of the band is the cap on `--accent-c` (the guardrails keep the accent readable on the tint); the near-white light chrome is D42's `--light-drop`, which only buys lightness above the default saturation. For the plan: whether the vibrancy control drives chroma, lightness or both, per theme or one for both, and what contrast floor bounds it (text on the accent, the accent on the chrome).
 - [ ] [BUG] The workspace picker popover has no glass blur. Filed 2026-10-02, from the Inbox.
