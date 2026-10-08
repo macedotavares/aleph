@@ -32,7 +32,7 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 
 Trails joined the queue 2026-10-07, before the phase's exit, which is a judgement of feel. History (H1, H2) joined it 2026-10-08, at your pick, and shipped the same night. Now what's left before the exit is your call on feel, and a decision on each `[ASK FIRST]` item (the roadmap's Gaps against other tools).
 
-Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it. An item tagged `[ASK FIRST]` waits for your go-ahead, and each gets a decision at phase 1's exit ([`docs/roadmap.md`](docs/roadmap.md), Gaps against other tools).
+Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R4, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it. An item tagged `[ASK FIRST]` waits for your go-ahead, and each gets a decision at phase 1's exit ([`docs/roadmap.md`](docs/roadmap.md), Gaps against other tools).
 
 After phase 1: the mobile companion (phase 2, six questions before M1), publishing and the first public release (phase 3), multiplayer (4) and the federation network (5), all in [`docs/roadmap.md`](docs/roadmap.md).
 

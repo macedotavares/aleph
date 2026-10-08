@@ -48,7 +48,7 @@ Decided with the plan (2026-09-29):
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
 | **5 — Federation** | Not planned. Decide-first list only. |
-| **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R3, R4, R5, R6, R9, R12 open. [`design-system.md`](./design-system.md): D8, D10 open. Both run alongside phase 1. |
+| **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R4, R6, R9, R12 open. [`design-system.md`](./design-system.md): D8, D10 open. Both run alongside phase 1. |
 
 The Parts this roadmap used until 2026-09-29 are mapped to phases under
 [Former Parts](#former-parts).
