@@ -361,15 +361,21 @@ test.describe('the drawn caret', () => {
           return { slot: w.dataset.slot, caretLeft: c.left, caretRight: c.right, pillLeft: pill.left, pillRight: pill.right }
         })
 
+      // The slot changes a frame before the caret is drawn there, hidden
+      // meanwhile (never at the window's corner), so both are waited for.
       await expect.poll(async () => (await geometry()).slot).toBe('caretRight')
-      const right = await geometry()
-      expect(right.caretLeft).toBeGreaterThan(right.pillRight + 1)
+      await expect.poll(async () => {
+        const g = await geometry()
+        return g.caretRight > 0 && g.caretLeft > g.pillRight + 1
+      }).toBe(true)
 
       await page.keyboard.press('ArrowLeft')
       await page.keyboard.press('ArrowLeft')
       await expect.poll(async () => (await geometry()).slot).toBe('caretLeft')
-      const left = await geometry()
-      expect(left.caretRight).toBeLessThan(left.pillLeft - 1)
+      await expect.poll(async () => {
+        const g = await geometry()
+        return g.caretRight > 0 && g.caretRight < g.pillLeft - 1
+      }).toBe(true)
 
       // Selected, the pill is the selection, and no caret shows.
       await page.keyboard.press('ArrowRight')
