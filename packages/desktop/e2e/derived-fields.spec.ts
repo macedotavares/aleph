@@ -61,6 +61,34 @@ test('a tagged block shows its fields, and × hides one into the tray and back',
   }
 })
 
+// "Remove from this block" is one undo step: the field comes back with its
+// value, and redo takes it off again (TASKS.md, Outliner, "Undo doesn't cover…").
+test('undo brings a field taken off a block back, value and all', async () => {
+  const ws = await launchWith(TWO_FIELDS)
+  const { page } = ws
+  try {
+    await openTask(page)
+    await expect.poll(() => org(ws)).toContain(':status: [[id:')
+    await keys(page).filter({ hasText: /^status$/ }).click()
+    await page.keyboard.press('Backspace')
+    await expect(keys(page)).toHaveText(['where'])
+    await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
+    expect(org(ws)).not.toContain(':status: [[id:')
+
+    await page.keyboard.press('Meta+z')
+    await expect(keys(page)).toHaveText(['status', 'where'])
+    await expect(tray(page)).toHaveCount(0)
+    await expect.poll(() => org(ws)).toContain(':status: [[id:')
+    expect(org(ws)).not.toContain(':HIDDEN:')
+
+    await page.keyboard.press('Meta+Shift+z')
+    await expect(keys(page)).toHaveText(['where'])
+    await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a hidden field stays hidden after a relaunch', async () => {
   const ws = await launchWith(TWO_FIELDS)
   try {

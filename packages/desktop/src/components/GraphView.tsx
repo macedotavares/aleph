@@ -14,11 +14,12 @@ import {
 import { drag as d3Drag } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
-import type { GraphData, GraphEdge, GraphNode } from '@aleph/shared'
+import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { historyStore } from '../services/history/index.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { chromeInset } from '../lib/chrome.js'
 import { tagTintVar } from '../lib/tag-tint.js'
@@ -471,7 +472,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   }, [tuning])
 
   const handleResetLayout = async () => {
+    // One undo step: the layout it clears comes back.
+    const before = await localDataService.getGraphPositions()
     await localDataService.clearGraphPositions()
+    historyStore.run({ kind: 'graphPositions', before, after: null })
     bump(['graph'])
   }
   const handleZoomToFit = () => {
@@ -646,6 +650,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // hover handlers stand down; once the press moves, the node keeps its
     // highlight and the tooltip stays away.
     let draggingId: string | null = null
+    /** The layout before the drag under way, read for its undo step. */
+    let layoutBefore: Promise<GraphPosition[]> | null = null
 
     // Dragging a node (TASKS.md, 2026-10-01). The simulation runs, so the
     // drag reaches past the node itself: its links tug the neighbours,
@@ -744,6 +750,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           // Mid-reflow (a switch or slider still settling) the visible
           // nodes are already unpinned and free; from rest, only the
           // neighbourhood loosens, anchored.
+          // The layout as it stood, for the drag's undo step: asked before
+          // the drag's own save, so it answers first.
+          layoutBefore = localDataService.getGraphPositions()
           if (!repinOnEnd) {
             snapshotPositions()
             loosenNeighbourhood(d)
@@ -772,6 +781,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           d.fy = event.y
           // The dragged node is saved now; the rest save where they settle.
           void localDataService.saveGraphPositions([{ nodeId: d.id, x: event.x, y: event.y }])
+          // One undo step puts the layout back as it was before the drag.
+          const asked = layoutBefore
+          layoutBefore = null
+          if (asked !== null) {
+            void asked.then((before) => historyStore.run({ kind: 'graphPositions', before, after: null }))
+          }
           repinOnEnd = true
           simRef.current?.alphaTarget(0)
         } else {

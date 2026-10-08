@@ -189,6 +189,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   remove_property_value: about(x => ({ value: x['valueId'] })),
   hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   show_block_field: on('blockId', x => ({ property: x['propertyId'] })),
+  unhide_block_field: RECEIPT,
   // The field's row, which no title names: its id alone.
   reorder_property_values: about(x => ({ field: x['propertyId'] })),
   get_block_row: READ,

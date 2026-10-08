@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, GraphPosition, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
+import type { BlockKind, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -116,6 +116,7 @@ export const HANDLERS: Record<string, Handler> = {
   remove_property_value: (c, x) => blocks.removePropertyValue(c, a(x, 'valueId')),
   hide_block_field: (c, x) => blocks.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
   show_block_field: (c, x) => blocks.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
+  unhide_block_field: (c, x) => blocks.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')),
   reorder_property_values: (c, x) =>
     blocks.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
   get_block_row: (c, x) => blocks.getBlockRow(c, a(x, 'blockId')),

@@ -15,6 +15,7 @@ import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import type {
   AddedTag,
+  HiddenBlockField,
   AncestorEntry,
   Block,
   BlockProperty,
@@ -2529,22 +2530,57 @@ export function showBlockField(ctx: Ctx, blockId: string, propertyId: string): v
  * no tag binds the field, so a tag taken off and put back keeps it hidden.
  * A field no tag binds just goes.
  */
-export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): void {
+export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): HiddenBlockField {
   const { db } = ctx
   const now = nowMs()
+  const receipt: HiddenBlockField = { blockId, propertyId, row: null, values: [], hidden: false }
   db.transaction(() => {
-    const rowId = scalar<string>(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', [
-      blockId,
-      propertyId,
-    ])
-    if (rowId !== undefined && rowId !== null) {
-      db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(rowId)
-      db.prepare('DELETE FROM block_properties WHERE id = ?').run(rowId)
+    const row = db
+      .prepare('SELECT * FROM block_properties WHERE block_id = ? AND property_id = ?')
+      .get(blockId, propertyId) as Record<string, unknown> | undefined
+    if (row !== undefined) {
+      receipt.row = row
+      receipt.values = db
+        .prepare('SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
+        .all(row['id']) as Array<Record<string, unknown>>
+      db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(row['id'])
+      db.prepare('DELETE FROM block_properties WHERE id = ?').run(row['id'])
     }
     if (isBoundOn(db, blockId, propertyId)) {
-      db.prepare(
-        'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
-      ).run(blockId, propertyId, now)
+      receipt.hidden =
+        db
+          .prepare('INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)')
+          .run(blockId, propertyId, now).changes > 0
+    }
+  })()
+  ctx.requestOrgSync()
+  return receipt
+}
+
+/** Undo of `hideBlockField`: the field's rows come back as they were, and it shows again. */
+export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
+  const { db } = ctx
+  const insert = (table: string, row: Record<string, unknown>) => {
+    const cols = Object.keys(row)
+    db.prepare(`INSERT OR REPLACE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
+      ...cols.map(c => row[c] as never),
+    )
+  }
+  db.transaction(() => {
+    if (receipt.hidden) {
+      db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(
+        receipt.blockId,
+        receipt.propertyId,
+      )
+    }
+    if (receipt.row !== null) {
+      insert('block_properties', receipt.row)
+      const exists = db.prepare('SELECT 1 FROM blocks WHERE id = ?')
+      for (const v of receipt.values) {
+        // A value's node gone since leaves its text.
+        const ref = v['ref_block_id'] as string | null
+        insert('block_property_values', { ...v, ref_block_id: ref !== null && exists.get(ref) !== undefined ? ref : null })
+      }
     }
   })()
   ctx.requestOrgSync()

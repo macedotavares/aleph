@@ -1,5 +1,6 @@
 import { historyScope } from './history-scope.js'
 import type {
+  HiddenBlockField,
   NodeVersion,
   OpenedVersion,
   RestoreReceipt,
@@ -766,8 +767,12 @@ export async function removePropertyValue(valueId: string): Promise<void> {
   return invoke<void>('remove_property_value', { valueId })
 }
 
-export async function hideBlockField(blockId: string, propertyId: string): Promise<void> {
-  return invoke<void>('hide_block_field', { blockId, propertyId })
+export async function hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField> {
+  return invoke<HiddenBlockField>('hide_block_field', { blockId, propertyId })
+}
+
+export async function unhideBlockField(receipt: HiddenBlockField): Promise<void> {
+  return invoke<void>('unhide_block_field', { receipt })
 }
 
 export async function showBlockField(blockId: string, propertyId: string): Promise<void> {

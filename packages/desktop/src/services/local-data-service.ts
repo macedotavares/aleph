@@ -1,4 +1,5 @@
 import type {
+  HiddenBlockField,
   NodeVersion,
   OpenedVersion,
   RestoreReceipt,
@@ -296,7 +297,9 @@ export interface LocalDataService {
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
   removePropertyValue(valueId: string): Promise<void>
   /** × on a field: its values go, and a tag field is hidden on this block. */
-  hideBlockField(blockId: string, propertyId: string): Promise<void>
+  hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField>
+  /** Undo of a hide: the field's rows back, shown again. */
+  unhideBlockField(receipt: HiddenBlockField): Promise<void>
   /** "+ field" in the tray: a hidden tag field shows again. */
   showBlockField(blockId: string, propertyId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
@@ -536,6 +539,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   removePropertyValue(valueId: string) { return ipc.removePropertyValue(valueId) }
   hideBlockField(blockId: string, propertyId: string) { return ipc.hideBlockField(blockId, propertyId) }
+  unhideBlockField(receipt: HiddenBlockField) { return ipc.unhideBlockField(receipt) }
   showBlockField(blockId: string, propertyId: string) { return ipc.showBlockField(blockId, propertyId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return ipc.reorderPropertyValues(propertyId, valueIds)

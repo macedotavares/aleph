@@ -381,6 +381,21 @@ export interface AddedTagSlotRow {
  * names every id, so `unsettleTagChild` can put the row back exactly — the
  * move cannot be undone with `movePlacement`, which would route it back.
  */
+/**
+ * A field taken off a block ("Remove from this block"): its row and its
+ * values as they were, and whether a tag's binding left it hidden there.
+ * Undo puts the rows back and shows the field; redo takes it off again.
+ */
+export interface HiddenBlockField {
+  blockId: string
+  propertyId: string
+  /** The block's field row, as SQLite held it; null when the block had none. */
+  row: Record<string, unknown> | null
+  values: Array<Record<string, unknown>>
+  /** The hide marked the field hidden on the block (a tag binds it). */
+  hidden: boolean
+}
+
 export type SettledTagChild =
   | {
       kind: 'moved'

@@ -22,6 +22,7 @@ import {
   deletePropertyDefinition,
   getBlockProperties,
   hideBlockField,
+  unhideBlockField,
   removePropertyValue,
   removeTag,
   removeTagProperty,
@@ -211,6 +212,21 @@ describe('× hides a tag field on one block', () => {
       showBlockField(ctx, DUNE, AUTHOR)
       expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
       expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')
+    })
+  })
+
+  it('undo puts the field back as it was, values and all, and redo takes it off again', () => {
+    withCtx((ctx) => {
+      addPropertyValue(ctx, field(ctx, DUNE, AUTHOR), 'Frank Herbert', null)
+      const before = serializeWorkspace(ctx.db)
+      const receipt = hideBlockField(ctx, DUNE, AUTHOR)
+      expect(receipt.hidden).toBe(true)
+      expect(receipt.values.map(v => v['value'])).toEqual(['Frank Herbert'])
+      unhideBlockField(ctx, receipt)
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM block_hidden_fields').pluck().get()).toBe(0)
+      hideBlockField(ctx, DUNE, AUTHOR)
+      expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
     })
   })
 

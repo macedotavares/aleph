@@ -1,4 +1,4 @@
-import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild, RestoreReceipt } from '@aleph/shared'
+import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -131,6 +131,13 @@ export type Command =
   // A page restored from a past version (H2, docs/plans/history.md): undo
   // writes the receipt's rows before, redo its rows after.
   | { kind: 'restoreVersion'; receipt: RestoreReceipt; pageId: string }
+  // A field taken off a block ("Remove from this block"): undo puts its row
+  // and values back from the receipt and shows it; redo takes it off again.
+  | { kind: 'hideBlockField'; receipt: HiddenBlockField }
+  // The graph's layout before a node was dragged, or before Reset layout:
+  // every saved position. Undo reads the positions it leaves for redo, then
+  // writes these back; the graph lays itself out from them again.
+  | { kind: 'graphPositions'; before: GraphPosition[]; after: GraphPosition[] | null }
   // A top-level Library row deleted (O7): its places, mentions and values
   // became plain text. Undo puts the node back by the receipt; redo
   // dissolves again and keeps the fresh receipt.

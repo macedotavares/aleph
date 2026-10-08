@@ -209,3 +209,48 @@ test('any vertical scroll zooms; a horizontal-dominant one pans sideways', async
     await ws.close()
   }
 })
+
+// A node's drag is one undo step: the layout before it comes back, and redo
+// puts the drag back (TASKS.md, Outliner, "Undo doesn't cover…").
+test('undo puts the graph back as it was before a drag, and redo puts the drag back', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  type Pos = { nodeId: string; x: number; y: number }
+  const positions = async () =>
+    new Map(
+      (await page.evaluate(() =>
+        (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<Pos[]> } }).aleph.invoke('get_graph_positions', {}),
+      )).map((p) => [p.nodeId, p] as const),
+    )
+  try {
+    await gotoSection(page, 'Graph')
+    const node = page.locator('[data-graph-node]').first()
+    await expect(node).toBeVisible()
+    await page.waitForTimeout(2500) // the layout settles, and saves
+    const nodeId = (await node.getAttribute('data-graph-node'))!
+    const before = await positions()
+
+    const box = (await node.locator('circle').boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 20, y + i * 6)
+    await page.mouse.up()
+    await page.waitForTimeout(2500)
+    const dragged = (await positions()).get(nodeId)!
+    const was = before.get(nodeId)
+    expect(was === undefined || Math.abs(dragged.x - was.x) > 60).toBe(true)
+
+    await page.keyboard.press('Meta+z')
+    await expect.poll(async () => {
+      const now = await positions()
+      return [...before].every(([id, p]) => Math.abs((now.get(id)?.x ?? NaN) - p.x) < 1) && now.size === before.size
+    }, { timeout: 10_000 }).toBe(true)
+
+    await page.keyboard.press('Meta+Shift+z')
+    await expect.poll(async () => Math.abs(((await positions()).get(nodeId)?.x ?? NaN) - dragged.x) < 1, { timeout: 10_000 }).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})

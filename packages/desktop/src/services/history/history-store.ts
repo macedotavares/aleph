@@ -558,6 +558,10 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.receipt.blockId
     case 'restoreVersion':
       return cmd.pageId
+    case 'hideBlockField':
+      return cmd.receipt.blockId
+    case 'graphPositions':
+      return null
     case 'pasteRows':
       return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':
@@ -776,6 +780,18 @@ async function applyCommand(
             : await svc.settleTagChild(r.blockId)
         if (again !== null) cmd.receipt = again
       }
+      return
+    }
+    case 'graphPositions': {
+      if (dir === 'undo') cmd.after = await svc.getGraphPositions()
+      const positions = dir === 'undo' ? cmd.before : (cmd.after ?? [])
+      await svc.clearGraphPositions()
+      if (positions.length > 0) await svc.saveGraphPositions(positions)
+      return
+    }
+    case 'hideBlockField': {
+      if (dir === 'undo') await svc.unhideBlockField(cmd.receipt)
+      else cmd.receipt = await svc.hideBlockField(cmd.receipt.blockId, cmd.receipt.propertyId)
       return
     }
     case 'restoreVersion': {
