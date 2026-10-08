@@ -103,6 +103,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
+- [ ] [FEATURE] [ASK FIRST] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
+  Parked 2026-09-29: Date stays a day for now ([`docs/plans/property-types.md`](docs/plans/property-types.md)). Brings it back: something that needs a time of day, such as reminders or calendar sync.
+  Your answer, 2026-10-08: out of Parked, joins phase 1, and soon: a meeting field called "Hora" takes only a date today, and that already bugs you. Besides a date and a time, you want a duration, set by picking a start and an end datetime.
 - [ ] [FEATURE] [ASK FIRST] Default values and system variables in properties.
   Claude, 2026-10-07: the comparison with other tools counts it for Tana (fields that fill themselves in, such as today's date) and Notion (Created time and Last edited time as properties). A system field reads the block's `:CREATED:` and `:UPDATED:`, the dates "Show created and modified dates" (Outliner) shows.
   Your answer, 2026-10-08: joins phase 1.
@@ -187,12 +190,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] [ASK FIRST] Quick capture: a global shortcut that opens a small capture window above any app and adds a row to today's day node, as Things' Quick Entry does. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: phase 2's phone captures into today's day node too, so the two share a design: what a capture holds is phase 2's Decide first, question 3 (`docs/roadmap.md`).
   Your answer, 2026-10-08: joins phase 1, ahead of the phone, so its answer to what a capture holds serves phase 2's question 3 too.
-- [ ] [FEATURE] [ASK FIRST] An API: a way for scripts and other apps to read the workspace and add to it (a local endpoint, a URL scheme, or an MCP server), as Tana's Input API, Notion's API and Obsidian's URI scheme offer. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: rule §11 asks the same question as for plugins: whether what a caller writes waits for approval each time, or a caller you trust writes directly.
+- [ ] [FEATURE] A URL scheme: an `aleph://` link that opens a node from Mail, Things, a calendar event or a script. Read-only: it opens, and writes nothing. Split 2026-10-08 from "An API" (Parked).
+  Your answer, 2026-10-08: joins phase 1, as the first part of the API, with the rest parked.
 - [ ] [FEATURE] [ASK FIRST] Custom keyboard shortcuts: rebind any action, as Obsidian's Hotkeys settings allow. The keymap is fixed today (spec §11.4). Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1, after the command palette: a section in Settings that lists every action with its keys, each one rebindable, read from the palette's list of actions.
-- [ ] [FEATURE] [ASK FIRST] Vim mode for the text in rows, as Obsidian offers. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: rows are plain contenteditable (spec §10.1), so a modal layer on them is its own design. On the Mac, Ctrl chords already go to the text as Emacs keys.
 
 ### Styling
 
@@ -211,11 +212,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Claude, 2026-10-07, filing: one token, `--overlay-glass` (the surface at 78%) beside `--overlay-blur` (`saturate(180%) blur(24px)`), design-system D38. The 78% was chosen to keep 13px menu text legible over the busiest outline, so the check for a lower value is that case, in both themes, focused and unfocused.
   Claude, 2026-10-07, autopilot: left for the bug above. Over the sidebar nothing is blurred, so a thinner tint makes the sidebar's labels plainer through the workspace picker and any menu that opens over the sidebar. With the bug fixed first, this is the one token.
 - [ ] [FEATURE] [ASK FIRST] Text settings: a choice of font, a text size, and a page width, as Notion's three fonts, small text and full width give. Today the View menu zooms the whole window, and C1's role tokens fix the faces. Filed 2026-10-07, from the comparison with other tools.
-- [ ] [FEATURE] [ASK FIRST] Themes and custom CSS: a stylesheet of your own on top of the app, as Obsidian's themes and CSS snippets are. Light and dark exist today, with the tint and accent pads (spec §13.4). Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: the design system's tokens (`docs/design-system.md`) are the surface to open; a stylesheet aimed at raw selectors breaks with each release.
-- [ ] [FEATURE] [ASK FIRST] Icons: an emoji or an icon on a node or a tag, shown beside its title and in its pills, as Notion's page icons are. A tag has a colour today. Filed 2026-10-07, from the comparison with other tools.
+  Your answer, 2026-10-08: joins phase 1.
+- [ ] [FEATURE] Icons: an emoji or an icon on a node or a tag, shown beside its title and in its pills, as Notion's page icons are. A tag has a colour today. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: in the file, a drawer key (`:ICON:`), written only when set.
-- [ ] [FEATURE] [ASK FIRST] Cover images: an image across the top of a hoisted page, as Notion's covers are. Attachments already bring images in (spec §4.2a). Filed 2026-10-07, from the comparison with other tools.
+  Your answer, 2026-10-08: waits for phase 3, the first release: a Notion switcher's habit, designed then with the tag colours.
 - [ ] [BUG] Bullets in tagged search nodes are brighter and more vivid in their default state than when active, the opposite of what happens for regular rows or clones. Make sure a consistent behaviour is enforced by setup, with no ad-hoc decisions. Filed 2026-10-07, from the Inbox.
   Claude, 2026-10-07, filing: by the code (`outliner.css`, the bullet rules after "Tagged-row bullet tint"), a solid glyph (dot, diamond) rests one step lighter, the tint mixed into the surface, and takes the full tint on hover and on the active row. A line glyph (the magnifier, the tag, the field icons) rests at the full tint, and hover and the active row press it toward ink: darker in light, paler in dark, so it reads duller. A tag's own row and a tinted field icon do the same. Both are D30 and D33 as written ("one step up"), so the fix revises them: one ladder of state steps that every glyph reads through a rest token and an active token, so a state rule only picks a step. The trade-off to settle: D30 rests line glyphs at the full tint because 1px strokes read faint, so either the line glyph rests softer and the thin strokes fade, or its active step gains chroma past the tint.
 - [ ] [IMPROVEMENT] Replace the navy tag colour with a neutral one, well harmonised with the app's chrome, that becomes the default for new tags. Make it the first colour in the tag colour picker. Filed 2026-10-07, from the Inbox.
@@ -241,6 +241,13 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 - [ ] [FEATURE] [ASK FIRST] A Trash view: restore, delete permanently, empty the trash. An empty node (no text, no links, no field values) bypasses it, and exact duplicates from the same place are merged. Filed 2026-10-05, from your answer above.
   Claude, 2026-10-05, filing: decide first, it touches the file. A trashed block leaves the org file within a second, and the trash list lives in SQLite alone (CLAUDE.md), so a kept index holds it, but a rebuilt one (a new build, a deleted index) loses it: a trash that outlives the session needs a place in the file, or one of its own beside it. "Exact duplicates from the same place are merged" means trash entries (your answer, 2026-10-05): two entries for the same text from the same parent show as one. Merging duplicates everywhere is a later consideration, noted under "Unintentional duplicates" (Outliner).
   Your answer, 2026-10-08: joins phase 1.
+- [ ] [FEATURE] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.
+  Claude, 2026-09-30, from P1's plan: at 100,000 blocks a rebuild takes 11.5 s, so live reload needs two things P1 leaves to it. A catch-up per heading: parse the file (0.3 s), compare it with the text Aleph last wrote by `:ID:`, and apply the headings that changed through the load's rules, with a test holding that equal to a rebuild. And the load in a worker, so a rebuild runs behind an open window. P1's recorded hash also lets the flusher see an edit made while Aleph runs, which the next write overwrites today (spec §3.2).
+  Parked 2026-10-07, at your word: defer it until everything about local single player is fleshed out. Brings it back: phase 1's exit, since phase 2's capture filing needs the same watcher (`docs/roadmap.md`, phase 2's notes); or an outside edit lost to a save.
+  Your answer, 2026-10-08: out of Parked, waits for phase 2: M2 files the phone's captures as they arrive through the same watcher, so one build serves both (phase 2's Decide first, question 2).
+- [ ] [FEATURE] X1, export: any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2). Parked 2026-09-30, at your word ("Defer this"). Brings it back: your call; import (Org file & data integrity) is its reverse, and the two fit the first release's onboarding (phase 3, R1). The write-up is in `docs/roadmap.md`, Parked in phase 1.
+  Claude, 2026-10-07: the comparison with other tools adds printing and a PDF export, which Notion and Obsidian offer; X1's HTML could feed both.
+  Your answer, 2026-10-08: out of Parked, waits for phase 3, the first release, with import: the onboarding pair (R1's Decide first).
 
 ### Tests & tooling
 
@@ -259,9 +266,24 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 
 Deferred on purpose, each with what would bring it back.
 
+- [ ] [FEATURE] Cover images: an image across the top of a hoisted page, as Notion's covers are. Attachments already bring images in (spec §4.2a). Filed 2026-10-07, from the comparison with other tools.
+  Parked 2026-10-08, at your word: a page decoration with little use in an outline. Brings it back: a page you want to dress.
+
+- [ ] [FEATURE] Themes and custom CSS: a stylesheet of your own on top of the app, as Obsidian's themes and CSS snippets are. Light and dark exist today, with the tint and accent pads (spec §13.4). Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: the design system's tokens (`docs/design-system.md`) are the surface to open; a stylesheet aimed at raw selectors breaks with each release.
+  Parked 2026-10-08, at your word: the tokens still change (D8 and D10 are open), and every token opened is a promise to keep. Brings it back: the tokens settling, or a switcher who asks.
+
+- [ ] [FEATURE] Vim mode for the text in rows, as Obsidian offers. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: rows are plain contenteditable (spec §10.1), so a modal layer on them is its own design. On the Mac, Ctrl chords already go to the text as Emacs keys.
+  Parked 2026-10-08, at your word. Brings it back: a switcher who asks.
+
+- [ ] [FEATURE] An API: a way for scripts and other apps to read the workspace and add to it (a local endpoint, a URL scheme, or an MCP server), as Tana's Input API, Notion's API and Obsidian's URI scheme offer. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: rule §11 asks the same question as for plugins: whether what a caller writes waits for approval each time, or a caller you trust writes directly.
+  Parked 2026-10-08, at your word, except the URL scheme, which joins phase 1 (App & settings). Brings it back: a script or an app you want to read the workspace or add to it, or Claude through an MCP server; each write waits for your approval.
+
 - [ ] [FEATURE] Plugins: extensions written by others and loaded by Aleph, as Obsidian's community plugins are. Nothing plans one; Functions (spec §6.8) and its extensibility path come closest. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: a plugin that writes content is an outside writer, so rule §11 holds: its writes wait for your approval. Rule §1 keeps it off the database; it would go through the data service, as components do.
-  Parked 2026-10-08, at your word: a stable surface, a security model, and others to write them, none of which exist before the release. Brings it back: outside code already using the API below.
+  Parked 2026-10-08, at your word: a stable surface, a security model, and others to write them, none of which exist before the release. Brings it back: outside code already using Aleph's API (Parked).
 
 - [ ] [FEATURE] A web clipper: a browser extension that saves a page, a selection or a link into the workspace, as Notion's and Obsidian's clippers do. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: a new package (CLAUDE.md). The extension reaches a running Aleph, or drops a file Aleph files later, as phase 2's captures do.
@@ -298,23 +320,17 @@ Deferred on purpose, each with what would bring it back.
 
 - [ ] [FEATURE] Never record a block: a setting that keeps a block's visits out of the walk log (TR2, [`docs/plans/trails.md`](docs/plans/trails.md)). Parked 2026-10-07, at your word: sharing's privacy features cover what leaves the machine, and the log holds IDs and times of nodes already on the same disk. Brings it back: a walk you'd rather Aleph hadn't kept.
 
-- [ ] [FEATURE] [ASK FIRST] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.
-  Claude, 2026-09-30, from P1's plan: at 100,000 blocks a rebuild takes 11.5 s, so live reload needs two things P1 leaves to it. A catch-up per heading: parse the file (0.3 s), compare it with the text Aleph last wrote by `:ID:`, and apply the headings that changed through the load's rules, with a test holding that equal to a rebuild. And the load in a worker, so a rebuild runs behind an open window. P1's recorded hash also lets the flusher see an edit made while Aleph runs, which the next write overwrites today (spec §3.2).
-  Parked 2026-10-07, at your word: defer it until everything about local single player is fleshed out. Brings it back: phase 1's exit, since phase 2's capture filing needs the same watcher (`docs/roadmap.md`, phase 2's notes); or an outside edit lost to a save.
-
-- [ ] [FEATURE] [ASK FIRST] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision. Parked 2026-10-01, at your word ("i'd do fine without links in notes"). Brings it back: wanting a link in a note, or an import that brings notes with links.
+- [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision. Parked 2026-10-01, at your word ("i'd do fine without links in notes"). Brings it back: wanting a link in a note, or an import that brings notes with links.
   Claude, 2026-10-07: the comparison with other tools counts it for Workflowy, whose notes hold links, so a Workflowy import is the second trigger above.
+  Your answer, 2026-10-08: stays parked, on the triggers above.
 
-- [ ] [FEATURE] [ASK FIRST] X1, export: any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2). Parked 2026-09-30, at your word ("Defer this"). Brings it back: your call; import (Org file & data integrity) is its reverse, and the two fit the first release's onboarding (phase 3, R1). The write-up is in `docs/roadmap.md`, Parked in phase 1.
-  Claude, 2026-10-07: the comparison with other tools adds printing and a PDF export, which Notion and Obsidian offer; X1's HTML could feed both.
-
-- [ ] [FEATURE] [ASK FIRST] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
-  Parked 2026-09-29: Date stays a day for now ([`docs/plans/property-types.md`](docs/plans/property-types.md)). Brings it back: something that needs a time of day, such as reminders or calendar sync.
-- [ ] [FEATURE] [ASK FIRST] T8, table view in search nodes: a search node scoped to one tag shows its results as a table, the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom. Parked 2026-09-29: it needs more planning than it's worth now, and it isn't a priority. Your comment: "i will want other views eventually, even besides table. but they will be applicable everywhere in the outline, not just search nodes." So it comes back as views for any part of the outline, the table one of them, a larger stage than T8. Brings it back: your call, when those views become a priority. The old write-up is in `docs/archive/roadmap-shipped.md`.
+- [ ] [FEATURE] T8, table view in search nodes: a search node scoped to one tag shows its results as a table, the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom. Parked 2026-09-29: it needs more planning than it's worth now, and it isn't a priority. Your comment: "i will want other views eventually, even besides table. but they will be applicable everywhere in the outline, not just search nodes." So it comes back as views for any part of the outline, the table one of them, a larger stage than T8. Brings it back: your call, when those views become a priority. The old write-up is in `docs/archive/roadmap-shipped.md`.
   Claude, 2026-10-07: the comparison with other tools names the views a switcher expects: table, board, calendar, gallery and list (Notion and Tana; Workflowy's boards; Obsidian's Bases).
+  Your answer, 2026-10-08: stays parked; sort, filter and group (Outliner) join phase 1 first, group's headers included, and the views come back once those have been lived with.
 
-- [ ] [FEATURE] [ASK FIRST] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
+- [ ] [FEATURE] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
   Claude, 2026-10-07: Notion users know this as a two-way relation, a property that shows on both ends.
+  Your answer, 2026-10-08: stays parked, though clauses relative to the search node (Search) join phase 1, which the first shape needs.
 
 - [ ] [BUG] macOS Mission Control: the window renders correctly at first, but dragged to another Desktop space it turns blank (invisible, transparent), with only its shadow showing.
   Claude, 2026-09-28, read from the code (reproducing it needs a drag in Mission Control): the window is transparent under a `sidebar` vibrancy (design-system D17). Chromium stops producing frames for a window macOS reports as covered, and a transparent window with no frame shows only its shadow, which matches. Two candidate fixes: keep painting covered windows (the `disable-backgrounding-occluded-windows` switch, a battery cost while covered), or repaint when the window is shown or focused again (`webContents.invalidate()`, free, and it may miss a window that comes back without focus). Either needs you to try the drag.
