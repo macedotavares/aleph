@@ -156,10 +156,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
 - [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
   Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
-- [ ] [FEATURE] [ASK FIRST] Reminders: a notification at a date and time, for a task or any block, as Notion's reminders do. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: three things meet here. A time of day needs Datetime (Parked), whose trigger is reminders. A due date can already be a Date field on a tag, and Org's own `SCHEDULED:` and `DEADLINE:` are kept from Emacs, read-only (spec §5.1), so the plan picks what a reminder reads. And a notification needs Aleph running, or a helper that is.
 - [ ] [FEATURE] [ASK FIRST] Recurring tasks: a task that comes back on a schedule once done, as the Tasks plugin does for Obsidian. Org has repeaters for this (`SCHEDULED: <2026-10-09 Fri +1w>`), and Emacs moves the date on when the task is marked done. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: a tick in Aleph marks such a task `DONE` and keeps its planning line as written, so a repeater set in Emacs stops repeating once Aleph ticks it.
+  Your answer, 2026-10-08: joins phase 1 as honouring Org's repeaters: a tick on a repeating task moves its date on and sets it back to TODO, as Emacs does. Setting a repeater from Aleph is a later step, not scheduled.
 
 ### Sidebar
 
@@ -179,18 +178,19 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] The app icon in light and dark, made in Icon Composer: you make the `.icon`; electron-builder 26.15.3 here builds it (`mac.icon` pointing at it, compiled by `actool`), which needs Xcode 26 installed. macOS then renders it with its own effects in each appearance, in the Dock, Finder and Launchpad, open or closed, following the macOS appearance. Filed 2026-10-07, from the session: "I'll eventually create it with Icon Composer."
 - [ ] [BUG] Back and Forward from the keyboard (Cmd+[ and Cmd+]) probably never fire on a Portuguese layout. There `[` and `]` are typed with Option (Opt+8, Opt+9), and the handler (`App.tsx:68`) skips any chord with Option held. Read from the code 2026-10-07, while choosing TR1's step keys; not yet checked with the layout. Filed by Claude.
   Claude, 2026-10-07, filing: the fix needs ground truth first: what `key` the event carries for Cmd+Opt+8 on that layout. Any new chord built on a bracket meets the same problem.
-- [ ] [FEATURE] [ASK FIRST] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
+- [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
+  Your answer, 2026-10-08: waits for phase 3, the first release: others first see the app then, and phase 1's strings still change daily.
 - [ ] [FEATURE] [ASK FIRST] A command palette and slash commands: every action by name from one box, and a `/` menu in a row, as Obsidian, Notion and Tana (Cmd+K) have. In the roadmap's Unscheduled list. Today the typed triggers (`@`, `#`, `?`, `[] `, three backticks) and the row menu cover part of it. Filed 2026-10-07, from the comparison with other tools.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] [ASK FIRST] Tabs, split view and a second window: more than one view open at a time, as Obsidian's tabs and splits, Tana's panels and Notion's tabs give. In the roadmap's Unscheduled list (spec §13.1). One view shows at a time today, with Back and Forward. Filed 2026-10-07, from the comparison with other tools.
+  Your answer, 2026-10-08: joins phase 1.
 - [ ] [FEATURE] [ASK FIRST] Quick capture: a global shortcut that opens a small capture window above any app and adds a row to today's day node, as Things' Quick Entry does. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: phase 2's phone captures into today's day node too, so the two share a design: what a capture holds is phase 2's Decide first, question 3 (`docs/roadmap.md`).
-- [ ] [FEATURE] [ASK FIRST] A web clipper: a browser extension that saves a page, a selection or a link into the workspace, as Notion's and Obsidian's clippers do. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: a new package (CLAUDE.md). The extension reaches a running Aleph, or drops a file Aleph files later, as phase 2's captures do.
-- [ ] [FEATURE] [ASK FIRST] Plugins: extensions written by others and loaded by Aleph, as Obsidian's community plugins are. Nothing plans one; Functions (spec §6.8) and its extensibility path come closest. Filed 2026-10-07, from the comparison with other tools.
-  Claude, 2026-10-07, filing: a plugin that writes content is an outside writer, so rule §11 holds: its writes wait for your approval. Rule §1 keeps it off the database; it would go through the data service, as components do.
+  Your answer, 2026-10-08: joins phase 1, ahead of the phone, so its answer to what a capture holds serves phase 2's question 3 too.
 - [ ] [FEATURE] [ASK FIRST] An API: a way for scripts and other apps to read the workspace and add to it (a local endpoint, a URL scheme, or an MCP server), as Tana's Input API, Notion's API and Obsidian's URI scheme offer. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: rule §11 asks the same question as for plugins: whether what a caller writes waits for approval each time, or a caller you trust writes directly.
 - [ ] [FEATURE] [ASK FIRST] Custom keyboard shortcuts: rebind any action, as Obsidian's Hotkeys settings allow. The keymap is fixed today (spec §11.4). Filed 2026-10-07, from the comparison with other tools.
+  Your answer, 2026-10-08: joins phase 1, after the command palette: a section in Settings that lists every action with its keys, each one rebindable, read from the palette's list of actions.
 - [ ] [FEATURE] [ASK FIRST] Vim mode for the text in rows, as Obsidian offers. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: rows are plain contenteditable (spec §10.1), so a modal layer on them is its own design. On the Mac, Ctrl chords already go to the text as Emacs keys.
 
@@ -235,10 +235,12 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
   Claude, 2026-09-28, autopilot: in `ACME.org` this rewrites 15 lines. Your `priority`, `deadline` and `file` properties match Org's special properties (Emacs's `org-entry-get` returns Org's value for them, not yours), so each `:priority: …` line would become `:priority@1a2b3c4d: …`: right for Emacs, harder to read everywhere else. The doc also leaves open which of Org's names count (its special properties, or also `CATEGORY`, `EFFORT` and the other keys Org gives meaning). Worth the hashed keys, and with which list?
 - [ ] [QUESTION] Emacs, the decisions in `docs/plans/emacs-org-file.md`: the Library layout; `:CREATED:` in local time (a whole-file diff); datetree names for the calendar (`2026-09-24 Thursday`), so `org-capture` can file into it; keeping any `:ID:` read from the file (serves links from other files, conflicts with the lazy-ID rule); `:key+:` for a property's later values; Org's one-space rule before tags; a scheme of Aleph's own for `ref:`, if you use org-ref.
   Claude, 2026-09-29: two are settled by the row IDs (`docs/plans/row-ids-and-times.md`): `:CREATED:` is in local time, and every `:ID:` read from the file is kept, since every row has one now.
-- [ ] [FEATURE] [ASK FIRST] Import from Obsidian, Tana, Workflowy and Notion. Filed 2026-09-27. The spec plans exports to Markdown and OPML (§15.2) and an Obsidian vault (§15.3, post-MVP); import is the reverse, and each source needs its own reader into the org file.
+- [ ] [FEATURE] Import from Obsidian, Tana, Workflowy and Notion. Filed 2026-09-27. The spec plans exports to Markdown and OPML (§15.2) and an Obsidian vault (§15.3, post-MVP); import is the reverse, and each source needs its own reader into the org file.
   Claude, 2026-10-07: every switcher needs it on day one. R1's Decide first asks whether import is part of onboarding (`docs/roadmap.md`, phase 3), and each source's reader is its own plan.
+  Your answer, 2026-10-08: waits for phase 3, the first release: a switcher needs it on day one (R1's Decide first).
 - [ ] [FEATURE] [ASK FIRST] A Trash view: restore, delete permanently, empty the trash. An empty node (no text, no links, no field values) bypasses it, and exact duplicates from the same place are merged. Filed 2026-10-05, from your answer above.
   Claude, 2026-10-05, filing: decide first, it touches the file. A trashed block leaves the org file within a second, and the trash list lives in SQLite alone (CLAUDE.md), so a kept index holds it, but a rebuilt one (a new build, a deleted index) loses it: a trash that outlives the session needs a place in the file, or one of its own beside it. "Exact duplicates from the same place are merged" means trash entries (your answer, 2026-10-05): two entries for the same text from the same parent show as one. Merging duplicates everywhere is a later consideration, noted under "Unintentional duplicates" (Outliner).
+  Your answer, 2026-10-08: joins phase 1.
 
 ### Tests & tooling
 
@@ -256,6 +258,18 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] Plugins: extensions written by others and loaded by Aleph, as Obsidian's community plugins are. Nothing plans one; Functions (spec §6.8) and its extensibility path come closest. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: a plugin that writes content is an outside writer, so rule §11 holds: its writes wait for your approval. Rule §1 keeps it off the database; it would go through the data service, as components do.
+  Parked 2026-10-08, at your word: a stable surface, a security model, and others to write them, none of which exist before the release. Brings it back: outside code already using the API below.
+
+- [ ] [FEATURE] A web clipper: a browser extension that saves a page, a selection or a link into the workspace, as Notion's and Obsidian's clippers do. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: a new package (CLAUDE.md). The extension reaches a running Aleph, or drops a file Aleph files later, as phase 2's captures do.
+  Parked 2026-10-08, at your word: a new package and a browser store listing for a habit nobody has asked for yet. Brings it back: a page you wanted to keep and couldn't; phase 2's capture filing (M2) would be its backend.
+
+- [ ] [FEATURE] Reminders: a notification at a date and time, for a task or any block, as Notion's reminders do. Filed 2026-10-07, from the comparison with other tools.
+  Claude, 2026-10-07, filing: three things meet here. A time of day needs Datetime (Parked), whose trigger is reminders. A due date can already be a Date field on a tag, and Org's own `SCHEDULED:` and `DEADLINE:` are kept from Emacs, read-only (spec §5.1), so the plan picks what a reminder reads. And a notification needs Aleph running, or a helper that is.
+  Parked 2026-10-08, at your word, with Datetime (below), which it stands on. Brings it back: a reminder you set somewhere else for want of one here, or Datetime coming back.
 
 - [ ] [FEATURE] A local graph and graph filters: the graph around one node, to a depth you pick, and filters by tag and date, as Obsidian's local graph and its filters do. Spec §12.7 lists filtering by tag, depth or date as not built; "Show in graph" on a row finds it in the whole graph today. Filed 2026-10-07, from the comparison with other tools.
   Parked 2026-10-08, at your word. Brings it back: your call, or a graph too dense to find a node's neighbours in.
