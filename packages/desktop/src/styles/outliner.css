@@ -715,6 +715,94 @@ body.outliner-dnd-active * {
   white-space: nowrap;
 }
 
+/* A node's history (`HistoryBar.tsx`, H2, design-system D62): above a page
+   shown as it was, Older, the version's date and what made it, Newer, then
+   Restore and Close. The date opens the list of every version, by day. */
+.history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 0 var(--space-4) 0;
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}
+
+.history-bar-when {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: var(--ink-muted);
+  cursor: pointer;
+  text-align: left;
+}
+
+.history-bar-when:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.history-bar-date {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-bar-detail,
+.history-bar-note {
+  color: var(--ink-faint);
+}
+
+.history-bar-spacer {
+  flex: 1;
+}
+
+.history-menu {
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+}
+
+.history-menu .app-menu-item {
+  gap: var(--space-4);
+}
+
+.history-menu-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-menu-detail {
+  color: var(--ink-faint);
+}
+
+/* What the version in view changed (D62): the rows it added or changed rest
+   on the wash undo marks with (D44), held; the rows it removed sit where
+   they were, faint and struck through. */
+.outline-item-row.is-history-added,
+.outline-item-row.is-history-changed {
+  background: var(--accent-wash);
+  border-radius: var(--radius-sm);
+}
+
+.outline-item-row.is-history-removed {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+/* A past page takes no edits: no + to add a row, no box to tick. */
+:root[data-history] .app-main .outline-item-add-row,
+:root[data-history] .app-main .task-checkbox {
+  pointer-events: none;
+}
+
+:root[data-history] .app-main .outline-item-add-row {
+  visibility: hidden;
+}
+
 /* A junction (TR1): on a References entry for a trail, the stop's place on
    it. A muted chip that opens the node there, so the bar appears. */
 .trail-junction-chip {

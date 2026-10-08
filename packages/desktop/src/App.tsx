@@ -31,6 +31,7 @@ import { WorkspaceMenu } from './components/WorkspaceMenu.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import { useHistoryScroll } from './hooks/useHistoryScroll.js'
+import { HistoryProvider, historyInView, useHistory } from './contexts/HistoryContext.js'
 import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { useRowFocusLog } from './hooks/useRowFocusLog.js'
@@ -317,6 +318,16 @@ function CalendarSection() {
 // docs/plans/u3b-rows-undo-views.md, item 4; the navigation context's value
 // is held still for the other half of it). Its one prop is a ref, which
 // never changes; what it shows comes from contexts.
+/**
+ * The main view, mounted again whenever the version in view changes (H2):
+ * a row's editor takes its text once, so a past page, another version of
+ * it, and today's each start from rows that read their own.
+ */
+function MainContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
+  const scope = useHistory().state?.opened?.scope ?? 'today'
+  return <AppContent key={scope} mainEl={mainEl} />
+}
+
 const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
   const { view, navigateToSection, navigateToBlock } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
@@ -377,6 +388,12 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     function onKeyDown(e: KeyboardEvent) {
       if (!isModKey(e)) return
       const key = e.key.toLowerCase()
+      // A past version in view takes no undo: it would change today's
+      // outline under it (H2).
+      if ((key === 'z' || key === 'y') && historyInView()) {
+        e.preventDefault()
+        return
+      }
       if (key === 'z') {
         // Don't fight inputs/textareas (e.g. tag-name field) — they get their
         // own native undo. The contentEditable rows are not <input>/<textarea>.
@@ -678,6 +695,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
 
   return (
     <NavigationProvider>
+      <HistoryProvider>
       <PropertyDefinitionsProvider>
       <TagColorsProvider>
       <FileNodesProvider>
@@ -708,13 +726,14 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
-            <AppContent mainEl={mainEl} />
+            <MainContent mainEl={mainEl} />
           </div>
         </main>
       </div>
       </FileNodesProvider>
       </TagColorsProvider>
       </PropertyDefinitionsProvider>
+      </HistoryProvider>
     </NavigationProvider>
   )
 }

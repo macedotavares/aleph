@@ -1,4 +1,7 @@
 import type {
+  NodeVersion,
+  OpenedVersion,
+  RestoreReceipt,
   WalkReport,
   ShownWalk,
   KeptWalk,
@@ -201,6 +204,16 @@ export interface LocalDataService {
   forgetKeptWalk(trailId: string): Promise<void>
   /** Discard a walk as a suggestion, or bring it back. */
   discardWalk(key: number, discarded: boolean): Promise<void>
+  /** A node's versions, newest first (H2). Always the live workspace's. */
+  historyVersions(blockId: string): Promise<NodeVersion[]>
+  /** Open the node's page as it was at `commit`, for reading. */
+  historyOpen(commit: string, blockId: string): Promise<OpenedVersion | null>
+  /** Let the versions open for reading go. */
+  historyClose(): Promise<void>
+  /** Restore the node's page from the version in `scope`, inside the page. */
+  restoreVersion(scope: string, blockId: string): Promise<RestoreReceipt>
+  undoRestoreVersion(receipt: RestoreReceipt): Promise<void>
+  redoRestoreVersion(receipt: RestoreReceipt): Promise<void>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
@@ -430,6 +443,12 @@ class ElectronLocalDataService implements LocalDataService {
   rememberKeptWalk(kept: KeptWalk) { return ipc.rememberKeptWalk(kept) }
   forgetKeptWalk(trailId: string) { return ipc.forgetKeptWalk(trailId) }
   discardWalk(key: number, discarded: boolean) { return ipc.discardWalk(key, discarded) }
+  historyVersions(blockId: string) { return ipc.historyVersions(blockId) }
+  historyOpen(commit: string, blockId: string) { return ipc.historyOpen(commit, blockId) }
+  historyClose() { return ipc.historyClose() }
+  restoreVersion(scope: string, blockId: string) { return touchesLibrary(ipc.historyRestore(scope, blockId)) }
+  undoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyUndoRestore(receipt)) }
+  redoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyRedoRestore(receipt)) }
   listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

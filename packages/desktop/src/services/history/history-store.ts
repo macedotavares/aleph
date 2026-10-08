@@ -556,6 +556,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
+    case 'restoreVersion':
+      return cmd.pageId
     case 'pasteRows':
       return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':
@@ -774,6 +776,17 @@ async function applyCommand(
             : await svc.settleTagChild(r.blockId)
         if (again !== null) cmd.receipt = again
       }
+      return
+    }
+    case 'restoreVersion': {
+      if (dir === 'undo') await svc.undoRestoreVersion(cmd.receipt)
+      else await svc.redoRestoreVersion(cmd.receipt)
+      // The rows on screen show the text they take back.
+      const rows = cmd.receipt[dir === 'undo' ? 'before' : 'after']['blocks'] ?? []
+      mirrorBlockTexts(
+        rows.map((r) => ({ id: String(r['id']), content: String(r['content'] ?? '') })),
+        (id, content) => historyStore.rebaseText(id, content),
+      )
       return
     }
     case 'dissolveLibraryNode': {

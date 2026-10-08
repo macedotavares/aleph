@@ -1,4 +1,8 @@
+import { historyScope } from './history-scope.js'
 import type {
+  NodeVersion,
+  OpenedVersion,
+  RestoreReceipt,
   FileNode,
   WalkReport,
   ShownWalk,
@@ -80,7 +84,7 @@ declare global {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       onGraphChanged(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
-      copyRowsSync(request: CopyRowsRequest): CopiedRows
+      copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void
       triggerPaste(): Promise<void>
@@ -109,7 +113,9 @@ declare global {
 }
 
 function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
-  return window.aleph.invoke<T>(channel, args)
+  // A past version in view: the call answers from it (H2).
+  const atVersion = historyScope()
+  return window.aleph.invoke<T>(channel, atVersion === null ? args : { ...(args ?? {}), atVersion })
 }
 
 /** Called after any write in the main process. Returns the unsubscribe. */
@@ -392,7 +398,8 @@ export async function undissolveLibraryNode(receipt: DissolvedLibraryNode): Prom
  * copy event sets its data before it returns.
  */
 export function copyRowsSync(request: CopyRowsRequest): CopiedRows {
-  return window.aleph.copyRowsSync(request)
+  const atVersion = historyScope()
+  return window.aleph.copyRowsSync(atVersion === null ? request : { ...request, atVersion })
 }
 
 /** Put the clipboard's rows at `request.target`, in one transaction. */
@@ -950,6 +957,32 @@ export async function getSearchQuery(blockId: string): Promise<SearchQuery | nul
 
 export async function setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {
   return invoke<void>('set_search_query', { blockId, query })
+}
+
+// --- a node's history (H2, docs/plans/history.md) ---------------------------
+
+export function historyVersions(blockId: string): Promise<NodeVersion[]> {
+  return invoke<NodeVersion[]>('history_versions', { blockId })
+}
+
+export function historyOpen(commit: string, blockId: string): Promise<OpenedVersion | null> {
+  return invoke<OpenedVersion | null>('history_open', { commit, blockId })
+}
+
+export function historyClose(): Promise<void> {
+  return invoke<void>('history_close')
+}
+
+export function historyRestore(scope: string, blockId: string): Promise<RestoreReceipt> {
+  return invoke<RestoreReceipt>('history_restore', { scope, blockId })
+}
+
+export function historyUndoRestore(receipt: RestoreReceipt): Promise<void> {
+  return invoke<void>('history_undo_restore', { receipt })
+}
+
+export function historyRedoRestore(receipt: RestoreReceipt): Promise<void> {
+  return invoke<void>('history_redo_restore', { receipt })
 }
 
 export async function executeSearchQuery(

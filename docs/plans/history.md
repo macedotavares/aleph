@@ -4,7 +4,8 @@ From the roadmap's [Versioning and history](../roadmap.md#versioning-and-history
 (decided 2026-10-05: git, under the hood) and F7 in the backlog (time travel
 and a block's history).
 
-**Status: planned 2026-10-08; H1 shipped the same day** (H1 as built).
+**Status: planned 2026-10-08; H1 and H2 shipped the same day** (H1 as
+built, H2 as built).
 Two stages, one PR each, in phase 1: H1 the history store, H2 a node's
 history. H3, time travel, was parked the
 same night. H1 is planned in full here; H2's Decide first was answered the
@@ -316,47 +317,121 @@ As planned, with these differences and facts:
 
 ---
 
-## H2: a node's history (sketch)
+## H2: a node's history
 
-"History" in a row's menu and in the title's menu opens the node's page as
-it was at a version: read-only, drawn by `OutlineItem` with a read-only
-decoration (CLAUDE.md §10), from a data source for a past version behind
-the same data service interface the live outline uses. Beside it, the
-node's versions, newest first: when, which writer, and whether the node
-itself changed or something under it. Older and Newer step through them.
-Restore makes the page the version, as one undo step.
+"History" on a row's menu and the title's opens the node's page as it was
+at its newest version: the main view, read-only, under a bar. The answers
+of 2026-10-08 are at the top of this plan.
 
-**Decide first:**
+### How a past page is read
 
-- **Loading a version.** A version is a whole file. A full load into a
-  scratch index costs about 1 s per 10,000 blocks (P1 measured 11.5 s at
-  100,000). Either the whole version loads in a worker and stays while the
-  view is open, or a partial load reads the page's subtree with the tags
-  and field definitions it needs. At today's 2,900 blocks a full load is
-  about 0.3 s.
-- **Exact revert across pages.** Inside the page the rule is clear: text,
-  note, tags and fields go back; rows deleted since come back with their
-  IDs; rows created since go to the trash. Four cases reach past the page:
-  a row moved in since (it lived elsewhere at the version), a row moved out
-  since (it lives elsewhere now), a clone placed here since, and a clone
-  removed from here since. Each either touches only this page (the row
-  leaves the page, or comes back as a clone) or puts the row back where it
-  was everywhere.
-- **Marking what changed** between a version and the one before it: rows
-  added, changed, removed, as undo's wash marks them; or none.
-- **The surface**: the version view takes the main view, as a hoist does,
-  with the version list in a strip above; or the list sits in the right
-  pane.
+Every read the renderer makes goes through one `invoke` (`lib/ipc.ts`). A
+module-level scope (`lib/history-scope.ts`), set while a version is in view,
+rides on every call as `atVersion`. The main process
+(`ipc/index.ts`, `scoped`) answers a read in scope from that version's
+scratch index; Aleph's upkeep runs there too, on the throwaway copy; a
+write is refused ("A past version is read-only"). The channel map TR2 made
+for the walk log (`walk-channels.ts`) says which is which, and its test
+already fails on a channel left out. History's own calls (`history_*`)
+always answer from the live workspace.
 
-## H3: time travel (sketch)
+So the outline draws a past page through `OutlineItem` and every hook it
+has, none of them knowing which index they read (rule §10, and the data
+service's promise in CLAUDE.md). Setting and clearing the scope bumps every
+list, so no cache carries a past row into today or back. Links and bullets
+in a past page open their node in the same version (your answer), since
+every read is in scope; Close clears it.
+
+A version's scratch index (`history/version-indexes.ts`) is the file at
+that commit loaded the way a launch loads it, in memory. Three stay open.
+At today's 2,900 blocks a load is a fraction of a second; at 25,000 it
+would be seconds on the main process, and the load moves to a worker then.
+
+### What a version marks
+
+`versionPage` (`packages/org`) compares the version with the one before
+it (the commit's parent) under the page: placements added, blocks whose own
+lines changed, and placements removed. A removed row is put back into the
+version's text where it was, its subtree with it, under ghost ids
+(`ghost-<id>`), so it loads as rows of its own beside whatever holds the
+real node today, and draws through the same row, faint and struck through.
+The row primitive (`BlockRowShell`) reads its mark from the history in
+view, by `parent>child` and by block.
+
+### Restore
+
+`history/restore.ts`, from a clean scratch of the version (ghosts left
+out), walking the page as the version held it:
+
+- a row only this page holds takes back the version's text, note, tags,
+  fields and query, and its place and order;
+- a row removed since comes back where it was: out of the trash, or made
+  again with its id;
+- a row that also lives elsewhere (a place outside the page, the Library
+  aside, or a field outside pointing at it) is never touched: when the
+  version held it otherwise, a copy of the version's row and its subtree
+  takes its place here; a clone as it was stays the clone; a trashed row
+  whose places reach outside the page comes back as a copy too;
+- a row moved within the page goes back where it was;
+- a row added since stays, after the row it follows now.
+
+It reads the rows it will write (the blocks' rows in every table that holds
+a block's own state, and the child lists of the page's parents it
+reorders) before and after, into a receipt. Undo writes the one back, redo
+the other (`applySnapshot`): a block's row is updated in place, never
+deleted, so its places outside the page are never touched. The Library
+files the page's subtree after each. The rows it wrote take undo's wash.
+
+### While a version is in view
+
+The outline takes no edits: `beforeinput`, the editing keys, cut, paste,
+drops and the row menu are stopped before they reach a row; drags are off
+on every row; the + rows and the task boxes take no clicks; a row's blur
+settles nothing; Cmd+Z does nothing. Copy works, from the version.
+
+### Files
+
+`packages/org/src/version-page.ts` (+ test); `packages/shared` types
+(`NodeVersion`, `VersionMarks`, `OpenedVersion`, `RestoreReceipt`);
+`electron/main/history/version-indexes.ts`, `restore.ts` (+ test); the
+channels in `ipc/registry.ts` and `walk-channels.ts`, the scope in
+`ipc/index.ts`; `src/lib/history-scope.ts`, `contexts/HistoryContext.tsx`,
+`components/HistoryBar.tsx`; the mark in `BlockRowShell`, the item in the
+row menu; the styles (design-system D62); `e2e/history-view.spec.ts`.
+
+### H2 as built (2026-10-08)
+
+As above, with these facts from the build:
+
+- **A row's editor takes its text once.** Older and Newer showed the same
+  block's old text over a version that had changed it. The main view
+  (`MainContent` in `App.tsx`) mounts again whenever the version in view
+  changes, keyed by its scope, and on the way back to today. Undo and redo
+  of a Restore write the receipt's texts into the editors on screen
+  (`mirrorBlockTexts`), as other steps that change several rows do.
+- **Two contexts.** `HistoryContext` holds the bar's state and actions;
+  every row reads only `HistoryMarksContext` (in view, and the marks), which
+  changes when a version opens, steps or closes, so rows don't render again
+  for anything else. The actions read navigation through refs, and stay the
+  same functions.
+- **The list's count** of rows each version changed is of the rows under
+  the node as it is now, from the commit's `Blocks:`; a row since deleted
+  isn't counted.
+- **The scratch load** runs on the main process: a fraction of a second at
+  today's 2,900 blocks. A worker waits for a workspace where it shows.
+- **No row moves** in a past page: every row's drag is off
+  (`data-dnd-disabled`), and Cmd+Z does nothing while a version is in view.
+- Tests: `version-page.test.ts` (6), `restore.test.ts` (8),
+  `version-indexes.test.ts` (1), `e2e/history-view.spec.ts` (open, marks,
+  Older, read-only, the list, Restore, undo), with the channel map's test
+  covering the six new channels.
+
+## H3: time travel (parked 2026-10-08)
 
 The whole outline as of a date: the H2 view opened on any node, Home
-included, from a date, and search nodes run against the version's scratch
-index. Restore is H2's, for the page in view. Most of it is H2's.
-
-**Decide first:** where a date is picked (a day's page offering "as it was
-on this day", a menu, or both); whether a search node's results at a date
-can be compared with today's.
+included, from a date. H2's past pages already keep links and search nodes
+in the past, so most of it would be a way to pick a date (a day's page, the
+bar's calendar). Brings it back: your call.
 
 ## Later
 

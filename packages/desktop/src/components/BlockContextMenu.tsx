@@ -59,6 +59,7 @@ interface BlockContextMenuProps {
   // Open the Graph view focused on this block. Hidden for anchor blocks
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
+  onShowHistory?: (() => void) | undefined
   /** Duplicate: the row, or the selection's rows when `batchCount` says so (Cmd+D). */
   onDuplicate?: (() => void) | undefined
   // Open the `move to…` picker. Hidden for rows with no placement of their
@@ -100,6 +101,7 @@ export function BlockContextMenu({
   onPin,
   onUnpin,
   onShowInGraph,
+  onShowHistory,
   onDuplicate,
   onMoveTo,
   batchCount,
@@ -349,6 +351,18 @@ export function BlockContextMenu({
           }}
         >
           <span className="block-context-menu-label">Show in graph</span>
+        </button>
+      )}
+      {onShowHistory && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onShowHistory()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">History</span>
         </button>
       )}
       {onDuplicate && (

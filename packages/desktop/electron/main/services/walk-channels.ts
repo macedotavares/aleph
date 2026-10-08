@@ -285,4 +285,11 @@ export const CHANNELS: Record<string, ChannelUse> = {
   remember_kept_walk: UPKEEP,
   forget_kept_walk: UPKEEP,
   discard_walk: UPKEEP,
+  // A node's history (H2): opening a version reads; a Restore is an action.
+  history_versions: READ,
+  history_open: READ,
+  history_close: UPKEEP,
+  history_restore: on('blockId'),
+  history_undo_restore: RECEIPT,
+  history_redo_restore: RECEIPT,
 }

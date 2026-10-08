@@ -58,6 +58,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
 import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { isHeldForInsert, SETTLE_BLUR_EVENT } from '../lib/insert-link.js'
+import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
 import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes } from '../lib/render-links.js'
@@ -2292,6 +2293,8 @@ export function OutlineItem({
     // Cmd+F, opened over this row, holds it: the box may link into it, and
     // the policy below runs when the box lets it go (lib/insert-link.ts).
     if (isHeldForInsert(divRef.current)) return
+    // A past version in view (H2) is read-only: nothing to settle.
+    if (historyInView()) return
     // What happens NEXT is policy, and a surface can own it. The tree's is
     // auto-trash an empty block, collapse a spent wrapper, convert a sole
     // link into a clone. A value cell removes the empty value and rebinds a

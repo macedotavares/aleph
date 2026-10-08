@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, GraphPosition, KeptWalk, RelabelReceipt, SearchQuery, WalkReport } from '@aleph/shared'
+import type { BlockKind, GraphPosition, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -34,6 +34,7 @@ import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
 import * as walks from '../services/walks.js'
+import * as nodeHistory from '../history/restore.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -240,6 +241,23 @@ export const HANDLERS: Record<string, Handler> = {
   remember_kept_walk: (c, x) => walks.rememberKeptWalk(c, a<KeptWalk>(x, 'kept')),
   forget_kept_walk: (c, x) => walks.forgetKeptWalk(c, a(x, 'trailId')),
   discard_walk: (c, x) => walks.discardWalk(c, a(x, 'key'), a(x, 'discarded')),
+
+  // --- a node's history (H2, docs/plans/history.md) ---------------------------
+  // Always the live workspace's, history open or not (`ipc/index.ts`).
+  history_versions: (c, x) => nodeHistory.nodeVersions(c, a(x, 'blockId')),
+  history_open: (c, x) => c.versions?.openVersion(a(x, 'commit'), a(x, 'blockId')) ?? null,
+  history_close: c => c.versions?.closeAll(),
+  history_restore: (c, x) => {
+    if (c.versions === undefined) throw new Error('No history in this session')
+    const version = c.versions.cleanDb(a(x, 'scope'))
+    try {
+      return nodeHistory.restoreVersion(c, version, a(x, 'blockId'))
+    } finally {
+      version.close()
+    }
+  },
+  history_undo_restore: (c, x) => nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before'),
+  history_redo_restore: (c, x) => nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after'),
 }
 
 export const CHANNEL_NAMES = Object.keys(HANDLERS)

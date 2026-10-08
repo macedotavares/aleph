@@ -1,4 +1,5 @@
 import type {
+  RestoreReceipt,
   WalkReport,
   KeptWalk,
   RelabelReceipt,
@@ -444,6 +445,17 @@ export class RecordedLocalDataService implements LocalDataService {
     push({ kind: 'keepWalk', kept })
   }
   forgetKeptWalk(trailId: string) { return this.raw.forgetKeptWalk(trailId) }
+  historyVersions(blockId: string) { return this.raw.historyVersions(blockId) }
+  historyOpen(commit: string, blockId: string) { return this.raw.historyOpen(commit, blockId) }
+  historyClose() { return this.raw.historyClose() }
+  // One undo step (H2): the receipt holds the rows before and after.
+  async restoreVersion(scope: string, blockId: string) {
+    const receipt = await this.raw.restoreVersion(scope, blockId)
+    historyStore.run({ kind: 'restoreVersion', receipt, pageId: blockId }, blockId)
+    return receipt
+  }
+  undoRestoreVersion(receipt: RestoreReceipt) { return this.raw.undoRestoreVersion(receipt) }
+  redoRestoreVersion(receipt: RestoreReceipt) { return this.raw.redoRestoreVersion(receipt) }
   async discardWalk(key: number, discarded: boolean) {
     await this.raw.discardWalk(key, discarded)
     if (discarded) push({ kind: 'discardWalk', key })

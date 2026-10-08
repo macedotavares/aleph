@@ -22,6 +22,7 @@ import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js
 import { turnIntoTrail, unmakeTrail } from '../services/trail.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useIsTagBlock } from './useTagColors.js'
+import { useHistory } from '../contexts/HistoryContext.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -43,6 +44,8 @@ export interface BlockMenuActions {
   onPin?: (() => void) | undefined
   onUnpin?: (() => void) | undefined
   onShowInGraph?: (() => void) | undefined
+  /** The node's page as it was, version by version (H2, docs/plans/history.md). */
+  onShowHistory?: (() => void) | undefined
   onTurnIntoSearch?: (() => void) | undefined
   onTurnIntoPlain?: (() => void) | undefined
   onTurnIntoTrail?: (() => void) | undefined
@@ -97,6 +100,7 @@ export function useBlockMenuActions(
 ): BlockMenuActions {
   const { bump } = useDataVersion()
   const { navigateToGraphFocused } = useNavigationContext()
+  const history = useHistory()
   const isPinned = useIsPinned(blockId)
   const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false, editorRef, placement, onPickLanguage, namesFixed = false } = opts
   const isSearchKind = blockKind === 'search'
@@ -212,6 +216,7 @@ export function useBlockMenuActions(
         }
       : undefined,
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
+    onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
     onTurnIntoSearch: !isSearchKind && !isCodeKind && !isTrailKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : isTrailKind ? () => void trailToPlain() : undefined,
     onTurnIntoTrail: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeTrail() : undefined,

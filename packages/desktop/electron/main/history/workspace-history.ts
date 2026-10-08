@@ -28,8 +28,8 @@ export const HISTORY_REPO = 'history.git'
 const BRANCH = 'refs/heads/main'
 const NO_COMMIT = '0'.repeat(40)
 
-/** Who made a version. Phase 2 adds `phone`. */
-export type HistoryWriter = 'aleph' | 'outside'
+import type { HistoryWriter } from '@aleph/shared'
+export type { HistoryWriter }
 
 export interface HistoryOptions {
   /** The bundled git. */
@@ -274,6 +274,12 @@ export class WorkspaceHistory {
       if (blob === undefined) throw new Error(`no file in ${commit}`)
       return this.git.run(['cat-file', 'blob', blob])
     })
+  }
+
+  /** The version before `commit`, or null for the first. */
+  async parentOf(commit: string): Promise<string | null> {
+    const out = await this.git.run(['rev-list', '--parents', '-n', '1', commit])
+    return out.trim().split(' ')[1] ?? null
   }
 
   /** Wait for the commits asked for so far: tests, and H2's reads. */

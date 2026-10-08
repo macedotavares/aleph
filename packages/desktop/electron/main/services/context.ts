@@ -7,6 +7,7 @@
 import type { SemanticIndex } from './semantic-search.js'
 import type { WalkLog } from './walk-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
+import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
 import type { SerializeData } from '@aleph/org'
@@ -38,6 +39,8 @@ export interface Ctx {
   walks?: WalkLog
   /** The open workspace's history (H1, docs/plans/history.md); absent without git. */
   history?: WorkspaceHistory
+  /** The versions a node's history has open for reading (H2). */
+  versions?: VersionIndexes
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

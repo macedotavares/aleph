@@ -1149,6 +1149,32 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, H2 — a node's history (✅ shipped 2026-10-08)
+
+Moved from `docs/roadmap.md`'s H table when it shipped:
+
+| H2 | A node's history: the page at a version, read-only through `OutlineItem`, its versions, Restore | L |
+
+The queue's rationale for history, moved with it:
+
+- **History after the queue.** Picked by the author 2026-10-08, with the
+  queue done. H1, the store, comes first and shows nothing: every version
+  it keeps from then on is one H2 can show, so it should run before the
+  views exist. H3, time travel, was parked the same night.
+
+What shipped ([`plans/history.md`](../plans/history.md), H2): "History"
+on a row's menu and the title's opens the node's page at its newest
+version, read-only, under a bar: Older and Newer, the version's date and
+writer opening every version by day, Restore and Close. A read made while
+a version is in view carries its scope, and the main process answers it
+from a scratch index of that version, so the outline draws the past page
+through its own rows, and links stay in the past; writes are refused. A
+version marks the rows it added or changed, and puts back the rows it
+removed, struck through, under ghost ids. Restore stays inside the page:
+rows added since stay, rows removed since come back, and a node that also
+lives elsewhere comes back as a copy; one undo step, from a receipt of the
+rows before and after.
+
 ## Phase 1, H1 — the history store (✅ shipped 2026-10-08)
 
 Moved from `docs/roadmap.md`'s H table when it shipped:

@@ -1,4 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useHistory } from '../contexts/HistoryContext.js'
+import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
 import { formatOrgFileLink, generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
@@ -1393,6 +1395,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // path, cross-fading as a day to the next does, with the path shown from
   // where it was.
   const trailWalk = useTrailWalk(hoistStack, hoistedBlockId)
+  const historyOpen = useHistory().state !== null
   const openStop = useCallback(async (stopId: string, stack: string[]) => {
     const [children, properties] = await Promise.allSettled([
       localDataService.getChildren(stopId),
@@ -1471,6 +1474,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       onUnhoist={unhoistOneLevel}
     >
       <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} onNavigate={navigateTo} />
+      {historyOpen && <HistoryBar />}
       {trailWalk.walk !== null && (
         <TrailBar
           walk={trailWalk.walk}

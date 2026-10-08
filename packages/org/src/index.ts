@@ -49,3 +49,4 @@ export {
   walkLink,
 } from './links.js'
 export { changedSections, FILE_ROOT, scanSections, type Changes, type Section, type Sections } from './sections.js'
+export { versionPage } from './version-page.js'

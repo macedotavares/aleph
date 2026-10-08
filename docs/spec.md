@@ -1757,10 +1757,16 @@ Designed, and in no phase yet.
   around an edit made outside Aleph, and at quit and at a switch. Each
   names its writer, Aleph or an edit outside it, and the blocks and pages it
   changed; a block's versions are the commits that name it, kept with no
-  cap. Leaving the recents keeps a workspace's history. A node's history,
-  its page as it was at each version and a Restore that stays inside the
-  page, is H2 (phase 1). Reading the whole outline as of a date (time
-  travel) is parked. Once a block is published, its public history starts
+  cap. Leaving the recents keeps a workspace's history. **A node's
+  history** (H2, 2026-10-08): "History" on a row's menu or the title's
+  shows the node's page as it was at each version, read-only, under a bar
+  (Older, Newer, every version by day, Restore, Close); links in it stay in
+  the past. A version marks the rows it added or changed and shows the rows
+  it removed, struck through. Restore stays inside the page: rows added
+  since stay, rows removed since come back, and a node that also lives
+  elsewhere comes back as a copy, leaving the node elsewhere as it is; it
+  is one undo step. Reading the whole outline as of a date (time travel) is
+  parked. Once a block is published, its public history starts
   there; the earlier history stays private to the author.
 - **Detached embeds.** When a published block is permanently deleted, its
   content survives where others embed it, marked as detached. The author's

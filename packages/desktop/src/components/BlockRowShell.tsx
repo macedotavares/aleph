@@ -1,4 +1,5 @@
 import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { useHistoryInView, useHistoryMark } from '../contexts/HistoryContext.js'
 import type { MouseEvent, ReactNode, Ref } from 'react'
 import { rowKeyFor } from '../lib/row-key.js'
 import { motion } from 'motion/react'
@@ -182,8 +183,13 @@ export function BlockRowShell({
   const rowKey = rowKeyFor({ placementId, propertyValueId })
   const selected = rowKey !== undefined && isSelected(rowKey)
 
+  // A node's history in view (H2): what the version added, changed or
+  // removed, marked on the row itself, and no row moves.
+  const historyMark = useHistoryMark(parentBlockId, blockId)
+  const inHistory = useHistoryInView()
   const rowClasses = ['outline-item-row']
   if (rowClassName) rowClasses.push(rowClassName)
+  if (historyMark !== null) rowClasses.push(`is-history-${historyMark}`)
   if (selected) rowClasses.push('is-selected')
   if (pillMode) rowClasses.push('is-pill-mode')
 
@@ -229,7 +235,7 @@ export function BlockRowShell({
         data-not-tree-position={notTreePosition ? 'true' : undefined}
         data-property-value-id={propertyValueId}
         data-property-id={propertyId}
-        data-dnd-disabled={dndDisabled ? 'true' : undefined}
+        data-dnd-disabled={dndDisabled || inHistory ? 'true' : undefined}
         onContextMenu={onRowContextMenu}
         onClick={onRowClick}
       >

@@ -12,6 +12,7 @@ import { dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { isThemePreference, type CopyRowsRequest, type RenamedAsset } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
+import { CHANNELS, READ, UPKEEP } from '../services/walk-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
 import { relinkAsset } from '../services/asset-links.js'
@@ -53,15 +54,37 @@ function requireAsset(deps: IpcDeps, relPath: string): string {
   return file
 }
 
+/**
+ * The context a call answers from. A call made while a node's history is in
+ * view carries its scope (H2, docs/plans/history.md): a read answers from
+ * that version's scratch index, Aleph's upkeep runs there too, and a write
+ * is refused. History's own calls always answer from the live workspace.
+ */
+function scoped(
+  ctx: Ctx,
+  channel: string,
+  args: Record<string, unknown>,
+  reads = CHANNELS[channel] === READ || CHANNELS[channel] === UPKEEP,
+): { ctx: Ctx; args: Record<string, unknown> } {
+  const scope = args['atVersion']
+  if (typeof scope !== 'string') return { ctx, args }
+  const { atVersion: _scope, ...rest } = args
+  if (channel.startsWith('history_')) return { ctx, args: rest }
+  if (!reads) throw AppError.invalidInput(`A past version is read-only: ${channel}`)
+  if (ctx.versions === undefined) throw AppError.invalidInput('No history in this session')
+  return { ctx: ctx.versions.ctx(scope), args: rest }
+}
+
 export function registerIpc(deps: IpcDeps): void {
-  ipcMain.handle('aleph:invoke', (_event, channel: string, args: Record<string, unknown>) => {
+  ipcMain.handle('aleph:invoke', (_event, channel: string, given: Record<string, unknown>) => {
     const handler = HANDLERS[channel]
     if (handler === undefined) throw new Error(`Unknown channel: ${channel}`)
 
-    const ctx = deps.getCtx()
-    if (ctx === null) {
+    const live = deps.getCtx()
+    if (live === null) {
       throw new Error(`No workspace is open; cannot handle ${channel}`)
     }
+    const { ctx, args } = scoped(live, channel, given ?? {})
     try {
       // A write is logged for the walk log once it returns (TR2,
       // docs/plans/trails.md); a read, or a call that fails, is not.
@@ -97,11 +120,13 @@ export function registerIpc(deps: IpcDeps): void {
   // only channel that is, since the copy event sets its data before it
   // returns. A failure travels back as a value; a throw here would leave
   // the renderer waiting.
-  ipcMain.on('aleph:copy-rows-sync', (event, request: CopyRowsRequest) => {
-    const ctx = deps.getCtx()
+  ipcMain.on('aleph:copy-rows-sync', (event, request: CopyRowsRequest & { atVersion?: string }) => {
+    const live = deps.getCtx()
     try {
-      if (ctx === null) throw new Error('No workspace is open; cannot copy rows')
-      event.returnValue = { ok: true, value: copyRows(ctx, request) }
+      if (live === null) throw new Error('No workspace is open; cannot copy rows')
+      // Rows copied from a past version are its rows (H2).
+      const { ctx, args } = scoped(live, 'copy_rows', request as unknown as Record<string, unknown>, true)
+      event.returnValue = { ok: true, value: copyRows(ctx, args as unknown as CopyRowsRequest) }
     } catch (err) {
       console.error('[ipc] copy-rows-sync failed:', err)
       event.returnValue = { ok: false, error: err instanceof Error ? err.message : String(err) }

@@ -40,6 +40,7 @@ import { settleAllLabels } from './services/labels.js'
 import { openWalkLog, type WalkLog } from './services/walk-log.js'
 import type { PreferenceStore } from './preferences.js'
 import { adoptMovedHistory, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
+import { VersionIndexes } from './history/version-indexes.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
@@ -479,7 +480,9 @@ export function createWorkspaceSession(
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
         ...(walks === null ? {} : { walks }),
-        ...(history === null ? {} : { history }),
+        ...(history === null
+          ? {}
+          : { history, versions: new VersionIndexes(history, load, workspaceKey(next.dir ?? orgPath)) }),
       },
       orgPath,
       release: lock.release,
@@ -512,7 +515,9 @@ export function createWorkspaceSession(
     // about to close.
     current.cancel()
     current = null
-    // The last version, committed while the process waits.
+    // The last version, committed while the process waits; the versions open
+    // for reading go with the session.
+    ctx.versions?.closeAll()
     history?.close()
     semantic?.stop()
     ctx.walks?.close()
