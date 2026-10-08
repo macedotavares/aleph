@@ -52,6 +52,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ## Open
 
+- [BUG] Selecting text in a task row also makes it strikethrough.
+- [IMPROVEMENT] field pills get their color from the parent tag. when a row has multiple tags applied to it, this will make it easier to tell which fields come from which tag.
+
 ### Outliner
 
 - [x] [CRITICAL] [BUG] Creating "Livia Maranda" inline with `@`: as you typed on after the name, the text after it repeated in an endless loop, 30,000 characters in under two minutes. Filed 2026-10-08, from the session.
