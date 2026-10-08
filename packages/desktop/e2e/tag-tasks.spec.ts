@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, type Workspace } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
@@ -118,6 +118,7 @@ test('picking Done in the field ticks the box', async () => {
     await openDocs(page)
     const box = row(page, DOCS).locator('.task-checkbox')
     await expect(box).not.toHaveClass(/is-done/)
+    await openFieldFromTray(page, 'Status')
     await statusRow(page).locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(400)
     await page.keyboard.type('don')

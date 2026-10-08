@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, VALUE_EDITING, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, type Workspace } from './workspace.js'
 
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 
@@ -45,6 +45,8 @@ async function openDraft(page: Page) {
     .first()
     .click()
   await page.waitForTimeout(600)
+  // `stage` is empty and optional, so it waits in the tray until opened.
+  await openFieldFromTray(page, 'Stage')
 }
 
 const stageRow = (page: Page) =>

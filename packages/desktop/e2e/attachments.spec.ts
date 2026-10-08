@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { VALUE_EDITING, gotoSection, launchWith } from './workspace.js'
+import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray } from './workspace.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -301,6 +301,7 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
       .locator('.property-table-row')
       .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^status$/ }) })
       .first()
+    await openFieldFromTray(page, 'Status')
     await statusRow.locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(500)
 
@@ -390,6 +391,7 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
 
     // The reported flow: + makes a fresh cell, Backspace removes it and the
     // field's + row takes the caret back. Its right-click offers Attach.
+    await openFieldFromTray(page, 'Status')
     await statusRow.locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(400)
     await page.keyboard.press('Backspace')

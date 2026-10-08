@@ -166,6 +166,16 @@ export async function gotoSection(page: Page, label: string): Promise<void> {
   }
 }
 
+/**
+ * An empty optional field waits in the tray above the Properties table, as a
+ * chip; its click opens the field in the table with the caret on its + row.
+ * `name` is the chip's label, the field's display name ("Status").
+ */
+export async function openFieldFromTray(page: Page, name: string): Promise<void> {
+  await page.locator('.property-tray .dashed-add-button', { hasText: new RegExp(`^\\+ ${name}$`) }).first().click()
+  await page.waitForTimeout(300)
+}
+
 const STAMP = '[2026-09-23 Wed 09:00]'
 const STATUS = 'a1000000-0000-4000-a000-0000000000a1'
 const NOTES = 'a1000000-0000-4000-a000-0000000000a2'

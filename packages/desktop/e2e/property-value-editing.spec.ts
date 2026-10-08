@@ -12,10 +12,13 @@
 // price of having one renderer, and the reason to keep the receipts.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, VALUE_EDITING } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING } from './workspace.js'
 import type { Page, ElectronApplication } from 'playwright'
 
-/** Open `Draft`'s properties pane, where both bound properties are empty. */
+/**
+ * Open `Draft`'s properties pane, where both bound properties are empty, and
+ * open both fields from the tray into the table.
+ */
 async function openDraft(page: Page) {
   await gotoSection(page, 'Library')
   await page.waitForTimeout(500)
@@ -27,6 +30,8 @@ async function openDraft(page: Page) {
     .first()
     .click()
   await page.waitForTimeout(600)
+  await openFieldFromTray(page, 'Status')
+  await openFieldFromTray(page, 'Stage')
 }
 
 /** The value rows of the property whose key cell reads `key`. */

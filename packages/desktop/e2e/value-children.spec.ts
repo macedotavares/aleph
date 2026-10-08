@@ -4,7 +4,7 @@
 // visual bell and makes nothing.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, VALUE_EDITING } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING } from './workspace.js'
 import type { Page } from 'playwright'
 
 async function openDraft(page: Page) {
@@ -17,6 +17,8 @@ async function openDraft(page: Page) {
     .first()
     .click()
   await page.waitForTimeout(800)
+  // `status` is empty and optional, so it waits in the tray until opened.
+  await openFieldFromTray(page, 'Status')
 }
 
 function field(page: Page, key: string) {

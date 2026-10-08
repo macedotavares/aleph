@@ -122,6 +122,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Claude, 2026-10-05, filing: the picker opens where a word starts, at the start of the text, after a space, or right after a pill (`findTriggerQuery`), so a `#` inside a word stays text. A URL is one case; others are "C#", "issue#42" and an anchor in a path. The plan names which of those still type a plain `#`.
 - [ ] [FEATURE] [ASK FIRST] Formulas and rollups: a field computed from other fields, or from the blocks a search finds (a count, a sum), as Notion and Obsidian's Bases have. This is Functions (spec §6.8, designed in Draft 18, in the roadmap's Unscheduled list), whose block-query primitives include `count` and `sum`. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: spec §6.8 lists three things built since Draft 18 that its design would meet as written (tags filing in the Library, templates, tasks as Org keywords), so it needs a planning pass before any code.
+- [x] [IMPROVEMENT] Optional fields that have no values are out of the Properties table by default; only their chips show, in the tray above it. Filed 2026-10-08.
+  Status: an empty optional field is a "+ Name" chip in the tray, beside the fields × took off; its click opens the field in the table with the caret on its + row. A required field stays in the table. An opened field, and one whose last value goes, keep their row until the section next mounts.
 
 ### Search
 

@@ -1,13 +1,14 @@
 // A block's fields come from its tags (P3,
 // docs/plans/p3-tag-changes-without-a-row-per-block.md): an empty field has
-// no row, × on a tag field hides it on that block and the file records it,
-// and the order is the tag's.
+// no row, and an optional one waits in the tray until its chip opens it; ×
+// on a tag field hides it on that block and the file records it, and the
+// order is the tag's.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, openFieldFromTray, type Workspace } from './workspace.js'
 
 const WHERE = 'a1000000-0000-4000-a000-0000000000c1'
 // #task binds status (filled on the one block) and where (empty: no row).
@@ -44,8 +45,15 @@ test('a tagged block shows its fields, and × hides one into the tray and back',
   const { page } = ws
   try {
     await openTask(page)
+    // The empty optional field waits in the tray; its chip opens it, caret
+    // on its + row.
+    await expect(keys(page)).toHaveText(['status'])
+    await expect(tray(page)).toHaveText(['+ Where'])
+    await tray(page).click()
     await expect(keys(page)).toHaveText(['status', 'where'])
     await expect(tray(page)).toHaveCount(0)
+    await expect(page.locator('.property-table-row .outline-item-add-row:focus')).toHaveCount(1)
+    expect(org(ws)).not.toContain(':HIDDEN:')
 
     await keys(page).filter({ hasText: /^where$/ }).click()
     await page.keyboard.press('Backspace')
@@ -71,18 +79,19 @@ test('undo brings a field taken off a block back, value and all', async () => {
     await expect.poll(() => org(ws)).toContain(':status: [[id:')
     await keys(page).filter({ hasText: /^status$/ }).click()
     await page.keyboard.press('Backspace')
-    await expect(keys(page)).toHaveText(['where'])
+    await expect(keys(page)).toHaveCount(0)
+    await expect(tray(page)).toHaveText(['+ Status', '+ Where'])
     await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
     expect(org(ws)).not.toContain(':status: [[id:')
 
     await page.keyboard.press('Meta+z')
-    await expect(keys(page)).toHaveText(['status', 'where'])
-    await expect(tray(page)).toHaveCount(0)
+    await expect(keys(page)).toHaveText(['status'])
+    await expect(tray(page)).toHaveText(['+ Where'])
     await expect.poll(() => org(ws)).toContain(':status: [[id:')
     expect(org(ws)).not.toContain(':HIDDEN:')
 
     await page.keyboard.press('Meta+Shift+z')
-    await expect(keys(page)).toHaveText(['where'])
+    await expect(keys(page)).toHaveCount(0)
     await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
   } finally {
     await ws.close()
@@ -97,6 +106,7 @@ test('the fields below one taken off slide up', async () => {
   const { page } = ws
   try {
     await openTask(page)
+    await openFieldFromTray(page, 'Where')
     await expect(keys(page)).toHaveText(['status', 'where'])
     const frames = page.evaluate(() => new Promise<number[]>((resolve) => {
       const out: number[] = []
@@ -123,6 +133,7 @@ test('a hidden field stays hidden after a relaunch', async () => {
   const ws = await launchWith(TWO_FIELDS)
   try {
     await openTask(ws.page)
+    await openFieldFromTray(ws.page, 'Where')
     await keys(ws.page).filter({ hasText: /^where$/ }).click()
     await ws.page.keyboard.press('Backspace')
     await expect.poll(() => org(ws)).toContain(':HIDDEN: where\n')
@@ -131,6 +142,7 @@ test('a hidden field stays hidden after a relaunch', async () => {
     await openTask(page)
     await expect(keys(page)).toHaveText(['status'])
     await expect(tray(page)).toHaveText(['+ Where'])
+    expect(org(ws)).toContain(':HIDDEN: where\n')
   } finally {
     await ws.close()
   }
@@ -153,6 +165,7 @@ test('the fields follow a reorder of the tag\'s Fields', async () => {
     }).toBe(true)
 
     await openTask(page)
+    await openFieldFromTray(page, 'Where')
     await expect(keys(page)).toHaveText(['where', 'status'])
   } finally {
     await ws.close()

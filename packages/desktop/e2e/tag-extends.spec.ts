@@ -58,10 +58,12 @@ function row(page: Page, blockId: string) {
 const extendsRow = (page: Page) => page.locator('.settings-row').filter({ hasText: 'Extends' }).first()
 
 /** The field names under a Home row, once it is open. */
+/** A block's fields: the names in its table, and its empty optional ones as their chips in the tray. */
 async function fieldsOf(page: Page, blockId: string): Promise<string[]> {
   const item = page.locator('.outline-item').filter({ has: row(page, blockId) }).first()
   const names = await item.locator('.property-table-key').allInnerTexts()
-  return names.map(n => n.trim()).sort()
+  const chips = await item.locator('.property-tray .dashed-add-button').allInnerTexts()
+  return [...names, ...chips].map(n => n.trim()).sort()
 }
 
 async function openRow(page: Page, blockId: string) {
@@ -100,14 +102,14 @@ test('extending #task gives a child tag\'s blocks its fields, in the file, after
     // A block tagged #engineering_task has all three.
     await gotoSection(page, 'Home')
     await openRow(page, FIX)
-    await expect.poll(() => fieldsOf(page, FIX)).toEqual(['due-date', 'priority', 'repo'])
+    await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Due Date', '+ Priority', '+ Repo'])
 
     // One undo takes the link and the fields it brought.
     await page.keyboard.press('Meta+z')
-    await expect.poll(() => fieldsOf(page, FIX)).toEqual(['repo'])
+    await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Repo'])
     await expect.poll(() => org(ws)).not.toContain(':EXTENDS:')
     await page.keyboard.press('Meta+Shift+z')
-    await expect.poll(() => fieldsOf(page, FIX)).toEqual(['due-date', 'priority', 'repo'])
+    await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Due Date', '+ Priority', '+ Repo'])
     await expect.poll(() => org(ws)).toContain(':EXTENDS: task\n')
 
     page = await ws.reopen()

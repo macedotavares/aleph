@@ -987,12 +987,15 @@ query definitions only; both are open questions.
 
 **In a block's Properties**, the section under a row expands with the row.
 Its fields come in its tags' order, in the order the block got them, each
-tag's inherited fields first, then the fields no tag binds. Empty fields its
-tags bind show a `+` row. × on a tag's field (Backspace on its name pill)
-takes its values and hides it on this block, whichever tag binds it, until
-"+ Name" in the tray above the table shows it again, empty; the tag's other
-blocks keep it. The block's drawer records it as `:HIDDEN:`, so it stays
-hidden across launches, and through the tag coming off and going back on. A
+tag's inherited fields first, then the fields no tag binds. An empty
+required field shows a `+` row in the table. An empty optional field shows
+only as a "+ Name" chip in the tray above the table: a click opens it in the
+table with the caret on its `+` row, and it stays there, as does a field
+whose last value goes, until the section next mounts. × on a tag's field
+(Backspace on its name pill) takes its values and hides it on this block,
+whichever tag binds it, until its chip in the tray shows it again, empty;
+the tag's other blocks keep it. The block's drawer records it as
+`:HIDDEN:`, so it stays hidden across launches, and through the tag coming off and going back on. A
 value written to a hidden field shows it again.
 
 Not built: default values and system variables.

@@ -20,6 +20,8 @@ test('an empty cell shows its property’s note; a filled one does not', async (
     }).first()
     const empty = rowOf('Call mum')
     await empty.locator('.outline-item-bullet').first().click()
+    // The empty optional field waits in the tray until its chip opens it.
+    await empty.locator('.property-tray .dashed-add-button', { hasText: '+ Status' }).click()
     await expect(empty.locator('.outline-item-add-placeholder')).toHaveText('Where the task stands: open, doing or done.')
 
     const filled = rowOf('Write the thing')

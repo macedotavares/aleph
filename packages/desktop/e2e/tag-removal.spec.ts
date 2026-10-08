@@ -28,14 +28,17 @@ test('a tag taken off a node takes its fields with it, tray included', async () 
       .first()
     await host.locator('.outline-item-bullet').first().click()
     const keys = page.locator('.property-table-key .clone-pill')
-    await expect(keys).toHaveText(['status', 'where'])
+    const tray = page.locator('.property-tray .dashed-add-button')
+    // `where` is empty and optional, so it waits in the tray.
+    await expect(keys).toHaveText(['status'])
+    await expect(tray).toHaveText(['+ Where'])
 
     const chip = host.locator('.block-tag', { hasText: 'errand' })
     await chip.hover()
     await chip.locator('.block-tag-remove').click()
 
     await expect(keys).toHaveText(['status'])
-    await expect(page.locator('.property-tray .dashed-add-button')).toHaveCount(0)
+    await expect(tray).toHaveCount(0)
   } finally {
     await ws.close()
   }

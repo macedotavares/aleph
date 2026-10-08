@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace } from './workspace.js'
 
 const { RAFAEL } = UNDO_IDS
 
@@ -1164,6 +1164,7 @@ test.describe('values', () => {
       await expect(page.locator('.hoist-title')).toHaveText('Plans for May')
       await page.waitForTimeout(400)
 
+      await openFieldFromTray(page, 'Role')
       await page
         .locator('.property-table-row')
         .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^role$/ }) })

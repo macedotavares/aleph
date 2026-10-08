@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -87,6 +87,7 @@ async function startProjectValue(page: Page) {
   await gotoSection(page, 'Home')
   await row(page, 'Launch').locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(600)
+  await openFieldFromTray(page, 'Project')
   await projectCell(page).locator('.outline-item-add-row').first().click()
   await page.waitForTimeout(500)
 }

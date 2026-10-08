@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -45,20 +45,41 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     [propertyDefBlocks],
   )
 
-  // The tray: the tag fields × took off this block (P3). The read hands
-  // them out marked `hidden`, inherited ones included, and "+ field" shows
-  // one again, empty.
   const { tags } = useTags(blockId)
   const { schemas: tagSchemas } = useTagSchemas(tags)
+
+  // A tag's optional field the block leaves empty waits in the tray above
+  // the table, as a chip; a required one stays in the table, where it says
+  // "Required". A chip opens its field in the table with the caret on its
+  // + row, and a field that had a value keeps its row when the value goes,
+  // however it went, so the caret has its + row to land on and a selection
+  // deleted over the table leaves the names. Both last while the section
+  // is mounted.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
+  const open = useCallback((id: string) => {
+    setOpened(prev => (prev.has(id) ? prev : new Set(prev).add(id)))
+  }, [])
+  const newlyFilled = properties.filter(p => p.values.length > 0 && !opened.has(p.id))
+  if (newlyFilled.length > 0) setOpened(new Set([...opened, ...newlyFilled.map(p => p.id)]))
+  const waitsInTray = useCallback((p: BlockProperty) => (
+    p.source === 'tag' && p.values.length === 0 && p.isRequired !== true && !opened.has(p.id)
+  ), [opened])
+
+  // The tray also holds the tag fields × took off this block (P3). The read
+  // hands them out marked `hidden`, inherited ones included, and their chip
+  // shows one again, empty.
   const trayFields = useMemo(
-    () => properties.filter(p => p.hidden === true).sort((a, b) => a.key.localeCompare(b.key)),
-    [properties],
+    () => properties
+      .filter(p => p.hidden === true || waitsInTray(p))
+      .sort((a, b) => a.key.localeCompare(b.key)),
+    [properties, waitsInTray],
   )
 
-  // A tag's field stays in the table while it is empty; it leaves when the
-  // user detaches its key pill (`removeProperty`). A field no tag binds any
-  // more (`trashed`) leaves once empty, since no tag gives it.
-  const visible = properties.filter(p => p.hidden !== true && (p.source !== 'trashed' || p.values.length > 0))
+  // A tag's field leaves the table when the user detaches its key pill
+  // (`removeProperty`). A field no tag binds any more (`trashed`) leaves
+  // once empty, since no tag gives it.
+  const visible = properties.filter(p =>
+    p.hidden !== true && !waitsInTray(p) && (p.source !== 'trashed' || p.values.length > 0))
 
   // From a field's name to its value, as → or Tab moves along a table row:
   // the caret lands at the start of the first value, or on the + row of an
@@ -78,6 +99,14 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const toName = useCallback((p: BlockProperty) => {
     nameCells.current.get(p.id)?.querySelector<HTMLDivElement>('[data-pill-widget]')?.focus()
   }, [])
+  // A chip: a field × took off shows again, and the field opens in the
+  // table with the caret on its + row, where typing starts its value.
+  const openFromTray = useCallback((p: BlockProperty) => {
+    if (p.propertyId === null) return
+    if (p.hidden === true) void addProperty(p.propertyId)
+    open(p.id)
+    ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
+  }, [addProperty, open, ctx, placementId])
 
   if (visible.length === 0 && trayFields.length === 0) return null
   return (
@@ -89,15 +118,18 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               {trayFields.map((f) => (
                 <DashedAddButton
                   key={f.id}
-                  onClick={() => { if (f.propertyId !== null) void addProperty(f.propertyId) }}
-                  title={`Add ${formatPropertyName(f.key)} back to this block`}
+                  onClick={() => openFromTray(f)}
+                  title={f.hidden === true
+                    ? `Add ${formatPropertyName(f.key)} back to this block`
+                    : `Give this block a ${formatPropertyName(f.key)}`}
                 >
                   + {formatPropertyName(f.key)}
                 </DashedAddButton>
               ))}
             </div>
           )}
-          <div className="property-table">
+          {/* With every field in the tray, no empty table draws its frame under the chips. */}
+          {visible.length > 0 && <div className="property-table">
             {visible.map((p) => {
               const propertyId = p.propertyId
               const defBlock = propertyId === null ? undefined : defBlocksById.get(propertyId)
@@ -197,7 +229,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                 </div>
               )
             })}
-          </div>
+          </div>}
       </CollapsibleBody>
     </div>
   )
