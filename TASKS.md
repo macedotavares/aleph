@@ -17,6 +17,8 @@ behind Next up, and each stage's design notes, live in
 
 ## Next up
 
+0. **[CRITICAL]** The next launch of a new build sets 92 done #tarefa tasks to "em curso" (Org file & data integrity, first entry). Your call first: which `estado` value is Done.
+
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
 1. **C1** ✅ shipped 2026-10-05, typography as one set of role tokens, and IBM Plex Mono as the code face ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)). Its entry, "Typography fully tokenized", is in [`docs/archive/done.md`](docs/archive/done.md).
@@ -289,6 +291,8 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Org file & data integrity
 
+- [ ] [CRITICAL] [BUG] The next launch of a new build sets 92 done #tarefa tasks' `estado` to "em curso". The tag's task setting names `estado` but no Done value (no `:TASK_DONE:`), so Done is the field's last option, and adding "em curso" as a fourth option, after activo, pausado and arquivado, moved it there. A load (every new build rebuilds the index) makes each task's field agree with its keyword (T9, Q7), so the 92 `DONE` tasks holding "arquivado" are set to "em curso". Nothing is written until a rebuild, so your file is untouched today. Found 2026-10-09 by Claude, autopilot, loading a copy of `showoff.org`; the build before tonight's work does the same.
+  Claude, 2026-10-09: two things to decide. Which value is Done for #tarefa (arquivado, or a new "concluído")? Pick it in the tag's task setting before relaunching, and the load leaves the 92 as they are. And the rule: a default that moves when an option is added is how this happened. Recommended: setting a tag's task writes its Done and Not done values into the drawer, so they never move; a file with none keeps today's default. Tonight's build was not relaunched for you, for this reason.
 - [ ] [FEATURE] Should a property value keep children? Found 2026-09-28 with the item above. Two shapes: (a) write them, under the block that holds the value, in a heading the loader knows by `:KIND: value`, beside the drawer line that keeps the value (O5's decision stands; CLAUDE.md's reserved kinds gain `value`; a value several blocks point at needs a rule for where its heading goes); (b) keep the refusal. `docs/plans/o5-value-serialization.md` has the drawer decision; `property-value-fold.md` turned down values as child headings; in (a) the value stays on its drawer line.
   Your answer, 2026-10-08, after an example (#livro's Resumo on Sapiens, with money, religion and nations under it): shape (a), a value grows children. A value shared by several blocks is a clone, and the rules for clones in an outline apply as they are (one full heading, link lines elsewhere).
   Your answer, 2026-10-09: joins phase 1.
