@@ -242,6 +242,110 @@ own text is left alone.
 - Tests: `date-value.test.ts`, `org-sync/task-repeat.test.ts` (Emacs's
   output, line for line), `e2e/task-repeat.spec.ts`.
 
+## DT4 — Setting a repeat in Aleph
+
+From `TASKS.md` (Calendar & dates, DT3's entry: "there's no point in
+serving emacs users better than Aleph's"), with your answers of
+2026-10-09: (4) only where a tick can happen, a task's Date values;
+(1) both a "+ Repeat" row in the picker and words in "Type a date";
+(2) every N unit, Org's `+` sense alone, a `++` or `.+` written in Emacs
+kept as read and shown as it is; (3) a repeat icon beside the pill, the
+words in its tooltip, the pill the date alone.
+
+**Status: planned 2026-10-09, waiting for your go-ahead.**
+
+### What the code does today
+
+- A Date value is two things: its value string in `bpv.value` (the days
+  and times, no cookies), and its own value block holding the Org stamp
+  the file keeps, cookies included (`<2026-10-15 Thu 09:00 +1w>`).
+  `setDatePropertyValue` (`services/date-values.ts`) carries the old
+  stamp's cookies onto a new pick, so a repeater written in Emacs survives
+  the picker; nothing in Aleph sets one or shows one.
+- A tick on a task moves every repeating stamp in its entry, its Date
+  values included (DT3, `repeatTask`, `repeatOrgDates`), and the value's
+  label follows since the value string is rewritten with the stamp.
+- A row is a task where its tree row allows it (`taskable` in
+  `OutlineItem`: `decoration.task`, a plain kind, no tag) and it has a
+  checkbox or a tag with a task setting (T9; the main process's
+  `canBeTask` in `services/tag-tasks.ts` is that rule).
+
+### The design
+
+1. **Where it is offered.** The picker's footer gains "+ Repeat" under
+   Start and End, in "+ End"'s dress, on a task's Date value alone. The
+   value's row learns it from its holder: `BlockPropertiesSection` knows
+   the holder (`blockId`) and asks once whether it can be a task
+   (`canBeTask`, over a small IPC, `can_be_task`), handing `repeatable`
+   down through `PropertyField`, `PropertyValueOutlineItem` and
+   `DatePropertyValue` as `withTime` travels today. A search node's
+   results and a trail's rows show the same picker, through the same
+   props. A value whose holder stops being a task keeps its repeater
+   (the file keeps it; a tick can't happen until it is one again) and
+   keeps showing it, so nothing is lost.
+2. **The row.** "+ Repeat" becomes a row: the label "Repeat" in the
+   label's dress, then "every", a number (1 to 99, a `.input`, 44px) and a
+   `Select` of day, week, month and year, and the end's ✕ to drop it.
+   The draft gains `repeat: Repeater | null` (the shared type, exported
+   from `date-value.ts` with `repeaterOf`), read as the picker opens
+   from the value block's stamp (`parseOrgDate(content).cookies`). A
+   `++` or `.+` repeater read from the file shows in the row as its Org
+   form (`++1w`, in the day's dress, tooltip "Set in Emacs: every week,
+   catching up") with the ✕ alone; dropping it and adding one again
+   writes `+`. Hours (`h`) are not offered: a task every N hours is a
+   timer, and one read from the file shows as its Org form too.
+3. **The write.** `set_date_property_value` gains `repeat` (`'+2w'`,
+   `''` to drop, left out to keep); `setDatePropertyValue` rewrites the
+   stamp's cookies with that repeater in place of the old one, a warning
+   delay (`-2d`) kept. The value string stays as it is, so search,
+   sorting and the label don't change. One undo step: the recorded
+   command carries the old value string and the old repeater, and undo
+   puts both back (`before` becomes `{ value, repeat }`).
+4. **The words.** "Type a date" reads a repeat in the phrase, in English
+   and Portuguese: "every day / week / month / year", "every 2 weeks",
+   "todos os dias / todas as semanas / todos os meses / anos", "de 2 em
+   2 semanas", "a cada 3 dias". `parseNaturalRepeat` (new, beside
+   `parseNaturalDate` in `lib/natural-dates.ts`) takes the phrase out
+   and returns `{ rest, repeat }`; the date is read from the rest, today
+   when nothing is left ("every week" alone is a weekly task from
+   today). The guess line under the field says "Thursday, 15 October ·
+   every 2 weeks". Where no repeat is offered (not a task), the words
+   are read, the date kept, and the guess says "every 2 weeks needs a
+   task", so the phrase isn't lost in silence; nothing is written for
+   it.
+5. **In the cell.** After the pill, Fluent's `arrow_repeat_all` (16,
+   regular, added to `icons.manifest.json`, `pnpm icons`) in
+   `--ink-faint`, `--ink` on hover, with the words in its tooltip:
+   "Every week (+1w)", "Every 2 weeks (+2w)", "Every week, catching up
+   (++1w)", "Every week from completion (.+1w)". A click on it opens the
+   picker on the Repeat row, as the pill's trigger opens it. The pill
+   stays the date alone. Design-system entry D76: the row and the icon.
+6. **A tick** is DT3's: the stamp moves, the repeater stays, the icon
+   stays. Nothing new in the file: the stamp is the one Emacs writes.
+
+### Not in DT4
+
+- A repeat on a planning line (`SCHEDULED:`, `DEADLINE:`): the picker
+  edits values, and planning lines have no picker in Aleph yet, a stage
+  of its own. Typed in Emacs still, and honoured on a tick (DT3).
+- The `++` and `.+` senses set from Aleph, and hours.
+
+### Tests
+
+- `date-value.test.ts`: cookies with the repeater set, replaced and
+  dropped, a warning kept; the Org form read back.
+- `natural-dates.test.ts`: the phrases in both languages, with and
+  without a date, and the rest read as before.
+- `date-values.test.ts` (main): the write keeps the value string and
+  rewrites the stamp; the undo receipt.
+- `e2e/repeat-picker.spec.ts`: a task's Date value gets "+ Repeat",
+  every 2 weeks, the file shows `+2w` and the icon its tooltip; a tick
+  moves the date on (DT3) and the icon stays; undo; a value on a
+  non-task shows no "+ Repeat"; "every week" typed fills the row; a
+  `++1w` from the file shows as it is and survives a new pick.
+
+Effort, Claude-Code-paced: one session.
+
 ## Review fixes (2026-10-09)
 
 - DT2, a month written first: "october 12 13:00" found no date, and
