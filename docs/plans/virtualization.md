@@ -24,9 +24,11 @@ A Home page of N plain rows, opened from Calendar, headless, on this Mac:
   is mounting the rows: React, and each row's hooks and calls. A second
   open costs the same.
 - **Typing grows with the page too**: 1.3 ms a character at 500 rows,
-  15 ms at 5,000. Something does work for every row on each keystroke or
-  save. That is a bug of its own, a small fix to make first: filed under
-  Outliner.
+  15 ms at 5,000. A keystroke itself costs about 1 ms of script; the save
+  after each pause in typing re-renders every row of the list (209 ms of
+  `OutlineItem` renders at 5,000 rows), since it bumps the parent's list
+  and every row takes new `item` and `siblings` props. That is a bug of
+  its own, to fix first: filed under Outliner, with the diagnosis.
 
 ## What breaks when a row isn't mounted
 
