@@ -47,10 +47,10 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleInlineCode } from '../lib/editor-dom.js'
+import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
-import { isModKey } from '../lib/keys.js'
+import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { useTags } from '../hooks/useTags.js'
@@ -410,6 +410,29 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
         return
       }
+    }
+    // Emphasis, as on the row (E1), a step of its own. A tag's name is a
+    // word, never styled.
+    const emphasis = emphasisShortcut(e)
+    if (emphasis !== null) {
+      e.preventDefault()
+      const el = ref.current
+      if (!el) return
+      if (isTagTitle) {
+        ringRowBell(el)
+        return
+      }
+      settleTextEdit(blockId, serializeEditorDOM(el))
+      if (toggleEmphasis(el, emphasis) === 'refused') {
+        ringRowBell(el)
+        return
+      }
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      settleTextEdit(blockId, content)
+      void saveContent(content)
+      return
     }
     // Cmd+E: inline code, as on the row (C2), a step of its own. A tag's
     // name is a word, never code.

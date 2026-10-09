@@ -9,7 +9,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { codeTitle, escapeOrgLabel, plainInline, unescapeOrgLabel } from '@aleph/shared'
+import { codeTitle, escapeOrgLabel, readStyled, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -114,10 +114,9 @@ function walkFileLink(bytes: Uint8Array, start: number): [number, number, number
 /**
  * Collapse every `[[id:UUID][LABEL]]` — and every `[[file:PATH][LABEL]]`
  * attachment link — recursively, to its plain-text label. Nested links are
- * flattened so the org file emits a single clean label. Inline code reads as
- * its text, with no markers (C2, docs/plans/code-and-type.md), found in the
- * text between links with the links' brackets around it, as the editor
- * finds it.
+ * flattened so the org file emits a single clean label. Inline code and
+ * emphasis read as their text, with no markers (C2, E1), found around the
+ * links, kept whole, as the editor finds them.
  *
  * Content with a line break is a code block's (C3): it goes by its first
  * line with text, as written, since code holds no links.
@@ -125,20 +124,14 @@ function walkFileLink(bytes: Uint8Array, start: number): [number, number, number
 export function flattenOrgLabel(s: string): string {
   if (s.includes('\n')) return codeTitle(s)
   const bytes = toBytes(s)
-  const parts: string[] = []
 
-  // A stretch between links is ASCII-bounded, so it decodes whole.
-  function pushText(stretch: Uint8Array, afterLink: boolean, beforeLink: boolean): void {
-    const text = fromBytes(stretch)
-    if (text === '') return
-    const from = afterLink ? 1 : 0
-    parts.push(plainInline(`${afterLink ? ']' : ''}${text}${beforeLink ? '[' : ''}`, from, from + text.length))
-  }
-
-  function walk(b: Uint8Array): void {
+  // The text between links, and each link as written, kept whole: emphasis
+  // can hold a link (E1), so the stretches are read together.
+  function flatten(b: Uint8Array): string {
+    const segments: InlineSegment[] = []
+    const labels: string[] = []
     let i = 0
     let textStart = 0
-    let afterLink = false
     while (i < b.length) {
       const hit = startsWithAt(b, i, ID_PREFIX)
         ? walkLink(b, i)
@@ -147,23 +140,25 @@ export function flattenOrgLabel(s: string): string {
           : null
       if (hit) {
         const [, labelStart, labelEnd] = hit
-        pushText(b.subarray(textStart, i), afterLink, true)
-        walk(b.subarray(labelStart, labelEnd))
+        if (i > textStart) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart, i)) })
+        labels[segments.length] = flatten(b.subarray(labelStart, labelEnd))
+        segments.push({ kind: 'atom', text: fromBytes(b.subarray(i, labelEnd + 2)) })
         i = labelEnd + 2
         textStart = i
-        afterLink = true
         continue
       }
       i += 1
     }
-    pushText(b.subarray(textStart), afterLink, false)
+    if (textStart < b.length) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart)) })
+    return readStyled(segments)
+      .map(p => (p.kind === 'atom' ? labels[p.index]! : p.text))
+      .join('')
   }
 
-  walk(bytes)
   // Inner labels come out whole: a caller that writes the result as a label
   // escapes it again. (The text pieces have dropped every zero-width space,
   // a label's escapes with them.)
-  return unescapeOrgLabel(parts.join(''))
+  return unescapeOrgLabel(flatten(bytes))
 }
 
 /**

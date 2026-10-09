@@ -21,10 +21,16 @@ export type OrgCodeMark = '~' | '='
 
 /** A stretch of a heading's text, as the editor and the renderers hold it. */
 export type InlinePiece =
-  | { kind: 'text'; text: string }
-  | { kind: 'code'; text: string; mark: OrgCodeMark }
+  | { kind: 'text'; text: string; em?: readonly Emphasis[] }
+  | { kind: 'code'; text: string; mark: OrgCodeMark; em?: readonly Emphasis[] }
   /** Written as given and never read for code: a link, in its Org syntax. */
-  | { kind: 'raw'; text: string }
+  | { kind: 'raw'; text: string; em?: readonly Emphasis[] }
+
+/**
+ * Org's emphasis (E1, docs/plans/inline-emphasis.md), in the order the
+ * writer nests it: `*bold*`, `/italic/`, `_underline_`, `+strike+`.
+ */
+export type Emphasis = 'bold' | 'italic' | 'underline' | 'strike'
 
 /** A span the scanner found; `start` and `end` take in both markers. */
 export interface CodeSpan {
@@ -33,15 +39,17 @@ export interface CodeSpan {
   mark: OrgCodeMark | '`'
 }
 
-const ZWSP = '​'
-const ZWSP_RE = /​/gu
+export const ZWSP = '​'
+export const ZWSP_RE = /​/gu
 
-const isSpace = (c: string | undefined): boolean => c !== undefined && (c === ZWSP || /\s/u.test(c))
+export const isSpace = (c: string | undefined): boolean => c !== undefined && (c === ZWSP || /\s/u.test(c))
 // `uniorg-parse`'s components: Org's defaults with the dashes and curly quotes.
 const PRE = new Set([...`-–—('’"“”{`])
 const POST = new Set([...`-–—.,:!?;'’"“”)}[`])
-const isPre = (c: string | undefined): boolean => c === undefined || isSpace(c) || PRE.has(c)
-const isPost = (c: string | undefined): boolean => c === undefined || isSpace(c) || POST.has(c)
+/** Org's rule: a character an opening marker may follow (the start counts). */
+export const isPre = (c: string | undefined): boolean => c === undefined || isSpace(c) || PRE.has(c)
+/** Org's rule: a character a closing marker may precede (the end counts). */
+export const isPost = (c: string | undefined): boolean => c === undefined || isSpace(c) || POST.has(c)
 
 function orgSpanAt(s: string, i: number, to: number): CodeSpan | null {
   const mark = s[i] as OrgCodeMark
@@ -118,10 +126,6 @@ export function readInline(s: string, from = 0, to = s.length): Array<Exclude<In
   return out
 }
 
-/** The stretch as plain text: code as its text, with no markers. */
-export function plainInline(s: string, from = 0, to = s.length): string {
-  return readInline(s, from, to).map((p) => p.text).join('')
-}
 
 /**
  * A code span's text, with Org's escapes where the text would end it early
@@ -130,7 +134,7 @@ export function plainInline(s: string, from = 0, to = s.length): string {
  * it can't. That space can make the marker before it close (`b~~[`), so the
  * check runs again until the span ends where it should.
  */
-function escapeBody(body: string, mark: OrgCodeMark): string {
+export function escapeCodeBody(body: string, mark: OrgCodeMark): string {
   let b = body.replaceAll('[[', `[${ZWSP}[`)
   for (let guard = b.length; guard > 0; guard--) {
     const s = mark + b + mark
@@ -147,91 +151,6 @@ function escapeBody(body: string, mark: OrgCodeMark): string {
   return b
 }
 
-/** Spaces at a code span's edges can't be written in Org: they go outside it. */
-function normalize(pieces: readonly InlinePiece[]): InlinePiece[] {
-  const out: InlinePiece[] = []
-  const pushText = (t: string) => {
-    if (t === '') return
-    const last = out[out.length - 1]
-    if (last?.kind === 'text') last.text += t
-    else out.push({ kind: 'text', text: t })
-  }
-  for (const p of pieces) {
-    if (p.kind === 'raw') {
-      if (p.text !== '') out.push({ ...p })
-      continue
-    }
-    const t = p.text.replace(ZWSP_RE, '')
-    if (p.kind === 'text') {
-      pushText(t)
-      continue
-    }
-    const lead = /^\s*/u.exec(t)![0]
-    const body = t.slice(lead.length).replace(/\s+$/u, '')
-    pushText(lead)
-    if (body !== '') out.push({ kind: 'code', text: body, mark: p.mark })
-    pushText(t.slice(lead.length + body.length))
-  }
-  return out
-}
-
-const firstChar = (p: InlinePiece | undefined): string | undefined =>
-  p === undefined ? undefined : p.kind === 'code' ? p.mark : p.text[0]
-
-/**
- * A heading's text from its pieces: code as `~code~` (or `=code=`), links
- * as given, and a zero-width space wherever Org's rule would read the text
- * otherwise. The result is checked with the scanner and escaped until it
- * reads back as the pieces.
- */
-export function writeInline(pieces: readonly InlinePiece[]): string {
-  const norm = normalize(pieces)
-  let out = ''
-  // Where each piece landed, kept in step with the escapes the check adds.
-  const codes: Array<{ start: number; end: number }> = []
-  const raws: Array<{ start: number; end: number }> = []
-  norm.forEach((p, k) => {
-    if (p.kind !== 'code') {
-      const start = out.length
-      out += p.text
-      if (p.kind === 'raw') raws.push({ start, end: out.length })
-      return
-    }
-    if (!isPre(out[out.length - 1])) out += ZWSP
-    const start = out.length
-    out += p.mark + escapeBody(p.text, p.mark) + p.mark
-    codes.push({ start, end: out.length })
-    if (!isPost(firstChar(norm[k + 1]))) out += ZWSP
-  })
-
-  // Text that reads as code where none was meant: a zero-width space just
-  // inside its first marker, and read again. Each pass removes one span.
-  const shift = (at: number) => {
-    for (const r of [...codes, ...raws]) {
-      if (r.start >= at) r.start++
-      if (r.end >= at) r.end++
-    }
-  }
-  for (let guard = out.length + 1; guard > 0; guard--) {
-    let stray: CodeSpan | null = null
-    let gapStart = 0
-    for (const gapEnd of [...raws.map((r) => r.start), out.length]) {
-      for (const span of findCodeSpans(out, gapStart, gapEnd)) {
-        if (!codes.some((c) => c.start === span.start)) {
-          stray = span
-          break
-        }
-      }
-      if (stray) break
-      gapStart = raws.find((r) => r.start === gapEnd)?.end ?? gapEnd
-    }
-    if (!stray) break
-    out = out.slice(0, stray.start + 1) + ZWSP + out.slice(stray.start + 1)
-    shift(stray.start + 1)
-  }
-  return out
-}
-
 /** `text` with its backtick pairs as code: the editor's rule for what is typed. */
 export function backtickPieces(text: string): InlinePiece[] {
   const out: InlinePiece[] = []
@@ -243,13 +162,4 @@ export function backtickPieces(text: string): InlinePiece[] {
   }
   if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
   return out
-}
-
-/**
- * Typed or pasted text as a row's content: backticks around a word make it
- * code, as they do as you type (C2); anything that reads as Org's code
- * markup stays text.
- */
-export function textToContent(text: string): string {
-  return writeInline(backtickPieces(text))
 }

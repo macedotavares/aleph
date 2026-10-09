@@ -1,0 +1,359 @@
+// A heading's inline markup (E1, docs/plans/inline-emphasis.md), on top of
+// C2's inline code (./org-code.ts): Org's emphasis, `*bold*`, `/italic/`,
+// `_underline_` and `+strike+`, nested as Org nests them, around links and
+// code as Org allows.
+//
+// Org's rule (checked in Org 9.8.7): a marker after whitespace, the start or
+// one of `-('"{`, no whitespace just inside either marker, a closing marker
+// before whitespace, the end or one of `-.,:!?;'")}[`, the first one that
+// fits. Inside an emphasis, its contents' edges count as the start and the
+// end, so `*/x/*` is bold holding italic. A zero-width space counts as
+// whitespace, which makes it Org's escape.
+//
+// The model is flat: every character, code span and link carries the set of
+// styles on it (`InlinePiece.em`). The reader flattens Org's nesting into
+// it; the writer makes the nesting back, escaping wherever Org's rule would
+// read the text otherwise, and checks its output with the reader.
+//
+// Links are found by the callers, who hand them in as atoms: kept whole,
+// never read for markup, and seen from outside as their brackets.
+
+import {
+  ZWSP,
+  ZWSP_RE,
+  backtickPieces,
+  escapeCodeBody,
+  isPost,
+  isPre,
+  isSpace,
+  type Emphasis,
+  type InlinePiece,
+  type OrgCodeMark,
+} from './org-code.js'
+
+/** The styles, in the order the writer nests them, outermost first. */
+export const EMPHASES: readonly Emphasis[] = ['bold', 'italic', 'underline', 'strike']
+const MARK: Record<Emphasis, string> = { bold: '*', italic: '/', underline: '_', strike: '+' }
+const BY_MARK: Record<string, Emphasis> = { '*': 'bold', '/': 'italic', _: 'underline', '+': 'strike' }
+
+/** `em` in the writer's order, each style once. */
+export function sortEmphasis(em: Iterable<Emphasis> | undefined): Emphasis[] {
+  const set = new Set(em ?? [])
+  return EMPHASES.filter(e => set.has(e))
+}
+
+/** A key that two equal sets of styles share. */
+export function emphasisKey(em: Iterable<Emphasis> | undefined): string {
+  return sortEmphasis(em).join(' ')
+}
+
+/** A heading's text as the reader takes it: text, and links kept whole. */
+export type InlineSegment = { kind: 'text'; text: string } | { kind: 'atom'; text: string }
+
+/** What the reader finds; an atom by its segment's index. */
+export type StyledPiece =
+  | { kind: 'text'; text: string; em: Emphasis[] }
+  | { kind: 'code'; text: string; mark: OrgCodeMark; em: Emphasis[] }
+  | { kind: 'atom'; index: number; em: Emphasis[] }
+
+interface Atom {
+  start: number
+  end: number
+  index: number
+}
+
+/** A span the scanner found, both markers taken in. */
+interface Span {
+  start: number
+  end: number
+  mark: string
+}
+
+/** Read `s` from `from` to `to`, with `atoms` kept whole. */
+function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pieces: StyledPiece[]; spans: Span[] } {
+  const atomAt = new Map(atoms.map(a => [a.start, a]))
+  const atomOver = (j: number) => atoms.find(a => j >= a.start && j < a.end)
+  const nextAtom = (i: number) => atoms.find(a => a.start >= i)?.start ?? Infinity
+  const pieces: StyledPiece[] = []
+  const spans: Span[] = []
+
+  const parse = (a: number, b: number, em: Emphasis[], nested: boolean) => {
+    // An emphasis's contents start and end as a line does.
+    const preAt = (i: number) => (nested && i === a) || isPre(s[i - 1])
+    const postAt = (j: number) => (nested && j === b) || isPost(s[j])
+    let text = ''
+    const flush = () => {
+      const t = text.replace(ZWSP_RE, '')
+      if (t !== '') pieces.push({ kind: 'text', text: t, em })
+      text = ''
+    }
+    const codeAt = (i: number, limit: number): Span | null => {
+      const c = s[i]!
+      if (c === '`') {
+        const j = s.indexOf('`', i + 1)
+        if (j < 0 || j >= limit || j === i + 1 || isSpace(s[i + 1]) || isSpace(s[j - 1])) return null
+        return { start: i, end: j + 1, mark: c }
+      }
+      if (!preAt(i) || i + 1 >= limit || isSpace(s[i + 1])) return null
+      for (let j = i + 2; j < limit; j++) {
+        if (s[j] !== c || isSpace(s[j - 1])) continue
+        if (postAt(j + 1)) return { start: i, end: j + 1, mark: c }
+      }
+      return null
+    }
+    const emAt = (i: number): Span | null => {
+      const c = s[i]!
+      if (!preAt(i) || i + 1 >= b || isSpace(s[i + 1])) return null
+      for (let j = i + 2; j < b; j++) {
+        const over = atomOver(j)
+        if (over !== undefined) {
+          j = over.end - 1
+          continue
+        }
+        if (s[j] !== c || isSpace(s[j - 1])) continue
+        if (postAt(j + 1)) return { start: i, end: j + 1, mark: c }
+      }
+      return null
+    }
+
+    let i = a
+    while (i < b) {
+      const atom = atomAt.get(i)
+      if (atom !== undefined) {
+        flush()
+        pieces.push({ kind: 'atom', index: atom.index, em })
+        i = atom.end
+        continue
+      }
+      const c = s[i]!
+      if (c === '~' || c === '=' || c === '`') {
+        const span = codeAt(i, Math.min(b, nextAtom(i + 1)))
+        if (span !== null) {
+          flush()
+          spans.push(span)
+          const body = s.slice(span.start + 1, span.end - 1).replace(ZWSP_RE, '')
+          pieces.push({ kind: 'code', text: body, mark: c === '=' ? '=' : '~', em })
+          i = span.end
+          continue
+        }
+      } else if (BY_MARK[c] !== undefined) {
+        const span = emAt(i)
+        if (span !== null) {
+          flush()
+          spans.push(span)
+          parse(span.start + 1, span.end - 1, sortEmphasis([...em, BY_MARK[c]!]), true)
+          i = span.end
+          continue
+        }
+      }
+      text += c
+      i++
+    }
+    flush()
+  }
+
+  parse(from, to, [], false)
+  // Neighbours of one style read as one: `*a* *b*` and its spaces.
+  const merged: StyledPiece[] = []
+  for (const p of pieces) {
+    const last = merged[merged.length - 1]
+    if (p.kind === 'text' && last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(p.em)) last.text += p.text
+    else merged.push(p)
+  }
+  return { pieces: merged, spans }
+}
+
+/** The text, code and links `segments` hold, each with its styles. */
+export function readStyled(segments: readonly InlineSegment[]): StyledPiece[] {
+  let s = ''
+  const atoms: Atom[] = []
+  segments.forEach((seg, index) => {
+    if (seg.kind === 'atom') atoms.push({ start: s.length, end: s.length + seg.text.length, index })
+    s += seg.text
+  })
+  return scan(s, atoms).pieces
+}
+
+/**
+ * `s` from `from` to `to` as plain text: emphasis and code as their text,
+ * with no markers, the characters around the stretch counting as Org sees
+ * them.
+ */
+export function plainInline(s: string, from = 0, to = s.length): string {
+  return scan(s, [], from, to)
+    .pieces.map(p => (p.kind === 'atom' ? '' : p.text))
+    .join('')
+}
+
+// --- the writer ------------------------------------------------------------------
+
+type Unit =
+  | { kind: 'char'; ch: string; em: Set<Emphasis> }
+  | { kind: 'code'; text: string; mark: OrgCodeMark; em: Set<Emphasis> }
+  | { kind: 'raw'; text: string; em: Set<Emphasis> }
+
+const blank = (u: Unit) => u.kind === 'char' && isSpace(u.ch)
+
+/**
+ * The pieces as units, a character each, with Org's limits applied: a code
+ * span's edge spaces go outside it, and so do an emphasis's (`* x*` isn't
+ * bold), and a style on nothing but spaces goes.
+ */
+function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
+  const units: Unit[] = []
+  const chars = (t: string, em: Set<Emphasis>) => {
+    for (const ch of t.replace(ZWSP_RE, '')) units.push({ kind: 'char', ch, em: new Set(em) })
+  }
+  for (const p of pieces) {
+    const em = new Set(p.em ?? [])
+    if (p.kind === 'text') chars(p.text, em)
+    else if (p.kind === 'raw') {
+      if (p.text !== '') units.push({ kind: 'raw', text: p.text, em })
+    } else {
+      const t = p.text.replace(ZWSP_RE, '')
+      const lead = /^\s*/u.exec(t)![0]
+      const body = t.slice(lead.length).replace(/\s+$/u, '')
+      chars(lead, em)
+      if (body !== '') units.push({ kind: 'code', text: body, mark: p.mark, em: new Set(em) })
+      chars(t.slice(lead.length + body.length), em)
+    }
+  }
+  for (const e of EMPHASES) {
+    let k = 0
+    while (k < units.length) {
+      if (!units[k]!.em.has(e)) {
+        k++
+        continue
+      }
+      let end = k
+      while (end < units.length && units[end]!.em.has(e)) end++
+      let first = k
+      while (first < end && blank(units[first]!)) first++
+      let last = end - 1
+      while (last >= first && blank(units[last]!)) last--
+      for (let x = k; x < end; x++) if (x < first || x > last) units[x]!.em.delete(e)
+      k = end
+    }
+  }
+  return units
+}
+
+/**
+ * A heading's text from its pieces: emphasis in Org's markers, nested,
+ * code as `~code~` (or `=code=`), links as given, and a zero-width space
+ * wherever Org's rule would read the text otherwise. Checked with the
+ * reader and escaped until it reads back as the pieces.
+ */
+export function writeInline(pieces: readonly InlinePiece[]): string {
+  const units = unitsOf(pieces)
+  let out = ''
+  const intended: Span[] = []
+  const raws: Atom[] = []
+  const stack: Array<{ e: Emphasis; start: number }> = []
+  // What was written last: a marker that opens, one that closes (or a code
+  // span's end, which needs what follows to close it), or anything else.
+  let last: 'open' | 'close' | 'other' = 'other'
+
+  // Read through a function: the closures below change `last`.
+  const justOpened = () => last === 'open'
+  /** Before `first`, the next character out: a closing marker wants room. */
+  const room = (first: string | undefined) => {
+    if (last === 'close' && !isPost(first)) out += ZWSP
+  }
+  const open = (e: Emphasis) => {
+    room(MARK[e])
+    if (!justOpened() && !isPre(out[out.length - 1])) out += ZWSP
+    stack.push({ e, start: out.length })
+    out += MARK[e]
+    last = 'open'
+  }
+  const close = () => {
+    const top = stack.pop()!
+    out += MARK[top.e]
+    intended.push({ start: top.start, end: out.length, mark: MARK[top.e] })
+    last = 'close'
+  }
+
+  for (let k = 0; k < units.length; k++) {
+    const u = units[k]!
+    const below = stack.findIndex(x => !u.em.has(x.e))
+    if (below >= 0) while (stack.length > below) close()
+    const opening = EMPHASES.filter(e => u.em.has(e) && !stack.some(x => x.e === e))
+    // A style opened again after a close can't start on a space: it goes
+    // before the markers, with the styles still open.
+    if (opening.length > 0 && blank(u)) {
+      room((u as { ch: string }).ch)
+      out += (u as { ch: string }).ch
+      last = 'other'
+      u.em = new Set(stack.map(x => x.e))
+      continue
+    }
+    for (const e of opening) open(e)
+    if (u.kind === 'char') {
+      room(u.ch)
+      out += u.ch
+      last = 'other'
+    } else if (u.kind === 'raw') {
+      room(u.text[0])
+      raws.push({ start: out.length, end: out.length + u.text.length, index: raws.length })
+      out += u.text
+      last = 'other'
+    } else {
+      room(u.mark)
+      // An opening marker just written is the contents' start, which counts.
+      if (!justOpened() && !isPre(out[out.length - 1])) out += ZWSP
+      const start = out.length
+      out += u.mark + escapeCodeBody(u.text, u.mark) + u.mark
+      intended.push({ start, end: out.length, mark: u.mark })
+      last = 'close'
+    }
+  }
+  while (stack.length > 0) close()
+
+  // Read it back. A span the writer didn't mean takes a zero-width space
+  // just inside its first marker; one that ends early, before its early end.
+  const insert = (at: number) => {
+    out = out.slice(0, at) + ZWSP + out.slice(at)
+    for (const r of [...intended, ...raws]) {
+      if (r.start >= at) r.start++
+      if (r.end >= at) r.end++
+    }
+  }
+  for (let guard = out.length + 1; guard > 0; guard--) {
+    const found = scan(out, raws).spans
+    const meant = (sp: Span) => intended.some(m => m.start === sp.start && m.end === sp.end && m.mark === sp.mark)
+    const wrong = found.find(sp => !meant(sp))
+    if (wrong === undefined) break
+    const early = intended.find(m => m.start === wrong.start && m.mark === wrong.mark && wrong.end < m.end)
+    insert(early !== undefined ? wrong.end - 1 : wrong.start + 1)
+  }
+  return out
+}
+
+/** `text` with its backtick pairs as code: the editor's rule for what is typed. */
+export function textToContent(text: string): string {
+  return writeInline(backtickPieces(text))
+}
+
+/** Org's emphasis marker for a style, and the style a marker makes. */
+export function emphasisMark(e: Emphasis): string {
+  return MARK[e]
+}
+export function emphasisOfMark(c: string): Emphasis | undefined {
+  return BY_MARK[c]
+}
+
+/**
+ * Typed text that has just closed an emphasis at `caret`: Org's rule reads a
+ * span whose closing marker is the character before the caret. The span's
+ * start and end in `text`, or null.
+ */
+export function emphasisClosedAt(text: string, caret: number): { start: number; end: number; em: Emphasis } | null {
+  const closing = text[caret - 1]
+  const em = closing === undefined ? undefined : BY_MARK[closing]
+  if (em === undefined || caret < 3) return null
+  for (const sp of scan(text, []).spans) {
+    if (sp.end === caret && sp.mark === closing) return { start: sp.start, end: sp.end, em }
+  }
+  return null
+}

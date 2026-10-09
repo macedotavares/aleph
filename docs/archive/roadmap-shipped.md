@@ -1149,6 +1149,19 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, E1 — inline emphasis (✅ shipped 2026-10-09)
+
+Planned in [`plans/inline-emphasis.md`](../plans/inline-emphasis.md). The
+queue's rationale, moved with it:
+
+  - **E1 next**: the gesture a newcomer tries within minutes; it follows
+    C2's pattern for markers.
+
+What shipped (As built): bold, italic, underline and strikethrough in Org's
+markup, nested, around pills and code; typed closing markers and the four
+shortcuts; no markers in the row. Highlight waits for a syntax: Org reads
+`==text==` as verbatim.
+
 ## Phase 1, DT3 — Org's repeaters (✅ shipped 2026-10-09)
 
 Planned with DT1 and DT2 in [`plans/datetime.md`](../plans/datetime.md).

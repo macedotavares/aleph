@@ -141,7 +141,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 
 ```
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
-→ DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 → K1 → K2 → TV1 → ST1 → V1 → FD → MD1 → MD2 → MD3
+→ DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 → K2 → TV1 → ST1 → V1 → FD → MD1 → MD2 → MD3
 → W1 → W2 → W3 → E2 → VZ1 → VZ2
 ```
 
@@ -167,8 +167,7 @@ Rationale:
 - **The decision round's stages** (set 2026-10-09, in the author's order).
   Each entry in `TASKS.md` holds its answers; each stage is planned first.
   - **DT1 first** (✅ DT1–DT3 shipped 2026-10-09; the rationale is archived).
-  - **E1 next**: the gesture a newcomer tries within minutes; it follows
-    C2's pattern for markers.
+  - **E1 next** (✅ shipped 2026-10-09, highlight waiting; the rationale is archived).
   - **K1 before K2**: the palette builds the list of actions and their
     keys that the Settings section for shortcuts reads.
   - **TV1** pairs the Trash view with the sidebar's folded group, the one

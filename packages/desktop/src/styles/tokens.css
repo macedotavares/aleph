@@ -276,6 +276,9 @@
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
+  /* Bold emphasis in text (E1): a step bolder than the line it sits in, so
+     a semibold title's bold still shows. */
+  --weight-emphasis: bolder;
 
   /* Caption: counts, chips, metadata, breadcrumbs. The floor: nothing is
      set smaller. 15 / 1.25 = 12px. */

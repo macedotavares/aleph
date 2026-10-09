@@ -1,3 +1,4 @@
+import type { Emphasis } from '@aleph/shared'
 // The platform's command modifier: Cmd on the Mac, Ctrl elsewhere.
 //
 // Aleph's shortcuts used to take either key, so on the Mac every Ctrl chord
@@ -10,6 +11,17 @@ export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.p
 /** The shortcut modifier is held: Cmd on the Mac, Ctrl elsewhere. */
 export function isModKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return IS_MAC ? e.metaKey : e.ctrlKey
+}
+
+/**
+ * The emphasis a key makes in text (E1, docs/plans/inline-emphasis.md):
+ * Cmd+B bold, Cmd+I italic, Cmd+U underline, Cmd+Shift+X strikethrough.
+ */
+export function emphasisShortcut(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; key: string }): Emphasis | null {
+  if (!isModKey(e) || e.altKey) return null
+  const key = e.key.toLowerCase()
+  if (e.shiftKey) return key === 'x' ? 'strike' : null
+  return key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null
 }
 
 /** A Ctrl+click on the Mac, which is a right-click there. */

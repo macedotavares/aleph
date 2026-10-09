@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findCodeSpans, plainInline, readInline, writeInline, type InlinePiece } from './org-code.js'
+import { findCodeSpans, readInline, type InlinePiece } from './org-code.js'
+import { plainInline, writeInline } from './org-inline.js'
 
 const Z = '​'
 const LINK = '[[id:x][y]]'

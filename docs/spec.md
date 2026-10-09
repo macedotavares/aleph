@@ -707,7 +707,18 @@ A block's text is Org heading text: plain text, with links inside it.
   space goes in, Org's escape. Inside code, typing stays text: no link, no
   menu. Plain-text surfaces (a pill's label, breadcrumbs, search) read code
   as its text (C2, `docs/plans/code-and-type.md`).
-- **Other inline markup** (`*bold*`, `/italic/`) is not built.
+- **Emphasis** is Org's own markup: `*bold*`, `/italic/`, `_underline_`
+  and `+strike+`, nested as Org nests them (`*/both/*`), and around pills
+  and code. A closing marker typed where Org's rule closes a span styles
+  it, and the markers go; Cmd+B, Cmd+I, Cmd+U and Cmd+Shift+X style a
+  selection, or take the style off when all of it has it, and with no
+  selection set the style for what is typed next. Text typed at a run's end
+  takes its styles, as in Notes. No markers show: a run is drawn in its
+  styles, bold a step bolder than its line. Where Org's rule would read the
+  text otherwise, a zero-width space goes in, as for code. Plain-text
+  surfaces read emphasis as its text (E1,
+  `docs/plans/inline-emphasis.md`). Highlight is not built: its syntax
+  waits for a decision, since Org reads `==text==` as verbatim.
 
 Heading text never holds a line break; a paste of several lines becomes
 several rows.
@@ -3189,6 +3200,12 @@ Emacs), loads as a copy with a fresh ID. `CLAUDE.md` holds the rules.
 children. A line that would read as structure (`* …`, `:PROPERTIES:`, a
 planning keyword) gets Org's comma escape. Notes are written with LF line
 endings, no trailing spaces, and no blank lines at either end.
+
+**Inline markup** in a heading's text is Org's: `~code~` (or `=verbatim=`
+as Emacs wrote it), `*bold*`, `/italic/`, `_underline_` and `+strike+`,
+nested as Org nests them, read and written by Org's rule for markers; a
+zero-width space is Org's escape where the rule would read the text
+otherwise (§5.2).
 
 **Links:**
 

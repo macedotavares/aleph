@@ -1625,6 +1625,30 @@ code.inline-code {
   color: transparent;
 }
 
+/* Inline emphasis (E1, docs/plans/inline-emphasis.md): a run of text, code
+   and pills with its styles as classes, no markers. Bold is a step bolder
+   than the line around it, so a semibold title's bold still shows. The
+   lines are the text's own colour, and carry into a pill inside. */
+.em-bold {
+  font-weight: var(--weight-emphasis);
+}
+
+.em-italic {
+  font-style: italic;
+}
+
+.em-underline {
+  text-decoration-line: underline;
+}
+
+.em-strike {
+  text-decoration-line: line-through;
+}
+
+.em-underline.em-strike {
+  text-decoration-line: underline line-through;
+}
+
 /* A code block (C3, docs/plans/code-and-type.md): a row whose text is code,
    in the code face on the code ground, its lines as typed and wrapped. The
    bullet and the row's badges sit on the first code line, which the ground's

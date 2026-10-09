@@ -16,12 +16,15 @@ import {
   UNTITLED_SEARCH_LABEL,
   UNTITLED_TRAIL_LABEL,
   codeTitle,
+  emphasisKey,
   formatOrgFileLink,
   isImageFileName,
-  readInline,
+  readStyled,
   unescapeOrgLabel,
   writeInline,
+  type Emphasis,
   type InlinePiece,
+  type InlineSegment,
   type OrgCodeMark,
 } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
@@ -128,6 +131,7 @@ interface LinkToken {
   label: string
   /** The link as written, for a writer that puts it back. */
   raw: string
+  em: Emphasis[]
 }
 
 /** `[[file:assets/…][label]]` — an attachment (docs/plans/attachments.md). */
@@ -136,11 +140,13 @@ interface FileToken {
   path: string
   label: string
   raw: string
+  em: Emphasis[]
 }
 
 interface TextToken {
   type: 'text'
   value: string
+  em: Emphasis[]
 }
 
 /** Inline code (C2, docs/plans/code-and-type.md): `~code~` in the file. */
@@ -148,23 +154,25 @@ interface CodeToken {
   type: 'code'
   value: string
   mark: OrgCodeMark
+  em: Emphasis[]
 }
 
 type Token = LinkToken | FileToken | TextToken | CodeToken
+type LinkLike = Omit<LinkToken, 'em'> | Omit<FileToken, 'em'>
 
 // Walk content and split into a flat list of top-level tokens. A link's
 // label is recursively flattened to plain text — nested inner links lose
 // their styling, since the outer link already represents the reference.
-// The text between links is read for inline code, with the links' brackets
-// as its neighbours, as Org reads it (`readInline`).
+// The text around the links is read for inline code and emphasis, the links
+// kept whole, as Org reads it (`readStyled`): an emphasis can hold a link
+// (E1, docs/plans/inline-emphasis.md).
 function tokenize(content: string): Token[] {
-  const out: Token[] = []
+  const segments: InlineSegment[] = []
+  const links: LinkLike[] = []
   let i = 0
   let textStart = 0
   const pushText = (from: number, to: number) => {
-    for (const piece of readInline(content, from, to)) {
-      out.push(piece.kind === 'code' ? { type: 'code', value: piece.text, mark: piece.mark } : { type: 'text', value: piece.text })
-    }
+    segments.push({ kind: 'text', text: content.slice(from, to) })
   }
 
   while (i < content.length) {
@@ -209,21 +217,29 @@ function tokenize(content: string): Token[] {
     const rawLabel = content.slice(labelStart, j)
     const label = unescapeOrgLabel(flattenLabel(rawLabel))
     const raw = content.slice(i, j + 2)
-    out.push(isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw })
+    links[segments.length] = isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw }
+    segments.push({ kind: 'atom', text: raw })
     i = j + 2
     textStart = i
   }
 
   if (textStart < content.length) pushText(textStart, content.length)
-  return out
+  return readStyled(segments).map((p): Token => {
+    if (p.kind === 'atom') return { ...links[p.index]!, em: p.em }
+    if (p.kind === 'code') return { type: 'code', value: p.text, mark: p.mark, em: p.em }
+    return { type: 'text', value: p.text, em: p.em }
+  })
 }
 
-/** What a row's content holds, in order: text, inline code, and links. */
+/**
+ * What a row's content holds, in order: text, inline code, and links, each
+ * with its emphasis (E1), empty for none.
+ */
 export type LinkPiece =
-  | { kind: 'text'; text: string }
-  | { kind: 'code'; text: string; mark: OrgCodeMark }
-  | { kind: 'link'; id: string; label: string }
-  | { kind: 'file'; path: string; label: string }
+  | { kind: 'text'; text: string; em: Emphasis[] }
+  | { kind: 'code'; text: string; mark: OrgCodeMark; em: Emphasis[] }
+  | { kind: 'link'; id: string; label: string; em: Emphasis[] }
+  | { kind: 'file'; path: string; label: string; em: Emphasis[] }
 
 /**
  * `content` as pieces, read the one way every renderer reads a row's links:
@@ -233,10 +249,10 @@ export type LinkPiece =
  */
 export function linkPieces(content: string): LinkPiece[] {
   return tokenize(content).map((t): LinkPiece => {
-    if (t.type === 'text') return { kind: 'text', text: t.value }
-    if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark }
-    if (t.type === 'file') return { kind: 'file', path: t.path, label: t.label }
-    return { kind: 'link', id: t.id, label: t.label }
+    if (t.type === 'text') return { kind: 'text', text: t.value, em: t.em }
+    if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark, em: t.em }
+    if (t.type === 'file') return { kind: 'file', path: t.path, label: t.label, em: t.em }
+    return { kind: 'link', id: t.id, label: t.label, em: t.em }
   })
 }
 
@@ -247,14 +263,14 @@ function flattenLabel(content: string): string {
   return tokenize(content).map((t) => (t.type === 'text' || t.type === 'code' ? t.value : t.label)).join('')
 }
 
-/** The pieces a writer needs: text, code, and each link as written. */
+/** The pieces a writer needs: text, code, and each link as written, with their emphasis. */
 export function contentPieces(content: string): InlinePiece[] {
   return tokenize(content).map((t): InlinePiece =>
     t.type === 'text'
-      ? { kind: 'text', text: t.value }
+      ? { kind: 'text', text: t.value, em: t.em }
       : t.type === 'code'
-        ? { kind: 'code', text: t.value, mark: t.mark }
-        : { kind: 'raw', text: t.raw },
+        ? { kind: 'code', text: t.value, mark: t.mark, em: t.em }
+        : { kind: 'raw', text: t.raw, em: t.em },
   )
 }
 
@@ -361,14 +377,38 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
 /** Replace [[id:uuid][label]] with styled spans. Plain-text segments
  * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
-  return tokenize(content)
-    .map((t) => {
-      if (t.type === 'text') return linkifyTextToHtml(t.value)
-      if (t.type === 'code') return inlineCodeHtml(t.value, t.mark)
-      if (t.type === 'file') return fileChipHtml(t.path, t.label)
-      return linkHtml(t.id, t.label)
-    })
-    .join('')
+  return emphasisRuns(tokenize(content), (t) => {
+    if (t.type === 'text') return linkifyTextToHtml(t.value)
+    if (t.type === 'code') return inlineCodeHtml(t.value, t.mark)
+    if (t.type === 'file') return fileChipHtml(t.path, t.label)
+    return linkHtml(t.id, t.label)
+  })
+}
+
+/**
+ * Inline emphasis drawn (E1, docs/plans/inline-emphasis.md): each run of
+ * neighbours with the same styles in one `span.em`, its styles as classes
+ * (`em-bold`, `em-italic`, `em-underline`, `em-strike`). No markers: they
+ * are the file's.
+ */
+export function emphasisHtml(em: readonly Emphasis[], inner: string): string {
+  if (em.length === 0) return inner
+  return `<span class="em ${em.map((e) => `em-${e}`).join(' ')}" data-em="${em.join(' ')}">${inner}</span>`
+}
+
+/** `items` drawn by `draw`, neighbours with the same styles in one run. */
+export function emphasisRuns<T extends { em: Emphasis[] }>(items: readonly T[], draw: (item: T) => string): string {
+  let html = ''
+  let k = 0
+  while (k < items.length) {
+    const key = emphasisKey(items[k]!.em)
+    let inner = ''
+    let end = k
+    while (end < items.length && emphasisKey(items[end]!.em) === key) inner += draw(items[end++]!)
+    html += emphasisHtml(items[k]!.em, inner)
+    k = end
+  }
+  return html
 }
 
 /**
@@ -395,7 +435,7 @@ export function withFileNodes(content: string): string {
     const node = fileNodeOf(p.text.slice(5, p.text.indexOf(']')))
     if (node === undefined) return p
     changed = true
-    return { kind: 'raw', text: formatOrgFileLink(node.path, node.label) }
+    return { kind: 'raw', text: formatOrgFileLink(node.path, node.label), em: p.em ?? [] }
   })
   return changed ? writeInline(pieces) : content
 }

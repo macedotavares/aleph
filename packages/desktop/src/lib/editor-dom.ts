@@ -16,16 +16,26 @@
 // scrambles its structure when a key lands beside a mark, so the DOM is read
 // in text order (`readEditor`), which a save and the repair after an input
 // (`repairInlineCode`) share.
+//
+// Inline emphasis (E1, docs/plans/inline-emphasis.md) is a `span.em` per run
+// of neighbours with the same styles, holding text, code and pills, its
+// styles in `data-em`. No markers in the editor: they are the file's. The
+// same read takes the runs back, and the repair puts them in shape.
 // ---------------------------------------------------------------------------
 
 import {
+  EMPHASES,
+  emphasisClosedAt,
+  emphasisKey,
   formatOrgFileLink,
   formatOrgLink,
+  sortEmphasis,
   writeInline,
+  type Emphasis,
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { AUTO_LINK_HINT, backtickPieces, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, type LinkPiece } from './render-links.js'
+import { AUTO_LINK_HINT, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, type LinkPiece } from './render-links.js'
 import { fileNodeOf } from './file-nodes.js'
 
 // Zero-width space. Appended after a trailing pill so the browser has a
@@ -40,12 +50,41 @@ const ZWSP_RE = /\u200B/g
  * (docs/plans/attachments.md), both atomic, both round-tripped by
  * `serializeEditorDOM`. */
 function appendPieces(parent: Node, pieces: readonly LinkPiece[]): void {
-  for (const p of pieces) {
-    if (p.kind === 'text') appendLinkifiedText(parent, p.text)
-    else if (p.kind === 'code') parent.appendChild(buildInlineCode(p.text, p.mark))
-    else if (p.kind === 'file') parent.appendChild(buildFileChip(p.path, p.label))
-    else parent.appendChild(buildPill(p.id, p.label))
+  let k = 0
+  while (k < pieces.length) {
+    const em = pieces[k]!.em
+    const key = emphasisKey(em)
+    const host = em.length === 0 ? parent : parent.appendChild(buildEmphasis(em))
+    for (; k < pieces.length && emphasisKey(pieces[k]!.em) === key; k++) {
+      const p = pieces[k]!
+      if (p.kind === 'text') appendLinkifiedText(host, p.text)
+      else if (p.kind === 'code') host.appendChild(buildInlineCode(p.text, p.mark))
+      else if (p.kind === 'file') host.appendChild(buildFileChip(p.path, p.label))
+      else host.appendChild(buildPill(p.id, p.label))
+    }
   }
+}
+
+/** A run of emphasis (E1), its styles as classes and in `data-em`. */
+function buildEmphasis(em: readonly Emphasis[]): HTMLSpanElement {
+  const span = document.createElement('span')
+  span.className = emphasisClass(em)
+  span.dataset['em'] = em.join(' ')
+  return span
+}
+
+function emphasisClass(em: readonly Emphasis[]): string {
+  return ['em', ...em.map((e) => `em-${e}`)].join(' ')
+}
+
+function isEmphasis(node: Node): boolean {
+  return node instanceof HTMLElement && node.classList.contains('em') && node.dataset['em'] !== undefined
+}
+
+/** The styles a run's `data-em` names, in order. */
+function emphasisOf(el: HTMLElement): Emphasis[] {
+  const names = (el.dataset['em'] ?? '').split(' ')
+  return sortEmphasis(EMPHASES.filter((e) => names.includes(e)))
 }
 
 /** Walk a Node tree and emit the canonical content string. Pills
@@ -66,19 +105,18 @@ export function serializeEditorDOM(root: Node): string {
  * `setEditorContent` exactly so serialize/round-trip stays identical. */
 export function renderEditorHtml(content: string, opts: { code?: boolean } = {}): string {
   if (opts.code) return codeHtml(content)
-  let html = ''
-  let lastWasPill = false
-  for (const p of linkPieces(content)) {
-    if (p.kind === 'text') html += linkifyTextToHtml(p.text)
-    else if (p.kind === 'code') html += inlineCodeHtml(p.text, p.mark)
-    else if (p.kind === 'file') html += fileChipHtml(p.path, p.label)
-    else html += linkHtml(p.id, p.label)
-    lastWasPill = p.kind === 'link' || p.kind === 'file'
-  }
+  const pieces = linkPieces(content)
+  const html = emphasisRuns(pieces, (p) => {
+    if (p.kind === 'text') return linkifyTextToHtml(p.text)
+    if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
+    if (p.kind === 'file') return fileChipHtml(p.path, p.label)
+    return linkHtml(p.id, p.label)
+  })
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
   // pill, never when the editor is empty.
-  if (lastWasPill) html += ZWSP
-  return html
+  const last = pieces[pieces.length - 1]
+  const lastWasPill = last !== undefined && (last.kind === 'link' || last.kind === 'file') && last.em.length === 0
+  return lastWasPill ? html + ZWSP : html
 }
 
 function escapeText(s: string): string {
@@ -165,24 +203,33 @@ export function syncAutoLinks(el: HTMLElement, typingAt: number | null): boolean
   let run: ChildNode[] = []
   let runStart = 0
   const flush = () => {
-    if (run.length > 0 && syncRun(el, run, typingAt === null ? null : typingAt - runStart)) changed = true
+    if (run.length > 0 && syncRun(run, typingAt === null ? null : typingAt - runStart)) changed = true
     run = []
   }
-  for (const node of Array.from(el.childNodes)) {
-    if (node.nodeType === Node.TEXT_NODE || isAutoLink(node)) {
-      if (run.length === 0) runStart = offset
-      run.push(node)
-    } else {
-      flush()
+  // A run of emphasis (E1) holds runs of its own.
+  const visit = (parent: Node) => {
+    for (const node of Array.from(parent.childNodes)) {
+      if (node.nodeType === Node.TEXT_NODE || isAutoLink(node)) {
+        if (run.length === 0) runStart = offset
+        run.push(node)
+        offset += (node.textContent ?? '').length
+      } else if (isEmphasis(node)) {
+        flush()
+        visit(node)
+        flush()
+      } else {
+        flush()
+        offset += (node.textContent ?? '').length
+      }
     }
-    offset += (node.textContent ?? '').length
   }
+  visit(el)
   flush()
   return changed
 }
 
 /** One run of text nodes and links between pills; `caret` is run-relative. */
-function syncRun(el: HTMLElement, run: ChildNode[], caret: number | null): boolean {
+function syncRun(run: ChildNode[], caret: number | null): boolean {
   const text = run.map(n => n.textContent ?? '').join('')
   // The word under the caret: from the whitespace before it to the one after.
   let wordStart = -1
@@ -207,10 +254,11 @@ function syncRun(el: HTMLElement, run: ChildNode[], caret: number | null): boole
   if (want.length === have.length && want.every((w, i) => w.kind === have[i]!.kind && w.value === have[i]!.value)) {
     return false
   }
+  const parent = run[0]!.parentNode!
   const before = run[run.length - 1]!.nextSibling
   for (const n of run) n.remove()
   for (const seg of want) {
-    el.insertBefore(seg.kind === 'url' ? buildAutoLink(seg.value) : document.createTextNode(seg.value), before)
+    parent.insertBefore(seg.kind === 'url' ? buildAutoLink(seg.value) : document.createTextNode(seg.value), before)
   }
   return true
 }
@@ -309,7 +357,8 @@ export function getCursorOffset(el: HTMLElement): number {
 export function elementEndOffsets(el: HTMLElement): Set<number> {
   const out = new Set<number>()
   let offset = 0
-  for (const node of el.childNodes) {
+  // A run of emphasis is text: what is inside it counts (E1).
+  for (const node of inlineNodes(el)) {
     offset += node.textContent?.length ?? 0
     if (node.nodeType === Node.ELEMENT_NODE) out.add(offset)
   }
@@ -677,15 +726,15 @@ function buildInlineCode(text: string, mark: OrgCodeMark): HTMLElement {
 
 /** What the editor holds, in text order. Links and chips keep their node. */
 type ReadPiece =
-  | { kind: 'text'; text: string }
-  | { kind: 'code'; text: string; mark: OrgCodeMark }
-  | { kind: 'link'; id: string; label: string; node: HTMLElement }
-  | { kind: 'file'; path: string; label: string; node: HTMLElement }
+  | { kind: 'text'; text: string; em: Emphasis[] }
+  | { kind: 'code'; text: string; mark: OrgCodeMark; em: Emphasis[] }
+  | { kind: 'link'; id: string; label: string; node: HTMLElement; em: Emphasis[] }
+  | { kind: 'file'; path: string; label: string; node: HTMLElement; em: Emphasis[] }
 
 function toInlinePiece(p: ReadPiece): InlinePiece {
-  if (p.kind === 'link') return { kind: 'raw', text: formatOrgLink(p.id, p.label) }
-  if (p.kind === 'file') return { kind: 'raw', text: formatOrgFileLink(p.path, p.label) }
-  return p.kind === 'code' ? { kind: 'code', text: p.text, mark: p.mark } : { kind: 'text', text: p.text }
+  if (p.kind === 'link') return { kind: 'raw', text: formatOrgLink(p.id, p.label), em: p.em }
+  if (p.kind === 'file') return { kind: 'raw', text: formatOrgFileLink(p.path, p.label), em: p.em }
+  return p.kind === 'code' ? { kind: 'code', text: p.text, mark: p.mark, em: p.em } : { kind: 'text', text: p.text, em: p.em }
 }
 
 interface DomPoint {
@@ -730,6 +779,8 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
   let canonical = true
   let length = 0
   let out = newSink()
+  // The styles of the run being read (E1).
+  let em: Emphasis[] = []
   // Each point is placed once, where the walk first reaches it.
   const placed = new Set<number>()
   const place = (i: number, sink: Sink, at: number) => {
@@ -774,8 +825,8 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
     resolve(out, length)
     if (out.text !== '') {
       const last = pieces[pieces.length - 1]
-      if (last?.kind === 'text') last.text += out.text
-      else pieces.push({ kind: 'text', text: out.text })
+      if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(em)) last.text += out.text
+      else pieces.push({ kind: 'text', text: out.text, em })
       length += out.text.length
     }
     out = newSink()
@@ -846,7 +897,7 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
       resolve(body, length)
     } else {
       resolve(body, length + 1)
-      pieces.push({ kind: 'code', text: body.text, mark: code.dataset['mark'] === '=' ? '=' : '~' })
+      pieces.push({ kind: 'code', text: body.text, mark: code.dataset['mark'] === '=' ? '=' : '~', em })
       length += body.text.length + 2
     }
     out = zones.after
@@ -856,20 +907,42 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
     parent.childNodes.forEach((child, ci) => {
       pointsAt(parent, ci, out)
       if (child.nodeType === Node.TEXT_NODE) {
+        // A typing anchor typed into (E1): its zero-width space goes.
+        const t = child.textContent ?? ''
+        if (t.includes(ZWSP) && t.replace(ZWSP_RE, '') !== '') canonical = false
         addText(child, out)
         return
       }
       if (!(child instanceof HTMLElement)) return
       if (child.classList.contains('inline-link') && child.dataset['linkId']) {
         const label = child.textContent ?? ''
-        island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child }, label)
+        island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child, em }, label)
       } else if (child.classList.contains('file-chip') && child.dataset['linkId']) {
         // A mention of a file node, drawn as its chip: written as the link.
         const label = child.textContent ?? ''
-        island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child }, label)
+        island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child, em }, label)
       } else if (child.classList.contains('file-chip') && child.dataset['filePath']) {
         const label = child.textContent ?? ''
-        island(child, { kind: 'file', path: child.dataset['filePath'], label, node: child }, label)
+        island(child, { kind: 'file', path: child.dataset['filePath'], label, node: child, em }, label)
+      } else if (isEmphasis(child)) {
+        // A run of emphasis (E1): one, directly in the editor, with styles
+        // its neighbour doesn't share, holding something, and no zero-width
+        // space (a typing anchor, read once typed into).
+        const own = emphasisOf(child as HTMLElement)
+        const prev = child.previousSibling
+        if (
+          nested || em.length > 0 || own.length === 0 || child.className !== emphasisClass(own) ||
+          (prev !== null && isEmphasis(prev) && emphasisKey(emphasisOf(prev as HTMLElement)) === emphasisKey(own)) ||
+          (child.textContent ?? '').includes(ZWSP)
+        ) canonical = false
+        flush()
+        const outer = em
+        const before = pieces.length
+        em = sortEmphasis([...outer, ...own])
+        walk(child, nested)
+        flush()
+        em = outer
+        if (pieces.length === before) canonical = false
       } else if (isInlineCode(child)) {
         readCode(child, nested)
       } else if (isCodeMark(child)) {
@@ -903,21 +976,34 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
 }
 
 /** Rebuild `el` from what `readEditor` read: typed backtick pairs as code, links and chips the same nodes. */
-function rebuildEditor(el: HTMLElement, pieces: readonly ReadPiece[]): void {
+function rebuildEditor(el: HTMLElement, pieces: readonly ReadPiece[], anchorAt = -1): Text | null {
   const fragment = document.createDocumentFragment()
-  for (const p of pieces) {
-    if (p.kind === 'text') {
-      for (const q of backtickPieces(p.text)) {
-        fragment.appendChild(q.kind === 'code' ? buildInlineCode(q.text, '~') : document.createTextNode(q.text))
+  let anchor: Text | null = null
+  let k = 0
+  // A run of neighbours with the same styles in one `span.em` (E1).
+  while (k < pieces.length) {
+    const em = pieces[k]!.em
+    const key = emphasisKey(em)
+    const host: Node = em.length === 0 ? fragment : fragment.appendChild(buildEmphasis(em))
+    for (; k < pieces.length && emphasisKey(pieces[k]!.em) === key; k++) {
+      const p = pieces[k]!
+      if (k === anchorAt) {
+        anchor = document.createTextNode(ZWSP)
+        host.appendChild(anchor)
+      } else if (p.kind === 'text') {
+        for (const q of backtickPieces(p.text)) {
+          host.appendChild(q.kind === 'code' ? buildInlineCode(q.text, '~') : document.createTextNode(q.text))
+        }
+      } else if (p.kind === 'code') {
+        host.appendChild(buildInlineCode(p.text, p.mark))
+      } else {
+        host.appendChild(p.node)
       }
-    } else if (p.kind === 'code') {
-      fragment.appendChild(buildInlineCode(p.text, p.mark))
-    } else {
-      fragment.appendChild(p.node)
     }
   }
   el.replaceChildren(fragment)
   ensureTrailingTextNode(el)
+  return anchor
 }
 
 /** Select from `start` to `end`, offsets in the editor's text. */
@@ -957,11 +1043,140 @@ export function repairInlineCode(el: HTMLElement, opts: { event?: Event } = {}):
   if ((opts.event as InputEvent | undefined)?.isComposing) return false
   const points = selectionPoints(el)
   const read = readEditor(el, points)
+  if (closeTypedEmphasis(el, read, opts.event)) return true
   if (read.canonical) return false
   rebuildEditor(el, read.pieces)
   const [start, end] = read.offsets
   if (start !== undefined && start >= 0) selectOffsets(el, start, end !== undefined && end >= 0 ? end : start)
   return true
+}
+
+/** A piece's length in the editor's visible text. */
+function visibleLength(p: ReadPiece): number {
+  return p.kind === 'code' ? p.text.length + 2 : p.kind === 'text' ? p.text.length : p.label.length
+}
+
+/**
+ * A closing marker just typed (E1): when Org's rule reads an emphasis
+ * ending at the caret in the text it was typed into, `*bold*` becomes bold,
+ * its markers go, and the caret waits just after it, outside, on an anchor:
+ * what is typed next is plain. Only at the caret, so text read from the
+ * file, or pasted, stays as it is.
+ */
+function closeTypedEmphasis(el: HTMLElement, read: EditorRead, event: Event | undefined): boolean {
+  const input = event as InputEvent | undefined
+  if (input?.inputType !== 'insertText' || input.data === null || input.data.length !== 1) return false
+  const [start, end] = read.offsets
+  if (start === undefined || start < 0 || start !== end) return false
+  let base = 0
+  for (let k = 0; k < read.pieces.length; k++) {
+    const p = read.pieces[k]!
+    const len = visibleLength(p)
+    if (p.kind === 'text' && start > base && start <= base + len) {
+      const span = emphasisClosedAt(p.text, start - base)
+      if (span === null) return false
+      const parts: ReadPiece[] = [
+        { kind: 'text', text: p.text.slice(0, span.start), em: p.em },
+        { kind: 'text', text: p.text.slice(span.start + 1, span.end - 1), em: sortEmphasis([...p.em, span.em]) },
+        { kind: 'text', text: '\u200B', em: p.em },
+        { kind: 'text', text: p.text.slice(span.end), em: p.em },
+      ]
+      const kept = parts.filter((q, i) => i === 2 || (q.kind === 'text' && q.text !== ''))
+      const pieces = [...read.pieces.slice(0, k), ...kept, ...read.pieces.slice(k + 1)]
+      const anchor = rebuildEditor(el, pieces, k + kept.indexOf(parts[2]!))
+      placeCaret(anchor)
+      return true
+    }
+    base += len
+  }
+  return false
+}
+
+/** The caret just after a typing anchor's zero-width space. */
+function placeCaret(anchor: Text | null): void {
+  const sel = window.getSelection()
+  if (!anchor || !sel) return
+  const range = document.createRange()
+  range.setStart(anchor, anchor.length)
+  range.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+/**
+ * Cmd+B, Cmd+I, Cmd+U and Cmd+Shift+X (E1). On a selection: `style` goes on
+ * every character, pill and code span in it, or comes off when all of them
+ * have it; the spaces at the selection's ends stay as they are. With the
+ * caret alone it sets the style for what is typed next, from the styles
+ * before the caret: an anchor holds the caret, and the text typed into it
+ * takes them. Refused (the caller rings the bell) inside code, which takes
+ * no emphasis of its own, or on a selection of nothing but spaces.
+ */
+export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'refused' {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+
+  // The text as units: each character, code span and link whole, with its styles.
+  type Unit = { piece: ReadPiece; ch: string | null; at: number; len: number; em: Emphasis[] }
+  const units: Unit[] = []
+  let at = 0
+  for (const p of read.pieces) {
+    if (p.kind === 'text') for (const ch of p.text) units.push({ piece: p, ch, at: at++, len: 1, em: p.em })
+    else {
+      units.push({ piece: p, ch: null, at, len: visibleLength(p), em: p.em })
+      at += visibleLength(p)
+    }
+  }
+
+  if (s === e) {
+    if (caretInInlineCode(el, s)) return 'refused'
+    // The styles typing would take here: the character's before the caret,
+    // or the one's after it at the start.
+    const before = units.find((u) => u.at < s && u.at + u.len >= s && u.at + u.len === s) ?? null
+    const after = units.find((u) => u.at === s) ?? null
+    const now = (before ?? after)?.em ?? []
+    const next = now.includes(style) ? now.filter((x) => x !== style) : sortEmphasis([...now, style])
+    const pieces: ReadPiece[] = []
+    let anchorAt = -1
+    const pushChar = (u: Unit) => {
+      const last = pieces[pieces.length - 1]
+      if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(u.em) && anchorAt !== pieces.length - 1) last.text += u.ch!
+      else pieces.push({ kind: 'text', text: u.ch!, em: u.em })
+    }
+    const anchor = () => {
+      anchorAt = pieces.length
+      pieces.push({ kind: 'text', text: '\u200B', em: next })
+    }
+    for (const u of units) {
+      if (u.at === s && anchorAt < 0) anchor()
+      if (u.ch !== null) pushChar(u)
+      else pieces.push(u.piece)
+    }
+    if (anchorAt < 0) anchor()
+    placeCaret(rebuildEditor(el, pieces, anchorAt))
+    return 'changed'
+  }
+
+  const picked = units.filter((u) => u.at < e && u.at + u.len > s)
+  while (picked.length > 0 && picked[0]!.ch !== null && /\s/u.test(picked[0]!.ch!)) picked.shift()
+  while (picked.length > 0 && picked[picked.length - 1]!.ch !== null && /\s/u.test(picked[picked.length - 1]!.ch!)) picked.pop()
+  if (picked.length === 0) return 'refused'
+  const on = !picked.every((u) => u.em.includes(style))
+  for (const u of picked) u.em = on ? sortEmphasis([...u.em, style]) : u.em.filter((x) => x !== style)
+
+  const pieces: ReadPiece[] = []
+  for (const u of units) {
+    const last = pieces[pieces.length - 1]
+    if (u.ch === null) pieces.push({ ...u.piece, em: u.em })
+    else if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(u.em)) last.text += u.ch
+    else pieces.push({ kind: 'text', text: u.ch, em: u.em })
+  }
+  rebuildEditor(el, pieces)
+  syncAutoLinks(el, null)
+  // Emphasis adds no characters: the selection stays where it was.
+  selectOffsets(el, s, e)
+  return 'changed'
 }
 
 
@@ -974,23 +1189,34 @@ export function repairInlineCode(el: HTMLElement, opts: { event?: Event } = {}):
 // anchor's space goes.
 const compositionAnchors = new Set<Text>()
 
+/** `el`'s children, a run of emphasis read as its own children (E1). */
+function inlineNodes(el: HTMLElement): ChildNode[] {
+  const out: ChildNode[] = []
+  for (const node of Array.from(el.childNodes)) {
+    if (isEmphasis(node)) out.push(...Array.from(node.childNodes))
+    else out.push(node)
+  }
+  return out
+}
+
 /** At a composition's start: move a caret beside a mark onto an anchor. */
 export function anchorComposition(el: HTMLElement): void {
   const sel = window.getSelection()
   if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !el.contains(sel.anchorNode)) return
   const caret = getCursorOffset(el)
   let offset = 0
-  for (const node of Array.from(el.childNodes)) {
+  for (const node of inlineNodes(el)) {
     const len = node.textContent?.length ?? 0
     if (isInlineCode(node)) {
       const code = node as HTMLElement
+      const host = code.parentNode!
       const prev = code.previousSibling
       const textBefore = prev?.nodeType === Node.TEXT_NODE && (prev.textContent ?? '').replace(ZWSP_RE, '') !== ''
       let parent: Node | null = null
       let before: Node | null = null
       if (caret === offset + 1) [parent, before] = [code, code.childNodes[1] ?? null]
-      else if (caret === offset + len) [parent, before] = [el, code.nextSibling]
-      else if (caret === offset && !textBefore) [parent, before] = [el, code]
+      else if (caret === offset + len) [parent, before] = [host, code.nextSibling]
+      else if (caret === offset && !textBefore) [parent, before] = [host, code]
       if (parent) {
         const anchor = document.createTextNode(ZWSP)
         parent.insertBefore(anchor, before)
@@ -1034,7 +1260,7 @@ export function releaseCompositionAnchors(): void {
 export function inlineCodeRanges(el: HTMLElement): Array<{ start: number; end: number }> {
   const out: Array<{ start: number; end: number }> = []
   let offset = 0
-  for (const node of el.childNodes) {
+  for (const node of inlineNodes(el)) {
     const len = node.textContent?.length ?? 0
     if (isInlineCode(node)) out.push({ start: offset + 1, end: offset + len - 1 })
     offset += len
@@ -1094,7 +1320,7 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
 
   // The text as units: each character with its offset, links and chips whole.
   type Unit =
-    | { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number }
+    | { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
     | { kind: 'island'; piece: ReadPiece; at: number; len: number }
   const units: Unit[] = []
   let at = 0
@@ -1104,10 +1330,10 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
       at += p.label.length
     } else if (p.kind === 'code') {
       at += 1
-      for (const ch of p.text) units.push({ kind: 'char', ch, code: true, mark: p.mark, at: at++ })
+      for (const ch of p.text) units.push({ kind: 'char', ch, code: true, mark: p.mark, at: at++, em: p.em })
       at += 1
     } else {
-      for (const ch of p.text) units.push({ kind: 'char', ch, code: false, mark: '~', at: at++ })
+      for (const ch of p.text) units.push({ kind: 'char', ch, code: false, mark: '~', at: at++, em: p.em })
     }
   }
   const chars = units.filter((u): u is Extract<Unit, { kind: 'char' }> => u.kind === 'char')
@@ -1140,14 +1366,15 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
   const chosen = new Set(picked)
   for (const c of picked) c.code = makeCode
 
-  // Back to pieces: neighbouring code characters make one span.
+  // Back to pieces: neighbouring code characters with the same emphasis
+  // make one span.
   const pieces: ReadPiece[] = []
   const newAt = new Map<Unit, number>()
   let o = 0
-  let run: { text: string; marks: Set<OrgCodeMark> } | null = null
+  let run: { text: string; marks: Set<OrgCodeMark>; em: Emphasis[] } | null = null
   const endRun = () => {
     if (!run) return
-    pieces.push({ kind: 'code', text: run.text, mark: run.marks.size === 1 && run.marks.has('=') ? '=' : '~' })
+    pieces.push({ kind: 'code', text: run.text, mark: run.marks.size === 1 && run.marks.has('=') ? '=' : '~', em: run.em })
     o += 1
     run = null
   }
@@ -1160,8 +1387,9 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
       continue
     }
     if (u.code) {
+      if (run && emphasisKey(run.em) !== emphasisKey(u.em)) endRun()
       if (!run) {
-        run = { text: '', marks: new Set() }
+        run = { text: '', marks: new Set(), em: u.em }
         o += 1
       }
       run.text += u.ch
@@ -1169,8 +1397,8 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
     } else {
       endRun()
       const last = pieces[pieces.length - 1]
-      if (last?.kind === 'text') last.text += u.ch
-      else pieces.push({ kind: 'text', text: u.ch })
+      if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(u.em)) last.text += u.ch
+      else pieces.push({ kind: 'text', text: u.ch, em: u.em })
     }
     newAt.set(u, o)
     o += 1

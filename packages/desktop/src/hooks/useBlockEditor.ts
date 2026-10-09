@@ -30,6 +30,7 @@ import {
   splitAtCursor,
   stepOverCodeMark,
   syncAutoLinks,
+  toggleEmphasis,
   toggleInlineCode,
 } from '../lib/editor-dom.js'
 import { joinContent, textToContent } from '../lib/render-links.js'
@@ -40,7 +41,7 @@ import { takePasteAsClones } from '../lib/edit-menu.js'
 import { ROWS_CLIPBOARD_MIME, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
-import { isModKey } from '../lib/keys.js'
+import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -754,6 +755,24 @@ export function useBlockEditor({
           setSelectionMention({ start: range.start, end: range.end, label: range.label })
           return
         }
+      }
+
+      // Cmd+B, Cmd+I, Cmd+U, Cmd+Shift+X: emphasis on the selection, or for
+      // what is typed next (E1). A step of its own, after the typing before
+      // it. Chrome's own <b>, <i> and <u> are kept out.
+      const emphasis = emphasisShortcut(e)
+      if (emphasis !== null) {
+        e.preventDefault()
+        closeTypingRun()
+        if (toggleEmphasis(el, emphasis) === 'refused') {
+          ringRowBell(el)
+          return
+        }
+        const content = serializeEditorDOM(el)
+        updateTextEdit(blockId, content, null)
+        settleTextEdit(blockId, content)
+        void saveContent(content)
+        return
       }
 
       // Cmd+E: inline code on the selection, or off the code the caret is
