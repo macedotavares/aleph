@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockProperty, PropertyValue, SavedAsset } from '@aleph/shared'
 import { dateValueLabel, formatOrgFileLink, generateKeyBetween, isSystemFieldType, hasFigure } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -105,6 +105,22 @@ function ValuesField({
   const [pickFor, setPickFor] = useState<string | null>(null)
   // What was typed on the empty row, for the picker's "Type a date".
   const [pickSeed, setPickSeed] = useState('')
+  // A pick swaps the value's block, and the row with it (its key holds the
+  // ref): the caret comes back to the new row, right of its pill, in the
+  // commit that mounts it. The focus keeper did this from its 60 ms
+  // fallback, which a slow refetch outran: the caret landed on the row
+  // above (CRITICAL, 2026-10-09, and its e2e under the whole suite's load).
+  const [refocus, setRefocus] = useState<{ id: string; from: string | null } | null>(null)
+  useLayoutEffect(() => {
+    if (refocus === null) return
+    const v = property.values.find((x) => x.id === refocus.id)
+    if (v === undefined) { setRefocus(null); return }
+    if (v.refBlockId === refocus.from) return
+    const row = valuesRef.current?.querySelector<HTMLElement>(`[data-property-value-id="${CSS.escape(refocus.id)}"]`)
+    const target = row ? rowFocusable(row) : null
+    if (target) focusRowEdge(target, 'right')
+    setRefocus(null)
+  }, [refocus, property.values])
 
   const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
@@ -205,6 +221,7 @@ function ValuesField({
           onHoist={onHoist}
           ancestorIds={ancestorIds}
           onLastValueRemoved={() => setFocusAddRow(true)}
+          onPicked={() => setRefocus({ id: v.id, from: v.refBlockId })}
           onToName={onToName}
           openPickerOnMount={isDate && v.refBlockId === pickFor}
           pickerSeed={pickSeed}
@@ -213,6 +230,8 @@ function ValuesField({
       {isEmpty && (
         <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
           <AddBlockRow
+            // Listed after the field's values by `BlockPropertiesSection`.
+            stopKey={`stop:add:${property.id}`}
             onAdd={() => {
               setPickSeed('')
               return handleAddValue()

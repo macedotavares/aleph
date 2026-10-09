@@ -110,6 +110,8 @@ interface PropertyValueOutlineItemProps {
   ancestorIds: string[]
   /** This row removed the field's last value; the field decides where the caret goes. */
   onLastValueRemoved?: () => void
+  /** A pick swapped the value's block, and the row with it: the field puts the caret back on the new row. */
+  onPicked?: (() => void) | undefined
   /** A Date value the user just made: its picker opens as the cell mounts. */
   openPickerOnMount?: boolean
   /** What was typed on the empty row, for that picker's "Type a date". */
@@ -161,6 +163,7 @@ function PropertyValueRow({
   onHoist,
   ancestorIds,
   onLastValueRemoved,
+  onPicked,
   onToName,
   block,
 }: PropertyValueOutlineItemProps & { block: Block }) {
@@ -570,11 +573,12 @@ function PropertyValueRow({
       replacing.delete(value.id)
       edited.current = false
       await pickValue(value.id, prior, b)
+      onPicked?.()
       bump()
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [value.id, blockId, currentText, optionsConstrained, bump])
+  }, [value.id, blockId, currentText, optionsConstrained, bump, onPicked])
 
   const pickOutside = useCallback(async (b: Block) => {
     if (propertySourceTag === null) return
@@ -583,11 +587,12 @@ function PropertyValueRow({
       await tagAndPick(value.id, propertySourceTag, b, replacing.get(value.id))
       replacing.delete(value.id)
       edited.current = false
+      onPicked?.()
       bump()
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [propertySourceTag, value.id, bump])
+  }, [propertySourceTag, value.id, bump, onPicked])
 
   const addOption = useCallback(async (name: string) => {
     if (propertyDefId === null) return
@@ -606,11 +611,12 @@ function PropertyValueRow({
         replacing.delete(value.id)
         edited.current = false
       }
+      onPicked?.()
       bump()
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [propertyDefId, value.id, searchResult, anyNode, propertySourceTag, bump])
+  }, [propertyDefId, value.id, searchResult, anyNode, propertySourceTag, bump, onPicked])
 
   const suggestOpen = useCallback(
     (row: RowContext) =>
