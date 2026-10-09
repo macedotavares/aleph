@@ -149,6 +149,31 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
   }
 })
 
+test('Clear sits centred beside the chip, on the row and under the title', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    // How far apart the two centres are, in px (third look, 2026-10-09:
+    // the word's own line box sat 2px high).
+    const apart = (scope: string) =>
+      page.evaluate((scope) => {
+        const mid = (sel: string) => {
+          const b = document.querySelector(`${scope} ${sel}`)!.getBoundingClientRect()
+          return b.top + b.height / 2
+        }
+        return Math.abs(mid('.view-chip') - mid('.view-chip-clear'))
+      }, scope)
+    await expect(row(page, FRUIT).locator('.view-chip-clear')).toBeVisible()
+    expect(await apart(`.outline-item-row[data-row-block-id="${FRUIT}"]`)).toBeLessThanOrEqual(0.5)
+    await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title-view .view-chip-clear')).toBeVisible()
+    expect(await apart('.hoist-title-view')).toBeLessThanOrEqual(0.5)
+  } finally {
+    await ws.close()
+  }
+})
+
 test("the page title's View button opens View…, and carries a dot while a view is on", async () => {
   const ws = await launchWith(SOURCE)
   try {

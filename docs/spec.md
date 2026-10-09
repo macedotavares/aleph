@@ -2829,7 +2829,8 @@ a view, set on a parent or a search node and kept in the file on it
   dragged in from elsewhere land in their sorted place.
 - **The chip.** A row whose list has a view names it after its text,
   muted ("Created ↓ · By status · Done hidden"), the sentence in its
-  tooltip; a page, under its title. A click opens View….
+  tooltip; a page, under its title. A click opens View…; "Clear" beside
+  it, centred on the chip, takes the view off.
 
 Not built: copying a view with a Duplicate or a paste, a second sort key,
 grouping by tag. The sidebar's pins and a link's peek show the filter in

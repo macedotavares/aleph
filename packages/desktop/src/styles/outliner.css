@@ -5479,14 +5479,22 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   margin-top: var(--space-2);
 }
 
-/* "Clear" beside the chip: words alone, in the faint ink, ink on hover. */
+/* "Clear" beside the chip: the word alone, in the faint ink, ink on hover.
+   It takes the chip's box (D1's 19px, and the inline chip's 4px above), so
+   the two centre together on a row and under a title; its own line box
+   (18px, no margin) sat 2px high (third look, 2026-10-09). */
 .view-chip-clear {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  margin-top: 4px;
   border: 0;
   background: none;
   padding: 0 var(--space-2);
   color: var(--ink-faint);
   font: inherit;
   font-size: var(--type-caption-size);
+  line-height: var(--leading-none);
   cursor: pointer;
 }
 

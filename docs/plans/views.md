@@ -144,4 +144,6 @@ its tooltip; on a page, under the title. A click opens View….
   the title's View button stays while a view is on (`.is-on`), and
   "Clear" sits beside the chip too (`ViewChip`), on the row and under the
   title. A label head (equal text values) opens nothing, having no page;
-  an option's head hoists as before.
+  an option's head hoists as before. Your third look (2026-10-09): Clear
+  takes the chip's box, so the two centre together in both places;
+  `e2e/views.spec.ts` measures it.
