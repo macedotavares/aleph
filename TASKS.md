@@ -44,7 +44,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 17. **MD1** ✅ shipped 2026-10-09, figures for PDFs, audio and video ([`docs/plans/media-figures.md`](docs/plans/media-figures.md)). Then **MD2**, annotating a PDF, waiting on two choices (Outliner), and **MD3** ✅ shipped 2026-10-09, web embeds (Outliner).
 18. **W1** ✅ shipped 2026-10-09, tabs and a second window ([`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md)). Then **W2** ✅ shipped 2026-10-09, quick capture, and **W3** ✅ shipped 2026-10-09, split view (App & settings).
 19. **E2** ✅ shipped 2026-10-09, text settings: three faces, a size, a width (Styling; [`docs/plans/text-settings.md`](docs/plans/text-settings.md)).
-20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates).
+20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates). Planned 2026-10-09 ([`docs/plans/virtualization.md`](docs/plans/virtualization.md)), with measurements; it waits on two questions there: how much is virtualized, and which library.
 
 The exit stays your call on feel, after the queue.
 
@@ -56,6 +56,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Outliner
 
+- [ ] [BUG] Typing slows as a page grows: 20 characters typed in a row take 26 ms on a page of 500 rows, 100 ms at 2,000 and 309 ms at 5,000 (packaged app, headless, 2026-10-09; `docs/plans/virtualization.md`, Measured). Something does work for every row on each keystroke or save. VZ1's plan takes it first. Filed 2026-10-09, by the autopilot.
 - [ ] [BUG] Selecting text in a task row also makes it strikethrough. Filed 2026-10-09, from the session.
 - [ ] [BUG] A space typed after an `@` name ends up inside the link, or lost. The menu stays open across spaces, so "@Livia Maranda " and Enter on "+ Create" make a node named "Livia Maranda " with the space, and its link label carries it too. Picking a result there drops the space, and the next word joins the link ("Livia Marandavai", your row on 2026-10-08). Filed 2026-10-08, from the session.
   Claude, 2026-10-08: two parts. Create trims the name (`createAndMentionBlock`), and whitespace after the query stays as text after the link (`insertMention` replaces from the `@` to the caret). The second is near the pill auto-space work set aside on 2026-10-06.
@@ -145,6 +146,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 - [ ] [IMPROVEMENT] Virtualize the outliner. Trigger: thousands of Library items, or a slow first paint. Foundation first: DnD state out of per-row hooks, selection that survives unmount, a hoist morph whose source row isn't mounted. Notes: `docs/archive/fixes-and-improvements.md:198`.
   Claude, 2026-10-07: Workflowy users keep outlines of tens of thousands of rows, and an import (Org file & data integrity) brings one in at once, so an import is a third trigger.
   Your answer, 2026-10-08: out of Parked, joins phase 1. Live drag (Alongside, phase 1) and the calendar's continuous scrolling (Calendar & dates) stand on its foundation.
+  Claude, 2026-10-09, autopilot: planned in `docs/plans/virtualization.md`, with the outline measured at 500, 2,000 and 5,000 rows (5,000 open in 2.1 s on 1 GB of heap); stopped before code, because the library is an open decision (spec, "Open") and brings a dependency. Two questions there: (1) the page's top-level rows, every row, or no windowing (recommended: top-level rows); (2) `@tanstack/react-virtual`, `react-virtuoso`, or our own (recommended: `@tanstack/react-virtual`).
   Claude, 2026-10-08, decision round: nothing in it is yours to choose; its plan is technical (the foundation first: drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted). Where it falls in phase 1's order is in `docs/roadmap.md`.
 
 ### Properties & tags
@@ -224,6 +226,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 - [ ] [FEATURE] Calendar continuous scrolling mode. As an alternative to the paged view currently implemented, users will be able to choose to view their day nodes in one continuous "page". Previous/Next day should be kept along with jump to day (calendar picker), but sticky. Consider performance issues of loading a potentially gigantic number of days: virtualization may be needed, and lazy loading. Animating the jump to day, while ensuring near-immediate availability of previous and following days, is also important. Plan if you think it's warranted here. Filed 2026-09-28.
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
   Your answer, 2026-10-08: joins phase 1, after virtualizing the outliner (Outliner), its foundation. Its sticky day controls are designed with the sticky breadcrumbs, which claim the same top of the view.
+  Claude, 2026-10-09, autopilot: waits on VZ1's two questions; its stage is the last in `docs/plans/virtualization.md`.
 - [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
   Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
   Your answer, 2026-10-09: on screen only. The year shows when the day's year isn't this one, and the stored label stays as written.

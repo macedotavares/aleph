@@ -176,7 +176,9 @@ Rationale:
     step on top.
   - **W1 before W2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **VZ1 before VZ2**: continuous scrolling stands on virtualization's
-    foundation, and so does live drag.
+    foundation, and so does live drag. Planned 2026-10-09 in
+    [`plans/virtualization.md`](./plans/virtualization.md); two questions
+    wait there before code.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging

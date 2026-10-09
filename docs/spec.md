@@ -3609,7 +3609,7 @@ FTS5 table with its three triggers.
 | CRDT library, and what the org file means for shared blocks | Phase 4 |
 | The federation protocol, JSON-LD, the open format spec | Phase 5 |
 | AI | Undecided (§16) |
-| Virtualisation library | When virtualisation comes back from Parked |
+| Virtualisation library, and how much is virtualized | VZ1, `docs/plans/virtualization.md` |
 | Functions, archival export | Unscheduled |
 | Which git, when it commits, what it tracks | With versioning (roadmap, Versioning and history) |
 | Live reload of outside edits; a single-instance lock | `TASKS.md` |
