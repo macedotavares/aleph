@@ -64,10 +64,13 @@ your order.
 
 **Grouping.** By a field's first value. Groups follow the value's order
 (an option field's options, as listed); the rows with none come last,
-under "No <field>". A value that is a node heads its group as that node's
-row, in a header's dress: the caption size, semibold, its bullet hidden
-with its column kept, its menu kept, and a click opens the node. Any
-other value heads it as a plain label.
+under "No <field>". A value that is a node (an option, a mentioned node:
+a block with a place, or one several values hold) heads its group as that
+node's row, in a header's dress: the caption size, semibold, its bullet
+hidden with its column kept, its menu kept, and a click opens the node.
+Any other value heads it as a plain label, and equal values share one
+group: a value block of the row's own, which every value the app makes
+has, is text here.
 
 **Hide completed.** Done tasks (a ticked checkbox, or a tag's task in its
 done state) leave the list.
@@ -112,3 +115,9 @@ its tooltip; on a page, under the title. A click opens View….
   question; the `setBlockView` undo step.
 - Tests: `services/views.test.ts`, `org-writer.test.ts`,
   `kept-index.test.ts`, `e2e/views.spec.ts`.
+
+## Review fixes (2026-10-09)
+
+- R2, the duplicated groups: each row's value is a block of its own, and
+  groups were keyed by that block, so every recipe's "4" headed a group of
+  one. `placeInView` keys a value by its text unless it is a node.

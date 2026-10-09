@@ -30,6 +30,9 @@ const APPLE = 'vw000000-0000-4000-a000-000000000012'
 const FIG = 'vw000000-0000-4000-a000-000000000013'
 const DATE = 'vw000000-0000-4000-a000-000000000014'
 const TASK_TAG = 'vw000000-0000-4000-a000-000000000020'
+const DOSES = 'vw000000-0000-4000-a000-000000000030'
+// Each row's value is a block of its own, as every value the app makes is.
+const dose = (n: number) => `vw000000-0000-4000-a000-00000000004${n}`
 
 const h = (lvl: number, title: string, id: string, extra = '') =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
@@ -38,17 +41,18 @@ const SOURCE =
   h(1, 'Root', ROOT) +
   h(2, 'Home', HOME) +
   h(3, 'Fruit', LIST, ':SORT: field status desc\n:GROUP: field status\n:FILTER: hide-done\n') +
-  h(4, 'Pear', PEAR, `:status: [[id:${TODO}][To do]]\n`) +
-  h(4, 'Apple', APPLE, `:status: [[id:${DOING}][Doing]]\n`) +
-  h(4, 'DONE Fig', FIG) +
-  h(4, 'Date', DATE, `:status: [[id:${TODO}][To do]]\n`) +
+  h(4, 'Pear', PEAR, `:status: [[id:${TODO}][To do]]\n:doses: [[id:${dose(1)}][4]]\n`) +
+  h(4, 'Apple', APPLE, `:status: [[id:${DOING}][Doing]]\n:doses: [[id:${dose(2)}][2]]\n`) +
+  h(4, 'DONE Fig', FIG, `:doses: [[id:${dose(3)}][4]]\n`) +
+  h(4, 'Date', DATE, `:status: [[id:${TODO}][To do]]\n:doses: [[id:${dose(4)}][4]]\n`) +
   h(2, 'Tags', TAGS) +
   h(3, 'thing', TASK_TAG) +
   h(2, 'Properties', PROPS) +
   h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', OPTIONS, ':KIND: options\n') +
   h(5, 'To do', TODO) +
-  h(5, 'Doing', DOING)
+  h(5, 'Doing', DOING) +
+  h(3, 'doses', DOSES, ':TYPE: number\n:MULTI: false\n')
 
 function withWorkspace(fn: (ctx: Ctx, db: Database) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-views-'))
@@ -132,6 +136,22 @@ describe("a list's view", () => {
         ['Doing', 'Apple'],
         ['No status', 'Fig'],
       ])
+    })
+  })
+
+  it('groups equal values that are blocks of their own as one, under a label', () => {
+    withWorkspace((ctx) => {
+      setBlockView(ctx, LIST, { sort: null, groupPropertyId: DOSES, hideDone: false })
+      const shown = [...getChildren(ctx, LIST)].sort((a, b) => a.view!.rank - b.view!.rank)
+      expect(shown.map(r => [r.view!.group?.label, r.block.content])).toEqual([
+        ['2', 'Apple'],
+        ['4', 'Pear'],
+        ['4', 'Fig'],
+        ['4', 'Date'],
+      ])
+      const fours = shown.filter(r => r.view!.group?.label === '4').map(r => r.view!.group)
+      expect(new Set(fours.map(g => g!.key)).size).toBe(1)
+      expect(fours.every(g => g!.nodeId === null)).toBe(true)
     })
   })
 })

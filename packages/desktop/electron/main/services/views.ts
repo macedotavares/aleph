@@ -149,13 +149,24 @@ function rowText(content: string): string {
   return plainInline(stripOrgLinks(content)).trim()
 }
 
+interface FieldValue {
+  value: string
+  refId: string | null
+  /**
+   * The node the value is, when it is one: an option, a mentioned node. A
+   * value block of the row's own (every value the app makes has one) is
+   * none: it reads as its text, so equal values group as one.
+   */
+  nodeId: string | null
+}
+
 interface FieldFacts {
   name: string
   type: string
   /** An option's place among its field's options. */
   optionRank: Map<string, number>
   /** Each row's first value. */
-  first: Map<string, { value: string; refId: string | null }>
+  first: Map<string, FieldValue>
 }
 
 function fieldFacts(db: Database, propertyId: string, rowIds: string[]): FieldFacts | null {
@@ -173,7 +184,7 @@ function fieldFacts(db: Database, propertyId: string, rowIds: string[]): FieldFa
     )
     .pluck()
     .all(propertyId, OPTIONS_KIND) as string[]
-  const first = new Map<string, { value: string; refId: string | null }>()
+  const first = new Map<string, FieldValue>()
   for (const r of db
     .prepare(
       'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref FROM block_properties bp ' +
@@ -182,13 +193,26 @@ function fieldFacts(db: Database, propertyId: string, rowIds: string[]): FieldFa
         'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
     )
     .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null }>) {
-    if (!first.has(r.block_id)) first.set(r.block_id, { value: r.value, refId: r.ref })
+    if (!first.has(r.block_id)) first.set(r.block_id, { value: r.value, refId: r.ref, nodeId: null })
   }
+  // A value is a node when its block has a place, or another value holds it
+  // too; a value block of the row's own has neither.
+  const refs = [...new Set([...first.values()].flatMap(v => (v.refId === null ? [] : [v.refId])))]
+  const nodes = new Set(
+    db
+      .prepare(
+        'SELECT r.value FROM json_each(?) r WHERE EXISTS (SELECT 1 FROM placements p WHERE p.block_id = r.value) ' +
+          'OR (SELECT COUNT(*) FROM block_property_values w WHERE w.ref_block_id = r.value) > 1',
+      )
+      .pluck()
+      .all(JSON.stringify(refs)) as string[],
+  )
+  for (const v of first.values()) if (v.refId !== null && nodes.has(v.refId)) v.nodeId = v.refId
   return { name: rowText(def.name), type: def.type, optionRank: new Map(options.map((id, i) => [id, i])), first }
 }
 
 /** Compares two values of one field: an option by its place, a number as one, the rest as text. */
-function compareValues(f: FieldFacts, a: { value: string; refId: string | null }, b: { value: string; refId: string | null }): number {
+function compareValues(f: FieldFacts, a: FieldValue, b: FieldValue): number {
   const ra = a.refId !== null ? f.optionRank.get(a.refId) : undefined
   const rb = b.refId !== null ? f.optionRank.get(b.refId) : undefined
   if (ra !== undefined && rb !== undefined) return ra - rb
@@ -220,10 +244,11 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
     if (groupField === null) return null
     const v = groupField.first.get(r.block.id)
     if (v === undefined) return { key: '', label: `No ${groupField.name || 'value'}`, nodeId: null }
-    return { key: v.refId ?? `text:${v.value}`, label: rowText(v.value), nodeId: v.refId }
+    const label = rowText(v.value)
+    return { key: v.nodeId ?? `text:${label}`, label, nodeId: v.nodeId }
   }
 
-  const sortValue = (r: T): number | string | { value: string; refId: string | null } | null => {
+  const sortValue = (r: T): number | string | FieldValue | null => {
     switch (view.sort?.by) {
       case 'text': {
         const t = rowText(r.block.content)
@@ -252,6 +277,11 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
       } else {
         const g = compareValues(groupField, ga, gb)
         if (g !== 0) return g
+        // Values the comparison calls equal ("Lisboa", "lisboa") but that
+        // head groups of their own still keep each group's rows together.
+        const ka = a.group?.key ?? ''
+        const kb = b.group?.key ?? ''
+        if (ka !== kb) return ka < kb ? -1 : 1
       }
     }
     if (view.sort !== null) {

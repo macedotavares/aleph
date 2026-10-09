@@ -2805,10 +2805,11 @@ a view, set on a parent or a search node and kept in the file on it
   as one, a date by its day. Rows with no value come last either way; ties
   keep your order.
 - **Grouping** by a field's first value, in the value's order, the rows
-  with none last under "No <field>". A value that is a node heads its
-  group as the node's row in a header's dress: the caption size,
-  semibold, its bullet hidden, its menu kept; a click opens the node. Any
-  other value heads it as a plain label.
+  with none last under "No <field>". A value that is a node (an option,
+  a mentioned node) heads its group as the node's row in a header's
+  dress: the caption size, semibold, its bullet hidden, its menu kept; a
+  click opens the node. Any other value, a value block of the row's own
+  included, heads it as a plain label, and equal values share one group.
 - **Hide completed** leaves done tasks out of the list.
 - **Editing in a view.** Every edit reads your order: Enter makes a row
   after this one in the file, shown where the sort puts it; Tab indents

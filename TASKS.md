@@ -15,6 +15,8 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
+- [BUG] quick-add sends text to Aleph in real time while it's being typed. no need for that. only on enter should it commit the new entry to the day node.
+
 ## Next up
 
 0. **[CRITICAL]** ✅ resolved 2026-10-09: #tarefa's Done is "terminado", written to your file, and setting a task now writes its Done and Not done values (Org file & data integrity).
@@ -69,8 +71,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Outliner
 
-- [ ] [BUG] V1: "the groups are being duplicated. grouping the search node Home>Receitas by Doses shows many single-item groups of "4"". Filed 2026-10-09, from your review of the night's stages.
+- [x] [BUG] V1: "the groups are being duplicated. grouping the search node Home>Receitas by Doses shows many single-item groups of "4"". Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: likely cause in `placeInView` (`services/views.ts`): a group's key is the value's block (`refId`), and each recipe's "4" is a block of its own, so equal labels make separate groups. Key a text value by its text; keep a shared node (an option, a mention) by its id.
+  Status: fixed 2026-10-09 (R2). The cause was as filed: every Doses value in your index is a block of its own, unplaced and held once. A value is now a node only when its block has a place or several values hold it (an option, a mention); any other value groups by its text, under a plain label, so all the "4"s share one group. `services/views.test.ts` holds it.
 - [ ] [BUG] V1: "the dropdowns look broken, with their chevrons outside. make sure you build and reuse a proper dropdown component". Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: `ViewPanel.tsx` uses D5's `<Select>` (design-system D5); the chevron leaving the box points at the panel's width rules or at D5 itself. Fix the primitive where it breaks, so every select gets it.
 - [ ] [BUG] V1: "show/hide has the two options close together on the left with a lot of free space on the right. this has been brought up and fixed earlier in the theme settings. again, make sure you reuse components." Filed 2026-10-09, from your review of the night's stages.
