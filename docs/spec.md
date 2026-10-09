@@ -3629,7 +3629,7 @@ FTS5 table with its three triggers.
 | CRDT library, and what the org file means for shared blocks | Phase 4 |
 | The federation protocol, JSON-LD, the open format spec | Phase 5 |
 | AI | Undecided (§16) |
-| Virtualisation library, and how much is virtualized | VZ1, `docs/plans/virtualization.md` |
+| Virtualisation library, and how much is virtualized | Decided 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual` (VZ1, `docs/plans/virtualization.md`) |
 | Functions, archival export | Unscheduled |
 | Which git, when it commits, what it tracks | With versioning (roadmap, Versioning and history) |
 | Live reload of outside edits; a single-instance lock | `TASKS.md` |

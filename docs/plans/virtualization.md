@@ -5,10 +5,11 @@ From `TASKS.md`: "Virtualize the outliner" (Outliner, out of Parked
 filed 2026-09-28), with your answers of 2026-10-08. VZ1 first: continuous
 scrolling and live drag stand on its foundation.
 
-**Status: planned 2026-10-09, overnight. Not built: it waits on the two
-questions below.** The spec lists the library as an open decision ("Open",
-the last section: "Virtualisation library, when virtualisation comes back
-from Parked"), and the answer brings in a dependency.
+**Status: planned 2026-10-09, overnight; its two questions answered the
+same day: the page's top-level rows (A), with `@tanstack/react-virtual`.
+Stage 1, the typing cost, in progress.** The spec listed the library as an
+open decision ("Open", the last section); the answer closes it and brings
+in the one dependency.
 
 ## Measured (packaged app, 2026-10-09)
 

@@ -59,7 +59,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 17. **MD1** ✅ shipped 2026-10-09, figures for PDFs, audio and video ([`docs/plans/media-figures.md`](docs/plans/media-figures.md)). Then **MD2**, annotating a PDF, waiting on two choices (Outliner), and **MD3** ✅ shipped 2026-10-09, web embeds (Outliner).
 18. **W1** ✅ shipped 2026-10-09, tabs and a second window ([`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md)). Then **W2** ✅ shipped 2026-10-09, quick capture, and **W3** ✅ shipped 2026-10-09, split view (App & settings).
 19. **E2** ✅ shipped 2026-10-09, text settings: three faces, a size, a width (Styling; [`docs/plans/text-settings.md`](docs/plans/text-settings.md)).
-20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates). Planned 2026-10-09 ([`docs/plans/virtualization.md`](docs/plans/virtualization.md)), with measurements; it waits on two questions there: how much is virtualized, and which library.
+20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates). Planned 2026-10-09 ([`docs/plans/virtualization.md`](docs/plans/virtualization.md)), with measurements; its two questions answered 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual`. Four stages: the typing cost (the Outliner bug, in progress), the visible-rows model, windowing the top level, then VZ2.
 
 The exit stays your call on feel, after the queue.
 
