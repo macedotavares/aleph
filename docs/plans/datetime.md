@@ -237,7 +237,7 @@ own text is left alone.
 - Undo is one step: the tick's command carries a receipt, `undoRepeat`
   puts back the planning line, the note, the values and the time.
 - The date a repeat moves to shows nowhere unless it is a Date value: the
-  planning line is kept, not shown. The row takes the undo mark (D44) so
+  planning line is kept and nothing shows it. The row takes the undo mark (D44) so
   the box that stays empty reads as a tick.
 - Tests: `date-value.test.ts`, `org-sync/task-repeat.test.ts` (Emacs's
   output, line for line), `e2e/task-repeat.spec.ts`.
