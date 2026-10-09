@@ -3,16 +3,17 @@
 // the ones the main process needs before, or without, the window.
 //
 // Record walks (TR2, docs/plans/trails.md), since the main process records
-// half the walk log itself; and the custom shortcuts (K2,
+// half the walk log itself; the custom shortcuts (K2,
 // docs/plans/custom-shortcuts.md), which quick capture's global key (W2)
-// will read here.
+// will read here; and each site's answer about web previews (MD3), which the
+// main process checks before it fetches anything.
 //
 // One store per app, shared: each keeps the file in memory, so a second one
 // would write back what it read before the other's change.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Keymap } from '@aleph/shared'
+import type { Keymap, PreviewSites } from '@aleph/shared'
 
 // Beside Chromium's own `Preferences` file, hence the name.
 const FILE_NAME = 'app-preferences.json'
@@ -22,9 +23,19 @@ export interface Preferences {
   recordWalks: boolean
   /** Settings › Shortcuts: the keys the user changed, by action. */
   keymap: Keymap
+  /** Settings › Previews (MD3): each site's answer to "Show previews from …?". */
+  previewSites: PreviewSites
 }
 
-const DEFAULTS: Preferences = { recordWalks: true, keymap: {} }
+const DEFAULTS: Preferences = { recordWalks: true, keymap: {}, previewSites: {} }
+
+/** The previews' answers as stored, entries that aren't yes or no dropped. */
+function readPreviewSites(raw: unknown): PreviewSites {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: PreviewSites = {}
+  for (const [site, yes] of Object.entries(raw as Record<string, unknown>)) if (typeof yes === 'boolean') out[site] = yes
+  return out
+}
 
 /** A keymap as stored, its entries that aren't keys or null dropped. */
 function readKeymap(raw: unknown): Keymap {
@@ -44,6 +55,7 @@ function read(appDataDir: string): Preferences {
     return {
       recordWalks: typeof raw['recordWalks'] === 'boolean' ? raw['recordWalks'] : DEFAULTS.recordWalks,
       keymap: readKeymap(raw['keymap']),
+      previewSites: readPreviewSites(raw['previewSites']),
     }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.

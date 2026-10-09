@@ -5519,3 +5519,94 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--ink-muted);
   padding: 2px 0;
 }
+
+/* A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
+   text is one web link, a full line indented to the text, as the figures
+   are. The question comes first; then a player, or a card. */
+.web-embed {
+  flex: 0 0 calc(100% - 24px);
+  margin-left: 24px;
+  padding: var(--space-2) 0;
+}
+
+.web-embed-ask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
+.web-embed-player {
+  display: block;
+  width: 480px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+}
+
+/* A page's card, a bookmark: its title, two lines of its description and
+   its site on the left, its image on the right; a click opens the page. */
+.web-embed-card {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  width: 480px;
+  max-width: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.web-embed-card:hover {
+  background: var(--surface-hover);
+}
+
+.web-embed-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.web-embed-card-title {
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.web-embed-card-description {
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.web-embed-card-site {
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}
+
+.web-embed-card-image {
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  flex: none;
+}
+
+.preview-site-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}

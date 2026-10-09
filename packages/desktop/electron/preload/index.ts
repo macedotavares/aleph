@@ -123,6 +123,12 @@ const api = {
   /** Custom shortcuts (K2): the keys the person changed, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
+
+  /** Web embeds (MD3): each site's answer, and a link's preview. */
+  getPreviewSites: (): Promise<Record<string, boolean>> => ipcRenderer.invoke('aleph:get_preview_sites'),
+  setPreviewSite: (site: string, answer: boolean | null): Promise<void> =>
+    ipcRenderer.invoke('aleph:set_preview_site', site, answer),
+  linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

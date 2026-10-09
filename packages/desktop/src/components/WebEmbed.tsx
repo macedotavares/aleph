@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react'
+import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
+import { linkPreview, openUrl } from '../lib/ipc.js'
+import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
+import { answerPreviewSite, usePreviewSites } from '../lib/preview-sites.js'
+
+// A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
+// text is one web link, a video site's player or a page's preview card.
+// Nothing is fetched from a site before a yes: the first link from one asks
+// "Show previews from youtube.com?", once, and the answer is kept, and
+// listed in Settings › Previews.
+
+/** The web link a row's whole text is, or null. */
+export function soleWebLink(content: string): string | null {
+  const segments = splitUrlSegments(content.trim())
+  return segments.length === 1 && segments[0]!.kind === 'url' ? normalizeAutoLinkUrl(segments[0]!.value) : null
+}
+
+function Card({ preview }: { preview: LinkPreview }) {
+  return (
+    <button type="button" className="web-embed-card" onClick={() => void openUrl(preview.url)} title={preview.url}>
+      <span className="web-embed-card-text">
+        {preview.title !== null && <span className="web-embed-card-title">{preview.title}</span>}
+        {preview.description !== null && <span className="web-embed-card-description">{preview.description}</span>}
+        <span className="web-embed-card-site">{preview.siteName ?? preview.site}</span>
+      </span>
+      {preview.image !== null && <img className="web-embed-card-image" src={preview.image} alt="" draggable={false} />}
+    </button>
+  )
+}
+
+function Preview({ url }: { url: string }) {
+  const player = playerUrlOf(url)
+  const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined)
+  useEffect(() => {
+    if (player !== null) return
+    let cancelled = false
+    void linkPreview(url).then(p => {
+      if (!cancelled) setPreview(p)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [url, player])
+  if (player !== null) {
+    return (
+      <iframe
+        className="web-embed-player"
+        src={player}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        aria-label={url}
+      />
+    )
+  }
+  return preview ? <Card preview={preview} /> : null
+}
+
+export function WebEmbed({ content }: { content: string }) {
+  const sites = usePreviewSites()
+  const url = soleWebLink(content)
+  const site = url === null ? null : previewSiteOf(url)
+  if (url === null || site === null) return null
+  const answer = sites[site]
+  if (answer === false) return null
+  return (
+    <div className="web-embed" contentEditable={false}>
+      {answer === true ? (
+        <Preview url={url} />
+      ) : (
+        <div className="web-embed-ask">
+          <span>Show previews from {site}?</span>
+          <button type="button" className="btn" onClick={() => void answerPreviewSite(site, true)}>
+            Show
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={() => void answerPreviewSite(site, false)}>
+            Don’t show
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

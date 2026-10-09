@@ -1,6 +1,8 @@
 import { historyScope } from './history-scope.js'
 import type {
   BlockView,
+  LinkPreview,
+  PreviewSites,
   Keymap,
   HiddenBlockField,
   NodeVersion,
@@ -115,6 +117,9 @@ declare global {
       setTheme(preference: ThemePreference): Promise<void>
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
+      getPreviewSites(): Promise<PreviewSites>
+      setPreviewSite(site: string, answer: boolean | null): Promise<void>
+      linkPreview(url: string): Promise<LinkPreview | null>
     }
   }
 }
@@ -248,6 +253,29 @@ export async function openUrl(url: string): Promise<void> {
 // Tell the main process which appearance to give its native surfaces. Best
 // effort on purpose: the window is already painted correctly by CSS, so a
 // failure here is a mismatched scrollbar, never a broken screen.
+/** Each site's answer to "Show previews from …?" (MD3); none under test. */
+export async function getPreviewSites(): Promise<PreviewSites> {
+  try {
+    return await window.aleph.getPreviewSites()
+  } catch {
+    return {}
+  }
+}
+
+export async function setPreviewSite(site: string, answer: boolean | null): Promise<void> {
+  if (typeof window.aleph === 'undefined') return
+  await window.aleph.setPreviewSite(site, answer)
+}
+
+/** A link's preview, fetched by the main process for a site said yes to (MD3). */
+export async function linkPreview(url: string): Promise<LinkPreview | null> {
+  try {
+    return await window.aleph.linkPreview(url)
+  } catch {
+    return null
+  }
+}
+
 /** The keys the person changed (K2); none under test, with no bridge. */
 export async function getKeymap(): Promise<Keymap> {
   try {

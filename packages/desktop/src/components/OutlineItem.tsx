@@ -92,6 +92,7 @@ import { moveIntoSortedList } from '../lib/sort-off.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
+import { WebEmbed, soleWebLink } from './WebEmbed.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -2122,10 +2123,14 @@ export function OutlineItem({
       onRemoveLink={removeLink}
     />
   ) : undefined
+  // A row whose whole text is one web link: its player or card (MD3).
+  const webEmbedSlot =
+    decoration.contentCell === null && soleWebLink(liveBlockContent) !== null ? <WebEmbed content={liveBlockContent} /> : undefined
   const underRowSlot =
-    attachmentSlot !== undefined || noteSlot !== undefined ? (
+    attachmentSlot !== undefined || noteSlot !== undefined || webEmbedSlot !== undefined ? (
       <>
         {attachmentSlot}
+        {webEmbedSlot}
         {noteSlot}
       </>
     ) : undefined

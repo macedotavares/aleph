@@ -10,6 +10,7 @@
 
 import { dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
+import { linkPreview } from '../link-preview.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/walk-channels.js'
@@ -233,4 +234,16 @@ export function registerIpc(deps: IpcDeps): void {
     for (const [id, keys] of Object.entries(keymap ?? {})) if (typeof keys === 'string' || keys === null) clean[id] = keys
     deps.preferences?.set({ keymap: clean })
   })
+
+  // Web embeds (MD3, docs/plans/media-figures.md): each site's answer, and a
+  // link's preview, fetched here only for a site said yes to.
+  ipcMain.handle('aleph:get_preview_sites', () => deps.preferences?.get().previewSites ?? {})
+  ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) => {
+    if (typeof site !== 'string' || site === '') return
+    const next = { ...(deps.preferences?.get().previewSites ?? {}) }
+    if (answer === null) delete next[site]
+    else next[site] = answer === true
+    deps.preferences?.set({ previewSites: next })
+  })
+  ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(deps.preferences ?? null, String(url)))
 }

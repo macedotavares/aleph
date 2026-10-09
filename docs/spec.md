@@ -578,6 +578,17 @@ that holds pills or chips puts their canonical syntax on the clipboard
   and video with the platform's controls, which take their own clicks.
   Until resized, a PDF is 420px wide, audio 360px, video 480px. Audio and
   video seek: the asset protocol passes Range requests on.
+- **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
+  whose whole text is one web link shows, under it, a YouTube or Vimeo
+  player (YouTube's privacy-enhanced one), or any other page's card, a
+  bookmark: its title, two lines of its description and its site, its
+  image on the right, a click opening the page. Nothing is fetched from a
+  site before a yes: its first link asks "Show previews from youtube.com?"
+  (Show, Don't show), once, and the answer is kept in app data and listed
+  in Settings › Previews, where it changes or is forgotten. The main
+  process fetches a card's page and image (6 s, 1 MB and 2 MB at most) and
+  hands the image over as data, so the window reaches no site but a
+  player's; the file keeps the link alone.
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
   beside it wins and pastes as text), "Attach file…" in the row's menu, or
   a drag from the OS — onto a row's middle (highlighted; the chips land at
@@ -2984,8 +2995,8 @@ top strip, and the gap they need opens and closes with the sidebar.
 Library and Schema were here from 2026-09-26 until TV1 folded them at the
 sidebar's bottom (2026-10-09). Settings (also Cmd+,)
 opens the Settings pane: a floating window with a section rail, Appearance
-(2026-10-01, `docs/plans/appearance-settings.md`), Storage and Trails
-(§11.15). It casts no scrim, since the app behind it previews what it
+(2026-10-01, `docs/plans/appearance-settings.md`), Storage, Trails
+(§11.15), Shortcuts (§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
 changes, and it behaves as a window: a click outside does nothing, its
 header drags it, its corner resizes it, and only Esc or its close button
 dismiss it. The popovers it opens draw above it.

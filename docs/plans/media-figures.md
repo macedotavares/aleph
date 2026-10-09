@@ -6,7 +6,7 @@ From `TASKS.md`, Outliner: "Figures for PDFs, audio and video" (filed
 figure brings pdf.js in, annotation is the step on top, and web embeds are
 apart.
 
-**Status: MD1 planned and shipped 2026-10-09, overnight** (As built, below).
+**Status: MD1 and MD3 planned and shipped 2026-10-09, overnight; MD2 waits on two choices** (As built, below).
 
 ## Your answers
 
@@ -40,9 +40,28 @@ apart.
 - **Sizes**: until resized, a PDF is 420px wide, audio 360px, video 480px;
   the resize thumb and the saved width are the image's.
 
-## MD2 and MD3
+## MD2
 
-Planned when they start, from the answers above.
+Waits on two choices, under its entry in `TASKS.md` (2026-10-09): the
+viewer (a selection in Chromium's can't be read by the app) and the
+quote's form in the file.
+
+## MD3 — web embeds
+
+- **Which links**: a row whose whole text is one web link, as a sole
+  file link's figure. A link amid text stays a link.
+- **A player** for YouTube (watch, youtu.be, shorts) and Vimeo, in a 16:9
+  frame, YouTube's privacy-enhanced address; **a card** for any other
+  page, a bookmark: title, two lines of description, the site, the image
+  on the right; a click opens the page.
+- **Asked once per site**, by host without `www.`: "Show previews from
+  youtube.com?" under the row, Show or Don't show. Kept in app data
+  (`previewSites`); Settings › Previews lists them, to change or forget.
+- **Nothing fetched before a yes**: the main process checks the answer
+  before it reads anything, reads a card's page and image itself (6 s, 1
+  MB, 2 MB) and hands the image over as a data URL; a player's frame loads
+  only once shown.
+- **The file** keeps the link alone.
 
 ## As built (2026-10-09)
 
@@ -64,3 +83,20 @@ Planned when they start, from the answers above.
   canvas, 27 MB). Its licence is in `packages/desktop/licenses/`.
 - Tests: `e2e/media-figures.spec.ts` (a generated PDF and WAV; the page's
   text inked on the canvas; the viewer opened and closed).
+
+### MD3, as built (2026-10-09)
+
+- `previewSiteOf`, `playerUrlOf` and `LinkPreview` in `@aleph/shared`.
+- `electron/main/link-preview.ts`: the fetch, gated on the answer,
+  cached for the session; `previewSites` in `app-preferences.json`; the
+  channels in `ipc/index.ts` and the preload.
+- YouTube's player refuses a frame whose page sends no referrer, and a
+  page loaded from a file sends none: its requests carry
+  `https://aleph.local/` (`session.webRequest`). The CSP frames only the
+  two players.
+- Renderer: `WebEmbed` under the row (the row's under-text slot, with the
+  figures), `lib/preview-sites.ts` (the answers, shared by every row and
+  Settings), `PreviewsSection`, Fluent's `globe` in the Settings rail.
+- Tests: `link-preview.test.ts` (shared), `e2e/web-embeds.spec.ts` (a local
+  server stands in for the web, and counts that nothing is read before
+  Show). The player was checked by hand against YouTube.

@@ -11,6 +11,7 @@ import { Icon } from '../Icon.js'
 import { StorageSection } from './StorageSection.js'
 import { TrailsSection } from './TrailsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
+import { PreviewsSection } from './PreviewsSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -55,7 +56,7 @@ function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
 }
 
-type SettingsSection = 'appearance' | 'storage' | 'trails' | 'shortcuts'
+type SettingsSection = 'appearance' | 'storage' | 'trails' | 'shortcuts' | 'previews'
 
 export function SettingsPane({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SettingsSection>('appearance')
@@ -209,6 +210,15 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             <Icon name="keyboard" size={20} className="app-menu-icon" />
             Shortcuts
           </button>
+          <button
+            type="button"
+            className={section === 'previews' ? 'app-menu-item is-selected' : 'app-menu-item'}
+            aria-current={section === 'previews' ? 'page' : undefined}
+            onClick={() => setSection('previews')}
+          >
+            <Icon name="globe" size={20} className="app-menu-icon" />
+            Previews
+          </button>
         </nav>
         {section === 'storage' ? (
           <div className="settings-pane-content">
@@ -221,6 +231,10 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
         ) : section === 'shortcuts' ? (
           <div className="settings-pane-content">
             <ShortcutsSection />
+          </div>
+        ) : section === 'previews' ? (
+          <div className="settings-pane-content">
+            <PreviewsSection />
           </div>
         ) : (
         <div className="settings-pane-content">

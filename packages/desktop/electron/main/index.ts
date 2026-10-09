@@ -4,7 +4,7 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
-import { app, BrowserWindow, dialog, net, protocol, screen, shell, type MessageBoxOptions } from 'electron'
+import { app, BrowserWindow, dialog, net, protocol, screen, session as electronSession, shell, type MessageBoxOptions } from 'electron'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -335,6 +335,16 @@ void app.whenReady().then(() => {
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
   })
+  // A web embed's player (MD3, docs/plans/media-figures.md): YouTube's
+  // refuses a frame whose page sends no referrer, as one loaded from a file
+  // doesn't. Its requests carry the app's name in its place.
+  electronSession.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://www.youtube-nocookie.com/*'] },
+    (details, callback) => {
+      if (details.requestHeaders['Referer'] === undefined) details.requestHeaders['Referer'] = 'https://aleph.local/'
+      callback({ requestHeaders: details.requestHeaders })
+    },
+  )
   buildAppMenu({
     rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
     openSettings: () => {
