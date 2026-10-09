@@ -36,3 +36,30 @@ export function isAppearanceSettings(value: unknown): value is AppearanceSetting
   const v = value as Record<string, unknown>
   return isHue(v.chromeHue) && isUnitRange(v.chromeSat) && isHue(v.accentHue) && isUnitRange(v.accentSat)
 }
+
+/**
+ * Text settings (E2, docs/plans/text-settings.md): the face of what you
+ * write, the text size and the page's width, each a step, each a token.
+ * View state, kept on this machine.
+ */
+export type TextFace = 'default' | 'serif' | 'mono'
+export type TextSize = 'small' | 'default' | 'large'
+export type PageWidth = 'standard' | 'wide' | 'full'
+
+export interface TextSettings {
+  face: TextFace
+  size: TextSize
+  width: PageWidth
+}
+
+export const DEFAULT_TEXT_SETTINGS: TextSettings = { face: 'default', size: 'default', width: 'standard' }
+
+export function isTextSettings(v: unknown): v is TextSettings {
+  if (v === null || typeof v !== 'object') return false
+  const s = v as Record<string, unknown>
+  return (
+    (s['face'] === 'default' || s['face'] === 'serif' || s['face'] === 'mono') &&
+    (s['size'] === 'small' || s['size'] === 'default' || s['size'] === 'large') &&
+    (s['width'] === 'standard' || s['width'] === 'wide' || s['width'] === 'full')
+  )
+}

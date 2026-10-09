@@ -3035,7 +3035,18 @@ Save; closing discards what was not saved. "Use defaults" stages the
 designed palette; "Revert" returns to the last save. The theme applies at
 once, as a discrete setting. The choice persists locally, like the theme,
 and never enters the org file
-(`docs/plans/appearance-settings.md`). Motion follows
+(`docs/plans/appearance-settings.md`).
+
+**Text settings** (E2, 2026-10-09, `docs/plans/text-settings.md`), in the
+same section, each a step that applies at once and stays on this machine:
+Font, the face of what you write (rows, titles and notes; the chrome keeps
+the UI's): Default (SF Pro), Serif (New York) or Mono (IBM Plex Mono);
+Text size, Small, Default or Large, the body at 14, 15 or 17px with every
+size and icon following; Page width, Standard (720px), Wide (960px) or
+Full. Each is a token tokens.css reads from an attribute on the root. The
+View menu's zoom still scales the whole window.
+
+Motion follows
 `prefers-reduced-motion`: travel and
 scale stop, and fades stay, short. Menus, pickers and dialogs grow from where
 they were opened and fade back towards it as they close. A switch of section,

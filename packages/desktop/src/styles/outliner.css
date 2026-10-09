@@ -3760,7 +3760,8 @@ code.inline-code {
 
 .app-main-inner {
   padding: 16px 24px 48px 24px;
-  max-width: 720px;
+  /* The page's width, a text setting (E2). */
+  max-width: var(--page-width);
   min-width: 0;
   margin-left: auto;
   margin-right: auto;
@@ -5609,4 +5610,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: flex;
   align-items: center;
   gap: var(--space-4);
+}
+
+/* What you write takes the face chosen in Settings › Appearance (E2):
+   rows, titles and notes. */
+.block-editor-input,
+.hoist-title,
+.section-title,
+.block-note {
+  font-family: var(--font-text);
 }

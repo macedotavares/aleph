@@ -43,7 +43,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 16. **FD** ✅ shipped 2026-10-09, all five stages (FD1–FD5, [`docs/plans/fields.md`](docs/plans/fields.md)) Fields: defaults and system fields, "this node" in clauses, a mention into a field value, a clause on content kind, and a value's children (Properties & tags; Search; Org file). Its plan splits it into stages.
 17. **MD1** ✅ shipped 2026-10-09, figures for PDFs, audio and video ([`docs/plans/media-figures.md`](docs/plans/media-figures.md)). Then **MD2**, annotating a PDF, waiting on two choices (Outliner), and **MD3** ✅ shipped 2026-10-09, web embeds (Outliner).
 18. **W1** Tabs and a second window. Then **W2**, quick capture, and **W3**, split view (App & settings).
-19. **E2** Text settings: three faces, a size, a width (Styling).
+19. **E2** ✅ shipped 2026-10-09, text settings: three faces, a size, a width (Styling; [`docs/plans/text-settings.md`](docs/plans/text-settings.md)).
 20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates).
 
 The exit stays your call on feel, after the queue.
@@ -295,10 +295,11 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 - [ ] [IMPROVEMENT] The glass material on popovers is so strong you can barely tell it from a solid background. Make it a bit more transparent while keeping the strong blur. Filed 2026-10-07, from the Inbox.
   Claude, 2026-10-07, filing: one token, `--overlay-glass` (the surface at 78%) beside `--overlay-blur` (`saturate(180%) blur(24px)`), design-system D38. The 78% was chosen to keep 13px menu text legible over the busiest outline, so the check for a lower value is that case, in both themes, focused and unfocused.
   Claude, 2026-10-07, autopilot: left for the bug above. Over the sidebar nothing is blurred, so a thinner tint makes the sidebar's labels plainer through the workspace picker and any menu that opens over the sidebar. With the bug fixed first, this is the one token.
-- [ ] [FEATURE] Text settings: a choice of font, a text size, and a page width, as Notion's three fonts, small text and full width give. Today the View menu zooms the whole window, and C1's role tokens fix the faces. Filed 2026-10-07, from the comparison with other tools.
+- [x] [FEATURE] Text settings: a choice of font, a text size, and a page width, as Notion's three fonts, small text and full width give. Today the View menu zooms the whole window, and C1's role tokens fix the faces. Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1.
   Your answer, 2026-10-08, the design: three faces, Default (SF Pro), Serif (New York) and Mono (IBM Plex Mono).
   Your answer, 2026-10-08, the design: steps for both, text size Small, Default, Large, and page width Standard, Wide, Full, each a token.
+  Status: shipped 2026-10-09 (E2, `docs/plans/text-settings.md`): Settings › Appearance has Font (Default, Serif, Mono, for what you write), Text size (Small, Default, Large: the body at 14, 15 or 17px) and Page width (Standard, Wide, Full), each a token, applied at once and kept on this machine.
 - [ ] [FEATURE] Icons: an emoji or an icon on a node or a tag, shown beside its title and in its pills, as Notion's page icons are. A tag has a colour today. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: in the file, a drawer key (`:ICON:`), written only when set.
   Your answer, 2026-10-08: waits for phase 3, the first release: a Notion switcher's habit, designed then with the tag colours.

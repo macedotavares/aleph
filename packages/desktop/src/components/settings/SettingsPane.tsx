@@ -12,6 +12,24 @@ import { StorageSection } from './StorageSection.js'
 import { TrailsSection } from './TrailsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
+import { useTextSettings } from '../../hooks/useTextSettings.js'
+
+// The text settings' steps (E2): the faces by name, as the user named them.
+const FACES = [
+  { id: 'default', label: 'Default' },
+  { id: 'serif', label: 'Serif' },
+  { id: 'mono', label: 'Mono' },
+] as const
+const SIZES = [
+  { id: 'small', label: 'Small' },
+  { id: 'default', label: 'Default' },
+  { id: 'large', label: 'Large' },
+] as const
+const WIDTHS = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'wide', label: 'Wide' },
+  { id: 'full', label: 'Full' },
+] as const
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -63,6 +81,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
   const { preference, setPreference } = useTheme()
+  const text = useTextSettings()
   const { appearance, dirty, preview, save, discard } = useAppearance()
   const theme = useEffectiveTheme(preference)
 
@@ -247,6 +266,35 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
               value={preference}
               onChange={setPreference}
               label="Theme"
+            />
+          </div>
+
+          {/* Text settings (E2, docs/plans/text-settings.md): each applies at once. */}
+          <div className="settings-field">
+            <div className="settings-field-label">Font</div>
+            <SegmentedControl
+              segments={FACES}
+              value={text.settings.face}
+              onChange={(face) => text.change({ face })}
+              label="Font"
+            />
+          </div>
+          <div className="settings-field">
+            <div className="settings-field-label">Text size</div>
+            <SegmentedControl
+              segments={SIZES}
+              value={text.settings.size}
+              onChange={(size) => text.change({ size })}
+              label="Text size"
+            />
+          </div>
+          <div className="settings-field">
+            <div className="settings-field-label">Page width</div>
+            <SegmentedControl
+              segments={WIDTHS}
+              value={text.settings.width}
+              onChange={(width) => text.change({ width })}
+              label="Page width"
             />
           </div>
 

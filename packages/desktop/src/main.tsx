@@ -6,6 +6,7 @@ import { DataVersionProvider } from './contexts/DataVersion.js'
 import { tween } from './lib/motion.js'
 import { applyStoredThemeEarly } from './hooks/useTheme.js'
 import { applyStoredAppearanceEarly } from './hooks/useAppearance.js'
+import { applyStoredTextSettingsEarly } from './hooks/useTextSettings.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
 // The code face, bundled (design-system D46): regular and medium, each in
 // subsets the browser loads only for the characters a page uses.
@@ -18,6 +19,7 @@ import './styles/global.css'
 // flips — which on a dark desktop is a white flash in the face every launch.
 applyStoredThemeEarly()
 applyStoredAppearanceEarly()
+applyStoredTextSettingsEarly()
 
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()

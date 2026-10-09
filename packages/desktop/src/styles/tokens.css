@@ -267,6 +267,13 @@
      off <body>. */
   --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-code: 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+  /* The face of what you write (E2, docs/plans/text-settings.md): the UI's,
+     or Serif (New York) or Mono (IBM Plex Mono), from Settings ›
+     Appearance. Rows, titles and notes; the chrome keeps the UI's. */
+  --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  --font-text: var(--font-ui);
+  /* The page's width (E2): Standard, Wide or Full. */
+  --page-width: 720px;
 
   --type-scale: 1;
   --type-base-size: 15px;
@@ -571,4 +578,27 @@
     --motion-slow: var(--motion-quick);
     --motion-travel: 0ms;
   }
+}
+
+/* Text settings (E2, docs/plans/text-settings.md), from Settings ›
+   Appearance: each a step, set on the root as an attribute. The text size
+   moves `--type-scale`, which every size and icon follows: Small is the
+   body at 14px, Large at 17px. */
+:root[data-text-face='serif'] {
+  --font-text: var(--font-serif);
+}
+:root[data-text-face='mono'] {
+  --font-text: var(--font-code);
+}
+:root[data-text-size='small'] {
+  --type-scale: calc(14 / 15);
+}
+:root[data-text-size='large'] {
+  --type-scale: calc(17 / 15);
+}
+:root[data-page-width='wide'] {
+  --page-width: 960px;
+}
+:root[data-page-width='full'] {
+  --page-width: 100%;
 }
