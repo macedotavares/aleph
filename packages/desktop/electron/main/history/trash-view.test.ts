@@ -103,6 +103,22 @@ describe('the Trash view', () => {
     expect(await listTrashEntries(ctx)).toEqual([])
   })
 
+  it('leaves out a row with nothing to show, which Empty trash still takes', async () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    // A block no version holds: a field's own value block, trashed when its
+    // value went; and an id the file never had.
+    ctx.db.prepare("INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '4', NULL, 1, 1)").run('tv000000-0000-4000-a000-000000000077')
+    const insert = ctx.db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
+    insert.run('tv000000-0000-4000-a000-000000000077', Date.now())
+    insert.run('tv000000-0000-4000-a000-000000000099', Date.now())
+    trashBlock(ctx, OTHER)
+    expect((await listTrashEntries(ctx)).map(e => e.ids[0])).toEqual([OTHER])
+    emptyTrash(ctx)
+    expect(await listTrashEntries(ctx)).toEqual([])
+    expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+  })
+
   it('leaves an empty node out, and shows duplicates from one place as one', async () => {
     const s = start()
     const ctx = s.getCtx()!

@@ -95,101 +95,84 @@ export function TrashView() {
         <ExpansionDepthBoundary>
           {entries?.map((t) => (
             <div key={t.ids[0]} className="references-entry trash-entry">
-              {t.entry !== null && (
-                <EntryPath
-                  ancestors={t.entry.ancestors}
-                  onNavigate={(index) => {
-                    const target = t.entry!.ancestors[index];
-                    if (!target) return;
-                    const path = t
-                      .entry!.ancestors.slice(0, index)
-                      .map((a) => a.blockId);
-                    navigateToBlock(
-                      target.blockId,
-                      path,
-                      seenPathFrom(path),
-                      "reference",
-                    );
-                  }}
-                />
-              )}
+              <EntryPath
+                ancestors={t.entry.ancestors}
+                onNavigate={(index) => {
+                  const target = t.entry.ancestors[index];
+                  if (!target) return;
+                  const path = t.entry.ancestors
+                    .slice(0, index)
+                    .map((a) => a.blockId);
+                  navigateToBlock(
+                    target.blockId,
+                    path,
+                    seenPathFrom(path),
+                    "reference",
+                  );
+                }}
+              />
               <div className="references-entry-row">
-                {t.entry !== null ? (
-                  <OutlineItem
-                    item={t.entry}
-                    parentBlockId={t.entry.placement.parentId ?? ""}
-                    grandparentBlockId={null}
-                    siblings={[]}
-                    selfIndex={0}
-                    ancestorIds={t.entry.ancestors.map((a) => a.blockId)}
-                    onHoist={() => {}}
-                    calendarMeta={null}
-                    disableMorph
-                    decorationOverrides={{
-                      ...listingRow({ editors: false }),
-                      hoistable: false,
-                      belowSlots: [],
-                      // Read-only: the trash's, as a version's page is.
-                      contentCell: (
-                        <span
-                          className="trash-entry-text"
-                          dangerouslySetInnerHTML={{
-                            __html:
-                              renderLinksHTML(t.entry.block.content) ||
-                              "&nbsp;",
-                          }}
-                        />
-                      ),
-                    }}
-                    menuExtras={[
-                      {
-                        label: "Restore",
-                        onSelect: () => void restore(t.ids[0]!),
-                      },
-                      {
-                        label: "Delete for good…",
-                        onSelect: () => setAsking({ ids: t.ids, all: false }),
-                      },
-                    ]}
-                    rowExtrasAppend={
-                      <span className="trash-entry-extras">
-                        <span className="trash-entry-when">
-                          {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
-                          {t.children > 0
-                            ? `${t.children} ${t.children === 1 ? "row" : "rows"} under it, `
-                            : ""}
-                          {whenTrashed(t.trashedAt)}
-                        </span>
-                        <button
-                          type="button"
-                          className="references-entry-link-button"
-                          onClick={() => void restore(t.ids[0]!)}
-                        >
-                          Restore
-                        </button>
-                        <button
-                          type="button"
-                          className="references-entry-link-button"
-                          onClick={() => setAsking({ ids: t.ids, all: false })}
-                        >
-                          Delete for good
-                        </button>
+                <OutlineItem
+                  item={t.entry}
+                  parentBlockId={t.entry.placement.parentId ?? ""}
+                  grandparentBlockId={null}
+                  siblings={[]}
+                  selfIndex={0}
+                  ancestorIds={t.entry.ancestors.map((a) => a.blockId)}
+                  onHoist={() => {}}
+                  calendarMeta={null}
+                  disableMorph
+                  decorationOverrides={{
+                    ...listingRow({ editors: false }),
+                    hoistable: false,
+                    belowSlots: [],
+                    // Read-only: the trash's, as a version's page is.
+                    contentCell: (
+                      <span
+                        className="trash-entry-text"
+                        dangerouslySetInnerHTML={{
+                          __html:
+                            renderLinksHTML(t.entry.block.content) || "&nbsp;",
+                        }}
+                      />
+                    ),
+                  }}
+                  menuExtras={[
+                    {
+                      label: "Restore",
+                      onSelect: () => void restore(t.ids[0]!),
+                    },
+                    {
+                      label: "Delete for good…",
+                      onSelect: () => setAsking({ ids: t.ids, all: false }),
+                    },
+                  ]}
+                  rowExtrasAppend={
+                    <span className="trash-entry-extras">
+                      <span className="trash-entry-when">
+                        {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
+                        {t.children > 0
+                          ? `${t.children} ${t.children === 1 ? "row" : "rows"} under it, `
+                          : ""}
+                        {whenTrashed(t.trashedAt)}
                       </span>
-                    }
-                  />
-                ) : (
-                  <div className="trash-entry-lost">
-                    A block no version of the file holds any more, trashed{" "}
-                    {whenTrashed(t.trashedAt)}.
-                    <button
-                      type="button"
-                      className="references-entry-link-button"
-                      onClick={() => setAsking({ ids: t.ids, all: false })}
-                    >
-                      Delete for good
-                    </button>
-                  </div>
-                )}
+                      <button
+                        type="button"
+                        className="references-entry-link-button"
+                        onClick={() => void restore(t.ids[0]!)}
+                      >
+                        Restore
+                      </button>
+                      <button
+                        type="button"
+                        className="references-entry-link-button"
+                        onClick={() => setAsking({ ids: t.ids, all: false })}
+                      >
+                        Delete for good
+                      </button>
+                    </span>
+                  }
+                />
               </div>
             </div>
           ))}

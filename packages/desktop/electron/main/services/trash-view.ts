@@ -7,6 +7,12 @@
 // back from the newest version of the file that holds it, its rows and
 // everything under it copied into the index, still in the trash. Nothing
 // new is stored: the next open drops them again.
+//
+// A trash row with nothing to show is left out of the list: a block no
+// version holds (a field's own value block, which the file keeps as a
+// value line, not a heading; a block trashed before its first save), or
+// one with no place left. Its row stays, and Empty trash takes it with the
+// rest. The user can't see such a block, so there is nothing to decide.
 
 import type { Database } from 'better-sqlite3'
 import type { ReferenceEntry, TrashEntry } from '@aleph/shared'
@@ -151,16 +157,18 @@ export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
     return false
   }
 
-  type Row = { id: string; at: number; block: BlockRow | undefined; placement: PlacementRow | undefined; children: number }
+  type Row = { id: string; at: number; block: BlockRow; placement: PlacementRow; children: number }
   const rows: Row[] = []
   for (const t of trash) {
     if (underTrashed(t.id)) continue
     const block = blockOf.get(t.id) as BlockRow | undefined
     const placement = placementOf.get(t.id) as PlacementRow | undefined
+    // Nothing to show: left out (above).
+    if (block === undefined || placement === undefined) continue
     const children = (childCount.get(t.id) as number) ?? 0
     // An empty node (no text, no links, no values, nothing under it)
     // bypasses the trash: nothing in it to get back.
-    if (block !== undefined && block.content.trim() === '' && children === 0 && valueCount.get(t.id) === 0 && tagCount.get(t.id) === 0) {
+    if (block.content.trim() === '' && children === 0 && valueCount.get(t.id) === 0 && tagCount.get(t.id) === 0) {
       continue
     }
     rows.push({ id: t.id, at: t.at, block, placement, children })
@@ -170,10 +178,7 @@ export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
   const groups = new Map<string, Row[]>()
   const order: string[] = []
   for (const r of rows) {
-    const key =
-      r.block !== undefined && r.placement !== undefined && r.children === 0
-        ? `${r.placement.parent_id}\u0000${r.block.content}`
-        : `own\u0000${r.id}`
+    const key = r.children === 0 ? `${r.placement.parent_id}\u0000${r.block.content}` : `own\u0000${r.id}`
     const g = groups.get(key)
     if (g === undefined) {
       groups.set(key, [r])
@@ -182,19 +187,16 @@ export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
   }
 
   const heads = order.map(k => groups.get(k)![0]!)
-  const paths = buildAncestorPaths(ctx, heads.map(r => r.placement?.parent_id ?? null))
+  const paths = buildAncestorPaths(ctx, heads.map(r => r.placement.parent_id))
   return order.map(k => {
     const group = groups.get(k)!
     const head = group[0]!
-    let entry: ReferenceEntry | null = null
-    if (head.block !== undefined && head.placement !== undefined) {
-      entry = {
-        block: toBlock(head.block),
-        placement: toPlacement(head.placement),
-        placementCount: 1,
-        referenceCount: 0,
-        ancestors: (head.placement.parent_id !== null ? paths.get(head.placement.parent_id) : undefined) ?? [],
-      }
+    const entry: ReferenceEntry = {
+      block: toBlock(head.block),
+      placement: toPlacement(head.placement),
+      placementCount: 1,
+      referenceCount: 0,
+      ancestors: (head.placement.parent_id !== null ? paths.get(head.placement.parent_id) : undefined) ?? [],
     }
     return { ids: group.map(r => r.id), trashedAt: head.at, entry, children: head.children }
   })

@@ -876,7 +876,7 @@ export interface RelabelReceipt {
 export interface TrashEntry {
   ids: string[]
   trashedAt: number
-  entry: ReferenceEntry | null
+  entry: ReferenceEntry
   /** Rows under it, which the view leaves folded. */
   children: number
 }

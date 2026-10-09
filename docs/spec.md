@@ -1783,8 +1783,9 @@ from history (§8.5), from the newest version of the file that holds its
 - **An empty node** (no text, links, values or children) is left out, and
   trashed blocks with the same text from the same place, with nothing under
   them, show as one row with a count.
-- A block no version of the file holds is listed by its time alone, with
-  Delete for good.
+- A block no version of the file holds (a field's own value block, one
+  trashed before a save), or one with no place left, is not listed:
+  nothing of it can be shown. Its row stays, and Empty trash takes it.
 
 What Delete does depends on the row:
 

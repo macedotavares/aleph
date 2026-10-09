@@ -39,8 +39,10 @@ newest version of the file that holds its `:ID:` (the versions that name
 it, newest first, `versionsOf`), loaded as H2 loads a version, and the
 block's rows and everything under it copied into the index, still in the
 trash. Nothing new is stored: the next open drops them again, and the
-next listing reads them back. A block no version holds stays listed by its
-id and time, with nothing to restore.
+next listing reads them back. A block no version holds, or one with no
+place left, is left out of the list: nothing of it can be shown, so there
+is nothing to decide; its row stays, and Empty trash takes it (review,
+2026-10-09).
 
 **The view** is a section, Trash, at the sidebar's bottom. Each trashed
 block is a row, drawn by `OutlineItem` as any row is (rule §10), its
@@ -103,3 +105,12 @@ Trash under Go to.
   trash (`restoreVersion`).
 - Tests: `history/trash-view.test.ts`, `e2e/trash-view.spec.ts`,
   `e2e/home-and-library.spec.ts`, the profile menu's unit tests.
+
+## Review fixes (2026-10-09)
+
+- R3, the unreadable entries: a field's own value block, trashed when its
+  value went, has no heading in any version (the file keeps it as a value
+  line), so each one listed as "A block no version of the file holds any
+  more". `listTrashEntries` leaves out every row with no block or no place
+  to show; `TrashEntry.entry` is never null now, and the view's lost
+  branch is gone. Empty trash still drops those rows.

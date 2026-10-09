@@ -1693,8 +1693,7 @@ code.inline-code {
   gap: var(--space-5);
 }
 
-.trash-empty,
-.trash-entry-lost {
+.trash-empty {
   color: var(--ink-faint);
   font-size: var(--type-caption-size);
   padding: var(--space-3) 0;

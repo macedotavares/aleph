@@ -24,7 +24,7 @@ behind Next up, and each stage's design notes, live in
 **Review first** (your comments of 2026-10-09 on the night's stages). Before VZ1, in this order (R1 first); each entry is under its area, with where to start:
 
 - **R1. W2, Aleph vanished after a quick capture** ✅ fixed 2026-10-09 (App & settings, [BUG]). One option in `capture-window.ts`.
-- **R2. V1, the view's panel and groups** (Outliner, seven entries): the duplicated groups, the dropdowns and the Show/Hide control, sort fields that apply to the list, breadcrumbs on a hoisted group heading, then the View button and "clear all".
+- **R2. V1, the view's panel and groups** ✅ done 2026-10-09 (Outliner, seven entries): the duplicated groups, the dropdowns and the Show/Hide control, sort fields that apply to the list, breadcrumbs on a hoisted group heading, then the View button and "clear all".
 - **R3. TV1, the Trash view** (Org file & data integrity, four entries): the unreadable entries, the buttons' and paths' alignment, and rows you can open.
 - **R4. Small ones**: the Date cell's "Pick a date" (Properties & tags), the Kind clause in two dropdowns (Search).
 - **R5. Figures keep their open state** (Outliner). It overrules A2's choice; plan it with the collapse state.
@@ -271,8 +271,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Org file & data integrity
 
-- [ ] [IMPROVEMENT] TV1: the Trash lists many nearly identical "A block no version of the file holds anymore, trashed yesterday at xx:xx". "i don't see the point of asking the user to decide what to do with a block they can't see." Filed 2026-10-09, from your review of the night's stages.
+- [x] [IMPROVEMENT] TV1: the Trash lists many nearly identical "A block no version of the file holds anymore, trashed yesterday at xx:xx". "i don't see the point of asking the user to decide what to do with a block they can't see." Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: these are trashed blocks the history can't read back. Recommended: leave them out of the list; Empty trash still clears them.
+  Status: done 2026-10-09 (R3). What they were: a field's own value block, trashed each time a value is cleared or replaced; the file keeps it as a value line, never a heading, so no version can read it back. The list now leaves out every row with nothing to show (no block, or no place left); its row stays in the trash list, and Empty trash takes it with the rest. With only such rows left, the view reads "The trash is empty", and the rows wait for the next Empty. `history/trash-view.test.ts` holds it.
 - [ ] [IMPROVEMENT] TV1: Restore and Delete for good aligned to the right. Filed 2026-10-09, from your review of the night's stages.
 - [ ] [IMPROVEMENT] TV1: an entry's path starts at the bullets' edge, where today it starts at the text's. Filed 2026-10-09, from your review of the night's stages.
 - [ ] [IMPROVEMENT] TV1: "two rows under it" doesn't help; let the user open the block to see what they're deleting. Filed 2026-10-09, from your review of the night's stages.
