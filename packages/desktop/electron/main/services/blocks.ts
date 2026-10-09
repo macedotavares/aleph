@@ -193,11 +193,12 @@ export function deepCopySubtree(
   templateTag: string | null,
 ): void {
   const { db } = ctx
-  // A code block's copy is a code block (C3): its kind and header go with it.
+  // A code block's copy is a code block (C3): its kind and header go with
+  // it. A search node's is a search node, with its query (FD2).
   const children = rawRows(
     db,
     'SELECT b.id, b.content, p.position, ' +
-      `CASE WHEN b.kind = '${CODE_KIND}' THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END ` +
+      `CASE WHEN b.kind IN ('${CODE_KIND}', 'search') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -220,6 +221,13 @@ export function deepCopySubtree(
       db,
       'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
     ).run(newPlacementId, newBlockId, targetBlockId, position, now)
+    if (child[3] === 'search') {
+      statement(
+        db,
+        'INSERT OR IGNORE INTO block_search_queries (block_id, query_json, updated_at) ' +
+          'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?',
+      ).run(newBlockId, now, srcChildId)
+    }
     deepCopySubtree(ctx, srcChildId, newBlockId, now, templateTag)
   }
 }

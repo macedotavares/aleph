@@ -47,6 +47,15 @@ tag's template, each tagged block's copy finds its own results.
   place), "this node's parent" that block's parent. A search node with no
   parent finds nothing for the clause.
 
+**FD2 shipped 2026-10-09.** The words are `"this"` and `"this-parent"`
+where an id would be (a relation's `target`, a value's `refBlockId`;
+`THIS_NODE`, `resolveThisNodes` in `@aleph/shared`), resolved by
+`executeSearchQuery`. A tag's Template copies a search node with its query
+(`template-broadcast.ts`, `deepCopySubtree`), an untitled one too; a copy
+follows its source's kind (`setBlockKind`) and query (`setSearchQuery`)
+while it holds what the source held. Tests: `this-node.test.ts`,
+`e2e/this-node.spec.ts`.
+
 ## FD3 — A clause on what a block holds
 
 Your answer (2026-10-08): a search clause on what a block holds (a code

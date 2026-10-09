@@ -40,7 +40,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 13. **TV1** ✅ shipped 2026-10-09, the Trash view, with Library, Schema and Trash folded at the sidebar's bottom (Org file & data integrity; Sidebar; [`docs/plans/trash-view.md`](docs/plans/trash-view.md)).
 14. **ST1** ✅ shipped 2026-10-09, the sticky trail that grows as you scroll, starting with the section's icon (Outliner, three entries; [`docs/plans/sticky-trail.md`](docs/plans/sticky-trail.md)).
 15. **V1** ✅ shipped 2026-10-09, sort, filter and group, hiding completed tasks as its first filter (Outliner; [`docs/plans/views.md`](docs/plans/views.md)).
-16. **FD** (FD1 ✅ shipped 2026-10-09, [`docs/plans/fields.md`](docs/plans/fields.md)) Fields: defaults and system fields, "this node" in clauses, a mention into a field value, a clause on content kind, and a value's children (Properties & tags; Search; Org file). Its plan splits it into stages.
+16. **FD** (FD1, FD2 ✅ shipped 2026-10-09, [`docs/plans/fields.md`](docs/plans/fields.md)) Fields: defaults and system fields, "this node" in clauses, a mention into a field value, a clause on content kind, and a value's children (Properties & tags; Search; Org file). Its plan splits it into stages.
 17. **MD1** Figures for PDFs, audio and video. Then **MD2**, annotating a PDF, and **MD3**, web embeds (Outliner).
 18. **W1** Tabs and a second window. Then **W2**, quick capture, and **W3**, split view (App & settings).
 19. **E2** Text settings: three faces, a size, a width (Styling).
@@ -193,9 +193,10 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 - [ ] [BUG] Cmd+F's By meaning returns results unrelated to the query. Split 2026-10-09 from the item above, your answer. Bring the failing queries from your use to the fix; S1's query set was written blind against `showoff.org`.
   Your note, 2026-10-09: you don't like Matches and By meaning as two separate lists, maybe because both are poor right now. Look at one list again once this and the ranking bug above are fixed.
 - [ ] [IMPROVEMENT] Cmd+F highlights, in each result, the words that made it relevant, exact or by meaning. Split 2026-10-09 from the item above, your answer.
-- [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
+- [x] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
   Your answer, 2026-10-08: joins phase 1.
   Your answer, 2026-10-08, the design: any clause that takes a node can take "this node" (the block the search node sits under) or "this node's parent"; in a tag's template, each tagged block's copy finds its own results.
+  Status: shipped 2026-10-09 (FD2, `docs/plans/fields.md`): a Node clause's picker, and a Search result field's value, offer "This node" and "This node's parent" first, kept as words in the query and read where the search runs. A tag's Template now copies a search node with its query, and a copy follows its source's query while unedited, so each tagged block's copy finds its own results.
 - [ ] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.
   Your answer, 2026-10-09: answered already, by question 2 of [`docs/plans/library-out-of-paths.md`](docs/plans/library-out-of-paths.md) (2026-10-06): a result's path names its place outside the Library, the oldest if it has several, as a list's path does. The option is a view you configure, so it rides the search node's drawer.
@@ -426,6 +427,7 @@ Deferred on purpose, each with what would bring it back.
   Your answer, 2026-10-08: stays parked; sort, filter and group (Outliner) join phase 1 first, group's headers included, and the views come back once those have been lived with.
 
 - [ ] [FEATURE] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
+  Claude, 2026-10-09, autopilot: FD2 built what the first shape needed, a "this node" value and Template copies that carry a search node's query: a search node "company is this node" in #empresa's Template lists, on each company, the people whose company it is. Only the choice is left.
   Claude, 2026-10-07: Notion users know this as a two-way relation, a property that shows on both ends.
   Your answer, 2026-10-08: stays parked, though clauses relative to the search node (Search) join phase 1, which the first shape needs.
 

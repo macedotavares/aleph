@@ -22,7 +22,11 @@ interface SourceRow {
   id: string
   content: string
   position: string
-  /** A code block's kind and header (C3), which its copies keep; null on any other row. */
+  /**
+   * The kind its copies keep: a code block's (C3), with its header, and a
+   * search node's, with its query (FD2, docs/plans/fields.md, so "this
+   * node" finds each copy's own). Null on any other row.
+   */
   code: string | null
   header: string | null
   children: SourceRow[]
@@ -39,13 +43,14 @@ function readSource(db: Database, parentId: string): SourceRow[] {
   const rows = statement(
     db,
     'SELECT b.id AS id, b.content AS content, p.position AS position, ' +
-      `CASE WHEN b.kind = '${CODE_KIND}' THEN b.kind END AS code, b.code_header AS header ` +
+      `CASE WHEN b.kind IN ('${CODE_KIND}', 'search') THEN b.kind END AS code, b.code_header AS header ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
       'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
       'AND (b.kind IS NULL OR b.kind NOT IN (?, ?, ?)) ' +
-      "AND b.content != '' " +
+      // An untitled search node seeds: it is named by its query.
+      "AND (b.content != '' OR b.kind = 'search') " +
       'ORDER BY p.position ASC',
   ).all(parentId, FIELDS_KIND, TEMPLATE_KIND, OPTIONS_KIND) as Array<Omit<SourceRow, 'children'>>
   return rows.map(r => ({ ...r, children: readSource(db, r.id) }))
@@ -128,11 +133,14 @@ export function broadcastTemplate(
   const placements: Array<[id: string, blockId: string, parentId: string, position: string]> = []
   const backfill: Array<[id: string, content: string, kind: string | null]> = []
   const renumber: string[] = []
+  /** Copies of search nodes, and the rows whose query they take. */
+  const searches: Array<[copyId: string, sourceId: string]> = []
 
   /** A new copy of `row` and everything under it, under `parentId`. */
   const copy = (row: SourceRow, parentId: string, position: string): void => {
     const id = randomUUID()
-    blocks.push([id, row.content, row.id, row.code, row.code === null ? null : row.header])
+    blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null])
+    if (row.code === 'search') searches.push([id, row.id])
     placements.push([randomUUID(), id, parentId, position])
     for (const child of row.children) copy(child, id, child.position)
   }
@@ -197,6 +205,14 @@ export function broadcastTemplate(
           "json_extract(j.value, '$[3]'), ? FROM json_each(?) j",
       ).run(now, JSON.stringify(placements))
     })
+    if (searches.length > 0) {
+      statement(
+        db,
+        'INSERT OR IGNORE INTO block_search_queries (block_id, query_json, updated_at) ' +
+          "SELECT json_extract(j.value, '$[0]'), q.query_json, ? FROM json_each(?) j " +
+          "JOIN block_search_queries q ON q.block_id = json_extract(j.value, '$[1]')",
+      ).run(now, JSON.stringify(searches))
+    }
   }
   // Copies left empty by an earlier seeding pass (when the row was created
   // empty and named afterwards) take its text. Bounded to "the copy is

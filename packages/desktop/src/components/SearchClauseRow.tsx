@@ -1,4 +1,4 @@
-import { KIND_FILTERS, displayTagName } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, displayTagName, isThisNode } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -358,6 +358,19 @@ function TagClauseEditor({
 // block itself, so the structure relations read every placement.
 // ---------------------------------------------------------------------------
 
+/**
+ * "This node" and "This node's parent" (FD2, docs/plans/fields.md), first
+ * among a picker's nodes while the typed words could name them: the block
+ * the search node sits under, read where it runs, so a template's copy
+ * finds its own.
+ */
+function thisNodeItems(query: string): PickerItem[] {
+  const q = query.trim().toLowerCase()
+  return ([THIS_NODE, THIS_PARENT] as const)
+    .filter((id) => q === '' || THIS_NODE_LABELS[id].toLowerCase().includes(q))
+    .map((id) => ({ id, label: THIS_NODE_LABELS[id] }))
+}
+
 const RELATIONS: Array<{ value: SearchRelation; label: string }> = [
   { value: 'child-of', label: 'child of' },
   { value: 'parent-of', label: 'parent of' },
@@ -381,7 +394,7 @@ function RelationClauseEditor({
   const [picking, setPicking] = useState(false)
   const addRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!clause.target) {
+    if (!clause.target || isThisNode(clause.target)) {
       setRow(undefined)
       return
     }
@@ -423,7 +436,13 @@ function RelationClauseEditor({
           node"): it wraps like any row, and its bullet, menu and editor
           work as they do in the outline. The query stores only its id. */}
       <div className="search-clause-nodes">
-        {row ? (
+        {isThisNode(clause.target) ? (
+          // A word, not a node: it names one where the search runs.
+          <span className="search-clause-this chip chip--muted">
+            {THIS_NODE_LABELS[clause.target]}
+            <RemoveButton title="Remove from search" onClick={removeTarget} />
+          </span>
+        ) : row ? (
           <OutlineItem
             item={row}
             parentBlockId={row.placement.parentId ?? ''}
@@ -451,7 +470,7 @@ function RelationClauseEditor({
         ) : row === null ? (
           <span className="search-clause-missing">This node no longer exists.</span>
         ) : null}
-        {!row && (
+        {!row && !isThisNode(clause.target) && (
           <div ref={addRef}>
             <AddBlockRow label="Pick a node" onAdd={() => setPicking((p) => !p)} />
           </div>
@@ -460,7 +479,7 @@ function RelationClauseEditor({
           <PickerPopover
             anchorEl={addRef.current}
             trigger={addRef.current}
-            load={(q) => searchBlockItems(q)}
+            load={async (q) => [...thisNodeItems(q), ...(await searchBlockItems(q))]}
             placeholder="search nodes"
             emptyText="No blocks match."
             onPick={(item) => {
@@ -911,7 +930,8 @@ function ValuePicker({
     if (mode === 'free' && q !== '' && !items.some((i) => i.label === q)) {
       items.unshift({ id: valueId(q), label: q, content: `Use “${q}”` })
     }
-    return items
+    // A field whose values are nodes can be "this node" (FD2).
+    return propType === 'search-result' ? [...thisNodeItems(q), ...items] : items
   }
 
   // A legacy value names its block; the rest are matched by text.
@@ -935,7 +955,9 @@ function ValuePicker({
       selected={selected}
       load={load}
       onPick={(item) => {
-        const picked: TypedValue = { type: propType, raw: textOf(item) }
+        const picked: TypedValue = isThisNode(item.id)
+          ? { type: propType, raw: THIS_NODE_LABELS[item.id], refBlockId: item.id }
+          : { type: propType, raw: textOf(item) }
         onChange(mode === 'multi' ? [...values, picked] : [picked])
       }}
       onRemove={(item) => onChange(values.filter((v) => chipId(v) !== item.id))}

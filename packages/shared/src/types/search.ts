@@ -157,6 +157,51 @@ export interface SearchQuery {
 
 export const DEFAULT_SEARCH_LIMIT = 200
 
+/**
+ * "This node" and "this node's parent" (FD2, docs/plans/fields.md): a
+ * clause's node named by where the search node sits, in place of an id: a
+ * relation's `target`, a value's `refBlockId`. A copy of the search node (a
+ * tag's template) reads them from where the copy sits.
+ */
+export const THIS_NODE = 'this'
+export const THIS_PARENT = 'this-parent'
+export type ThisNode = typeof THIS_NODE | typeof THIS_PARENT
+
+export function isThisNode(id: string | null | undefined): id is ThisNode {
+  return id === THIS_NODE || id === THIS_PARENT
+}
+
+export const THIS_NODE_LABELS: Readonly<Record<ThisNode, string>> = {
+  [THIS_NODE]: 'This node',
+  [THIS_PARENT]: 'This node’s parent',
+}
+
+/** The tree with each "this" named by its block, or `missing` where there is none. */
+export function resolveThisNodes(
+  node: FilterNode,
+  resolve: (which: ThisNode) => string | null,
+  missing: string,
+): FilterNode {
+  switch (node.kind) {
+    case 'all':
+    case 'any':
+      return { ...node, children: node.children.map(c => resolveThisNodes(c, resolve, missing)) }
+    case 'not':
+      return { ...node, child: resolveThisNodes(node.child, resolve, missing) }
+    case 'relation':
+      return isThisNode(node.target) ? { ...node, target: resolve(node.target) ?? missing } : node
+    case 'property':
+      return node.values.some(v => isThisNode(v.refBlockId))
+        ? {
+            ...node,
+            values: node.values.map(v => (isThisNode(v.refBlockId) ? { ...v, refBlockId: resolve(v.refBlockId) ?? missing } : v)),
+          }
+        : node
+    default:
+      return node
+  }
+}
+
 /** A meaning clause's window when it names none: the N closest blocks. */
 export const MEANING_DEFAULT_COUNT = 25
 

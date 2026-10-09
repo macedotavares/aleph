@@ -5448,3 +5448,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-size: var(--type-caption-size);
   color: var(--ink-faint);
 }
+
+/* "This node" in a clause (FD2): a word in a muted chip, removed by its ×. */
+.search-clause-this {
+  gap: var(--space-2);
+}

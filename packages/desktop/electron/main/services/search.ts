@@ -3,8 +3,8 @@
 // turns a filter into a list of `BlockWithPlacement` rows for the
 // outliner to render as children of the search node.
 
-import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, tagFilterParts } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -741,7 +741,8 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
   // into a code block and out of one: its text alone following would put
   // code in a plain row's heading.
   const followers: string[] = []
-  if (current === CODE_KIND || normalized === CODE_KIND) {
+  const follows = (k: string | null) => k === CODE_KIND || k === 'search'
+  if (follows(current) || follows(normalized)) {
     followers.push(
       ...(ctx.db
         .prepare(
@@ -756,6 +757,20 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
       `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, updated_at = ? WHERE id = ?`,
     )
     for (const id of followers) follow.run(normalized, normalized, now, id)
+    // A copy that becomes a search node takes its source's query; one that
+    // stops being one leaves its own (FD2).
+    for (const id of followers) {
+      if (normalized === 'search') {
+        ctx.db
+          .prepare(
+            'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
+              'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?',
+          )
+          .run(id, now, blockId)
+      } else if (current === 'search') {
+        ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(id)
+      }
+    }
   }
 
   // Code that leaves a code block becomes a heading's text, which is one
@@ -807,6 +822,21 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
   } catch (e) {
     throw AppError.invalidInput(`invalid search query: ${String(e)}`)
   }
+  // A template copy follows its source's query while nobody edits it, as
+  // its text does (FD2, docs/plans/fields.md): the copies holding the old
+  // query, or none yet.
+  const before = ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(blockId) as
+    | string
+    | undefined
+  ctx.db
+    .prepare(
+      'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
+        "SELECT b.id, ?, ? FROM blocks b WHERE b.template_source_id = ? AND b.kind = 'search' " +
+        'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+        'AND (NOT EXISTS (SELECT 1 FROM block_search_queries q WHERE q.block_id = b.id) ' +
+        '  OR (SELECT q.query_json FROM block_search_queries q WHERE q.block_id = b.id) IS ?)',
+    )
+    .run(json, now, blockId, before ?? null)
   ctx.db
     .prepare(
       'INSERT INTO block_search_queries (block_id, query_json, updated_at) ' +
@@ -848,6 +878,26 @@ const SYSTEM_BLOCK_EXCLUSION_SQL = `
            AND COALESCE(b.kind, '') NOT IN (${CONTAINER_KINDS.map(quote).join(', ')})`
 
 /**
+ * The query with "this node" and "this node's parent" (FD2,
+ * docs/plans/fields.md) named by the blocks the search node sits under: its
+ * first place's parent, and that block's. A search node with no parent finds
+ * nothing for such a clause.
+ */
+function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery): SearchQuery {
+  if (query.filter === null || query.filter === undefined) return query
+  const parentOf = (id: string): string | null =>
+    (ctx.db
+      .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid LIMIT 1')
+      .pluck()
+      .get(id) as string | undefined) ?? null
+  const here = parentOf(blockId)
+  const resolve = (which: ThisNode): string | null =>
+    which === THIS_NODE ? here : here === null ? null : parentOf(here)
+  // An id no block has: the clause matches nothing.
+  return { ...query, filter: resolveThisNodes(query.filter, resolve, '00000000-0000-0000-0000-000000000000') }
+}
+
+/**
  * A search node's results, in its view (V1, docs/plans/views.md): sorted,
  * grouped, done tasks left out when it hides them. Results have no order of
  * their own in the file, so they arrive in the view's.
@@ -857,7 +907,7 @@ export async function executeSearchQuery(
   blockId: string,
   query: SearchQuery,
 ): Promise<BlockWithPlacement[]> {
-  const results = await matchSearchQuery(ctx, blockId, query)
+  const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
   attachViews(ctx.db, results.map(r => r.block))
   const viewed = placeInView(ctx.db, getBlockView(ctx.db, blockId), results)
   return viewed.some(r => r.view !== undefined)

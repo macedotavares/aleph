@@ -840,6 +840,10 @@ identified by `:KIND:`:
   the Template reaches every block carrying the tag, an edit to a template
   row updates the copies whose text still matches, and deleting one removes
   the copies nobody edited. Removing the tag from a block leaves its copies.
+  A search node in the Template is copied as a search node with its query
+  (an untitled one too), and a copy follows its source's kind and query
+  while nobody edits it (FD2), so "this node" in it finds each block's
+  own.
 
 A bare tag has neither container until asked for. The page offers "+ Add
 field" (after Fields, or first when there is none) and "+ Add template
@@ -1252,6 +1256,13 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
   list narrows to the fields the tags bind.
 - **Node**: child of, parent of, descendant of, ancestor of, links to,
   linked from, references, against a picked node. Clones count; pins don't.
+  The picker offers "This node" and "This node's parent" first (FD2,
+  2026-10-09, `docs/plans/fields.md`): the block the search node sits
+  under (its first place's parent), and that block's parent, read where it
+  runs. A Search result field's value can be "this node" too ("company is
+  this node"). In the `:QUERY:` JSON they are `"this"` and
+  `"this-parent"` where an id would be; with no such block the clause
+  matches nothing.
 - **Text**: "contains" matches every word as a prefix; "contains exactly"
   matches the phrase. Notes are not searched.
 - **Meaning** (S4): the blocks closest in meaning to a text, from the
@@ -1297,9 +1308,9 @@ it. A task ticked in a result list stays there, struck through, until then.
 A search node can be an option source for a field, a property value, and a
 pinned item in the sidebar.
 
-Not built: a type criterion, clauses relative to the search node itself (its
-parent, its page), a table view (T8, parked), a criterion by meaning
-(phase 1, S4), and factory-default search nodes for a new workspace.
+Not built: a type criterion, the page a search node sits on (its top
+row), a table view (T8, parked), and factory-default search nodes for a
+new workspace.
 
 ### 6.8 Functions (unscheduled)
 
