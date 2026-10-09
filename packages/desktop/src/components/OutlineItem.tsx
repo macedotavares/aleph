@@ -1960,11 +1960,12 @@ export function OutlineItem({
   // Attachments (A2, docs/plans/attachments.md). Every image link is a
   // chip in the text, a sole one included — the chip stays on top, so any
   // image row collapses down to it — and its figure draws below, toggled by
-  // clicking the chip. A figure starts closed, a sole image's included, and
-  // each placement remembers what you set, in the collapse store, per view
-  // and out of the file (review, 2026-10-09; before, a sole image's opened
-  // by default and the state lived per mount, "ephemeral like a portal
-  // peek"). A figure's menu opens the lightbox or removes the link.
+  // clicking the chip. A figure starts closed, opens as its file lands (a
+  // paste, a drop, Attach; below, and at the sites that make a new row),
+  // and each placement remembers what you set, in the collapse store, per
+  // view and out of the file (review, 2026-10-09; before, a sole image's
+  // opened by default and the state lived per mount, "ephemeral like a
+  // portal peek"). A figure's menu opens the lightbox or removes the link.
   const figureKey = useCallback((path: string) => `figure:${rowKey}:${path}`, [rowKey])
   const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey])
   // The figures follow the EDITOR, the row's authority while mounted: a
@@ -1983,6 +1984,18 @@ export function OutlineItem({
   const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && hasFigure(soleFile.path) ? soleFile : null // an image, a PDF, audio or video (MD1)
   const toggleChip = useCallback((path: string) => toggleCollapsedKey(figureKey(path)), [toggleCollapsedKey, figureKey])
+  // A figure opens as its file lands here while the row is mounted (a
+  // paste, a drop, Attach, an image or a PDF alike): the figure paths the
+  // row holds against the ones it held. A rename keeps the count, so it
+  // opens nothing (its state follows the file below).
+  const heldFiguresRef = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const now = new Set(fileLinksIn(attachmentsContent).filter(f => hasFigure(f.path)).map(f => f.path))
+    const before = heldFiguresRef.current
+    heldFiguresRef.current = now
+    if (before === null || now.size <= before.size) return
+    for (const path of now) if (!before.has(path)) ensureExpanded(figureKey(path))
+  }, [attachmentsContent, ensureExpanded, figureKey])
   const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
   // A chip selects the way a pill does: arrows against it, two-step
   // delete, and the expanding click (the user's notes, 2026-10-04).

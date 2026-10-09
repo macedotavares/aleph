@@ -138,11 +138,12 @@ first; `assets/` is created inside it.
    (Show in Finder, Delete the link), the resize thumb, widths keyed by
    block AND path (V33) so two images in one row resize apart. The
    figure opens and closes through `CollapsibleBody`, the motion a
-   portal rides. Since the review of 2026-10-09 a figure starts closed, a
-   sole image's included, and each placement remembers what you set, in
-   the collapse store with the rows' collapse (`figure:<row>:<path>`, per
-   view, out of the file); before, a sole image's opened by default and
-   the state lived per mount. The image is its own
+   portal rides. Since the review of 2026-10-09 a figure starts closed,
+   opens as its file lands (a paste, a drop, Attach: an image or a PDF
+   alike, your second look), and each placement remembers what you set,
+   in the collapse store with the rows' collapse (`figure:<row>:<path>`,
+   per view, out of the file); before, a sole image's opened by default
+   and the state lived per mount. The image is its own
    lightbox trigger: magnifier pointer, click anywhere on it. File
    drags gained one geometric controller on the canvas
    (`useFileDrop`): a row's middle is the target, highlighted with row

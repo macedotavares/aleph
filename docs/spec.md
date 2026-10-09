@@ -540,9 +540,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   included,
   so an image row always collapses down to its chip. Clicking an image's
   chip toggles its figure under the row, animated the way a link portal
-  opens. A figure starts closed, a sole image's included, and each
-  placement remembers what you set, as a row's collapse is kept: per
-  view, out of the file. A PDF, audio
+  opens. A figure starts closed, opens as its file lands (a paste, a drop,
+  Attach), and each placement remembers what you set, as a row's collapse
+  is kept: per view, out of the file. A PDF, audio
   or video has a figure too, by the same rules (MD1, 2026-10-09,
   `docs/plans/media-figures.md`). Any other file's chip opens it in the OS
   default app. A double-click, or the row

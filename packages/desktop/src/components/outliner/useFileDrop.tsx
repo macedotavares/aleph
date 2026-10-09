@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { formatOrgFileLink, generateKeyBetween } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, hasFigure } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { saveFilesAsAssets } from '../../lib/attachments.js'
 import { appendFileChip } from '../../lib/editor-dom.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
+import { useCollapseContext } from '../../contexts/CollapseContext.js'
 
 // Files dragged from the OS onto the outline (A2 follow-up, 2026-10-02,
 // docs/plans/attachments.md). One geometric controller on the canvas, the
@@ -107,6 +108,7 @@ export function useFileDrop({
   const [target, setTarget] = useState<DropTarget | null>(null)
   const targetRef = useRef<DropTarget | null>(null)
   const { bump } = useDataVersion()
+  const { ensureExpanded } = useCollapseContext()
   const hoistRef = useRef(hoistedBlockId)
   hoistRef.current = hoistedBlockId
 
@@ -213,9 +215,12 @@ export function useFileDrop({
           upper = siblings[siblings.length - 1]?.placement?.position ?? null
         }
         let prev = upper
-        for (const link of links) {
+        for (const [i, link] of links.entries()) {
           const key = generateKeyBetween(prev, lower)
-          await localDataService.createBlock(link, null, parentId, key)
+          const made = await localDataService.createBlock(link, null, parentId, key)
+          // Its figure opens as it lands (review, 2026-10-09).
+          const file = saved[i]
+          if (file !== undefined && hasFigure(file.relPath)) ensureExpanded(`figure:${made.placement.id}:${file.relPath}`)
           prev = key
         }
         bump([`children:${parentId}`])
@@ -230,7 +235,7 @@ export function useFileDrop({
       container.removeEventListener('dragleave', onDragLeave)
       container.removeEventListener('drop', onDrop)
     }
-  }, [containerRef, set, bump])
+  }, [containerRef, set, bump, ensureExpanded])
 
   return target
 }

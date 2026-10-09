@@ -36,9 +36,9 @@ apart.
 - **Audio and video** play with the platform's controls, which take their
   own clicks: nothing enlarges.
 - **Open or closed**: an image's rules. Since the review of 2026-10-09
-  (`attachments.md`): a figure starts closed, and each placement
-  remembers what you set. Before: a sole link's figure was open, one amid
-  text opened on its chip, per mount.
+  (`attachments.md`): a figure starts closed, opens as its file lands,
+  and each placement remembers what you set. Before: a sole link's figure
+  was open, one amid text opened on its chip, per mount.
 - **Sizes**: until resized, a PDF is 420px wide, audio 360px, video 480px;
   the resize thumb and the saved width are the image's.
 

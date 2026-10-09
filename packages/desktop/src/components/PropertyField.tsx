@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockProperty, PropertyValue, SavedAsset } from '@aleph/shared'
-import { dateValueLabel, formatOrgFileLink, generateKeyBetween, isSystemFieldType } from '@aleph/shared'
+import { dateValueLabel, formatOrgFileLink, generateKeyBetween, isSystemFieldType, hasFigure } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -11,6 +11,7 @@ import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { fieldFocusKey } from '../lib/property-keys.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
+import { useCollapseContext } from '../contexts/CollapseContext.js'
 
 interface PropertyFieldProps {
   property: BlockProperty
@@ -73,6 +74,7 @@ function ValuesField({
 }: PropertyFieldProps) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
+  const { ensureExpanded } = useCollapseContext()
   const isCreating = useRef(false)
 
   // Show the "+" affordance only when the field is truly empty. Once a
@@ -141,12 +143,15 @@ function ValuesField({
         null,
         generateKeyBetween(null, null),
       )
-      await onAddValue(property.id, contentToPlainText(links), newBlock.block.id)
+      const value = await onAddValue(property.id, contentToPlainText(links), newBlock.block.id)
+      // Their figures open as they land (review, 2026-10-09); the value's
+      // row key is `value:<id>` (lib/row-key.ts).
+      for (const f of saved) if (hasFigure(f.relPath)) ensureExpanded(`figure:value:${value.id}:${f.relPath}`)
       bump()
     } finally {
       requestAnimationFrame(() => { isCreating.current = false })
     }
-  }, [property.id, onAddValue, bump])
+  }, [property.id, onAddValue, bump, ensureExpanded])
 
   // A key typed on the + row is the first character of the new value.
   const handleTypeOnAddRow = useCallback((char: string) => {

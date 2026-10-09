@@ -71,7 +71,7 @@ const loaded = (img: ReturnType<Page['locator']>) =>
 
 const orgText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
 
-test('a pasted image is a chip whose figure starts closed and opens on the chip', async () => {
+test('a pasted image is a chip whose figure opens as it lands and collapses on the chip', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -79,13 +79,11 @@ test('a pasted image is a chip whose figure starts closed and opens on the chip'
     await pasteFile(page, 'image.png')
 
     // The chip stays on top — the row always collapses down to it — and
-    // the figure starts closed; the chip opens it.
+    // the figure opens as the image lands.
     const chip = page.locator('.file-chip')
     await expect(chip).toHaveCount(1)
     await expect(chip.locator('.file-chip-label')).toHaveText(/^pasted-.*\.png$/)
     const figure = page.locator('.attachment-image img')
-    await expect(figure).toHaveCount(0)
-    await chip.click()
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure)).toBeGreaterThan(0)
 
@@ -248,9 +246,7 @@ test('a placement remembers its figure, open or closed, when you come back to th
     const chip = page.locator('.file-chip')
     const figure = page.locator('.attachment-image')
     await expect(chip).toHaveCount(1)
-    await expect(figure).toHaveCount(0)
-    // Opened, then away and back: still open.
-    await chip.click()
+    // Open as it landed, then away and back: still open.
     await expect(figure).toHaveCount(1)
     await gotoSection(page, 'Calendar')
     await gotoSection(page, 'Home')
@@ -274,7 +270,6 @@ test('the figure resizes by its thumb and keeps the width across a relaunch', as
     const { page } = ws
     await focusNewHomeRow(page)
     await pasteFile(page, 'image.png')
-    await page.locator('.file-chip').click()
     const figure = page.locator('.attachment-image')
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
@@ -337,15 +332,13 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
     await statusRow.locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(500)
 
-    // Paste an image into the cell: the chip lands, its figure closed as
-    // every figure starts; the chip opens and closes it.
+    // Paste an image into the cell: the chip lands, its figure open as it
+    // lands; the chip closes and opens it.
     await pasteFile(page, 'image.png')
     const cell = statusRow.locator('.property-field-values .outline-item-row').first()
     const chip = cell.locator('.file-chip')
     await expect(chip).toHaveCount(1)
     const figure = statusRow.locator('.attachment-image')
-    await expect(figure).toHaveCount(0)
-    await chip.click()
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
     await chip.click()
@@ -361,14 +354,14 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
       .toMatch(/:status: \[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]/)
 
     // A drop on the cell appends beside it, the whole row the target. The
-    // pasted figure stays open, as set above, while the dropped one rests
-    // folded, as every figure starts.
+    // pasted figure stays open, as set above, and the dropped one opens as
+    // it lands.
     const box = (await cell.boundingBox())!
     await dragFileTo(page, 'extra.png', box.x + Math.min(60, box.width / 2), box.y + box.height / 2)
     const chips = cell.locator('.file-chip')
     await expect(chips).toHaveCount(2)
     await expect.poll(() => orgText(ws.dir)).toContain('[[file:assets/extra.png][extra.png]]')
-    await expect(statusRow.locator('.attachment-image')).toHaveCount(1)
+    await expect(statusRow.locator('.attachment-image')).toHaveCount(2)
 
     // Delete the pasted image from its figure: its link goes, the dropped
     // one stays.
@@ -396,7 +389,9 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
       .filter({ has: relaunched.locator('.property-table-key .clone-pill', { hasText: /^status$/ }) })
       .first()
     await expect(statusAfter.locator('.file-chip-label')).toHaveText('extra.png')
-    // Its figure rested folded, and still does; the chip opens it.
+    // The index was rebuilt from the file (`reopen`), so the value has a
+    // new id and its figure's state is gone with the rows' collapse: the
+    // chip opens it again.
     await statusAfter.locator('.file-chip').click()
     await expect
       .poll(() => loaded(statusAfter.locator('.attachment-image img')))
@@ -437,13 +432,12 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
     await expect(page.locator('.block-context-menu-item', { hasText: 'Attach file…' })).toBeVisible()
     await page.keyboard.press('Escape')
 
-    // A file dropped on the + row becomes the field's value: a chip, whose
-    // figure opens on it.
+    // A file dropped on the + row becomes the field's value: a chip, and
+    // its figure, open as it lands.
     const box = (await addRow.boundingBox())!
     await dragFileTo(page, 'foto.png', box.x + 40, box.y + box.height / 2)
     const chip = statusRow.locator('.file-chip')
     await expect(chip.locator('.file-chip-label')).toHaveText('foto.png')
-    await chip.click()
     await expect
       .poll(() => loaded(statusRow.locator('.attachment-image img')))
       .toBeGreaterThan(0)
@@ -609,9 +603,18 @@ test('Enter on a selected chip is the click, and a split between chips never dup
       return { native: getComputedStyle(el).caretColor, drawn: drawn ? getComputedStyle(drawn).display : 'none' }
     })
     expect(caret).toEqual({ native: 'rgba(0, 0, 0, 0)', drawn: 'none' })
+    // Both landed open. Enter is the click: it folds Workshop, which
+    // folded is deselected (the user's clarification), and selected again
+    // Enter opens it; the row never splits.
+    await expect(page.locator('.attachment-image')).toHaveCount(2)
+    await page.keyboard.press('Enter')
+    await expect(workshop).not.toHaveAttribute('data-open', 'true')
+    await expect(page.locator('.attachment-image')).toHaveCount(1)
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
     await page.keyboard.press('Enter')
     await expect(workshop).toHaveAttribute('data-open', 'true')
-    await expect(page.locator('.attachment-image')).toHaveCount(1)
+    await expect(page.locator('.attachment-image')).toHaveCount(2)
     await expect(chips).toHaveCount(2)
 
     // Open and selected are two looks (design-system D40): selected is the
@@ -626,10 +629,10 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     await expect(workshop).toHaveAttribute('data-selected', 'true')
     expect(await look()).toBe(filled)
 
-    // Enter again folds the figure; collapsed means deselected, the
-    // click's own rule.
+    // Enter again folds the figure (eu's stays, as it landed); collapsed
+    // means deselected, the click's own rule.
     await page.keyboard.press('Enter')
-    await expect(page.locator('.attachment-image')).toHaveCount(0)
+    await expect(page.locator('.attachment-image')).toHaveCount(1)
     await expect(workshop).not.toHaveAttribute('data-selected', 'true')
     await expect.poll(() => orgText(ws.dir)).toContain(
       'test node [[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]',
@@ -640,9 +643,9 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     for (let i = 0; i < 'test node '.length; i++) await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     await expect(eu).toHaveAttribute('data-selected', 'true')
+    // Open as it landed: Enter folds it, and the row holds no figure.
     await page.keyboard.press('Enter')
-    await expect(eu).toHaveAttribute('data-open', 'true')
-    await page.keyboard.press('Enter')
+    await expect(eu).not.toHaveAttribute('data-open', 'true')
     await expect(page.locator('.attachment-image')).toHaveCount(0)
     await expect(chips).toHaveCount(2)
     await page.keyboard.press('Meta+ArrowRight')
@@ -701,12 +704,18 @@ test('two chips traverse left to right and back, and both dress while open', asy
     await page.keyboard.press('ArrowLeft')
     await expect(eu).toHaveAttribute('data-selected', 'true')
 
-    // Both figures open, both chips dressed at once.
-    await eu.click()
-    await workshop.click()
+    // Both figures opened as they landed, both chips dressed at once. A
+    // click on Workshop folds its figure and, folded, deselects it, the
+    // caret parked after it; ArrowLeft selects it again for the steps
+    // below.
     await expect(page.locator('.attachment-image')).toHaveCount(2)
     await expect(eu).toHaveAttribute('data-open', 'true')
     await expect(workshop).toHaveAttribute('data-open', 'true')
+    await workshop.click()
+    await expect(workshop).not.toHaveAttribute('data-open', 'true')
+    await expect(page.locator('.attachment-image')).toHaveCount(1)
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
 
     // Deleting the space between the chips glues them on ONE line: the
     // backspace that merges around a non-editable island leaves a <br>
