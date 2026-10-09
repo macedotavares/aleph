@@ -7,7 +7,9 @@ import {
   formatOrgDate,
   parseDateValue,
   parseOrgDate,
+  maskTimeOfDay,
   parseTimeOfDay,
+  readTypedTime,
   repeatOrgDates,
 } from './date-value.js'
 
@@ -102,6 +104,47 @@ describe('a Date value', () => {
     expect(t('12am')).toBe('0:00')
     expect(t('12pm')).toBe('12:00')
     for (const bad of ['', '25:00', '14:61', '13pm', 'noon', '1:2']) expect(t(bad), bad).toBeNull()
+  })
+
+  it('masks the time field as it is typed', () => {
+    const m = maskTimeOfDay
+    expect(m('', '1')).toBe('1')
+    expect(m('1', '13')).toBe('13:')
+    expect(m('13:', '13:3')).toBe('13:3')
+    expect(m('13:3', '13:30')).toBe('13:30')
+    expect(m('', '1330')).toBe('13:30')
+    expect(m('', '930')).toBe('9:30')
+    expect(m('9', '93')).toBe('9:3')
+    expect(m('', '13300')).toBe('13:30')
+    // A backspace takes the colon away, and keeps it away until the hour
+    // is typed again.
+    expect(m('13:', '13')).toBe('13')
+    expect(m('13', '1')).toBe('1')
+    expect(m('1', '13')).toBe('13:')
+    // h and . read as the colon; am/pm stay as typed; the rest is dropped.
+    expect(m('', '14h')).toBe('14:')
+    expect(m('14:', '14:3')).toBe('14:3')
+    expect(m('', '14.30')).toBe('14:30')
+    expect(m('', '2p')).toBe('2p')
+    expect(m('2p', '2pm')).toBe('2pm')
+    expect(m('', '2:30 PM')).toBe('2:30pm')
+    expect(m('', 'x')).toBe('')
+    expect(m('', '2xpm')).toBe('2pm')
+  })
+
+  it('reads the time field on leaving it', () => {
+    const t = (s: string) => {
+      const r = readTypedTime(s)
+      return r === null ? null : `${r.h}:${String(r.min).padStart(2, '0')}`
+    }
+    expect(t('13:')).toBe('13:00')
+    expect(t('13:3')).toBe('13:30')
+    expect(t('9:3pm')).toBe('21:30')
+    expect(t('13:30')).toBe('13:30')
+    expect(t('2pm')).toBe('14:00')
+    expect(t('1')).toBe('1:00')
+    expect(t(':30')).toBeNull()
+    expect(t('25:')).toBeNull()
   })
 })
 

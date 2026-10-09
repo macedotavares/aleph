@@ -258,3 +258,18 @@ own text is left alone.
   has one), and the click that makes the value opens the picker on it
   (`openPickerOnMount` down to `DatePropertyValue`), so one click does
   what the words say.
+
+- Your third look (2026-10-09), the time field: "+ Time" (your second
+  look) is gone; the time field sits beside Start and End always, empty
+  for a day with no time, and the definition's flag keeps one job, whether
+  a day's click closes the picker at once. The field is masked as it is
+  typed (`maskTimeOfDay`, shared): digits, the colon placed as the hour
+  completes (`13` → `13:`, typed forward only, so a backspace takes it
+  away; `1330` → `13:30`, `930` → `9:30`), `h` and `.` read as the colon,
+  am/pm kept, anything else dropped. On leaving it, `readTypedTime` takes
+  `13:` as 13:00 and `13:3` as 13:30, then reads as before (`2pm`,
+  `14h30`); what it can't read goes back to the time the value had. The
+  native `<input type="time">` was the other reading of "a proper time
+  input": left aside for its own look and the locale's format, which the
+  picker's dress and the file's `HH:MM` don't share. `date-value.test.ts`
+  holds the mask both ways; `e2e/date-value-link.spec.ts` types it.

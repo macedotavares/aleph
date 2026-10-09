@@ -3,8 +3,9 @@ import {
   compareDateTimes,
   dateValueLabel,
   formatTimeOfDay,
+  maskTimeOfDay,
   normalizeDateValue,
-  parseTimeOfDay,
+  readTypedTime,
   type DateTime,
   type DateValue,
 } from '@aleph/shared'
@@ -13,11 +14,15 @@ import { Icon } from './Icon.js'
 import { parseNaturalDate } from '../lib/natural-dates.js'
 
 // A Date value's picker (docs/plans/datetime.md, DT1): the month grid, and
-// under it the value's start and, for a range, its end, each a day and,
-// with time, a time of day. A click on the grid sets whichever end is
-// active. A day field with no end keeps the one gesture: a click on a day
-// picks it and closes. Otherwise the picker holds a draft, and closing it
-// writes the draft; Escape closes without writing.
+// under it the value's start and, for a range, its end, each a day and a
+// time of day beside it, empty for a day with no time (your third look,
+// 2026-10-09: the time was behind "+ Time" on a day-only field). The time
+// field is masked: digits, the colon placed as the hour completes, and the
+// words (`2pm`, `14h30`) still read on leaving it. A click on the grid sets
+// whichever end is active. The definition's "with time" keeps one job: on a
+// day-only field with no end, a click on a day picks it and closes.
+// Otherwise the picker holds a draft, and closing it writes the draft;
+// Escape closes without writing.
 //
 // Above the month, a field takes a date in words, in English or Portuguese
 // ("amanhã 15h", "next friday 2pm-3pm", DT2): what it reads shows under it
@@ -49,7 +54,7 @@ export function DateValuePicker({
   anchorRect: DOMRect
   /** The value the cell holds, or null when it holds none. */
   value: DateValue | null
-  /** The definition's "with time": the picker offers a time of day. */
+  /** The definition's "with time": off, a day's click picks it and closes. */
   withTime: boolean
   /** Write the value; the picker has closed. */
   onWrite: (next: DateValue) => void
@@ -67,12 +72,6 @@ export function DateValuePicker({
     draftRef.current = next
     setDraftState(next)
   }
-  // A value with a time shows its time fields with the flag off, and so
-  // does a draft that gained one, typed or by "+ Time" (your second look,
-  // 2026-10-09: a day-only field had no way to a time in the picker).
-  const [timesShown, setTimesShown] = useState(false)
-  const times = withTime || timesShown || draft?.start.time != null || draft?.end?.time != null
-
   const finish = useCallback(() => {
     const d = draftRef.current
     onClose()
@@ -85,8 +84,8 @@ export function DateValuePicker({
     if (cur === null || active === 'start') {
       const start = at(cur?.start ?? null)
       const next: DateValue = { start, end: cur?.end ?? null }
-      // The one gesture: a day, and nothing more to set.
-      if (!times && next.end === null) {
+      // The one gesture: a day-only field, and no end to set.
+      if (!withTime && next.end === null) {
         onClose()
         onWrite(next)
         return
@@ -155,7 +154,6 @@ export function DateValuePicker({
         label="Start"
         point={draft?.start ?? null}
         active={active === 'start'}
-        times={times}
         onActivate={() => setActive('start')}
         onTime={(t) => setTime('start', t)}
         onEnter={finish}
@@ -165,7 +163,6 @@ export function DateValuePicker({
           label="End"
           point={draft.end}
           active={active === 'end'}
-          times={times}
           onActivate={() => setActive('end')}
           onTime={(t) => setTime('end', t)}
           onEnter={finish}
@@ -174,11 +171,6 @@ export function DateValuePicker({
       ) : (
         <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
           + End
-        </button>
-      )}
-      {!times && (
-        <button type="button" className="date-value-picker-add-end" onClick={() => setTimesShown(true)}>
-          + Time
         </button>
       )}
     </div>
@@ -203,7 +195,6 @@ function EndRow({
   label,
   point,
   active,
-  times,
   onActivate,
   onTime,
   onEnter,
@@ -212,7 +203,6 @@ function EndRow({
   label: string
   point: DateTime | null
   active: boolean
-  times: boolean
   onActivate: () => void
   onTime: (t: DateTime['time']) => void
   onEnter: () => void
@@ -226,9 +216,11 @@ function EndRow({
     setLastShown(shown)
     setText(shown)
   }
+  // On leaving the field: what it reads is written and shown whole
+  // (`13` → `13:00`); what it can't read goes back to the time it had.
   const apply = (): void => {
     if (text.trim() === '') return onTime(null)
-    const t = parseTimeOfDay(text)
+    const t = readTypedTime(text)
     if (t === null) setText(shown)
     else {
       onTime(t)
@@ -241,14 +233,16 @@ function EndRow({
         <span className="date-value-picker-label">{label}</span>
         <span className="date-value-picker-day">{point ? shortDay(point) : 'Pick a day'}</span>
       </button>
-      {times && point && (
+      {point ? (
         <input
           className="input date-value-picker-time"
           value={text}
           placeholder="Time"
           aria-label={`${label} time`}
+          autoComplete="off"
+          spellCheck={false}
           onFocus={onActivate}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setText(maskTimeOfDay(text, e.target.value))}
           onBlur={apply}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
@@ -257,8 +251,9 @@ function EndRow({
             onEnter()
           }}
         />
+      ) : (
+        <span />
       )}
-      {!(times && point) && <span />}
       {onRemove ? (
         <button type="button" className="date-value-picker-remove" onClick={onRemove} aria-label="Remove the end" title="Remove the end">
           <Icon name="dismiss" size={12} />

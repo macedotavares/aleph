@@ -794,7 +794,7 @@ shows them:
 |---|---|---|---|
 | Text | the row editor; can hold @-mentions beside text | none | yes |
 | Number | the row editor | "not a number"; search compares numerically | yes |
-| Date | a calendar picker ("Pick a date"): a day, with "With time" a time of day, and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
+| Date | a calendar picker ("Pick a date"): a day, a time of day beside it (digits, the colon placed as you type), and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
 | Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
 | Created | none: the block's `:CREATED:` time, read only (FD4) | none | no |
@@ -806,8 +806,9 @@ sorted or added up; how a value looks is the renderer's
 were retired then: they load as Text. A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
 doesn't apply to a type is kept and not enforced. A Date's "Time" setting,
-"Day only" or "With time" (`:WITH_TIME: true`), sets what its picker offers;
-a value keeps a time it has when the setting goes off
+"Day only" or "With time" (`:WITH_TIME: true`), sets whether a day's click
+in its picker picks it and closes at once; the time field is beside the day
+either way (2026-10-09), and a value keeps a time it has when the setting goes off
 (`docs/plans/datetime.md`, DT1). Not built: number display in the system's
 locale.
 

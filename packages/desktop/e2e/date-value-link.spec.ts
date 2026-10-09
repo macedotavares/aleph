@@ -130,19 +130,38 @@ test('an empty Date field says "Pick a date" from the start, and one click opens
   }
 })
 
-test('"+ Time" in the picker gives a day-only field a time', async () => {
+test('the time field beside the day is there on a day-only field, masked as it is typed', async () => {
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     const value = await openMeeting(ws)
     await value.locator('.date-property-trigger').click()
-    await page.getByRole('button', { name: '+ Time' }).click()
+    // No "+ Time" (third look, 2026-10-09): the field is there, empty.
+    await expect(page.getByRole('button', { name: '+ Time' })).toHaveCount(0)
     const time = page.getByLabel('Start time')
-    await expect(time).toBeVisible()
-    await time.fill('13:00')
+    await expect(time).toHaveValue('')
+    await time.click()
+    await page.keyboard.type('1330')
+    await expect(time).toHaveValue('13:30')
+    // A backspace takes the colon with it; the hour typed again puts it back.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+    await expect(time).toHaveValue('13')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('3')
+    await expect(time).toHaveValue('13:')
+    // Left with the hour alone, it is the whole hour.
     await time.press('Enter')
     await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 13:00')
     await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 13:00>')
+    // The words still read, and what isn't a time is dropped as typed.
+    await value.locator('.date-property-trigger').click()
+    const again = page.getByLabel('Start time')
+    await expect(again).toHaveValue('13:00')
+    await again.fill('')
+    await page.keyboard.type('2xpm')
+    await expect(again).toHaveValue('2pm')
+    await again.press('Enter')
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 14:00')
   } finally {
     await ws.close()
   }

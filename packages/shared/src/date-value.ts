@@ -248,6 +248,60 @@ export function formatTimeOfDay(t: { h: number; min: number }): string {
   return hm(t)
 }
 
+/**
+ * The picker's time field as it is typed (your third look, 2026-10-09: a
+ * field that took anything and formatted nothing). `previous` is what the
+ * field showed, `next` what the keystroke made of it. Digits, the colon and
+ * am/pm stay, `h` and `.` read as the colon, anything else is dropped. With
+ * digits alone the colon is placed as the hour completes, typed forward
+ * only (`13` → `13:`, and a backspace takes it away), four digits at most
+ * (`1330` → `13:30`, `930` → `9:30`).
+ */
+export function maskTimeOfDay(previous: string, next: string): string {
+  const s = next
+    .toLowerCase()
+    .replace(/[^0-9:.hapm]/g, '')
+    .replace(/[.h]/g, ':')
+  if (/[apm]/.test(s)) {
+    // am/pm as typed: the digits and one colon, then the letters.
+    const m = /^(\d{0,2})(:?)(\d{0,2})/.exec(s)!
+    const letters = s.replace(/[^apm]/g, '').slice(0, 2)
+    return `${m[1]}${m[2]}${m[3]}${letters}`
+  }
+  const digits = s.replace(/:/g, '').slice(0, 4)
+  if (s.includes(':')) {
+    const at = s.indexOf(':')
+    const hh = s.slice(0, at).slice(0, 2)
+    const mm = s.slice(at + 1).replace(/:/g, '').slice(0, 2)
+    return `${hh}:${mm}`
+  }
+  const grew = previous.replace(/\D/g, '').length < digits.length
+  switch (digits.length) {
+    case 2:
+      if (Number(digits) > 23) return `${digits[0]}:${digits[1]}`
+      return grew ? `${digits}:` : digits
+    case 3:
+      return Number(digits.slice(0, 2)) <= 23 ? `${digits.slice(0, 2)}:${digits[2]}` : `${digits[0]}:${digits.slice(1)}`
+    case 4:
+      return `${digits.slice(0, 2)}:${digits.slice(2)}`
+    default:
+      return digits
+  }
+}
+
+/**
+ * The time field's text on leaving it: a trailing separator is dropped
+ * (`13:` is 13:00) and a lone minute digit is the tens (`13:3` is 13:30);
+ * then as `parseTimeOfDay` reads it.
+ */
+export function readTypedTime(text: string): { h: number; min: number } | null {
+  const s = text
+    .trim()
+    .replace(/[:.h]$/i, '')
+    .replace(/^(\d{1,2})[:.h](\d)(am|pm)?$/i, '$1:$20$3')
+  return parseTimeOfDay(s)
+}
+
 // --- repeaters (DT3) ---------------------------------------------------------------
 
 type Unit = 'h' | 'd' | 'w' | 'm' | 'y'
