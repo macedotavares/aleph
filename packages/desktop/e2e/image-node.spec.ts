@@ -99,16 +99,15 @@ test("a click on a clone's chip opens and closes its figure; a double-click rena
     // The clone is Meeting's one row: its figure is Meeting's one figure.
     const figure = meeting.locator('.attachment-image')
     const chip = row.locator('.file-chip')
-    // A sole image's figure is open by default, and its chip says so.
+    // A figure starts closed; its chip opens it, and says so.
+    await expect(figure).toHaveCount(0)
+    await expect(chip).not.toHaveAttribute('data-open', 'true')
+    await chip.click()
     await expect(figure).toHaveCount(1)
     await expect(chip).toHaveAttribute('data-open', 'true')
     await chip.click()
     await expect(figure).toHaveCount(0)
     await expect(chip).not.toHaveAttribute('data-open', 'true')
-    await chip.click()
-    await expect(figure).toHaveCount(1)
-    await chip.click()
-    await expect(figure).toHaveCount(0)
 
     await chip.dblclick()
     await expect(chip).toHaveAttribute('data-renaming', 'true')

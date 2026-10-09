@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { figureKindOf, hasFigure } from '@aleph/shared'
-import { assetUrl, fileLinksIn, parseSoleFileLink } from '../lib/render-links.js'
+import { assetUrl, fileLinksIn } from '../lib/render-links.js'
 import { firstPageRatio } from '../lib/pdf.js'
 import { localDataService } from '../services/local-data-service.js'
 import { AttachmentFigure } from './AttachmentFigure.js'
@@ -23,7 +23,8 @@ interface AttachmentPreviewsProps {
   blockId: string
   content: string
   /** Per-path toggles; a path with none falls to its default. */
-  overrides: ReadonlyMap<string, boolean>
+  /** Whether `path`'s figure is open: the row's, from the collapse store. */
+  isOpen: (path: string) => boolean
   onOpenFullScreen: (path: string, label: string) => void
   /** The figure's Delete: remove this link from the row's text. */
   onRemoveLink: (path: string) => void
@@ -73,7 +74,7 @@ function preloadImage(url: string): Promise<void> {
 export function AttachmentPreviews({
   blockId,
   content,
-  overrides,
+  isOpen,
   onOpenFullScreen,
   onRemoveLink,
 }: AttachmentPreviewsProps) {
@@ -86,8 +87,7 @@ export function AttachmentPreviews({
   }, [])
 
   const images = fileLinksIn(content).filter(f => hasFigure(f.path))
-  const solePath = parseSoleFileLink(content)?.path ?? null
-  const wantOpen = (path: string) => overrides.get(path) ?? path === solePath
+  const wantOpen = isOpen
   // One string the effect can key on: the paths that want preparing.
   const toPrepare = images
     .map(i => i.path)

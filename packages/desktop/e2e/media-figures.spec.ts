@@ -76,7 +76,8 @@ test("a PDF's figure is its first page, and a click opens it whole; audio plays 
     writeFileSync(join(assets, 'tone.wav'), silentWav())
     await gotoSection(page, 'Home')
 
-    // A sole link's figure opens: the PDF's first page, drawn.
+    // A figure starts closed; the chip opens it: the PDF's first page, drawn.
+    await page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first().click()
     const pdf = page.locator('.attachment-figure--pdf canvas').first()
     await expect(pdf).toBeVisible()
     await expect.poll(() => pdf.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(100)
@@ -92,11 +93,12 @@ test("a PDF's figure is its first page, and a click opens it whole; audio plays 
     await expect.poll(inked).toBeGreaterThan(50)
 
     // Audio, with its controls.
+    await page.locator('.file-chip[data-file-path="assets/tone.wav"]').first().click()
     const audio = page.locator('.attachment-figure--audio audio').first()
     await expect(audio).toBeVisible()
     await expect(audio).toHaveAttribute('controls', '')
 
-    // A PDF amid text stays shut until its chip is clicked.
+    // The PDF amid text stays shut: one PDF figure, the one opened above.
     await expect(page.locator('.attachment-figure--pdf')).toHaveCount(1)
 
     // A click opens the PDF whole; Escape closes.

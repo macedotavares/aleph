@@ -138,7 +138,11 @@ first; `assets/` is created inside it.
    (Show in Finder, Delete the link), the resize thumb, widths keyed by
    block AND path (V33) so two images in one row resize apart. The
    figure opens and closes through `CollapsibleBody`, the motion a
-   portal rides; a sole image's opens by default. The image is its own
+   portal rides. Since the review of 2026-10-09 a figure starts closed, a
+   sole image's included, and each placement remembers what you set, in
+   the collapse store with the rows' collapse (`figure:<row>:<path>`, per
+   view, out of the file); before, a sole image's opened by default and
+   the state lived per mount. The image is its own
    lightbox trigger: magnifier pointer, click anywhere on it. File
    drags gained one geometric controller on the canvas
    (`useFileDrop`): a row's middle is the target, highlighted with row
@@ -179,8 +183,9 @@ first; `assets/` is created inside it.
    width, persisted in `asset_widths`, V32: a local convenience beside
    graph positions, kept across loads and carried into a rebuilt
    index), and double-click opening the link as editable text. An image
-   chip amid text toggles a preview below on click, ephemeral like a
-   pill's portal; a chip for any other file opens it in the OS app; a
+   chip amid text toggles a preview below on click, remembered per
+   placement since 2026-10-09 (it was ephemeral like a pill's portal); a
+   chip for any other file opens it in the OS app; a
    preview or Show full screen opens the frosted lightbox (D38), closed
    by Esc or a click.
 3. **A3 — hygiene** (✅ shipped 2026-10-02). The cleanup lives in

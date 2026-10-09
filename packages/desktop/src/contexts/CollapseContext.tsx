@@ -53,11 +53,16 @@ function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
   //
   // searchvalue: — the node a search clause names is the clause's value, a
   // name to read; its subtree opens only on request (O2b, 2026-09-25).
+  //
+  // figure: — a file chip's figure under its row (`figure:<row>:<path>`):
+  // closed until opened, and each placement remembers what you set, as a
+  // row's collapse is kept (review, 2026-10-09; it was per mount before).
   if (
     key.startsWith('propvalue:') ||
     key.startsWith('searchvalue:') ||
     key.startsWith('cycle:') ||
-    key.startsWith('propdef:')
+    key.startsWith('propdef:') ||
+    key.startsWith('figure:')
   ) {
     return true
   }

@@ -62,7 +62,7 @@ import { isHeldForInsert, SETTLE_BLUR_EVENT } from '../lib/insert-link.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes } from '../lib/render-links.js'
+import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -458,7 +458,7 @@ export function OutlineItem({
   const rereadRowRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
-  const { ensureExpanded } = useCollapseContext()
+  const { ensureExpanded, isCollapsed: isCollapsedKey, toggleCollapsed: toggleCollapsedKey } = useCollapseContext()
   useEffect(() => {
     if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
   }, [isUnnamedDefinition, collapseKey, effectiveCollapseKey, ensureExpanded])
@@ -1959,10 +1959,14 @@ export function OutlineItem({
   ) : undefined
   // Attachments (A2, docs/plans/attachments.md). Every image link is a
   // chip in the text, a sole one included — the chip stays on top, so any
-  // image row collapses down to it — and its figure draws below, open by
-  // default for a sole image, toggled by clicking the chip, ephemeral like
-  // a portal peek. A figure's menu opens the lightbox or removes the link.
-  const [chipOverrides, setChipOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  // image row collapses down to it — and its figure draws below, toggled by
+  // clicking the chip. A figure starts closed, a sole image's included, and
+  // each placement remembers what you set, in the collapse store, per view
+  // and out of the file (review, 2026-10-09; before, a sole image's opened
+  // by default and the state lived per mount, "ephemeral like a portal
+  // peek"). A figure's menu opens the lightbox or removes the link.
+  const figureKey = useCallback((path: string) => `figure:${rowKey}:${path}`, [rowKey])
+  const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey])
   // The figures follow the EDITOR, the row's authority while mounted: a
   // chip landed by a drop or Attach writes the DOM and the store, and
   // nothing bumps `block:` topics for the editor's own saves — so a row
@@ -1978,17 +1982,7 @@ export function OutlineItem({
   const attachmentsContent = withFileNodes(editorLiveContent ?? liveBlockContent)
   const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && hasFigure(soleFile.path) ? soleFile : null // an image, a PDF, audio or video (MD1)
-  const toggleChip = useCallback(
-    (path: string) => {
-      setChipOverrides(prev => {
-        const effective = prev.get(path) ?? path === soleImage?.path
-        const next = new Map(prev)
-        next.set(path, !effective)
-        return next
-      })
-    },
-    [soleImage?.path],
-  )
+  const toggleChip = useCallback((path: string) => toggleCollapsedKey(figureKey(path)), [toggleCollapsedKey, figureKey])
   const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
   // A chip selects the way a pill does: arrows against it, two-step
   // delete, and the expanding click (the user's notes, 2026-10-04).
@@ -2022,7 +2016,7 @@ export function OutlineItem({
     if (!path || chip.dataset['renaming'] === 'true') return
     settleChipClick(path)
     if (hasFigure(path)) {
-      const wasOpen = chipOverrides.get(path) ?? path === soleImage?.path
+      const wasOpen = figureOpen(path)
       toggleChip(path)
       if (wasOpen) clearChipSelection()
     } else {
@@ -2035,15 +2029,13 @@ export function OutlineItem({
   const onChipRenamed = useCallback(
     (renamed: ChipRenameResult | null) => {
       if (renamed === null) return
-      setChipOverrides(prev => {
-        if (!prev.has(renamed.from)) return prev
-        const next = new Map(prev)
-        next.set(renamed.to, next.get(renamed.from)!)
-        next.delete(renamed.from)
-        return next
-      })
+      // The figure's state follows the file to its new path.
+      if (figureOpen(renamed.from)) {
+        toggleCollapsedKey(figureKey(renamed.from))
+        ensureExpanded(figureKey(renamed.to))
+      }
     },
-    [],
+    [figureOpen, figureKey, toggleCollapsedKey, ensureExpanded],
   )
   const renameChip = useCallback(
     (chip: HTMLElement) => {
@@ -2057,7 +2049,7 @@ export function OutlineItem({
   // A clone of a file node is its chip (PillWidget): a click on it toggles
   // the image's figure under the row, or opens any other file, as the
   // chip's click does in a row's text (docs/plans/clones-pills-links.md).
-  const cloneChipOpen = soleImage !== null && (chipOverrides.get(soleImage.path) ?? true)
+  const cloneChipOpen = soleImage !== null && figureOpen(soleImage.path)
   const clickCloneChip = useCallback(
     (path: string) => {
       if (hasFigure(path)) toggleChip(path)
@@ -2082,11 +2074,7 @@ export function OutlineItem({
         onDeleteRow()
         return
       }
-      setChipOverrides(prev => {
-        const next = new Map(prev)
-        next.delete(path)
-        return next
-      })
+      if (figureOpen(path)) toggleCollapsedKey(figureKey(path))
       const el = divRef.current
       if (el && removeFileChipFromEditor(el, path)) {
         el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }))
@@ -2097,7 +2085,7 @@ export function OutlineItem({
         bump([`block:${item.block.id}`, `children:${parentBlockId}`])
       })()
     },
-    [divRef, editorLiveContent, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
+    [divRef, editorLiveContent, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow, figureOpen, figureKey, toggleCollapsedKey],
   )
   removeLinkRef.current = removeLink
 
@@ -2106,16 +2094,20 @@ export function OutlineItem({
   // editor's DOM, so the open set is mirrored onto them as `data-open`,
   // the way selection is; this pairs with AttachmentPreviews' own open
   // computation.
+  // One string the effect can key on: the figures open now.
+  const openFigures = fileLinksIn(attachmentsContent)
+    .filter(f => hasFigure(f.path) && figureOpen(f.path))
+    .map(f => f.path)
+    .join('\n')
   useEffect(() => {
     const el = divRef.current
     if (!el) return
+    const open = new Set(openFigures === '' ? [] : openFigures.split('\n'))
     for (const chip of el.querySelectorAll<HTMLElement>('.file-chip[data-file-path]')) {
-      const path = chip.dataset['filePath']!
-      const open = hasFigure(path) && (chipOverrides.get(path) ?? path === soleImage?.path)
-      if (open) chip.dataset['open'] = 'true'
+      if (open.has(chip.dataset['filePath']!)) chip.dataset['open'] = 'true'
       else delete chip.dataset['open']
     }
-  }, [divRef, chipOverrides, soleImage?.path, attachmentsContent])
+  }, [divRef, openFigures, attachmentsContent])
 
   // The figures draw under the text, above the note, live off the editor
   // so a pasted image shows on the same tick its chip lands.
@@ -2123,7 +2115,7 @@ export function OutlineItem({
     <AttachmentPreviews
       blockId={item.block.id}
       content={attachmentsContent}
-      overrides={chipOverrides}
+      isOpen={figureOpen}
       onOpenFullScreen={(path, label) => setLightbox({ path, label })}
       onRemoveLink={removeLink}
     />
@@ -2511,7 +2503,7 @@ export function OutlineItem({
         editor.focus()
         setCursorBesideChip(chip, 'right')
         selectChip(chip)
-        const wasOpen = chipOverrides.get(path) ?? path === soleImage?.path
+        const wasOpen = figureOpen(path)
         const fire = () => {
           if (hasFigure(path)) {
             toggleChip(path)
@@ -2544,7 +2536,7 @@ export function OutlineItem({
       if (isVirtualPill) return
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip, selectChip, clearChipSelection, chipOverrides, soleImage?.path, settleChipClick],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled

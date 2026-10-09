@@ -71,7 +71,7 @@ const loaded = (img: ReturnType<Page['locator']>) =>
 
 const orgText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
 
-test('a pasted image is a chip whose figure opens by default and collapses on the chip', async () => {
+test('a pasted image is a chip whose figure starts closed and opens on the chip', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -79,11 +79,13 @@ test('a pasted image is a chip whose figure opens by default and collapses on th
     await pasteFile(page, 'image.png')
 
     // The chip stays on top — the row always collapses down to it — and
-    // the sole image's figure is open by default.
+    // the figure starts closed; the chip opens it.
     const chip = page.locator('.file-chip')
     await expect(chip).toHaveCount(1)
     await expect(chip.locator('.file-chip-label')).toHaveText(/^pasted-.*\.png$/)
     const figure = page.locator('.attachment-image img')
+    await expect(figure).toHaveCount(0)
+    await chip.click()
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure)).toBeGreaterThan(0)
 
@@ -237,12 +239,42 @@ test('a file dropped on empty space lands as a new row at the bottom', async () 
   }
 })
 
+test('a placement remembers its figure, open or closed, when you come back to the outline', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    await pasteFile(page, 'image.png')
+    const chip = page.locator('.file-chip')
+    const figure = page.locator('.attachment-image')
+    await expect(chip).toHaveCount(1)
+    await expect(figure).toHaveCount(0)
+    // Opened, then away and back: still open.
+    await chip.click()
+    await expect(figure).toHaveCount(1)
+    await gotoSection(page, 'Calendar')
+    await gotoSection(page, 'Home')
+    await expect(chip).toHaveCount(1)
+    await expect(figure).toHaveCount(1)
+    // Closed, then away and back: still closed.
+    await chip.click()
+    await expect(figure).toHaveCount(0)
+    await gotoSection(page, 'Calendar')
+    await gotoSection(page, 'Home')
+    await expect(chip).toHaveCount(1)
+    await expect(figure).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the figure resizes by its thumb and keeps the width across a relaunch', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
     await focusNewHomeRow(page)
     await pasteFile(page, 'image.png')
+    await page.locator('.file-chip').click()
     const figure = page.locator('.attachment-image')
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
@@ -305,13 +337,15 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
     await statusRow.locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(500)
 
-    // Paste an image into the cell: the chip lands, and — the cell's whole
-    // content — its figure opens by default, collapsing on the chip.
+    // Paste an image into the cell: the chip lands, its figure closed as
+    // every figure starts; the chip opens and closes it.
     await pasteFile(page, 'image.png')
     const cell = statusRow.locator('.property-field-values .outline-item-row').first()
     const chip = cell.locator('.file-chip')
     await expect(chip).toHaveCount(1)
     const figure = statusRow.locator('.attachment-image')
+    await expect(figure).toHaveCount(0)
+    await chip.click()
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
     await chip.click()
@@ -327,8 +361,8 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
       .toMatch(/:status: \[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]/)
 
     // A drop on the cell appends beside it, the whole row the target. The
-    // pasted figure stays open — the toggle above pinned it — while the
-    // dropped one rests folded, the cell no sole image any more.
+    // pasted figure stays open, as set above, while the dropped one rests
+    // folded, as every figure starts.
     const box = (await cell.boundingBox())!
     await dragFileTo(page, 'extra.png', box.x + Math.min(60, box.width / 2), box.y + box.height / 2)
     const chips = cell.locator('.file-chip')
@@ -362,6 +396,8 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
       .filter({ has: relaunched.locator('.property-table-key .clone-pill', { hasText: /^status$/ }) })
       .first()
     await expect(statusAfter.locator('.file-chip-label')).toHaveText('extra.png')
+    // Its figure rested folded, and still does; the chip opens it.
+    await statusAfter.locator('.file-chip').click()
     await expect
       .poll(() => loaded(statusAfter.locator('.attachment-image img')))
       .toBeGreaterThan(0)
@@ -401,12 +437,13 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
     await expect(page.locator('.block-context-menu-item', { hasText: 'Attach file…' })).toBeVisible()
     await page.keyboard.press('Escape')
 
-    // A file dropped on the + row becomes the field's value: chip, and —
-    // the sole image — its figure, open by default.
+    // A file dropped on the + row becomes the field's value: a chip, whose
+    // figure opens on it.
     const box = (await addRow.boundingBox())!
     await dragFileTo(page, 'foto.png', box.x + 40, box.y + box.height / 2)
     const chip = statusRow.locator('.file-chip')
     await expect(chip.locator('.file-chip-label')).toHaveText('foto.png')
+    await chip.click()
     await expect
       .poll(() => loaded(statusRow.locator('.attachment-image img')))
       .toBeGreaterThan(0)
