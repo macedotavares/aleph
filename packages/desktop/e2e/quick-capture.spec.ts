@@ -46,6 +46,8 @@ test('a capture lands at the end of today, and a blank one leaves nothing', asyn
     const opened = app.waitForEvent('window')
     await quickCaptureFromPalette(page)
     const capture = await opened
+    // Making the panel leaves Aleph in the Dock and the app switcher.
+    expect(await app.evaluate(({ app: a }) => a.dock?.isVisible())).toBe(true)
     await expect(capture.locator('.capture-where')).toContainText('Today')
     await captureRow(capture, 'First thought')
     await capture.keyboard.press('Enter')

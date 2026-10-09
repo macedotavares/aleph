@@ -96,7 +96,11 @@ function makeWindow(d: QuickCaptureDeps): BrowserWindow {
     alwaysOnTop: true,
     hiddenInMissionControl: true,
   })
-  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  // Electron's default here hides the Dock icon for good (`app.dock.hide()`,
+  // its way to float a plain window over full-screen apps), and Aleph left
+  // the Dock and the app switcher at the first capture. A panel floats there
+  // already, so the process keeps its type.
+  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   w.on('closed', () => {
     if (win === w) {
       win = null

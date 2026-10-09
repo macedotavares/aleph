@@ -121,6 +121,9 @@ split panes follow on the tab model.
 - Not tried on a real screen (the night ran headless): the panel taking
   the keys over another app, the app getting them back as Aleph hides, and
   clicks through the clear part.
+- Fixed 2026-10-09 (R1): `setVisibleOnAllWorkspaces` takes
+  `skipTransformProcessType`. Its default calls `app.dock.hide()`, so the
+  first capture took Aleph out of the Dock and the app switcher.
 
 ## W3 — split view
 

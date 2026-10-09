@@ -21,7 +21,7 @@ behind Next up, and each stage's design notes, live in
 
 **Review first** (your comments of 2026-10-09 on the night's stages). Before VZ1, in this order (R1 first); each entry is under its area, with where to start:
 
-- **R1. W2, Aleph vanished after a quick capture** (App & settings, [BUG]). Likely one option in `capture-window.ts`.
+- **R1. W2, Aleph vanished after a quick capture** ✅ fixed 2026-10-09 (App & settings, [BUG]). One option in `capture-window.ts`.
 - **R2. V1, the view's panel and groups** (Outliner, seven entries): the duplicated groups, the dropdowns and the Show/Hide control, sort fields that apply to the list, breadcrumbs on a hoisted group heading, then the View button and "clear all".
 - **R3. TV1, the Trash view** (Org file & data integrity, four entries): the unreadable entries, the buttons' and paths' alignment, and rows you can open.
 - **R4. Small ones**: the Date cell's "Pick a date" (Properties & tags), the Kind clause in two dropdowns (Search).
@@ -210,8 +210,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### App & settings
 
-- [ ] [BUG] W2: invoking quick capture made the app disappear: the Dock icon lost its dot, Aleph wasn't in the app switcher, and a click on the Dock icon brought it back at once, so it didn't crash. Only once, the first time; not reproduced. Filed 2026-10-09, from your review of the night's stages.
+- [x] [BUG] W2: invoking quick capture made the app disappear: the Dock icon lost its dot, Aleph wasn't in the app switcher, and a click on the Dock icon brought it back at once, so it didn't crash. Only once, the first time; not reproduced. Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: likely cause: `capture-window.ts` calls `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` when it makes the window, which is at the first capture. Electron's docs say this changes the app's process type and "will hide the window and dock for a short time"; `skipTransformProcessType: true` skips that, or the call can go, since a panel already shows over full-screen apps. Check `app.hide()` at the capture's end too.
+  Status: fixed 2026-10-09 (R1). Reproduced in the packaged app: making the panel hid Aleph's Dock icon for the rest of the session (Electron's default there calls `app.dock.hide()`), and `app.hide()` at the capture's end then left nothing of Aleph on screen. The panel is made once per launch, hence the first capture only. The process keeps its type now (`skipTransformProcessType`), and `e2e/quick-capture.spec.ts` checks the Dock after the first capture. A capture made over another app still hides Aleph's windows as it goes, as Cmd+H does, which the plan chose so that app gets its keys back.
 - [ ] [BUG] W3: a drag across panes is flaky: the pane the row came from still shows its drop line as if the pointer were there, so two places compete for the drop and which one wins looks random. Only the pane under the pointer should take part. Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: each pane's `OutlinerShell` runs its own `useOutlinerDnD`, and both follow the drag.
 - [ ] [QUESTION] W1: with a dark window and a second one opened, setting the second to light changes the first window's sidebar and nothing else. You'd have the first unchanged. Filed 2026-10-09, from your review of the night's stages.
