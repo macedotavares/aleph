@@ -8,9 +8,10 @@ scrolling and live drag stand on its foundation.
 **Status: planned 2026-10-09, overnight; its two questions answered the
 same day: the page's top-level rows (A), with `@tanstack/react-virtual`.
 Stage 1, the typing cost, shipped 2026-10-09; stage 2, the visible-rows
-model, built 2026-10-09 (both below).** The spec listed the library as an
-open decision ("Open", the last section); the answer closes it and brings
-in the one dependency.
+model, and stage 3, the window over the top level, built the same day
+(all three below). VZ1 is shipped; VZ2 is next.** The spec listed the
+library as an open decision ("Open", the last section); the answer closes
+it and brings in the one dependency.
 
 ## Measured (packaged app, 2026-10-09)
 
@@ -175,6 +176,101 @@ error 310 on every page. And on a copy of a large workspace the harness's
 `firstWindow` is not the main window: a probe polls the app's windows for
 the one that shows the sidebar.
 
+### Stage 3 as built (2026-10-09): windowing the top level
+
+The page's list (`OutlinerInner`) renders through a window once it holds
+`WINDOW_FROM` top-level entries (200, `lib/row-window.ts`); under that it
+renders as before, every entry mounted. The window
+(`components/outliner/RowWindow.tsx`, on `@tanstack/react-virtual`) is a
+layout around the same entries: each top-level row is the same
+`OutlineItem` with the same props, inside a wrapper the virtualizer
+measures. Rule §10 holds: no second renderer, one `renderEntry` for both
+paths.
+
+- **The scroller** is `.app-main`, the side pane's too (`outlineScroller`).
+  The list's offset from the scroller's top is the virtualizer's
+  `scrollMargin`, measured when the list mounts and kept current by a
+  ResizeObserver on the scroller's content (the title's tags, an opened
+  properties table and the trail bar all move the list).
+- **Rows in flow.** The rendered range sits in normal flow between two
+  paddings, the space of the entries above and below, so the DOM under the
+  window reads as it did: `.outline-item` siblings in order, the guides,
+  hover, selection, the marquee. Each wrapper is `flow-root`, so a row's
+  margins count in its measured height.
+- **Variable heights**: `measureElement` on each wrapper (a
+  ResizeObserver), keyed by the entry's key (`getItemKey`), so a collapse,
+  an opened subtree or a wrapped line updates the item's size, and a
+  reorder keeps the sizes.
+- **Pinned entries.** `RowPins` on the shell (`OutlinerContext.pins`): a
+  set of top-level keys that stay mounted whatever the scroll, each under
+  an owner. The focused row's entry (a `focusin` in the container, the
+  row's top-level ancestor in the model), and the dragged rows' entries
+  for the drag's life. A pinned entry outside the rendered range renders
+  at its own offset, positioned absolutely, off screen by construction
+  (it sits beyond the range and its overscan), and comes back into flow
+  as the range reaches it. The rows stay mounted, so the editor keeps its
+  state, a blur saves as before, and the drag's source rows keep their
+  mark.
+- **A focus request for a row nothing registered** (a new row at the end
+  of a long page, a pending focus after a move) raises `aleph:row-wanted`
+  on the container; the window scrolls that block's entry into the range
+  when it is a top-level entry's. A row under an unmounted entry can't be
+  found this way; every flow that focuses such a row starts from a mounted
+  one.
+- **The morph's fallback.** A hoist from a link whose row isn't mounted
+  finds no origin, so the title fades in (`HoistTitle`'s initial); an
+  unhoist whose destination row isn't mounted leaves the title to its exit
+  fade. No new code: the origin is read from the DOM, and `morphOrigin`'s
+  freshness guards a late mount.
+- **Drag and drop reads the model** (stage 2 left it on the DOM): the
+  candidate rows, each one's depth, parent and subtree come from
+  `VisibleRow`; geometry from `row.el`. The row after an anchor comes from
+  the list the anchor sits in (`VisibleRow.listKeys`, `listAt`), which
+  names every key the site renders, mounted or not: on a windowed page the
+  row after the last mounted one is a real row, so a drop lands before it
+  and never at the list's end.
+- **The sticky trail** walks up to the page through the window's wrappers.
+
+Known limits, filed under Outliner: Select All, the progressive expand
+and collapse, a selection's actions and the undo wash reach the mounted
+rows, which on a windowed page are the rows around the view. The model
+lists every top-level key, so the next step, if it is wanted, is rows the
+model knows without an element.
+
+Measured (packaged app, headless, the shape of the table above: a Home of
+N plain rows opened from Calendar; "open" from the click to the first row
+in the DOM; nodes and heap read 1.5 s later; 20 characters typed in row
+1, wall clock; the scroll to the end until the last row shows):
+
+| Rows | Open | Rows mounted | DOM nodes | JS heap | 20 characters typed | To the end |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 500 | 80 ms | 33 | 371 | 21 MB | 31 ms | 50 ms |
+| 2,000 | 89 ms | 33 | 371 | 19 MB | 21 ms | 38 ms |
+| 5,000 | 157 ms | 33 | 371 | 22 MB | 26 ms | 52 ms |
+
+Against stage 1's table (256, 779 and 2,104 ms to open; 4,073, 16,073 and
+40,073 nodes; 109, 386 and 1,000 MB of heap), the page's cost is the rows
+on screen: the view's rows and the overscan, 33 here. What still grows
+with N is the list's fetch and the keys the window and the model hold.
+
+The checks: `e2e/windowed-outline.spec.ts`, a page of 400 rows: the rows
+around the view mounted and the scroll reaching the rest, in flow; the
+focused row kept mounted while the page scrolls away, and taking the
+typing; ↓ walking on past the window's edge; Enter on the last row
+landing on the new one; a drag landing before the next row in the list;
+a hoist from a link to a row off the window fading its title in with no
+flight; the sticky trail naming a row whose children are in view.
+`visible-rows.test.ts` holds a row's list and the lists under a row, and
+`row-window.test.ts` the indexes and the pins. The whole e2e suite ran
+on the build.
+
+Two things learned building it. The rows in flow between two paddings
+keep the DOM the rest of the outliner reads; every item positioned
+absolutely, the virtualizer's usual layout, would have changed what
+`.outline-item` siblings, the guides and the marquee see. And a focus's
+own scroll aligns the editor's box and leaves a few pixels of its padding
+under the scroller's edge, on any page: a check on "in view" allows them.
+
 ## Question 1: how much is virtualized
 
 - **A. The page's top-level rows** (recommended). Each top-level row and
@@ -217,9 +313,10 @@ the one that shows the sidebar.
    ✅ built 2026-10-09, above.
 3. **Windowing the top level** (A) behind the model, with the focused row
    and dragged rows pinned, and the morph's fallback. A page under a
-   threshold (a few hundred top-level rows) renders as today.
+   threshold (200 top-level rows) renders as today. ✅ built 2026-10-09,
+   above.
 4. **VZ2, the continuous calendar**, on it: the days as one list, loaded
    as they near the screen, the day controls sticky with the trail
    (ST1's band).
 
-Live drag and drop (Alongside, phase 1) waits for stage 3.
+Live drag and drop (Alongside, phase 1) waited for stage 3, and can start.

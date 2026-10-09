@@ -5933,3 +5933,25 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   padding: var(--space-4) 0;
   color: var(--ink-muted);
 }
+
+/* The window over a page's top-level rows (VZ1, stage 3,
+   docs/plans/virtualization.md): the rows the scroll reaches sit in flow
+   between two paddings, the space of the entries above and below, each in
+   a wrapper the virtualizer measures. A block of its own, so the row's
+   margins count in its height. An entry pinned mounted outside the range
+   (the focused row's, the dragged rows') sits at its own offset, off
+   screen. */
+.outline-window {
+  position: relative;
+}
+
+.outline-window-item {
+  display: flow-root;
+}
+
+.outline-window-item.is-pinned-away {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}

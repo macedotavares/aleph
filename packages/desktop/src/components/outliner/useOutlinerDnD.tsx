@@ -12,6 +12,7 @@ import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
+import { RANK, RowsModel, type VisibleRow } from '../../lib/visible-rows.js'
 
 const THRESHOLD = 4
 const INDENT_PX = 20
@@ -143,72 +144,83 @@ export function useOutlinerDnD({
     const container = containerRef.current
     if (!container) return
 
-    function isInDraggedSubtree(rowEl: HTMLElement, draggedSet: Set<string>): boolean {
-      let cur: HTMLElement | null = rowEl
-      while (cur) {
-        const item = cur.closest('.outline-item') as HTMLElement | null
-        if (!item) break
-        const row = item.querySelector<HTMLElement>(':scope > .outline-item-row[data-row-block-id]')
-        if (row?.dataset.rowBlockId && draggedSet.has(row.dataset.rowBlockId)) return true
-        cur = item.parentElement
+    // The rows on screen, in order, each with its parent and its list
+    // (`lib/visible-rows.ts`, VZ1 stages 2 and 3); a row's element is read
+    // for its box alone. The dragged rows' top-level entries are pinned
+    // mounted for the drag's life (`pins`), so a windowed page keeps them
+    // whatever the scroll.
+    const model = outlinerCtx.rows
+    const pins = outlinerCtx.pins
+
+    /** The row, or one of its ancestors, is being dragged. */
+    function isInDraggedSubtree(row: VisibleRow, draggedSet: Set<string>): boolean {
+      for (let r: VisibleRow | null = row; r !== null; r = r.parent) {
+        if (r.blockId !== null && draggedSet.has(r.blockId)) return true
       }
       return false
     }
 
-    function parentRowOf(rowEl: HTMLElement): HTMLElement | null {
-      const item = rowEl.closest('.outline-item') as HTMLElement | null
-      if (!item) return null
-      const childContainer = item.parentElement
-      if (!childContainer || !childContainer.classList.contains('outline-item-children')) return null
-      const grandItem = childContainer.parentElement?.closest('.outline-item') as HTMLElement | null
-      if (!grandItem) return null
-      return grandItem.querySelector<HTMLElement>(':scope > .outline-item-row[data-row-block-id]')
+    /** The row and its ancestors, the row first. */
+    function ancestorsOf(row: VisibleRow): VisibleRow[] {
+      return [row, ...RowsModel.ancestors(row).reverse()]
     }
 
-    function ancestorsOf(rowEl: HTMLElement): HTMLElement[] {
-      const result: HTMLElement[] = [rowEl]
-      let cur: HTMLElement | null = rowEl
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        const parent = parentRowOf(cur!)
-        if (!parent) break
-        result.push(parent)
-        cur = parent
-      }
-      return result
+    function bulletLeftOf(row: VisibleRow): number {
+      const bullet = row.el.querySelector<HTMLElement>('.outline-item-bullet')
+      return (bullet ?? row.el).getBoundingClientRect().left
     }
 
-    function bulletLeftOf(rowEl: HTMLElement): number {
-      const bullet = rowEl.querySelector<HTMLElement>('.outline-item-bullet')
-      return (bullet ?? rowEl).getBoundingClientRect().left
-    }
-
-    function rowHasHiddenChildren(rowEl: HTMLElement): boolean {
+    function elHasHiddenChildren(rowEl: HTMLElement): boolean {
       // The bullet marks a collapsed row that hides content. Cheap DOM
       // probe; avoids touching React state.
       return !!rowEl.querySelector('.outline-item-bullet[data-collapsed]')
     }
 
-    function isValueRow(row: HTMLElement): boolean {
-      return !!row.dataset.propertyValueId
+    function rowHasHiddenChildren(row: VisibleRow): boolean {
+      return elHasHiddenChildren(row.el)
     }
 
-    function visibleRows(): HTMLElement[] {
-      return Array.from(
-        container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]'),
-      )
+    function isValueRow(row: VisibleRow): boolean {
+      return row.propertyValueId !== null
+    }
+
+    /** The rows on screen that show a block, in order. */
+    function visibleRows(): VisibleRow[] {
+      return model.visible().filter((r) => r.blockId !== null)
+    }
+
+    /** The `.outline-item` a row heads: the row and what is open under it. */
+    function itemOf(row: VisibleRow): HTMLElement {
+      return row.el.closest<HTMLElement>('.outline-item') ?? row.el
+    }
+
+    /**
+     * The first placement among `keys` not being dragged: the row a drop
+     * lands before, null to land last. A group's head is no placement. The
+     * keys come from the model's lists, which name every row a site
+     * renders, mounted or not, so on a windowed page the row after the
+     * last mounted one counts, and a drop under it never lands at the
+     * list's end.
+     */
+    function firstDroppable(keys: readonly string[]): string | null {
+      const dragged = new Set(stateRef.current?.placementIds ?? [])
+      for (const key of keys) {
+        if (key.startsWith('group:') || key.startsWith('value:') || dragged.has(key)) continue
+        return key
+      }
+      return null
     }
 
     // Eligible anchor rows: the dragged subtree left out, and value rows,
     // which can't host a placement.
-    function candidateRows(): HTMLElement[] {
+    function candidateRows(): VisibleRow[] {
       const state = stateRef.current
       if (!state) return []
       const draggedSet = new Set(state.draggedBlockIds)
       return visibleRows().filter((r) => !isInDraggedSubtree(r, draggedSet) && !isValueRow(r))
     }
 
-    function placementTargetForAboveAll(rows: HTMLElement[]): DropTarget {
+    function placementTargetForAboveAll(rows: VisibleRow[]): DropTarget {
       const first = rows[0]
       if (!first) {
         const cr = container!.getBoundingClientRect()
@@ -223,7 +235,7 @@ export function useOutlinerDnD({
           invalid: false,
         }
       }
-      const fr = first.getBoundingClientRect()
+      const fr = first.el.getBoundingClientRect()
       const fLeft = bulletLeftOf(first)
       // Sit the 2px line above the first row in the inter-row gap rather
       // than 1px inside the row's top; symmetrical halo bleed and a clean
@@ -236,9 +248,9 @@ export function useOutlinerDnD({
       // floating in the indent area to the left of it.
       return {
         kind: 'placement',
-        newParentId: first.dataset.parentBlockId ?? hoistedBlockIdRef.current,
+        newParentId: first.parentBlockId ?? hoistedBlockIdRef.current,
         newParentPlacementId: null,
-        insertBeforePlacementId: first.dataset.placementId ?? null,
+        insertBeforePlacementId: first.placementId,
         indicatorY: fr.top - 2,
         indicatorLeft: fLeft + 12,
         indicatorWidth: Math.max(80, fr.right - fLeft - 12),
@@ -246,10 +258,10 @@ export function useOutlinerDnD({
       }
     }
 
-    function placementTargetFromAnchor(anchor: HTMLElement, clientX: number): DropTarget {
+    function placementTargetFromAnchor(anchor: VisibleRow, clientX: number): DropTarget {
       const ancestors = ancestorsOf(anchor)
       const anchorDepth = ancestors.length - 1
-      const anchorRect = anchor.getBoundingClientRect()
+      const anchorRect = anchor.el.getBoundingClientRect()
       const anchorBulletLeft = bulletLeftOf(anchor)
       const baseLeft = anchorBulletLeft - anchorDepth * INDENT_PX
       // Nesting under a collapsed row with hidden children is intentionally
@@ -279,37 +291,18 @@ export function useOutlinerDnD({
       // depth". Keying off `desiredDepth === maxDepth` instead silently
       // turned every sibling-depth drop into a nest when allowNest was
       // false (because maxDepth got capped to anchorDepth in that case).
-      // Walk forward through outline-items, skipping any whose row is
-      // currently being dragged. Without this, dropping "above the
-      // dragged node itself" produced an insertBeforePlacementId that
-      // pointed at the dragged row, which performPlacementToPlacement
-      // then filtered out of `siblings`, defaulting `idx` to the end of
-      // the list and slamming the row to the bottom.
-      const draggedPlacementSet = new Set(stateRef.current?.placementIds ?? [])
-      const nextNonDraggedRow = (startItem: HTMLElement | null): HTMLElement | null => {
-        let item = startItem
-        while (item) {
-          const r = item.querySelector<HTMLElement>(
-            ':scope > .outline-item-row[data-row-block-id]',
-          )
-          const pid = r?.dataset.placementId
-          if (r && pid && !draggedPlacementSet.has(pid)) return r
-          item = item.nextElementSibling as HTMLElement | null
-        }
-        return null
-      }
-
+      // The row the drop lands before skips any being dragged
+      // (`firstDroppable`). Without this, dropping "above the dragged node
+      // itself" produced an insertBeforePlacementId that pointed at the
+      // dragged row, which performPlacementToPlacement then filtered out
+      // of `siblings`, defaulting `idx` to the end of the list and
+      // slamming the row to the bottom.
       if (desiredDepth > anchorDepth) {
-        newParentId = anchor.dataset.rowBlockId!
-        // Nest INTO anchor — the new parent IS anchor.
-        newParentPlacementId = anchor.dataset.placementId ?? null
-        const anchorItem = anchor.closest('.outline-item') as HTMLElement | null
-        const childContainer = anchorItem?.querySelector<HTMLElement>(':scope > .outline-item-children')
-        const firstChildItem = childContainer?.querySelector<HTMLElement>(
-          ':scope > .outline-item',
-        ) ?? null
-        const firstChildRow = nextNonDraggedRow(firstChildItem)
-        insertBeforePlacementId = firstChildRow?.dataset.placementId ?? null
+        newParentId = anchor.blockId!
+        // Nest INTO anchor — the new parent IS anchor: before its first row
+        // not being dragged, from its children list.
+        newParentPlacementId = anchor.placementId
+        insertBeforePlacementId = firstDroppable(model.listedUnder(anchor, RANK.children))
         const childBulletLeft = anchorBulletLeft + INDENT_PX
         // Sit the line in the inter-row gap below the anchor, not 1px
         // inside its bottom edge. Shift the head 12px right of the
@@ -322,15 +315,14 @@ export function useOutlinerDnD({
         const stepsUp = anchorDepth - desiredDepth
         const parentRow = ancestors[stepsUp + 1] ?? null
         const referenceRow = ancestors[stepsUp]!
-        newParentId = parentRow?.dataset.rowBlockId ?? hoistedBlockIdRef.current
+        newParentId = parentRow?.blockId ?? hoistedBlockIdRef.current
         // Sibling drop — newParent's row is `parentRow` (null when the
-        // chosen depth is the hoisted root).
-        newParentPlacementId = parentRow?.dataset.placementId ?? null
-        const refItem = referenceRow.closest('.outline-item') as HTMLElement | null
-        const nextRow = nextNonDraggedRow(refItem?.nextElementSibling as HTMLElement | null)
-        insertBeforePlacementId = nextRow?.dataset.placementId ?? null
+        // chosen depth is the hoisted root). The drop lands before the row
+        // after the reference row in its list, mounted or not.
+        newParentPlacementId = parentRow?.placementId ?? null
+        insertBeforePlacementId = firstDroppable(RowsModel.listedAfter(referenceRow))
         const refBulletLeft = anchorBulletLeft - stepsUp * INDENT_PX
-        const refBottom = refItem!.getBoundingClientRect().bottom
+        const refBottom = itemOf(referenceRow).getBoundingClientRect().bottom
         // Same gap-aware fix as above. The 2px line then fills the 2px
         // margin between rows cleanly instead of overlapping the row above.
         // 12px right of the bullet column matches the other branches.
@@ -393,15 +385,15 @@ export function useOutlinerDnD({
       //     least DROP_ON_DWELL_MS — the dwell timer is what makes a
       //     deliberate hover trigger drop-on while a fluid pass-through
       //     does not.
-      let bandRow: HTMLElement | null = null
+      let bandRow: VisibleRow | null = null
       let bandRowId: string | null = null
       for (const row of rows) {
-        const r = row.getBoundingClientRect()
+        const r = row.el.getBoundingClientRect()
         if (clientY < r.top || clientY > r.bottom) continue
         // Only one candidate row contains the cursor at a time, so we
         // can break unconditionally after this iteration.
         if (rowHasHiddenChildren(row)) {
-          const blockId = row.dataset.rowBlockId
+          const blockId = row.blockId
           const draggedSet = new Set(state.draggedBlockIds)
           if (blockId && !draggedSet.has(blockId)) {
             const middleTop = r.top + r.height * DROP_ON_BAND_INSET
@@ -425,11 +417,11 @@ export function useOutlinerDnD({
         state.dropOnPendingId = null
         state.dropOnReadyId = null
       } else if (state.dropOnReadyId === bandRowId) {
-        const r = bandRow!.getBoundingClientRect()
+        const r = bandRow!.el.getBoundingClientRect()
         return {
           kind: 'placement',
           newParentId: bandRowId,
-          newParentPlacementId: bandRow!.dataset.placementId ?? null,
+          newParentPlacementId: bandRow!.placementId,
           insertBeforePlacementId: null,
           indicatorY: 0,
           indicatorLeft: 0,
@@ -472,9 +464,9 @@ export function useOutlinerDnD({
         }, DROP_ON_DWELL_MS)
       }
 
-      let anchor: HTMLElement | null = null
+      let anchor: VisibleRow | null = null
       for (const row of rows) {
-        const r = row.getBoundingClientRect()
+        const r = row.el.getBoundingClientRect()
         if (clientY >= r.top + r.height / 2) anchor = row
         else break
       }
@@ -487,10 +479,15 @@ export function useOutlinerDnD({
     function startDrag(state: DragState) {
       state.active = true
       const draggedSet = new Set(state.draggedBlockIds)
+      const tops = new Set<string>()
       visibleRows().forEach((row) => {
-        const blockId = row.dataset.rowBlockId ?? ''
-        if (draggedSet.has(blockId) && !isValueRow(row)) row.classList.add('is-drag-source')
+        if (row.blockId !== null && draggedSet.has(row.blockId) && !isValueRow(row)) {
+          row.el.classList.add('is-drag-source')
+          tops.add(RowsModel.topOf(row).key)
+        }
       })
+      // The dragged rows stay mounted for the drag's life (VZ1, stage 3).
+      pins.set('drag', [...tops])
       document.body.classList.add('outliner-dnd-active')
       document.getSelection()?.removeAllRanges()
       setOverlay({
@@ -553,7 +550,7 @@ export function useOutlinerDnD({
       if (!id || !row) return
       if (state.hoverExpandedFor === id) return
       if (Date.now() - state.hoverStart < AUTO_EXPAND_DELAY) return
-      if (!rowHasHiddenChildren(row)) return
+      if (!elHasHiddenChildren(row)) return
       if (!collapseRef.current.isCollapsed(id)) return
       collapseRef.current.toggleCollapsed(id)
       state.hoverExpandedFor = id
@@ -570,11 +567,10 @@ export function useOutlinerDnD({
         clearTimeout(state.dropOnTimer)
         state.dropOnTimer = null
       }
-      visibleRows().forEach((row) => {
-        if (row.classList.contains('is-drag-source')) {
-          row.classList.remove('is-drag-source')
-        }
+      container!.querySelectorAll<HTMLElement>('.is-drag-source').forEach((row) => {
+        row.classList.remove('is-drag-source')
       })
+      pins.clear('drag')
       document.body.classList.remove('outliner-dnd-active')
       const target = state.target
       stateRef.current = null
@@ -782,7 +778,7 @@ export function useOutlinerDnD({
       // A value row reorders by the keyboard; its row says so too
       // (`data-dnd-disabled`), and this keeps the hook from reading it as a
       // placement.
-      if (isValueRow(row)) return
+      if (row.dataset.propertyValueId) return
 
       // Placement-source drag.
       const placementId = row.dataset.placementId
@@ -795,14 +791,13 @@ export function useOutlinerDnD({
       let ghostLabel: string
 
       if (sel.has(rowKey) && sel.size > 1) {
-        const rows = visibleRows().filter((r) => sel.has(r.dataset.rowKey ?? ''))
-        const movableRows = rows.filter(
-          (r) => !r.dataset.propertyValueId && r.dataset.placementId && r.dataset.parentBlockId,
+        const movableRows = visibleRows().filter(
+          (r) => sel.has(r.key) && !isValueRow(r) && r.placementId !== null && r.parentBlockId !== null,
         )
-        draggedBlockIds = movableRows.map((r) => r.dataset.rowBlockId!).filter(Boolean)
-        placementIds = movableRows.map((r) => r.dataset.placementId!).filter(Boolean)
-        startParentBlockIds = movableRows.map((r) => r.dataset.parentBlockId!).filter(Boolean)
-        ghostLabel = rowLabel(movableRows[0])
+        draggedBlockIds = movableRows.map((r) => r.blockId!)
+        placementIds = movableRows.map((r) => r.placementId!)
+        startParentBlockIds = movableRows.map((r) => r.parentBlockId!)
+        ghostLabel = rowLabel(movableRows[0]?.el)
       } else {
         draggedBlockIds = [blockId]
         placementIds = [placementId]

@@ -142,7 +142,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 ```
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 → MD3 ✅
-→ W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 → VZ2
+→ W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2
 ```
 
 Rationale:
@@ -175,17 +175,14 @@ Rationale:
   - **MD1 before MD2**: the figure brings pdf.js in, and annotation is the
     step on top.
   - **W1 before W2** (✅ both shipped 2026-10-09; the rationale is archived).
-  - **VZ1 before VZ2**: continuous scrolling stands on virtualization's
-    foundation, and so does live drag. Planned 2026-10-09 in
-    [`plans/virtualization.md`](./plans/virtualization.md); its two
-    questions answered the same day (the page's top-level rows, with
-    `@tanstack/react-virtual`), and its first stage, the typing cost,
-    started.
+  - **VZ1 before VZ2** (✅ VZ1 shipped 2026-10-09; the rationale is
+    archived). VZ2's design stands on it: the days as one windowed list.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
-pinned nodes. Live drag and drop waits for virtualization's foundation
-(VZ1).
+pinned nodes. Live drag and drop stands on virtualization's foundation
+(VZ1, shipped 2026-10-09: the dragged rows pinned, the drop targets from
+the model), and can start.
 
 **Migration discipline** (from the former Part 1). CLAUDE.md rule §6 wants
 one file per migration. T7 split `electron/main/db/migrations.ts` into
@@ -272,8 +269,10 @@ costs what it touches.
    archived; the plan is
    [`plans/p3-tag-changes-without-a-row-per-block.md`](./plans/p3-tag-changes-without-a-row-per-block.md).
 
-Virtualizing the outline (Parked in `TASKS.md`) is the renderer's half, for
-a Library of that size.
+Virtualizing the outline (VZ1, ✅ shipped 2026-10-09,
+[`plans/virtualization.md`](./plans/virtualization.md)) is the renderer's
+half, for a Library of that size: a page of 5,000 rows opens in 157 ms on
+22 MB of heap.
 
 **Decide first**:
 - The file at that size, 25 MB and more: one `.org` file, or one per

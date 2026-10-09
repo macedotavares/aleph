@@ -2156,8 +2156,12 @@ Enter resume on the remembered row. It stays out of the way for 300 ms after
 a click or Escape, while rows are selected, and while an overlay is open.
 Escape in a row ends the edit.
 
-Most focus lands a frame after the gesture; a merge lands at once. When
-virtualisation comes (VZ1), the focused row stays mounted.
+Most focus lands a frame after the gesture; a merge lands at once. A page
+of 200 top-level rows or more renders through a window (VZ1,
+`docs/plans/virtualization.md`): the rows around the view are mounted,
+the focused row's and the dragged rows' top-level entries stay mounted
+whatever the scroll, and a focus asked for a row off the window scrolls
+its entry in.
 
 ### 11.4 Keyboard Model
 

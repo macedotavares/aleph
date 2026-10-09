@@ -1,0 +1,213 @@
+// The window over a long page's top-level rows (VZ1, stage 3,
+// docs/plans/virtualization.md): a page of 400 rows mounts the rows around
+// the view and the scroll reaches the rest; the focused row stays mounted
+// while the page scrolls away; ↓ walks on past the window's edge; Enter on
+// the last row lands on the new one; a drag lands where its line shows; a
+// hoist from a link to a row off the window fades its title in; and the
+// sticky trail names a row whose children are in view.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-09 Fri 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const N = 400
+const LINK_TO = 300
+const WITH_CHILDREN = 10
+const rowId = (i: number) => `vz300000-0000-4000-a000-${String(i).padStart(12, '0')}`
+const childId = (i: number) => `vz3c0000-0000-4000-a000-${String(i).padStart(12, '0')}`
+
+function source(): string {
+  let out = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}`
+  for (let i = 1; i <= N; i++) {
+    const text = i === 2 ? `See [[id:${rowId(LINK_TO)}][Row ${LINK_TO}]]` : `Row ${i}`
+    out += `*** ${text}\n${drawer(rowId(i))}`
+    if (i === WITH_CHILDREN) for (let c = 1; c <= 50; c++) out += `**** Child ${c}\n${drawer(childId(c))}`
+  }
+  return out
+}
+
+const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
+const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
+const main = (page: Page) => page.locator('.app-main')
+const mounted = (page: Page) => page.locator('.outliner .outline-item-row[data-placement-id]').count()
+const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent ?? null)
+
+async function scrollMainTo(page: Page, top: number): Promise<void> {
+  await main(page).evaluate((el, y) => el.scrollTo({ top: y }), top)
+}
+
+/** To the end, again as the rows measured there lengthen the page. */
+async function scrollToEnd(page: Page, lastText: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      await main(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+      return editor(page, lastText).isVisible()
+    })
+    .toBe(true)
+}
+
+/** A click at the end of a row's text, where the caret goes. */
+async function clickEnd(page: Page, text: string): Promise<void> {
+  const el = editor(page, text)
+  const box = (await el.boundingBox())!
+  await el.click({ position: { x: box.width - 2, y: box.height / 2 } })
+}
+
+test('a long page mounts the rows around the view; the scroll reaches the rest', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(editor(page, 'Row 1')).toBeVisible()
+    expect(await mounted(page)).toBeLessThan(150)
+    await expect(editor(page, `Row ${N}`)).toHaveCount(0)
+    await scrollToEnd(page, `Row ${N}`)
+    await expect(editor(page, 'Row 1')).toHaveCount(0)
+    expect(await mounted(page)).toBeLessThan(150)
+    // The rows around the view sit in flow, one after the other.
+    const ordered = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll<HTMLElement>('.outline-window-item:not(.is-pinned-away)')]
+      return rows.every((el, i) => i === 0 || el.getBoundingClientRect().top >= rows[i - 1]!.getBoundingClientRect().bottom - 1)
+    })
+    expect(ordered).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the focused row stays mounted while the page scrolls away, and takes the typing', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await clickEnd(page, 'Row 3')
+    await scrollToEnd(page, `Row ${N}`)
+    await expect(editor(page, 'Row 3')).toHaveCount(1)
+    expect(await focusedText(page)).toBe('Row 3')
+    await page.keyboard.type(' typed')
+    await expect.poll(() => readOrg(ws)).toContain('Row 3 typed')
+    await scrollMainTo(page, 0)
+    await expect(editor(page, 'Row 3 typed')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('↓ walks on past the window’s edge', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await clickEnd(page, 'Row 1')
+    // As a held key repeats: a frame between presses.
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(30)
+    }
+    await expect.poll(() => focusedText(page)).toBe('Row 81')
+    // In view, as the focus's own scroll leaves it: it aligns the editor's
+    // box and lets a few pixels of its padding sit under the edge.
+    const box = (await editor(page, 'Row 81').boundingBox())!
+    const scroller = (await main(page).boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(scroller.y)
+    expect(box.y + box.height).toBeLessThanOrEqual(scroller.y + scroller.height + 8)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Enter on the last row of a long page lands the caret on the new row', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await scrollToEnd(page, `Row ${N}`)
+    await clickEnd(page, `Row ${N}`)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Row 401')
+    await expect.poll(() => focusedText(page)).toBe('Row 401')
+    await expect.poll(() => readOrg(ws)).toContain('Row 401')
+    const org = readOrg(ws)
+    expect(org.indexOf('Row 401')).toBeGreaterThan(org.indexOf(rowId(N)))
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a drag on a long page lands where its line shows, before the next row in the list', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const bullet = (await row(page, rowId(1)).locator('.outline-item-bullet').first().boundingBox())!
+    const target = (await row(page, rowId(5)).boundingBox())!
+    await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(bullet.x + bullet.width / 2, target.y + target.height - 2, { steps: 10 })
+    await expect(page.locator('.outliner-dnd-indicator')).toHaveCount(1)
+    await page.mouse.up()
+    await expect
+      .poll(() => {
+        const org = readOrg(ws)
+        return org.indexOf(rowId(5)) < org.indexOf(rowId(1)) && org.indexOf(rowId(1)) < org.indexOf(rowId(6))
+      })
+      .toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a hoist from a link to a row off the window fades its title in, with no flight', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(editor(page, 'Row 1')).toBeVisible()
+    // The title's transform on every frame of the next second: a flight
+    // starts on the row's glyphs and shows as a translate.
+    const sampled = page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = []
+          const start = performance.now()
+          const tick = () => {
+            const el = document.querySelector<HTMLElement>('.hoist-title-morph')
+            if (el) seen.push(el.style.transform || 'none')
+            if (performance.now() - start < 1000) requestAnimationFrame(tick)
+            else resolve(seen)
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
+    await page.locator('.inline-link', { hasText: `Row ${LINK_TO}` }).click()
+    await expect(page.locator('.hoist-title')).toHaveText(`Row ${LINK_TO}`)
+    const frames = await sampled
+    expect(frames.length).toBeGreaterThan(0)
+    expect(frames.filter((t) => t !== 'none')).toEqual([])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the sticky trail names a row whose children are in view on a long page', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const parent = row(page, rowId(WITH_CHILDREN))
+    await parent.locator('.outline-item-bullet').first().click()
+    await expect(editor(page, 'Child 1')).toBeVisible()
+    const top = await parent.evaluate((el) => {
+      const scroller = el.closest<HTMLElement>('.app-main')!
+      return el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    })
+    await scrollMainTo(page, top + 120)
+    await expect(page.locator('.sticky-trail .crumb', { hasText: `Row ${WITH_CHILDREN}` })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

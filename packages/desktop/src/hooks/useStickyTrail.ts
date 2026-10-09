@@ -59,9 +59,14 @@ function rowsUnder(page: HTMLElement, line: number): TrailRow[] {
     outermost = item
     item = item.parentElement?.closest<HTMLElement>('.outline-item') ?? null
   }
-  // Only the page's own outline: its top rows sit straight in the page.
-  // References, the day's walks and the fields aren't under the title.
-  return outermost?.parentElement === page ? rows : []
+  // Only the page's own outline: its top rows sit straight in the page, or
+  // in the window's wrappers on a windowed page (VZ1, stage 3). References,
+  // the day's walks and the fields aren't under the title.
+  const above = outermost?.parentElement ?? null
+  const inPage =
+    above === page ||
+    (above?.classList.contains('outline-window-item') === true && above.parentElement?.parentElement === page)
+  return inPage ? rows : []
 }
 
 function read(wrap: HTMLElement, page: HTMLElement, scroller: HTMLElement): StickyTrail {

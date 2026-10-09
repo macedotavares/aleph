@@ -67,9 +67,19 @@ export interface RowFacts {
 export interface VisibleRow extends RowFacts {
   kind: 'row'
   el: HTMLElement
+  /** The row's instance in the model: what the lists under it register against. */
+  instance: number
   /** Rows above it in the tree: 0 at the top. */
   depth: number
   parent: VisibleRow | null
+  /**
+   * The keys of the list this row came from, in its order, and the row's
+   * place in them. The list names every key its site renders, mounted or
+   * not: on a windowed page (stage 3) the rows around the view are the
+   * mounted ones, and the key after this row is a real row all the same.
+   */
+  listKeys: readonly string[]
+  listAt: number
   /** Under a References section, at any depth. */
   inReferences: boolean
   /** In a properties table: a value, its rows, a key cell. */
@@ -245,6 +255,33 @@ export class RowsModel {
     return out
   }
 
+  /** The row at the top of `row`'s branch: itself at depth 0, else its outermost ancestor. */
+  static topOf(row: VisibleRow): VisibleRow {
+    let top = row
+    while (top.parent !== null) top = top.parent
+    return top
+  }
+
+  /** The keys listed after `row` in its list, in order, mounted or not. */
+  static listedAfter(row: VisibleRow): readonly string[] {
+    return row.listKeys.slice(row.listAt + 1)
+  }
+
+  /**
+   * The keys the lists under `parent` (null: the page itself) name at
+   * `section`, in order, mounted or not: a row's children, whether the row
+   * is open, and the page's top-level entries, windowed or not.
+   */
+  listedUnder(parent: VisibleRow | null, section: number): string[] {
+    const lists = this.listsByParent.get(parent === null ? null : parent.instance)
+    if (lists === undefined) return []
+    const out: string[] = []
+    for (const list of [...lists].sort(byRank)) {
+      if (list.rank[0] === section) out.push(...list.keys)
+    }
+    return out
+  }
+
   private walked(): { all: VisibleEntry[]; emitted: Set<number> } {
     if (this.cache !== null) return this.cache
     const all: VisibleEntry[] = []
@@ -267,7 +304,8 @@ export class RowsModel {
         const section = list.rank[0]
         const refs = inReferences || section === RANK.references || section === RANK.referencesAtRoot
         const props = inProperties || section === RANK.properties
-        for (const key of list.keys) {
+        for (let at = 0; at < list.keys.length; at++) {
+          const key = list.keys[at]!
           if (seen.has(key)) continue
           const reg = registered?.get(key)?.[0]
           // Listed and not mounted: nothing on screen.
@@ -283,8 +321,11 @@ export class RowsModel {
             ...reg.row,
             kind: 'row',
             el: reg.el,
+            instance: reg.id,
             depth,
             parent,
+            listKeys: list.keys,
+            listAt: at,
             inReferences: refs,
             inProperties: props,
             open: false,

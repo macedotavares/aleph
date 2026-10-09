@@ -3,6 +3,15 @@ import { setCursorAt } from '../lib/cursor.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { placeCaretOnLine } from '../lib/caret-lines.js'
 import { ROW_FOCUSABLE, RowsModel } from '../lib/visible-rows.js'
+import { RowPins } from '../lib/row-pins.js'
+
+/**
+ * Raised on the outline's container when focus is asked for a block no
+ * mounted row registered, with `{ blockId }`: a windowed page (VZ1, stage
+ * 3) scrolls that block's top-level entry into its range, so the row mounts
+ * and takes the pending focus.
+ */
+export const ROW_WANTED_EVENT = 'aleph:row-wanted'
 
 /**
  * Where the caret lands on the row a ↑/↓ reaches: at `x` on the line it
@@ -70,6 +79,10 @@ interface OutlinerContextValue {
   // (`lib/visible-rows.ts`, VZ1 stage 2): what selection, the keyboard and
   // the shortcuts read in place of the DOM.
   rows: RowsModel
+  // The top-level entries a windowed page keeps mounted whatever the
+  // scroll (`lib/row-pins.ts`, VZ1 stage 3): the focused row's, the
+  // dragged rows'.
+  pins: RowPins
   // The outline takes no edits (the Trash): every row draws as a listing's,
   // its editor not editable, no menu unless the surface gives it one
   // (`lib/freeze-outline.ts` stops what gets past the rows).
@@ -79,6 +92,7 @@ interface OutlinerContextValue {
 // Rows rendered under no shell (the capture window) register here, and
 // nothing reads it.
 const NO_SHELL_ROWS = new RowsModel()
+const NO_SHELL_PINS = new RowPins()
 
 const OutlinerContext = createContext<OutlinerContextValue>({
   registerBlock: () => {},
@@ -98,6 +112,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   getNextEditorInfo: () => null,
   containerRef: { current: null },
   rows: NO_SHELL_ROWS,
+  pins: NO_SHELL_PINS,
   readOnly: false,
 })
 
@@ -182,6 +197,7 @@ export function OutlinerProvider({
   // One model for the shell's life; the rows and lists under it register
   // and leave as they mount and unmount.
   const [rows] = useState(() => new RowsModel())
+  const [pins] = useState(() => new RowPins())
   const focusMap = useRef<Map<string, (col?: number) => void>>(new Map())
   const pendingFocus = useRef<string | null>(null)
   // Paired with pendingFocus: a caret column to apply when the pending
@@ -224,8 +240,11 @@ export function OutlinerProvider({
     } else {
       pendingFocus.current = blockId
       pendingFocusCol.current = col ?? null
+      // A windowed page brings the row's entry into its range, so the row
+      // mounts and registers (`RowWindow`).
+      containerRef.current?.dispatchEvent(new CustomEvent(ROW_WANTED_EVENT, { detail: { blockId } }))
     }
-  }, [])
+  }, [containerRef])
 
   const forcePendingFocus = useCallback((blockId: string, col?: number) => {
     pendingFocus.current = blockId
@@ -405,6 +424,7 @@ export function OutlinerProvider({
       getNextEditorInfo,
       containerRef,
       rows,
+      pins,
       readOnly,
     }),
     [
@@ -425,6 +445,7 @@ export function OutlinerProvider({
       getNextEditorInfo,
       containerRef,
       rows,
+      pins,
       readOnly,
     ],
   )

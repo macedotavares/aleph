@@ -49,10 +49,12 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { PageViewButton } from './PageViewButton.js'
-import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
+import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
+import { WINDOW_FROM } from '../lib/row-window.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
+import { RowWindow } from './outliner/RowWindow.js'
 import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
@@ -977,15 +979,54 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
 
   // The page's rows in the view's order, for the visible-rows model
   // (`lib/visible-rows.ts`); an empty outline's add row is a stop after them.
-  const entries = viewEntries(items)
+  const entries = useMemo(() => viewEntries(items), [items])
   useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId))
   const addStopKey = `stop:add:${hoistedBlockId}`
   useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
+  // A long page renders its top level through a window (VZ1, stage 3,
+  // `RowWindow`): the same entries, the rows around the view mounted. A
+  // tag page interleaves its add rows with its entries, and holds a few.
+  const windowed = !isTagPage && entries.length >= WINDOW_FROM
+  const windowKeys = useMemo(
+    () => entries.map((e) => (e.kind === 'row' ? e.item.placement.id : `group:${e.group.key}`)),
+    [entries],
+  )
+  const windowBlockIds = useMemo(() => entries.map((e) => (e.kind === 'row' ? e.item.block.id : null)), [entries])
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
   const addFieldRow = showAddRow && isTagPage && (
     <AddBlockRow key="add-field" label="Add field" onAdd={() => handleAddSlotRow(FIELDS_KIND)} />
+  )
+
+  // One rendering of an entry, windowed or not (rule §10).
+  const renderEntry = (entry: ViewEntry) => entry.kind === 'group' ? (
+    // A list with a view shows in its order, a group's head before its
+    // first row (V1, docs/plans/views.md).
+    <GroupHead
+      key={`group:${entry.group.key}`}
+      group={entry.group}
+      parentBlockId={hoistedBlockId}
+      ancestorIds={[...hoistStack, hoistedBlockId]}
+      onHoist={onHoist}
+    />
+  ) : (
+    <Fragment key={entry.item.block.id}>
+      <OutlineItem
+        item={entry.item}
+        parentBlockId={hoistedBlockId}
+        parentKind={hoistedBlock?.kind ?? null}
+        tagContext={tagContext}
+        grandparentBlockId={null}
+        siblings={items}
+        selfIndex={entry.index}
+        viewPrev={entry.prev}
+        ancestorIds={[...hoistStack, hoistedBlockId]}
+        onHoist={onHoist}
+        calendarMeta={calendarMeta}
+      />
+      {entry.index === fieldsIndex && addFieldRow}
+    </Fragment>
   )
 
   return (
@@ -1002,34 +1043,11 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
         // here too (T7).
         <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
       )}
-      {entries.map((entry) => entry.kind === 'group' ? (
-        // A list with a view shows in its order, a group's head before its
-        // first row (V1, docs/plans/views.md).
-        <GroupHead
-          key={`group:${entry.group.key}`}
-          group={entry.group}
-          parentBlockId={hoistedBlockId}
-          ancestorIds={[...hoistStack, hoistedBlockId]}
-          onHoist={onHoist}
-        />
+      {windowed ? (
+        <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(entries[i]!)} />
       ) : (
-        <Fragment key={entry.item.block.id}>
-          <OutlineItem
-            item={entry.item}
-            parentBlockId={hoistedBlockId}
-            parentKind={hoistedBlock?.kind ?? null}
-            tagContext={tagContext}
-            grandparentBlockId={null}
-            siblings={items}
-            selfIndex={entry.index}
-            viewPrev={entry.prev}
-            ancestorIds={[...hoistStack, hoistedBlockId]}
-            onHoist={onHoist}
-            calendarMeta={calendarMeta}
-          />
-          {entry.index === fieldsIndex && addFieldRow}
-        </Fragment>
-      ))}
+        entries.map(renderEntry)
+      )}
       {fieldsIndex === -1 && !hasTemplate && addFieldRow}
       {showAddRow && isTagPage && !hasTemplate && (
         <AddBlockRow label="Add template content" onAdd={() => handleAddSlotRow(TEMPLATE_KIND)} />

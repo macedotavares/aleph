@@ -197,4 +197,26 @@ describe('RowsModel', () => {
     expect(keys(m)).toEqual([])
     expect(m.unlisted().map((r) => r.key).sort()).toEqual(['a', 'b'])
   })
+
+  it('a row knows its list, mounted keys and not, and the lists under a row or the page (stage 3)', () => {
+    const { m, row, list } = build()
+    // The page lists five entries; the window mounted two of them.
+    list(null, [RANK.children], ['a', 'b', 'c', 'd', 'e'])
+    row('b', null)
+    row('c', null)
+    row('c1', 'c')
+    list('c', [RANK.children], ['c1', 'c2'])
+    const rows = m.visible()
+    expect(rows.map((r) => r.key)).toEqual(['b', 'c', 'c1'])
+    const c = rows[1]!
+    expect(c.listAt).toBe(2)
+    expect(RowsModel.listedAfter(c)).toEqual(['d', 'e'])
+    expect(RowsModel.listedAfter(rows[0]!)).toEqual(['c', 'd', 'e'])
+    expect(RowsModel.listedAfter(rows[2]!)).toEqual(['c2'])
+    expect(m.listedUnder(null, RANK.children)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(m.listedUnder(c, RANK.children)).toEqual(['c1', 'c2'])
+    expect(m.listedUnder(rows[0]!, RANK.children)).toEqual([])
+    expect(RowsModel.topOf(rows[2]!).key).toBe('c')
+    expect(RowsModel.topOf(c).key).toBe('c')
+  })
 })

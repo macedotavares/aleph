@@ -1203,6 +1203,27 @@ header's dress, or a label) and Hide completed, kept in the file as
 under the row shown above, and a move by hand in a sorted list asks to
 turn the sort off. A chip names the view on its row.
 
+## Phase 1, VZ1 — virtualizing the outliner (✅ shipped 2026-10-09)
+
+Planned in [`plans/virtualization.md`](../plans/virtualization.md). The
+queue's rationale, moved when it shipped:
+
+  - **VZ1 before VZ2**: continuous scrolling stands on virtualization's
+    foundation, and so does live drag. Planned 2026-10-09 in
+    [`plans/virtualization.md`](../plans/virtualization.md); its two
+    questions answered the same day (the page's top-level rows, with
+    `@tanstack/react-virtual`), and its first stage, the typing cost,
+    started.
+
+What shipped (As built), in three stages the same day: the save renders
+the typed row alone (stage 1); a model of the visible rows, fed by the
+renderers and read in place of the DOM by selection, the keyboard, the
+marquee and drag and drop (stage 2); and a window over a page's top-level
+rows from 200 entries, the rows around the view mounted in flow, the
+focused and dragged rows pinned, a hoist to a row off the window fading
+its title in (stage 3). A page of 5,000 rows opens in 157 ms on 22 MB of
+heap, from 2.1 s on 1 GB.
+
 ## Phase 1, ST1 — the sticky trail (✅ shipped 2026-10-09)
 
 Planned in [`plans/sticky-trail.md`](../plans/sticky-trail.md). The queue's
