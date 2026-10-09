@@ -64,8 +64,11 @@ export function DateValuePicker({
     draftRef.current = next
     setDraftState(next)
   }
-  // A value with a time shows its time fields with the flag off.
-  const times = withTime || value?.start.time != null || value?.end?.time != null
+  // A value with a time shows its time fields with the flag off, and so
+  // does a draft that gained one, typed or by "+ Time" (your second look,
+  // 2026-10-09: a day-only field had no way to a time in the picker).
+  const [timesShown, setTimesShown] = useState(false)
+  const times = withTime || timesShown || draft?.start.time != null || draft?.end?.time != null
 
   const finish = useCallback(() => {
     const d = draftRef.current
@@ -168,6 +171,11 @@ export function DateValuePicker({
       ) : (
         <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
           + End
+        </button>
+      )}
+      {!times && (
+        <button type="button" className="date-value-picker-add-end" onClick={() => setTimesShown(true)}>
+          + Time
         </button>
       )}
     </div>

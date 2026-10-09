@@ -128,3 +128,21 @@ test('an empty Date field says "Pick a date" from the start, and one click opens
     await ws.close()
   }
 })
+
+test('"+ Time" in the picker gives a day-only field a time', async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const { page } = ws
+  try {
+    const value = await openMeeting(ws)
+    await value.locator('.date-property-trigger').click()
+    await page.getByRole('button', { name: '+ Time' }).click()
+    const time = page.getByLabel('Start time')
+    await expect(time).toBeVisible()
+    await time.fill('13:00')
+    await time.press('Enter')
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 13:00')
+    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 13:00>')
+  } finally {
+    await ws.close()
+  }
+})
