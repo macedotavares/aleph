@@ -58,6 +58,20 @@ split panes follow on the tab model.
   unfocused row editors from the index (no input event, so nothing is
   written back).
 - Tests: `e2e/tabs-and-windows.spec.ts`.
+- Review (2026-10-09), the theme across windows: a dark window and a
+  second set to light left the first's page dark with its sidebar light,
+  since `useTheme` kept the preference per window (`localStorage`, read
+  as each opens) and only `nativeTheme`, the app's, crossed. Your answer:
+  every window takes the new theme at once, sidebar and page. The
+  `aleph:set_theme` handler, on a theme it doesn't have yet, sets the
+  native theme and sends `aleph:theme-changed` to every window;
+  `followThemeAcrossWindows` (`hooks/useTheme.ts`, installed once per
+  window in `main.tsx`, so a window with no Settings open takes it too)
+  hears it (`onThemeChanged`, preload and `lib/ipc.ts`) and applies it as
+  the window's own switch would, cross-fade included, and tells the
+  mounted hooks so a Settings radio follows. A window sending the same
+  value back as it applies ends the round. The spec test sets Dark in the
+  second window and Light back in the first.
 
 ## W2 — quick capture
 

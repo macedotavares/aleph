@@ -234,9 +234,17 @@ export function registerIpc(deps: IpcDeps): void {
   // the surfaces Chromium draws natively — scrollbars, and the popup a native
   // <select> opens — follow `nativeTheme` alone. Without this, choosing Dark
   // on a light desktop leaves a white scrollbar down the side of a dark app.
+  // The theme is one setting for the app (W1, your answer of 2026-10-09:
+  // every window takes the new theme at once, sidebar and page): a change
+  // goes to every window, which applies it as its own switch would. The
+  // same value again, which each window sends back as it applies, goes
+  // nowhere, so the round ends there.
   ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
+    if (nativeTheme.themeSource === preference) return
     nativeTheme.themeSource = preference
+    // The preload listens on the same name.
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:theme-changed', preference)
   })
 
   // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the person's, in

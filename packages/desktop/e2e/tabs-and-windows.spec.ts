@@ -78,6 +78,23 @@ test('a second window sees what the first writes', async () => {
     await page.keyboard.press('End')
     await page.keyboard.type(' for Friday')
     await expect(text(second, 'Notes for Friday')).toBeVisible({ timeout: 10_000 })
+
+    // The theme is the app's (your answer of 2026-10-09): set in the second
+    // window, the first takes it at once, page and sidebar, and its own
+    // Settings say so; set back in the first, the second follows.
+    const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'))
+    await second.getByRole('button', { name: 'Profile and settings' }).click()
+    await second.getByRole('menuitem', { name: 'Settings…' }).click()
+    await second.getByRole('radio', { name: 'Dark' }).click()
+    await expect.poll(() => theme(second)).toBe('dark')
+    await expect.poll(() => theme(page)).toBe('dark')
+    await page.getByRole('button', { name: 'Profile and settings' }).click()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    await page.getByRole('radio', { name: 'Light' }).click()
+    await expect.poll(() => theme(page)).toBe('light')
+    await expect.poll(() => theme(second)).toBe('light')
+    await expect(second.getByRole('radio', { name: 'Light' })).toBeChecked()
   } finally {
     await ws.close()
   }

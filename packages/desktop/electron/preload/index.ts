@@ -156,6 +156,12 @@ const api = {
    */
   setTheme: (preference: string): Promise<void> =>
     ipcRenderer.invoke('aleph:set_theme', preference),
+  /** The theme set in any window (W1): every window takes it at once. Returns the unsubscribe. */
+  onThemeChanged(callback: (preference: string) => void): () => void {
+    const listener = (_e: unknown, preference: string) => callback(preference)
+    ipcRenderer.on('aleph:theme-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:theme-changed', listener)
+  },
 
   /** Custom shortcuts (K2): the keys the person changed, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),

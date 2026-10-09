@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isThemePreference, type ThemePreference } from '@aleph/shared'
-import { setNativeTheme } from '../lib/ipc.js'
+import { onThemeChanged, setNativeTheme } from '../lib/ipc.js'
 
 export { type ThemePreference } from '@aleph/shared'
 
@@ -59,6 +59,36 @@ function apply(pref: ThemePreference, animate = false): void {
   startViewTransition.call(document, flip)
 }
 
+function store(pref: ThemePreference): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, pref)
+  } catch {
+    // Not being able to remember the choice is survivable; not applying it
+    // is not, so the caller applied it already.
+  }
+}
+
+// The hooks mounted in this window (a Settings pane's), told of a theme
+// that arrived from another window so their control follows.
+const mounted = new Set<(pref: ThemePreference) => void>()
+
+/**
+ * Hear the theme set in any window (W1, your answer of 2026-10-09: every
+ * window takes the new theme at once, sidebar and page). Installed once
+ * per window at launch, so a window with no Settings open takes it too;
+ * it applies the theme as this window's own switch would, cross-fade and
+ * all, and the same value sent back as it applies ends the round in the
+ * main process. Returns the unsubscribe.
+ */
+export function followThemeAcrossWindows(): () => void {
+  return onThemeChanged((next) => {
+    if (!isThemePreference(next)) return
+    store(next)
+    apply(next, true)
+    for (const tell of mounted) tell(next)
+  })
+}
+
 export function useTheme(): {
   preference: ThemePreference
   setPreference: (next: ThemePreference) => void
@@ -72,14 +102,16 @@ export function useTheme(): {
     apply(preference, true)
   }, [preference])
 
+  useEffect(() => {
+    mounted.add(setPref)
+    return () => {
+      mounted.delete(setPref)
+    }
+  }, [])
+
   const setPreference = useCallback((next: ThemePreference) => {
     setPref(next)
-    try {
-      localStorage.setItem(STORAGE_KEY, next)
-    } catch {
-      // Not being able to remember the choice is survivable; not applying it
-      // is not, so the state update above already happened.
-    }
+    store(next)
   }, [])
 
   return { preference, setPreference }

@@ -2978,7 +2978,8 @@ remembers in each section (§11.12).
   the focused one, with its own tabs; only the first keeps its size and
   place. A write in one window reaches the other: it reads its lists and
   rows again once the writes pause, the rows not being typed in taking
-  their text from the index.
+  their text from the index. The theme is the app's: set in either window,
+  both take it at once, sidebar and page (2026-10-09).
 - Tabs last the session: each launch opens on Today, in one tab.
 
 **Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, or a

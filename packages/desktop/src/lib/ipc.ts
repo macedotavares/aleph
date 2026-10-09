@@ -130,6 +130,7 @@ declare global {
       pickNewWorkspaceFolder(): Promise<string | null>
       pickAdoptionParent(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
+      onThemeChanged(callback: (preference: string) => void): () => void
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       getPreviewSites(): Promise<PreviewSites>
@@ -368,6 +369,13 @@ export async function setKeymap(keymap: Keymap): Promise<void> {
   // No bridge under test: the keys stay in the session.
   if (typeof window.aleph === 'undefined') return
   await window.aleph.setKeymap(keymap)
+}
+
+/** The theme set in any window (W1). Returns the unsubscribe; a no-op with no bridge. */
+export function onThemeChanged(callback: (preference: string) => void): () => void {
+  return typeof window.aleph === 'undefined' || typeof window.aleph.onThemeChanged !== 'function'
+    ? () => {}
+    : window.aleph.onThemeChanged(callback)
 }
 
 export async function setNativeTheme(preference: ThemePreference): Promise<void> {
