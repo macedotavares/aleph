@@ -1,4 +1,4 @@
-import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
@@ -849,7 +849,7 @@ interface OutlinerInnerProps {
   calendarMeta: CalendarMeta | null
 }
 
-function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: OutlinerInnerProps) {
+function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: OutlinerInnerProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const isSearchKind = hoistedBlock?.kind === 'search'
   const { items: storedItems, loading: storedLoading } = useChildren(hoistedBlockId)
@@ -1031,6 +1031,12 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   )
 }
 
+// The list under the title renders again only when its own props change,
+// so a re-render of the page around it (the trail walk hears the list's
+// bump too, and the graph's settle) doesn't run through every row (VZ1,
+// stage 1, docs/plans/virtualization.md).
+const OutlinerInner = memo(OutlinerInnerBody)
+
 /** Compute the calendarMeta for the children of the hoisted block. */
 function useCalendarContext(rootId: string, hoistStack: string[], hoistedBlockId: string): CalendarMeta | null {
   const isCalendar = rootId === DAYS_BLOCK_ID
@@ -1059,18 +1065,18 @@ function useCalendarContext(rootId: string, hoistStack: string[], hoistedBlockId
 
   const { block: yearBlock } = useBlock(yearBlockId ?? '')
   const { block: monthBlock } = useBlock(monthBlockId ?? '')
+  const yearText = yearBlock && yearBlockId ? yearBlock.content : null
+  const monthText = monthBlock && monthBlockId ? monthBlock.content : null
 
-  if (!isCalendar) return null
-  if (calendarDepth >= 3) return null // hoisted to a day — children are normal blocks
-
-  const meta: CalendarMeta = {}
-  if (yearBlock && yearBlockId) {
-    meta.year = parseInt(yearBlock.content, 10)
-  }
-  if (monthBlock && monthBlockId) {
-    meta.monthName = monthBlock.content
-  }
-  return meta
+  // One object per change, so the list under the title (memoized) keeps it.
+  return useMemo(() => {
+    if (!isCalendar) return null
+    if (calendarDepth >= 3) return null // hoisted to a day — children are normal blocks
+    const meta: CalendarMeta = {}
+    if (yearText !== null) meta.year = parseInt(yearText, 10)
+    if (monthText !== null) meta.monthName = monthText
+    return meta
+  }, [isCalendar, calendarDepth, yearText, monthText])
 }
 
 /** The date a day's page is for, from its day, month and year blocks; null off a day. */

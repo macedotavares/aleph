@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { hasFigure, isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
@@ -242,7 +242,7 @@ function joinNotes(a: string, b: string): string {
   return a !== '' && b !== '' ? `${a}\n\n${b}` : a || b
 }
 
-export function OutlineItem({
+function OutlineItemRow({
   item,
   parentBlockId,
   parentPlacementId = null,
@@ -3199,3 +3199,62 @@ export function OutlineItem({
     </>
   )
 }
+
+// --- the row, memoized ----------------------------------------------------------
+//
+// A list fetched again after an edit hands every row new props, and a row
+// rendered again costs about 40 µs: 209 ms for a 5,000-row page at every
+// save of the row being typed in (VZ1, stage 1, docs/plans/virtualization.md).
+// A row whose props are as they were renders nothing again. `item` and
+// `viewPrev` are told apart by identity (`useChildren` keeps an unchanged
+// row's object, `lib/keep-rows.ts`); `siblings` by what the row reads of
+// them, each one's block, placement and position, so the row above being
+// typed in changes nothing here; `ancestorIds` by its ids; the decoration
+// overrides by their values, since a surface writes them anew each render.
+
+function sameSiblings(a: readonly BlockWithPlacement[], b: readonly BlockWithPlacement[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!
+    const y = b[i]!
+    if (x === y) continue
+    if (x.block.id !== y.block.id || x.placement.id !== y.placement.id || x.placement.position !== y.placement.position) return false
+  }
+  return true
+}
+
+function sameStrings(a: readonly string[], b: readonly string[]): boolean {
+  return a === b || (a.length === b.length && a.every((s, i) => s === b[i]))
+}
+
+function sameShallow(a: object | undefined, b: object | undefined): boolean {
+  if (a === b) return true
+  if (a === undefined || b === undefined) return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  return ka.length === kb.length && ka.every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k])
+}
+
+function sameRowProps(prev: OutlineItemProps, next: OutlineItemProps): boolean {
+  const keys = Object.keys(next) as (keyof OutlineItemProps)[]
+  if (keys.length !== Object.keys(prev).length) return false
+  for (const key of keys) {
+    switch (key) {
+      case 'siblings':
+        if (!sameSiblings(prev.siblings, next.siblings)) return false
+        break
+      case 'ancestorIds':
+        if (!sameStrings(prev.ancestorIds, next.ancestorIds)) return false
+        break
+      case 'decorationOverrides':
+        if (!sameShallow(prev.decorationOverrides, next.decorationOverrides)) return false
+        break
+      default:
+        if (prev[key] !== next[key]) return false
+    }
+  }
+  return true
+}
+
+export const OutlineItem = memo(OutlineItemRow, sameRowProps)

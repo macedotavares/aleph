@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
@@ -116,7 +116,7 @@ export function CollapseProvider({
 }: CollapseProviderProps) {
   const persistenceKey = storageKey === undefined ? DEFAULT_STORAGE_KEY : storageKey
   const setRef = useRef(persistenceKey ? loadCollapsed(persistenceKey) : new Set<string>())
-  const [, setTick] = useState(0)
+  const [tick, setTick] = useState(0)
 
   const isCollapsed = useCallback((key: string) => {
     const inSet = setRef.current.has(key)
@@ -171,8 +171,17 @@ export function CollapseProvider({
     [defaultCollapsed, persistenceKey],
   )
 
+  // One value per change of the set: every row reads this context, and a
+  // value written anew on each render of the provider (a page re-rendering
+  // around it) ran every row again (VZ1, stage 1). `tick` keeps the rows
+  // reading `isCollapsed` again after a change.
+  const value = useMemo(
+    () => ({ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, tick],
+  )
   return (
-    <CollapseContext.Provider value={{ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed }}>
+    <CollapseContext.Provider value={value}>
       {children}
     </CollapseContext.Provider>
   )

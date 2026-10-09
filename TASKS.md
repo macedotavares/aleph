@@ -16,6 +16,11 @@ behind Next up, and each stage's design notes, live in
 ## Inbox
 
 - [IMPROVEMENT] filtering and sorting: allow user to choose what contributing details to show for each row. e.g. show time in recipes sorted by time. 
+- [IMPROVEMENT] let's tidy up the outliner context menu. it's starting to have too many items now, and we should at least be able to group them better thematically and add a few more separators.
+- [IMPROVEMENT] align search config block to the left, with the heading chevron. same as what has already been done with the properties table.
+- [FEATURE] allow different windows to load different workspaces.
+- [IMPROVEMENT] when opening the pinned search node "Tarefas", the rows first render without their checkboxes; they only appear a few frames later, and cause a small but noticeable layout shift.
+- [IMPROVEMENT] FIND OTHER RELATED ISSUES in this file, as there may be commonalities: The two pinned search nodes Tarefas and Reuniões are only present in Home. If i hoist them from there, they correctly show the home breadcrumb. But coming from the sidebar, there's none, and Home is listed in references. Why not show a breadcrumb with the *only* place they appear as being cloned in? 
 
 ## Next up
 
@@ -59,7 +64,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 17. **MD1** ✅ shipped 2026-10-09, figures for PDFs, audio and video ([`docs/plans/media-figures.md`](docs/plans/media-figures.md)). Then **MD2**, annotating a PDF, waiting on two choices (Outliner), and **MD3** ✅ shipped 2026-10-09, web embeds (Outliner).
 18. **W1** ✅ shipped 2026-10-09, tabs and a second window ([`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md)). Then **W2** ✅ shipped 2026-10-09, quick capture, and **W3** ✅ shipped 2026-10-09, split view (App & settings).
 19. **E2** ✅ shipped 2026-10-09, text settings: three faces, a size, a width (Styling; [`docs/plans/text-settings.md`](docs/plans/text-settings.md)).
-20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates). Planned 2026-10-09 ([`docs/plans/virtualization.md`](docs/plans/virtualization.md)), with measurements; its two questions answered 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual`. Four stages: the typing cost (the Outliner bug, in progress), the visible-rows model, windowing the top level, then VZ2.
+20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates). Planned 2026-10-09 ([`docs/plans/virtualization.md`](docs/plans/virtualization.md)), with measurements; its two questions answered 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual`. Four stages: the typing cost (the Outliner bug, ✅ shipped 2026-10-09), the visible-rows model, windowing the top level, then VZ2.
 
 The exit stays your call on feel, after the queue.
 
@@ -71,8 +76,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Outliner
 
-- [ ] [BUG] Typing slows as a page grows: 20 characters typed in a row take 26 ms on a page of 500 rows, 100 ms at 2,000 and 309 ms at 5,000 (packaged app, headless, 2026-10-09; `docs/plans/virtualization.md`, Measured). Something does work for every row on each keystroke or save. VZ1's plan takes it first. Filed 2026-10-09, by the autopilot.
+- [x] [BUG] Typing slows as a page grows: 20 characters typed in a row take 26 ms on a page of 500 rows, 100 ms at 2,000 and 309 ms at 5,000 (packaged app, headless, 2026-10-09; `docs/plans/virtualization.md`, Measured). Something does work for every row on each keystroke or save. VZ1's plan takes it first. Filed 2026-10-09, by the autopilot.
   Claude, 2026-10-09, autopilot: profiled at 5,000 rows. A keystroke costs about 1 ms of script. The save after each pause in typing costs the rest: it bumps `children:<parent>` (`saveContent` in `useBlockEditor.ts`), the list is fetched again, and every row renders again, 209 ms of `OutlineItem` renders, since `OutlineItem` isn't memoized and every row takes a new `item` and a new `siblings` array. A fix keeps an unchanged row's props the same (the list's unchanged items kept by identity, `siblings` read when a key needs it) and memoizes the row. Stopped there: `siblings` is read in 28 places in `OutlineItem`, a refactor to plan with you.
+  Status: fixed 2026-10-09 (VZ1, stage 1). Measured with a render counter: every row rendered twice per save, 10,003 renders at 5,000 rows, and the memoized row alone changed nothing, since the renders came from context: the page re-renders on the list's bump and the graph's settle, and two providers under it wrote their value anew each time. Now an unchanged row keeps its object, the row and the list under the title are memoized (`siblings` compared by block, placement and position, which is all the row reads of them, so no refactor), and the two providers keep their value. Rows rendered per save: 5. Long tasks after a save: none at 500 and 2,000 rows, up to 62 ms at 5,000 (from 1.1 to 2.0 s). 20 characters: 19 to 32 ms at 500, 62 to 152 ms at 2,000, 180 to 430 ms at 5,000, the rest being the keystroke on a 40,000-node document, which stage 3's windowing takes. The whole e2e suite ran on it.
 - [ ] [BUG] "related to #98: the color-wash animation after tagging a row carries strikethrough with it." Filed 2026-10-09, from your Inbox.
   Claude, filing: the wash after a tag is the tag-added signal (`services/tag-added-signal.ts`, `docs/plans/tag-colours.md`) on the row; on a done task the text is struck through, and the wash carries the line. Goes with the entry below, the same line leaking onto a selection: check whether both draw over the text's own decoration, and fix the layer once.
 - [ ] [BUG] Selecting text in a task row also makes it strikethrough. Filed 2026-10-09, from the session.
@@ -276,7 +282,7 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 
 ### Tests & tooling
 
-- [ ] [CHORE] `e2e/date-value-link.spec.ts`, "a key typed on an empty Date field goes to the picker": in a cold run of two specs the first key was lost (the field read "3:00"), and it passed three of three alone. The seed that opens the picker races its mount once in a while. Filed 2026-10-09 by Claude, from the third-look session.
+- [ ] [CHORE] `e2e/date-value-link.spec.ts`, "a key typed on an empty Date field goes to the picker": in a cold run of two specs the first key was lost (the field read "3:00"), and it passed three of three alone. The seed that opens the picker races its mount once in a while: it failed once in the full suite on VZ1's stage 1 build and 1 of 2 alone after it, so the race is real and frequent enough to fix. Filed 2026-10-09 by Claude, from the third-look session.
 - [ ] [CHORE] Tauri and Supabase leftovers: `packages/desktop/vite.config.ts` (the `TAURI_` env prefix, port 1420, `chrome105`), still used by the package's `build` and `dev` scripts; `shared/types/commands.ts` ("mirrors Rust structs", no importers); empty `src-tauri/` folders on disk; `docker-compose.yml` building a Dockerfile that doesn't exist, with Supabase variables; the API's config requiring Supabase env, its Bearer-token stub, and `.env.example`. The API's part goes with phase 3's N3. Found 2026-09-29 by the spec audit.
   Claude, 2026-10-05, autopilot: the desktop part is gone. `vite.config.ts` went, and the package's `build` and `dev` scripts run electron-vite, as `package` already did; `shared/types/commands.ts` went with its re-export. Left: `src-tauri/` is not empty, it holds 2.8 GB of untracked Rust build output (`target/`) and a `.claude` folder, so deleting it is yours to do; the API's part goes with N3.
   Claude, 2026-10-09, decision round: `src-tauri/` is gone from disk (checked), so nothing here waits on you. Left: the API's part, with phase 3's N3.

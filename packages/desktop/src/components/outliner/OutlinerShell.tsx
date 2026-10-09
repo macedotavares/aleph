@@ -23,7 +23,12 @@ import { freezeOutline } from '../../lib/freeze-outline.js'
 //
 // Adding a new provider or canvas hook here propagates to every
 // consumer by construction — that's the whole point. See
-// `docs/architecture-audit.md` R8 for context.
+// `docs/architecture-audit.md` R8 for context. A provider added here
+// keeps one context value until something in it changes (`useMemo`):
+// every row reads these contexts, the page re-renders around the shell
+// on the list's own bump and the graph's settle, and a value written
+// anew on each render ran every row again, twice per save on a
+// 5,000-row page (VZ1, stage 1, docs/plans/virtualization.md).
 
 interface OutlinerShellProps {
   // CollapseProvider needs a per-view storage key so collapse state

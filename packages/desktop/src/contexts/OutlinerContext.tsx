@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useMemo } from 'react'
 import { setCursorAt } from '../lib/cursor.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { placeCaretOnLine } from '../lib/caret-lines.js'
@@ -373,28 +373,51 @@ export function OutlinerProvider({
     [containerRef],
   )
 
+  // One value for the shell's life: every row reads this context, and a
+  // value written anew on each render of the provider (the page re-rendering
+  // around the shell) ran every row again (VZ1, stage 1).
+  const value = useMemo(
+    () => ({
+      registerBlock,
+      unregisterBlock,
+      requestFocus,
+      forcePendingFocus,
+      isBlockMoving,
+      settleMove,
+      isBlurSuppressed,
+      runWithBlurSuppressed,
+      focusPrev,
+      focusNext,
+      peekPrev,
+      peekNext,
+      focusRowBefore,
+      getPrevEditorInfo,
+      getNextEditorInfo,
+      containerRef,
+      readOnly,
+    }),
+    [
+      registerBlock,
+      unregisterBlock,
+      requestFocus,
+      forcePendingFocus,
+      isBlockMoving,
+      settleMove,
+      isBlurSuppressed,
+      runWithBlurSuppressed,
+      focusPrev,
+      focusNext,
+      peekPrev,
+      peekNext,
+      focusRowBefore,
+      getPrevEditorInfo,
+      getNextEditorInfo,
+      containerRef,
+      readOnly,
+    ],
+  )
   return (
-    <OutlinerContext.Provider
-      value={{
-        registerBlock,
-        unregisterBlock,
-        requestFocus,
-        forcePendingFocus,
-        isBlockMoving,
-        settleMove,
-        isBlurSuppressed,
-        runWithBlurSuppressed,
-        focusPrev,
-        focusNext,
-        peekPrev,
-        peekNext,
-        focusRowBefore,
-        getPrevEditorInfo,
-        getNextEditorInfo,
-        containerRef,
-        readOnly,
-      }}
-    >
+    <OutlinerContext.Provider value={value}>
       {children}
     </OutlinerContext.Provider>
   )

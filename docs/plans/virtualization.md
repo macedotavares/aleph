@@ -7,7 +7,7 @@ scrolling and live drag stand on its foundation.
 
 **Status: planned 2026-10-09, overnight; its two questions answered the
 same day: the page's top-level rows (A), with `@tanstack/react-virtual`.
-Stage 1, the typing cost, in progress.** The spec listed the library as an
+Stage 1, the typing cost, shipped 2026-10-09 (below).** The spec listed the library as an
 open decision ("Open", the last section); the answer closes it and brings
 in the one dependency.
 
@@ -30,6 +30,38 @@ A Home page of N plain rows, opened from Calendar, headless, on this Mac:
   `OutlineItem` renders at 5,000 rows), since it bumps the parent's list
   and every row takes new `item` and `siblings` props. That is a bug of
   its own, to fix first: filed under Outliner, with the diagnosis.
+
+### Stage 1 as built (2026-10-09): the save renders nothing it needn't
+
+Measured again, with a long-task observer after each save and a render
+counter in the row (a throwaway build): every row rendered **twice** per
+save, 10,003 renders on the 5,000-row page, and the save was followed by
+two long tasks of about 500 ms each, 1.1 to 2.0 s in all. Memoizing the
+row changed nothing at first: the props were equal (one `item` differed,
+the typed row's), and the renders came from context. The page around the
+list re-renders on the list's own bump (the trail walk reads
+`children:<page>` too) and on the graph's settle, and each of those
+renders ran down `OutlinerShell` to its providers, two of which wrote
+their context value anew on every render (`CollapseProvider`,
+`OutlinerProvider`), which every row reads.
+
+Four changes, each needed:
+
+- `useChildren` keeps the object of a row that is as it was
+  (`lib/keep-rows.ts`, by the row's text; `keep-rows.test.ts`).
+- `OutlineItem` is `memo`'d, with a comparator that reads `siblings` by
+  each one's block, placement and position (all the row reads of them),
+  `ancestorIds` by its ids, and the decoration overrides by their values.
+- `CollapseProvider` and `OutlinerProvider` keep one context value until
+  something in it changes (a tick on a collapse change).
+- `OutlinerInner`, the list under the title, is `memo`'d, with the
+  calendar meta memoized so a calendar page keeps it.
+
+After, on the same pages (packaged app, headless): rows rendered per
+save, 5; long tasks after a save, none at 500 and 2,000 rows, 0 to 62 ms
+at 5,000; 20 characters typed: 19 to 32 ms at 500, 62 to 152 ms at 2,000,
+180 to 430 ms at 5,000. What is left at 5,000 is the keystroke itself on
+a 40,000-node document, which stage 3's windowing takes.
 
 ## What breaks when a row isn't mounted
 
@@ -85,7 +117,8 @@ when its row isn't on screen.
 
 ## The stages, once answered
 
-1. **The typing cost** (the bug above), on its own.
+1. **The typing cost** (the bug above), on its own. ✅ shipped
+   2026-10-09, above.
 2. **The visible-rows model**: built from the outline's lists, read by
    selection moves, keyboard navigation, the marquee and expand all in
    place of the DOM. No change on screen; the e2e suite is the check.

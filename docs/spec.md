@@ -2157,7 +2157,7 @@ a click or Escape, while rows are selected, and while an overlay is open.
 Escape in a row ends the edit.
 
 Most focus lands a frame after the gesture; a merge lands at once. When
-virtualisation comes (parked), the focused row stays mounted.
+virtualisation comes (VZ1), the focused row stays mounted.
 
 ### 11.4 Keyboard Model
 

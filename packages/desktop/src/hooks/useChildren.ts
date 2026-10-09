@@ -1,8 +1,9 @@
-import { useContext, useEffect, useLayoutEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
+import { keepUnchangedRows } from '../lib/keep-rows.js'
 
 interface CachedChildren {
   parentId: string | null
@@ -52,7 +53,12 @@ export function useChildren(parentId: string | null) {
   }, [key, parentId, version, keptChildren, isRefreshing])
 
   const isCurrent = stashed !== undefined || cached.parentId === parentId
-  const items = stashed ?? (isCurrent ? cached.items : NONE)
+  const fetched = stashed ?? (isCurrent ? cached.items : NONE)
+  // A row as it was keeps the object it had, so the memoized rows that
+  // didn't change render nothing again (`lib/keep-rows.ts`).
+  const last = useRef<BlockWithPlacement[]>(NONE)
+  const items = useMemo(() => keepUnchangedRows(last.current, fetched), [fetched])
+  last.current = items
   // A row opening around this list grows once its rows are here.
   useHoldReveal(!isCurrent)
   // What the list shows, for the next edit to tell the rows it brings and
