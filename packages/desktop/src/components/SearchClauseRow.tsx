@@ -668,11 +668,8 @@ const KIND_LABELS: Record<KindFilter, string> = {
   date: 'a date',
 }
 
-const KIND_CHOICES: Array<{ key: string; label: string; is: KindFilter; not: boolean }> = [
-  ...KIND_FILTERS.map(is => ({ key: is, label: `is ${KIND_LABELS[is]}`, is, not: false })),
-  ...KIND_FILTERS.map(is => ({ key: `not-${is}`, label: `is not ${KIND_LABELS[is]}`, is, not: true })),
-]
-
+// "Kind [is | is not] [a trail]": the sense and the kind in two selects, as
+// the Date clause splits its field and its op (review, 2026-10-09).
 function KindClauseEditor({
   clause,
   onChange,
@@ -680,20 +677,26 @@ function KindClauseEditor({
   clause: Extract<ClauseDraft, { kind: 'block-kind' }>
   onChange: (patch: Partial<ClauseDraft>) => void
 }) {
-  const selected = KIND_CHOICES.find((c) => c.is === clause.is && c.not === clause.not) ?? KIND_CHOICES[0]!
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Kind</span>
       <Select
         className="search-clause-op-select"
-        value={selected.key}
-        onChange={(e) => {
-          const pick = KIND_CHOICES.find((c) => c.key === e.target.value)
-          if (pick) onChange({ is: pick.is, not: pick.not })
-        }}
+        aria-label="Kind is or is not"
+        value={clause.not ? 'is-not' : 'is'}
+        onChange={(e) => onChange({ not: e.target.value === 'is-not' })}
       >
-        {KIND_CHOICES.map((c) => (
-          <option key={c.key} value={c.key}>{c.label}</option>
+        <option value="is">is</option>
+        <option value="is-not">is not</option>
+      </Select>
+      <Select
+        className="search-clause-op-select"
+        aria-label="Kind"
+        value={(KIND_FILTERS as readonly string[]).includes(clause.is) ? clause.is : KIND_FILTERS[0]}
+        onChange={(e) => onChange({ is: e.target.value as KindFilter })}
+      >
+        {KIND_FILTERS.map((is) => (
+          <option key={is} value={is}>{KIND_LABELS[is]}</option>
         ))}
       </Select>
     </div>

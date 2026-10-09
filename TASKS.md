@@ -178,7 +178,8 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Search
 
-- [ ] [IMPROVEMENT] FD3: the Kind clause's dropdown in two, one for "is" or "is not", one for the kind. Filed 2026-10-09, from your review of the night's stages.
+- [x] [IMPROVEMENT] FD3: the Kind clause's dropdown in two, one for "is" or "is not", one for the kind. Filed 2026-10-09, from your review of the night's stages.
+  Status: done 2026-10-09 (R4). "Kind [is | is not] [a date]": the sense in one select, the kind in the other, as the Date clause already splits its field and its op; one select held the twelve combinations. The stored clause is unchanged. `e2e/content-kind.spec.ts` drives both selects.
 - [ ] [BUG] Cmd+F's Matches ranks an exact match below partial ones. Split 2026-10-09 from the item above, your answer.
 - [ ] [BUG] Cmd+F's By meaning returns results unrelated to the query. Split 2026-10-09 from the item above, your answer. Bring the failing queries from your use to the fix; S1's query set was written blind against `showoff.org`.
   Your note, 2026-10-09: you don't like Matches and By meaning as two separate lists, maybe because both are poor right now. Look at one list again once this and the ranking bug above are fixed.

@@ -70,7 +70,10 @@ clause becomes one of its kinds.
   from the text whenever the text is written, at load and at each edit. A
   code block's kind stays its `:KIND:`.
 - **The clause** is the Kind clause's list, which gains the three; the
-  stored `{"kind": "block-kind", "is": "code"}` keeps working.
+  stored `{"kind": "block-kind", "is": "code"}` keeps working. Its sense
+  and its kind are two selects, "Kind [is | is not] [a date]", as the Date
+  clause splits its field and its op (review, 2026-10-09; one select held
+  the twelve combinations before).
 
 **FD3 shipped 2026-10-09.** Migration v42: two triggers on `blocks` (after
 an insert, after the text or kind changes) set `type` from the text, in
