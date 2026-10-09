@@ -28,7 +28,7 @@ behind Next up, and each stage's design notes, live in
 - **R3. TV1, the Trash view** ✅ done 2026-10-09 (Org file & data integrity, four entries): the unreadable entries, the buttons' and paths' alignment, and rows you can open.
 - **R4. Small ones** ✅ done 2026-10-09: the Date cell's "Pick a date" (Properties & tags), the Kind clause in two dropdowns (Search).
 - **R5. Figures keep their open state** ✅ done 2026-10-09 (Outliner). It overrules A2's choice; plan it with the collapse state.
-- **R6. FD5, Shift+Enter in a value** (Properties & tags, [BUG]), and its question on indent and outdent.
+- **R6. FD5, Shift+Enter in a value** ✅ bug fixed 2026-10-09 (Properties & tags, [BUG]), and its question on indent and outdent, raised and waiting.
 - **R7. W3, a drag across panes** (App & settings, [BUG]).
 - **R8. W1, the theme across windows** (App & settings, [QUESTION]): your call first.
 - **R9. DT1, typing a time** (Calendar & dates): check first, then maybe a question.
@@ -157,6 +157,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 - [ ] [BUG] FD5: Shift+Enter on a value changes its bullet to show children, but the row stays closed and only empty rows are added under it. Editing an outline in a value should behave as everywhere else, indent and outdent included. "pushback and question if needed." Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: the bug first: the new child should open the row and take the caret, as Shift+Enter does on a tree row. The question after, for you: Tab on a value would move it under the value above, out of the field's values, and Shift+Tab on a value's child would make it a value of the field. Is that the meaning you want, and what does Shift+Tab do on a value itself (a bell, or leave the field)?
+  Status: the bug is fixed 2026-10-09 (R6): a value's children start folded, so the first child landed under a closed row and the caret never reached it; the row opens on the child now, as a tree row does. The question waits for you (raised 2026-10-09, with a scenario on a meeting's `participantes`): Tab on a value, Shift+Tab on a value's first-level child, and Shift+Tab on a value itself. Claude's recommendation: a bell for all three, since a field's values are a set and those moves would change the field's data by a key meant for the outline; deeper rows under a value indent and outdent as anywhere.
 - [x] [BUG] A Date cell shows its "Pick a date" placeholder only after a click on the cell. It should show from the start. Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: the label is `emptyLabel` in `DatePropertyValue.tsx`.
   Status: fixed 2026-10-09 (R4). The filing pointed at the wrong place: `emptyLabel` is the trigger's, and the trigger exists only once a value does. Before that the field is its empty add-row, a bare "+" (its placeholder is the definition's note, empty unless you wrote one), and the click that made the value brought the words. The add-row of a Date field now reads "Pick a date" from the start (a note still wins), and that click makes the value and opens the picker on it, so one click does what the words say. `e2e/date-value-link.spec.ts` holds it.

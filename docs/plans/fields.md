@@ -137,7 +137,10 @@ holder's children (`writeBlock`), the heading's own lines cached as any
 heading's. The load inserts the heading's block unplaced, with no kind,
 and places its children under it. Library filing counts a live block's
 values as live, so their children are. Shift+Enter on a value is refused
-only on a Date. Tests: `value-children.test.ts`, `org-writer.test.ts`,
+only on a Date, and opens the row on the child it makes (review fix,
+2026-10-09: a value's children start folded, so the first child landed
+hidden and never took the caret). Tab and Shift+Tab on a value, and
+Shift+Tab on a value's child, wait on a question (TASKS.md). Tests: `value-children.test.ts`, `org-writer.test.ts`,
 `kept-index.test.ts`, `e2e/value-children.spec.ts`.
 
 **FD shipped 2026-10-09**, its five stages.

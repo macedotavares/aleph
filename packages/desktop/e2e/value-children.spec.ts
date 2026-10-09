@@ -15,6 +15,7 @@ const BOOK = id(1)
 const SUMMARY = id(2)
 const RESUMO = id(10)
 const OTHER = id(3)
+const PLAIN = id(7)
 
 const SOURCE =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
@@ -24,7 +25,8 @@ const SOURCE =
   h(5, 'money', id(4)) +
   h(5, 'religion', id(5)) +
   h(4, 'A note on the cover', id(6)) +
-  h(3, 'Other', OTHER) +
+  h(3, 'Other', OTHER, `:resumo: [[id:${PLAIN}][A plain one]]\n`) +
+  h(4, 'A plain one', PLAIN, ':KIND: value\n') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'resumo', RESUMO, ':TYPE: text\n:MULTI: false\n')
 
@@ -62,3 +64,26 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
   }
 })
 
+test('Shift+Enter on a value with no children yet opens the row on its new child', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${OTHER}"] .outline-item-bullet`).first().click()
+    const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${PLAIN}"]`).first()
+    await expect(value).toBeVisible()
+    await value.locator('.block-editor-input').first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Enter')
+    // The row opens on the child, which takes the caret.
+    const child = page.locator('.property-field-values .outline-item-children .block-editor-input').first()
+    await expect(child).toBeVisible()
+    await expect(child).toBeFocused()
+    await page.keyboard.type('first', { delay: 30 })
+    await expect(child).toHaveText('first')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => org(ws)).toMatch(/\*\*\*\* A plain one\n(?:.*\n)*?:KIND: value\n:END:\n\*\*\*\*\* first\n/)
+  } finally {
+    await ws.close()
+  }
+})

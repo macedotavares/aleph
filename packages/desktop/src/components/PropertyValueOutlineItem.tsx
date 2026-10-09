@@ -43,6 +43,7 @@ import {
 import { PropertyValueSuggestAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 import { DatePropertyValue } from './DatePropertyValue.js'
+import { useCollapseContext } from '../contexts/CollapseContext.js'
 
 // A property value IS a block row. This file says only how it differs.
 //
@@ -291,6 +292,7 @@ function PropertyValueRow({
     [blockId, propertyId, propertyMulti, siblingValues, selfIndex, onAddValue, onReorderValues, ctx, bump],
   )
 
+  const { ensureExpanded } = useCollapseContext()
   const handleShiftEnter = useCallback(async (row: RowContext) => {
     if (isProcessing.current) return
     isProcessing.current = true
@@ -311,12 +313,16 @@ function PropertyValueRow({
         blockId,
         generateKeyBetween(null, firstChildPos),
       )
+      // A value's children start folded (`propvalue:` keys), so the row
+      // opens on the child it just got, as a tree row does; closed, the
+      // child never showed and never took the caret (review, 2026-10-09).
+      ensureExpanded(`propvalue:${value.id}`)
       ctx.requestFocus(newItem.block.id)
       bump()
     } finally {
       isProcessing.current = false
     }
-  }, [blockId, propertyType, ctx, bump])
+  }, [blockId, propertyType, ctx, bump, ensureExpanded, value.id])
 
   const handleMoveUp = useCallback(() => {
     if (selfIndex <= 0) return
