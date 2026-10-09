@@ -1699,6 +1699,14 @@ code.inline-code {
   padding: var(--space-3) 0;
 }
 
+/* An entry's path starts at the bullet column's edge, not the text's:
+   the entry's own 3px hover padding is pulled back so the first label
+   begins where the outline does. */
+.references-entry.trash-entry .crumbs--compact {
+  padding-left: 0;
+  margin-left: -3px;
+}
+
 /* The row keeps one line for its text and its extras: the text cell gives
    way (it wraps inside itself), and when it went with the two actions sit
    at the right, centred on the text's first line. */

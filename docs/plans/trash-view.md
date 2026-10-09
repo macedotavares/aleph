@@ -118,3 +118,6 @@ Trash under Go to.
   them, sit at the right of the row's first line. The trash row doesn't
   wrap (`.trash-entry .outline-item-row`); its text cell shrinks and wraps
   inside itself, where every row's text keeps two thirds of the row.
+- R3, the path: an entry's path starts at the bullet column's edge
+  (`.references-entry.trash-entry .crumbs--compact`). A References entry's
+  path keeps lining up with the row's text, as its rule says.
