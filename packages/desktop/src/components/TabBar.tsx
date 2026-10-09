@@ -1,30 +1,11 @@
-import { DAYS_BLOCK_ID, MONTH_NAMES, formatDayLabel } from '@aleph/shared'
-import { useBlock } from '../hooks/useBlock.js'
-import { useNavigationContext, type AppView, type TabSummary } from '../contexts/NavigationContext.js'
-import { blockTitleText } from '../lib/render-links.js'
-import { SECTION_LABELS } from '../lib/sections.js'
+import { useNavigationContext, type TabSummary } from '../contexts/NavigationContext.js'
+import { useViewTitle } from '../hooks/useViewTitle.js'
 import { Icon } from './Icon.js'
 
 // The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar, after
 // Back and Forward, once a window has two tabs. A tab is named by its page;
 // a click shows it, its × closes it, + opens one on today's page. Cmd+T,
 // Cmd+W and Ctrl+Tab do the same from the keyboard.
-
-/** A view's name: its section's, or its page's title (a day as "Friday, 9 October"). */
-function useViewTitle(view: AppView): string {
-  const blockId = view.type === 'block' ? view.blockId : ''
-  const stack = view.type === 'block' ? view.hoistStack : []
-  const isDay = view.type === 'block' && view.rootId === DAYS_BLOCK_ID && stack.length === 3
-  const { block } = useBlock(blockId)
-  const { block: year } = useBlock(isDay ? stack[1]! : '')
-  const { block: month } = useBlock(isDay ? stack[2]! : '')
-  if (view.type === 'section') return view.section === 'calendar' ? 'Today' : SECTION_LABELS[view.section]
-  if (view.type !== 'block') return ''
-  if (isDay && block && year && month && /^\d+$/.test(block.content.trim()) && MONTH_NAMES.includes(month.content.trim())) {
-    return formatDayLabel(parseInt(block.content, 10), month.content.trim(), parseInt(year.content, 10))
-  }
-  return (block ? blockTitleText(block) : '').trim() || 'Untitled'
-}
 
 function Tab({ tab, active, onSwitch, onClose }: { tab: TabSummary; active: boolean; onSwitch: () => void; onClose: () => void }) {
   const title = useViewTitle(tab.view)

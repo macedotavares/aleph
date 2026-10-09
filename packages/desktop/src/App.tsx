@@ -12,12 +12,15 @@ import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
 import { onCloseTab, onNewTab, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
 import { TabBar } from './components/TabBar.js'
+import { useViewTitle } from './hooks/useViewTitle.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
   NavigationProvider,
   SEGMENT_ROOT,
   useNavigationContext,
+  type AppView,
 } from './contexts/NavigationContext.js'
+import { focusInSidePane, SidePaneProvider, useSidePane } from './contexts/SidePaneContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
@@ -72,26 +75,33 @@ function MainTitlebar({
 }) {
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, newTab, closeTab, cycleTab } =
     useNavigationContext()
+  const sidePane = useSidePane()
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       // Cmd/Ctrl + [ = back, Cmd/Ctrl + ] = forward (Finder/Safari convention).
       // The bracket the layout types, with Option or not: a Portuguese layout
-      // types `[` with Option+8 (K2, `eventMatches`).
-      if (eventMatches('Mod+[', e)) { e.preventDefault(); navigateBack() }
-      else if (eventMatches('Mod+]', e)) { e.preventDefault(); navigateForward() }
+      // types `[` with Option+8 (K2, `eventMatches`). With the caret in the
+      // side pane, its own (W3).
+      const side = sidePane.focusedPane()
+      if (eventMatches('Mod+[', e)) { e.preventDefault(); (side?.back ?? navigateBack)() }
+      else if (eventMatches('Mod+]', e)) { e.preventDefault(); (side?.forward ?? navigateForward)() }
       // The next tab and the one before (W1), as a browser's.
       else if (eventMatches('Ctrl+Tab', e)) { e.preventDefault(); cycleTab(1) }
       else if (eventMatches('Ctrl+Shift+Tab', e)) { e.preventDefault(); cycleTab(-1) }
     }
     document.addEventListener('keydown', onKeyDown, true)
     return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [navigateBack, navigateForward, cycleTab])
+  }, [navigateBack, navigateForward, cycleTab, sidePane])
 
   // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
-  // menu before the window sees them.
+  // menu before the window sees them. Close Tab with the caret in the side
+  // pane closes the pane (W3).
   useEffect(() => onNewTab(newTab), [newTab])
-  useEffect(() => onCloseTab(() => closeTab()), [closeTab])
+  useEffect(
+    () => onCloseTab(() => (focusInSidePane() && sidePane.pane !== null ? sidePane.close() : closeTab())),
+    [closeTab, sidePane],
+  )
   // And in the palette.
   useProvideActions('tabs', () => [
     { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: newTab },
@@ -592,6 +602,29 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     if (graphShowing) setGraphKept(true)
   }, [graphShowing])
 
+  return (
+    <>
+      <ViewBody view={view} />
+      {(graphShowing || graphKept) && (
+        <div className="graph-keeper" data-showing={graphShowing ? 'true' : 'false'}>
+          <GraphView
+            shown={graphShowing}
+            focusBlockId={graphShowing && view.type === 'section' ? (view.focusBlockId ?? null) : null}
+          />
+        </div>
+      )}
+      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} />}
+      <TooltipLayer />
+    </>
+  )
+})
+
+/**
+ * A view's page: the outline, the Calendar, the Trash. The page column and
+ * the side pane (W3) both draw it; the graph is the page column's alone,
+ * kept mounted there, and the side pane says so.
+ */
+function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
   let body: React.ReactNode
 
   if (view.type === 'block') {
@@ -638,6 +671,9 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     }
   }
 
+  if (side && view.type === 'section' && view.section === 'graph') {
+    body = <div className="side-pane-note">The graph shows in the page on the left.</div>
+  }
   return (
     <>
       {/* The section's name, as Home and the Library show theirs, and on the
@@ -652,19 +688,58 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         </div>
       )}
       {body}
-      {(graphShowing || graphKept) && (
-        <div className="graph-keeper" data-showing={graphShowing ? 'true' : 'false'}>
-          <GraphView
-            shown={graphShowing}
-            focusBlockId={graphShowing && view.type === 'section' ? (view.focusBlockId ?? null) : null}
-          />
-        </div>
-      )}
-      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} />}
-      <TooltipLayer />
     </>
   )
-})
+}
+
+/**
+ * The split's side pane (W3, docs/plans/tabs-and-windows.md): a view of its
+ * own on the right, with Back, Forward, its page's name and ×. Inside it a
+ * crumb, a bullet or a pill walks the pane, as in a tab.
+ */
+function SidePaneSlot() {
+  const { pane, close } = useSidePane()
+  if (pane === null) return null
+  return (
+    <NavigationProvider key={pane.key} initialView={pane.view} initialVia="link" fade={false}>
+      <SidePane onClose={close} />
+    </NavigationProvider>
+  )
+}
+
+function SidePane({ onClose }: { onClose: () => void }) {
+  const { view, canGoBack, canGoForward, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
+  const { register } = useSidePane()
+  const scroller = useRef<HTMLElement | null>(null)
+  useHistoryScroll(scroller)
+  const title = useViewTitle(view)
+  const scope = useHistory().state?.opened?.scope ?? 'today'
+  useEffect(() => {
+    register({ jumpToBlock: (id) => jumpToBlock(id, 'link'), back: navigateBack, forward: navigateForward })
+  }, [register, jumpToBlock, navigateBack, navigateForward])
+  useEffect(() => () => register(null), [register])
+  return (
+    <aside className="side-pane" aria-label="Side pane">
+      <div className="side-pane-bar">
+        <button className="titlebar-btn" onClick={navigateBack} disabled={!canGoBack} aria-label="Back in the side pane" data-tip="Back">
+          <Icon name="arrow_left" size={20} />
+        </button>
+        <button className="titlebar-btn" onClick={navigateForward} disabled={!canGoForward} aria-label="Forward in the side pane" data-tip="Forward">
+          <Icon name="arrow_right" size={20} />
+        </button>
+        <span className="side-pane-title">{title}</span>
+        <button className="titlebar-btn" onClick={onClose} aria-label="Close the side pane" data-tip="Close">
+          <Icon name="dismiss" size={16} />
+        </button>
+      </div>
+      <main className="app-main app-main--side" ref={scroller}>
+        <div className="app-main-inner">
+          <ViewBody key={scope} view={view} side />
+        </div>
+      </main>
+    </aside>
+  )
+}
 
 const SIDEBAR_WIDTH_KEY = 'aleph.sidebarWidth'
 const SIDEBAR_MIN_WIDTH = 180
@@ -851,6 +926,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
 
   return (
     <NavigationProvider>
+      <SidePaneProvider>
       <HistoryProvider>
       <PropertyDefinitionsProvider>
       <TagColorsProvider>
@@ -887,11 +963,13 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
             <MainContent mainEl={mainEl} />
           </div>
         </main>
+        <SidePaneSlot />
       </div>
       </FileNodesProvider>
       </TagColorsProvider>
       </PropertyDefinitionsProvider>
       </HistoryProvider>
+      </SidePaneProvider>
     </NavigationProvider>
   )
 }

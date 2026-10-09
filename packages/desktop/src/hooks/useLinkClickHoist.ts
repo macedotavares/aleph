@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useSidePane } from '../contexts/SidePaneContext.js'
 
 // Returns a mouseDown handler that, when the event target is inside an
 // `.inline-link` span, opens the linked block. A link is a jump: the page
@@ -21,6 +22,7 @@ export function useLinkClickHoist(
   onAltClick?: (linkBlockId: string) => void,
 ) {
   const { openInNewTab } = useNavigationContext()
+  const sidePane = useSidePane()
   return useCallback(
     async (e: ReactMouseEvent<HTMLElement>) => {
       // Primary button only. A right-click is the row menu's, which offers
@@ -49,6 +51,11 @@ export function useLinkClickHoist(
           void openInNewTab(linkId)
           return
         }
+        // Shift-click: the split's side pane (W3).
+        if (e.shiftKey && sidePane.available) {
+          void sidePane.openToSide(linkId)
+          return
+        }
         onNavigate(linkId)
       } catch {
         // Target block was trashed (or otherwise unreachable). Mark the
@@ -56,6 +63,6 @@ export function useLinkClickHoist(
         target.dataset.trashed = 'true'
       }
     },
-    [onNavigate, onAltClick, openInNewTab],
+    [onNavigate, onAltClick, openInNewTab, sidePane],
   )
 }

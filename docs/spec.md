@@ -2960,8 +2960,18 @@ remembers in each section (§11.12).
   place. A write in one window reaches the other: it reads its lists and
   rows again once the writes pause, the rows not being typed in taking
   their text from the index.
-- Tabs last the session: each launch opens on Today, in one tab. Not
-  built: split view (W3).
+- Tabs last the session: each launch opens on Today, in one tab.
+
+**Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, or a
+Shift+click on a pill, opens a side pane on the right of the window: a view
+of its own, with Back, Forward, its page's name and × on the titlebar's
+line, as a tab has its own Back and Forward. A bullet, a crumb, a pill or a
+reference inside the pane walks the pane, and "Open to the side" there too;
+opened again from the page, the pane walks to the new node. The sidebar and
+the titlebar drive the page on the left. Cmd+[ and Cmd+] step back and
+forward in the pane while the caret is in it, and Cmd+W closes it. The pane
+takes 42% of the window, 320 to 640px; one per window, kept across tabs;
+the graph stays in the page, and its view switches don't cross-fade.
 
 **Quick capture** (W2, 2026-10-09). A global key, Ctrl+Option+Space
 unless Settings › Shortcuts gives it others, opens a small panel over

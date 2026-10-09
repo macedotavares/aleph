@@ -8,6 +8,7 @@ split panes follow on the tab model.
 
 **Status: W1 planned and shipped 2026-10-09, overnight** (As built, below).
 **W2 planned and shipped 2026-10-09, overnight** (W2, As built, below).
+**W3 planned and shipped 2026-10-09, overnight** (W3, As built, below).
 
 ## Your answers
 
@@ -121,6 +122,46 @@ split panes follow on the tab model.
   the keys over another app, the app getting them back as Aleph hides, and
   clicks through the clear part.
 
-## W3
+## W3 — split view
 
-Planned when it starts, from the answers above.
+On the tab model: the split is a second view beside the page, with its own
+Back and Forward, as a tab has.
+
+- **The side pane** opens on the right of the window, the page narrowing
+  to its left: "Open to the side" on a row's menu, or Shift+click on a
+  pill (Cmd+click is a new tab). Opened again, the pane goes to the new
+  node, and its Back returns.
+- **Its bar**, at the top of the pane on the titlebar's line: Back,
+  Forward, the page's name, and × to close it. Inside the pane, a crumb, a
+  bullet, a pill or a reference walks the pane; "Open to the side" there
+  walks it too.
+- **The sidebar and the titlebar** drive the page on the left. Cmd+[ and
+  Cmd+] step back and forward in the pane holding the caret; Cmd+W, with
+  the caret in the pane, closes the pane.
+- **Measures**: the pane takes 42% of the window, between 320 and 640px;
+  the graph stays in the page.
+- **Choices made overnight**, yours to change: one side pane per window,
+  kept across tabs and closed with the window; Shift+click; the sidebar
+  drives the left page; no drag to resize the split yet; a view switch in
+  the pane is instant, without the page's cross-fade.
+
+## W3 as built (2026-10-09)
+
+- `contexts/SidePaneContext.tsx`: the pane's view and key, `openToSide`
+  (the node's home path, as a jump opens it; the open pane walks instead),
+  `close`, and the open pane's walks for the keys (`focusedPane`), with a
+  no-op default where there is no pane (quick capture's window).
+- `NavigationProvider` takes `initialView`, `initialVia` and `fade`: the
+  pane is a navigation of its own, opened `via: 'link'`, with no
+  cross-fade.
+- `App.tsx`: `ViewBody`, the page a view draws, out of `AppContent`, which
+  keeps the window's keys and the kept graph; `SidePaneSlot` and
+  `SidePane`, its bar and its scroller (`.app-main.app-main--side`, so
+  `closest('.app-main')` finds each pane's own); the titlebar's Cmd+[,
+  Cmd+] and Close Tab ask `focusedPane` first. `useViewTitle` moved to
+  `hooks/` for the pane's bar.
+- The row menu's "Open to the side" (`BlockMenu`, `BlockContextMenu`, the
+  catalog's `row.open-to-side`); Shift+click in `useLinkClickHoist`.
+- CSS: the layout rules under `:has(.side-pane)`, the view fade and the
+  band's stuck-trail rule scoped to the page column.
+- Tests: `e2e/split-view.spec.ts`.

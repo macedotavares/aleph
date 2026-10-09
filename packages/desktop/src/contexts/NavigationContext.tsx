@@ -231,7 +231,7 @@ let tabCount = 0
 const newTabId = () => `tab-${++tabCount}`
 
 /** The view a block opens in: its home path, as a jump opens it. */
-function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
+export function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
   if (fullPath.length === 0) {
     if (blockId === DAYS_BLOCK_ID) return { type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }
     if (blockId === LIBRARY_BLOCK_ID) return { type: 'section', section: 'library' }
@@ -246,12 +246,28 @@ function blockView(blockId: string, fullPath: string[], pathFrom: number): AppVi
 /**
  * `logViews` false: the views aren't logged as walks. Quick capture's window
  * (W2) holds one row and shows no page, so its navigation is no walk.
+ *
+ * The split's side pane (W3) is a navigation of its own: it opens on
+ * `initialView`, by the gesture `initialVia`, and its switches don't fade
+ * (`fade` false), since the fade pictures the page's column.
  */
-export function NavigationProvider({ children, logViews = true }: { children: React.ReactNode; logViews?: boolean }) {
+export function NavigationProvider({
+  children,
+  logViews = true,
+  initialView,
+  initialVia = 'launch',
+  fade = true,
+}: {
+  children: React.ReactNode
+  logViews?: boolean
+  initialView?: AppView
+  initialVia?: WalkVia
+  fade?: boolean
+}) {
   const { primeChildren } = useDataVersion()
   const [back, setBack] = useState<AppView[]>([])
   const [forward, setForward] = useState<AppView[]>([])
-  const [view, setView] = useState<AppView>({ type: 'section', section: 'calendar' })
+  const [view, setView] = useState<AppView>(() => initialView ?? { type: 'section', section: 'calendar' })
   const [lastMove, setLastMove] = useState<NavigationMove>('push')
   // The view on screen, for an update that runs a frame after its call,
   // inside a view transition.
@@ -261,7 +277,7 @@ export function NavigationProvider({ children, logViews = true }: { children: Re
   // The walk log (TR2, docs/plans/trails.md): each view, with the gesture
   // that opened it. The row holding the caret splits at the change, so each
   // part of its span is on its page.
-  const viaRef = useRef<WalkVia>('launch')
+  const viaRef = useRef<WalkVia>(initialVia)
   const reportedRef = useRef<AppView | null>(null)
   useEffect(() => {
     if (!logViews || reportedRef.current === view) return
@@ -286,7 +302,7 @@ export function NavigationProvider({ children, logViews = true }: { children: Re
   const fading = useRef<{ skipTransition: () => void } | null>(null)
   const crossFade = useCallback((update: () => void) => {
     const start = (document as { startViewTransition?: StartViewTransition }).startViewTransition
-    if (typeof start !== 'function' || document.querySelector('.settings-pane') !== null) {
+    if (!fade || typeof start !== 'function' || document.querySelector('.settings-pane') !== null) {
       update()
       return
     }
@@ -306,7 +322,7 @@ export function NavigationProvider({ children, logViews = true }: { children: Re
       root.classList.remove('view-fading')
     }
     transition.finished.then(done, done)
-  }, [viewGate])
+  }, [viewGate, fade])
 
   const activeSection = sectionOf(view)
 

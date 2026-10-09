@@ -1149,6 +1149,15 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, W3 — split view (✅ shipped 2026-10-09)
+
+Planned in [`plans/tabs-and-windows.md`](../plans/tabs-and-windows.md). The
+queue gave it no rationale of its own: it follows on W1's model.
+
+What shipped (As built): a side pane on the right, a view with its own Back
+and Forward, opened by "Open to the side" or a Shift+click on a pill; the
+page, the sidebar and the titlebar stay on the left.
+
 ## Phase 1, W1 and W2 — tabs and a second window, and quick capture (✅ shipped 2026-10-09)
 
 Planned in [`plans/tabs-and-windows.md`](../plans/tabs-and-windows.md). The
