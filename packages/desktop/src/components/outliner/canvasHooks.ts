@@ -1372,7 +1372,13 @@ const DELIBERATE_MS = 300
 
 interface RememberedRow {
   el: HTMLElement
-  placementId: string | null
+  // The row's key (`lib/row-key.ts`): a placement id, or `value:<id>` for a
+  // field's value. The key outlives the row's element and its block: a pick
+  // in a value cell swaps the value's block for the node picked, the editor
+  // goes and a pill comes, and the row is the same row. Remembered by
+  // placement alone, a value row was lost at every pick, and focus fell to
+  // the row above it (the CRITICAL bug of 2026-10-09).
+  rowKey: string | null
   blockId: string | null
   index: number
 }
@@ -1446,10 +1452,10 @@ export function useFocusKeeper(
     let timer: number | null = null
 
     function remember(el: HTMLElement) {
-      const row = el.closest<HTMLElement>('.outline-item-row[data-placement-id]')
+      const row = el.closest<HTMLElement>('.outline-item-row[data-row-key]')
       remembered = {
         el,
-        placementId: row?.dataset.placementId ?? null,
+        rowKey: row?.dataset.rowKey ?? null,
         blockId: el.dataset.blockId ?? null,
         index: rowFocusables(container!).indexOf(el),
       }
@@ -1470,9 +1476,9 @@ export function useFocusKeeper(
         const left = view.left
         return (left !== null ? all.find(e => e.dataset.blockId === left) : undefined) ?? all[0] ?? null
       }
-      if (r.placementId !== null) {
+      if (r.rowKey !== null) {
         const row = container!.querySelector(
-          `.outline-item-row[data-placement-id="${CSS.escape(r.placementId)}"]`,
+          `.outline-item-row[data-row-key="${CSS.escape(r.rowKey)}"]`,
         )
         const el = row?.querySelector<HTMLElement>(ROW_FOCUSABLE)
         if (el) return el

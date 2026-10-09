@@ -24,7 +24,7 @@ behind Next up, and each stage's design notes, live in
 
 ## Next up
 
-0. **[CRITICAL]** ✅ resolved 2026-10-09: #tarefa's Done is "terminado", written to your file, and setting a task now writes its Done and Not done values (Org file & data integrity).
+0. **[CRITICAL]** ✅ resolved 2026-10-09: #tarefa's Done is "terminado", written to your file, and setting a task now writes its Done and Not done values (Org file & data integrity). ✅ fixed 2026-10-09: a pick in a field's value cell sent the caret to the end of the row above (Properties & tags).
 
 **Review first** (your comments of 2026-10-09 on the night's stages). Before VZ1, in this order (R1 first); each entry is under its area, with where to start:
 
@@ -138,6 +138,8 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Properties & tags
 
+- [x] [BUG] [CRITICAL] 9 October → BlueHosting Kickoff → participantes: when pressing Enter after adding a value, the caret jumps to the end of the row above. Filed 2026-10-09, from your Inbox.
+  Status: fixed 2026-10-09. Reproduced in a hidden probe: the pick itself moves the caret, 62 ms after the value's editor goes. A pick swaps the value's block for the node picked, the editor is replaced by a pill, and focus is lost; the focus keeper (`useFocusKeeper`, `canvasHooks.ts`) then puts it back on the row it remembered, which it knew by placement id. A value row has none, and its block id changed at the pick, so the keeper fell to its last resort, the row above. It remembers rows by their key now (`data-row-key`: a placement id, or `value:<id>`), which outlives the swap, so the caret lands right of the new pill, and Enter adds the next value after it. `e2e/value-pick-focus.spec.ts` holds it, with the value-cell suites (42 tests).
 - [ ] [BUG] FD5: Shift+Enter on a value changes its bullet to show children, but the row stays closed and only empty rows are added under it. Editing an outline in a value should behave as everywhere else, indent and outdent included. "pushback and question if needed." Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: the bug first: the new child should open the row and take the caret, as Shift+Enter does on a tree row. The question after, for you: Tab on a value would move it under the value above, out of the field's values, and Shift+Tab on a value's child would make it a value of the field. Is that the meaning you want, and what does Shift+Tab do on a value itself (a bell, or leave the field)?
   Status: the bug is fixed 2026-10-09 (R6): a value's children start folded, so the first child landed under a closed row and the caret never reached it; the row opens on the child now, as a tree row does. Your second look, same day, "Cmd+Down inside value nodes goes to the top row": the row shortcuts found the focused row by its placement, which a value has none of, and fell back to the page's top row; they find a value row now and fold or open its rows by its own key. The question waits for you (raised 2026-10-09, with a scenario on a meeting's `participantes`): Tab on a value, Shift+Tab on a value's first-level child, and Shift+Tab on a value itself. Claude's recommendation: a bell for all three, since a field's values are a set and those moves would change the field's data by a key meant for the outline; deeper rows under a value indent and outdent as anywhere.
