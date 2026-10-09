@@ -40,9 +40,12 @@ const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
 // The renderer shows a workspace's attachments over `aleph-asset:` URLs
 // (A1, docs/plans/attachments.md): the dev build loads over HTTP, so
 // `file:` is out, and the handler below serves only the open workspace's
-// `assets/`. Privileges must be claimed before the app is ready.
+// `assets/`. Privileges must be claimed before the app is ready. pdf.js
+// reads a PDF's bytes by fetch (MD1, docs/plans/media-figures.md), from the
+// renderer's own origin: the scheme takes fetch and CORS, and the handler
+// allows any origin, since it serves only the workspace's own files.
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'aleph-asset', privileges: { standard: true, secure: true, stream: true } },
+  { scheme: 'aleph-asset', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
 let session: WorkspaceSession | null = null
@@ -116,6 +119,8 @@ function createWindow(): BrowserWindow {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: !BACKGROUND,
+      // Chromium's PDF viewer, where a PDF's figure opens (MD1).
+      plugins: true,
     },
   })
 
@@ -317,14 +322,18 @@ void app.whenReady().then(() => {
   // `resolveAssetPath` is the gate: nothing outside that folder is served.
   // Handled here because a protocol handler can only be set once the app
   // is ready; the scheme's privileges were claimed above, before it.
-  protocol.handle('aleph-asset', req => {
+  protocol.handle('aleph-asset', async req => {
     const dir = session?.getStatus().dir ?? null
     if (dir === null) return new Response(null, { status: 404 })
     const url = new URL(req.url)
     const relPath = decodeURIComponent(url.pathname).replace(/^\//, '')
     const file = resolveAssetPath(dir, relPath)
     if (file === null || !existsSync(file)) return new Response(null, { status: 404 })
-    return net.fetch(pathToFileURL(file).toString())
+    // The request's headers go with it: audio and video seek by Range (MD1).
+    const res = await net.fetch(pathToFileURL(file).toString(), { headers: req.headers })
+    const headers = new Headers(res.headers)
+    headers.set('Access-Control-Allow-Origin', '*')
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
   })
   buildAppMenu({
     rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),

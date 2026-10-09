@@ -1,14 +1,18 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { figureKindOf } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from '../lib/render-links.js'
+import { drawFirstPage, knownPageRatio } from '../lib/pdf.js'
 import { Icon } from './Icon.js'
 
-// An image attachment's figure (A2, docs/plans/attachments.md): the one
-// rendering of an image under its chip's row, sole link or amid text alike
-// (rule §10) — at a default size capped by the preview token. The image is
-// its own lightbox trigger: the pointer is a magnifier, a click anywhere
-// on it enlarges. Hover shows the menu (Show in Finder, and Delete — the
+// An attachment's figure (A2, docs/plans/attachments.md; MD1,
+// docs/plans/media-figures.md): the one rendering of a file under its
+// chip's row, sole link or amid text alike (rule §10), at a default size
+// capped by the preview token. Its kind is the file's: an image; a PDF's
+// first page; audio or video with the platform's controls. An image or a
+// PDF is its own lightbox trigger: the pointer is a magnifier, a click
+// anywhere on it enlarges (a PDF opens whole). Hover shows the menu (Show in Finder, and Delete — the
 // link, never the bytes) and the right-edge thumb that drags the width
 // between a minimum and the row's full width. The dragged width persists
 // per block and path in SQLite beside graph positions, a local convenience
@@ -21,7 +25,7 @@ import { Icon } from './Icon.js'
 
 const MIN_WIDTH = 80
 
-interface AttachmentImageProps {
+interface AttachmentFigureProps {
   blockId: string
   path: string
   label: string
@@ -34,7 +38,36 @@ interface AttachmentImageProps {
   onWidthSaved: (path: string, width: number) => void
 }
 
-export function AttachmentImage({
+/** A PDF's first page, drawn at the figure's width (MD1). */
+function PdfFirstPage({ path, label }: { path: string; label: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const frame = canvas?.parentElement
+    if (!canvas || !frame) return
+    const observer = new ResizeObserver(() => setWidth(Math.round(frame.getBoundingClientRect().width)))
+    observer.observe(frame)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    if (width === 0 || !canvasRef.current) return
+    void drawFirstPage(assetUrl(path), canvasRef.current, width).catch(() => {})
+  }, [path, width])
+  // Its frame takes the page's shape at once, so the figure opens at its
+  // height (the ratio was read before it opened).
+  return (
+    <canvas
+      ref={canvasRef}
+      className="attachment-figure-pdf"
+      style={{ aspectRatio: String(knownPageRatio(assetUrl(path))) }}
+      role="img"
+      aria-label={label}
+    />
+  )
+}
+
+export function AttachmentFigure({
   blockId,
   path,
   label,
@@ -42,7 +75,10 @@ export function AttachmentImage({
   onFullScreen,
   onDelete,
   onWidthSaved,
-}: AttachmentImageProps) {
+}: AttachmentFigureProps) {
+  const kind = figureKindOf(path) ?? 'image'
+  // Audio and video take clicks on their own controls; nothing enlarges.
+  const enlarges = kind === 'image' || kind === 'pdf'
   // null is the default size.
   const [width, setWidth] = useState<number | null>(initialWidth)
   const figureRef = useRef<HTMLDivElement>(null)
@@ -87,7 +123,7 @@ export function AttachmentImage({
 
   return (
     <div
-      className="attachment-image"
+      className={`attachment-image attachment-figure--${kind}`}
       ref={figureRef}
       style={width === null ? undefined : { width: `${width}px` }}
       data-sized={width === null ? undefined : 'true'}
@@ -101,10 +137,18 @@ export function AttachmentImage({
         }
         const t = e.target as HTMLElement
         if (t.closest('.attachment-image-btn') || t.closest('.attachment-image-thumb')) return
-        onFullScreen()
+        if (enlarges) onFullScreen()
       }}
     >
-      <img src={assetUrl(path)} alt={label} draggable={false} />
+      {kind === 'pdf' ? (
+        <PdfFirstPage path={path} label={label} />
+      ) : kind === 'audio' ? (
+        <audio src={assetUrl(path)} controls preload="metadata" aria-label={label} />
+      ) : kind === 'video' ? (
+        <video src={assetUrl(path)} controls preload="metadata" aria-label={label} />
+      ) : (
+        <img src={assetUrl(path)} alt={label} draggable={false} />
+      )}
       <div className="attachment-image-menu">
         <button
           type="button"

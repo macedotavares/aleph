@@ -71,3 +71,29 @@ export function isImageFileName(name: string): boolean {
   if (dot < 0) return false
   return IMAGE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
 }
+
+/**
+ * What a file's figure under its row is (MD1, docs/plans/media-figures.md):
+ * an image, a PDF (its first page; a click opens it), audio or video (with
+ * the platform's controls). Anything else is a chip that opens in the OS.
+ */
+export type FigureKind = 'image' | 'pdf' | 'audio' | 'video'
+
+const AUDIO_EXTENSIONS = new Set(['mp3', 'm4a', 'wav', 'ogg', 'oga', 'flac', 'aac', 'opus'])
+const VIDEO_EXTENSIONS = new Set(['mp4', 'm4v', 'webm', 'mov', 'ogv'])
+
+export function figureKindOf(name: string): FigureKind | null {
+  const dot = name.lastIndexOf('.')
+  if (dot < 0) return null
+  const ext = name.slice(dot + 1).toLowerCase()
+  if (IMAGE_EXTENSIONS.has(ext)) return 'image'
+  if (ext === 'pdf') return 'pdf'
+  if (AUDIO_EXTENSIONS.has(ext)) return 'audio'
+  if (VIDEO_EXTENSIONS.has(ext)) return 'video'
+  return null
+}
+
+/** Whether a file shows as a figure under its row. */
+export function hasFigure(name: string): boolean {
+  return figureKindOf(name) !== null
+}

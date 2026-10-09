@@ -63,6 +63,7 @@
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
     "jsdom": "^25.0.0",
+    "pdfjs-dist": "^6.4.299",
     "playwright": "^1.63.0",
     "typescript": "^5.4.0",
     "vite": "^7.3.6",

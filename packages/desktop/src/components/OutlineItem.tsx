@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { hasFigure, isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -1971,7 +1971,7 @@ export function OutlineItem({
   // every other place of the file does (docs/plans/clones-pills-links.md).
   const attachmentsContent = withFileNodes(editorLiveContent ?? liveBlockContent)
   const soleFile = parseSoleFileLink(attachmentsContent)
-  const soleImage = soleFile !== null && isImageFileName(soleFile.path) ? soleFile : null
+  const soleImage = soleFile !== null && hasFigure(soleFile.path) ? soleFile : null // an image, a PDF, audio or video (MD1)
   const toggleChip = useCallback(
     (path: string) => {
       setChipOverrides(prev => {
@@ -2015,7 +2015,7 @@ export function OutlineItem({
     const path = chip.dataset['filePath']
     if (!path || chip.dataset['renaming'] === 'true') return
     settleChipClick(path)
-    if (isImageFileName(path)) {
+    if (hasFigure(path)) {
       const wasOpen = chipOverrides.get(path) ?? path === soleImage?.path
       toggleChip(path)
       if (wasOpen) clearChipSelection()
@@ -2054,7 +2054,7 @@ export function OutlineItem({
   const cloneChipOpen = soleImage !== null && (chipOverrides.get(soleImage.path) ?? true)
   const clickCloneChip = useCallback(
     (path: string) => {
-      if (isImageFileName(path)) toggleChip(path)
+      if (hasFigure(path)) toggleChip(path)
       else void localDataService.openAsset(path)
     },
     [toggleChip],
@@ -2105,7 +2105,7 @@ export function OutlineItem({
     if (!el) return
     for (const chip of el.querySelectorAll<HTMLElement>('.file-chip[data-file-path]')) {
       const path = chip.dataset['filePath']!
-      const open = isImageFileName(path) && (chipOverrides.get(path) ?? path === soleImage?.path)
+      const open = hasFigure(path) && (chipOverrides.get(path) ?? path === soleImage?.path)
       if (open) chip.dataset['open'] = 'true'
       else delete chip.dataset['open']
     }
@@ -2502,7 +2502,7 @@ export function OutlineItem({
         selectChip(chip)
         const wasOpen = chipOverrides.get(path) ?? path === soleImage?.path
         const fire = () => {
-          if (isImageFileName(path)) {
+          if (hasFigure(path)) {
             toggleChip(path)
             // Collapsed means deselected (the user's clarification): the
             // click that folds the figure takes the keyboard selection too.

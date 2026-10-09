@@ -540,8 +540,10 @@ that holds pills or chips puts their canonical syntax on the clipboard
   included,
   so an image row always collapses down to its chip. Clicking an image's
   chip toggles its figure under the row, animated the way a link portal
-  opens, ephemeral; a sole image's figure is open by default. Any other
-  file's chip opens it in the OS default app. A double-click, or the row
+  opens, ephemeral; a sole image's figure is open by default. A PDF, audio
+  or video has a figure too, by the same rules (MD1, 2026-10-09,
+  `docs/plans/media-figures.md`). Any other file's chip opens it in the OS
+  default app. A double-click, or the row
   menu's "Rename file…", edits the chip's label in place — stem selected,
   extension kept — renaming the file in `assets/` and every link to it,
   in any block (a mention's label too), the resized width following; a
@@ -570,7 +572,12 @@ that holds pills or chips puts their canonical syntax on the clipboard
   right-edge thumb that
   drags the width between a minimum and the row's width. Widths persist
   per block and image in SQLite beside graph positions, a local
-  convenience.
+  convenience. Its kind is the file's: an image; a PDF's first page, drawn
+  by pdf.js on paper white, a click opening the whole PDF in Chromium's
+  viewer in place (Esc, its close button or a click beside it closes); audio
+  and video with the platform's controls, which take their own clicks.
+  Until resized, a PDF is 420px wide, audio 360px, video 480px. Audio and
+  video seek: the asset protocol passes Range requests on.
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
   beside it wins and pastes as text), "Attach file…" in the row's menu, or
   a drag from the OS — onto a row's middle (highlighted; the chips land at

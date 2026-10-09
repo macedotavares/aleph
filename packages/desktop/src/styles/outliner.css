@@ -2072,6 +2072,27 @@ code.inline-code {
   cursor: zoom-in;
 }
 
+/* A PDF's figure (MD1, docs/plans/media-figures.md): its first page, on
+   paper white in either theme, framed as an image is; a click opens it. */
+.attachment-image > .attachment-figure-pdf {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  cursor: zoom-in;
+}
+
+/* Audio and video play with the platform's controls, the figure's width. */
+.attachment-image > audio,
+.attachment-image > video {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+
 /* At the default size the image keeps its natural width under the cap. The
    floor keeps the hover menu's three buttons inside the figure when the
    image itself is tiny. */
@@ -2083,6 +2104,23 @@ code.inline-code {
   min-width: 96px;
   max-width: 100%;
   max-height: var(--attachment-preview-max-height);
+}
+
+/* A PDF, audio or video has no size of its own to fall back on, as an
+   image has: until it is resized, its default is a width (MD1). */
+.attachment-figure--pdf:not([data-sized]) {
+  width: 420px;
+  max-width: 100%;
+}
+
+.attachment-figure--audio:not([data-sized]) {
+  width: 360px;
+  max-width: 100%;
+}
+
+.attachment-figure--video:not([data-sized]) {
+  width: 480px;
+  max-width: 100%;
 }
 
 .attachment-image-menu {
@@ -2163,6 +2201,27 @@ code.inline-code {
   max-height: calc(100vh - 48px);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
+}
+
+/* A PDF, whole, in Chromium's viewer (MD1): a click inside is the
+   viewer's; beside it, or its close button, closes. */
+.attachment-lightbox--pdf {
+  cursor: default;
+}
+
+.attachment-lightbox-pdf {
+  width: min(960px, calc(100vw - 96px));
+  height: calc(100vh - 48px);
+  border: none;
+  border-radius: var(--radius-sm);
+  /* The viewer paints its own ground, as an image does. */
+  box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
+}
+
+.attachment-lightbox-close {
+  position: fixed;
+  top: var(--titlebar-top);
+  right: 12px;
 }
 
 /* Pill mode — applied to any row whose underlying block has more than one

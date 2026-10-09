@@ -5,9 +5,9 @@
 // shows under the title; any other file, its chip, which opens it.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isImageFileName } from '@aleph/shared'
+import { hasFigure } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { AttachmentImage } from './AttachmentImage.js'
+import { AttachmentFigure } from './AttachmentFigure.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 
 /** A file name's stem and extension: `beach.png` → `beach`, `.png`. */
@@ -80,9 +80,9 @@ export function FileNodeTitle({ path }: { path: string }) {
   )
 }
 
-/** What shows under a file node's title: its image, or its file's chip. */
+/** What shows under a file node's title: its figure (an image, a PDF, audio or video), or its file's chip. */
 export function FileNodeBody({ blockId, path, label }: { blockId: string; path: string; label: string }) {
-  const image = isImageFileName(path)
+  const image = hasFigure(path)
   const [width, setWidth] = useState<number | null | undefined>(undefined)
   const [lightbox, setLightbox] = useState(false)
   useEffect(() => {
@@ -108,7 +108,7 @@ export function FileNodeBody({ blockId, path, label }: { blockId: string; path: 
   if (width === undefined) return null
   return (
     <div className="file-node-body">
-      <AttachmentImage
+      <AttachmentFigure
         key={path}
         blockId={blockId}
         path={path}
