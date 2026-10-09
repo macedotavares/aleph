@@ -87,7 +87,11 @@ test('a tag made task-making gives its blocks a box that sets status, in the fil
     await pick(page, 'Checkbox sets', 'status')
     await expect(setting(page, 'Done').locator('.settings-row-value')).toHaveText('Done')
     await expect(setting(page, 'Not done').locator('.settings-row-value')).toHaveText('Todo')
-    await expect.poll(() => org(ws)).toContain(`:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n`)
+    // The two values are written as they resolve now, so an option added
+    // later can't move them (TASKS.md, 2026-10-09).
+    await expect
+      .poll(() => org(ws))
+      .toContain(`:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`)
 
     await openDocs(page)
     const box = row(page, DOCS).locator('.task-checkbox')

@@ -205,6 +205,12 @@ the settings rows (S), tests (S–M).
 - **Done defaults to the field's last option**, as Not done defaults to its
   first, until someone picks. A tag mapped onto a field with no options maps
   nothing.
+- **Setting a task keeps the two values it resolves to** (2026-10-09,
+  `pinned` in `tag-tasks.ts`): `:TASK_DONE:` and `:TASK_TODO:` are written
+  whenever a task is set on a field with options. A Done left to the default
+  moved when "em curso" was added at the end of #tarefa's estado, and the
+  next load would have set 92 done tasks to it (`TASKS.md`). A tag written
+  with none keeps the defaults; a Boolean needs none.
 - **A child's page** offers `From #task · On` first on `◦ Task` when a tag
   above it has a setting (`TagTaskInfo.parent`); any pick on a child that
   follows makes a setting of its own, starting from the parent's.

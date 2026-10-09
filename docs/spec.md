@@ -1103,8 +1103,11 @@ page has four task rows under Colour and Extends: `◦ Task · On` makes every
 block carrying it, or a tag below it, a task; `◦ Checkbox sets` maps the box
 onto one of the tag's fields, own or inherited, one with Fixed options or a
 Boolean; `◦ Done` and `◦ Not done` name the two options, Not done the first
-by default and Done the last. The drawer keeps them as `:TASK: on`,
-`:TASK_FIELD:`, `:TASK_DONE:` and `:TASK_TODO:`, the last three links.
+by default and Done the last. Setting the task writes both as they resolve
+then, so an option added later moves neither; a tag written with none (by
+hand, or before 2026-10-09) keeps the defaults. The drawer keeps them as
+`:TASK: on`, `:TASK_FIELD:`, `:TASK_DONE:` and `:TASK_TODO:`, the last
+three links.
 
 - **Both ways.** A tick sets the field to Done (a Boolean to `true`), an
   untick to Not done (`false`), whatever the field held before; undo right

@@ -10,9 +10,11 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
+import { generateKeyBetween } from '@aleph/shared'
 import {
   addPropertyValue,
   addTag,
+  createBlock,
   getBlockProperties,
   removePropertyValue,
   removeTag,
@@ -36,6 +38,7 @@ const FIX = 'fd000000-0000-4000-a000-000000000001'
 const DOCS = 'fd000000-0000-4000-a000-000000000002'
 const PLAIN = 'fd000000-0000-4000-a000-000000000003'
 const RENT = 'fd000000-0000-4000-a000-000000000004'
+const OPTIONS = 'fe000000-0000-4000-a000-000000000002'
 
 const h = (lvl: number, title: string, id: string, extra = '') =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
@@ -61,7 +64,7 @@ function source(fixLine = `*** TODO Fix login  :bug:`, fixValue = `:status: [[id
     h(3, 'chore', CHORE, ':COLOR: amber\n:TASK: on\n') +
     h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
     h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
-    h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
+    h(4, 'Options', OPTIONS, ':KIND: options\n') +
     h(5, 'Todo', TODO) +
     h(5, 'Doing', DOING) +
     h(5, 'Done', DONE) +
@@ -188,6 +191,35 @@ describe('the nearest tag decides', () => {
       setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
       expect(stateOf(ctx, FIX)).toBe('todo')
       expect(stateOf(ctx, PLAIN)).toBe('todo')
+    })
+  })
+})
+
+describe('Done and Not done stay where they were set', () => {
+  // A Done left to the default moved when an option was added at the end,
+  // and the next load set every done task to it (TASKS.md, 2026-10-09).
+  it('setting a task keeps the values it resolves to, and an option added later moves nothing', () => {
+    withCtx((ctx) => {
+      const r = setTagTask(ctx, CHORE, { mode: 'on', fieldId: STATUS, doneId: null, todoId: null })
+      expect(r.after).toEqual({ mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+      expect(getTagTask(ctx, CHORE).own).toEqual({ mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+      const last = ctx.db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck().get(OPTIONS) as string
+      createBlock(ctx, 'Archived', null, OPTIONS, generateKeyBetween(last, null))
+      const saved = serializeWorkspace(ctx.db)
+      const drawer = saved.slice(saved.indexOf(`:ID: ${CHORE}`), saved.indexOf(':END:', saved.indexOf(`:ID: ${CHORE}`)))
+      expect(drawer).toContain(`:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`)
+      withCtx((again) => {
+        expect(getTagTask(again, CHORE).own?.doneId).toBe(DONE)
+        setTaskState(again, RENT, 'done')
+        expect(field(again, RENT, STATUS)).toEqual(['Done'])
+      }, saved)
+    })
+  })
+
+  it('a Boolean keeps none: true and false are its values', () => {
+    withCtx((ctx) => {
+      const r = setTagTask(ctx, CHORE, { mode: 'on', fieldId: FINISHED, doneId: null, todoId: null })
+      expect(r.after).toEqual({ mode: 'on', fieldId: FINISHED, doneId: null, todoId: null })
     })
   })
 })

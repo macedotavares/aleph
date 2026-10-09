@@ -102,7 +102,8 @@ function mappable(db: Database, defId: string): boolean {
 /**
  * One mapping a block's tag gives it: the field, and the two values. Not done
  * defaults to the field's first option (answer 1); Done to its last, until
- * someone picks.
+ * someone picks. Setting a task keeps the two it resolves to (`pinned`), so
+ * the defaults serve a file that names none.
  */
 interface Mapping {
   fieldId: string
@@ -467,19 +468,33 @@ export function getTagTask(ctx: Ctx, tagId: string): TagTaskInfo {
 }
 
 /**
+ * The setting as it is kept: on a field with options, the Done and Not done
+ * values it resolves to now, so an option added later can't move them. A
+ * Done left to the default moved when an option was added at the end, and
+ * the next load set 92 done tasks to it (TASKS.md, 2026-10-09). A field with
+ * no options yet, a Boolean, and a file with none written keep the default.
+ */
+function pinned(db: Database, setting: TagTaskSetting): TagTaskSetting {
+  const m = mappingOf(db, setting)
+  if (m === null || m.boolean) return setting
+  return { ...setting, doneId: m.done!.id, todoId: m.todo!.id }
+}
+
+/**
  * Set a tag's own task setting, or clear it (`null`: the tag follows the
  * nearest one up its lineage). Every block the tag reaches follows at once.
  */
-export function setTagTask(ctx: Ctx, tagId: string, setting: TagTaskSetting | null): SetTagTaskResult {
+export function setTagTask(ctx: Ctx, tagId: string, requested: TagTaskSetting | null): SetTagTaskResult {
   const { db } = ctx
   const now = nowMs()
   const tag = liveTagName(db, tagId)
-  if (setting !== null && setting.mode !== 'on' && setting.mode !== 'off') {
-    throw AppError.invalidInput(`unknown task mode: ${String(setting.mode)}`)
+  if (requested !== null && requested.mode !== 'on' && requested.mode !== 'off') {
+    throw AppError.invalidInput(`unknown task mode: ${String(requested.mode)}`)
   }
-  if (setting?.fieldId != null && !mappable(db, setting.fieldId)) {
+  if (requested?.fieldId != null && !mappable(db, requested.fieldId)) {
     throw AppError.invalidInput('The checkbox can set a field with fixed options, or a Boolean.')
   }
+  const setting = requested === null ? null : pinned(db, requested)
   const before = ownSetting(db, tagId)
   let result: SetTagTaskResult = { before, after: setting, boxes: [], fields: [] }
   db.transaction(() => {
