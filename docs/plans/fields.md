@@ -99,6 +99,17 @@ the tag is added, and editable.
   template) writes each of the tag's fields' defaults the block has no
   value for. The value is an ordinary value from then on.
 
+**FD4 shipped 2026-10-09.** Types `created` and `edited` (shared
+`isSystemFieldType`): a read-only cell (`PropertyField`), no Multi or
+Default row, left out of the property clause. Migration v43:
+`property_definitions.default_value`, from and to `:DEFAULT:`.
+`services/field-defaults.ts` (`applyFieldDefaults`) runs in `addTag`, over
+the tag's fields and those it inherits, and returns the values it wrote
+in the receipt, which undo removes. A paste of Org with tags adds them
+without `addTag`, so it writes no defaults. The Default row
+(`PropertySettingsRows`). Tests: `field-defaults.test.ts`,
+`e2e/field-defaults.spec.ts`.
+
 ## FD5 — A value keeps children
 
 Your answer (2026-10-08 and 09): shape (a), a value grows children. A

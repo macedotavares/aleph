@@ -777,6 +777,8 @@ shows them:
 | Date | a calendar picker ("Pick a date"): a day, with "With time" a time of day, and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
 | Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
+| Created | none: the block's `:CREATED:` time, read only (FD4) | none | no |
+| Last edited | none: the block's `:UPDATED:` time, read only (FD4) | none | no |
 
 A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
@@ -789,9 +791,13 @@ a value keeps a time it has when the setting goes off
 (`docs/plans/datetime.md`, DT1). Not built: number display in the system's
 locale.
 
-Blocks themselves have no type. Draft 18 inferred one from each block's
-content; nothing detects one today, and whether that returns is an open
-question.
+Created and Last edited are system fields (FD4, 2026-10-09,
+`docs/plans/fields.md`): a field of either shows the block's own time and
+writes no value, since the drawer already holds it; the property clause
+leaves them out, as the Date clause reads those times.
+
+Blocks themselves have no type. What a block's text holds (a date, a link,
+a number) is read for search, in `blocks.type` (FD3, §6.7).
 
 ### 5.4 Supertags
 
@@ -927,8 +933,15 @@ its settings, rows with a hollow `◦` bullet:
 - **Multi**: Single or Multiple (default Multiple).
 - **Values**: Freeform or Fixed options (default Freeform).
 - **Suggest saved**: On or Off (default On).
+- **Default** (FD4): what a block takes when a tag binding the field is
+  added and it has no value: None or Today for a Date, None or one of the
+  options for fixed options, None, Yes or No for a Boolean, a typed value
+  for Text and Number. Kept as `:DEFAULT:` on the definition (`today`, an
+  option's link, or the text), written only when set. The value is an
+  ordinary one from then on; undoing the tag takes it too.
 
-Values and Suggest saved show for Text and Number only. A row
+Values and Suggest saved show for Text and Number only; Multi and Default
+not for a system field, and Default not for a Search result. A row
 under Properties is always a definition and can't be moved out; a duplicate
 name says "name taken", and a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
@@ -3297,10 +3310,11 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false` and, on a
-Date, `:WITH_TIME: true` only when they differ from the defaults. The
+`:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false`, on a Date
+`:WITH_TIME: true`, and `:DEFAULT:` only when they differ from the
+defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
-REQUIRED HIDDEN VALUES SUGGEST WITH_TIME LAST_REPEAT KIND
+REQUIRED HIDDEN VALUES SUGGEST WITH_TIME DEFAULT LAST_REPEAT KIND
 QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those

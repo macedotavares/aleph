@@ -12,6 +12,22 @@ export type PrimitiveType =
   | 'date'
   | 'boolean'
   | 'search-result'
+  // System fields (FD4, docs/plans/fields.md): the block's own times, read
+  // from `:CREATED:` and `:UPDATED:`, never written as values.
+  | 'created'
+  | 'edited'
+
+/** A system field's type: its value is the block's own time (FD4). */
+export function isSystemFieldType(type: PrimitiveType): type is 'created' | 'edited' {
+  return type === 'created' || type === 'edited'
+}
+
+/**
+ * A field's default (FD4): written as its value when a tag that binds it is
+ * added to a block that has none. `today` for a Date; an option's id for
+ * fixed options; the text otherwise. Kept as `:DEFAULT:` on the definition.
+ */
+export const DEFAULT_TODAY = 'today'
 
 /**
  * Data-layer kind, from the `:KIND:` drawer key.
@@ -250,6 +266,11 @@ export interface PropertyDefinition {
    */
   withTime: boolean
   /**
+   * From `:DEFAULT:` (FD4): the value a block takes when a tag binding the
+   * field is added and it has none. Null for none.
+   */
+  defaultValue: string | null
+  /**
    * For `search-result`: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.
@@ -269,6 +290,8 @@ export interface PropertyDefinitionPatch {
   valuesMode?: ValuesMode
   suggestSaved?: boolean
   withTime?: boolean
+  /** The field's default (FD4); null clears it. */
+  defaultValue?: string | null
   /**
    * Point the source search of a `search-result` property at this tag,
    * writing the search under the definition when there is none.
@@ -628,6 +651,8 @@ export interface AddedTag {
   tagBlockCreated: string | null
   /** The Template's top-level rows, copied under the block. */
   seeded: string[]
+  /** The values its fields' defaults wrote (FD4), which undo takes back. */
+  defaulted?: string[]
 }
 
 /**

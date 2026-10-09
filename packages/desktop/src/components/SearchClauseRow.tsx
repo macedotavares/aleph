@@ -1,4 +1,4 @@
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, displayTagName, isThisNode } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, displayTagName, isSystemFieldType, isThisNode } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -832,7 +832,8 @@ function PropertyClauseEditor({
             no properties yet
           </option>
         )}
-        {definitions.map((d) => (
+        {/* A system field holds no values: the Date clause reads its time (FD4). */}
+        {definitions.filter((d) => !isSystemFieldType(d.type)).map((d) => (
           <option key={d.id} value={d.id}>
             {formatPropertyName(d.name)}
           </option>

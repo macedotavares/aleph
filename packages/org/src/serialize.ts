@@ -225,6 +225,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData): string {
   if (def.valuesMode === 'fixed') out.push(`:VALUES: fixed\n`)
   if (!def.suggestSaved) out.push(':SUGGEST: false\n')
   if (def.withTime) out.push(':WITH_TIME: true\n')
+  if (def.defaultValue != null && def.defaultValue !== '') out.push(`:DEFAULT: ${def.defaultValue}\n`)
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
   return out.join('')

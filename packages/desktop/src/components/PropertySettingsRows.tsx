@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
-import { capabilitiesFor, displayTagName } from '@aleph/shared'
+import { DEFAULT_TODAY, capabilitiesFor, displayTagName, isSystemFieldType } from '@aleph/shared'
+import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
+import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -190,6 +192,85 @@ export function SettingRow<T>({
   )
 }
 
+const DATE_DEFAULTS: Choice<string | null>[] = [
+  { value: null, label: 'None' },
+  { value: DEFAULT_TODAY, label: 'Today' },
+]
+
+const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
+  { value: null, label: 'None' },
+  { value: 'true', label: 'Yes' },
+  { value: 'false', label: 'No' },
+]
+
+/**
+ * A field's default (FD4, docs/plans/fields.md): what a block takes when a
+ * tag binding the field is added and it has no value. Today for a Date, one
+ * of the options for fixed options, a typed value for text and numbers.
+ */
+function DefaultRow({
+  propertyId,
+  type,
+  fixed,
+  value,
+  onSet,
+}: {
+  propertyId: string
+  type: PrimitiveType
+  fixed: boolean
+  value: string | null
+  onSet: (next: string | null) => Promise<void>
+}) {
+  const { options } = useResolvedOptions(fixed ? propertyId : null, type)
+  const [draft, setDraft] = useState(value ?? '')
+  useEffect(() => setDraft(value ?? ''), [value])
+  const row = (control: ReactNode) => (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">Default</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      {control}
+    </div>
+  )
+  if (type === 'date') return row(<ChoiceButton label="Default" value={value} choices={DATE_DEFAULTS} onPick={onSet} />)
+  if (type === 'boolean') return row(<ChoiceButton label="Default" value={value} choices={BOOLEAN_DEFAULTS} onPick={onSet} />)
+  if (fixed) {
+    const choices: Choice<string | null>[] = [
+      { value: null, label: 'None' },
+      ...options.map((o) => {
+        const label = contentToPlainText(o.block.block.content)
+        return { value: `[[id:${o.block.block.id}][${label}]]`, label }
+      }),
+    ]
+    // An option renamed since is still the one its link names.
+    const id = value === null ? null : /^\[\[id:([^\]]+)\]/.exec(value)?.[1] ?? null
+    const current = choices.find((c) => c.value !== null && id !== null && c.value.startsWith(`[[id:${id}]`))?.value ?? value
+    return row(<ChoiceButton label="Default" value={current} choices={choices} onPick={onSet} emptyLabel="None" />)
+  }
+  const commit = () => {
+    const next = draft.trim() === '' ? null : draft.trim()
+    if (next !== value) void onSet(next)
+  }
+  return row(
+    <input
+      className="settings-row-input"
+      aria-label="Default"
+      placeholder="None"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
+          e.currentTarget.blur()
+        }
+        e.stopPropagation()
+      }}
+    />,
+  )
+}
+
 export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
   const { definitions, update } = usePropertyDefinitions()
   const def = definitions.find(d => d.id === propertyId)
@@ -241,12 +322,15 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           />
         )}
       />
-      <SettingRow
-        label="Multi"
-        value={def.multi}
-        choices={MULTI_CHOICES}
-        onPick={(multi) => patch({ multi })}
-      />
+      {/* A system field is the block's own time (FD4): one value, read only. */}
+      {!isSystemFieldType(def.type) && (
+        <SettingRow
+          label="Multi"
+          value={def.multi}
+          choices={MULTI_CHOICES}
+          onPick={(multi) => patch({ multi })}
+        />
+      )}
       {def.type === 'date' && (
         <SettingRow
           label="Time"
@@ -269,6 +353,15 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           value={def.suggestSaved}
           choices={SUGGEST_CHOICES}
           onPick={(suggestSaved) => patch({ suggestSaved })}
+        />
+      )}
+      {def.type !== 'search-result' && !isSystemFieldType(def.type) && (
+        <DefaultRow
+          propertyId={propertyId}
+          type={def.type}
+          fixed={caps.options && def.valuesMode === 'fixed'}
+          value={def.defaultValue}
+          onSet={(defaultValue) => patch({ defaultValue })}
         />
       )}
     </div>

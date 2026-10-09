@@ -63,6 +63,11 @@ export interface OrgBlock {
   /** `:WITH_TIME:`, a Date definition's "with time" (DT1). The literal "true"; absent means a day. */
   propWithTime: boolean | null
   /**
+   * `:DEFAULT:`, a definition's default (FD4, docs/plans/fields.md): `today`,
+   * an option's link, or text, as written. Absent means none.
+   */
+  propDefault: string | null
+  /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
    * of the required fields (`rating`), or their definition ids, as files
    * written before 2026-09-28 hold them. The loader resolves both.
@@ -173,6 +178,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'VALUES',
   'SUGGEST',
   'WITH_TIME',
+  'DEFAULT',
   'KIND',
   'QUERY',
   'SORT',

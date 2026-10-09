@@ -870,6 +870,9 @@ function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: str
     case 'date':
     case 'text':
     case 'search-result':
+    // A system field holds no values (FD4).
+    case 'created':
+    case 'edited':
       return null
   }
 }

@@ -56,6 +56,9 @@ export const PROPERTY_TYPE_CAPABILITIES: Readonly<
   date: { options: false, suggestions: false },
   // Its candidates are the source search's results.
   'search-result': { options: false, suggestions: false },
+  // The block's own times (FD4): read, never entered.
+  created: { options: false, suggestions: false },
+  edited: { options: false, suggestions: false },
 }
 
 /** Unknown types degrade to text's capabilities, which is the permissive read. */

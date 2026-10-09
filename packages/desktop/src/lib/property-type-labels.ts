@@ -10,4 +10,7 @@ export const PROPERTY_TYPE_LABELS: Record<PrimitiveType, string> = {
   date: 'Date',
   boolean: 'Boolean',
   'search-result': 'Search result',
+  // System fields (FD4): the block's own times.
+  created: 'Created',
+  edited: 'Last edited',
 }

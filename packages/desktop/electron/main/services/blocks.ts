@@ -62,6 +62,7 @@ import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
+import { applyFieldDefaults } from './field-defaults.js'
 import { foldName, nameWordStarts, nodeNames, nodesNamed } from './node-names.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
@@ -428,10 +429,12 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   // The templates come along the tag's lineage (T7), farthest ancestor
   // first, each copy marked with the tag whose Template it came from.
   const seeded = seedLineageTemplates(ctx, blockId, tag, now)
+  // Its fields' defaults, where the block has no value (FD4).
+  const defaulted = applyFieldDefaults(ctx, blockId, tag)
   // A tag files the block in the Library (./library-filing.ts).
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
-  return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded }
+  return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded, defaulted }
 }
 
 export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange[] {
@@ -2815,6 +2818,7 @@ export function createPropertyDefinition(
     valuesMode: 'freeform',
     suggestSaved: true,
     withTime: false,
+    defaultValue: null,
     sourceTag: null,
     hasSource: false,
     createdAt: now,
@@ -2844,6 +2848,7 @@ export function updatePropertyDefinition(
   const valuesMode = patch.valuesMode ?? before.valuesMode
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved
   const withTime = patch.withTime ?? before.withTime
+  const defaultValue = patch.defaultValue !== undefined ? patch.defaultValue : before.defaultValue
 
   // Capture the old key before overwriting it — saved searches name
   // properties by key, so a rename has to carry them along.
@@ -2851,8 +2856,8 @@ export function updatePropertyDefinition(
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
     'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, with_time = ?, ' +
-      'updated_at = ? WHERE id = ?',
-  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, withTime ? 1 : 0, now, id)
+      'default_value = ?, updated_at = ? WHERE id = ?',
+  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, withTime ? 1 : 0, defaultValue === '' ? null : defaultValue, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
   // anything. `boolean` already defines its two values, a `date` is picked
@@ -2890,6 +2895,7 @@ export function updatePropertyDefinition(
     valuesMode,
     suggestSaved,
     withTime,
+    defaultValue: defaultValue === '' ? null : defaultValue,
     ...sourceOf(ctx, id, propType as PrimitiveType),
     createdAt: before.createdAt,
     updatedAt: now,
@@ -3275,7 +3281,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const rows = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, pd.with_time, ' +
-      'pd.created_at, pd.updated_at ' +
+      'pd.created_at, pd.updated_at, pd.default_value ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -3291,6 +3297,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       multi: (row[3] as number) !== 0,
       ...declaration,
       ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType),
+      defaultValue: (row[9] as string | null) ?? null,
       createdAt: row[7] as number,
       updatedAt: row[8] as number,
     }
@@ -3301,7 +3308,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
   const row = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, pd.with_time, ' +
-      'pd.created_at, pd.updated_at ' +
+      'pd.created_at, pd.updated_at, pd.default_value ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',
@@ -3318,6 +3325,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     multi: (row[3] as number) !== 0,
     ...declaration,
     ...sourceOf(ctx, id, row[2] as PrimitiveType),
+    defaultValue: (row[9] as string | null) ?? null,
     createdAt: row[7] as number,
     updatedAt: row[8] as number,
   }

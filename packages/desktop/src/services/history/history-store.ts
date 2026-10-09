@@ -671,6 +671,8 @@ async function applyCommand(
     }
     case 'addTag': {
       if (dir === 'undo') {
+        // The values its fields' defaults wrote (FD4) go first.
+        for (const id of cmd.receipt?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
         await svc.removeTag(cmd.blockId, cmd.tag)
         // What the tag made goes with it: the Template's rows, then the
         // tag's block if it was new. Each alone, so one gone already
@@ -689,6 +691,8 @@ async function applyCommand(
         // any the tag seeds again, because they were deleted before, go.
         const added = await svc.addTag(cmd.blockId, cmd.tag)
         for (const id of added?.seeded ?? []) await svc.trashBlock(id).catch(() => {})
+        // Nor any default: the fields kept their values when it came off.
+        for (const id of added?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
         // The box the tag took, back as it was: re-tagging gives an
         // unticked one (T9).
         if (cmd.boxes && cmd.boxes.length > 0) {

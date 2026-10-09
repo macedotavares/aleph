@@ -5453,3 +5453,10 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .search-clause-this {
   gap: var(--space-2);
 }
+
+/* A system field's value (FD4): the block's own time, read only, in the
+   value column's text. */
+.property-field-system-time {
+  color: var(--ink-muted);
+  padding: 2px 0;
+}

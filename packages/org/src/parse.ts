@@ -129,6 +129,7 @@ interface Accum {
   propValuesMode: string | null
   propSuggest: boolean | null
   propWithTime: boolean | null
+  propDefault: string | null
   requiredIds: string[]
   hiddenKeys: string[]
   kind: string | null
@@ -179,6 +180,7 @@ function emptyAccum(): Accum {
     propValuesMode: null,
     propSuggest: null,
     propWithTime: null,
+    propDefault: null,
     requiredIds: [],
     hiddenKeys: [],
     kind: null,
@@ -241,6 +243,7 @@ export function parse(content: string): OrgBlock[] {
       propValuesMode: cur.propValuesMode,
       propSuggest: cur.propSuggest,
       propWithTime: cur.propWithTime,
+      propDefault: cur.propDefault,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
@@ -376,6 +379,9 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':WITH_TIME:')) {
         // A Date definition's "with time" (docs/plans/datetime.md, DT1).
         cur.propWithTime = t.slice(':WITH_TIME:'.length).trim() === 'true'
+      } else if (t.startsWith(':DEFAULT:')) {
+        // A definition's default (FD4), as written.
+        cur.propDefault = emptyToNull(t.slice(':DEFAULT:'.length))
       } else if (t.startsWith(':REQUIRED:')) {
         // Whitespace-separated drawer keys (or, in older files, definition
         // ids), on the Fields container. `required` is per-TAG, so the

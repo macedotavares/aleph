@@ -27,6 +27,8 @@ export interface PropertyDef {
   suggestSaved: boolean
   /** A Date definition's "with time" (DT1). Written only when true. */
   withTime: boolean
+  /** Its default (FD4), as the drawer holds it. Written only when set. */
+  defaultValue?: string | null
   createdAt: number
   /** The last edit; the created time when absent. */
   updatedAt?: number

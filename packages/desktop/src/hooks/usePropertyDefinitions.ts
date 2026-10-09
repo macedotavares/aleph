@@ -44,6 +44,7 @@ export function usePropertyDefinitions() {
       if (patch.valuesMode !== undefined) before.valuesMode = prior.valuesMode
       if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
       if (patch.withTime !== undefined) before.withTime = prior.withTime
+      if (patch.defaultValue !== undefined) before.defaultValue = prior.defaultValue
       // A first tag has none to go back to: undo leaves the search, as it
       // leaves the Options container.
       if (patch.sourceTag !== undefined && prior.sourceTag !== null) before.sourceTag = prior.sourceTag

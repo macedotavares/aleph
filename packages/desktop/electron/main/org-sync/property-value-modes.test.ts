@@ -520,7 +520,8 @@ describe('which types the declarations bind on', () => {
     // A new type added to PrimitiveType has to make this choice explicitly
     // rather than inheriting whatever the lookup happens to return.
     expect(Object.keys(PROPERTY_TYPE_CAPABILITIES).sort()).toEqual(
-      ['boolean', 'date', 'number', 'search-result', 'text'],
+      // created and edited: the system fields (FD4), the block's own times.
+      ['boolean', 'created', 'date', 'edited', 'number', 'search-result', 'text'],
     )
   })
 

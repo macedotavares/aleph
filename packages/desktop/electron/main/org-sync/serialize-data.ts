@@ -903,6 +903,7 @@ function readGlobals(db: Database): Globals {
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
           'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, pd.with_time AS with_time, ' +
+          'pd.default_value AS default_value, ' +
           'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
           'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
           'WHERE pd.id NOT IN (SELECT block_id FROM trash) ' +
@@ -924,6 +925,7 @@ function readGlobals(db: Database): Globals {
       values_mode: string
       suggest_saved: number
       with_time: number
+      default_value: string | null
       created_at: number
       updated_at: number
     }>
@@ -935,6 +937,7 @@ function readGlobals(db: Database): Globals {
     valuesMode: r.values_mode,
     suggestSaved: r.suggest_saved !== 0,
     withTime: r.with_time === 1,
+    defaultValue: r.default_value,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }))
