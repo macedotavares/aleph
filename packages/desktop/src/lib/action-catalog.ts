@@ -1,0 +1,71 @@
+// Every action the palette can offer, with its default keys (K2,
+// docs/plans/custom-shortcuts.md): what Settings › Shortcuts lists, whatever
+// is on screen. The palette's providers offer them by these ids, with labels
+// of their own where the row's state names them ("Edit note").
+
+import type { ActionGroup } from './actions.js'
+
+export interface CatalogAction {
+  id: string
+  name: string
+  group: ActionGroup
+  keys?: string
+  /** The keys belong to the app menu, which takes them before the window: not rebindable. */
+  fixed?: boolean
+}
+
+export const ACTION_CATALOG: readonly CatalogAction[] = [
+  { id: 'row.indent', name: 'Indent', group: 'Row', keys: 'Tab' },
+  { id: 'row.outdent', name: 'Outdent', group: 'Row', keys: 'Shift+Tab' },
+  { id: 'row.move-up', name: 'Move up', group: 'Row', keys: 'Mod+Shift+ArrowUp' },
+  { id: 'row.move-down', name: 'Move down', group: 'Row', keys: 'Mod+Shift+ArrowDown' },
+  { id: 'row.new-child', name: 'New child row', group: 'Row', keys: 'Shift+Enter' },
+  { id: 'row.open', name: 'Open the row', group: 'Row', keys: 'Mod+.' },
+  { id: 'row.expand', name: 'Expand', group: 'Row', keys: 'Mod+ArrowDown' },
+  { id: 'row.collapse', name: 'Collapse', group: 'Row', keys: 'Mod+ArrowUp' },
+  { id: 'row.note', name: 'Add or edit note', group: 'Row', keys: 'Alt+Enter' },
+  { id: 'row.checkbox', name: 'Add or remove checkbox', group: 'Row', keys: 'Mod+Enter' },
+  { id: 'row.duplicate', name: 'Duplicate', group: 'Row', keys: 'Mod+D' },
+  { id: 'row.add-tag', name: 'Add tag', group: 'Row' },
+  { id: 'row.other-names', name: 'Other names…', group: 'Row' },
+  { id: 'row.attach-file', name: 'Attach file…', group: 'Row' },
+  { id: 'row.move-to', name: 'Move to…', group: 'Row' },
+  { id: 'row.pin', name: 'Pin to sidebar', group: 'Row' },
+  { id: 'row.unpin', name: 'Unpin from sidebar', group: 'Row' },
+  { id: 'row.turn-into-search', name: 'Turn into search node', group: 'Row' },
+  { id: 'row.turn-into-trail', name: 'Turn into trail', group: 'Row' },
+  { id: 'row.turn-into-code', name: 'Turn into code block', group: 'Row' },
+  { id: 'row.turn-into-text', name: 'Turn into text', group: 'Row' },
+  { id: 'row.turn-into-plain', name: 'Turn into plain block', group: 'Row' },
+  { id: 'row.language', name: 'Language…', group: 'Row' },
+  { id: 'row.turn-into-fields', name: 'Turn into Fields', group: 'Row' },
+  { id: 'row.turn-into-template', name: 'Turn into Template', group: 'Row' },
+  { id: 'row.show-in-graph', name: 'Show in graph', group: 'Row' },
+  { id: 'row.history', name: 'History', group: 'Row' },
+  { id: 'row.delete', name: 'Delete block', group: 'Row' },
+  { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },
+  { id: 'text.italic', name: 'Italic', group: 'Text', keys: 'Mod+I' },
+  { id: 'text.underline', name: 'Underline', group: 'Text', keys: 'Mod+U' },
+  { id: 'text.strike', name: 'Strikethrough', group: 'Text', keys: 'Mod+Shift+X' },
+  { id: 'text.code', name: 'Inline code', group: 'Text', keys: 'Mod+E' },
+  { id: 'go.home', name: 'Home', group: 'Go to', keys: 'Mod+1' },
+  { id: 'go.calendar', name: 'Calendar', group: 'Go to', keys: 'Mod+2' },
+  { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3' },
+  { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2' },
+  { id: 'go.library', name: 'Library', group: 'Go to' },
+  { id: 'go.schema', name: 'Schema', group: 'Go to' },
+  { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[' },
+  { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]' },
+  { id: 'go.search', name: 'Search', group: 'Go to', keys: 'Mod+F' },
+  { id: 'app.palette', name: 'Command palette', group: 'App', keys: 'Mod+K' },
+  { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', fixed: true },
+  { id: 'app.sidebar', name: 'Show or hide the sidebar', group: 'App' },
+  { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z' },
+  { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z' },
+]
+
+const BY_ID = new Map(ACTION_CATALOG.map((a) => [a.id, a]))
+
+export function catalogAction(id: string): CatalogAction | undefined {
+  return BY_ID.get(id)
+}

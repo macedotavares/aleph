@@ -1328,6 +1328,35 @@
   font-size: var(--type-caption-size);
 }
 
+/* Settings › Shortcuts (K2): an action a row, its keys a button on the
+   right that records new ones, Reset beside it once they're changed. */
+.shortcut-row {
+  min-height: var(--control-height);
+}
+
+.shortcut-name {
+  color: var(--ink);
+}
+
+.shortcut-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.btn.shortcut-keys {
+  min-width: 72px;
+  justify-content: center;
+}
+
+.btn.shortcut-keys.is-none {
+  color: var(--ink-faint);
+}
+
+.btn.shortcut-keys[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 .settings-field-label {
   display: flex;
   align-items: baseline;

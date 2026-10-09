@@ -1,5 +1,6 @@
 import { historyScope } from './history-scope.js'
 import type {
+  Keymap,
   HiddenBlockField,
   NodeVersion,
   OpenedVersion,
@@ -110,6 +111,8 @@ declare global {
       pickNewWorkspaceFolder(): Promise<string | null>
       pickAdoptionParent(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
+      getKeymap(): Promise<Keymap>
+      setKeymap(keymap: Keymap): Promise<void>
     }
   }
 }
@@ -243,6 +246,21 @@ export async function openUrl(url: string): Promise<void> {
 // Tell the main process which appearance to give its native surfaces. Best
 // effort on purpose: the window is already painted correctly by CSS, so a
 // failure here is a mismatched scrollbar, never a broken screen.
+/** The keys the person changed (K2); none under test, with no bridge. */
+export async function getKeymap(): Promise<Keymap> {
+  try {
+    return await window.aleph.getKeymap()
+  } catch {
+    return {}
+  }
+}
+
+export async function setKeymap(keymap: Keymap): Promise<void> {
+  // No bridge under test: the keys stay in the session.
+  if (typeof window.aleph === 'undefined') return
+  await window.aleph.setKeymap(keymap)
+}
+
 export async function setNativeTheme(preference: ThemePreference): Promise<void> {
   try {
     await window.aleph.setTheme(preference)

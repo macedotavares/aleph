@@ -119,6 +119,10 @@ const api = {
    */
   setTheme: (preference: string): Promise<void> =>
     ipcRenderer.invoke('aleph:set_theme', preference),
+
+  /** Custom shortcuts (K2): the keys the person changed, by action. */
+  getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
+  setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

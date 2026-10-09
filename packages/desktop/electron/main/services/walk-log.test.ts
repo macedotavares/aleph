@@ -31,7 +31,7 @@ function setup(start = 1_000_000_000_000, recordWalks = true) {
   dirs.push(dir)
   const db = openWalksDb(dir)
   let t = start
-  let prefs: Preferences = { recordWalks }
+  let prefs: Preferences = { recordWalks, keymap: {} }
   const preferences: PreferenceStore = { get: () => prefs, set: p => { prefs = { ...prefs, ...p } } }
   const index = new Database(':memory:')
   index.exec('CREATE TABLE placements (id TEXT PRIMARY KEY, block_id TEXT NOT NULL, parent_id TEXT)')

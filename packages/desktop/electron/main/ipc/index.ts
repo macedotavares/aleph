@@ -9,7 +9,7 @@
 // unchanged.
 
 import { dialog, ipcMain, nativeTheme, shell } from 'electron'
-import { isThemePreference, type CopyRowsRequest, type RenamedAsset } from '@aleph/shared'
+import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/walk-channels.js'
@@ -18,6 +18,7 @@ import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPat
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
+import type { PreferenceStore } from '../preferences.js'
 import {
   adoptWorkspace,
   createWorkspace,
@@ -42,6 +43,8 @@ export interface IpcDeps {
   getOrgPath: () => string
   /** Open another workspace folder in place of the current one. */
   switchWorkspace: (dir: string) => void
+  /** The app's preferences, the custom shortcuts among them (K2). */
+  preferences?: PreferenceStore
 }
 
 /** The absolute file a renderer-supplied relPath may touch: inside the
@@ -220,5 +223,14 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
     nativeTheme.themeSource = preference
+  })
+
+  // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the person's, in
+  // app data, read by every window.
+  ipcMain.handle('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
+  ipcMain.handle('aleph:set_keymap', (_e, keymap: Keymap) => {
+    const clean: Keymap = {}
+    for (const [id, keys] of Object.entries(keymap ?? {})) if (typeof keys === 'string' || keys === null) clean[id] = keys
+    deps.preferences?.set({ keymap: clean })
   })
 }

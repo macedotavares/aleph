@@ -2202,6 +2202,19 @@ App Settings, the sidebar, Undo and Redo. An action with a key runs as the
 key does, on the row the palette opened over, its caret and selection given
 back. Cmd+F stays the box for nodes.
 
+#### Custom shortcuts
+
+Settings › Shortcuts lists every action the palette can offer, by group,
+with its keys (K2, `docs/plans/custom-shortcuts.md`). A press on the keys
+records new ones: the next chord with Cmd, Ctrl or Option, or a key like
+Tab or an arrow; Backspace leaves the action with none, Escape keeps what
+it had. Keys another action had move, and a line says so. Reset puts an
+action's default back, Reset all every one. The new keys run the action;
+its old ones do nothing. Settings' own Cmd+, belongs to the app menu. The
+keys live in app data, the person's wherever they work. A key named by a
+symbol matches the character the layout types, with Option or not, so
+Cmd+[ and Cmd+] work on a Portuguese layout (Cmd+Option+8 and 9).
+
 Not built: Cmd+Home and Cmd+End.
 
 ### 11.5 Split and Merge Semantics

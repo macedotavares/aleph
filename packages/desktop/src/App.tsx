@@ -42,6 +42,8 @@ import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
 import { pressKeys, type PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
+import { currentOverrides, effectiveKeys, eventMatches, isRecordingKeys, loadKeymap } from './lib/keymap.js'
+import { catalogAction } from './lib/action-catalog.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
@@ -70,11 +72,11 @@ function MainTitlebar({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      // Cmd/Ctrl + [ = back, Cmd/Ctrl + ] = forward (Finder/Safari convention)
-      if (isModKey(e) && !e.shiftKey && !e.altKey) {
-        if (e.key === '[') { e.preventDefault(); navigateBack() }
-        else if (e.key === ']') { e.preventDefault(); navigateForward() }
-      }
+      // Cmd/Ctrl + [ = back, Cmd/Ctrl + ] = forward (Finder/Safari convention).
+      // The bracket the layout types, with Option or not: a Portuguese layout
+      // types `[` with Option+8 (K2, `eventMatches`).
+      if (eventMatches('Mod+[', e)) { e.preventDefault(); navigateBack() }
+      else if (eventMatches('Mod+]', e)) { e.preventDefault(); navigateForward() }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -637,7 +639,8 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   const [palette, setPalette] = useState<{ actions: PaletteAction[]; back: PaletteReturn | null } | null>(null)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (!isModKey(e) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return
+      const keys = effectiveKeys('app.palette')
+      if (keys === undefined || !eventMatches(keys, e)) return
       e.preventDefault()
       // Not over itself, nor over Cmd+F's box.
       if (document.querySelector('.global-search-modal') !== null) return
@@ -646,6 +649,40 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
+  // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the person's keys,
+  // read once; a press of keys given to an action runs it, and the old keys
+  // of an action given others do nothing. Ahead of every other key handler
+  // (the window, in its capture), and never for a press an action itself
+  // makes (`pressKeys`, untrusted), nor while Settings records keys.
+  useEffect(() => {
+    void loadKeymap().catch((err: unknown) => console.error('keymap not read', err))
+    function onKeyDown(e: KeyboardEvent) {
+      if (!e.isTrusted || isRecordingKeys()) return
+      const changed = currentOverrides()
+      const ids = Object.keys(changed)
+      if (ids.length === 0) return
+      for (const id of ids) {
+        const keys = changed[id]
+        if (keys === null || keys === undefined || id === 'app.palette' || !eventMatches(keys, e)) continue
+        const action = readActions().find((a) => a.id === id)
+        if (action === undefined) continue
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        action.run()
+        return
+      }
+      for (const id of ids) {
+        const given = catalogAction(id)?.keys
+        if (given === undefined || id === 'app.palette' || !eventMatches(given, e)) continue
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
+
   const paletteRef = useRef(palette)
   paletteRef.current = palette
   const closePalette = useCallback((picked: PaletteAction | null) => {

@@ -2,11 +2,17 @@
 // data. The renderer keeps its own (the theme, in localStorage); these are
 // the ones the main process needs before, or without, the window.
 //
-// One so far: Record walks (TR2, docs/plans/trails.md), since the main
-// process records half the walk log itself.
+// Record walks (TR2, docs/plans/trails.md), since the main process records
+// half the walk log itself; and the custom shortcuts (K2,
+// docs/plans/custom-shortcuts.md), which quick capture's global key (W2)
+// will read here.
+//
+// One store per app, shared: each keeps the file in memory, so a second one
+// would write back what it read before the other's change.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Keymap } from '@aleph/shared'
 
 // Beside Chromium's own `Preferences` file, hence the name.
 const FILE_NAME = 'app-preferences.json'
@@ -14,16 +20,31 @@ const FILE_NAME = 'app-preferences.json'
 export interface Preferences {
   /** Settings › Trails › Record walks. On unless turned off. */
   recordWalks: boolean
+  /** Settings › Shortcuts: the keys the user changed, by action. */
+  keymap: Keymap
 }
 
-const DEFAULTS: Preferences = { recordWalks: true }
+const DEFAULTS: Preferences = { recordWalks: true, keymap: {} }
+
+/** A keymap as stored, its entries that aren't keys or null dropped. */
+function readKeymap(raw: unknown): Keymap {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Keymap = {}
+  for (const [id, keys] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof keys === 'string' || keys === null) out[id] = keys
+  }
+  return out
+}
 
 function read(appDataDir: string): Preferences {
   const path = join(appDataDir, FILE_NAME)
   if (!existsSync(path)) return { ...DEFAULTS }
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
-    return { recordWalks: typeof raw['recordWalks'] === 'boolean' ? raw['recordWalks'] : DEFAULTS.recordWalks }
+    return {
+      recordWalks: typeof raw['recordWalks'] === 'boolean' ? raw['recordWalks'] : DEFAULTS.recordWalks,
+      keymap: readKeymap(raw['keymap']),
+    }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.
     return { ...DEFAULTS }

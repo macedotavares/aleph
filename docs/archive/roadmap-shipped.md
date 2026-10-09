@@ -1149,6 +1149,20 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, K2 — custom shortcuts (✅ shipped 2026-10-09)
+
+Planned in [`plans/custom-shortcuts.md`](../plans/custom-shortcuts.md). The
+queue's rationale for K1 and K2, moved with the second:
+
+  - **K1 before K2** : the palette builds the list of actions and their
+    keys that the Settings section for shortcuts reads.
+
+What shipped (As built): Settings › Shortcuts over one catalog of actions;
+recording, conflicts that move keys, Reset and Reset all; a listener ahead
+of every other that runs changed keys and silences old ones; the keys in
+app data; symbol keys read as the layout types them, so Cmd+[ and Cmd+]
+can work on a Portuguese layout (not verified on one).
+
 ## Phase 1, K1 — the command palette, and `/` (✅ shipped 2026-10-09)
 
 Planned in [`plans/command-palette.md`](../plans/command-palette.md). The

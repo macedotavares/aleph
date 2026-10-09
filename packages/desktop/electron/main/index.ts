@@ -260,12 +260,14 @@ function bootstrap(): void {
       : path.join(app.getAppPath(), 'node_modules', 'dugite', 'git', 'bin', 'git'),
   ])
   if (gitPath === null) console.warn('[history] no git in the app; no history is kept')
+  // One store for the app's preferences, shared by the session and the IPC.
+  const preferences = preferenceStore(appDataDir)
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
     startSemantic,
     outsideEditPrompts,
-    preferenceStore(appDataDir),
+    preferences,
     gitPath,
   )
   session = current
@@ -273,6 +275,7 @@ function bootstrap(): void {
   registerIpc({
     getCtx: () => current.getCtx(),
     appDataDir,
+    preferences,
     getWorkspaceStatus: () => current.getStatus(),
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),

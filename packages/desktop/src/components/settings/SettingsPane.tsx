@@ -10,6 +10,7 @@ import { ColorPad } from './ColorPad.js'
 import { Icon } from '../Icon.js'
 import { StorageSection } from './StorageSection.js'
 import { TrailsSection } from './TrailsSection.js'
+import { ShortcutsSection } from './ShortcutsSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -54,7 +55,7 @@ function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
 }
 
-type SettingsSection = 'appearance' | 'storage' | 'trails'
+type SettingsSection = 'appearance' | 'storage' | 'trails' | 'shortcuts'
 
 export function SettingsPane({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SettingsSection>('appearance')
@@ -199,6 +200,15 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             <Icon name="directions" size={20} className="app-menu-icon" />
             Trails
           </button>
+          <button
+            type="button"
+            className={section === 'shortcuts' ? 'app-menu-item is-selected' : 'app-menu-item'}
+            aria-current={section === 'shortcuts' ? 'page' : undefined}
+            onClick={() => setSection('shortcuts')}
+          >
+            <Icon name="keyboard" size={20} className="app-menu-icon" />
+            Shortcuts
+          </button>
         </nav>
         {section === 'storage' ? (
           <div className="settings-pane-content">
@@ -207,6 +217,10 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
         ) : section === 'trails' ? (
           <div className="settings-pane-content">
             <TrailsSection />
+          </div>
+        ) : section === 'shortcuts' ? (
+          <div className="settings-pane-content">
+            <ShortcutsSection />
           </div>
         ) : (
         <div className="settings-pane-content">

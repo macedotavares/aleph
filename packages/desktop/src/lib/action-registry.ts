@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from 'react'
 import { ACTION_GROUPS, type PaletteAction } from './actions.js'
+import { effectiveKeys } from './keymap.js'
 
 type Provide = () => readonly PaletteAction[]
 
@@ -27,7 +28,7 @@ export function useProvideActions(key: string, provide: Provide): void {
   }, [key])
 }
 
-/** The actions on offer now, by group, each id once. */
+/** The actions on offer now, by group, each id once, with the keys they answer to (K2). */
 export function readActions(groups: readonly string[] = ACTION_GROUPS): PaletteAction[] {
   const seen = new Set<string>()
   const all: PaletteAction[] = []
@@ -35,7 +36,7 @@ export function readActions(groups: readonly string[] = ACTION_GROUPS): PaletteA
     for (const a of provide()) {
       if (seen.has(a.id)) continue
       seen.add(a.id)
-      all.push(a)
+      all.push({ ...a, keys: effectiveKeys(a.id, a.keys) })
     }
   }
   return ACTION_GROUPS.filter((g) => groups.includes(g)).flatMap((g) => all.filter((a) => a.group === g))
