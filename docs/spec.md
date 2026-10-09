@@ -1283,7 +1283,10 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.
 - **Kind** (TR1): is or is not a trail, a search node, or a code block,
-  read from the block's `:KIND:`. In the `:QUERY:` JSON it is
+  read from the block's `:KIND:`; or a link, a number or a date, read from
+  its text (FD3, 2026-10-09, `docs/plans/fields.md`): a date is an Org
+  timestamp or a link to a day, a link any other link (a node, a file, the
+  web), a number the whole text a number. In the `:QUERY:` JSON it is
   `{"kind":"block-kind","is":"trail"}`.
 
 **Results** leave out the search node and its ancestors, anchors, calendar
@@ -1308,8 +1311,7 @@ it. A task ticked in a result list stays there, struck through, until then.
 A search node can be an option source for a field, a property value, and a
 pinned item in the sidebar.
 
-Not built: a type criterion, the page a search node sits on (its top
-row), a table view (T8, parked), and factory-default search nodes for a
+Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
 ### 6.8 Functions (unscheduled)
@@ -3387,7 +3389,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 
 | Table | Holds |
 |---|---|
-| `blocks` | `id`, `content`, `note`, `kind`, `task_state`, `closed_at`, `planning`, `template_tag`, `template_source_id`, `code_header`, `aliases` (a JSON array, NULL for none), `created_at`, `updated_at` (and `type`, always empty) |
+| `blocks` | `id`, `content`, `note`, `kind`, `task_state`, `closed_at`, `planning`, `template_tag`, `template_source_id`, `code_header`, `aliases` (a JSON array, NULL for none), `created_at`, `updated_at`, and `type`, what the text holds (`date`, `link`, `number`, or NULL), written by triggers whenever the text is (FD3) |
 | `placements` | `id`, `block_id`, `parent_id` (a block), `position` (TEXT), `is_reference`, `created_at`; one per block and parent |
 | `block_tags` | `block_id`, `tag` (the name) |
 | `block_properties` | one row per block and field holding a value (an empty field is read from the block's tags): `key`, `property_id`, `source` (`tag` when a tag of the block binds it at the last load or open, `adhoc` otherwise) |

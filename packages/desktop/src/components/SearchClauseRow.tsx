@@ -662,6 +662,10 @@ const KIND_LABELS: Record<KindFilter, string> = {
   trail: 'a trail',
   search: 'a search node',
   code: 'a code block',
+  // What the text holds (FD3).
+  link: 'a link',
+  number: 'a number',
+  date: 'a date',
 }
 
 const KIND_CHOICES: Array<{ key: string; label: string; is: KindFilter; not: boolean }> = [

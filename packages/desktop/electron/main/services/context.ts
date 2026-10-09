@@ -9,7 +9,7 @@ import type { WalkLog } from './walk-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
-import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
+import type { Block, BlockKind, ContentKind, Placement } from '@aleph/shared'
 import type { SerializeData } from '@aleph/org'
 import { readNames } from './names.js'
 
@@ -85,7 +85,7 @@ export function toBlock(row: BlockRow): Block {
   const block: Block = {
     id: row.id,
     content: row.content,
-    type: (row.type as PrimitiveType | null) ?? null,
+    type: (row.type as ContentKind | null) ?? null,
     kind: (row.kind as BlockKind | null) ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

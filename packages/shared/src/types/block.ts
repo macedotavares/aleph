@@ -76,10 +76,18 @@ export type BlockRole =
  */
 export type TaskState = 'todo' | 'done'
 
+/**
+ * What a block's text holds (FD3, docs/plans/fields.md): a date (an Org
+ * timestamp or a link to a day), any other link, or a number (the whole
+ * text). Worked out from the text whenever it is written; a search clause
+ * filters on it.
+ */
+export type ContentKind = 'date' | 'link' | 'number'
+
 export interface Block {
   id: string           // UUID v4
   content: string
-  type: PrimitiveType | null
+  type: ContentKind | null
   kind: BlockKind | null
   createdAt: number    // Unix ms
   updatedAt: number

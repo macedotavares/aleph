@@ -145,10 +145,16 @@ export type TaskFilterState = 'any' | 'todo' | 'done'
 
 export type ShapeFilter = 'children' | 'multi-placed'
 
-/** Which kind a Kind clause matches (TR1). */
-export type KindFilter = 'trail' | 'search' | 'code'
+/**
+ * Which kind a Kind clause matches: what a block is for, from its `:KIND:`
+ * (TR1), or what its text holds, from `blocks.type` (FD3).
+ */
+export type KindFilter = 'trail' | 'search' | 'code' | 'link' | 'number' | 'date'
 
-export const KIND_FILTERS: readonly KindFilter[] = ['trail', 'search', 'code']
+export const KIND_FILTERS: readonly KindFilter[] = ['trail', 'search', 'code', 'link', 'number', 'date']
+
+/** The kinds read from the text, in `blocks.type` (FD3). */
+export const CONTENT_KIND_FILTERS: readonly KindFilter[] = ['link', 'number', 'date']
 
 export interface SearchQuery {
   filter: FilterNode | null

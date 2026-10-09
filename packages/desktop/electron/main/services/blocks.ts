@@ -27,6 +27,7 @@ import type {
   MissingRequiredProp,
   Placement,
   PrimitiveType,
+  ContentKind,
   PropertyDefinition,
   PropertyDefinitionPatch,
   PropertySource,
@@ -859,7 +860,7 @@ function toSearchItem(row: unknown[]): BlockWithPlacement {
     block: {
       id: row[0] as string,
       content: row[1] as string,
-      type: row[2] as PrimitiveType | null,
+      type: row[2] as ContentKind | null,
       kind: row[12] as Block['kind'],
       createdAt: row[3] as number,
       updatedAt: row[4] as number,
@@ -1219,7 +1220,7 @@ export function getBlock(ctx: Ctx, id: string): Block {
   const block: Block = {
     id: row[0] as string,
     content: row[1] as string,
-    type: row[2] as PrimitiveType | null,
+    type: row[2] as ContentKind | null,
     kind: row[5] as Block['kind'],
     createdAt: row[3] as number,
     updatedAt: row[4] as number,
@@ -1409,7 +1410,7 @@ export function createBlock(
     block: {
       id: blockId,
       content,
-      type: blockType as PrimitiveType | null,
+      type: blockType as ContentKind | null,
       kind: null,
       createdAt: now,
       updatedAt: now,
@@ -1596,7 +1597,7 @@ export function updateBlock(
   const block: Block = {
     id: blockRow[0] as string,
     content: blockRow[1] as string,
-    type: blockRow[2] as PrimitiveType | null,
+    type: blockRow[2] as ContentKind | null,
     kind: blockRow[5] as Block['kind'],
     createdAt: blockRow[3] as number,
     updatedAt: blockRow[4] as number,
@@ -1726,7 +1727,7 @@ export function linkUnlinkedMention(
   const block: Block = {
     id: row[0] as string,
     content: row[1] as string,
-    type: row[2] as PrimitiveType | null,
+    type: row[2] as ContentKind | null,
     kind: row[5] as Block['kind'],
     createdAt: row[3] as number,
     updatedAt: row[4] as number,
@@ -1902,7 +1903,7 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
     const block: Block = {
       id: row[0] as string,
       content: row[1] as string,
-      type: row[2] as PrimitiveType | null,
+      type: row[2] as ContentKind | null,
       kind: row[12] as Block['kind'],
       createdAt: row[3] as number,
       updatedAt: row[4] as number,
@@ -2688,7 +2689,7 @@ export function propertyValueSuggestions(
   return rows.map((row) => ({
     id: row[0] as string,
     content: row[1] as string,
-    type: row[2] as PrimitiveType | null,
+    type: row[2] as ContentKind | null,
     kind: row[5] as Block['kind'],
     createdAt: row[3] as number,
     updatedAt: row[4] as number,

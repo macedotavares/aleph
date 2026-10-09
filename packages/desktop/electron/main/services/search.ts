@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -241,6 +241,8 @@ export function translate(node: FilterNode, params: string[], meaning?: MeaningR
       // A value the type doesn't know (a query edited outside Aleph) matches nothing.
       if (!(KIND_FILTERS as readonly string[]).includes(node.is)) return '1=0'
       params.push(node.is)
+      // What the text holds (FD3), worked out when it was written.
+      if ((CONTENT_KIND_FILTERS as readonly string[]).includes(node.is)) return 'b.type IS ?'
       // `IS`: a plain row's kind is NULL, and Not has to find it.
       return 'b.kind IS ?'
     case 'meaning': {

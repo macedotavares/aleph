@@ -70,7 +70,16 @@ clause becomes one of its kinds.
   from the text whenever the text is written, at load and at each edit. A
   code block's kind stays its `:KIND:`.
 - **The clause** is the Kind clause's list, which gains the three; the
-  stored `{"kind": "kind", "value": "code"}` keeps working.
+  stored `{"kind": "block-kind", "is": "code"}` keeps working.
+
+**FD3 shipped 2026-10-09.** Migration v42: two triggers on `blocks` (after
+an insert, after the text or kind changes) set `type` from the text, in
+SQL, so every path that writes a block's text keeps it, the load
+included, and a kept index equals a rebuild; one backfill when the
+triggers arrive; a partial index on `type`. A day link is read by its
+label ("Friday, 9 October"), which the @ menu and the picker write: a link
+to a day relabelled by hand reads as a link. `Block.type` is the
+`ContentKind`. Tests: `content-kind.test.ts`.
 
 ## FD4 — Defaults and system fields
 
