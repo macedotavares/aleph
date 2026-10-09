@@ -39,6 +39,10 @@ import { TooltipLayer } from './components/TooltipLayer.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
+import { CommandPalette } from './components/CommandPalette.js'
+import { pressKeys, type PaletteAction } from './lib/actions.js'
+import { readActions, useProvideActions } from './lib/action-registry.js'
+import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
@@ -329,13 +333,20 @@ function MainContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }
 }
 
 const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
-  const { view, navigateToSection, navigateToBlock } = useNavigationContext()
+  const { view, navigateToSection, navigateToBlock, navigateBack, navigateForward } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
   const { bump } = useDataVersion()
   const [searchOpen, setSearchOpen] = useState(false)
   // The row being edited when Cmd+F opened, for its "insert a link" (S3).
   const [insertTarget, setInsertTarget] = useState<InsertTarget | null>(null)
+
+  // Today, from Cmd+Shift+2 and the palette.
+  const goToday = useCallback(() => {
+    void localDataService.getOrCreateToday().then((path) =>
+      navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day'),
+    )
+  }, [navigateToBlock])
 
   // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
   // Calendar, Graph. Like a click on the row, from anywhere, the caret in a
@@ -348,9 +359,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       if (e.shiftKey) {
         if (e.code !== 'Digit2') return
         e.preventDefault()
-        void localDataService.getOrCreateToday().then((path) =>
-          navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day'),
-        )
+        goToday()
         return
       }
       const section = SIDEBAR_SECTIONS[Number(e.key) - 1]
@@ -360,7 +369,29 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [navigateToSection, navigateToBlock])
+  }, [navigateToSection, goToday])
+
+  // The palette's Go to actions (K1, docs/plans/command-palette.md).
+  useProvideActions('go-to', () => [
+    { id: 'go.home', name: 'Home', group: 'Go to', keys: 'Mod+1', run: () => navigateToSection('home') },
+    { id: 'go.calendar', name: 'Calendar', group: 'Go to', keys: 'Mod+2', run: () => navigateToSection('calendar') },
+    { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3', run: () => navigateToSection('graph') },
+    { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
+    { id: 'go.library', name: 'Library', group: 'Go to', run: () => navigateToSection('library') },
+    { id: 'go.schema', name: 'Schema', group: 'Go to', run: () => navigateToSection('schema') },
+    { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
+    { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },
+    {
+      id: 'go.search',
+      name: 'Search',
+      group: 'Go to',
+      keys: 'Mod+F',
+      run: () => {
+        setInsertTarget(null)
+        setSearchOpen(true)
+      },
+    },
+  ])
 
   // Cmd/Ctrl+F opens global search. We intercept it before the WebView's
   // built-in find-in-page so the modal owns the shortcut.
@@ -600,6 +631,71 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // from the profile menu. It floats over the live app with no scrim: what
   // it changes — the chrome tint, the accent — previews on the real window.
   const [settingsOpen, setSettingsOpen] = useState(false)
+
+  // Cmd+K, the command palette (K1, docs/plans/command-palette.md): the
+  // actions on offer when it opens, and what had the focus, to give back.
+  const [palette, setPalette] = useState<{ actions: PaletteAction[]; back: PaletteReturn | null } | null>(null)
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!isModKey(e) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return
+      e.preventDefault()
+      // Not over itself, nor over Cmd+F's box.
+      if (document.querySelector('.global-search-modal') !== null) return
+      setPalette({ back: capturePaletteReturn(), actions: readActions() })
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+  const paletteRef = useRef(palette)
+  paletteRef.current = palette
+  const closePalette = useCallback((picked: PaletteAction | null) => {
+    const open = paletteRef.current
+    if (open === null) return
+    paletteRef.current = null
+    setPalette(null)
+    // An action on the row, or none: the caret goes back. Anything else
+    // lets the row go, as a click away would.
+    const onRow = picked === null || picked.group === 'Row' || picked.group === 'Text'
+    if (open.back !== null) givePaletteReturn(open.back, onRow)
+    if (picked !== null) requestAnimationFrame(() => picked.run())
+  }, [])
+  // The app's own actions, and those on the text being edited: an action
+  // with a key presses it there, so it does what the key does.
+  useProvideActions('app', () => [
+    { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', run: () => setSettingsOpen(true) },
+    { id: 'app.sidebar', name: sidebarOpen ? 'Hide sidebar' : 'Show sidebar', group: 'App', run: () => setSidebarOpen((o) => !o) },
+    { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z', run: () => void historyStore.undo() },
+    { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z', run: () => void historyStore.redo() },
+  ])
+  useProvideActions('editing', () => {
+    const el = document.activeElement
+    if (!(el instanceof HTMLElement) || !el.isContentEditable) return []
+    const press = (keys: string) => () => {
+      const now = document.activeElement
+      if (now !== null) pressKeys(now, keys)
+    }
+    const key = (id: string, name: string, group: 'Row' | 'Text', keys: string): PaletteAction => ({ id, name, group, keys, run: press(keys) })
+    const row = el.closest('.outline-item-row') !== null
+      ? [
+          key('row.indent', 'Indent', 'Row', 'Tab'),
+          key('row.outdent', 'Outdent', 'Row', 'Shift+Tab'),
+          key('row.move-up', 'Move up', 'Row', 'Mod+Shift+ArrowUp'),
+          key('row.move-down', 'Move down', 'Row', 'Mod+Shift+ArrowDown'),
+          key('row.new-child', 'New child row', 'Row', 'Shift+Enter'),
+          key('row.open', 'Open the row', 'Row', 'Mod+.'),
+          key('row.expand', 'Expand', 'Row', 'Mod+ArrowDown'),
+          key('row.collapse', 'Collapse', 'Row', 'Mod+ArrowUp'),
+        ]
+      : []
+    return [
+      ...row,
+      key('text.bold', 'Bold', 'Text', 'Mod+B'),
+      key('text.italic', 'Italic', 'Text', 'Mod+I'),
+      key('text.underline', 'Underline', 'Text', 'Mod+U'),
+      key('text.strike', 'Strikethrough', 'Text', 'Mod+Shift+X'),
+      key('text.code', 'Inline code', 'Text', 'Mod+E'),
+    ]
+  })
   // The Edit menu's Select All and Paste as Clones, whose keys the menu
   // takes on macOS (docs/plans/rows-on-the-clipboard.md).
   useEffect(() => {
@@ -724,6 +820,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
+        {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <MainContent mainEl={mainEl} />

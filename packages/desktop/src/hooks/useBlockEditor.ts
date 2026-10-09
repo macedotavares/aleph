@@ -383,6 +383,13 @@ export function useBlockEditor({
   const isTagOpenRef = useRef(false)
   useEffect(() => { isTagOpenRef.current = tagQuery !== null }, [tagQuery])
 
+  // The row's actions (K1): non-null while a `/` query is being typed.
+  const [slashQuery, setSlashQuery] = useState<string | null>(null)
+  const [slashAnchor, setSlashAnchor] = useState<number | null>(null)
+  const slashAnchorRef = useRef<number>(-1)
+  const isSlashOpenRef = useRef(false)
+  useEffect(() => { isSlashOpenRef.current = slashQuery !== null }, [slashQuery])
+
   // Selection-mention state: non-null while the user has invoked `@` with a
   // non-collapsed selection. The selected text becomes the pill label and the
   // captured offsets identify which range to replace on confirm.
@@ -395,7 +402,7 @@ export function useBlockEditor({
   useTypingStepBreaks(
     divRef,
     blockId,
-    () => isMentionOpenRef.current || isTagOpenRef.current || isSelectionMentionOpenRef.current,
+    () => isMentionOpenRef.current || isTagOpenRef.current || isSlashOpenRef.current || isSelectionMentionOpenRef.current,
   )
   useEffect(() => { isSelectionMentionOpenRef.current = selectionMention !== null }, [selectionMention])
 
@@ -526,6 +533,27 @@ export function useBlockEditor({
     setTagAnchor(null)
     tagAnchorRef.current = -1
   }, [])
+
+  const closeSlash = useCallback(() => {
+    setSlashQuery(null)
+    setSlashAnchor(null)
+    slashAnchorRef.current = -1
+  }, [])
+
+  // Takes the `/query` text out and saves, before an action runs (K1): the
+  // query was never text.
+  const removeSlashQuery = useCallback(() => {
+    const el = divRef.current
+    if (!el) return
+    const anchor = slashAnchorRef.current
+    if (anchor === -1) return
+    setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
+    closeSlash()
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+    const content = serializeEditorDOM(el)
+    updateTextEdit(blockId, content, null)
+    saveContent(content)
+  }, [blockId, divRef, closeSlash, saveContent])
 
   // Strips the `#query` text from content, saves, and closes the tag popup.
   // The caller is responsible for calling addTag with the selected tag name.
@@ -684,7 +712,8 @@ export function useBlockEditor({
     // so it lands before this runs.
     if (isMentionOpenRef.current) closeMention()
     if (isTagOpenRef.current) closeTag()
-  }, [divRef, saveContent, settleLabels, closeMention, closeTag])
+    if (isSlashOpenRef.current) closeSlash()
+  }, [divRef, saveContent, settleLabels, closeMention, closeTag, closeSlash])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -692,10 +721,11 @@ export function useBlockEditor({
       if (!el) return
 
       // Close autocomplete popups on Escape.
-      if (e.key === 'Escape' && (isMentionOpenRef.current || isTagOpenRef.current || isSelectionMentionOpenRef.current)) {
+      if (e.key === 'Escape' && (isMentionOpenRef.current || isTagOpenRef.current || isSlashOpenRef.current || isSelectionMentionOpenRef.current)) {
         e.preventDefault()
         closeMention()
         closeTag()
+        closeSlash()
         setSelectionMention(null)
         isSelectionMentionOpenRef.current = false
         return
@@ -1061,14 +1091,23 @@ export function useBlockEditor({
       tagAnchorRef.current = trigger.index
       setTagAnchor(trigger.index)
       if (isMentionOpenRef.current) closeMention()
+      if (isSlashOpenRef.current) closeSlash()
     } else if (trigger?.kind === 'mention') {
       setMentionQuery(trigger.query)
       mentionAnchorRef.current = trigger.index
       setMentionAnchor(trigger.index)
       if (isTagOpenRef.current) closeTag()
+      if (isSlashOpenRef.current) closeSlash()
+    } else if (trigger?.kind === 'slash') {
+      setSlashQuery(trigger.query)
+      slashAnchorRef.current = trigger.index
+      setSlashAnchor(trigger.index)
+      if (isMentionOpenRef.current) closeMention()
+      if (isTagOpenRef.current) closeTag()
     } else {
       if (isMentionOpenRef.current) closeMention()
       if (isTagOpenRef.current) closeTag()
+      if (isSlashOpenRef.current) closeSlash()
     }
 
     // A row is one line by design (handleBeforeInput blocks the inputs that
@@ -1306,6 +1345,10 @@ export function useBlockEditor({
     tagAnchor,
     applyTag,
     closeTag,
+    slashQuery,
+    slashAnchor,
+    removeSlashQuery,
+    closeSlash,
     selectionMention,
     insertSelectionMention,
     closeSelectionMention,

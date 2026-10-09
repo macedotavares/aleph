@@ -40,3 +40,21 @@ describe('findTriggerQuery', () => {
     expect(findTriggerQuery('@ana x#y', 8)).toEqual({ kind: 'mention', index: 0, query: 'ana x#y' })
   })
 })
+
+describe('the / that opens the row’s actions (K1)', () => {
+  it('opens where a word starts, with a query that may span words', () => {
+    expect(findTriggerQuery('/turn into', 10)).toEqual({ kind: 'slash', index: 0, query: 'turn into' })
+    expect(findTriggerQuery('note /bold', 10)).toEqual({ kind: 'slash', index: 5, query: 'bold' })
+  })
+
+  it('stays text inside a word, a date, a URL or a path', () => {
+    for (const text of ['and/or', '9/10', 'https://x.com', '/etc/hosts', 'a / b']) {
+      expect(findTriggerQuery(text, text.length), text).toBeNull()
+    }
+  })
+
+  it('gives way to an @ or a # typed after it', () => {
+    expect(findTriggerQuery('/x @ana', 7)?.kind).toBe('mention')
+    expect(findTriggerQuery('/x #tag', 7)?.kind).toBe('tag')
+  })
+})

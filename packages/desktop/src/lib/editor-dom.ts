@@ -1006,8 +1006,22 @@ function rebuildEditor(el: HTMLElement, pieces: readonly ReadPiece[], anchorAt =
   return anchor
 }
 
+/** The selection in `el` as offsets in its text, as `getCursorOffset` counts them; null when it isn't there. */
+export function selectionOffsets(el: HTMLElement): [number, number] | null {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return null
+  const range = sel.getRangeAt(0)
+  const upTo = (node: Node, offset: number) => {
+    const pre = document.createRange()
+    pre.selectNodeContents(el)
+    pre.setEnd(node, offset)
+    return pre.toString().length
+  }
+  return [upTo(range.startContainer, range.startOffset), upTo(range.endContainer, range.endOffset)]
+}
+
 /** Select from `start` to `end`, offsets in the editor's text. */
-function selectOffsets(el: HTMLElement, start: number, end: number): void {
+export function selectOffsets(el: HTMLElement, start: number, end: number): void {
   const sel = window.getSelection()
   if (!sel) return
   const a = locateVisibleOffset(el, start)

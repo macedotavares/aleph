@@ -1,0 +1,105 @@
+// The command palette and `/` (K1, docs/plans/command-palette.md): Cmd+K
+// lists the actions, each with its key, and runs one; a row's actions run
+// on the row the palette opened over, the caret given back; `/` where a
+// word starts offers the row's actions under the caret, and its text goes.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-06 Tue 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const CODE = 'kp000000-0000-4000-a000-000000000001'
+const TRAIL = 'kp000000-0000-4000-a000-000000000002'
+const WORDS = 'kp000000-0000-4000-a000-000000000003'
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** npm install
+${drawer(CODE)}*** Reading list
+${drawer(TRAIL)}*** and/or 9/10
+${drawer(WORDS)}`
+
+const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const palette = (ws: Workspace) => ws.page.getByRole('dialog', { name: 'Actions' })
+
+test('Cmd+K lists the actions with their keys, and runs one', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+k')
+    await expect(palette(ws)).toBeVisible()
+    await expect(palette(ws).getByText('Go to', { exact: true })).toBeVisible()
+    await expect(palette(ws).locator('.palette-item', { hasText: 'Back' }).locator('.palette-item-keys')).toHaveText('⌘[')
+    await page.keyboard.type('calend')
+    await expect(palette(ws).locator('.global-search-item--selected')).toContainText('Calendar')
+    await page.keyboard.press('Enter')
+    await expect(palette(ws)).toHaveCount(0)
+    await expect(page.locator('.sidebar-item--active')).toContainText('Calendar')
+
+    // Escape closes it with nothing run.
+    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('Escape')
+    await expect(palette(ws)).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row’s action runs on the row the palette opened over, and Bold on its selection', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator('.block-editor-input', { hasText: /^npm install$/ })
+    await row.click()
+    await page.keyboard.press('Meta+k')
+    await expect(palette(ws).getByText('Row', { exact: true })).toBeVisible()
+    await page.keyboard.type('code block')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.outline-item-row.is-code-block')).toHaveCount(1)
+    await expect.poll(() => readOrg(ws)).toMatch(/#\+begin_src/i)
+
+    // Text actions press their key on the row: Bold on the selected words.
+    const words = page.locator('.block-editor-input', { hasText: /^and\/or/ })
+    await words.click()
+    await page.keyboard.press('Meta+ArrowRight')
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+    await page.keyboard.press('Meta+k')
+    await page.keyboard.type('bold')
+    await page.keyboard.press('Enter')
+    await expect(words.locator('.em-bold')).toHaveText('9/10')
+    await expect.poll(() => readOrg(ws)).toContain('*** and/or *9/10*\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('/ where a word starts offers the row’s actions; inside a word it is text', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator('.block-editor-input', { hasText: /^Reading list/ }).first()
+    await row.click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' /trail', { delay: 30 })
+    const menu = page.locator('.action-autocomplete-item')
+    await expect(menu.first()).toContainText('Turn into trail')
+    await page.keyboard.press('Enter')
+    await expect(menu).toHaveCount(0)
+    await expect.poll(() => readOrg(ws)).toMatch(/\*\*\* Reading list\n:PROPERTIES:\n:ID: kp000000-0000-4000-a000-000000000002\n(:[A-Z]+: .*\n)*:KIND: trail\n/)
+    expect(readOrg(ws)).not.toContain('/trail')
+
+    // A / inside a word, or a path, opens nothing.
+    const words = page.locator('.block-editor-input', { hasText: /^and\/or/ })
+    await words.click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' x/bold /etc/bold', { delay: 30 })
+    await expect(menu).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

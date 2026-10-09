@@ -135,9 +135,8 @@ questions are in [`roadmap.md`](./roadmap.md)):
 5. **The Aleph Federation Network.** Workspaces as nodes of one open network
    (§9.5, §17.4).
 
-Committed and in no phase yet (unscheduled): tabs and split view (§13.1), a
-command palette and slash commands, versioning (§8.5), functions (§6.8) and
-archival export (§15.3). AI is undecided (§16).
+Committed and in no phase yet (unscheduled): functions (§6.8) and archival
+export (§15.3). AI is undecided (§16).
 
 What runs today, all of it local, with no server, no account and no network
 connection: the outliner with its keyboard model, drag and drop and
@@ -2157,6 +2156,7 @@ Ctrl+click is a right-click.
 |---|---|
 | `@` | The mention menu (§11.10). With text selected, links the selection. |
 | `#` | The tag menu (§11.10). On a pill row, it tags the pill's target. |
+| `/` where a word starts | The row's actions, the palette's Row and Text ones, filtered by what follows (K1). Enter takes the `/` and its text out and runs the pick; when nothing matches the menu shuts and the text stays. A `/` inside a word, a date, a URL, or a query holding a `/` (a path), is text. |
 | `?`, alone on an empty row | Turns the row into a search node. |
 | `[] `, `[ ] `, `TODO ` at the start | Makes the row a task. |
 
@@ -2189,6 +2189,18 @@ Cmd+Z undoes; Cmd+Shift+Z and Cmd+Y redo (§11.6).
 
 Cmd+D duplicates the row right after it, the caret on the copy where it
 stood (§11.7).
+
+#### The command palette
+
+Cmd+K opens the palette (K1, `docs/plans/command-palette.md`): the box
+Cmd+F opens, listing actions by name, each with its key. Grouped while
+nothing is typed (Row and Text for the row being edited, Go to, App), best
+matches first once something is. The Row actions are the row's own menu and
+its keys (Indent, Move up, New child row, Open the row, Expand…); Text is
+the emphasis and code; Go to the sections, Today, Back, Forward and Search;
+App Settings, the sidebar, Undo and Redo. An action with a key runs as the
+key does, on the row the palette opened over, its caret and selection given
+back. Cmd+F stays the box for nodes.
 
 Not built: Cmd+Home and Cmd+End.
 
@@ -3394,7 +3406,7 @@ FTS5 table with its three triggers.
 | The federation protocol, JSON-LD, the open format spec | Phase 5 |
 | AI | Undecided (§16) |
 | Virtualisation library | When virtualisation comes back from Parked |
-| Tabs and split view, command palette, versioning, functions, archival export | Unscheduled |
+| Functions, archival export | Unscheduled |
 | Which git, when it commits, what it tracks | With versioning (roadmap, Versioning and history) |
 | Live reload of outside edits; a single-instance lock | `TASKS.md` |
 | Block-level types; ad-hoc keys on any block and in search | `TASKS.md` |

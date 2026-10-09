@@ -72,326 +72,102 @@ interface BlockContextMenuProps {
   extraItems?: MenuExtra[] | undefined
 }
 
+/** One entry of a block's menu, as the menu draws it and the palette lists it. */
+export interface BlockMenuEntry {
+  /** Stable: the palette's action id, `row.` and this. */
+  id: string
+  label: string
+  run: () => void
+  destructive?: boolean
+  disabled?: boolean
+  /** The key that does the same, shown in the palette (K1). */
+  keys?: string
+}
+
+type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
+
+/**
+ * A block's menu entries, in order, `'divider'` between the groups: the one
+ * list the right-click menu draws and the palette and `/` read (K1,
+ * docs/plans/command-palette.md), so an entry added here reaches all three.
+ */
+export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider'> {
+  const out: Array<BlockMenuEntry | 'divider'> = []
+  const add = (id: string, label: string, run: (() => void) | undefined, extra: Partial<BlockMenuEntry> = {}) => {
+    if (run) out.push({ id, label, run, ...extra })
+  }
+  if (p.onEditLinkLabel) {
+    add('edit-label', 'Edit label', p.onEditLinkLabel)
+    out.push('divider')
+  }
+  if (p.onAddTag || p.onEditNote || p.onOtherNames || p.onAttachFile || p.onToggleCheckbox) {
+    add(
+      'add-tag',
+      p.addTagMultiCount && p.addTagMultiCount > 1 ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag',
+      p.onAddTag,
+    )
+    add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote, { keys: 'Alt+Enter' })
+    add('other-names', 'Other names…', p.onOtherNames)
+    add('attach-file', 'Attach file…', p.onAttachFile)
+    add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox, { keys: 'Mod+Enter' })
+    out.push('divider')
+  }
+  add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+  add('pin', 'Pin to sidebar', p.onPin)
+  add('unpin', 'Unpin from sidebar', p.onUnpin)
+  add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
+  add('turn-into-trail', 'Turn into trail', p.onTurnIntoTrail)
+  add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
+  add('language', 'Language…', p.onPickLanguage)
+  add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
+  add('turn-into-text', 'Turn into text', p.onTurnIntoText)
+  add('turn-into-fields', 'Turn into Fields', p.onTurnIntoFields)
+  add('turn-into-template', 'Turn into Template', p.onTurnIntoTemplate)
+  for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect)
+  add('show-in-graph', 'Show in graph', p.onShowInGraph)
+  add('history', 'History', p.onShowHistory)
+  add(
+    'duplicate',
+    p.batchCount !== undefined && p.batchCount > 1 ? `Duplicate ${p.batchCount} blocks` : 'Duplicate',
+    p.onDuplicate,
+    { keys: 'Mod+D' },
+  )
+  out.push('divider')
+  out.push({
+    id: 'delete',
+    label: p.deleteLabel ?? 'Delete block',
+    run: p.onDelete,
+    destructive: true,
+    disabled: !p.canDelete,
+  })
+  return out
+}
+
 // Floating menu shown on right-click of a block row. Wraps the generic
 // ContextMenu primitive so positioning, outside-click, and Escape are
 // handled uniformly across the app.
-export function BlockContextMenu({
-  x,
-  y,
-  onClose,
-  onAddTag,
-  addTagMultiCount,
-  onEditNote,
-  onAttachFile,
-  hasNote,
-  onOtherNames,
-  onToggleCheckbox,
-  hasCheckbox,
-  canDelete,
-  onDelete,
-  deleteLabel,
-  onTurnIntoSearch,
-  onTurnIntoPlain,
-  onTurnIntoTrail,
-  onTurnIntoFields,
-  onTurnIntoTemplate,
-  onTurnIntoCode,
-  onTurnIntoText,
-  onPickLanguage,
-  onPin,
-  onUnpin,
-  onShowInGraph,
-  onShowHistory,
-  onDuplicate,
-  onMoveTo,
-  batchCount,
-  onEditLinkLabel,
-  extraItems,
-}: BlockContextMenuProps) {
+export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextMenuProps) {
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
-      {onEditLinkLabel && (
-        <>
+      {blockMenuEntries(entryProps).map((entry, i) =>
+        entry === 'divider' ? (
+          <div key={`divider-${i}`} className="block-context-menu-divider" />
+        ) : (
           <button
-            className="block-context-menu-item"
+            key={entry.id}
+            className={`block-context-menu-item${entry.destructive ? ' destructive' : ''}`}
+            disabled={entry.disabled}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
-              onEditLinkLabel()
+              if (entry.disabled) return
+              entry.run()
               onClose()
             }}
           >
-            <span className="block-context-menu-label">Edit label</span>
+            <span className="block-context-menu-label">{entry.label}</span>
           </button>
-          <div className="block-context-menu-divider" />
-        </>
+        ),
       )}
-      {(onAddTag || onEditNote || onOtherNames || onAttachFile || onToggleCheckbox) && (
-        <>
-          {onAddTag && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onAddTag()
-                onClose()
-              }}
-            >
-              <span className="block-context-menu-label">
-                {addTagMultiCount && addTagMultiCount > 1
-                  ? `Add tag to ${addTagMultiCount} blocks`
-                  : 'Add tag'}
-              </span>
-            </button>
-          )}
-          {onEditNote && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onEditNote()
-                onClose()
-              }}
-            >
-              <span className="block-context-menu-label">{hasNote ? 'Edit note' : 'Add note'}</span>
-            </button>
-          )}
-          {onOtherNames && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onOtherNames()
-                onClose()
-              }}
-            >
-              <span className="block-context-menu-label">Other names…</span>
-            </button>
-          )}
-          {onAttachFile && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onAttachFile()
-                onClose()
-              }}
-            >
-              <span className="block-context-menu-label">Attach file…</span>
-            </button>
-          )}
-          {onToggleCheckbox && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onToggleCheckbox()
-                onClose()
-              }}
-            >
-              <span className="block-context-menu-label">{hasCheckbox ? 'Remove checkbox' : 'Add checkbox'}</span>
-            </button>
-          )}
-          <div className="block-context-menu-divider" />
-        </>
-      )}
-      {onMoveTo && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onMoveTo()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">
-            {batchCount && batchCount > 1 ? `Move ${batchCount} blocks to…` : 'Move to…'}
-          </span>
-        </button>
-      )}
-      {onPin && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onPin()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Pin to sidebar</span>
-        </button>
-      )}
-      {onUnpin && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onUnpin()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Unpin from sidebar</span>
-        </button>
-      )}
-      {onTurnIntoSearch && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoSearch()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into search node</span>
-        </button>
-      )}
-      {onTurnIntoTrail && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoTrail()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into trail</span>
-        </button>
-      )}
-      {onTurnIntoPlain && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoPlain()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into plain block</span>
-        </button>
-      )}
-      {onPickLanguage && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onPickLanguage()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Language…</span>
-        </button>
-      )}
-      {onTurnIntoCode && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoCode()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into code block</span>
-        </button>
-      )}
-      {onTurnIntoText && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoText()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into text</span>
-        </button>
-      )}
-      {onTurnIntoFields && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoFields()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into Fields</span>
-        </button>
-      )}
-      {onTurnIntoTemplate && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onTurnIntoTemplate()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Turn into Template</span>
-        </button>
-      )}
-      {extraItems?.map((extra) => (
-        <button
-          key={extra.label}
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            extra.onSelect()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">{extra.label}</span>
-        </button>
-      ))}
-      {onShowInGraph && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onShowInGraph()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">Show in graph</span>
-        </button>
-      )}
-      {onShowHistory && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onShowHistory()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">History</span>
-        </button>
-      )}
-      {onDuplicate && (
-        <button
-          className="block-context-menu-item"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onDuplicate()
-            onClose()
-          }}
-        >
-          <span className="block-context-menu-label">
-            {batchCount !== undefined && batchCount > 1 ? `Duplicate ${batchCount} blocks` : 'Duplicate'}
-          </span>
-        </button>
-      )}
-      <div className="block-context-menu-divider" />
-      <button
-        className="block-context-menu-item destructive"
-        disabled={!canDelete}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          if (!canDelete) return
-          onDelete()
-          onClose()
-        }}
-      >
-        <span className="block-context-menu-label">{deleteLabel ?? 'Delete block'}</span>
-      </button>
     </ContextMenu>
   )
 }

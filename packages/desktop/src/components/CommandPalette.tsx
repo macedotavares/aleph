@@ -1,0 +1,114 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ACTION_GROUPS, formatKeys, matchActions, type PaletteAction } from '../lib/actions.js'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
+import { Icon } from './Icon.js'
+
+/**
+ * Cmd+K (K1, docs/plans/command-palette.md): the actions on offer, by name,
+ * each with its key. The box Cmd+F opens, the same scrim and field; the
+ * actions are grouped while nothing is typed, and the best matches come
+ * first once something is. `onClose` gets the action picked, or nothing.
+ */
+export function CommandPalette({
+  actions,
+  onClose,
+}: {
+  actions: readonly PaletteAction[]
+  onClose: (picked: PaletteAction | null) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const backdropRef = useRef<HTMLDivElement>(null)
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  useOverlayLeave(backdropRef)
+
+  const shown = useMemo(() => matchActions(actions, query), [actions, query])
+  useEffect(() => setSelected(0), [query])
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+  useEffect(() => {
+    itemRefs.current[selected]?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
+
+  const grouped = query.trim() === ''
+  const item = (a: PaletteAction, i: number) => (
+    <button
+      key={a.id}
+      ref={(el) => { itemRefs.current[i] = el }}
+      className={`global-search-item palette-item${i === selected ? ' global-search-item--selected' : ''}`}
+      onMouseEnter={() => setSelected(i)}
+      onMouseDown={(e) => {
+        e.preventDefault()
+        onClose(a)
+      }}
+    >
+      <span className="palette-item-name">{a.name}</span>
+      {a.keys !== undefined && <kbd className="palette-item-keys">{formatKeys(a.keys)}</kbd>}
+    </button>
+  )
+
+  let index = 0
+  return (
+    <div
+      ref={backdropRef}
+      className="global-search-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose(null)
+      }}
+    >
+      <div className="global-search-modal" role="dialog" aria-label="Actions">
+        <div className="global-search-input-row">
+          <Icon name="search" size={20} className="global-search-icon" />
+          <input
+            ref={inputRef}
+            className="global-search-input"
+            type="text"
+            placeholder="Type an action"
+            aria-label="Type an action"
+            value={query}
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                onClose(null)
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setSelected((i) => Math.min(i + 1, shown.length - 1))
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setSelected((i) => Math.max(i - 1, 0))
+              } else if (e.key === 'Enter') {
+                e.preventDefault()
+                const a = shown[selected]
+                if (a !== undefined) onClose(a)
+              }
+            }}
+          />
+        </div>
+        <div className="global-search-results">
+          {shown.length === 0 ? (
+            <div className="global-search-empty">No actions</div>
+          ) : grouped ? (
+            ACTION_GROUPS.map((g) => {
+              const inGroup = shown.filter((a) => a.group === g)
+              if (inGroup.length === 0) return null
+              return (
+                <div key={g}>
+                  <div className="global-search-group-label">{g}</div>
+                  {inGroup.map((a) => item(a, index++))}
+                </div>
+              )
+            })
+          ) : (
+            shown.map((a, i) => item(a, i))
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

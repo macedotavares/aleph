@@ -1149,6 +1149,17 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, K1 — the command palette, and `/` (✅ shipped 2026-10-09)
+
+Planned in [`plans/command-palette.md`](../plans/command-palette.md). The
+rationale ("K1 before K2") stays in the roadmap until K2 ships.
+
+What shipped (As built): Cmd+K over Cmd+F's box, the actions on offer by
+group with their keys, filtered as you type; the row's own menu as one list
+the menu, the palette and `/` share; a row's action run on the row, its
+caret and selection given back; `/` where a word starts offering the row's
+and the text's actions.
+
 ## Phase 1, E1 — inline emphasis (✅ shipped 2026-10-09)
 
 Planned in [`plans/inline-emphasis.md`](../plans/inline-emphasis.md). The

@@ -1625,6 +1625,37 @@ code.inline-code {
   color: transparent;
 }
 
+/* The command palette (K1, docs/plans/command-palette.md): Cmd+F's box,
+   an action per row, its key on the right in the faint ink. */
+.global-search-item.palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.palette-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-item-keys {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}
+
+/* The row's actions under a `/` (K1): the @ menu's rows, the key on the right. */
+.mention-autocomplete-item.action-autocomplete-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
 /* Inline emphasis (E1, docs/plans/inline-emphasis.md): a run of text, code
    and pills with its styles as classes, no markers. Bold is a step bolder
    than the line around it, so a semibold title's bold still shows. The

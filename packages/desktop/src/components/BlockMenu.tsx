@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Placement } from '@aleph/shared'
-import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
+import { BlockContextMenu, blockMenuEntries, type MenuExtra } from './BlockContextMenu.js'
+import { useProvideActions } from '../lib/action-registry.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
@@ -136,36 +137,44 @@ export function BlockMenu({
 
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
 
+  // What the menu offers: drawn by the menu, and read by the palette and `/`
+  // while this rendering's text holds the caret (K1).
+  const entryProps = {
+    onAddTag,
+    addTagMultiCount,
+    // A note belongs to one block: not offered on a multi-selection.
+    onEditNote: batch ? undefined : onEditNote,
+    onAttachFile: batch ? undefined : onAttachFile,
+    hasNote,
+    // One block's checkbox: a selection takes Cmd+Enter instead.
+    onToggleCheckbox: batch ? undefined : onToggleCheckbox,
+    // A node's names belong to one block too.
+    onOtherNames: batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current),
+    hasCheckbox,
+    canDelete,
+    // On a row of a multi-selection, Delete takes the whole selection.
+    onDelete: batch ? batch.delete : onDelete,
+    deleteLabel: batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel,
+    ...menuActions,
+    extraItems,
+    onMoveTo: batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo,
+    batchCount: batch?.blockIds.length,
+    onDuplicate: batch ? batch.duplicate : onDuplicate,
+    onEditLinkLabel: pill ? () => setLabelPill(pill) : undefined,
+  }
+  const offer = useId()
+  useProvideActions(`row-menu:${offer}`, () => {
+    const editor = editorRef.current
+    const active = document.activeElement
+    if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
+    return blockMenuEntries({ ...entryProps, onEditLinkLabel: undefined }).flatMap((e) =>
+      e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
+    )
+  })
+
   return (
     <>
-      {at && (
-        <BlockContextMenu
-          x={at.x}
-          y={at.y}
-          onClose={onClose}
-          onAddTag={onAddTag}
-          addTagMultiCount={addTagMultiCount}
-          // A note belongs to one block: not offered on a multi-selection.
-          onEditNote={batch ? undefined : onEditNote}
-          onAttachFile={batch ? undefined : onAttachFile}
-          hasNote={hasNote}
-          // One block's checkbox: a selection takes Cmd+Enter instead.
-          onToggleCheckbox={batch ? undefined : onToggleCheckbox}
-          // A node's names belong to one block too.
-          onOtherNames={batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current)}
-          hasCheckbox={hasCheckbox}
-          canDelete={canDelete}
-          // On a row of a multi-selection, Delete takes the whole selection.
-          onDelete={batch ? batch.delete : onDelete}
-          deleteLabel={batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel}
-          {...menuActions}
-          extraItems={extraItems}
-          onMoveTo={batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo}
-          batchCount={batch?.blockIds.length}
-          onDuplicate={batch ? batch.duplicate : onDuplicate}
-          onEditLinkLabel={pill ? () => setLabelPill(pill) : undefined}
-        />
-      )}
+      {at && <BlockContextMenu x={at.x} y={at.y} onClose={onClose} {...entryProps} />}
       {batchMove && (
         <MoveToPicker
           anchorEl={batchMove.anchor}

@@ -8,6 +8,7 @@ import { contentToPlainText } from '../lib/render-links.js'
 import { popFrom } from '../lib/overlay-motion.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
+import { formatKeys, type PaletteAction } from '../lib/actions.js'
 import { chromeInset } from '../lib/chrome.js'
 import { isModKey } from '../lib/keys.js'
 import { formatBlockLabel } from '../lib/calendar.js'
@@ -491,6 +492,43 @@ export function TagAutocomplete({
           onMouseDown={(e) => { e.preventDefault(); onSelect(tag) }}
         >
           #{displayTagName(tag)}
+        </button>
+      ))}
+    </PortaledAutocomplete>
+  )
+}
+
+/**
+ * The row's actions under a `/` (K1, docs/plans/command-palette.md): the
+ * palette's Row and Text actions the query matches, each with its key. It
+ * shows only while something matches: the keys stay the row's otherwise.
+ */
+export function ActionAutocomplete({
+  results,
+  selectedIndex,
+  onPick,
+  anchorOffset,
+}: {
+  results: readonly PaletteAction[]
+  selectedIndex: number
+  onPick: (action: PaletteAction) => void
+  anchorOffset?: number | null
+}) {
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  useEffect(() => {
+    itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [selectedIndex])
+  return (
+    <PortaledAutocomplete anchorOffset={anchorOffset}>
+      {results.map((action, i) => (
+        <button
+          key={action.id}
+          ref={el => { itemRefs.current[i] = el }}
+          className={`mention-autocomplete-item action-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); onPick(action) }}
+        >
+          <span className="palette-item-name">{action.name}</span>
+          {action.keys !== undefined && <kbd className="palette-item-keys">{formatKeys(action.keys)}</kbd>}
         </button>
       ))}
     </PortaledAutocomplete>

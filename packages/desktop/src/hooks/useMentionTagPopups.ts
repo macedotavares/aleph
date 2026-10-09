@@ -4,6 +4,8 @@ import { useSearchTags } from './useSearchTags.js'
 import { isModKey } from '../lib/keys.js'
 import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
 import { localDataService } from '../services/local-data-service.js'
+import { matchActions, type PaletteAction } from '../lib/actions.js'
+import { readActions } from '../lib/action-registry.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -44,6 +46,12 @@ export interface MentionTagPopups {
   tagResults: string[]
   selectedTagIndex: number
   setSelectedTagIndex: (n: number) => void
+  /** The row's actions a `/` query matches (K1); empty while the menu is shut. */
+  slashResults: PaletteAction[]
+  selectedSlashIndex: number
+  setSelectedSlashIndex: (n: number) => void
+  /** Take the `/query` out and run the action. */
+  pickSlash: (action: PaletteAction) => void
   /** True when the event was consumed by one of the popups. */
   handlePopupKeys: (e: React.KeyboardEvent<HTMLDivElement>) => boolean
 }
@@ -56,6 +64,8 @@ export function useMentionTagPopups({
   applyTagAndAdd,
   createTagFromQuery,
   createAndMentionBlock,
+  slashQuery = null,
+  removeSlashQuery = () => {},
 }: {
   /** The row being typed in: never a result of its own @ menu. */
   blockId: string
@@ -68,6 +78,9 @@ export function useMentionTagPopups({
   createTagFromQuery: () => void
   /** Cmd+Enter, or Enter with nothing highlighted: mint a block and mention it. */
   createAndMentionBlock: () => void | Promise<void>
+  /** The `/` query (K1), and how its text goes before an action runs. */
+  slashQuery?: string | null
+  removeSlashQuery?: () => void
 }): MentionTagPopups {
   const found = useSearchBlocks(mentionQuery, blockId)
   const mentionResults = useMemo(() => mentionRows(found, mentionQuery), [found, mentionQuery])
@@ -86,6 +99,23 @@ export function useMentionTagPopups({
   useEffect(() => {
     setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1)
   }, [mentionResults])
+
+  // The palette's actions on the row (K1, docs/plans/command-palette.md),
+  // read while the row holds the caret. None matching, the menu stays shut
+  // and the keys stay the row's.
+  const slashResults = useMemo(
+    () => (slashQuery === null ? [] : matchActions(readActions(['Row', 'Text']), slashQuery).slice(0, 12)),
+    [slashQuery],
+  )
+  const [selectedSlashIndex, setSelectedSlashIndex] = useState(0)
+  useEffect(() => setSelectedSlashIndex(0), [slashResults])
+  const pickSlash = useCallback(
+    (action: PaletteAction) => {
+      removeSlashQuery()
+      requestAnimationFrame(() => action.run())
+    },
+    [removeSlashQuery],
+  )
 
   const { tags: tagResults, enter: enterTag } = useSearchTags(tagQuery)
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
@@ -113,6 +143,24 @@ export function useMentionTagPopups({
         }
         // Escape is deliberately NOT consumed: it bubbles to the editor's own
         // handler, which is what closes the tag query.
+      }
+      if (slashResults.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setSelectedSlashIndex(i => Math.min(i + 1, slashResults.length - 1))
+          return true
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setSelectedSlashIndex(i => Math.max(i - 1, 0))
+          return true
+        }
+        if (e.key === 'Enter' && !isModKey(e)) {
+          e.preventDefault()
+          const action = slashResults[selectedSlashIndex]
+          if (action) pickSlash(action)
+          return true
+        }
       }
       if (mentionQuery !== null) {
         if (e.key === 'Enter' && isModKey(e)) {
@@ -156,6 +204,9 @@ export function useMentionTagPopups({
       selectedMentionIndex,
       pickMention,
       createAndMentionBlock,
+      slashResults,
+      selectedSlashIndex,
+      pickSlash,
     ],
   )
 
@@ -167,6 +218,10 @@ export function useMentionTagPopups({
     tagResults,
     selectedTagIndex,
     setSelectedTagIndex,
+    slashResults,
+    selectedSlashIndex,
+    setSelectedSlashIndex,
+    pickSlash,
     handlePopupKeys,
   }
 }

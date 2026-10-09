@@ -67,7 +67,7 @@ import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
-import { FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
+import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
@@ -1523,6 +1523,9 @@ export function OutlineItem({
     tagQuery,
     tagAnchor,
     applyTag,
+    slashQuery,
+    slashAnchor,
+    removeSlashQuery,
     selectionMention,
     insertSelectionMention,
     closeSelectionMention,
@@ -1733,6 +1736,9 @@ export function OutlineItem({
   const {
     mentionResults,
     pickMention,
+    slashResults,
+    selectedSlashIndex,
+    pickSlash,
     selectedMentionIndex,
     setSelectedMentionIndex,
     tagResults,
@@ -1747,6 +1753,8 @@ export function OutlineItem({
     applyTagAndAdd,
     createTagFromQuery,
     createAndMentionBlock,
+    slashQuery,
+    removeSlashQuery,
   })
 
   const handleKeyDownWithMention = useCallback(
@@ -2916,6 +2924,14 @@ export function OutlineItem({
               onSelect={applyTagAndAdd}
               onCreate={createTagFromQuery}
               anchorOffset={tagAnchor}
+            />
+          )}
+          {slashQuery !== null && slashResults.length > 0 && (
+            <ActionAutocomplete
+              results={slashResults}
+              selectedIndex={selectedSlashIndex}
+              onPick={pickSlash}
+              anchorOffset={slashAnchor}
             />
           )}
           {mentionQuery !== null && (

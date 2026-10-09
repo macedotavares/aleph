@@ -6,9 +6,13 @@
 // every keystroke after them (TASKS.md, 2026-09-29). A tag name holds no
 // whitespace, so the tag menu closes at the first space after `#`; a
 // mention's query may span words ("@Ana Martins"), so it stays open.
+//
+// A `/` opens the row's actions (K1, docs/plans/command-palette.md) where a
+// word starts too, so `a/b`, `9/10` and a URL stay text; its query may span
+// words ("turn into"), but not a second `/`: `/etc/hosts` is a path.
 
 export interface TriggerQuery {
-  kind: 'tag' | 'mention'
+  kind: 'tag' | 'mention' | 'slash'
   /** Where the trigger character sits in the text. */
   index: number
   /** The text between the trigger and the caret. */
@@ -38,6 +42,13 @@ export function findTriggerQuery(
   while (hashIdx !== -1 && !startsWord(before, hashIdx, boundaries)) hashIdx = before.lastIndexOf('#', hashIdx - 1)
   let atIdx = before.lastIndexOf('@')
   while (atIdx !== -1 && !startsWord(before, atIdx, boundaries)) atIdx = before.lastIndexOf('@', atIdx - 1)
+  let slashIdx = before.lastIndexOf('/')
+  while (slashIdx !== -1 && !startsWord(before, slashIdx, boundaries)) slashIdx = before.lastIndexOf('/', slashIdx - 1)
+  if (slashIdx !== -1 && slashIdx > atIdx && slashIdx > hashIdx) {
+    const query = before.slice(slashIdx + 1)
+    if (query.includes('/') || /^\s/u.test(query)) return null
+    return { kind: 'slash', index: slashIdx, query }
+  }
   if (hashIdx !== -1 && hashIdx > atIdx) {
     const query = before.slice(hashIdx + 1)
     if (/\s/u.test(query)) return null

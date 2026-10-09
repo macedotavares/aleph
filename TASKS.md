@@ -36,7 +36,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 
 10. **DT1** ✅ shipped 2026-10-09, Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2** ✅ shipped 2026-10-09, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3** ✅ shipped 2026-10-09, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
 11. **E1** ✅ shipped 2026-10-09, inline emphasis: bold, italic, strikethrough, underline; highlight waits for your call on its syntax (Outliner).
-12. **K1** The command palette on Cmd+K, and `/` in a row (App & settings). Then **K2**, custom shortcuts as a section in Settings, with the Portuguese layout's Cmd+[ and Cmd+] (App & settings).
+12. **K1** ✅ shipped 2026-10-09, the command palette on Cmd+K, and `/` in a row (App & settings). Then **K2**, custom shortcuts as a section in Settings, with the Portuguese layout's Cmd+[ and Cmd+] (App & settings).
 13. **TV1** The Trash view, with Library, Schema and Trash folded at the sidebar's bottom (Org file & data integrity; Sidebar).
 14. **ST1** The sticky trail that grows as you scroll, starting with the section's icon (Outliner, three entries).
 15. **V1** Sort, filter and group, hiding completed tasks as its first filter (Outliner).
@@ -240,9 +240,10 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
   Your answer, 2026-10-09: they don't work for you, so the bug is confirmed. The fix reads the character the layout produces (Cmd+Opt+8 gives `[`), and custom shortcuts (App & settings, phase 1) let you pick other keys.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
   Your answer, 2026-10-08: waits for phase 3, the first release: others first see the app then, and phase 1's strings still change daily.
-- [ ] [FEATURE] A command palette and slash commands: every action by name from one box, and a `/` menu in a row, as Obsidian, Notion and Tana (Cmd+K) have. In the roadmap's Unscheduled list. Today the typed triggers (`@`, `#`, `?`, `[] `, three backticks) and the row menu cover part of it. Filed 2026-10-07, from the comparison with other tools.
+- [x] [FEATURE] A command palette and slash commands: every action by name from one box, and a `/` menu in a row, as Obsidian, Notion and Tana (Cmd+K) have. In the roadmap's Unscheduled list. Today the typed triggers (`@`, `#`, `?`, `[] `, three backticks) and the row menu cover part of it. Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1.
   Your answer, 2026-10-08, the design: Cmd+K opens the palette, actions only, each with its key shown; Cmd+F stays the box for nodes. A `/` at a word's start opens the palette's actions on the row; a `/` inside a word, a path or a date stays text, as `#` does.
+  Status: K1 shipped 2026-10-09. Cmd+K opens the palette over Cmd+F's box: the row's actions (its menu and its keys), Text (emphasis, code), Go to (sections, Today, Back, Forward, Search) and App (Settings, sidebar, undo), each with its key; typing filters, Enter runs it on the row you were on, the caret given back. A `/` where a word starts offers the row's and the text's actions under the caret, and its text goes when one runs; `a/b`, `9/10`, a URL or a path stay text. The hoisted title has the palette but no `/` menu yet.
 - [ ] [FEATURE] Tabs, split view and a second window: more than one view open at a time, as Obsidian's tabs and splits, Tana's panels and Notion's tabs give. In the roadmap's Unscheduled list (spec §13.1). One view shows at a time today, with Back and Forward. Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1.
   Your answer, 2026-10-08, the design: tabs and a second window first, one model (a view per tab, each with its own Back and Forward); split panes follow on it, in phase 1 too.
