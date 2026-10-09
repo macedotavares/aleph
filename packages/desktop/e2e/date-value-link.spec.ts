@@ -121,6 +121,7 @@ test('an empty Date field says "Pick a date" from the start, and one click opens
     await page.locator('button', { hasText: '+ When' }).first().click()
     const addRow = page.locator('.property-field-add-row')
     await expect(addRow).toContainText('Pick a date')
+    await expect(addRow.locator('.date-property-trigger .icon')).toHaveCount(1)
     await addRow.click()
     await expect(page.locator('.date-value-picker-typed')).toBeVisible()
     await expect(page.locator('.date-property-cell .date-property-empty')).toHaveText('Pick a date')
@@ -142,6 +143,27 @@ test('"+ Time" in the picker gives a day-only field a time', async () => {
     await time.press('Enter')
     await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 13:00')
     await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 13:00>')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a key typed on an empty Date field goes to the picker, which opens with the value', async () => {
+  const ws = await launchWith(tagged(':TYPE: date\n:MULTI: false\n'))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
+    await meeting.locator('.outline-item-bullet').first().click()
+    // The chip's click leaves the + row focused: typing starts there.
+    await page.locator('button', { hasText: '+ When' }).first().click()
+    await page.keyboard.type('13:00', { delay: 120 })
+    const field = page.getByLabel('Type a date')
+    await expect(field).toHaveValue('13:00')
+    await expect(field).toBeFocused()
+    await field.press('Enter')
+    await expect(page.locator('.date-property-cell .inline-link')).toContainText('13:00')
+    await expect.poll(() => readOrg(ws)).toMatch(/:when: <\d{4}-\d{2}-\d{2} \w+ 13:00>/)
   } finally {
     await ws.close()
   }

@@ -10,6 +10,7 @@ import { AddBlockRow } from './AddBlockRow.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { fieldFocusKey } from '../lib/property-keys.js'
+import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 
 interface PropertyFieldProps {
   property: BlockProperty
@@ -100,6 +101,8 @@ function ValuesField({
   // the value the click made, whose cell opens its picker as it mounts.
   const isDate = property.propertyType === 'date'
   const [pickFor, setPickFor] = useState<string | null>(null)
+  // What was typed on the empty row, for the picker's "Type a date".
+  const [pickSeed, setPickSeed] = useState('')
 
   const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
@@ -117,7 +120,8 @@ function ValuesField({
       await onAddValue(property.id, '', newBlock.block.id)
       if (isDate) setPickFor(newBlock.block.id)
       bump()
-      ctx.requestFocus(newBlock.block.id)
+      // A Date cell has no editor to focus: its picker takes the keys.
+      if (!isDate) ctx.requestFocus(newBlock.block.id)
     } finally {
       requestAnimationFrame(() => { isCreating.current = false })
     }
@@ -146,12 +150,19 @@ function ValuesField({
 
   // A key typed on the + row is the first character of the new value.
   const handleTypeOnAddRow = useCallback((char: string) => {
+    // A key typed on an empty Date field goes to the picker's "Type a
+    // date", which opens with the value (your second look, 2026-10-09).
+    if (isDate) {
+      setPickSeed(char)
+      void handleAddValue()
+      return
+    }
     void typeHeldKeysInto(
       (editor) => valuesRef.current?.contains(editor) ?? false,
       handleAddValue,
       char,
     )
-  }, [handleAddValue])
+  }, [handleAddValue, isDate])
 
   return (
     <div
@@ -191,12 +202,16 @@ function ValuesField({
           onLastValueRemoved={() => setFocusAddRow(true)}
           onToName={onToName}
           openPickerOnMount={isDate && v.refBlockId === pickFor}
+          pickerSeed={pickSeed}
         />
       ))}
       {isEmpty && (
         <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
           <AddBlockRow
-            onAdd={handleAddValue}
+            onAdd={() => {
+              setPickSeed('')
+              return handleAddValue()
+            }}
             onAttachFiles={handleAttachFiles}
             onType={handleTypeOnAddRow}
             focusOnMount={focusAddRow}
@@ -206,7 +221,16 @@ function ValuesField({
             focusKey={property.propertyId === null ? undefined : fieldFocusKey(property.blockId, placementId, property.propertyId)}
             escapeTo={property.blockId}
             onPrevCell={onToName}
-            placeholder={firstLine(helpText) || (isDate ? 'Pick a date' : undefined)}
+            placeholder={
+              isDate ? (
+                // The empty Date field looks as its trigger will: the words
+                // and the calendar (your second look, 2026-10-09). The click
+                // is the row's, which makes the value and opens the picker.
+                <DatePickerTrigger triggerRef={null} onClick={() => {}} emptyLabel={firstLine(helpText) || 'Pick a date'} title="Pick a date" />
+              ) : (
+                firstLine(helpText)
+              )
+            }
           />
           {showRequiredHint && (
             <span className="property-field-required-hint" title="This property is required on one of the block's tags">

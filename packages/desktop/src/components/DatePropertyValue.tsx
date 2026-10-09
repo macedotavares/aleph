@@ -27,11 +27,13 @@ interface DatePropertyValueProps {
   withTime: boolean
   /** The value was just made by a click on "Pick a date": the picker opens with the cell. */
   openOnMount?: boolean
+  /** What was typed on the empty row, for the picker's "Type a date". */
+  seed?: string
   onNavigate?: (blockId: string) => void
   onChanged?: () => void
 }
 
-export function DatePropertyValue({ valueId, value, withTime, openOnMount = false, onNavigate, onChanged }: DatePropertyValueProps) {
+export function DatePropertyValue({ valueId, value, withTime, openOnMount = false, seed = '', onNavigate, onChanged }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
@@ -89,6 +91,7 @@ export function DatePropertyValue({ valueId, value, withTime, openOnMount = fals
       />
       {pickerAnchor && (
         <DateValuePicker
+          initialText={openOnMount ? seed : ''}
           anchorRect={pickerAnchor}
           value={parsed}
           withTime={withTime}

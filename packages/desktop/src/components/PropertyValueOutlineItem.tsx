@@ -112,6 +112,8 @@ interface PropertyValueOutlineItemProps {
   onLastValueRemoved?: () => void
   /** A Date value the user just made: its picker opens as the cell mounts. */
   openPickerOnMount?: boolean
+  /** What was typed on the empty row, for that picker's "Type a date". */
+  pickerSeed?: string
   /** Back along the table row to the field's name: ← at the start, Shift+Tab. */
   onToName?: (() => void) | undefined
 }
@@ -148,6 +150,7 @@ function PropertyValueRow({
   propertySuggestSaved,
   propertyWithTime = false,
   openPickerOnMount = false,
+  pickerSeed = '',
   propertySourceTag = null,
   propertyHasSource = false,
   siblingValues,
@@ -742,6 +745,7 @@ function PropertyValueRow({
         value={value.value}
         withTime={propertyWithTime}
         openOnMount={openPickerOnMount}
+        seed={pickerSeed}
         onNavigate={(id) => { void handleBulletHoist(id) }}
       />
     ) : isBoolean ? (

@@ -44,6 +44,7 @@ export function DateValuePicker({
   onWrite,
   onClose,
   triggerRef,
+  initialText = '',
 }: {
   anchorRect: DOMRect
   /** The value the cell holds, or null when it holds none. */
@@ -54,6 +55,8 @@ export function DateValuePicker({
   onWrite: (next: DateValue) => void
   onClose: () => void
   triggerRef?: React.RefObject<HTMLElement | null>
+  /** What "Type a date" starts with: the key that made the value (an empty field typed into). */
+  initialText?: string | undefined
 }) {
   const [draft, setDraftState] = useState<DateValue | null>(value)
   const [active, setActive] = useState<End>('start')
@@ -117,7 +120,7 @@ export function DateValuePicker({
     setActive('start')
   }
 
-  const [typed, setTyped] = useState('')
+  const [typed, setTyped] = useState(initialText)
   const guess = typed.trim() === '' ? null : parseNaturalDate(typed)
   const header = (
     <div className="date-value-picker-typed">

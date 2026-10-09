@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import type { SavedAsset } from '@aleph/shared'
@@ -51,7 +52,8 @@ interface AddBlockRowProps {
    * would hold: an empty value cell shows its property's note here, the way
    * Tana shows a field's description. One line, cut short with an ellipsis.
    */
-  placeholder?: string | undefined
+  /** The words of an empty row, or a node drawn as them (a Date field's trigger). */
+  placeholder?: ReactNode | undefined
   /**
    * ← and Shift+Tab, on a row that is a table cell: back to the previous
    * cell. An empty value field's + row goes back to the field's name.
