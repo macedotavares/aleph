@@ -249,6 +249,14 @@
   flex: none;
 }
 
+/* The select fills its wrapper, so a layout that stretches the wrapper (a
+   grid cell, a form column) stretches the box with it, and the chevron stays
+   inside the box. */
+.select-control > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .select-control-chevron {
   position: absolute;
   top: 50%;

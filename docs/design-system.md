@@ -203,7 +203,9 @@ next one up.
 **Disclosure and selects.** A disclosure is a chevron pointing right that
 turns down as it opens (`DisclosureToggle`, over `--motion-quick`), never a
 solid triangle. A select shows Fluent's chevron down (`Select`), drawn over
-its right padding, since a select can't hold an icon. A breadcrumb's
+its right padding, since a select can't hold an icon. The select fills
+`Select`'s wrapper, so a layout that stretches the wrapper (a grid column,
+as in View…) stretches the box, and the chevron stays inside it. A breadcrumb's
 separator is a 12px chevron right in `--ink-faint` (the bar's and a
 References entry's); the suggestion rows' crumb stays one string with a
 text `›`, since it is cut short with an ellipsis.
