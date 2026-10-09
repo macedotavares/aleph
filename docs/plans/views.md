@@ -140,4 +140,8 @@ its tooltip; on a page, under the title. A click opens View….
   parent that doesn't hold the node finds no row, and its row-bound
   actions stay off.
 - R2, Clear: a `btn btn--ghost` in `.view-panel-footer`, while
-  `isNoView` is false; it saves `NO_VIEW`.
+  `isNoView` is false; it saves `NO_VIEW`. Your second look (2026-10-09):
+  the title's View button stays while a view is on (`.is-on`), and
+  "Clear" sits beside the chip too (`ViewChip`), on the row and under the
+  title. A label head (equal text values) opens nothing, having no page;
+  an option's head hoists as before.

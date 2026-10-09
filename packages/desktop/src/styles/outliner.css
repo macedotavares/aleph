@@ -5465,7 +5465,23 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .hoist-title-view {
   display: flex;
+  align-items: center;
   margin-top: var(--space-2);
+}
+
+/* "Clear" beside the chip: words alone, in the faint ink, ink on hover. */
+.view-chip-clear {
+  border: 0;
+  background: none;
+  padding: 0 var(--space-2);
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+}
+
+.view-chip-clear:hover {
+  color: var(--ink);
 }
 
 /* The page title's View button (design-system D69): icon only, at the top
@@ -5492,7 +5508,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .hoist-title-wrapper:hover > .page-view-button,
 .hoist-title-wrapper > .page-view-button:focus-visible,
-.hoist-title-wrapper > .page-view-button[aria-expanded='true'] {
+.hoist-title-wrapper > .page-view-button[aria-expanded='true'],
+.hoist-title-wrapper > .page-view-button.is-on {
   opacity: 1;
 }
 

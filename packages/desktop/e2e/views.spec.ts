@@ -126,20 +126,24 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
     await gotoSection(page, 'Home')
     await open(page, FRUIT)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
+    // "Clear" beside the chip.
+    await row(page, FRUIT).locator('.view-chip-clear').click()
+    await expect.poll(() => shown(page, FRUIT)).toEqual(['Pear', 'Apple', 'Date', 'Fig'])
+    await expect.poll(() => drawerOf(ws, FRUIT)).not.toMatch(/:SORT:|:GROUP:/)
+    await expect(row(page, FRUIT).locator('.view-chip')).toHaveCount(0)
+    await text(page, 'Pear').click()
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
+    await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':SORT: text\n:GROUP: field status\n')
+
+    // And in View….
     await text(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
     await panel.getByRole('button', { name: 'Clear' }).click()
     await expect(panel.getByRole('button', { name: 'Clear' })).toHaveCount(0)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['Pear', 'Apple', 'Date', 'Fig'])
-    await expect.poll(() => drawerOf(ws, FRUIT)).not.toMatch(/:SORT:|:GROUP:/)
     await expect(row(page, FRUIT).locator('.view-chip')).toHaveCount(0)
-
-    await page.keyboard.press('Escape')
-    await text(page, 'Pear').click()
-    await page.keyboard.press('Meta+z')
-    await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
-    await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':SORT: text\n:GROUP: field status\n')
   } finally {
     await ws.close()
   }
@@ -155,6 +159,9 @@ test("the page title's View button opens View…, and carries a dot while a view
     const button = page.locator('.page-view-button')
     await expect(button).toHaveAttribute('aria-label', 'View, set')
     await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    // With a view on, the button stays, with no hover.
+    await page.mouse.move(5, 5)
+    await expect(button).toHaveCSS('opacity', '1')
     await button.click()
     await expect(page.locator('.view-panel')).toBeVisible()
     await button.click()
@@ -163,6 +170,8 @@ test("the page title's View button opens View…, and carries a dot while a view
     await row(page, CHORES).locator('.outline-item-bullet').first().dblclick()
     await expect(button).toHaveAttribute('aria-label', 'View')
     await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await page.mouse.move(5, 5)
+    await expect(button).toHaveCSS('opacity', '0')
   } finally {
     await ws.close()
   }
