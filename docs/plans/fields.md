@@ -92,8 +92,8 @@ the tag is added, and editable.
   edited. A field of either shows the block's time, read only, and writes
   no value: the drawer already has it.
 - **A default** is a definition's setting row, Default: for a date, None or
-  Today; for fixed options, None or one of them; for text and numbers, a
-  typed value. Kept as `:DEFAULT:` on the definition, written only when
+  Today; for a checkbox, None, Yes or No; for fixed options, None or one of
+  them; for text and numbers, a typed value. Kept as `:DEFAULT:` on the definition, written only when
   set (`today`, an option as its link, or the text).
 - **When it applies**: a tag added to a block (by #, the menu, a paste, a
   template) writes each of the tag's fields' defaults the block has no

@@ -237,7 +237,7 @@ test.describe('a value cell is a row', () => {
       await row.locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(600)
       expect(await page.locator('.settings-row-label').allInnerTexts())
-        .toEqual(['Type', 'Multi', 'Values', 'Suggest saved'])
+        .toEqual(['Type', 'Multi', 'Values', 'Suggest saved', 'Default'])
     })
   })
 })

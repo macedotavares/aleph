@@ -205,8 +205,9 @@ const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
 
 /**
  * A field's default (FD4, docs/plans/fields.md): what a block takes when a
- * tag binding the field is added and it has no value. Today for a Date, one
- * of the options for fixed options, a typed value for text and numbers.
+ * tag binding the field is added and it has no value. Today for a Date, Yes
+ * or No for a checkbox, one of the options for fixed options, a typed value
+ * for text and numbers.
  */
 function DefaultRow({
   propertyId,

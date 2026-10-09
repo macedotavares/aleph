@@ -61,7 +61,7 @@ async function expand(page: Page, text: string) {
   await page.waitForTimeout(400)
 }
 
-const EXPECTED = ['Type', 'Multi', 'Values', 'Suggest saved']
+const EXPECTED = ['Type', 'Multi', 'Values', 'Suggest saved', 'Default']
 
 test.describe('a property definition shows the same settings everywhere', () => {
   test('under the Properties anchor, hoisted, and inside a tag', async () => {
@@ -115,17 +115,18 @@ test.describe('a property definition shows the same settings everywhere', () => 
   test('shows only the settings its type can use', async () => {
     // `boolean` already defines its two values, so Values and Suggest saved
     // do not bind — and the row must agree with the capability table
-    // wherever it is rendered.
+    // wherever it is rendered. Default binds for every type a value can
+    // hold (FD4): Yes or No here.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       await gotoSection(page, 'Properties')
       await expand(page, 'notes')
-      expect(await settingsLabels(page)).toEqual(['Type', 'Multi'])
+      expect(await settingsLabels(page)).toEqual(['Type', 'Multi', 'Default'])
 
       await row(page, 'notes').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(500)
-      expect(await settingsLabels(page)).toEqual(['Type', 'Multi'])
+      expect(await settingsLabels(page)).toEqual(['Type', 'Multi', 'Default'])
     } finally {
       await ws.close()
     }
