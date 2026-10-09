@@ -5,6 +5,9 @@ import { crumbsToFold } from '../lib/crumb-fold.js'
 import { pathCrumbs } from '../lib/paths.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Icon } from './Icon.js'
+import { SectionIcon } from './SectionIcon.js'
+import { anchorSection } from '../lib/sections.js'
+import type { Section } from '../contexts/NavigationContext.js'
 
 // The one breadcrumb primitive (architecture audit V5): the path above a
 // page and each References entry's path. What a path names is
@@ -117,15 +120,22 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   )
 }
 
-/** One crumb and the chevron after it. With no `onClick` it names a place it can't open. */
-export function CrumbItem({ label, onClick }: { label: string; onClick?: () => void }) {
-  const shown = label.length > 30 ? label.slice(0, 30) + '…' : label
+/**
+ * One crumb and the chevron after it. With no `onClick` it names a place it
+ * can't open. A section's crumb shows the section's icon in place of its
+ * name (ST1), the name kept for the tooltip and screen readers.
+ */
+export function CrumbItem({ label, onClick, section }: { label: string; onClick?: () => void; section?: Section | null }) {
+  const shown = section
+    ? <><SectionIcon section={section} /><span className="crumb-label-hidden">{label}</span></>
+    : label.length > 30 ? label.slice(0, 30) + '…' : label
+  const className = section ? 'crumb crumb--icon' : 'crumb'
   return (
     <span className="crumb-segment">
       {onClick ? (
-        <button className="crumb" onClick={onClick} title={label}>{shown}</button>
+        <button className={className} onClick={onClick} title={label}>{shown}</button>
       ) : (
-        <span className="crumb crumb--static" title={label}>{shown}</span>
+        <span className={`${className} crumb--static`} title={label}>{shown}</span>
       )}
       <span className="crumb-sep"><Icon name="chevron_right" size={12} /></span>
     </span>
@@ -143,7 +153,7 @@ export function EntryPath({ ancestors, onNavigate }: { ancestors: AncestorEntry[
   return (
     <CrumbPath compact>
       {crumbs.map((c) => (
-        <CrumbItem key={c.blockId} label={c.label} onClick={() => onNavigate(c.index)} />
+        <CrumbItem key={c.blockId} label={c.label} section={anchorSection(c.blockId)} onClick={() => onNavigate(c.index)} />
       ))}
     </CrumbPath>
   )

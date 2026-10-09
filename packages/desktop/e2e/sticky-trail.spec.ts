@@ -1,0 +1,104 @@
+// The sticky trail (ST1, docs/plans/sticky-trail.md): the page's path holds
+// at the top of the view once the page scrolls, inside a band that grows by
+// its line; the title joins it as it scrolls out, then each row you scroll
+// into, and they leave as you scroll back. A section starts it as its icon.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-10-09 Fri 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const PROJECTS = 'st000000-0000-4000-a000-000000000001'
+const ALEPH = 'st000000-0000-4000-a000-000000000002'
+
+const steps = Array.from({ length: 40 }, (_, i) => `***** Step ${i + 1}\n`).join('')
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Projects
+${drawer(PROJECTS)}**** Aleph
+${drawer(ALEPH)}${steps}**** Another project
+`
+
+const trail = (page: Page) => page.locator('.sticky-trail .crumb')
+const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
+/** Scrolls the page there, once it is long enough: an opened branch grows in. */
+async function scrollTo(page: Page, top: number): Promise<void> {
+  const main = page.locator('.app-main')
+  await expect
+    .poll(() => main.evaluate((el, y) => (el.scrollTo({ top: y }), el.scrollTop), top))
+    .toBe(top)
+}
+
+test('the trail holds at the top, and grows by the title and the rows scrolled into', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await row(page, PROJECTS).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Projects')
+
+    // At rest: the path, its first crumb Home's icon, named for the tooltip.
+    await expect(trail(page)).toHaveText(['Home'])
+    await expect(page.locator('.sticky-trail .crumb--icon .crumb-label-hidden')).toHaveText('Home')
+    await expect(page.locator('.sticky-trail')).not.toHaveAttribute('data-stuck', 'true')
+
+    // Open Aleph, forty rows long.
+    await row(page, ALEPH).locator('.block-editor-input').first().click()
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(page.locator('.block-editor-input', { hasText: /^Step 40$/ })).toBeAttached()
+
+    // A little: the trail holds, and the band takes its line.
+    await scrollTo(page, 40)
+    await expect(page.locator('.sticky-trail')).toHaveAttribute('data-stuck', 'true')
+    const band = await page.evaluate(() => {
+      const before = getComputedStyle(document.querySelector('.main-titlebar')!, '::before')
+      return parseFloat(before.height)
+    })
+    expect(band).toBe(52 + 28)
+
+    // Past Aleph's line, into its rows: the title, then Aleph, join.
+    await scrollTo(page, 400)
+    await expect(trail(page)).toHaveText(['Home', 'Projects', 'Aleph'])
+
+    // Aleph's crumb scrolls back to it, which leaves the trail.
+    await trail(page).last().click()
+    await expect(trail(page)).toHaveText(['Home', 'Projects'])
+    const top = await row(page, ALEPH).evaluate((el) => el.getBoundingClientRect().top)
+    expect(top).toBeGreaterThanOrEqual(52 + 28)
+    expect(top).toBeLessThan(52 + 28 + 24)
+
+    // Back to the top: the path alone, in its place.
+    await scrollTo(page, 0)
+    await expect(trail(page)).toHaveText(['Home'])
+    await expect(page.locator('.sticky-trail')).not.toHaveAttribute('data-stuck', 'true')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a page with no path shows none at rest, and the title once it scrolls out', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await row(page, PROJECTS).locator('.block-editor-input').first().click()
+    await page.keyboard.press('Meta+ArrowDown')
+    await row(page, ALEPH).locator('.block-editor-input').first().click()
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(page.locator('.block-editor-input', { hasText: /^Step 40$/ })).toBeAttached()
+    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+
+    await scrollTo(page, 400)
+    // Home's own page: its title is the section, its icon; then the rows.
+    await expect(trail(page)).toHaveText(['Home', 'Projects', 'Aleph'])
+    await expect(trail(page).first()).toHaveClass(/crumb--icon/)
+
+    // The title's crumb goes back to the top.
+    await trail(page).first().click()
+    await expect.poll(() => page.locator('.app-main').evaluate((el) => el.scrollTop)).toBe(0)
+    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

@@ -1149,6 +1149,20 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, ST1 — the sticky trail (✅ shipped 2026-10-09)
+
+Planned in [`plans/sticky-trail.md`](../plans/sticky-trail.md). The queue's
+rationale, moved when it shipped:
+
+  - **ST1 before VZ2**: the calendar's sticky day controls are designed
+    against the sticky trail, which claims the same top of the view.
+
+What shipped (As built): the page's path holds at the top of the view once
+it scrolls, in a band that grows by its line, and grows by the title and
+the rows scrolled into, which leave on the way back; the title's crumb
+scrolls to the top, a row's to the row. A path that starts at a section
+starts with its icon, above a page and in References.
+
 ## Phase 1, TV1 — the Trash view, and the sidebar's folded group (✅ shipped 2026-10-09)
 
 Planned in [`plans/trash-view.md`](../plans/trash-view.md). The queue's

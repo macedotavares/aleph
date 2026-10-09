@@ -5,7 +5,10 @@ import { ANCHOR_LABELS,
   TAGS_BLOCK_ID,
   displayTagName,
 } from '@aleph/shared'
+import { useRef } from 'react'
 import { useBlock } from '../hooks/useBlock.js'
+import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
+import { anchorSection } from '../lib/sections.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
@@ -66,7 +69,7 @@ function Crumb({ blockId, rootId, yearLabel, monthLabel, isTag = false, onClick 
     }
   }
 
-  return <CrumbItem label={label} onClick={onClick} />
+  return <CrumbItem label={label} section={blockId === rootId ? anchorSection(rootId) : null} onClick={onClick} />
 }
 
 interface BreadcrumbBarProps {
@@ -77,6 +80,8 @@ interface BreadcrumbBarProps {
   pathFrom: number
   // Root block id — label derived from ROOT_LABELS.
   rootId: string
+  // The page: its title joins the trail once it scrolls out.
+  hoistedBlockId: string
   // Pops back to the ancestor at the given stack index.
   onNavigate: (index: number) => void
 }
@@ -85,9 +90,16 @@ interface BreadcrumbBarProps {
  * The path above a page: the way you came through the outline, Pinned left
  * out (`lib/paths.ts`). It starts with "Library" only for a page walked to
  * from the Library page. A jump (a link, Cmd+F, the graph, a pin) shows none.
+ *
+ * It is the sticky trail (ST1, docs/plans/sticky-trail.md): scrolled, it
+ * holds at the top of the view, in the titlebar's band, and grows by the
+ * title, then by each row of the page's outline you scroll into. A section
+ * starts it as its icon.
  */
-export function BreadcrumbBar({ hoistStack, pathFrom, rootId, onNavigate }: BreadcrumbBarProps) {
+export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, onNavigate }: BreadcrumbBarProps) {
   const { navigateToSection } = useNavigationContext()
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const { stuck, titleOut, rows } = useStickyTrail(wrapRef, hoistedBlockId)
   // A tag's or a property's page names its section first, Schema › Tags,
   // where the Schema switcher used to say it (2026-10-05). The crumb opens
   // the section where it lands, on Tags. Each crumb keeps its index in the
@@ -105,32 +117,49 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, onNavigate }: Brea
   const monthBlockId = isCalendar ? hoistStack[2] : null
   const { block: yearBlock } = useBlock(yearBlockId ?? '')
   const { block: monthBlock } = useBlock(monthBlockId ?? '')
+  const isDay = (index: number) => isCalendar && index === 3
 
-  if (visible.length === 0) return null
+  const crumb = (blockId: string, index: number, key: string, onClick: () => void) => (
+    <Crumb
+      key={key}
+      blockId={blockId}
+      rootId={rootId}
+      yearLabel={isDay(index) ? yearBlock?.content ?? null : null}
+      monthLabel={isDay(index) ? monthBlock?.content ?? null : null}
+      isTag={hoistStack[index - 1] === TAGS_BLOCK_ID}
+      onClick={onClick}
+    />
+  )
+  const crumbs = [
+    ...visible.map((c) => crumb(c.blockId, c.index, `path-${c.index}`, () => onNavigate(c.index))),
+    ...(titleOut
+      ? [crumb(hoistedBlockId, hoistStack.length, 'title', () => scrollToPageTop(wrapRef.current))]
+      : []),
+    ...rows.map((r) => crumb(r.blockId, -1, r.rowKey, () => scrollToRow(wrapRef.current, r.rowKey))),
+  ]
+  const shown = crumbs.length > 0
 
   return (
-    <CrumbPath>
-      {inSchema && (
-        <CrumbItem
-          label={ROOT_LABELS[SCHEMA_BLOCK_ID] ?? 'Schema'}
-          onClick={() => navigateToSection('schema', { resetToRoot: true })}
-        />
+    // With no path, the trail takes no room in the page until it holds
+    // something, so the page sits as it did.
+    <div
+      ref={wrapRef}
+      className={visible.length > 0 ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'}
+      data-stuck={stuck && shown ? 'true' : undefined}
+    >
+      {shown && (
+        <CrumbPath>
+          {inSchema && (
+            <CrumbItem
+              key="schema"
+              label={ROOT_LABELS[SCHEMA_BLOCK_ID] ?? 'Schema'}
+              section="schema"
+              onClick={() => navigateToSection('schema', { resetToRoot: true })}
+            />
+          )}
+          {crumbs}
+        </CrumbPath>
       )}
-      {visible.map((c) => {
-        // Calendar day node lives at hoistStack[3]: Days > year > month > day.
-        const isDayCrumb = isCalendar && c.index === 3
-        return (
-          <Crumb
-            key={c.index}
-            blockId={c.blockId}
-            rootId={rootId}
-            yearLabel={isDayCrumb ? yearBlock?.content ?? null : null}
-            monthLabel={isDayCrumb ? monthBlock?.content ?? null : null}
-            isTag={hoistStack[c.index - 1] === TAGS_BLOCK_ID}
-            onClick={() => onNavigate(c.index)}
-          />
-        )
-      })}
-    </CrumbPath>
+    </div>
   )
 }

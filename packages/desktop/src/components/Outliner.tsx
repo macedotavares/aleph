@@ -1496,7 +1496,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       onHoistFocused={hoistFocusedBlock}
       onUnhoist={unhoistOneLevel}
     >
-      <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} onNavigate={navigateTo} />
+      <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} hoistedBlockId={hoistedBlockId} onNavigate={navigateTo} />
       {historyOpen && <HistoryBar />}
       {trailWalk.walk !== null && (
         <TrailBar

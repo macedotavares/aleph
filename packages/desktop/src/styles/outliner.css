@@ -653,6 +653,64 @@ body.outliner-dnd-active * {
   white-space: nowrap;
 }
 
+/* A section's crumb (ST1): its icon in place of its name, which stays for
+   the tooltip and screen readers. */
+.crumb--icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.crumb--icon .icon {
+  font-size: var(--icon-sm);
+}
+
+.crumbs--compact .crumb--icon .icon {
+  font-size: var(--icon-xs);
+}
+
+.crumb-label-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The sticky trail (ST1, docs/plans/sticky-trail.md): the page's path, one
+   line tall, held under the titlebar's buttons once the page scrolls. It
+   draws above the band (20), under the sidebar (22): the band grows by its
+   line to frost what passes under it. With no path it takes no room until
+   it holds something. */
+.sticky-trail {
+  position: sticky;
+  /* Sticky offsets count from inside the scroller's padding, which is the
+     band and its gap (`--chrome-inset`): this puts the line at the band's
+     bottom edge. */
+  top: calc(var(--chrome-band) - var(--chrome-inset));
+  z-index: 21;
+  height: var(--trail-height);
+  display: flex;
+  align-items: center;
+}
+
+.sticky-trail > .crumbs {
+  flex: 1;
+  padding: 0;
+}
+
+.sticky-trail--floating {
+  height: 0;
+}
+
+.sticky-trail--floating > .crumbs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--trail-height);
+}
+
 /* A crumb that names a place it can't open. Matches the regular crumb's
    typography but is muted and offers no hover affordance. */
 .crumb--static {
@@ -3125,6 +3183,9 @@ code.inline-code {
   /* Where content has to start to clear the band — the band plus the gap
      that keeps the first row off its edge. */
   --chrome-inset: calc(var(--chrome-band) + 8px);
+  /* The sticky trail's line (ST1): the band grows by it while the trail
+     holds at the top. */
+  --trail-height: 28px;
 }
 
 /* The opaque page, everywhere except the sidebar.
@@ -3302,6 +3363,16 @@ code.inline-code {
 
 .main-titlebar[data-chrome='frosted']::before {
   opacity: 1;
+}
+
+/* The sticky trail holds under the buttons: the band takes its line, one
+   band, and what the browser scrolls to stops under it. */
+.app-layout:has(.sticky-trail[data-stuck]) .main-titlebar::before {
+  height: calc(var(--chrome-band) + var(--trail-height));
+}
+
+.app-main:has(.sticky-trail[data-stuck]) {
+  scroll-padding-top: calc(var(--chrome-band) + var(--trail-height) + 8px);
 }
 
 .app-layout--sidebar-hidden .main-titlebar {

@@ -11,8 +11,9 @@ const SECTION_ICONS = {
 } as const satisfies Record<Section, string>
 
 /**
- * A main section's icon, in the sidebar and in the profile menu. The sidebar's
- * current section draws it filled, as the macOS sidebar does.
+ * A main section's icon, in the sidebar and at the start of a breadcrumb
+ * trail. The sidebar's current section draws it filled, as the macOS sidebar
+ * does.
  */
 export function SectionIcon({ section, active = false, className }: { section: Section; active?: boolean; className?: string }) {
   return <Icon name={SECTION_ICONS[section]} size={16} filled={active} {...(className ? { className } : {})} />

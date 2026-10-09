@@ -2550,8 +2550,21 @@ the full label in a tooltip only when cut. A path stays on one line, above a
 page and in References alike: when it doesn't fit, the crumbs after the first
 fold into a `…`, as many of the last as fit stay, and a click on the `…`
 lists the folded ones; a pick opens the place. Days read "Friday, 1 May", tags
-read with spaces. At a section's root, and on a jump, there is no bar and it
-takes no space.
+read with spaces. A path that starts at Home, the Calendar, the Library or
+Schema starts with the section's icon, its name in the tooltip (ST1, since
+2026-10-09), above a page and in References alike. At a section's root, and
+on a jump, there is no bar and it takes no space.
+
+**The sticky trail** (ST1, 2026-10-09, `docs/plans/sticky-trail.md`): once
+the page scrolls, the path holds at the top of the view, under the
+titlebar's buttons, and the frosted band grows by its line. It grows as you
+read: the title joins it once it scrolls out, then each row of the page's
+outline whose own line has gone under it while its children are still in
+view, outermost first; scrolling back, they leave in turn. A page with no
+path shows the trail only once its title has gone. The title's crumb
+scrolls back to the top, and a row's to that row; the path's crumbs open
+their places as before. Rows in References, the day's walks and the fields
+don't join.
 
 Unhoisting returns along the path, and the title flies back into its row (a FLIP on a spring that looks
 settled at 220 ms, both ways; under reduced motion it appears). The text
@@ -2576,8 +2589,6 @@ jump is no visit.
 
 **The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
 Next day and the date picker.
-
-Not built: sticky breadcrumbs as the page scrolls, and stacked headings.
 
 ### 11.13 The Row Menu
 
@@ -2879,7 +2890,8 @@ semibold label.
 
 **The titlebar** is one frosted band across the window, shown once content
 scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left;
-"Profile and settings" on the right. The traffic lights sit in the sidebar's
+"Profile and settings" on the right. It grows by a line to hold the sticky
+trail (§11.12). The traffic lights sit in the sidebar's
 top strip, and the gap they need opens and closes with the sidebar.
 
 **The profile menu** holds "Settings…" (a gear), and later the account.
