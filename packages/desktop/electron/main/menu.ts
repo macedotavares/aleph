@@ -30,6 +30,10 @@ export interface MenuActions {
   selectAll: () => void
   /** Paste the clipboard's rows as clones of their nodes. */
   pasteAsClones: () => void
+  /** Tabs and windows (W1): a new tab in the focused window, a new window, close the tab. */
+  newTab: () => void
+  newWindow: () => void
+  closeTab: () => void
 }
 
 export function buildAppMenu(actions: MenuActions): void {
@@ -65,9 +69,14 @@ export function buildAppMenu(actions: MenuActions): void {
       // changed outside Aleph or a new build arrives
       // (docs/plans/p1-index-outlives-launch.md). This is the way to ask for
       // one when something looks wrong.
-      { label: 'Rebuild Index', click: () => actions.rebuildIndex() },
+      // Tabs and windows (W1, docs/plans/tabs-and-windows.md). Close Tab
+      // closes the window with its last tab.
+      { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => actions.newTab() },
+      { label: 'New Window', accelerator: 'Shift+CmdOrCtrl+N', click: () => actions.newWindow() },
+      { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => actions.closeTab() },
       { type: 'separator' },
-      isMac ? { role: 'close' } : { role: 'quit' },
+      { label: 'Rebuild Index', click: () => actions.rebuildIndex() },
+      ...(isMac ? [] : [{ type: 'separator' as const }, { role: 'quit' as const }]),
     ],
   })
 

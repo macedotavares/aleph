@@ -12,6 +12,7 @@ import {
   type WalkVia,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { closeWindow } from '../lib/ipc.js'
 import { reportWalk } from '../services/walks.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { primeBlockProperties } from '../hooks/useBlockProperties.js'
@@ -92,6 +93,19 @@ interface NavigationContextValue {
    * outside this context, the Calendar's day navigation.
    */
   crossFade: (update: () => void) => void
+  /**
+   * Tabs (W1, docs/plans/tabs-and-windows.md): a view per tab, each with
+   * its own Back and Forward and the places it remembers in each section.
+   * The active one is the view above; the others wait as they were left.
+   */
+  tabs: TabSummary[]
+  activeTabId: string
+  newTab: () => void
+  openInNewTab: (blockId: string) => Promise<void>
+  switchTab: (id: string) => void
+  closeTab: (id?: string) => void
+  /** The next tab (1) or the one before (-1), wrapping. */
+  cycleTab: (step: 1 | -1) => void
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
@@ -198,6 +212,35 @@ function isSameView(a: AppView, b: AppView): boolean {
       && a.hoistStack.join('/') === b.hoistStack.join('/')
   }
   return false
+}
+
+/** A tab as the tab bar shows it: its view. */
+export interface TabSummary {
+  id: string
+  view: AppView
+}
+
+/** A tab waiting while another shows: everything it had. */
+interface TabState extends TabSummary {
+  back: AppView[]
+  forward: AppView[]
+  sections: Partial<Record<Section, AppView>>
+}
+
+let tabCount = 0
+const newTabId = () => `tab-${++tabCount}`
+
+/** The view a block opens in: its home path, as a jump opens it. */
+function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
+  if (fullPath.length === 0) {
+    if (blockId === DAYS_BLOCK_ID) return { type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }
+    if (blockId === LIBRARY_BLOCK_ID) return { type: 'section', section: 'library' }
+    if (blockId === HOME_BLOCK_ID) return { type: 'section', section: 'home' }
+    if (blockId === PROPERTIES_BLOCK_ID) return { type: 'section', section: 'schema', segment: 'properties' }
+    if (blockId === TAGS_BLOCK_ID || blockId === SCHEMA_BLOCK_ID) return { type: 'section', section: 'schema', segment: 'tags' }
+    return null
+  }
+  return { type: 'block', rootId: fullPath[0]!, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
 }
 
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
@@ -364,18 +407,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     // Calendar is the exception: its section view auto-jumps to today's day
     // node, but a breadcrumb click on "Calendar" means "show me the calendar
     // root". Push a block view at the root so the today-default is bypassed.
-    if (fullPath.length === 0) {
-      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }, via)
-      else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' }, via)
-      else if (blockId === HOME_BLOCK_ID) pushView({ type: 'section', section: 'home' }, via)
-      else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'schema', segment: 'properties' }, via)
-      else if (blockId === TAGS_BLOCK_ID || blockId === SCHEMA_BLOCK_ID) {
-        pushView({ type: 'section', section: 'schema', segment: 'tags' }, via)
-      }
-      return
-    }
-    const rootId = fullPath[0]!
-    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }, via)
+    const next = blockView(blockId, fullPath, pathFrom)
+    if (next !== null) pushView(next, via)
   }, [pushView])
 
   const jumpToBlock = useCallback(async (blockId: string, via: JumpVia) => {
@@ -444,6 +477,105 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     else apply()
   }, [crossFade])
 
+  // Tabs (W1, docs/plans/tabs-and-windows.md). The active tab's state is
+  // the state above; `tabs` keeps the others as they were left, and the
+  // active one's entry is refreshed whenever a tab is chosen, opened or
+  // closed.
+  const [tabs, setTabs] = useState<TabState[]>(() => [
+    { id: newTabId(), view, back: [], forward: [], sections: {} },
+  ])
+  const [activeTabId, setActiveTabId] = useState(() => tabs[0]!.id)
+  const tabsRef = useRef(tabs)
+  tabsRef.current = tabs
+  const activeTabRef = useRef(activeTabId)
+  activeTabRef.current = activeTabId
+
+  /** Every tab, the active one as it is now. */
+  const withActive = useCallback((): TabState[] => {
+    return tabsRef.current.map(t =>
+      t.id === activeTabRef.current
+        ? { ...t, view: viewRef.current, back: backRef.current, forward: forwardRef.current, sections: sectionViewsRef.current }
+        : t,
+    )
+  }, [])
+
+  /** Shows `target` and keeps `all` as the tabs. */
+  const showTab = useCallback((all: TabState[], target: TabState) => {
+    const apply = () => {
+      viaRef.current = 'tab'
+      setTabs(all)
+      setActiveTabId(target.id)
+      activeTabRef.current = target.id
+      setBack(target.back)
+      setForward(target.forward)
+      setLastMove('push')
+      setView(target.view)
+      viewRef.current = target.view
+      sectionViewsRef.current = target.sections
+    }
+    if (!isGraph(viewRef.current) && !isGraph(target.view)) crossFade(apply)
+    else apply()
+  }, [crossFade])
+
+  const switchTab = useCallback((id: string) => {
+    if (id === activeTabRef.current) return
+    const all = withActive()
+    const target = all.find(t => t.id === id)
+    if (target) showTab(all, target)
+  }, [withActive, showTab])
+
+  /** A new tab after the active one, on `opens` (today's page by default, as the window opens). */
+  const openTab = useCallback((opens: AppView) => {
+    const all = withActive()
+    const tab: TabState = { id: newTabId(), view: opens, back: [], forward: [], sections: {} }
+    const at = all.findIndex(t => t.id === activeTabRef.current)
+    showTab([...all.slice(0, at + 1), tab, ...all.slice(at + 1)], tab)
+  }, [withActive, showTab])
+
+  const newTab = useCallback(() => openTab({ type: 'section', section: 'calendar' }), [openTab])
+
+  const openInNewTab = useCallback(async (blockId: string) => {
+    let stack: string[]
+    try {
+      stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
+    } catch {
+      return
+    }
+    const opens = blockView(blockId, stack, stack.length === 0 ? 0 : jumpPathFrom(stack))
+    if (opens !== null) openTab(opens)
+  }, [openTab])
+
+  /** Closes a tab, the active one by default; the window goes with its last. */
+  const closeTab = useCallback((id?: string) => {
+    const closing = id ?? activeTabRef.current
+    const all = withActive()
+    if (all.length <= 1) {
+      void closeWindow()
+      return
+    }
+    const at = all.findIndex(t => t.id === closing)
+    if (at === -1) return
+    const rest = all.filter(t => t.id !== closing)
+    if (closing !== activeTabRef.current) {
+      setTabs(rest)
+      return
+    }
+    showTab(rest, rest[Math.min(at, rest.length - 1)]!)
+  }, [withActive, showTab])
+
+  const cycleTab = useCallback((step: 1 | -1) => {
+    const all = tabsRef.current
+    if (all.length <= 1) return
+    const at = all.findIndex(t => t.id === activeTabRef.current)
+    switchTab(all[(at + step + all.length) % all.length]!.id)
+  }, [switchTab])
+
+  // The tab bar's list: the active tab as it is now.
+  const tabSummaries = useMemo<TabSummary[]>(
+    () => tabs.map(t => ({ id: t.id, view: t.id === activeTabId ? view : t.view })),
+    [tabs, activeTabId, view],
+  )
+
   const canGoBack = back.length > 0
   const canGoForward = forward.length > 0
   // One value while nothing in it changes. `App` renders this provider and
@@ -467,10 +599,18 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     canGoBack,
     canGoForward,
     crossFade,
+    tabs: tabSummaries,
+    activeTabId,
+    newTab,
+    openInNewTab,
+    switchTab,
+    closeTab,
+    cycleTab,
   }), [
     view, lastMove, activeSection, activeSegment, navigateToSection, navigateToSchemaSegment,
     navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
-    canGoBack, canGoForward, crossFade,
+    canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, newTab, openInNewTab, switchTab,
+    closeTab, cycleTab,
   ])
 
   return (

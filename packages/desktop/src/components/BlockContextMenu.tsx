@@ -52,6 +52,8 @@ interface BlockContextMenuProps {
   onTurnIntoCode?: (() => void) | undefined
   onTurnIntoText?: (() => void) | undefined
   onPickLanguage?: (() => void) | undefined
+  // Opens the block in a new tab (W1, docs/plans/tabs-and-windows.md).
+  onOpenInNewTab?: (() => void) | undefined
   // How the list under the block shows (V1, docs/plans/views.md): sort,
   // filter, group. Where the rendering shows the block's children.
   onView?: (() => void) | undefined
@@ -120,6 +122,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
     out.push('divider')
   }
   add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+  add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab)
   add('view', 'View…', p.onView)
   add('pin', 'Pin to sidebar', p.onPin)
   add('unpin', 'Unpin from sidebar', p.onUnpin)

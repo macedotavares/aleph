@@ -8,9 +8,10 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
-import { dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
 import { linkPreview } from '../link-preview.js'
+import { asWindow } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/walk-channels.js'
@@ -80,7 +81,11 @@ function scoped(
 }
 
 export function registerIpc(deps: IpcDeps): void {
-  ipcMain.handle('aleph:invoke', (_event, channel: string, given: Record<string, unknown>) => {
+  ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
+    // Its writes name its window (W1): the others refresh what they show.
+    asWindow(event.sender.id, () => invokeChannel(channel, given)))
+
+  const invokeChannel = (channel: string, given: Record<string, unknown>): unknown => {
     const handler = HANDLERS[channel]
     if (handler === undefined) throw new Error(`Unknown channel: ${channel}`)
 
@@ -118,6 +123,13 @@ export function registerIpc(deps: IpcDeps): void {
       console.error(`[ipc] ${channel}(${summariseArgs(args)}) failed:`, err)
       throw ipcFailure(channel, args, err)
     }
+  }
+
+  // Windows (W1, docs/plans/tabs-and-windows.md): a window's own id, which
+  // the graph-changed message names; and closing it, when its last tab goes.
+  ipcMain.handle('aleph:window_id', event => event.sender.id)
+  ipcMain.handle('aleph:close_window', event => {
+    BrowserWindow.fromWebContents(event.sender)?.close()
   })
 
   // A copy of rows (docs/plans/rows-on-the-clipboard.md): synchronous, the

@@ -71,6 +71,7 @@ import type {
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
+import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -668,6 +669,9 @@ setRawForRecord(rawLocalDataService)
  */
 const GRAPH_CHANGED_SETTLE_MS = 50
 
+/** How long another window's writes must pause before this one reads again (W1). */
+const OTHER_WINDOW_SETTLE_MS = 300
+
 /** How long writes must pause before the collapsed search nodes catch up. */
 const GRAPH_SETTLED_MS = 1000
 
@@ -677,6 +681,25 @@ const GRAPH_SETTLED_MS = 1000
  * signal for each. `GRAPH_SETTLED_TOPIC` follows once the writes pause.
  * Called once, by the app's entry.
  */
+/**
+ * Another window wrote (W1): a row's editor owns its text once painted, so
+ * the rows not being typed in take their block's text from the index again.
+ * No input event goes out, so nothing is written back.
+ */
+async function repaintEditorsFromIndex(): Promise<void> {
+  const active = document.activeElement
+  const editors = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')].filter(
+    el => el !== active && !el.contains(active),
+  )
+  const ids = [...new Set(editors.map(el => el.dataset['blockId']!))]
+  const blocks = await Promise.all(ids.map(id => ipc.getBlock(id).catch(() => null)))
+  const content = new Map(blocks.flatMap(b => (b === null ? [] : [[b.id, b.content] as const])))
+  for (const el of editors) {
+    const next = content.get(el.dataset['blockId']!)
+    if (next !== undefined && el !== document.activeElement && serializeEditorDOM(el) !== next) setEditorContent(el, next)
+  }
+}
+
 export function listenForGraphChanges(): void {
   const debounced = (topic: string, ms: number) => {
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -690,8 +713,24 @@ export function listenForGraphChanges(): void {
   }
   const changed = debounced(GRAPH_CHANGED_TOPIC, GRAPH_CHANGED_SETTLE_MS)
   const settled = debounced(GRAPH_SETTLED_TOPIC, GRAPH_SETTLED_MS)
-  ipc.onGraphChanged(() => {
+  // A write another window made (W1, docs/plans/tabs-and-windows.md): this
+  // window's lists and rows don't know of it, so everything on screen reads
+  // again, once the writes pause. A write with no window named, or this
+  // window's own, refreshes by topic as before.
+  let own: number | null = null
+  void ipc.windowId().then(id => {
+    own = id
+  })
+  let elsewhere: ReturnType<typeof setTimeout> | null = null
+  ipc.onGraphChanged(({ from }) => {
     changed()
     settled()
+    if (own === null || from.length === 0 || from.includes(own)) return
+    if (elsewhere !== null) clearTimeout(elsewhere)
+    elsewhere = setTimeout(() => {
+      elsewhere = null
+      bridgeBump()
+      void repaintEditorsFromIndex()
+    }, OTHER_WINDOW_SETTLE_MS)
   })
 }

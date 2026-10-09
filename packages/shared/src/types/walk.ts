@@ -44,6 +44,8 @@ export type WalkVia =
   | 'graph'
   /** The page followed its node to where Move to… sent it. */
   | 'follow'
+  /** A tab chosen, opened or closed (W1). */
+  | 'tab'
 
 /**
  * What the renderer reports. The main process adds the page on screen and

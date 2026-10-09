@@ -10,6 +10,7 @@ import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 
 /** A multi-selection the menu was opened on: the top-most selected rows. */
 export interface MenuBatch {
@@ -145,6 +146,7 @@ export function BlockMenu({
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
   // A pill's node, into one of the row's fields (FD1).
   const setFieldEntries = useFieldMentionEntries(blockId, pill, at !== null && !batch)
+  const { openInNewTab } = useNavigationContext()
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
   // while this rendering's text holds the caret (K1).
@@ -160,6 +162,7 @@ export function BlockMenu({
     // A node's names belong to one block too.
     onOtherNames: batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current),
     onView: batch || listView !== true ? undefined : () => setViewAnchor(anchorRef.current),
+    onOpenInNewTab: batch ? undefined : () => void openInNewTab(blockId),
     hasCheckbox,
     canDelete,
     // On a row of a multi-selection, Delete takes the whole selection.

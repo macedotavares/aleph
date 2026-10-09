@@ -42,7 +42,7 @@ The rest of the queue comes from the decision round of 2026-10-08 and 09, on eve
 15. **V1** ✅ shipped 2026-10-09, sort, filter and group, hiding completed tasks as its first filter (Outliner; [`docs/plans/views.md`](docs/plans/views.md)).
 16. **FD** ✅ shipped 2026-10-09, all five stages (FD1–FD5, [`docs/plans/fields.md`](docs/plans/fields.md)) Fields: defaults and system fields, "this node" in clauses, a mention into a field value, a clause on content kind, and a value's children (Properties & tags; Search; Org file). Its plan splits it into stages.
 17. **MD1** ✅ shipped 2026-10-09, figures for PDFs, audio and video ([`docs/plans/media-figures.md`](docs/plans/media-figures.md)). Then **MD2**, annotating a PDF, waiting on two choices (Outliner), and **MD3** ✅ shipped 2026-10-09, web embeds (Outliner).
-18. **W1** Tabs and a second window. Then **W2**, quick capture, and **W3**, split view (App & settings).
+18. **W1** ✅ shipped 2026-10-09, tabs and a second window ([`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md)). Then **W2**, quick capture, and **W3**, split view (App & settings).
 19. **E2** ✅ shipped 2026-10-09, text settings: three faces, a size, a width (Styling; [`docs/plans/text-settings.md`](docs/plans/text-settings.md)).
 20. **VZ1** Virtualizing the outliner. Then **VZ2**, the calendar's continuous scrolling (Outliner; Calendar & dates).
 
@@ -261,6 +261,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 - [ ] [FEATURE] Tabs, split view and a second window: more than one view open at a time, as Obsidian's tabs and splits, Tana's panels and Notion's tabs give. In the roadmap's Unscheduled list (spec §13.1). One view shows at a time today, with Back and Forward. Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1.
   Your answer, 2026-10-08, the design: tabs and a second window first, one model (a view per tab, each with its own Back and Forward); split panes follow on it, in phase 1 too.
+  Status: W1 shipped 2026-10-09 (`docs/plans/tabs-and-windows.md`): tabs, each with its own Back and Forward, a tab bar in the titlebar from two tabs, Cmd+T, Cmd+W, Ctrl+Tab, "Open in new tab" on a row's menu and Cmd+click on a pill; File › New Window opens a second window that sees what the first writes. Left open for W3: split view. Choices of mine, yours to change: a new tab opens on today's page, tabs last the session, the bar hides with one tab.
 - [ ] [FEATURE] Quick capture: a global shortcut that opens a small capture window above any app and adds a row to today's day node, as Things' Quick Entry does. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: phase 2's phone captures into today's day node too, so the two share a design: what a capture holds is phase 2's Decide first, question 3 (`docs/roadmap.md`).
   Your answer, 2026-10-08: joins phase 1, ahead of the phone, so its answer to what a capture holds serves phase 2's question 3 too.

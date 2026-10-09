@@ -89,7 +89,11 @@ declare global {
   interface Window {
     aleph: {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
-      onGraphChanged(callback: () => void): () => void
+      onGraphChanged(callback: (change: { from: number[] }) => void): () => void
+      onNewTab(callback: () => void): () => void
+      onCloseTab(callback: () => void): () => void
+      windowId(): Promise<number>
+      closeWindow(): Promise<void>
       onOpenSettings(callback: () => void): () => void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
@@ -131,8 +135,30 @@ function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 /** Called after any write in the main process. Returns the unsubscribe. */
-export function onGraphChanged(callback: () => void): () => void {
+export function onGraphChanged(callback: (change: { from: number[] }) => void): () => void {
   return window.aleph.onGraphChanged(callback)
+}
+
+/** Tabs and windows (W1, docs/plans/tabs-and-windows.md); no-ops under test, with no bridge. */
+export function onNewTab(callback: () => void): () => void {
+  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onNewTab(callback)
+}
+
+export function onCloseTab(callback: () => void): () => void {
+  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCloseTab(callback)
+}
+
+export async function windowId(): Promise<number | null> {
+  try {
+    return await window.aleph.windowId()
+  } catch {
+    return null
+  }
+}
+
+export async function closeWindow(): Promise<void> {
+  if (typeof window.aleph === 'undefined') return
+  await window.aleph.closeWindow()
 }
 
 /** The app menu's "Settings…" (and its Cmd+,). Returns the unsubscribe. */

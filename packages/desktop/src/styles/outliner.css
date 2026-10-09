@@ -5620,3 +5620,87 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .block-note {
   font-family: var(--font-text);
 }
+
+/* The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar's
+   row, after Back and Forward, once a window has two tabs. A tab is its
+   page's name, the caption size, the hover wash under the pointer; the one
+   showing takes the sidebar's selected fill and full ink; its × shows on
+   the tab under the pointer and on the active one. */
+.titlebar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
+  margin-left: var(--space-4);
+  overflow: hidden;
+}
+
+.titlebar-tab {
+  display: flex;
+  align-items: center;
+  min-width: 64px;
+  max-width: 200px;
+  height: 28px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+  flex: 0 1 auto;
+}
+
+.titlebar-tab:hover {
+  background: var(--surface-hover);
+}
+
+.titlebar-tab.is-active {
+  /* The sidebar's selected fill; no weight change, which would move the tabs. */
+  background: var(--surface-selected);
+  color: var(--ink);
+}
+
+.titlebar-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.titlebar-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: var(--space-1);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--ink-faint);
+  font-size: var(--icon-xs);
+  visibility: hidden;
+  cursor: default;
+}
+
+.titlebar-tab:hover .titlebar-tab-close,
+.titlebar-tab.is-active .titlebar-tab-close {
+  visibility: visible;
+}
+
+.titlebar-tab-close:hover {
+  background: var(--color-surface-2);
+  color: var(--ink);
+}
+
+.titlebar-tabs,
+.titlebar-tab-new {
+  -webkit-app-region: no-drag;
+}

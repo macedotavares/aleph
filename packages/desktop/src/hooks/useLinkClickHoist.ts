@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { localDataService } from '../services/local-data-service.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 
 // Returns a mouseDown handler that, when the event target is inside an
 // `.inline-link` span, opens the linked block. A link is a jump: the page
@@ -13,11 +14,13 @@ import { localDataService } from '../services/local-data-service.js'
 //
 // If `onAltClick` is supplied and the event has the Alt modifier, it is
 // invoked with the link block id instead of `onNavigate`. Used to open an
-// in-place portal view rather than hoist into the linked node.
+// in-place portal view rather than hoist into the linked node. With Cmd, it
+// opens in a new tab (W1, docs/plans/tabs-and-windows.md).
 export function useLinkClickHoist(
   onNavigate: (blockId: string) => void,
   onAltClick?: (linkBlockId: string) => void,
 ) {
+  const { openInNewTab } = useNavigationContext()
   return useCallback(
     async (e: ReactMouseEvent<HTMLElement>) => {
       // Primary button only. A right-click is the row menu's, which offers
@@ -42,6 +45,10 @@ export function useLinkClickHoist(
           onAltClick(linkId)
           return
         }
+        if (e.metaKey) {
+          void openInNewTab(linkId)
+          return
+        }
         onNavigate(linkId)
       } catch {
         // Target block was trashed (or otherwise unreachable). Mark the
@@ -49,6 +56,6 @@ export function useLinkClickHoist(
         target.dataset.trashed = 'true'
       }
     },
-    [onNavigate, onAltClick],
+    [onNavigate, onAltClick, openInNewTab],
   )
 }

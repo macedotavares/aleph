@@ -10,7 +10,8 @@ import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
-import { onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
+import { onCloseTab, onNewTab, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
+import { TabBar } from './components/TabBar.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
   NavigationProvider,
@@ -69,7 +70,7 @@ function MainTitlebar({
   scrolled: boolean
   onOpenSettings: () => void
 }) {
-  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection } =
+  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, newTab, closeTab, cycleTab } =
     useNavigationContext()
 
   useEffect(() => {
@@ -79,10 +80,25 @@ function MainTitlebar({
       // types `[` with Option+8 (K2, `eventMatches`).
       if (eventMatches('Mod+[', e)) { e.preventDefault(); navigateBack() }
       else if (eventMatches('Mod+]', e)) { e.preventDefault(); navigateForward() }
+      // The next tab and the one before (W1), as a browser's.
+      else if (eventMatches('Ctrl+Tab', e)) { e.preventDefault(); cycleTab(1) }
+      else if (eventMatches('Ctrl+Shift+Tab', e)) { e.preventDefault(); cycleTab(-1) }
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [navigateBack, navigateForward])
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [navigateBack, navigateForward, cycleTab])
+
+  // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
+  // menu before the window sees them.
+  useEffect(() => onNewTab(newTab), [newTab])
+  useEffect(() => onCloseTab(() => closeTab()), [closeTab])
+  // And in the palette.
+  useProvideActions('tabs', () => [
+    { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: newTab },
+    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => closeTab() },
+    { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => cycleTab(1) },
+    { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
+  ])
 
   // The graph fills the window with a fixed layer, so nothing ever scrolls
   // there and the band would never appear. It is also the one view where the
@@ -123,6 +139,7 @@ function MainTitlebar({
           <Icon name="arrow_right" size={20} />
         </button>
       </div>
+      <TabBar />
       <div className="main-titlebar-drag" />
       <div className="main-titlebar-right">
         <ProfileMenu onOpenSettings={onOpenSettings} />

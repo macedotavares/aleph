@@ -31,6 +31,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.attach-file', name: 'Attach file…', group: 'Row' },
   { id: 'row.move-to', name: 'Move to…', group: 'Row' },
   { id: 'row.view', name: 'View…', group: 'Row' },
+  { id: 'row.open-in-new-tab', name: 'Open in new tab', group: 'Row' },
   { id: 'row.pin', name: 'Pin to sidebar', group: 'Row' },
   { id: 'row.unpin', name: 'Unpin from sidebar', group: 'Row' },
   { id: 'row.turn-into-search', name: 'Turn into search node', group: 'Row' },
@@ -62,6 +63,10 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'app.palette', name: 'Command palette', group: 'App', keys: 'Mod+K' },
   { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', fixed: true },
   { id: 'app.sidebar', name: 'Show or hide the sidebar', group: 'App' },
+  { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', fixed: true },
+  { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', fixed: true },
+  { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab' },
+  { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab' },
   { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z' },
   { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z' },
 ]

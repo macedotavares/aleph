@@ -21,11 +21,25 @@ const api = {
    * Hear about every write the main process makes, whoever made it (see
    * `main/ipc/graph-changed.ts`). Returns the unsubscribe.
    */
-  onGraphChanged(callback: () => void): () => void {
-    const listener = () => callback()
+  onGraphChanged(callback: (change: { from: number[] }) => void): () => void {
+    const listener = (_e: unknown, change?: { from: number[] }) => callback(change ?? { from: [] })
     ipcRenderer.on('aleph:graph-changed', listener)
     return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
   },
+
+  /** Tabs and windows (W1): the app menu's New Tab and Close Tab, this window's id, closing it. */
+  onNewTab(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:new-tab', listener)
+    return () => ipcRenderer.removeListener('aleph:new-tab', listener)
+  },
+  onCloseTab(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:close-tab', listener)
+    return () => ipcRenderer.removeListener('aleph:close-tab', listener)
+  },
+  windowId: (): Promise<number> => ipcRenderer.invoke('aleph:window_id'),
+  closeWindow: (): Promise<void> => ipcRenderer.invoke('aleph:close_window'),
 
   /**
    * Hear the app menu's "Settings…" (main/menu.ts), whose Cmd+, accelerator

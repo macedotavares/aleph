@@ -2940,12 +2940,28 @@ Not built: filtering by tag, depth or date.
 
 ## 13. UI & Layout
 
-### 13.1 Tabs (unscheduled)
+### 13.1 Tabs and Windows
 
-Any block openable in its own tab, in a tab bar that persists across
-sessions, with split view. In no phase yet. Today one view shows at a time,
-Back and Forward step through the session's views (§11.12), and each launch
-opens on Today.
+W1, 2026-10-09 (`docs/plans/tabs-and-windows.md`). A window holds tabs, a
+view per tab, each with its own Back and Forward and the places it
+remembers in each section (§11.12).
+
+- **The tab bar** shows in the titlebar, after Back and Forward, once a
+  window has two tabs: each tab named by its page ("Project", "Friday,
+  9 October", "Today"), the one showing filled; a tab's × shows under the
+  pointer and on the active one; + opens a tab on today's page.
+- **Opening**: File › New Tab (Cmd+T) opens one on today's page; a row's
+  menu "Open in new tab", or Cmd+click on a pill, opens that node there.
+  File › Close Tab (Cmd+W) closes the tab, and the window with its last;
+  Ctrl+Tab and Ctrl+Shift+Tab step to the next tab and the one before.
+  Switching tabs cross-fades, as a section switch does.
+- **A second window**: File › New Window (Cmd+Shift+N) opens one beside
+  the focused one, with its own tabs; only the first keeps its size and
+  place. A write in one window reaches the other: it reads its lists and
+  rows again once the writes pause, the rows not being typed in taking
+  their text from the index.
+- Tabs last the session: each launch opens on Today, in one tab. Not
+  built: split view (W3), and quick capture's window (W2).
 
 ### 13.2 Launch and the Default View
 

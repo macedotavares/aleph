@@ -96,12 +96,23 @@ const MATERIAL =
 // be waste anywhere else — hence the flag rather than a default.
 const BACKGROUND = process.env['ALEPH_BACKGROUND'] === '1'
 
-function createWindow(): BrowserWindow {
+/**
+ * A window. The first is the one whose size and place are kept; another
+ * (File › New Window, W1, docs/plans/tabs-and-windows.md) opens beside the
+ * focused one, and keeps nothing.
+ */
+function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWindow {
   // The size and place it had last time, when they still land on a display
   // (`window-state.ts`); the default size otherwise.
   const stateDir = app.getPath('userData')
   const saved = readWindowState(stateDir)
-  const bounds = saved ? placeOnDisplays(saved, screen.getAllDisplays().map(d => d.workArea)) : null
+  const beside = opts.primary ? null : BrowserWindow.getFocusedWindow()?.getBounds() ?? null
+  const bounds =
+    beside !== null
+      ? { ...beside, x: beside.x + 32, y: beside.y + 32 }
+      : saved
+        ? placeOnDisplays(saved, screen.getAllDisplays().map(d => d.workArea))
+        : null
   const win = new BrowserWindow({
     ...(bounds ?? DEFAULT_WINDOW_SIZE),
     show: false,
@@ -124,12 +135,12 @@ function createWindow(): BrowserWindow {
     },
   })
 
-  if (bounds !== null && saved?.maximized === true) win.maximize()
+  if (opts.primary && bounds !== null && saved?.maximized === true) win.maximize()
   // Kept as the user leaves it: after a move or a resize ends, and on close.
   // The normal bounds, so a maximized window reopens maximized over the
   // size it restores to.
   const keepState = () => {
-    if (win.isDestroyed() || win.isFullScreen()) return
+    if (!opts.primary || win.isDestroyed() || win.isFullScreen()) return
     writeWindowState(stateDir, { ...win.getNormalBounds(), maximized: win.isMaximized() })
   }
   win.on('moved', keepState)
@@ -357,6 +368,19 @@ void app.whenReady().then(() => {
       const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
       if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.selectAll()
       else win?.webContents.send('aleph:select-all')
+    },
+    newTab: () => {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      win?.webContents.send('aleph:new-tab')
+    },
+    newWindow: () => {
+      createWindow({ primary: false })
+    },
+    closeTab: () => {
+      const win = BrowserWindow.getFocusedWindow()
+      if (win === null) return
+      if (win.webContents.isDevToolsFocused()) win.webContents.closeDevTools()
+      else win.webContents.send('aleph:close-tab')
     },
     pasteAsClones: () => {
       const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
