@@ -114,3 +114,7 @@ Trash under Go to.
   more". `listTrashEntries` leaves out every row with no block or no place
   to show; `TrashEntry.entry` is never null now, and the view's lost
   branch is gone. Empty trash still drops those rows.
+- R3, the actions: Restore and Delete for good, with when it went before
+  them, sit at the right of the row's first line. The trash row doesn't
+  wrap (`.trash-entry .outline-item-row`); its text cell shrinks and wraps
+  inside itself, where every row's text keeps two thirds of the row.

@@ -1699,11 +1699,25 @@ code.inline-code {
   padding: var(--space-3) 0;
 }
 
+/* The row keeps one line for its text and its extras: the text cell gives
+   way (it wraps inside itself), and when it went with the two actions sit
+   at the right, centred on the text's first line. */
+.trash-entry .outline-item-row {
+  flex-wrap: nowrap;
+}
+
+.trash-entry .block-title-cell {
+  min-width: 0;
+}
+
 .trash-entry-extras {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  flex: none;
+  height: calc(2 * var(--row-first-line-center));
   gap: var(--space-3);
-  margin-left: var(--space-4);
+  margin-left: auto;
+  padding-left: var(--space-4);
 }
 
 .trash-entry-when {
