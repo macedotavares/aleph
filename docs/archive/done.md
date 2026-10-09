@@ -7,6 +7,12 @@ Older history: [`fixes-and-improvements.md`](./fixes-and-improvements.md), the
 backlog before 2026-09-25, and [`roadmap-shipped.md`](./roadmap-shipped.md), the
 shipped stage write-ups.
 
+## 2026-10-09, VZ1's first stage
+
+- [x] [BUG] (Outliner) Typing slows as a page grows: 20 characters typed in a row take 26 ms on a page of 500 rows, 100 ms at 2,000 and 309 ms at 5,000 (packaged app, headless, 2026-10-09; `docs/plans/virtualization.md`, Measured). Something does work for every row on each keystroke or save. VZ1's plan takes it first. Filed 2026-10-09, by the autopilot.
+  Claude, 2026-10-09, autopilot: profiled at 5,000 rows. A keystroke costs about 1 ms of script. The save after each pause in typing costs the rest: it bumps `children:<parent>` (`saveContent` in `useBlockEditor.ts`), the list is fetched again, and every row renders again, 209 ms of `OutlineItem` renders, since `OutlineItem` isn't memoized and every row takes a new `item` and a new `siblings` array. A fix keeps an unchanged row's props the same (the list's unchanged items kept by identity, `siblings` read when a key needs it) and memoizes the row. Stopped there: `siblings` is read in 28 places in `OutlineItem`, a refactor to plan with you.
+  Status: fixed 2026-10-09 (VZ1, stage 1). Measured with a render counter: every row rendered twice per save, 10,003 renders at 5,000 rows, and the memoized row alone changed nothing, since the renders came from context: the page re-renders on the list's bump and the graph's settle, and two providers under it wrote their value anew each time. Now an unchanged row keeps its object, the row and the list under the title are memoized (`siblings` compared by block, placement and position, which is all the row reads of them, so no refactor), and the two providers keep their value. Rows rendered per save: 5. Long tasks after a save: none at 500 and 2,000 rows, up to 62 ms at 5,000 (from 1.1 to 2.0 s). 20 characters: 19 to 32 ms at 500, 62 to 152 ms at 2,000, 180 to 430 ms at 5,000, the rest being the keystroke on a 40,000-node document, which stage 3's windowing takes. The whole e2e suite ran on it.
+
 ## 2026-10-09, the third look and the answers
 
 - [x] [BUG] (Outliner) V1: "the clear button is not vertically aligned to the middle of the chips." Filed 2026-10-09, from your third look.
