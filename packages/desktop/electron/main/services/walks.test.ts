@@ -41,8 +41,13 @@ function setup() {
   dirs.push(dir)
   const db = openDatabase(dir)
   loadWorkspace(db, SOURCE)
-  // Two hours ago, so every event is in the log's 14 days and none ahead of now.
-  let t = Date.now() - 2 * 60 * MIN
+  // Yesterday at noon: every event is in the log's 14 days, none is ahead of
+  // now, and a test's walks, a few hours at most, stay on one day. Two
+  // hours before now crossed midnight in a run between 00:00 and 02:30.
+  const noon = new Date()
+  noon.setDate(noon.getDate() - 1)
+  noon.setHours(12, 0, 0, 0)
+  let t = noon.getTime()
   let prefs: Preferences = { recordWalks: true }
   const preferences: PreferenceStore = { get: () => prefs, set: p => { prefs = { ...prefs, ...p } } }
   const walks = createWalkLog(openWalksDb(dir), { preferences, now: () => t })

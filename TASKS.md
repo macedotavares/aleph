@@ -328,6 +328,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 
 ### Tests & tooling
 
+- [x] [CHORE] `walks.test.ts`, "lists the day's walks, marked when they made something", failed in any run between midnight and about 02:30: the log started two hours before now, so its walks crossed into the day before. Found 2026-10-09 by Claude, autopilot, at 01:45.
+  Status: the test's clock starts at noon the day before, so a test's walks stay on one day; passes at any hour.
 - [ ] [CHORE] Tauri and Supabase leftovers: `packages/desktop/vite.config.ts` (the `TAURI_` env prefix, port 1420, `chrome105`), still used by the package's `build` and `dev` scripts; `shared/types/commands.ts` ("mirrors Rust structs", no importers); empty `src-tauri/` folders on disk; `docker-compose.yml` building a Dockerfile that doesn't exist, with Supabase variables; the API's config requiring Supabase env, its Bearer-token stub, and `.env.example`. The API's part goes with phase 3's N3. Found 2026-09-29 by the spec audit.
   Claude, 2026-10-05, autopilot: the desktop part is gone. `vite.config.ts` went, and the package's `build` and `dev` scripts run electron-vite, as `package` already did; `shared/types/commands.ts` went with its re-export. Left: `src-tauri/` is not empty, it holds 2.8 GB of untracked Rust build output (`target/`) and a `.claude` folder, so deleting it is yours to do; the API's part goes with N3.
   Claude, 2026-10-09, decision round: `src-tauri/` is gone from disk (checked), so nothing here waits on you. Left: the API's part, with phase 3's N3.
