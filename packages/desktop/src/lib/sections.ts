@@ -11,8 +11,14 @@ export const SECTION_LABELS: Record<Section, string> = {
   library: 'Library',
   schema: 'Schema',
   graph: 'Graph',
+  trash: 'Trash',
 }
 
 export const SIDEBAR_SECTIONS: Section[] = ['home', 'calendar', 'graph']
 
-export const MENU_SECTIONS: Section[] = ['library', 'schema']
+/**
+ * Folded at the sidebar's bottom, behind its disclosure button (TV1,
+ * docs/plans/trash-view.md): the Library, Schema and the Trash. The profile
+ * menu holds Settings alone.
+ */
+export const FOLDED_SECTIONS: Section[] = ['library', 'schema', 'trash']

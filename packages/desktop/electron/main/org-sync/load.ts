@@ -1101,9 +1101,10 @@ export function settleUnheadedBlocks(db: Database, now: number, trashedSet: Read
       'SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL)',
   ).run()
 
-  // 7. Drop trash rows with no matching block — whatever kept the uuid alive
-  //    has gone.
-  db.prepare('DELETE FROM trash WHERE block_id NOT IN (SELECT id FROM blocks)').run()
+  // 7. A trash row whose block the file no longer holds stays: it is the
+  //    trash list, ids and times, which the Trash view reads back from
+  //    history (TV1, docs/plans/trash-view.md). It went until 2026-10-09,
+  //    and every open emptied the trash.
 
   return filed
 }

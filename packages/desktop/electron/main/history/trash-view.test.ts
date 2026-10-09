@@ -1,0 +1,117 @@
+// The Trash view (TV1, docs/plans/trash-view.md): a trashed block's rows go
+// at the next open, and the view reads them back from history; Restore
+// brings the block back to the file; Delete for good forgets it; an empty
+// node is left out, and duplicates from one place show as one.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createBlock } from '../services/blocks.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { deleteForGood, emptyTrash, listTrashEntries } from '../services/trash-view.js'
+import { createWorkspaceSession, type OutsideEditPrompts, type WorkspaceSession } from '../workspace-session.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
+const HOME = '00000000-0000-0000-0000-000000000008'
+const NOTE = 'tv000000-0000-4000-a000-000000000001'
+const CHILD = 'tv000000-0000-4000-a000-000000000002'
+const OTHER = 'tv000000-0000-4000-a000-000000000003'
+const h = (lvl: number, title: string, id: string) =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-08 Thu 09:00]\n:END:\n`
+const ORG =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', HOME) +
+  h(3, 'A note worth keeping', NOTE) +
+  h(4, 'with a row under it', CHILD) +
+  h(3, 'Another', OTHER)
+
+let root: string
+let org: string
+let session: WorkspaceSession | null = null
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-trash-view-'))
+  mkdirSync(join(root, 'workspace'), { recursive: true })
+  org = join(root, 'workspace', 'notes.org')
+  writeFileSync(org, ORG)
+})
+
+afterEach(() => {
+  session?.close()
+  session = null
+  rmSync(root, { recursive: true, force: true })
+})
+
+function start(): WorkspaceSession {
+  const prompts: OutsideEditPrompts = { ask: () => 'load', askLater: () => Promise.resolve('load'), reload: () => {} }
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, prompts, undefined, GIT)
+  s.open({ path: org, dir: join(root, 'workspace'), status: 'ready' })
+  session = s
+  return s
+}
+
+/** Close, committing what is pending, and open again: the trashed rows go. */
+function relaunch(): WorkspaceSession {
+  session?.close()
+  session = null
+  return start()
+}
+
+describe('the Trash view', () => {
+  it('reads a trashed block back from history after a relaunch, and restores it', async () => {
+    let s = start()
+    trashBlock(s.getCtx()!, NOTE)
+    s.flush()
+    expect(readFileSync(org, 'utf8')).not.toContain(NOTE)
+    s = relaunch()
+    const ctx = s.getCtx()!
+    expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(NOTE)).toBeUndefined()
+
+    const entries = await listTrashEntries(ctx)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.ids).toEqual([NOTE])
+    expect(entries[0]!.entry?.block.content).toBe('A note worth keeping')
+    expect(entries[0]!.entry?.ancestors.map(a => a.blockId)).toContain(HOME)
+    expect(entries[0]!.children).toBe(1)
+
+    restoreBlock(ctx, NOTE)
+    s.flush()
+    const text = readFileSync(org, 'utf8')
+    expect(text).toContain(`:ID: ${NOTE}`)
+    expect(text).toContain(`:ID: ${CHILD}`)
+    expect(text.indexOf(NOTE)).toBeLessThan(text.indexOf(OTHER))
+  })
+
+  it('forgets a block deleted for good, and empties', async () => {
+    let s = start()
+    trashBlock(s.getCtx()!, NOTE)
+    trashBlock(s.getCtx()!, OTHER)
+    s.flush()
+    s = relaunch()
+    const ctx = s.getCtx()!
+    expect((await listTrashEntries(ctx)).map(e => e.ids[0])).toEqual([OTHER, NOTE])
+    deleteForGood(ctx, [NOTE])
+    expect((await listTrashEntries(ctx)).map(e => e.ids[0])).toEqual([OTHER])
+    expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id IN (?, ?)').get(NOTE, CHILD)).toBeUndefined()
+    emptyTrash(ctx)
+    expect(await listTrashEntries(ctx)).toEqual([])
+  })
+
+  it('leaves an empty node out, and shows duplicates from one place as one', async () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    const empty = createBlock(ctx, '', null, HOME, 'zz')
+    const a = createBlock(ctx, 'Call Ana', null, HOME, 'zza')
+    const b = createBlock(ctx, 'Call Ana', null, HOME, 'zzb')
+    trashBlock(ctx, empty.block.id)
+    trashBlock(ctx, a.block.id)
+    trashBlock(ctx, b.block.id)
+    const entries = await listTrashEntries(ctx)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.ids.sort()).toEqual([a.block.id, b.block.id].sort())
+  })
+})

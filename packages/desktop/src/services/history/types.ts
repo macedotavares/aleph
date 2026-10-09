@@ -50,6 +50,8 @@ export type Command =
       blockType?: string | null
     }
   | { kind: 'trashBlock'; blockId: string }
+  // A block brought back from the Trash view (TV1): undo puts it back in the trash.
+  | { kind: 'restoreFromTrash'; blockId: string }
   | {
       kind: 'createPlacement'
       placementId: string

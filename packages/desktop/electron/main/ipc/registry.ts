@@ -17,6 +17,7 @@ import * as search from '../services/search.js'
 import * as graph from '../services/graph.js'
 import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
+import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as tagTrails from '../services/tag-trails.js'
@@ -206,7 +207,10 @@ export const HANDLERS: Record<string, Handler> = {
   // --- trash ----------------------------------------------------------------
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
   restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
-  list_trash: c => trash.listTrash(c),
+  // The Trash view (TV1): what the trash holds, read back from history.
+  list_trash_entries: c => trashView.listTrashEntries(c),
+  delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
+  empty_trash: c => trashView.emptyTrash(c),
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),
 
   // --- graph ----------------------------------------------------------------

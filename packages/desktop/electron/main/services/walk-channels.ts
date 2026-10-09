@@ -254,7 +254,9 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- trash ----------------------------------------------------------------
   trash_block: on('blockId'),
   restore_block: on('blockId'),
-  list_trash: READ,
+  list_trash_entries: UPKEEP,
+  delete_for_good: about(x => ({ ids: x['ids'] })),
+  empty_trash: about(() => ({})),
   is_block_trashed: READ,
 
   // --- graph: positions are the graph's layout, kept as collapse is ---------

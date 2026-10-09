@@ -1,6 +1,6 @@
 // The path is the way you came (docs/plans/library-out-of-paths.md, §1): a
 // jump opens a page with no path, marks no section when it lands in the
-// Library or Pinned, and no section remembers it, so the profile menu's
+// Library or Pinned, and no section remembers it, so the sidebar's
 // Library still opens the Library after a link opened a tagged node.
 
 import { describe, expect, it, vi } from 'vitest'
@@ -72,6 +72,16 @@ describe('a jump', () => {
     expect(nav().activeSection).toBeNull()
     act(() => nav().navigateToSection('library'))
     expect(nav().view).toEqual({ type: 'section', section: 'library' })
+  })
+
+  it('the Library returns to the page walked to from it', () => {
+    // A page walked to from the Library has a "Library" crumb back to the
+    // list, so the Library returns there, as Home does (2026-10-06).
+    const { nav } = mount()
+    act(() => nav().navigateToBlock('solaris', [LIBRARY_BLOCK_ID], 0, 'link'))
+    act(() => nav().navigateToSection('home'))
+    act(() => nav().navigateToSection('library'))
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'solaris', pathFrom: 0 })
   })
 
   it('into Pinned marks no section', () => {

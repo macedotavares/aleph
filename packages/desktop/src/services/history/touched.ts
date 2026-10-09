@@ -21,6 +21,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'updateBlock':
       case 'createBlock':
       case 'trashBlock':
+      case 'restoreFromTrash':
       case 'addTag':
       case 'removeTag':
       case 'setBlockKind':

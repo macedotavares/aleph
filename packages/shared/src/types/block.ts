@@ -721,11 +721,6 @@ export interface BlockProperty {
   updatedAt: number
 }
 
-export interface TrashEntry {
-  blockId: string
-  trashedAt: number
-}
-
 export interface CalendarYear {
   id: string
   year: number
@@ -828,4 +823,19 @@ export interface RelabelReceipt {
   values: Array<{ id: string; before: string; after: string }>
   /** The renamed block's other names column, when the rename dropped one. */
   names: { before: string | null; after: string | null } | null
+}
+
+/**
+ * A row of the Trash view (TV1, docs/plans/trash-view.md): a trashed block
+ * as References lists one, with where it was, when it went, and the
+ * trashed blocks it stands for (exact duplicates from the same place, newest
+ * first). `entry` is null for a block no version of the file holds any more:
+ * listed by its id and time, with nothing to restore.
+ */
+export interface TrashEntry {
+  ids: string[]
+  trashedAt: number
+  entry: ReferenceEntry | null
+  /** Rows under it, which the view leaves folded. */
+  children: number
 }

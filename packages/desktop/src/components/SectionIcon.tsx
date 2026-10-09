@@ -7,6 +7,7 @@ const SECTION_ICONS = {
   library: 'library',
   schema: 'flowchart',
   graph: 'molecule',
+  trash: 'delete',
 } as const satisfies Record<Section, string>
 
 /**

@@ -1,0 +1,232 @@
+// The Trash view (TV1, docs/plans/trash-view.md): what the trash holds, read
+// back from history when the index no longer has it; Delete for good; Empty.
+//
+// A trashed block's rows stay for the session, for undo, and the next open
+// drops them (`compactUnwritten`), keeping the trash row: its id and time.
+// So when the view lists, a trash row whose block the index lost is read
+// back from the newest version of the file that holds it, its rows and
+// everything under it copied into the index, still in the trash. Nothing
+// new is stored: the next open drops them again.
+
+import type { Database } from 'better-sqlite3'
+import type { ReferenceEntry, TrashEntry } from '@aleph/shared'
+import { compactUnwritten } from '../org-sync/compact.js'
+import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
+import { buildAncestorPaths } from './placements.js'
+
+/** The newest file text that holds `blockId`, or null when none does. */
+async function textHolding(ctx: Ctx, blockId: string): Promise<string | null> {
+  const history = ctx.history
+  if (history === undefined) return null
+  const marker = `:ID: ${blockId}\n`
+  const entries = await history.versionsOf(blockId)
+  for (const e of entries.slice(0, 8)) {
+    const text = await history.textAt(e.commit)
+    if (text.includes(marker)) return text
+    const parent = await history.parentOf(e.commit)
+    if (parent !== null) {
+      const before = await history.textAt(parent)
+      if (before.includes(marker)) return before
+    }
+  }
+  return null
+}
+
+/** `rootId` and every block under it in `db`, through every placement. */
+function subtree(db: Database, rootId: string): string[] {
+  return db
+    .prepare(
+      `WITH RECURSIVE sub(id) AS (
+         SELECT ? UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
+       )
+       SELECT id FROM sub`,
+    )
+    .pluck()
+    .all(rootId) as string[]
+}
+
+/**
+ * Copy `rootId`'s rows, and everything under it, from `version` into `live`:
+ * the blocks the index lacks, with their tags, fields, values and queries,
+ * the child lists under them, and the root's own place when its parent is
+ * still there. A block the index still holds (a clone placed elsewhere)
+ * keeps its live rows.
+ */
+export function copyTrashedSubtree(version: Database, live: Database, rootId: string): void {
+  const ids = subtree(version, rootId)
+  const has = live.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
+  const missing = ids.filter(id => has.get(id) === undefined)
+  if (missing.length === 0) return
+  const fresh = new Set(missing)
+  const rows = (sql: string, ...args: unknown[]) => version.prepare(sql).all(...args) as Array<Record<string, unknown>>
+  const insert = (table: string, row: Record<string, unknown>, ignore = true) => {
+    const cols = Object.keys(row)
+    try {
+      live
+        .prepare(`INSERT ${ignore ? 'OR IGNORE ' : ''}INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
+        .run(...cols.map(c => row[c] as never))
+    } catch {
+      // A row that points at something gone since (a definition deleted):
+      // left out, as a load leaves out what it can't place.
+    }
+  }
+  live.transaction(() => {
+    const valueBlocks = new Set<string>()
+    for (const id of missing) {
+      for (const r of rows('SELECT * FROM blocks WHERE id = ?', id)) insert('blocks', r)
+      for (const t of ['block_tags', 'block_search_queries', 'block_hidden_fields']) {
+        for (const r of rows(`SELECT * FROM ${t} WHERE block_id = ?`, id)) insert(t, r)
+      }
+      for (const bp of rows('SELECT * FROM block_properties WHERE block_id = ?', id)) {
+        insert('block_properties', bp)
+        for (const v of rows('SELECT * FROM block_property_values WHERE property_id = ?', bp['id'])) {
+          insert('block_property_values', v)
+          if (typeof v['ref_block_id'] === 'string') valueBlocks.add(v['ref_block_id'])
+        }
+      }
+    }
+    // A value's own block, which no placement reaches.
+    for (const id of valueBlocks) {
+      if (has.get(id) !== undefined) continue
+      for (const r of rows('SELECT * FROM blocks WHERE id = ?', id)) insert('blocks', r)
+    }
+    const placed = live.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+    for (const id of ids) {
+      if (!fresh.has(id) && id !== rootId) continue
+      for (const p of rows('SELECT * FROM placements WHERE parent_id = ?', id)) {
+        if (placed.get(p['block_id'], id) === undefined) insert('placements', p)
+      }
+    }
+    // The root's own place, under a parent still there.
+    for (const p of rows('SELECT * FROM placements WHERE block_id = ?', rootId)) {
+      if (has.get(p['parent_id']) === undefined || placed.get(rootId, p['parent_id']) !== undefined) continue
+      insert('placements', p)
+    }
+  })()
+}
+
+/** Read `blockId` back from history into the index, still trashed. Whether it is there now. */
+export async function reviveTrashed(ctx: Ctx, blockId: string): Promise<boolean> {
+  const { db } = ctx
+  if (db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck().get(blockId) !== undefined) return true
+  if (ctx.versions === undefined) return false
+  const text = await textHolding(ctx, blockId)
+  if (text === null) return false
+  const version = ctx.versions.scratchDb(text)
+  try {
+    copyTrashedSubtree(version, db, blockId)
+  } finally {
+    version.close()
+  }
+  return db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck().get(blockId) !== undefined
+}
+
+/** What the trash holds, newest first, for the view. */
+export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
+  const { db } = ctx
+  const trash = db.prepare('SELECT block_id AS id, trashed_at AS at FROM trash ORDER BY trashed_at DESC').all() as Array<{
+    id: string
+    at: number
+  }>
+  for (const t of trash) await reviveTrashed(ctx, t.id)
+
+  const trashed = new Set(trash.map(t => t.id))
+  const blockOf = db.prepare(`SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)
+  const placementOf = db.prepare(`SELECT ${PLACEMENT_COLUMNS} FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1`)
+  const childCount = db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck()
+  const valueCount = db
+    .prepare('SELECT COUNT(*) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
+    .pluck()
+  const tagCount = db.prepare('SELECT COUNT(*) FROM block_tags WHERE block_id = ?').pluck()
+  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
+
+  // Under a trashed block, a block is that block's: listed with it.
+  const underTrashed = (id: string): boolean => {
+    let level = [id]
+    for (let depth = 0; depth < 30 && level.length > 0; depth++) {
+      const up = level.flatMap(x => parentsOf.all(x) as string[])
+      if (up.some(p => trashed.has(p))) return true
+      level = up
+    }
+    return false
+  }
+
+  type Row = { id: string; at: number; block: BlockRow | undefined; placement: PlacementRow | undefined; children: number }
+  const rows: Row[] = []
+  for (const t of trash) {
+    if (underTrashed(t.id)) continue
+    const block = blockOf.get(t.id) as BlockRow | undefined
+    const placement = placementOf.get(t.id) as PlacementRow | undefined
+    const children = (childCount.get(t.id) as number) ?? 0
+    // An empty node (no text, no links, no values, nothing under it)
+    // bypasses the trash: nothing in it to get back.
+    if (block !== undefined && block.content.trim() === '' && children === 0 && valueCount.get(t.id) === 0 && tagCount.get(t.id) === 0) {
+      continue
+    }
+    rows.push({ id: t.id, at: t.at, block, placement, children })
+  }
+
+  // Exact duplicates from the same place, with nothing under them, as one.
+  const groups = new Map<string, Row[]>()
+  const order: string[] = []
+  for (const r of rows) {
+    const key =
+      r.block !== undefined && r.placement !== undefined && r.children === 0
+        ? `${r.placement.parent_id}\u0000${r.block.content}`
+        : `own\u0000${r.id}`
+    const g = groups.get(key)
+    if (g === undefined) {
+      groups.set(key, [r])
+      order.push(key)
+    } else g.push(r)
+  }
+
+  const heads = order.map(k => groups.get(k)![0]!)
+  const paths = buildAncestorPaths(ctx, heads.map(r => r.placement?.parent_id ?? null))
+  return order.map(k => {
+    const group = groups.get(k)!
+    const head = group[0]!
+    let entry: ReferenceEntry | null = null
+    if (head.block !== undefined && head.placement !== undefined) {
+      entry = {
+        block: toBlock(head.block),
+        placement: toPlacement(head.placement),
+        placementCount: 1,
+        referenceCount: 0,
+        ancestors: (head.placement.parent_id !== null ? paths.get(head.placement.parent_id) : undefined) ?? [],
+      }
+    }
+    return { ids: group.map(r => r.id), trashedAt: head.at, entry, children: head.children }
+  })
+}
+
+/** The blocks only `rootId` holds: it and what lives nowhere else. */
+function ownedBy(db: Database, rootId: string): string[] {
+  const ids = subtree(db, rootId)
+  const inside = new Set(ids)
+  const elsewhere = db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
+  return ids.filter(id => id === rootId || (elsewhere.all(id) as Array<string | null>).every(p => p !== null && inside.has(p)))
+}
+
+/**
+ * Delete `ids` for good: their rows and everything only they held leave the
+ * index, and the trash forgets them. History keeps every version.
+ */
+export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
+  const { db } = ctx
+  const trashed = ids.filter(id => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) !== undefined)
+  if (trashed.length === 0) return
+  const drop = new Set<string>()
+  for (const id of trashed) for (const x of ownedBy(db, id)) drop.add(x)
+  compactUnwritten(db, [...drop])
+  const forget = db.prepare('DELETE FROM trash WHERE block_id = ?')
+  db.transaction(() => {
+    for (const id of trashed) forget.run(id)
+  })()
+  ctx.requestOrgSync()
+}
+
+/** Everything in the trash, for good. */
+export function emptyTrash(ctx: Ctx): void {
+  deleteForGood(ctx, ctx.db.prepare('SELECT block_id FROM trash').pluck().all() as string[])
+}

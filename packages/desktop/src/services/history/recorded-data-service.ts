@@ -111,7 +111,15 @@ export class RecordedLocalDataService implements LocalDataService {
   semanticStatus() { return this.raw.semanticStatus() }
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
-  listTrash(): Promise<Block[]> { return this.raw.listTrash() }
+  listTrashEntries() { return this.raw.listTrashEntries() }
+  /** Restore from the Trash view (TV1): one undo step. */
+  async restoreFromTrash(blockId: string) {
+    await this.raw.restoreBlock(blockId)
+    historyStore.run({ kind: 'restoreFromTrash', blockId }, blockId)
+  }
+  // Gone for good: no undo step, as the view asks first.
+  deleteForGood(ids: string[]) { return this.raw.deleteForGood(ids) }
+  emptyTrash() { return this.raw.emptyTrash() }
   isBlockTrashed(blockId: string) { return this.raw.isBlockTrashed(blockId) }
   // Recorded by the note run in text-edit-coalesce, one step per editing run.
   setBlockNote(id: string, note: string) { return this.raw.setBlockNote(id, note) }

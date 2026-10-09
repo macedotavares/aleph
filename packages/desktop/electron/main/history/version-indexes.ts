@@ -77,6 +77,11 @@ export class VersionIndexes {
     }
   }
 
+  /** A scratch index of `text` the caller closes: the Trash's read back (TV1). */
+  scratchDb(text: string): Db {
+    return this.scratch(text).db
+  }
+
   /** A scratch index of `text`, in memory, read the way a launch reads the file. */
   private scratch(text: string): Ctx {
     const db = new Database(':memory:')

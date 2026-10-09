@@ -1,13 +1,13 @@
-// Trash service: soft-delete, restore, listing, and the tag-template cascade.
+// Trash service: soft-delete, restore, and the tag-template cascade. The
+// Trash view's listing is `trash-view.ts`.
 //
 // Trashing is a row in `trash`, never a DELETE — restore has to be able to put
 // the block back exactly where it was, and the org writer decides what to emit
 // by joining against this table.
 
-import type { Block } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import { fieldsParentsOfBlock, reconcileTagFields } from './blocks.js'
-import { AppError, nowMs, toBlock, type BlockRow, type Ctx } from './context.js'
+import { AppError, nowMs, type Ctx } from './context.js'
 import { reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'
 
@@ -128,21 +128,4 @@ export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
       .pluck()
       .get(blockId) as number | undefined) ?? 0
   return trashed !== 0
-}
-
-export function listTrash(ctx: Ctx): Block[] {
-  // Most-recently-trashed first: the trash view is a recovery surface, so the
-  // block the user just lost has to be at the top.
-  const rows = ctx.db
-    .prepare(
-      `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind
-         FROM blocks b
-         JOIN trash t ON t.block_id = b.id
-         ORDER BY t.trashed_at DESC`,
-    )
-    .all() as BlockRow[]
-
-  // `template_tag` is deliberately not selected — the trash list reports it as
-  // absent regardless of what the row holds.
-  return rows.map(row => toBlock({ ...row, template_tag: null }))
 }

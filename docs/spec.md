@@ -1117,9 +1117,9 @@ the file's text wins.
 |---|---|---|
 | Root | `* Root` | never shown |
 | Home | `** Home`, Root's first child | Home, first in the sidebar |
-| Library | `** Library` | Library, in the profile menu |
+| Library | `** Library` | Library, folded at the sidebar's bottom |
 | Calendar | `** Calendar` | Calendar, in the sidebar |
-| Schema | `** Schema` | Schema, in the profile menu |
+| Schema | `** Schema` | Schema, folded at the sidebar's bottom |
 | Tags | `*** Tags`, under Schema | Schema's Tags segment |
 | Properties | `*** Properties`, under Schema | Schema's Properties segment |
 | Favorites | `** Favorites` | the sidebar's "Pinned" section |
@@ -1160,8 +1160,9 @@ bell, Shift+Enter still makes a first child, and a row emptied there goes
 only when it is an orphan. Deleting a top-level row dissolves the node
 (§8.3).
 
-Its place in the profile menu is on trial (2026-09-26), and the Library's
-layout in the file is an open Emacs decision.
+It is folded at the sidebar's bottom, with Schema and the Trash (TV1,
+2026-10-09), and the Library's layout in the file is an open Emacs
+decision.
 
 ### 6.4 Calendar
 
@@ -1705,9 +1706,28 @@ clone reaches its other places.
 ### 8.1 The Deletion Model
 
 A deleted block goes to the trash, a table in the index, and leaves the org
-file at the next write. Recovery is undo, for the session: there is no Trash
-view, and a trashed block is gone once the app relaunches. A link to a
+file at the next write. Recovery is undo, and the Trash. A link to a
 trashed node is struck through in subdued ink and goes nowhere.
+
+**The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section
+folded at the sidebar's bottom. It lists every trashed block, newest first,
+each a read-only row with its children folded under it, where it was above
+it, and when it went beside it. The trash list keeps only ids and times: the
+next open drops a trashed block's rows, and the view reads each one back
+from history (§8.5), from the newest version of the file that holds its
+`:ID:`. A block stays until it is deleted for good or the trash is emptied.
+
+- **Restore** puts the block back under the parent it had, at its place, as
+  undo does; a parent gone since files it in the Library. One undo step.
+- **Delete for good** drops the block and what only it held from the index
+  and the trash list, after a confirm. Undo can't bring it back; the
+  history keeps every version of the file.
+- **Empty trash**, at the top, asks first, and takes everything.
+- **An empty node** (no text, links, values or children) is left out, and
+  trashed blocks with the same text from the same place, with nothing under
+  them, show as one row with a count.
+- A block no version of the file holds is listed by its time alone, with
+  Delete for good.
 
 What Delete does depends on the row:
 
@@ -2541,7 +2561,7 @@ above the rows it crosses. On a page with no path, Cmd+Shift+. goes Back.
 Behind the path, a jump opens the node through its home path, so the
 title's row menu acts on its home placement as before, and References lists
 every place, the one the page sits on included. A jump into a node the
-Library files marks no section in the sidebar or the profile menu.
+Library files marks no section in the sidebar.
 
 **The title is a row** for ↑/↓, with the row's menu, Alt+Enter for its note,
 Cmd+Enter and `[] ` for a checkbox, and the # menu. Enter does nothing there
@@ -2551,8 +2571,8 @@ and a paste stays on one line. It is its own renderer today (audit R12).
 through the views visited this session: sections, Schema segments, graph
 focus, hoisted blocks. A new visit clears Forward. Each step back or forward
 returns the page to where it was scrolled (since 2026-10-05). Clicking a
-section in the sidebar, or the Library or Schema in the profile menu,
-returns to the last view you walked to there; a jump is no visit.
+section in the sidebar returns to the last view you walked to there; a
+jump is no visit.
 
 **The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
 Next day and the date picker.
@@ -2847,6 +2867,11 @@ view is not built.
   opens its node with no breadcrumbs (§11.12). Deleting a node's last place
   outside the Library takes its pin too, in the same undo step (since
   2026-10-06). Reordering pins by dragging waits on audit item R4.
+- **Folded at its bottom**: Library, Schema and Trash, behind a chevron
+  button (TV1, 2026-10-09). Open or shut is remembered on this machine, and
+  the group shows while one of the three is in view. Cmd+4 and Cmd+5 open
+  the Library and Schema, folded or not; the palette offers all three under
+  Go to.
 
 It resizes from 180 to 420 px (default 220), and hides and shows from the
 titlebar. Its icons take the accent; the selected row gets a fill and a
@@ -2857,8 +2882,9 @@ scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left
 "Profile and settings" on the right. The traffic lights sit in the sidebar's
 top strip, and the gap they need opens and closes with the sidebar.
 
-**The profile menu** holds Library and Schema, then "Settings…" (a gear).
-Library and Schema moved here on 2026-09-26, on trial. Settings (also Cmd+,)
+**The profile menu** holds "Settings…" (a gear), and later the account.
+Library and Schema were here from 2026-09-26 until TV1 folded them at the
+sidebar's bottom (2026-10-09). Settings (also Cmd+,)
 opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage and Trails
 (§11.15). It casts no scrim, since the app behind it previews what it
@@ -3303,7 +3329,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `block_search_queries` | a search node's query JSON |
 | `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
 | `org_preamble` | the lines before the first heading |
-| `trash` | trashed block IDs and when; survives the rebuild |
+| `trash` | trashed block IDs and when; survives the rebuild, and the Trash reads each block back from history (§8.1) |
 | `graph_node_positions` | graph layout; survives the rebuild |
 | `schema_version` | the migration counter; survives the rebuild |
 | `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |

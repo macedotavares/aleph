@@ -36,7 +36,8 @@ import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
-import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
+import { FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
+import { TrashView } from './components/TrashView.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -259,6 +260,7 @@ function Sidebar({
         })}
         <SidebarPinnedSection />
       </div>
+      <SidebarFolded />
       {open && (
         <div
           className="sidebar-resize-handle"
@@ -268,6 +270,64 @@ function Sidebar({
         />
       )}
     </aside>
+  )
+}
+
+const FOLDED_KEY = 'aleph.sidebarFoldedOpen'
+
+/**
+ * The sidebar's bottom (TV1, docs/plans/trash-view.md): the Library, Schema
+ * and the Trash, folded behind a disclosure button, apart from the three a
+ * day is spent in. Open or shut is remembered on this machine. Cmd+4 and
+ * Cmd+5 open the Library and Schema, folded or not.
+ */
+function SidebarFolded() {
+  const { activeSection, navigateToSection } = useNavigationContext()
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(FOLDED_KEY) === 'open'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () => {
+    setOpen((o) => {
+      try {
+        localStorage.setItem(FOLDED_KEY, o ? 'shut' : 'open')
+      } catch {
+        // A view state only.
+      }
+      return !o
+    })
+  }
+  // The section in view opens the group: its row shows where you are.
+  const shown = open || (activeSection !== null && FOLDED_SECTIONS.includes(activeSection))
+  return (
+    <div className="sidebar-folded">
+      {shown &&
+        FOLDED_SECTIONS.map((s) => (
+          <button
+            key={s}
+            className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
+            onClick={() => navigateToSection(s)}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
+            <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
+          </button>
+        ))}
+      <button
+        type="button"
+        className="titlebar-btn sidebar-fold-toggle"
+        aria-expanded={shown}
+        aria-label={shown ? 'Fold Library, Schema and Trash' : 'Library, Schema and Trash'}
+        title={shown ? 'Fold Library, Schema and Trash' : 'Library, Schema and Trash'}
+        onClick={toggle}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <Icon name={shown ? 'chevron_down' : 'chevron_up'} size={16} />
+      </button>
+    </div>
   )
 }
 
@@ -364,8 +424,9 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         goToday()
         return
       }
-      const section = SIDEBAR_SECTIONS[Number(e.key) - 1]
-      if (!/^[1-9]$/.test(e.key) || section === undefined) return
+      // Then the Library and Schema, folded or not (TV1).
+      const section = [...SIDEBAR_SECTIONS, 'library', 'schema'][Number(e.code.replace('Digit', '')) - 1] as typeof SIDEBAR_SECTIONS[number] | undefined
+      if (!/^Digit[1-9]$/.test(e.code) || section === undefined) return
       e.preventDefault()
       navigateToSection(section)
     }
@@ -379,8 +440,9 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     { id: 'go.calendar', name: 'Calendar', group: 'Go to', keys: 'Mod+2', run: () => navigateToSection('calendar') },
     { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3', run: () => navigateToSection('graph') },
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
-    { id: 'go.library', name: 'Library', group: 'Go to', run: () => navigateToSection('library') },
-    { id: 'go.schema', name: 'Schema', group: 'Go to', run: () => navigateToSection('schema') },
+    { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('library') },
+    { id: 'go.schema', name: 'Schema', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('schema') },
+    { id: 'go.trash', name: 'Trash', group: 'Go to', run: () => navigateToSection('trash') },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
     { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },
     {
@@ -543,6 +605,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       // it twice.
       const blockId = SEGMENT_ROOT[view.segment ?? 'tags']
       body = <Outliner key={`root:${blockId}`} rootId={blockId} />
+    } else if (section === 'trash') {
+      body = <TrashView />
     } else if (section === 'home') {
       body = <Outliner key={`root:${HOME_BLOCK_ID}`} rootId={HOME_BLOCK_ID} title={SECTION_LABELS[section]} />
     } else {

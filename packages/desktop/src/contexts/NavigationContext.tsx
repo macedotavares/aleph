@@ -18,7 +18,7 @@ import { primeBlockProperties } from '../hooks/useBlockProperties.js'
 import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
-export type Section = 'home' | 'calendar' | 'library' | 'schema' | 'graph'
+export type Section = 'home' | 'calendar' | 'library' | 'schema' | 'graph' | 'trash'
 
 /**
  * The two halves of the Schema section.

@@ -268,7 +268,9 @@ describe('opening a workspace', () => {
       expect(path).toBe('kept')
       expect(contentOf(db, NOTE)).toBeUndefined()
       expect(contentOf(db, 'child-1')).toBeUndefined()
-      expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      // The trash list keeps it, by id and time: the Trash view reads it back
+      // from history (TV1, docs/plans/trash-view.md).
+      expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([NOTE])
       expect(db.prepare('SELECT COUNT(*) FROM org_unwritten').pluck().get()).toBe(0)
       db.close()
     })

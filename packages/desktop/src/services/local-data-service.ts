@@ -17,6 +17,7 @@ import type {
   TaskBoxChange,
   TaskFieldSnapshot,
   RepeatReceipt,
+  TrashEntry,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -265,7 +266,12 @@ export interface LocalDataService {
   unpinBlock(blockId: string): Promise<void>
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
   restoreBlock(blockId: string): Promise<void>
-  listTrash(): Promise<Block[]>
+  /** The Trash view (TV1). Delete for good and Empty are not undoable. */
+  listTrashEntries(): Promise<TrashEntry[]>
+  /** Restore from the Trash view: one undo step where history records. */
+  restoreFromTrash(blockId: string): Promise<void>
+  deleteForGood(ids: string[]): Promise<void>
+  emptyTrash(): Promise<void>
   isBlockTrashed(blockId: string): Promise<boolean>
   setBlockNote(id: string, note: string): Promise<string>
   /** Give a block a checkbox, tick or untick it, or take it off with `null` (O8). */
@@ -489,7 +495,16 @@ class ElectronLocalDataService implements LocalDataService {
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
   restoreBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.restoreBlock(blockId))) }
-  listTrash() { return ipc.listTrash() }
+  listTrashEntries() { return ipc.listTrashEntries() }
+  restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
+  async deleteForGood(ids: string[]) {
+    await ipc.deleteForGood(ids)
+    bridgeBump(['trash'])
+  }
+  async emptyTrash() {
+    await ipc.emptyTrash()
+    bridgeBump(['trash'])
+  }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }
   async setTaskState(id: string, state: TaskState | null) {

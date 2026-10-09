@@ -119,7 +119,12 @@ function snapshot(db: Database) {
   const hidden = all<{ block_id: string; property_id: string }>(
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
   ).map(r => `${r.block_id} hides ${r.property_id}`)
-  const trash = all<{ block_id: string }>('SELECT block_id FROM trash ORDER BY 1').map(r => r.block_id)
+  // The trash list is the index's own, as graph positions are: a rebuild in
+  // a fresh folder can't know it (TV1 keeps the rows of blocks the file
+  // left out, for the Trash view). What the file holds is compared.
+  const trash = all<{ block_id: string }>(
+    'SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM blocks) ORDER BY 1',
+  ).map(r => r.block_id)
   const settings = [
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),

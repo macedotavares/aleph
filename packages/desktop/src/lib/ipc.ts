@@ -22,6 +22,7 @@ import type {
   TaskBoxChange,
   TaskFieldSnapshot,
   RepeatReceipt,
+  TrashEntry,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -521,8 +522,18 @@ export async function restoreBlock(blockId: string): Promise<void> {
   return invoke<void>('restore_block', { blockId })
 }
 
-export async function listTrash(): Promise<Block[]> {
-  return invoke<Block[]>('list_trash')
+/** The Trash view's rows (TV1), read back from history where the index lost them. */
+export async function listTrashEntries(): Promise<TrashEntry[]> {
+  return invoke<TrashEntry[]>('list_trash_entries')
+}
+
+/** Trashed blocks gone for good: not undoable. */
+export async function deleteForGood(ids: string[]): Promise<void> {
+  return invoke<void>('delete_for_good', { ids })
+}
+
+export async function emptyTrash(): Promise<void> {
+  return invoke<void>('empty_trash')
 }
 
 /** Set a block's note (O6). Returns the note as stored, normalised. */

@@ -146,9 +146,11 @@ export async function launchWith(org: string): Promise<Workspace> {
 export async function gotoSection(page: Page, label: string): Promise<void> {
   const segment = label === 'Tags' || label === 'Properties'
   const section = segment ? 'Schema' : label
-  if (section === 'Library' || section === 'Schema') {
-    await page.locator('.titlebar-profile').click()
-    await page.locator('.app-menu-item[role="menuitem"]', { hasText: section }).click()
+  if (section === 'Library' || section === 'Schema' || section === 'Trash') {
+    // Folded at the sidebar's bottom (TV1): open the fold when it is shut.
+    const item = page.locator('.sidebar-folded .sidebar-item-label', { hasText: section })
+    if ((await item.count()) === 0) await page.locator('.sidebar-fold-toggle').click()
+    await item.first().click()
   } else {
     await page.locator('.sidebar-item-label', { hasText: section }).first().click()
   }

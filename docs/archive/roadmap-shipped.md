@@ -1149,6 +1149,22 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, TV1 — the Trash view, and the sidebar's folded group (✅ shipped 2026-10-09)
+
+Planned in [`plans/trash-view.md`](../plans/trash-view.md). The queue's
+rationale, moved when it shipped:
+
+  - **TV1** pairs the Trash view with the sidebar's folded group, the one
+    surface they share.
+
+What shipped (As built): a Trash section that lists every trashed block,
+newest first, reading each back from history once the next open has dropped
+its rows; Restore (one undo step), Delete for good and Empty trash, which
+ask first; empty nodes left out and duplicates from one place shown as one.
+The Library, Schema and Trash fold at the sidebar's bottom, the profile
+menu holds Settings alone, and Cmd+4 and Cmd+5 open the Library and Schema.
+An open no longer clears trash rows whose block is gone.
+
 ## Phase 1, K2 — custom shortcuts (✅ shipped 2026-10-09)
 
 Planned in [`plans/custom-shortcuts.md`](../plans/custom-shortcuts.md). The

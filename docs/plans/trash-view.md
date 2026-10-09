@@ -1,0 +1,100 @@
+# TV1 — The Trash view, and the sidebar's folded group
+
+From `TASKS.md`: Org file & data integrity, "A Trash view" (filed
+2026-10-05), and Sidebar, "A new place for Schema and Library" (filed
+2026-10-07), with your answers of 2026-10-08 and 09. One stage: the two
+share the sidebar's bottom.
+
+**Status: planned and shipped 2026-10-09, overnight** (As built, below).
+
+## Your answers
+
+- A Trash view: restore, delete permanently, empty the trash. An empty
+  node (no text, no links, no field values) bypasses it, and exact
+  duplicates from the same place are merged (2026-10-05).
+- The trash outlives a rebuilt index by reading each trashed block back
+  from history (H1); the trash list keeps ids and times, and nothing new is
+  stored (2026-10-08).
+- It lives at the bottom of the sidebar, with Schema and Library, and a
+  trashed block stays until you empty the trash or delete it for good
+  (2026-10-08).
+- Library, Schema and Trash are folded behind a disclosure icon button at
+  the bottom of the sidebar; the profile menu keeps Settings alone
+  (2026-10-09).
+- Cmd+4 and Cmd+5 still open the Library and Schema straight away, folded
+  or not (2026-10-09).
+
+## What the code does today
+
+A trashed block is a row in `trash`; the file leaves it out within a
+second. The session keeps its rows for undo, and the next open drops them
+(`compactUnwritten`), keeping the trash row: ids and times. So after a
+relaunch the trash knows what was trashed, and nothing of what it held.
+
+## The design
+
+**Reading a trashed block back.** When the Trash view lists, every trash
+row whose block the index no longer holds is read back from history: the
+newest version of the file that holds its `:ID:` (the versions that name
+it, newest first, `versionsOf`), loaded as H2 loads a version, and the
+block's rows and everything under it copied into the index, still in the
+trash. Nothing new is stored: the next open drops them again, and the
+next listing reads them back. A block no version holds stays listed by its
+id and time, with nothing to restore.
+
+**The view** is a section, Trash, at the sidebar's bottom. Each trashed
+block is a row, drawn by `OutlineItem` as any row is (rule §10), its
+children under it, folded; above each, where it was (the path) and when it
+went, in the caption style. A row takes no edits: it is the trash's. Its
+actions, on hover and on its menu: Restore, and Delete for good. Empty
+trash, at the top, asks first.
+
+- **Restore** takes the block out of the trash where it was: under the
+  parent it had, at its place, as undo does. A parent gone since files it
+  in the Library, as any orphan is. One undo step.
+- **Delete for good** drops the block and everything only it held from
+  the index and the trash list; history keeps every version. Not undoable.
+  It asks first.
+- **An empty node** (no text, no links, no field values, no children) is
+  not listed, and Empty trash takes it with the rest.
+- **Duplicates**: trashed blocks with the same text from the same place,
+  with nothing under them, show as one row with a count; Restore brings
+  back the newest, Delete for good takes them all.
+
+**The sidebar.** At its bottom, a disclosure icon button, a chevron with
+the three names folded behind it; open, Library, Schema and Trash as the
+sidebar's own rows, with their icons. Whether it is open is remembered
+(view state, this machine). The profile menu holds Settings alone. Cmd+4
+and Cmd+5 open the Library and Schema, folded or not; the palette offers
+Trash under Go to.
+
+## Tests
+
+- The service: listing with rows held and with rows read back from a
+  version; restore; delete for good; empty; an empty node left out;
+  duplicates merged.
+- e2e: the folded group, Cmd+4 and Cmd+5, the profile menu; a trashed row
+  listed, restored, deleted for good; a relaunch, then the trashed row read
+  back from history.
+
+## As built (2026-10-09)
+
+- `electron/main/services/trash-view.ts`: `listTrashEntries` revives each
+  trashed block the index no longer holds from the newest version that
+  names it (`versionsOf`, then a scratch index of that version,
+  `VersionIndexes.scratchDb`), copying its rows and everything under it
+  into the index, still trashed; `deleteForGood` and `emptyTrash` drop the
+  rows only those blocks held (`compactUnwritten`) and their trash rows.
+- The open's step 7 kept the trash list equal to the index by dropping a
+  trash row whose block was gone. That was the trash forgetting at each
+  open; it keeps them now, and `kept-index.test.ts` compares the trash rows
+  whose block exists.
+- Restore is the trash's own restore (`restoreBlock`), recorded as one undo
+  step (`restoreFromTrash`, undone by trashing again).
+- `listTrash`, which nothing called, is gone with its IPC.
+- The view is a section (`TrashView.tsx`) whose rows sit in an outline's
+  providers (`OutlinerShell`, in memory, children folded).
+- The sidebar's folded group is `SidebarFolded` in `App.tsx`; it shows
+  while one of its sections is in view, so the lit row shows where you are.
+- Tests: `history/trash-view.test.ts`, `e2e/trash-view.spec.ts`,
+  `e2e/home-and-library.spec.ts`, the profile menu's unit tests.

@@ -510,6 +510,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'updateBlock':
     case 'createBlock':
     case 'trashBlock':
+    case 'restoreFromTrash':
     case 'addTag':
     case 'removeTag':
     case 'setBlockKind':
@@ -622,6 +623,11 @@ async function applyCommand(
       } else {
         await svc.trashBlock(cmd.blockId)
       }
+      return
+    }
+    case 'restoreFromTrash': {
+      if (dir === 'undo') await svc.trashBlock(cmd.blockId)
+      else await svc.restoreBlock(cmd.blockId)
       return
     }
     case 'createPlacement': {

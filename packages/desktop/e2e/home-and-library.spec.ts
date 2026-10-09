@@ -68,22 +68,34 @@ test('Home comes first in the sidebar, and the app still opens on Today', async 
   }
 })
 
-test('the sidebar keeps Home, Calendar and Graph; the Library and Schema open from the profile menu', async () => {
+test('the sidebar keeps Home, Calendar and Graph; the Library, Schema and Trash fold at its bottom (TV1)', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await expect(page.locator('.sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph'])
+    await expect(page.locator('.sidebar-sections .sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph'])
     // The workspace goes by its name, without the extension.
     await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText('workspace')
+    await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
     await gotoSection(page, 'Library')
     await expect(page.locator('.section-title')).toHaveText('Library')
-    await expect(page.locator('.sidebar-item--active')).toHaveCount(0)
+    await expect(page.locator('.sidebar-item--active')).toHaveText('Library')
     // Schema has a title of its own, with the switcher on its line.
     await gotoSection(page, 'Schema')
     await expect(page.locator('.section-title')).toHaveText('Schema')
     await expect(page.locator('.schema-switcher')).toBeVisible()
+    await expect(page.locator('.sidebar-folded .sidebar-item-label')).toHaveText(['Library', 'Schema', 'Trash'])
+    // The profile menu holds Settings alone.
     await page.locator('.titlebar-profile').click()
-    await expect(page.locator('.app-menu-item[aria-current="page"]')).toHaveText(/Schema/)
+    await expect(page.locator('.app-menu-item[role="menuitem"]')).toHaveText(['Settings…'])
+    await page.keyboard.press('Escape')
+    // Cmd+4 and Cmd+5, folded or not.
+    await gotoSection(page, 'Home')
+    await page.locator('.sidebar-fold-toggle').click()
+    await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
+    await page.keyboard.press('Meta+4')
+    await expect(page.locator('.section-title')).toHaveText('Library')
+    await page.keyboard.press('Meta+5')
+    await expect(page.locator('.section-title')).toHaveText('Schema')
   } finally {
     await ws.close()
   }

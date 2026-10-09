@@ -1625,6 +1625,36 @@ code.inline-code {
   color: transparent;
 }
 
+/* The Trash (TV1, docs/plans/trash-view.md): a section title and Empty
+   trash on one line, then each trashed block as a references entry: its
+   path above, the row read-only, when it went and its two actions after. */
+.trash-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.trash-empty,
+.trash-entry-lost {
+  color: var(--ink-faint);
+  font-size: var(--type-caption-size);
+  padding: var(--space-3) 0;
+}
+
+.trash-entry-extras {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-left: var(--space-4);
+}
+
+.trash-entry-when {
+  color: var(--ink-faint);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
+}
+
 /* The command palette (K1, docs/plans/command-palette.md): Cmd+F's box,
    an action per row, its key on the right in the faint ink. */
 .global-search-item.palette-item {
@@ -3388,6 +3418,22 @@ code.inline-code {
   color: var(--accent);
   flex-shrink: 0;
   font-size: var(--icon-md);
+}
+
+/* The sidebar's bottom (TV1): the Library, Schema and the Trash, folded
+   behind a disclosure button, apart from the three a day is spent in. */
+.sidebar-folded {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 8px 10px;
+}
+
+.sidebar-folded .sidebar-fold-toggle {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+  color: var(--ink-faint);
 }
 
 .sidebar-item-label {

@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ContextMenu } from './ContextMenu.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { MENU_SECTIONS, SECTION_LABELS } from '../lib/sections.js'
-import { SectionIcon } from './SectionIcon.js'
 import { Icon } from './Icon.js'
 
 // Keep in step with `.app-menu`'s min-width in primitives.css. The menu is
@@ -10,12 +7,13 @@ import { Icon } from './Icon.js'
 // button's means subtracting its own width.
 const MENU_WIDTH = 188
 
-/** Every entry the arrow keys walk: the sections, then Settings. */
+/** Every entry the arrow keys walk. */
 const ITEM = '[role="menuitem"], [role="menuitemradio"]'
 
 /**
- * The titlebar's profile button and its menu: the Library and Schema, which
- * the sidebar leaves out (`lib/sections.ts`), then Settings.
+ * The titlebar's profile button and its menu: Settings, and later the
+ * account. The Library, Schema and the Trash moved to the sidebar's bottom
+ * (TV1, docs/plans/trash-view.md): workspace content, the menu isn't.
  *
  * Reuses `ContextMenu` rather than introducing a second popup: it already
  * portals, clamps to the viewport, and closes on outside-click, scroll and
@@ -31,7 +29,6 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const { activeSection, navigateToSection } = useNavigationContext()
 
   const open = useCallback(() => {
     const rect = buttonRef.current?.getBoundingClientRect()
@@ -103,27 +100,6 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
       {anchor && (
         <ContextMenu x={anchor.x} y={anchor.y} onClose={close} anchorRef={buttonRef} className="app-menu">
           <div ref={menuRef} role="menu" aria-label="Profile and settings" onKeyDown={onMenuKeyDown}>
-            {MENU_SECTIONS.map(section => (
-              <button
-                key={section}
-                type="button"
-                role="menuitem"
-                aria-current={activeSection === section ? 'page' : undefined}
-                className={activeSection === section ? 'app-menu-item is-selected' : 'app-menu-item'}
-                onClick={() => {
-                  // Back to where you were, as the sidebar's sections do: a
-                  // page walked to from the Library starts its path with a
-                  // "Library" crumb, the way to the list
-                  // (docs/plans/library-out-of-paths.md).
-                  navigateToSection(section)
-                  close()
-                }}
-              >
-                <SectionIcon section={section} className="app-menu-icon" />
-                {SECTION_LABELS[section]}
-              </button>
-            ))}
-            <div className="app-menu-separator" role="separator" />
             {/* The theme switch lived here until the Settings pane took it
                 in, with the chrome tint and the accent beside it
                 (docs/plans/appearance-settings.md). */}
