@@ -79,6 +79,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     propMulti: null,
     propValuesMode: null,
     propSuggest: null,
+    propWithTime: null,
     requiredIds: [],
     hiddenKeys: [],
     kind: null,

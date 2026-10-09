@@ -1,0 +1,197 @@
+# Datetime: times, ranges, natural-language dates and repeaters
+
+From the decision round of 2026-10-08 and 09 (`TASKS.md`: Properties & tags,
+"Date becomes Datetime"; Calendar & dates, "Natural-language date input" and
+"Recurring tasks"). Three stages, in phase 1's queue in this order: DT1
+Datetime, DT2 natural-language dates, DT3 Org's repeaters.
+
+**Status: planned 2026-10-09, overnight, from your answers. DT1 shipped the
+same night** (As built under it).
+
+## Your answers (2026-10-08)
+
+- A time of day is a flag on Date, "with time" on the definition. A field
+  gains it without changing type, and its values stay days until a time is
+  added.
+- A duration is one field holding a range, picked in one picker: a start,
+  then an end. A range across midnight names both days.
+- Every Date value is an active Org timestamp in the file:
+  `:hora: <2026-10-08 Thu 14:00-15:30>`, and `<2026-10-01 Wed>` for a day.
+  The values written as day links today are rewritten once, a one-way
+  transition that loses nothing. Checked in Org 9.8.7: a drawer timestamp
+  shows in Emacs's agenda at its hour, and Shift+↑ moves it.
+- What it costs, accepted: a day's "Appears as" comes from the index
+  matching dates, no longer a link in the file; every date field shows in
+  the agenda; the loader reads timestamps and ranges across days.
+- Natural-language dates in the @ menu ("@next friday" offers that day
+  first, Enter links it) and in Date cells ("amanhã 15h"), in English and
+  Portuguese, through chrono-node (MIT).
+- A tick on a repeating task moves its date on, sets it back to TODO and
+  records `:LAST_REPEAT:`, as Emacs does, without Emacs's log line. Setting
+  a repeater from Aleph is a later step, unscheduled.
+
+## DT1 — Datetime
+
+### The value
+
+A Date value is a day, a moment, or a range between two of them. The index
+keeps it in one sortable string, `bpv.value`:
+
+| Value | `bpv.value` | In the file |
+|---|---|---|
+| A day | `2026-10-01` | `<2026-10-01 Wed>` |
+| A moment | `2026-10-08T14:00` | `<2026-10-08 Thu 14:00>` |
+| A range in one day | `2026-10-08T14:00/2026-10-08T15:30` | `<2026-10-08 Thu 14:00-15:30>` |
+| A range across days | `2026-10-08T22:00/2026-10-09T01:00` | `<2026-10-08 Thu 22:00>--<2026-10-09 Fri 01:00>` |
+| Days | `2026-10-08/2026-10-10` | `<2026-10-08 Thu>--<2026-10-10 Sat>` |
+
+The day value's string is the ISO date the index holds today, so stored
+values need no change in the index. The value's row keeps a value block,
+as every value does (a row always has a block to render), and the block
+holds the Org timestamp. The writer writes a value block whose whole text
+is one active timestamp, or a range of two, as that line, bare: the same
+rule `ownLine` follows for a line holding pills. A text field holding a
+timestamp round-trips the same way, as text.
+
+Reading, the loader takes a timestamp line in a Date field as a date: the
+value string from it, the block holding the line as written. A day's name
+in the stamp may be in any language and is not checked. A repeater or a
+warning in the stamp (`+1w`, `-2d`) stays in the block's text and is
+carried over when the value is picked again; the value string leaves it
+out. An inactive stamp (`[2026-10-08 Thu]`) and any other text stay text,
+written back as they were.
+
+### The transition
+
+At load, a Date field's value that is a link to a calendar day,
+`:hora: [[id:<day>][2026-10-01]]`, becomes the day value: the date from the
+day's place in the calendar (the label is ISO in every file Aleph wrote,
+and is the fallback). The save after the load writes `<2026-10-01 Wed>`. A
+link to anything else, and an empty value (`[[id:X][]]`, a value not yet
+picked), stays as it is. One way: a build from before DT1 reads the
+timestamp as text.
+
+In the live workspace this is 166 values of one field, `hora`, and one
+empty one.
+
+### Days and their values
+
+- **Appears as.** A day's References lists every Date value the day falls
+  in: a moment on that day, a range covering it (a range of three days
+  lists on each, as Emacs's agenda shows it). Matched in the index by the
+  day's date, worked out from its place under Calendar.
+- **The graph** draws the same edge from the value's holder to each day
+  that exists, matched the same way.
+- **The pill** opens the value's first day, made if it doesn't exist yet,
+  as navigating to a date does.
+- A day node made only for a date value, by a pick before DT1, has nothing
+  in it after the transition and is not written, as an empty day isn't.
+
+### The flag
+
+`:WITH_TIME: true` on the definition's drawer, written only when set, like
+`:SUGGEST: false`, and a reserved key. Settings › the field: a "Time" row, "Day only" or "With
+time", shown for Date. The flag decides what the picker offers; a value
+with a time keeps it after the flag goes off, and the picker then shows it.
+
+### The picker
+
+The month grid stays. Under it, for a Date value (the Outliner's jump to a
+day keeps the bare grid):
+
+- **Start**: the picked day, and with time a time field (`14:00`, `14`,
+  `1430`, `2pm`, `14h30`).
+- **End**: "+ End" makes the value a range; the end gets its own day and
+  time. A click on the grid sets whichever of the two is active. An end
+  before the start swaps them. × on the end drops it.
+- A day field with no end keeps today's one gesture: a click on a day picks
+  it and closes.
+- Otherwise the picker holds a draft, and closing it writes the draft as
+  one undo step. Escape closes without writing.
+- The cell's label names both days when a range crosses midnight:
+  "Thursday, 8 October, 22:00 – Friday, 9 October, 01:00"; in one day,
+  "Thursday, 8 October, 14:00–15:30".
+
+A pick is one undo step (today's pick records none).
+
+### Search
+
+The Date criterion compares a value's days: "is" matches a value the day
+falls in; "before" one that starts before it; "after" one that ends after
+it. Today a date clause compares the day block's text (`"24"`) with the
+clause's date. The value string fixes it.
+
+### Tests
+
+- `packages/shared`: the value string, the Org form both ways (every row of
+  the table, a range across days, a repeater kept, a localised day name,
+  bad input), the labels.
+- `org-sync/datetime.test.ts`: a link-form file loads as days and saves as
+  timestamps; a timestamp file round-trips unchanged; a text field with a
+  timestamp stays text; the `:TIME:` flag round-trips; an empty value stays
+  a link; a day's References list a value whose range covers it; the search
+  criterion. The kept-index test with a Date value.
+- e2e: `date-value-link.spec.ts` rewritten for the new form; a pick with a
+  time and an end, the file line, the label.
+
+### DT1 as built (2026-10-09)
+
+As planned, with these specifics:
+
+- `packages/shared/src/date-value.ts` holds the value string, the Org form
+  both ways, the labels and a typed time (`14`, `1430`, `15h30`, `2pm`).
+- The load pass is `org-sync/date-stamps.ts`, step 14a, after the empty
+  labels are filled. A day's date comes from Calendar › year › month › day
+  (`calendarDayDates`, `calendarDayDate` in `services/calendar-blocks.ts`).
+- The writer's `ownLine` writes a value block whose text is one stamp,
+  bare, by its text alone: a definition retyped later needs no rewrite of
+  its holders. A rebuild gives such a block a new id, as it gives a line
+  holding pills one; `kept-index.test.ts` reads both as "a stamp".
+- `setDatePropertyValue` (`services/date-values.ts`) writes the stamp into
+  the value's own block, or a new one when the value still pointed at a
+  node of its own. One undo step, `setDateValue`.
+- The picker is `DateValuePicker`, a footer on `CalendarDatePicker`, which
+  gained a marked range (`is-in-range`, the accent wash). Its rows are a
+  grid, so the two times line up. The value row's bullet, double-pressed,
+  opens the first day, as hoisting a row does; a single press does nothing,
+  as before.
+- References and the graph match a day by date (`DATE_COVERS_DAY_SQL`,
+  `dateValueDayList`).
+- Tests: `date-value.test.ts` (shared), `org-sync/datetime.test.ts`, a case
+  in `kept-index.test.ts`, `e2e/date-value-link.spec.ts` rewritten.
+
+## DT2 — Natural-language dates
+
+chrono-node parses English and Portuguese (`chrono.en`, `chrono.pt`). Two
+places:
+
+- **The @ menu.** A query that parses as a date ("next friday", "amanhã",
+  "25 dez") puts that day first, labelled as a date mention is; Enter links
+  it, made if it doesn't exist. Other matches follow.
+- **Date cells.** The picker gets a text field at its top: typing "amanhã
+  15h" previews the value under it, and Enter writes it. A time in the text
+  on a field without time still writes it (the value keeps its time, as a
+  flag turned off does). A range ("sexta 14h-15h30") fills the end.
+
+The week starts on Monday for "next week", and "next friday" is the coming
+Friday, as both languages say it.
+
+## DT3 — Org's repeaters
+
+A task's planning line (`SCHEDULED:`, `DEADLINE:`) is kept in the index as
+written (`blocks.planning`). A tick that marks a task done reads it: a stamp
+with a repeater (`+1w`, `++1w`, `.+1w`) is moved on, as Emacs moves it, and
+the task goes back to TODO, with no `CLOSED:`:
+
+- `+N`: N units on from the stamp's date, once.
+- `++N`: N units at a time until the date is in the future.
+- `.+N`: N units on from today.
+
+Units: `h`, `d`, `w`, `m`, `y`. A stamp's time and its end move with it.
+The drawer gains `:LAST_REPEAT: [2026-10-09 Fri 14:32]`, the time of the
+tick, and Emacs's log line is not written. A task with several stamps moves
+each one with a repeater. Undo puts the planning line, the state and the
+drawer back as one step.
+
+A Date field's value with a repeater (a stamp written in Emacs) is not
+moved by a tick: Emacs moves only planning lines.

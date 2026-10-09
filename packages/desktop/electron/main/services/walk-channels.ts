@@ -186,6 +186,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
     target: x => ({ block: str(field(x['field'], 'blockId')), detail: { property: field(x['field'], 'propertyId'), ref: x['refBlockId'] ?? null } }),
   },
   rebind_property_value_ref: about(x => ({ value: x['valueId'], ref: x['newRefBlockId'] })),
+  set_date_property_value: about(x => ({ value: x['valueId'] })),
   remove_property_value: about(x => ({ value: x['valueId'] })),
   hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   show_block_field: on('blockId', x => ({ property: x['propertyId'] })),

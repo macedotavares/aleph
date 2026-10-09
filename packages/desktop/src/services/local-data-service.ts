@@ -295,6 +295,8 @@ export interface LocalDataService {
   /** Add a value to a field; the first value of an empty tag field creates its row. */
   addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
+  /** A Date value as its value string, `before` what it held, or '' for none. One undo step. */
+  setDatePropertyValue(valueId: string, value: string, before: string): Promise<void>
   removePropertyValue(valueId: string): Promise<void>
   /** × on a field: its values go, and a tag field is hidden on this block. */
   hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField>
@@ -536,6 +538,9 @@ class ElectronLocalDataService implements LocalDataService {
   }
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
     return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label)
+  }
+  setDatePropertyValue(valueId: string, value: string, _before: string) {
+    return ipc.setDatePropertyValue(valueId, value)
   }
   removePropertyValue(valueId: string) { return ipc.removePropertyValue(valueId) }
   hideBlockField(blockId: string, propertyId: string) { return ipc.hideBlockField(blockId, propertyId) }

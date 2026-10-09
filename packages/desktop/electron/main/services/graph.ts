@@ -13,8 +13,10 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, codeTitle, displayTagName, formatDayLabel, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, codeTitle, dateValueDayList, displayTagName, formatDayLabel, parseDateValue, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
+import { calendarDayDates } from './calendar-blocks.js'
+import { DATE_FIELD_SQL } from './date-values.js'
 
 const NODE_LABEL_MAX_CHARS = 80
 
@@ -320,6 +322,28 @@ export function getGraphData(ctx: Ctx): GraphData {
       .all() as RefEdgeRow[]
     for (const { block_id: owner, ref_block_id: target } of rows) {
       rawEdgeSet.add(pairKey(owner, target))
+    }
+  }
+  // Date values reach the days they fall in, matched by date
+  // (docs/plans/datetime.md, DT1): a range, each day of it that exists.
+  {
+    const dayByDate = new Map<string, string>()
+    for (const [id, iso] of calendarDayDates(conn)) dayByDate.set(iso, id)
+    const rows = conn
+      .prepare(
+        `SELECT bp.block_id AS owner, bpv.value AS value
+             FROM block_property_values bpv
+             JOIN block_properties bp ON bp.id = bpv.property_id
+             WHERE ${DATE_FIELD_SQL} AND bpv.value != ''`,
+      )
+      .all() as Array<{ owner: string; value: string }>
+    for (const { owner, value } of rows) {
+      const v = parseDateValue(value)
+      if (v === null) continue
+      for (const iso of dateValueDayList(v)) {
+        const day = dayByDate.get(iso)
+        if (day !== undefined) rawEdgeSet.add(pairKey(owner, day))
+      }
     }
   }
   // Inline links live only in block content text. Scan once, build edges

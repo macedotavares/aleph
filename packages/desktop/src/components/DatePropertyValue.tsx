@@ -1,42 +1,35 @@
 import { useCallback, useRef, useState } from 'react'
-import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { dateValueLabel, formatDateValue, parseDateValue, type DateValue } from '@aleph/shared'
+import { DateValuePicker } from './DateValuePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
-import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 
-// Date-typed property cell.
+// Date-typed property cell (docs/plans/datetime.md, DT1).
 //
-// A date value is a clone of the corresponding day block under
-// `Days > Year > Month > Day` — same model as @-mentioning the day
-// block inline. The property value's `ref_block_id` points at the day
-// so the day's references panel surfaces this block under "Appears as
-// property" automatically. `bpv.value` is stored as ISO `YYYY-MM-DD`
-// for sortable comparisons; the displayed pill uses
-// `formatIsoDateLabel` to read in the same form day blocks use
-// elsewhere.
+// A Date value is a day, a moment or a range, kept as its value string in
+// `bpv.value` and as an active Org timestamp in the file. The day it starts
+// on is reached by date: its References list the value by matching dates,
+// and the pill opens it, made if it doesn't exist yet, as navigating to a
+// date does.
 //
-// Visual: the date renders as a regular `.inline-link` pill — the same
-// primitive every other block clone uses. Clicking the pill navigates
-// to the day block (just like clicking any inline-link). A small
-// calendar-icon button next to the pill opens the picker for a
-// different date. When the value is empty, the trigger carries the words
-// "Pick a date" beside its icon, and the whole of it opens the picker.
+// Visual: the value renders as a regular `.inline-link` pill, the primitive
+// every link to a block uses, labelled "Thursday, 8 October, 14:00–15:30".
+// A small calendar-icon button next to the pill opens the picker. When the
+// value is empty, the trigger carries the words "Pick a date" beside its
+// icon, and the whole of it opens the picker. Text that isn't a date (a
+// field retyped to Date) shows as it is, beside the trigger.
 interface DatePropertyValueProps {
   valueId: string
-  isoValue: string             // bpv.value — empty when no date picked yet
-  refBlockId: string | null    // bpv.ref_block_id — the day block once picked
+  /** `bpv.value`: the value string, '' when nothing is picked yet. */
+  value: string
+  /** The definition's "with time". */
+  withTime: boolean
   onNavigate?: (blockId: string) => void
   onChanged?: () => void
 }
 
-export function DatePropertyValue({
-  valueId,
-  isoValue,
-  refBlockId,
-  onNavigate,
-  onChanged,
-}: DatePropertyValueProps) {
+export function DatePropertyValue({ valueId, value, withTime, onNavigate, onChanged }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
@@ -47,45 +40,51 @@ export function DatePropertyValue({
   }, [])
   const closePicker = useCallback(() => setPickerAnchor(null), [])
 
-  const handlePick = useCallback(async (year: number, month: number, day: number) => {
-    closePicker()
-    const path = await localDataService.getOrCreateDate(year, month, day)
-    const iso = isoDateString(year, month, day)
-    await localDataService.rebindPropertyValueRef(valueId, path.dayId, iso)
+  const parsed = parseDateValue(value)
+
+  const write = useCallback(async (next: DateValue) => {
+    const text = formatDateValue(next)
+    if (text === value) return
+    await localDataService.setDatePropertyValue(valueId, text, value)
     bump()
     onChanged?.()
-  }, [valueId, closePicker, bump, onChanged])
+  }, [valueId, value, bump, onChanged])
 
-  const label = isoValue ? formatIsoDateLabel(isoValue) : null
-  const selectedDate = isoValue ? parseIsoDate(isoValue) : null
-  const dayBlockId = label && refBlockId ? refBlockId : null
+  const openDay = useCallback(async () => {
+    if (parsed === null) return
+    const { y, m, d } = parsed.start
+    const path = await localDataService.getOrCreateDate(y, m, d)
+    onNavigate?.(path.dayId)
+  }, [parsed, onNavigate])
 
   return (
     <span className="date-property-row date-property-cell">
-      {dayBlockId ? (
+      {parsed ? (
         <span
           className="inline-link"
-          data-link-id={dayBlockId}
           onClick={(e) => {
             e.stopPropagation()
-            onNavigate?.(dayBlockId)
+            void openDay()
           }}
           onMouseDown={(e) => e.preventDefault()}
         >
-          {label}
+          {dateValueLabel(parsed)}
         </span>
+      ) : value.trim() !== '' ? (
+        <span className="date-property-text">{value}</span>
       ) : null}
       <DatePickerTrigger
         triggerRef={triggerRef}
         onClick={openPicker}
-        emptyLabel={dayBlockId ? null : 'Pick a date'}
-        title={dayBlockId ? 'Pick another date' : 'Pick a date'}
+        emptyLabel={value.trim() !== '' ? null : 'Pick a date'}
+        title={parsed ? 'Pick another date' : 'Pick a date'}
       />
       {pickerAnchor && (
-        <CalendarDatePicker
+        <DateValuePicker
           anchorRect={pickerAnchor}
-          selected={selectedDate}
-          onPick={handlePick}
+          value={parsed}
+          withTime={withTime}
+          onWrite={(next) => void write(next)}
           onClose={closePicker}
           triggerRef={triggerRef}
         />

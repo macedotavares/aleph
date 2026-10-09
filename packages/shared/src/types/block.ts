@@ -229,6 +229,11 @@ export interface PropertyDefinition {
    */
   suggestSaved: boolean
   /**
+   * From `:WITH_TIME:`, a Date's "with time" (docs/plans/datetime.md, DT1):
+   * the picker offers a time of day. Absent in the org file means a day.
+   */
+  withTime: boolean
+  /**
    * For `search-result`: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.
@@ -247,6 +252,7 @@ export interface PropertyDefinitionPatch {
   multi?: boolean
   valuesMode?: ValuesMode
   suggestSaved?: boolean
+  withTime?: boolean
   /**
    * Point the source search of a `search-result` property at this tag,
    * writing the search under the definition when there is none.
@@ -678,6 +684,8 @@ export interface BlockProperty {
   // fetching every definition per row would be one IPC call per value.
   propertyValuesMode: ValuesMode
   propertySuggestSaved: boolean
+  /** The definition's `withTime`: a Date cell's picker offers a time. */
+  propertyWithTime: boolean
   /** The definition's `sourceTag`: what a new node in a `search-result` cell is tagged with. */
   propertySourceTag: string | null
   /** The definition's `hasSource`: with none, any node is a value. */

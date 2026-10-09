@@ -1,9 +1,12 @@
-// A date property's value is a link to its day, as a date mention is
-// (docs/plans/clones-pills-links.md, decision 6). It used to open into the
-// whole day under its bullet, the way a clone does.
+// A date property's value (docs/plans/datetime.md, DT1): an active Org
+// timestamp in the file, a pill on screen that opens the day it starts on.
+// A day link written before DT1 reads as the day; a pick with a time and an
+// end is one stamp, `<2026-09-24 Thu 14:00-15:30>`.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -11,7 +14,7 @@ const MEETING = 'dv000000-0000-4000-a000-000000000001'
 const WHEN = 'dv000000-0000-4000-a000-000000000002'
 const DAY = 'dv000000-0000-4000-a000-000000000003'
 
-const SOURCE = `* Root
+const source = (definition: string) => `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting
 ${drawer(MEETING, `:when: [[id:${DAY}][2026-09-24]]\n`)}** Calendar
@@ -21,26 +24,75 @@ ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 ${drawer(DAY)}****** breakfast with Ana
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** when
-${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
+${drawer(WHEN, definition)}`
 
-test('a date value is a link: nothing opens under it, and its link opens the day', async () => {
-  const ws = await launchWith(SOURCE)
+const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+async function openMeeting(ws: Workspace) {
+  const { page } = ws
+  await gotoSection(page, 'Home')
+  const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
+  await meeting.locator('.outline-item-bullet').first().click()
+  return meeting.locator('.outline-item-row[data-property-value-id]').first()
+}
+
+test('a day link from before DT1 is the day: its pill and its bullet open it', async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
-    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
-    await meeting.locator('.outline-item-bullet').first().click()
-    const value = meeting.locator('.outline-item-row[data-property-value-id]').first()
+    // The load wrote the stamp.
+    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu>')
+    const value = await openMeeting(ws)
     await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September')
 
-    // A press on its bullet opens nothing.
-    await value.locator('.outline-item-bullet').click()
-    await page.waitForTimeout(500)
-    await expect(meeting.getByText('breakfast with Ana')).toHaveCount(0)
+    // The day's rows never open under the value.
+    await expect(page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first().getByText('breakfast with Ana')).toHaveCount(0)
 
-    // Its link opens the day.
+    // A double press on its bullet opens the day, as hoisting a row does:
+    // the value's own block holds only the stamp.
+    await value.locator('.outline-item-bullet').dblclick()
+    await expect(page.getByText('breakfast with Ana')).toBeVisible()
+
+    // So does its pill, back on Home, where the meeting stays open.
+    await gotoSection(page, 'Home')
+    await expect(page.getByText('breakfast with Ana')).toHaveCount(0)
     await value.locator('.date-property-cell .inline-link').click()
     await expect(page.getByText('breakfast with Ana')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with time: a start, an end and their times make one stamp', async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n:WITH_TIME: true\n'))
+  const { page } = ws
+  try {
+    const value = await openMeeting(ws)
+    await value.locator('.date-property-trigger').click()
+    const picker = page.locator('.calendar-date-picker')
+    await expect(picker).toBeVisible()
+    // A day click holds the draft while a time is still to set.
+    await picker.locator('.calendar-date-picker-cell', { hasText: /^24$/ }).click()
+    await expect(picker).toBeVisible()
+    await picker.getByLabel('Start time').fill('14')
+    await picker.getByText('+ End').click()
+    await picker.getByLabel('End time').fill('15h30')
+    await picker.getByLabel('End time').press('Enter')
+    await expect(picker).toHaveCount(0)
+
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 14:00–15:30')
+    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 14:00-15:30>')
+
+    // Escape leaves the value as it was.
+    await value.locator('.date-property-trigger').click()
+    await picker.locator('.calendar-date-picker-cell', { hasText: /^25$/ }).click()
+    await page.keyboard.press('Escape')
+    await expect(picker).toHaveCount(0)
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 14:00–15:30')
+
+    // One undo step takes the pick back.
+    await page.keyboard.press('Meta+z')
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September')
   } finally {
     await ws.close()
   }

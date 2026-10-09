@@ -145,3 +145,57 @@ export function sortCalendar(db: Database): void {
   }
   sortLevel(DAYS_BLOCK_ID, 1)
 }
+
+// --- days by date (docs/plans/datetime.md, DT1) -------------------------------
+
+/** A day's place as a date, or null when the levels don't read as one. */
+function dayIso(year: string, month: string, day: string): string | null {
+  if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(day)) return null
+  const m = MONTH_NAMES.indexOf(month)
+  if (m === -1) return null
+  const d = Number(day)
+  const dt = new Date(Date.UTC(Number(year), m, d))
+  if (dt.getUTCMonth() !== m || dt.getUTCDate() !== d) return null
+  return `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+/**
+ * Every calendar day's date, `2026-10-08`, by block id: Calendar › year ›
+ * month › day, each level read from its text.
+ */
+export function calendarDayDates(db: Database): Map<string, string> {
+  const rows = statement(
+    db,
+    `SELECT d.block_id AS id, yd.content AS year, md.content AS month, dd.content AS day
+       FROM placements y
+       JOIN blocks yd ON yd.id = y.block_id
+       JOIN placements m ON m.parent_id = y.block_id
+       JOIN blocks md ON md.id = m.block_id
+       JOIN placements d ON d.parent_id = m.block_id
+       JOIN blocks dd ON dd.id = d.block_id
+      WHERE y.parent_id = ?`,
+  ).all(DAYS_BLOCK_ID) as Array<{ id: string; year: string; month: string; day: string }>
+  const out = new Map<string, string>()
+  for (const r of rows) {
+    const iso = dayIso(r.year, r.month, r.day)
+    if (iso !== null) out.set(r.id, iso)
+  }
+  return out
+}
+
+/** The date of one calendar day, or null for any other block. */
+export function calendarDayDate(db: Database, blockId: string): string | null {
+  const r = statement(
+    db,
+    `SELECT yd.content AS year, md.content AS month, dd.content AS day
+       FROM placements d
+       JOIN blocks dd ON dd.id = d.block_id
+       JOIN placements m ON m.block_id = d.parent_id
+       JOIN blocks md ON md.id = m.block_id
+       JOIN placements y ON y.block_id = m.parent_id AND y.parent_id = ?
+       JOIN blocks yd ON yd.id = y.block_id
+      WHERE d.block_id = ?
+      LIMIT 1`,
+  ).get(DAYS_BLOCK_ID, blockId) as { year: string; month: string; day: string } | undefined
+  return r === undefined ? null : dayIso(r.year, r.month, r.day)
+}

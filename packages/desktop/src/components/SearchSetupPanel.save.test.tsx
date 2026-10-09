@@ -34,6 +34,7 @@ const RATING: PropertyDefinition = {
   multi: false,
   valuesMode: 'freeform',
   suggestSaved: true,
+  withTime: false,
   sourceTag: null,
   hasSource: false,
   createdAt: 0,

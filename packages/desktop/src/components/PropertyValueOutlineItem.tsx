@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
+import { parseDateValue, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
 import {
   ANCHOR_BLOCK_IDS,
   SCHEMA_BLOCK_ID,
@@ -94,6 +94,8 @@ interface PropertyValueOutlineItemProps {
   propertyValuesMode?: ValuesMode
   /** Whether to offer values already used for this property. Absent means yes. */
   propertySuggestSaved?: boolean
+  /** A Date definition's "with time" (docs/plans/datetime.md, DT1). */
+  propertyWithTime?: boolean
   /** For `search-result`: the tag a new node gets, from the source search. */
   propertySourceTag?: string | null
   /** For `search-result`: whether the definition has a source search. Without one, any node. */
@@ -141,6 +143,7 @@ function PropertyValueRow({
   propertyMulti,
   propertyValuesMode,
   propertySuggestSaved,
+  propertyWithTime = false,
   propertySourceTag = null,
   propertyHasSource = false,
   siblingValues,
@@ -435,6 +438,14 @@ function PropertyValueRow({
     onHoist(id, [])
   }, [onHoist])
 
+  // A Date value's bullet opens the day it starts on, as its link does
+  // (docs/plans/datetime.md, DT1): its own block holds only the stamp.
+  const openDateDay = useCallback(() => {
+    const v = parseDateValue(value.value)
+    if (v === null) return
+    void localDataService.getOrCreateDate(v.start.y, v.start.m, v.start.d).then(path => onHoist(path.dayId, []))
+  }, [value.value, onHoist])
+
   // ---- saved values and fixed options -----------------------------------
 
   const [isFocused, setIsFocused] = useState(false)
@@ -669,7 +680,7 @@ function PropertyValueRow({
     onDelete: removeValue,
     onBlur: handleBlur,
     onReifyOnType: handleReifyOnType,
-    onBulletHoist: handleBulletHoist,
+    onBulletHoist: isDate ? openDateDay : handleBulletHoist,
     onEditorKeyDown: handleEditorKeyDown,
     ...(onToName ? { onPrevCell: onToName } : {}),
     // The saved values and Options filter on what is typed. The fold into
@@ -705,7 +716,7 @@ function PropertyValueRow({
     },
   }), [
     handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,
-    handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown,
+    handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown, isDate, openDateDay,
     optionsConstrained, blockId, onToName,
   ])
 
@@ -719,8 +730,8 @@ function PropertyValueRow({
     contentCell: isDate ? (
       <DatePropertyValue
         valueId={value.id}
-        isoValue={value.value}
-        refBlockId={value.refBlockId}
+        value={value.value}
+        withTime={propertyWithTime}
         onNavigate={(id) => { void handleBulletHoist(id) }}
       />
     ) : isBoolean ? (

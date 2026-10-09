@@ -539,6 +539,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       // The definition IS a block, so focus can land on it.
       return cmd.id
     case 'setTagColor':
+    case 'setDateValue':
     case 'setTrailTag':
     case 'keepWalk':
     case 'discardWalk':
@@ -736,6 +737,10 @@ async function applyCommand(
     }
     case 'setTagColor': {
       await svc.setTagColor(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setDateValue': {
+      await svc.setDatePropertyValue(cmd.valueId, dir === 'undo' ? cmd.before : cmd.after, dir === 'undo' ? cmd.after : cmd.before)
       return
     }
     case 'setTrailTag': {

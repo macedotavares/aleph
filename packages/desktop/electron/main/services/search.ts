@@ -11,6 +11,7 @@ import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
 import { notCode } from './code-blocks.js'
+import { DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL } from './date-values.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -555,8 +556,32 @@ function valueMatchSql(v: TypedValue, params: string[]): string {
     params.push(v.refBlockId, v.refBlockId)
     return `(bpv.ref_block_id = ? OR ${VALUE_MENTIONS_SQL})`
   }
+  if (v.type === 'date') return dateComparisonSql(v, '=', params)
   params.push(resolvedValue(v))
   return `${VALUE_TEXT_SQL} = ?`
+}
+
+/**
+ * A Date value against a clause's day (docs/plans/datetime.md, DT1), by the
+ * value's days: "is" matches a value the day falls in, "before" one that
+ * starts before it, "after" one that ends after it. The value string is
+ * `bpv.value`; its block holds the Org stamp. Today and Now are today's
+ * date on the user's clock.
+ */
+function dateComparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
+  const day = v.dateConstant === 'today' || v.dateConstant === 'now' ? formatLocalDate(new Date()) : v.raw.slice(0, 10)
+  switch (sqlOp) {
+    case '=':
+      params.push(day, day)
+      return `(${DATE_FIRST_DAY_SQL} <= ? AND ${DATE_LAST_DAY_SQL} >= ?)`
+    case '<':
+    case '<=':
+      params.push(day)
+      return `${DATE_FIRST_DAY_SQL} ${sqlOp} ?`
+    default:
+      params.push(day)
+      return `${DATE_LAST_DAY_SQL} ${sqlOp} ?`
+  }
 }
 
 /**
@@ -617,8 +642,8 @@ export function compareValuesSql(
 /**
  * One value compared with `sqlOp`. A reference compares ids; a number
  * compares numerically, and only against values that read as numbers (SQLite
- * casts "abc" to 0); anything else compares text. Dates stored as ISO
- * `YYYY-MM-DD` sort correctly as text.
+ * casts "abc" to 0); a date compares its days (`dateComparisonSql`); anything
+ * else compares text.
  */
 function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
   if (v.refBlockId !== undefined && v.refBlockId !== null) {
@@ -627,6 +652,7 @@ function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
     params.push(v.refBlockId)
     return `bpv.ref_block_id ${sqlOp} ?`
   }
+  if (v.type === 'date') return dateComparisonSql(v, sqlOp, params)
   params.push(resolvedValue(v))
   if (v.type === 'number') {
     const text = `TRIM(${VALUE_TEXT_SQL})`

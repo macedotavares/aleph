@@ -128,6 +128,7 @@ interface Accum {
   propMulti: boolean | null
   propValuesMode: string | null
   propSuggest: boolean | null
+  propWithTime: boolean | null
   requiredIds: string[]
   hiddenKeys: string[]
   kind: string | null
@@ -173,6 +174,7 @@ function emptyAccum(): Accum {
     propMulti: null,
     propValuesMode: null,
     propSuggest: null,
+    propWithTime: null,
     requiredIds: [],
     hiddenKeys: [],
     kind: null,
@@ -230,6 +232,7 @@ export function parse(content: string): OrgBlock[] {
       propMulti: cur.propMulti,
       propValuesMode: cur.propValuesMode,
       propSuggest: cur.propSuggest,
+      propWithTime: cur.propWithTime,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
@@ -355,6 +358,9 @@ export function parse(content: string): OrgBlock[] {
         // (applied by the caller); anything that is not the literal "false"
         // is true, so a typo leaves the suggestions on.
         cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
+      } else if (t.startsWith(':WITH_TIME:')) {
+        // A Date definition's "with time" (docs/plans/datetime.md, DT1).
+        cur.propWithTime = t.slice(':WITH_TIME:'.length).trim() === 'true'
       } else if (t.startsWith(':REQUIRED:')) {
         // Whitespace-separated drawer keys (or, in older files, definition
         // ids), on the Fields container. `required` is per-TAG, so the

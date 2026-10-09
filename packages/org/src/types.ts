@@ -60,6 +60,8 @@ export interface OrgBlock {
   propValuesMode: string | null
   /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
   propSuggest: boolean | null
+  /** `:WITH_TIME:`, a Date definition's "with time" (DT1). The literal "true"; absent means a day. */
+  propWithTime: boolean | null
   /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
    * of the required fields (`rating`), or their definition ids, as files
@@ -156,6 +158,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'HIDDEN',
   'VALUES',
   'SUGGEST',
+  'WITH_TIME',
   'KIND',
   'QUERY',
   'TEMPLATE_TAG',

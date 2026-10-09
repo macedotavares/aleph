@@ -284,6 +284,10 @@ export class RecordedLocalDataService implements LocalDataService {
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
     return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
+  async setDatePropertyValue(valueId: string, value: string, before: string) {
+    await this.raw.setDatePropertyValue(valueId, value, before)
+    if (before !== value) historyStore.run({ kind: 'setDateValue', valueId, before, after: value })
+  }
   // Restore is the inverse of trash; only the history replay should call it.
   restoreBlock(blockId: string) { return this.raw.restoreBlock(blockId) }
   // Non-trivial inverse — single callsite wraps in a manual batch + record.

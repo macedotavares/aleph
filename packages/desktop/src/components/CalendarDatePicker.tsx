@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
@@ -18,6 +18,13 @@ interface CalendarDatePickerProps {
   // Element that opens this picker. A press on it closes the picker, and its
   // click doesn't open it again (`useDismiss`).
   triggerRef?: React.RefObject<HTMLElement | null>
+  // A range's end: the days from `selected` to it are marked, and it is
+  // selected too (docs/plans/datetime.md, DT1).
+  rangeEnd?: Date | null
+  // What Escape does, when it differs from a press outside.
+  onEscape?: () => void
+  // Under the grid: a Date value's start, end and times.
+  footer?: ReactNode
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -34,7 +41,16 @@ function isSameDay(a: Date, b: Date): boolean {
   )
 }
 
-export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, triggerRef }: CalendarDatePickerProps) {
+export function CalendarDatePicker({
+  anchorRect,
+  selected,
+  onPick,
+  onClose,
+  triggerRef,
+  rangeEnd = null,
+  onEscape,
+  footer,
+}: CalendarDatePickerProps) {
   const today = new Date()
   const initial = selected ?? today
   const [viewYear, setViewYear] = useState(initial.getFullYear())
@@ -74,7 +90,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
     setPos({ left, top, origin: transformOrigin, popDy })
   }, [anchorRect])
 
-  useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: true })
+  useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: true, ...(onEscape ? { onEscape } : {}) })
 
   const stepMonth = (delta: number) => {
     const next = startOfMonth(viewYear, viewMonth + delta)
@@ -176,11 +192,14 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
           }
           const cellDate = new Date(viewYear, viewMonth, cell.day)
           const isToday = isSameDay(cellDate, today)
-          const isSelected = !!selected && isSameDay(cellDate, selected)
+          const isSelected =
+            (!!selected && isSameDay(cellDate, selected)) || (!!rangeEnd && isSameDay(cellDate, rangeEnd))
+          const inRange = !!selected && !!rangeEnd && cellDate > selected && cellDate < rangeEnd
           const cls = [
             'calendar-date-picker-cell',
             isToday ? 'is-today' : '',
             isSelected ? 'is-selected' : '',
+            inRange ? 'is-in-range' : '',
           ].filter(Boolean).join(' ')
           const count = dayCounts.get(cell.day) ?? 0
           const density = densityFor(count)
@@ -203,6 +222,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
           )
         })}
       </div>
+      {footer}
     </div>,
     document.body,
   )

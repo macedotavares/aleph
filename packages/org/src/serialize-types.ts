@@ -25,6 +25,8 @@ export interface PropertyDef {
   valuesMode: string
   /** Written only when false — absent means true, which is the default. */
   suggestSaved: boolean
+  /** A Date definition's "with time" (DT1). Written only when true. */
+  withTime: boolean
   createdAt: number
   /** The last edit; the created time when absent. */
   updatedAt?: number

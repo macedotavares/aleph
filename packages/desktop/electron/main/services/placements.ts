@@ -38,7 +38,8 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
-import { isCalendarBlock } from './calendar-blocks.js'
+import { calendarDayDate, isCalendarBlock } from './calendar-blocks.js'
+import { DATE_COVERS_DAY_SQL } from './date-values.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
@@ -1657,7 +1658,10 @@ export function getBlockReferences(
   // Binding order follows the SQL text, not the original argument order:
   // the Library id appears first (inside the canonical-placement
   // subquery), then the target block id, once for the direct reference and
-  // twice for `VALUE_BLOCKS_MENTIONING_SQL`.
+  // twice for `VALUE_BLOCKS_MENTIONING_SQL`, then a day's date, twice: a
+  // day lists the Date values it falls in, matched by date
+  // (docs/plans/datetime.md, DT1).
+  const dayDate = calendarDayDate(ctx.db, blockId)
   const propRows = rawAll(
     ctx,
     `SELECT bp.key, bp.property_id,
@@ -1675,13 +1679,16 @@ export function getBlockReferences(
              ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
-         WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL}))
+         WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
+                OR ${DATE_COVERS_DAY_SQL})
          AND b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY bp.key, b.updated_at DESC`,
     LIBRARY_BLOCK_ID,
     blockId,
     blockId,
     blockId,
+    dayDate,
+    dayDate,
   ) as [
     string,
     string,

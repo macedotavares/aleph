@@ -39,6 +39,7 @@ import {
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
+import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
@@ -270,7 +271,7 @@ function loadPropertyDefinitions(
   )
   const insertDef = db.prepare(
     'INSERT OR REPLACE INTO property_definitions ' +
-      '(id, type, multi, values_mode, suggest_saved, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      '(id, type, multi, values_mode, suggest_saved, with_time, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
 
   const defIdByBlock = new Map<OrgBlock, string>()
@@ -312,11 +313,12 @@ function loadPropertyDefinitions(
     const valuesMode =
       block.propValuesMode === 'fixed' || block.propValuesMode === 'tagged' ? block.propValuesMode : 'freeform'
     const suggestSaved = block.propSuggest ?? true
+    const withTime = block.propWithTime === true
 
     const updatedAt = block.updatedAt ?? createdAt
     insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
-    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, createdAt, updatedAt)
+    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, withTime ? 1 : 0, createdAt, updatedAt)
     defIdByBlock.set(block, defId)
     positionCounter += 1
   }
@@ -1311,6 +1313,11 @@ function runRepairPasses(
     .all() as Array<{ id: string; content: string }>
   const relabel = db.prepare('UPDATE block_property_values SET value = ? WHERE id = ?')
   for (const { id, content } of unlabelled) relabel.run(stripOrgLinks(content), id)
+
+  // 14a. Date values (./date-stamps.ts): a stamp line takes its value
+  //      string, and a link to a calendar day, the form before DT1, becomes
+  //      the day's stamp in a block of its own. The next save writes it.
+  settleDateValues(db, now)
 
   // 14b. Search result (docs/plans/property-types.md): the Values mode
   //      `tagged`, and a Fixed property whose Options hold only searches,

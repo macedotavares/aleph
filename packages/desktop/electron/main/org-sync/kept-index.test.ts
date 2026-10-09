@@ -35,9 +35,10 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
 import { copyRows } from '../services/rows-clipboard.js'
-import type { PasteReceipt } from '@aleph/shared'
+import { parseOrgDate, type PasteReceipt } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
 import { setTrailTag } from '../services/tag-trails.js'
+import { setDatePropertyValue } from '../services/date-values.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
 
@@ -85,9 +86,21 @@ const SOURCE =
 /** The graph as the index holds it, without ids and times a load mints. */
 function snapshot(db: Database) {
   const all = <T>(sql: string) => db.prepare(sql).all() as T[]
+  // A Date value's block holds its stamp and is written as the stamp alone,
+  // so a rebuild gives it a new id, as it gives a line holding pills one
+  // (docs/plans/datetime.md, DT1). Such a block reads as its stamp.
+  const stamps = new Set(
+    all<{ id: string; content: string }>(
+      'SELECT id, content FROM blocks WHERE id NOT IN (SELECT block_id FROM placements)',
+    )
+      .filter(b => parseOrgDate(b.content) !== null)
+      .map(b => b.id),
+  )
   const blocks = all<Record<string, unknown>>(
     'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header FROM blocks ORDER BY id',
   )
+    .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
   // Ties broken by insertion, as the writer breaks them: seeding an anchor
   // the file lacks can give it a position another row already has.
   const children = all<{ parent_id: string; block_id: string; is_reference: number }>(
@@ -102,7 +115,7 @@ function snapshot(db: Database) {
   const values = all<{ block_id: string; value: string; ref_block_id: string | null }>(
     'SELECT bp.block_id, v.value, v.ref_block_id FROM block_property_values v ' +
       'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, v.position, 2',
-  ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id ?? '-'}`)
+  ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id === null ? '-' : stamps.has(r.ref_block_id) ? 'a stamp' : r.ref_block_id}`)
   const hidden = all<{ block_id: string; property_id: string }>(
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
   ).map(r => `${r.block_id} hides ${r.property_id}`)
@@ -231,6 +244,39 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expectSame(kept, rebuilt)
     expect(kept.file).toContain('Thursday, 24 September')
     expect(kept.file).not.toContain('fd000000-0000-4000-a000-000000000011')
+  })
+
+  it('after Date values: a day link from before DT1, a pick with a time and an end (DT1)', () => {
+    const MEETING = 'fd000000-0000-4000-a000-000000000020'
+    const DAY = 'fd000000-0000-4000-a000-000000000021'
+    const HORA = 'fd000000-0000-4000-a000-000000000022'
+    const dated =
+      SOURCE.replace(h(3, 'Ana', PERSON), h(3, 'Ana', PERSON) + h(3, 'Meeting', MEETING, `:hora: [[id:${DAY}][2026-09-24]]\n`)) +
+      h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
+      h(3, '2026', 'fd000000-0000-4000-a000-000000000023') +
+      h(4, 'September', 'fd000000-0000-4000-a000-000000000024') +
+      h(5, '24', DAY) +
+      h(3, 'hora', HORA, ':TYPE: date\n:MULTI: true\n')
+    // The definition goes under Properties, where definitions load from.
+    const source = dated.replace(h(3, 'hora', HORA, ':TYPE: date\n:MULTI: true\n'), '').replace(
+      h(2, 'Properties', '00000000-0000-0000-0000-000000000005'),
+      h(2, 'Properties', '00000000-0000-0000-0000-000000000005') + h(3, 'hora', HORA, ':TYPE: date\n:MULTI: true\n'),
+    )
+    const { path, kept, rebuilt } = sessionOf(
+      source,
+      ctx => {
+        const field = getBlockProperties(ctx, MEETING).find(p => p.propertyId === HORA)!
+        setDatePropertyValue(ctx, field.values[0]!.id, '2026-09-24T14:00/2026-09-24T15:30')
+      },
+      ctx => {
+        const field = getBlockProperties(ctx, MEETING).find(p => p.propertyId === HORA)!
+        const added = addPropertyValue(ctx, field, '', null)
+        setDatePropertyValue(ctx, added.id, '2026-10-01/2026-10-03')
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.file).toContain(':hora: <2026-09-24 Thu 14:00-15:30>\n:hora: <2026-10-01 Thu>--<2026-10-03 Sat>\n')
   })
 
   it('after edits: text, a new row, a tag, a value, a task ticked', () => {

@@ -112,6 +112,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'reorderTagProperties':
       case 'reorderPropertyValues':
       case 'rebindPropertyValueRef':
+      case 'setDateValue':
       case 'restoreTaskBoxes':
       // The walk log's notes: no row of their own.
       case 'keepWalk':

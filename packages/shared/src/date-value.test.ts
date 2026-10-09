@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import {
+  dateValueDayList,
+  dateValueDays,
+  dateValueLabel,
+  formatDateValue,
+  formatOrgDate,
+  parseDateValue,
+  parseOrgDate,
+  parseTimeOfDay,
+} from './date-value.js'
+
+// docs/plans/datetime.md, DT1: the plan's table, row by row.
+const TABLE: Array<[string, string]> = [
+  ['2026-10-01', '<2026-10-01 Thu>'],
+  ['2026-10-08T14:00', '<2026-10-08 Thu 14:00>'],
+  ['2026-10-08T14:00/2026-10-08T15:30', '<2026-10-08 Thu 14:00-15:30>'],
+  ['2026-10-08T22:00/2026-10-09T01:00', '<2026-10-08 Thu 22:00>--<2026-10-09 Fri 01:00>'],
+  ['2026-10-08/2026-10-10', '<2026-10-08 Thu>--<2026-10-10 Sat>'],
+]
+
+describe('a Date value', () => {
+  it.each(TABLE)('%s is %s in the file, both ways', (value, org) => {
+    const v = parseDateValue(value)!
+    expect(v).not.toBeNull()
+    expect(formatDateValue(v)).toBe(value)
+    expect(formatOrgDate(v)).toBe(org)
+    expect(formatDateValue(parseOrgDate(org)!.value)).toBe(value)
+  })
+
+  it('reads a stamp as Emacs varies it', () => {
+    // A localised day name, none at all, an hour of one digit.
+    expect(formatDateValue(parseOrgDate('<2026-10-08 qui. 9:05>')!.value)).toBe('2026-10-08T09:05')
+    expect(formatDateValue(parseOrgDate('<2026-10-08>')!.value)).toBe('2026-10-08')
+    // A span written as two stamps on one day.
+    expect(formatDateValue(parseOrgDate('<2026-10-08 Thu 14:00>--<2026-10-08 Thu 15:30>')!.value)).toBe(
+      '2026-10-08T14:00/2026-10-08T15:30',
+    )
+  })
+
+  it('keeps a repeater and a warning apart from the value', () => {
+    const r = parseOrgDate('<2026-10-09 Fri 09:00 .+1w -2d>')!
+    expect(formatDateValue(r.value)).toBe('2026-10-09T09:00')
+    expect(r.cookies).toBe('.+1w -2d')
+    expect(formatOrgDate(r.value, r.cookies)).toBe('<2026-10-09 Fri 09:00 .+1w -2d>')
+    expect(parseOrgDate('<2026-10-09 Fri ++2d/4d>')!.cookies).toBe('++2d/4d')
+  })
+
+  it('reads anything else as no date', () => {
+    for (const text of [
+      '[2026-10-08 Thu]',
+      '2026-10-08',
+      'see <2026-10-08 Thu>',
+      '<2026-02-30 Mon>',
+      '<2026-10-08 Thu 25:00>',
+      '<2026-10-08 Thu 14:00-15:00>--<2026-10-09 Fri>',
+      '<2026-10-08 Thu> and <2026-10-09 Fri>',
+    ]) {
+      expect(parseOrgDate(text), text).toBeNull()
+    }
+    expect(parseDateValue('2026-13-01')).toBeNull()
+    expect(parseDateValue('24')).toBeNull()
+    expect(parseDateValue('a/b/c')).toBeNull()
+  })
+
+  it('puts an end before its start first, and drops an end equal to it', () => {
+    expect(formatDateValue(parseDateValue('2026-10-10/2026-10-08')!)).toBe('2026-10-08/2026-10-10')
+    expect(formatDateValue(parseDateValue('2026-10-08T14:00/2026-10-08T14:00')!)).toBe('2026-10-08T14:00')
+  })
+
+  it('names its days', () => {
+    const v = parseDateValue('2026-10-30T22:00/2026-11-02T01:00')!
+    expect(dateValueDays(v)).toEqual(['2026-10-30', '2026-11-02'])
+    expect(dateValueDayList(v)).toEqual(['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'])
+  })
+
+  it('reads as the cell shows it', () => {
+    const label = (s: string) => dateValueLabel(parseDateValue(s)!)
+    expect(label('2026-10-08')).toBe('Thursday, 8 October')
+    expect(label('2026-10-08T14:00')).toBe('Thursday, 8 October, 14:00')
+    expect(label('2026-10-08T14:00/2026-10-08T15:30')).toBe('Thursday, 8 October, 14:00–15:30')
+    expect(label('2026-10-08T22:00/2026-10-09T01:00')).toBe(
+      'Thursday, 8 October, 22:00 – Friday, 9 October, 01:00',
+    )
+    expect(label('2026-10-08/2026-10-10')).toBe('Thursday, 8 October – Saturday, 10 October')
+  })
+
+  it('reads a time as people type it', () => {
+    const t = (s: string) => {
+      const r = parseTimeOfDay(s)
+      return r === null ? null : `${r.h}:${String(r.min).padStart(2, '0')}`
+    }
+    expect(t('14:00')).toBe('14:00')
+    expect(t('14.30')).toBe('14:30')
+    expect(t('9')).toBe('9:00')
+    expect(t('1430')).toBe('14:30')
+    expect(t('15h')).toBe('15:00')
+    expect(t('14h30')).toBe('14:30')
+    expect(t('2pm')).toBe('14:00')
+    expect(t('2:30 PM')).toBe('14:30')
+    expect(t('12am')).toBe('0:00')
+    expect(t('12pm')).toBe('12:00')
+    for (const bad of ['', '25:00', '14:61', '13pm', 'noon', '1:2']) expect(t(bad), bad).toBeNull()
+  })
+})

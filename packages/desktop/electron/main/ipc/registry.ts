@@ -25,6 +25,7 @@ import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
 import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
+import * as dateValues from '../services/date-values.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
@@ -111,6 +112,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
   add_property_value: (c, x) =>
     blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId')),
+  set_date_property_value: (c, x) => dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value')),
   rebind_property_value_ref: (c, x) =>
     blocks.rebindPropertyValueRef(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label')),
   remove_property_value: (c, x) => blocks.removePropertyValue(c, a(x, 'valueId')),

@@ -763,7 +763,7 @@ shows them:
 |---|---|---|---|
 | Text | the row editor; can hold @-mentions beside text | none | yes |
 | Number | the row editor | "not a number"; search compares numerically | yes |
-| Date | a calendar picker ("Pick a date"); the value links to the day node | none | no |
+| Date | a calendar picker ("Pick a date"): a day, with "With time" a time of day, and "+ End" a range; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
 | Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
 
@@ -772,8 +772,11 @@ sorted or added up; how a value looks is the renderer's
 (`docs/plans/property-types.md`, 2026-09-29). URL, Image, File and Location
 were retired then: they load as Text. A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
-doesn't apply to a type is kept and not enforced. Not built: a time of day on Date (parked
-until something needs it), and number display in the system's locale.
+doesn't apply to a type is kept and not enforced. A Date's "Time" setting,
+"Day only" or "With time" (`:WITH_TIME: true`), sets what its picker offers;
+a value keeps a time it has when the setting goes off
+(`docs/plans/datetime.md`, DT1). Not built: number display in the system's
+locale.
 
 Blocks themselves have no type. Draft 18 inferred one from each block's
 content; nothing detects one today, and whether that returns is an open
@@ -1165,8 +1168,11 @@ a link to it.
   labelled with the day's title without "Today". It is never cloned and never
   filed. A day placed anywhere besides its month (a clone an older build
   made, or a link line written outside Aleph) becomes, at load, a row holding
-  the day's link, as a date mention writes it; a pin stays a pin. A date property's value links to the day too, labelled in ISO form
-  in the drawer; its row opens nothing under it, and its link opens the day.
+  the day's link, as a date mention writes it; a pin stays a pin. A date property's value is an Org
+  timestamp (§18.1), and the day lists it under "Appears as" by its date: a
+  range on each day it covers. Its row opens nothing under it, and its pill,
+  or a double press on its bullet, opens the day it starts on, made if
+  needed.
 - Calendar levels take no checkbox, appear in no search results and have no
   title menu.
 
@@ -1217,7 +1223,8 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
 - **Property**: by the field's type. Text and Search result take is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, with Today and
-  Now; Boolean takes is, is set, is empty. The value picker lists the
+  Now, by the value's days: "is" matches a value the day falls in, "<" one
+  that starts before it, ">" one that ends after it; Boolean takes is, is set, is empty. The value picker lists the
   options, then the values in use with a count; an unused option is dimmed,
   and a value nothing holds any more is muted. A range takes free entry,
   offered as `Use "42"`. Under "Match all" with a tag clause, the property
@@ -3142,9 +3149,10 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:VALUES: fixed` and `:SUGGEST: false` only
-when they differ from the defaults. The reserved keys are `ID CREATED UPDATED
-ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED HIDDEN VALUES SUGGEST KIND
+`:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false` and, on a
+Date, `:WITH_TIME: true` only when they differ from the defaults. The
+reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
+REQUIRED HIDDEN VALUES SUGGEST WITH_TIME KIND
 QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
@@ -3177,7 +3185,10 @@ endings, no trailing spaces, and no blank lines at either end.
   when it has no note, task keyword, planning line or children; otherwise it
   is a block of its own holding the link.
 - **Dates**: `[[id:<day-uuid>][Friday, 25 September]]` in text. A date
-  property's value is `:hora: [[id:…][2026-09-25]]`.
+  property's value is an active Org timestamp, which Emacs's agenda reads:
+  `:hora: <2026-09-25 Fri>`, `<2026-10-08 Thu 14:00-15:30>`, and a range
+  across days as two joined by `--`. A day link written there before
+  2026-10-09 is rewritten as the day's stamp at the next load.
 
 **Property values.** The key is the definition's drawer key: the slug of its
 name (lower case, separators collapsed to `_`); `slug@<first 8 characters of

@@ -25,13 +25,13 @@ describe('compareValuesSql', () => {
     expect(params).toEqual(['p1', '2'])
   })
 
-  it('date compare uses string op', () => {
+  it('date compare reads the value string\'s first day', () => {
     const params: string[] = []
     const values: TypedValue[] = [
       { type: 'date', raw: '2026-05-07', refBlockId: null },
     ]
     const sql = compareValuesSql('p1', 'lt', values, params)
-    expect(sql).toContain('END < ?')
+    expect(sql).toContain('substr(bpv.value, 1, 10) < ?')
     expect(sql).not.toContain('AS REAL')
     expect(params).toEqual(['p1', '2026-05-07'])
   })

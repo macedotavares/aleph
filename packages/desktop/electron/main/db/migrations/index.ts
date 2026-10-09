@@ -57,6 +57,7 @@ import { v35 } from './v35.js'
 import { v36 } from './v36.js'
 import { v37 } from './v37.js'
 import { v38 } from './v38.js'
+import { v39 } from './v39.js'
 
 export function runMigrations(db: Database): void {
   db.exec(schema.CREATE_SCHEMA_VERSION)
@@ -104,6 +105,7 @@ export function runMigrations(db: Database): void {
   v36(db)
   v37(db)
   v38(db)
+  v39(db)
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

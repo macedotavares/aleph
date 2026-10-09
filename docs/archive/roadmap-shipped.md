@@ -1149,6 +1149,23 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, DT1 — Datetime (✅ shipped 2026-10-09)
+
+DT1 had no table row in `docs/roadmap.md`: the decision round's stages are
+named in its queue and planned in [`plans/datetime.md`](../plans/datetime.md).
+Its rationale ("DT1 first") stays in the roadmap until DT3 ships, since it
+also orders DT2 and DT3.
+
+What shipped ([`plans/datetime.md`](../plans/datetime.md), DT1 as built): a
+Date field's "Time" setting (`:WITH_TIME: true`); a picker with a start, an
+end and a time on each; every Date value an active Org timestamp in the
+file, `:hora: <2026-10-08 Thu 14:00-15:30>`, held in the value's own block
+and written bare, with the value string `2026-10-08T14:00/2026-10-08T15:30`
+in the index; a day link written before DT1 rewritten as the day's stamp at
+load, once; a day's References and the graph matching values by date; the
+Date criterion comparing by days, which also fixed it comparing the day
+block's text; a pick as one undo step.
+
 ## Phase 1, H2 — a node's history (✅ shipped 2026-10-08)
 
 Moved from `docs/roadmap.md`'s H table when it shipped:

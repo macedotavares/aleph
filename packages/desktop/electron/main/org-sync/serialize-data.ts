@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, formatOrgLink, isTagColorName, type TaskState } from '@aleph/shared'
+import { CODE_KIND, formatOrgLink, isTagColorName, parseOrgDate, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -678,12 +678,14 @@ export class SerializeModel {
    * label flattens links, so a draft holding a `[[file:…]]` attachment
    * (docs/plans/attachments.md, decided 2026-10-02: an image value stays a
    * literal) must write its own line too, or the link dies with the label.
+   * And a Date value's block, whose text is its Org timestamp, writes the
+   * stamp bare, for Emacs's agenda to read (docs/plans/datetime.md, DT1).
    */
   private ownLine(refId: string): string | null {
     const d = this.data
     const content = this.rows.get(refId)?.content
     if (content === undefined || content.includes('\n')) return null
-    if (!content.includes('[[id:') && !content.includes('[[file:')) return null
+    if (!content.includes('[[id:') && !content.includes('[[file:') && parseOrgDate(content) === null) return null
     const placed = (this.placementsOf.get(refId)?.length ?? 0) > 0
     const holds = this.propRowsOf.get(refId)?.some(r => r.values.length > 0) ?? false
     if (placed || d.children.has(refId) || d.tags.has(refId) || holds) return null
@@ -829,7 +831,7 @@ function readGlobals(db: Database): Globals {
     db
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
-          'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
+          'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, pd.with_time AS with_time, ' +
           'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
           'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
           'WHERE pd.id NOT IN (SELECT block_id FROM trash) ' +
@@ -850,6 +852,7 @@ function readGlobals(db: Database): Globals {
       multi: number
       values_mode: string
       suggest_saved: number
+      with_time: number
       created_at: number
       updated_at: number
     }>
@@ -860,6 +863,7 @@ function readGlobals(db: Database): Globals {
     multi: r.multi !== 0,
     valuesMode: r.values_mode,
     suggestSaved: r.suggest_saved !== 0,
+    withTime: r.with_time === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }))

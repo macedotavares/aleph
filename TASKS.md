@@ -32,7 +32,7 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 
 The rest of the queue comes from the decision round of 2026-10-08 and 09, on every `[ASK FIRST]` and `[QUESTION]` item (the roadmap's Gaps against other tools). Its order is yours, with Datetime first at your word ("real soon"). Each stage below names the entries it takes.
 
-10. **DT1** Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2**, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3**, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
+10. **DT1** ✅ shipped 2026-10-09, Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2**, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3**, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
 11. **E1** Inline emphasis: bold, italic, strikethrough, underline, highlight (Outliner).
 12. **K1** The command palette on Cmd+K, and `/` in a row (App & settings). Then **K2**, custom shortcuts as a section in Settings, with the Portuguese layout's Cmd+[ and Cmd+] (App & settings).
 13. **TV1** The Trash view, with Library, Schema and Trash folded at the sidebar's bottom (Org file & data integrity; Sidebar).
@@ -138,12 +138,13 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 ### Properties & tags
 
 - [ ] [IMPROVEMENT] Field pills get their colour from the parent tag: when a row has several tags, it makes it easier to tell which fields come from which tag. Filed 2026-10-09, from the session.
-- [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
+- [x] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
   Parked 2026-09-29: Date stays a day for now ([`docs/plans/property-types.md`](docs/plans/property-types.md)). Brings it back: something that needs a time of day, such as reminders or calendar sync.
   Your answer, 2026-10-08: out of Parked, joins phase 1, and soon: a meeting field called "Hora" takes only a date today, and that already bugs you. Besides a date and a time, you want a duration, set by picking a start and an end datetime.
   Your answer, 2026-10-08, the design: a flag on Date ("with time" on the definition); a field gains it without changing type, and its values stay days until a time is added.
   Your answer, 2026-10-08, the design: a duration is one field holding a range, picked in one picker (a start, then an end); a range across midnight names both days.
   Your answer, 2026-10-08, the file form, after you asked why Claude's first pick was the one Emacs reads least: every Date value is an active Org timestamp, `:hora: <2026-10-08 Thu 14:00-15:30>`, and `<2026-10-01 Wed>` for a day; the values written as day links today are rewritten once, a one-way transition that loses nothing. Checked in Org 9.8.7: a drawer timestamp shows in Emacs's agenda at its hour, and Shift+↑ moves it; the link form shows nothing there. What it costs: the day's "Appears as" comes from the index matching dates, no longer a link in the file; every date field shows in the agenda; the loader reads timestamps and ranges across days (`<a>--<b>`). Spec §6 changes with it.
+  Status: DT1 shipped 2026-10-09. A Date field's Time setting, "Day only" or "With time", sets what its picker offers; the picker takes a start, "+ End" for a range, and a time on each (`14`, `15h30`, `2pm`). Every value is an Org timestamp in the file (`:hora: <2026-10-08 Thu 14:00-15:30>`); your 166 `hora` values are rewritten from day links at the first launch, and the history keeps the file as it was. A day lists the values it falls in, matched by date; the Date criterion compares by days. A pick is one undo step.
 - [ ] [FEATURE] Default values and system variables in properties.
   Claude, 2026-10-07: the comparison with other tools counts it for Tana (fields that fill themselves in, such as today's date) and Notion (Created time and Last edited time as properties). A system field reads the block's `:CREATED:` and `:UPDATED:`, the dates "Show created and modified dates" (Outliner) shows.
   Your answer, 2026-10-08: joins phase 1.

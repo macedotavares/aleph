@@ -755,6 +755,11 @@ export async function addPropertyValue(
   return invoke<PropertyValue>('add_property_value', { field, value, refBlockId })
 }
 
+/** A Date value, as its value string, or '' for none (docs/plans/datetime.md). */
+export async function setDatePropertyValue(valueId: string, value: string): Promise<void> {
+  return invoke<void>('set_date_property_value', { valueId, value })
+}
+
 export async function rebindPropertyValueRef(
   valueId: string,
   newRefBlockId: string,

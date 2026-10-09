@@ -117,6 +117,9 @@ export type Command =
   | { kind: 'bindTypedFieldRow'; bound: BoundFieldRow }
   // A tag's colour chosen (docs/plans/tag-colours.md): undo puts the one it had.
   | { kind: 'setTagColor'; tagId: string; before: string; after: string }
+  // A Date value picked (docs/plans/datetime.md, DT1): its value strings,
+  // '' for none. Undo writes the one it had; the old stamp's repeater stays.
+  | { kind: 'setDateValue'; valueId: string; before: string; after: string }
   // The workspace's trail tag chosen, or cleared (docs/plans/trails.md, TR1).
   | { kind: 'setTrailTag'; before: string | null; after: string | null }
   // The walk log's note that a walk was kept as a trail (TR3): undo forgets
