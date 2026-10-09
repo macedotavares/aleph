@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createBlock } from '../services/blocks.js'
+import { getChildren } from '../services/placements.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { deleteForGood, emptyTrash, listTrashEntries } from '../services/trash-view.js'
 import { createWorkspaceSession, type OutsideEditPrompts, type WorkspaceSession } from '../workspace-session.js'
@@ -76,7 +77,7 @@ describe('the Trash view', () => {
     expect(entries[0]!.ids).toEqual([NOTE])
     expect(entries[0]!.entry?.block.content).toBe('A note worth keeping')
     expect(entries[0]!.entry?.ancestors.map(a => a.blockId)).toContain(HOME)
-    expect(entries[0]!.children).toBe(1)
+    expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
 
     // The list keeps an id the index no longer holds: no foreign key (v44).
     expect(ctx.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'trash'").pluck().get()).not.toMatch(/REFERENCES/)
@@ -101,6 +102,14 @@ describe('the Trash view', () => {
     expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id IN (?, ?)').get(NOTE, CHILD)).toBeUndefined()
     emptyTrash(ctx)
     expect(await listTrashEntries(ctx)).toEqual([])
+  })
+
+  it("lists a trashed block's rows under it, for the view to open", () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    trashBlock(ctx, NOTE)
+    expect(getChildren(ctx, HOME).map(c => c.block.id)).not.toContain(NOTE)
+    expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
   })
 
   it('leaves out a row with nothing to show, which Empty trash still takes', async () => {

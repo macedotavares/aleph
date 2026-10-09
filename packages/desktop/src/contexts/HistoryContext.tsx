@@ -19,7 +19,7 @@ import { useNavigationContext } from './NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyScope, setHistoryScope } from '../lib/history-scope.js'
 import { markTouched } from '../lib/undo-mark.js'
-import { isModKey } from '../lib/keys.js'
+import { freezeOutline } from '../lib/freeze-outline.js'
 
 export type HistoryMark = 'added' | 'changed' | 'removed'
 
@@ -75,18 +75,6 @@ export function useHistoryInView(): boolean {
 }
 
 /** Keys that change the outline, stopped while a version is in view. Typing is stopped at `beforeinput`. */
-function editsOutline(e: KeyboardEvent): boolean {
-  if (isModKey(e)) {
-    const key = e.key.toLowerCase()
-    // Copy, select all, find, Back and Forward, Settings, and stepping a trail read.
-    if (!e.shiftKey && ['c', 'a', 'f', '[', ']', ','].includes(key)) return false
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return false
-    if (!e.shiftKey && !e.altKey && e.key.startsWith('Arrow')) return false
-    return true
-  }
-  return ['Enter', 'Tab', 'Backspace', 'Delete'].includes(e.key) || (e.altKey && e.shiftKey && e.key.startsWith('Arrow'))
-}
-
 /** In the outline the version draws: the main view, its bar aside. */
 const inMain = (target: EventTarget | null) =>
   target instanceof Element && target.closest('.app-main') !== null && target.closest('.history-bar') === null
@@ -179,28 +167,8 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   // A workspace switch or a reload leaves no scope behind.
   useEffect(() => () => setHistoryScope(null), [])
 
-  // The outline takes no edits while a version is in view.
-  useEffect(() => {
-    if (state === null) return
-    const stop = (e: Event) => {
-      if (!inMain(e.target)) return
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (inMain(e.target) && editsOutline(e)) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-    }
-    const events = ['beforeinput', 'paste', 'cut', 'drop', 'dragstart', 'contextmenu'] as const
-    for (const name of events) document.addEventListener(name, stop, true)
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      for (const name of events) document.removeEventListener(name, stop, true)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [state])
+  // The outline takes no edits while a version is in view (lib/freeze-outline.ts).
+  useEffect(() => (state === null ? undefined : freezeOutline(inMain, { contextMenu: true })), [state])
 
   const marks = useMemo(() => {
     const m = state?.opened?.marks

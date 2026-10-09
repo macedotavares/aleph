@@ -7,7 +7,6 @@ import {
   useNavigationContext,
 } from "../contexts/NavigationContext.js";
 import { listingRow } from "../lib/decoration.js";
-import { renderLinksHTML } from "../lib/render-links.js";
 import { EntryPath } from "./Crumbs.js";
 import { OutlineItem } from "./OutlineItem.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
@@ -16,9 +15,11 @@ import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, read back from history when the index no longer holds it. Each is
-// a row as any row is (`OutlineItem`, rule §10), read-only, with where it
-// was above it and when it went beside it: Restore puts it back where it
-// was, one undo step; Delete for good, and Empty trash, ask first.
+// a row as any row is (`OutlineItem`, rule §10), with where it was above it
+// and when it went at its right; its rows open under it, read-only as it is
+// (the shell's `readOnly`), to see what you are deleting. Restore puts it
+// back where it was, one undo step; Delete for good, and Empty trash, ask
+// first.
 
 /** "today at 14:32", "yesterday at 9:05", "Friday, 2 October". */
 function whenTrashed(at: number): string {
@@ -90,6 +91,7 @@ export function TrashView() {
       <OutlinerShell
         collapseStorageKey={null}
         defaultCollapsed
+        readOnly
         className="outliner trash-outline"
       >
         <ExpansionDepthBoundary>
@@ -125,17 +127,9 @@ export function TrashView() {
                   decorationOverrides={{
                     ...listingRow({ editors: false }),
                     hoistable: false,
-                    belowSlots: [],
-                    // Read-only: the trash's, as a version's page is.
-                    contentCell: (
-                      <span
-                        className="trash-entry-text"
-                        dangerouslySetInnerHTML={{
-                          __html:
-                            renderLinksHTML(t.entry.block.content) || "&nbsp;",
-                        }}
-                      />
-                    ),
+                    // Its rows, and nothing else under it: what you are
+                    // deleting, read-only as the entry is.
+                    belowSlots: ["children"],
                   }}
                   menuExtras={[
                     {
@@ -151,9 +145,6 @@ export function TrashView() {
                     <span className="trash-entry-extras">
                       <span className="trash-entry-when">
                         {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
-                        {t.children > 0
-                          ? `${t.children} ${t.children === 1 ? "row" : "rows"} under it, `
-                          : ""}
                         {whenTrashed(t.trashedAt)}
                       </span>
                       <button

@@ -497,6 +497,11 @@ type ChildRow = [
 ]
 
 export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
+  // A trashed block's rows go with it, so they are left out everywhere a
+  // page lists; under a trashed parent they are that block's, listed for the
+  // Trash to open (TV1, docs/plans/trash-view.md). Nothing else lists a
+  // trashed parent's rows: its page can't be opened.
+  //
   // Property-value blocks (those used as values in property pills) live
   // under Library and are first-class browseable nodes — show them in
   // the listing alongside everything else.
@@ -521,8 +526,9 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?
-         AND b.id NOT IN (SELECT block_id FROM trash)
+         AND (b.id NOT IN (SELECT block_id FROM trash) OR ? IN (SELECT block_id FROM trash))
          ORDER BY p.position ASC`,
+    parentId,
     parentId,
   ) as ChildRow[]
 

@@ -198,7 +198,7 @@ export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
       referenceCount: 0,
       ancestors: (head.placement.parent_id !== null ? paths.get(head.placement.parent_id) : undefined) ?? [],
     }
-    return { ids: group.map(r => r.id), trashedAt: head.at, entry, children: head.children }
+    return { ids: group.map(r => r.id), trashedAt: head.at, entry }
   })
 }
 

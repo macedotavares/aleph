@@ -46,10 +46,12 @@ is nothing to decide; its row stays, and Empty trash takes it (review,
 
 **The view** is a section, Trash, at the sidebar's bottom. Each trashed
 block is a row, drawn by `OutlineItem` as any row is (rule §10), its
-children under it, folded; above each, where it was (the path) and when it
-went, in the caption style. A row takes no edits: it is the trash's. Its
-actions, on hover and on its menu: Restore, and Delete for good. Empty
-trash, at the top, asks first.
+rows under it, folded, opening read-only to show what you are deleting
+(review, 2026-10-09); above each, where it was (the path), and at its
+right when it went, in the caption style. A row takes no edits: it is the
+trash's, and so are the rows under it. Its actions, at the right and on
+its menu: Restore, and Delete for good. Empty trash, at the top, asks
+first.
 
 - **Restore** takes the block out of the trash where it was: under the
   parent it had, at its place, as undo does. A parent gone since files it
@@ -121,3 +123,16 @@ Trash under Go to.
 - R3, the path: an entry's path starts at the bullet column's edge
   (`.references-entry.trash-entry .crumbs--compact`). A References entry's
   path keeps lining up with the row's text, as its rule says.
+- R3, opening an entry: trashing cascades to the subtree, and
+  `getChildren` left every trashed block out, so an entry's rows never
+  listed ("1 row under it" counted placements); the entry's `belowSlots`
+  was `[]` besides. `getChildren` lists a trashed parent's rows, trashed
+  or not (under a trashed block, a block is that block's), and the entry
+  takes the `children` slot. The rows are read-only through the shell's
+  new `readOnly` mode (`OutlinerShell`, `OutlinerContext`): every row
+  draws as a listing's, its editor not editable, no menu unless the
+  surface gives it one (the entry's Restore and Delete for good), and
+  `lib/freeze-outline.ts`, H2's listeners moved out of `HistoryContext`,
+  stops what gets past the rows. The entry's own text is its editor,
+  read-only, in place of a span. The "rows under it" count is gone, and
+  so is `TrashEntry.children`.

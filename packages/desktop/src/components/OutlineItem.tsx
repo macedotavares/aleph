@@ -7,6 +7,7 @@ import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
+import { listingRow } from '../lib/decoration.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
@@ -281,6 +282,7 @@ export function OutlineItem({
       ? { year: calendarMeta.year, monthName: calendarMeta.monthName }
       : undefined,
   })
+  const { readOnly } = useOutlinerContext()
   const decoration = (() => {
     let d = roleDecoration
     if (disableMorph) d = { ...d, motion: false }
@@ -288,6 +290,9 @@ export function OutlineItem({
     // count beside it, the definition's own bindings, says nothing there.
     if (parentKind === FIELDS_KIND) d = { ...d, referenceCount: false }
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
+    // A read-only outline (the Trash): every row as a listing's, with no
+    // editors, no hoist, no drag.
+    if (readOnly) d = { ...d, ...listingRow({ editors: false }), hoistable: false }
     // A Library node nothing uses (O7): no place outside the Library, no
     // link to it. The text stays at full strength; the chip says why it is
     // worth a decision.
@@ -2323,8 +2328,9 @@ export function OutlineItem({
     // Cmd+F, opened over this row, holds it: the box may link into it, and
     // the policy below runs when the box lets it go (lib/insert-link.ts).
     if (isHeldForInsert(divRef.current)) return
-    // A past version in view (H2) is read-only: nothing to settle.
-    if (historyInView()) return
+    // A past version in view (H2), or a read-only outline (the Trash):
+    // nothing to settle.
+    if (historyInView() || readOnly) return
     // What happens NEXT is policy, and a surface can own it. The tree's is
     // auto-trash an empty block, collapse a spent wrapper, convert a sole
     // link into a clone. A value cell removes the empty value and rebinds a
@@ -2455,7 +2461,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind])
+  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind, readOnly])
 
   // The box let the row go with no link: the blur it held runs now.
   useEffect(() => {
@@ -2594,6 +2600,9 @@ export function OutlineItem({
   const [menuChipPage, setMenuChipPage] = useState<string | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
+    // A read-only row has no menu, unless its surface gives it one (a
+    // trashed entry's Restore and Delete for good).
+    if (readOnly && menuExtras === undefined) return
     menuRowRef.current = e.currentTarget
     // A pill inside the row's own text, not the pill a clone row is drawn
     // as: that one is the block itself, and its name is the block's content.
@@ -2607,7 +2616,7 @@ export function OutlineItem({
     const batch =
       selectedIds.size > 1 && selectedIds.has(rowKey) ? selectionActionsRef.current?.selectedBlockIds() ?? [] : []
     setMenuBatch(batch.length > 1 ? batch : null)
-  }, [rowKey, selectedIds, isVirtualPill, divRef, item.block.id])
+  }, [rowKey, selectedIds, isVirtualPill, divRef, item.block.id, readOnly, menuExtras])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
@@ -2860,7 +2869,7 @@ export function OutlineItem({
               className="block-editor-input"
               data-placeholder={untitledLabel(item.block.kind)}
               data-code={isCodeKind ? '' : undefined}
-              contentEditable
+              contentEditable={!readOnly}
               suppressContentEditableWarning
               spellCheck={false}
               autoCorrect="off"

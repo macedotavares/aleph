@@ -13,6 +13,7 @@ import {
 import { useOutlinerDnD } from './useOutlinerDnD.js'
 import { DnDOverlay } from './DnDOverlay.js'
 import { FileDropOverlay, useFileDrop } from './useFileDrop.js'
+import { freezeOutline } from '../../lib/freeze-outline.js'
 
 // Shared shell for top-level outline-style views. Bundles the provider
 // stack (Collapse / Portal / References / Selection / Outliner), the
@@ -40,6 +41,10 @@ interface OutlinerShellProps {
   onUnhoist?: (() => void) | undefined
   // Class on the wrapping div. Defaults to "outliner".
   className?: string | undefined
+  // The outline takes no edits (the Trash): rows draw as a listing's, their
+  // editors not editable, and what gets past them is stopped
+  // (`lib/freeze-outline.ts`).
+  readOnly?: boolean | undefined
   children: React.ReactNode
 }
 
@@ -52,6 +57,7 @@ export function OutlinerShell({
   onHoistFocused,
   onUnhoist,
   className,
+  readOnly,
   children,
 }: OutlinerShellProps) {
   return (
@@ -64,6 +70,7 @@ export function OutlinerShell({
               onHoistFocused={onHoistFocused}
               onUnhoist={onUnhoist}
               className={className ?? 'outliner'}
+              readOnly={readOnly ?? false}
             >
               {children}
             </ShellInner>
@@ -83,17 +90,26 @@ function ShellInner({
   onHoistFocused,
   onUnhoist,
   className,
+  readOnly,
   children,
 }: {
   hoistedBlockId?: string | undefined
   onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
   onUnhoist?: (() => void) | undefined
   className: string
+  readOnly: boolean
   children: React.ReactNode
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
+  // What gets past the rows' own read-only state: typing, the editing
+  // keys, cut, paste, drops. The rows keep their menus (an entry's holds
+  // Restore and Delete for good).
+  useEffect(() => {
+    if (!readOnly) return undefined
+    return freezeOutline((t) => t instanceof Node && containerRef.current?.contains(t) === true, { contextMenu: false })
+  }, [readOnly])
   return (
-    <OutlinerProvider containerRef={containerRef}>
+    <OutlinerProvider containerRef={containerRef} readOnly={readOnly}>
       {hoistedBlockId != null ? (
         <ShellCanvasWithDnD
           containerRef={containerRef}

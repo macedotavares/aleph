@@ -65,6 +65,10 @@ interface OutlinerContextValue {
   // The outline's canvas. A hoisted search node holds its results while
   // the user works anywhere on it (`useSearchResults`).
   containerRef: React.RefObject<HTMLDivElement | null>
+  // The outline takes no edits (the Trash): every row draws as a listing's,
+  // its editor not editable, no menu unless the surface gives it one
+  // (`lib/freeze-outline.ts` stops what gets past the rows).
+  readOnly: boolean
 }
 
 const OutlinerContext = createContext<OutlinerContextValue>({
@@ -84,6 +88,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   getPrevEditorInfo: () => null,
   getNextEditorInfo: () => null,
   containerRef: { current: null },
+  readOnly: false,
 })
 
 export function useOutlinerContext() {
@@ -161,9 +166,11 @@ export function focusRowEdge(target: HTMLDivElement, side: 'left' | 'right'): vo
 export function OutlinerProvider({
   children,
   containerRef,
+  readOnly = false,
 }: {
   children: React.ReactNode
   containerRef: React.RefObject<HTMLDivElement | null>
+  readOnly?: boolean | undefined
 }) {
   const focusMap = useRef<Map<string, (col?: number) => void>>(new Map())
   const pendingFocus = useRef<string | null>(null)
@@ -385,6 +392,7 @@ export function OutlinerProvider({
         getPrevEditorInfo,
         getNextEditorInfo,
         containerRef,
+        readOnly,
       }}
     >
       {children}

@@ -1,6 +1,7 @@
 // The Trash (TV1, docs/plans/trash-view.md): a trashed row listed with where
-// it was, restored to its place with one undo step; after a relaunch, read
-// back from history; deleted for good, and the trash emptied.
+// it was, its rows opening under it read-only, restored to its place with
+// one undo step; after a relaunch, read back from history; deleted for good,
+// and the trash emptied.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -36,8 +37,23 @@ test('a trashed row is listed where it was, and Restore puts it back', async () 
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
     await expect(entry).toHaveCount(1)
-    await expect(entry.locator('.trash-entry-text')).toHaveText('A note to lose')
-    await expect(entry.locator('.trash-entry-when')).toContainText('1 row under it')
+    const title = entry.locator('.block-editor-input').first()
+    await expect(title).toHaveText('A note to lose')
+    await expect(title).toHaveAttribute('contenteditable', 'false')
+    // Its rows open under it, read-only: typing changes nothing, and a row
+    // under it has no menu; the entry keeps its own.
+    await entry.locator('.outline-item-bullet').first().click()
+    const under = entry.locator('.outline-item-children .block-editor-input').first()
+    await expect(under).toHaveText('a row under it')
+    await expect(under).toHaveAttribute('contenteditable', 'false')
+    await under.click()
+    await page.keyboard.type('x')
+    await expect(under).toHaveText('a row under it')
+    await under.click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item')).toHaveCount(0)
+    await title.click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Restore' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await entry.getByRole('button', { name: 'Restore' }).click()
     await expect(page.locator('.trash-empty')).toBeVisible()
     await expect.poll(() => readOrg(ws)).toContain(NOTE)
@@ -57,7 +73,7 @@ test('after a relaunch the trash reads it back from history; Delete for good and
     const page = await ws.relaunch()
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
-    await expect(entry.locator('.trash-entry-text')).toHaveText('A note to lose')
+    await expect(entry.locator('.block-editor-input').first()).toHaveText('A note to lose')
     await entry.getByRole('button', { name: 'Delete for good' }).click()
     await page.getByRole('button', { name: 'Delete for good' }).last().click()
     await expect(page.locator('.trash-empty')).toBeVisible()
