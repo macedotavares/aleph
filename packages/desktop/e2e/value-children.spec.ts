@@ -87,3 +87,24 @@ test('Shift+Enter on a value with no children yet opens the row on its new child
     await ws.close()
   }
 })
+
+test('Cmd+↑ and Cmd+↓ with the caret in a value fold and open its rows', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
+    const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
+    await value.locator('.block-editor-input').first().click()
+    const money = page.locator('.property-field-values .block-editor-input', { hasText: /^money$/ })
+    await expect(money).toHaveCount(0)
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(money).toBeVisible()
+    // The page's rows were left alone.
+    await expect(page.locator('.block-editor-input', { hasText: /^Sapiens$/ }).first()).toBeVisible()
+    await page.keyboard.press('Meta+ArrowUp')
+    await expect(money).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

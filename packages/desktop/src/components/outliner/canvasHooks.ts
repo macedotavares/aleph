@@ -1120,7 +1120,16 @@ export function useOutlinerShortcuts(
     function focusedRow(): HTMLElement | null {
       const active = document.activeElement as Element | null
       if (!active || !container!.contains(active)) return null
-      return active.closest<HTMLElement>('.outline-item-row[data-placement-id]')
+      // A value row too (FD5): it has no placement, and folds under a key
+      // of its own; with placement rows alone, Cmd+↓ in a value cell went
+      // to the page's top row (your second look, 2026-10-09).
+      return active.closest<HTMLElement>('.outline-item-row[data-row-block-id]')
+    }
+
+    /** The key a row's children fold under: its placement's, or a value's own. */
+    function collapseKeyOf(row: HTMLElement): string | undefined {
+      const valueId = row.dataset.propertyValueId
+      return row.dataset.placementId ?? (valueId !== undefined ? `propvalue:${valueId}` : undefined)
     }
 
     // When the user invokes a row-targeted shortcut with nothing focused
@@ -1141,7 +1150,7 @@ export function useOutlinerShortcuts(
     function setFocusedCollapsed(collapsed: boolean) {
       const row = ensureFocusedRow()
       if (!row) return
-      const key = row.dataset.placementId
+      const key = collapseKeyOf(row)
       if (!key) return
       ctxRef.current.setManyCollapsed([{ key, collapsed }])
     }
