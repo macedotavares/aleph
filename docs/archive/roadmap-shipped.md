@@ -1149,6 +1149,17 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, DT2 — natural-language dates (✅ shipped 2026-10-09)
+
+Planned with DT1 in [`plans/datetime.md`](../plans/datetime.md); its
+rationale stays in the roadmap until DT3 ships.
+
+What shipped (DT2 as built): dates in words, in English and Portuguese,
+through chrono-node with parsers for what its Portuguese lacks; the @ menu
+puts a date typed in words first and makes its day when picked; a Date
+value's picker takes a date in words above its month, previews it, and
+Enter writes it.
+
 ## Phase 1, DT1 — Datetime (✅ shipped 2026-10-09)
 
 DT1 had no table row in `docs/roadmap.md`: the decision round's stages are

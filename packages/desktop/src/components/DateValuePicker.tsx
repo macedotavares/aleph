@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import {
   compareDateTimes,
+  dateValueLabel,
   formatTimeOfDay,
   normalizeDateValue,
   parseTimeOfDay,
@@ -9,6 +10,7 @@ import {
 } from '@aleph/shared'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
+import { parseNaturalDate } from '../lib/natural-dates.js'
 
 // A Date value's picker (docs/plans/datetime.md, DT1): the month grid, and
 // under it the value's start and, for a range, its end, each a day and,
@@ -16,6 +18,11 @@ import { Icon } from './Icon.js'
 // active. A day field with no end keeps the one gesture: a click on a day
 // picks it and closes. Otherwise the picker holds a draft, and closing it
 // writes the draft; Escape closes without writing.
+//
+// Above the month, a field takes a date in words, in English or Portuguese
+// ("amanhã 15h", "next friday 2pm-3pm", DT2): what it reads shows under it
+// and becomes the draft, and Enter writes it. A time read on a field
+// without time is kept, as a time is when the setting goes off.
 
 type End = 'start' | 'end'
 
@@ -107,6 +114,35 @@ export function DateValuePicker({
     setActive('start')
   }
 
+  const [typed, setTyped] = useState('')
+  const guess = typed.trim() === '' ? null : parseNaturalDate(typed)
+  const header = (
+    <div className="date-value-picker-typed">
+      <input
+        className="input"
+        autoFocus
+        value={typed}
+        placeholder="Type a date"
+        aria-label="Type a date"
+        onChange={(e) => {
+          setTyped(e.target.value)
+          const next = e.target.value.trim() === '' ? null : parseNaturalDate(e.target.value)
+          if (next !== null) setDraft(next)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          finish()
+        }}
+      />
+      {typed.trim() !== '' && (
+        <div className={`date-value-picker-guess${guess === null ? ' is-none' : ''}`}>
+          {guess === null ? 'No date in that' : dateValueLabel(guess)}
+        </div>
+      )}
+    </div>
+  )
+
   const footer = (
     <div className="date-value-picker-footer">
       <EndRow
@@ -146,6 +182,7 @@ export function DateValuePicker({
       onClose={finish}
       onEscape={onClose}
       {...(triggerRef ? { triggerRef } : {})}
+      header={header}
       footer={footer}
     />
   )

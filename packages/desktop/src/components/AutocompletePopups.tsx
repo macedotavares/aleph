@@ -370,14 +370,14 @@ export function MentionAutocomplete({
   results,
   selectedIndex,
   query,
-  onSelect,
+  onPick,
   onCreateBlock,
   anchorOffset,
 }: {
   results: MentionRow[]
   selectedIndex: number
   query: string
-  onSelect: (id: string, label: string) => void
+  onPick: (row: MentionRow) => void
   onCreateBlock: () => void
   anchorOffset?: number | null
 }) {
@@ -418,18 +418,20 @@ export function MentionAutocomplete({
         // matches canonical → tracks future renames). A day is never
         // renamed. A row of one of the node's other names inserts that name,
         // with the main name beside it (docs/plans/other-names.md).
+        // A date typed in words with no day yet (DT2) has no result: its
+        // day is made when it is picked.
         const r = row.result
         return (
           <button
-            key={`${r.block.id}:${row.mainName === undefined ? '' : row.label}`}
+            key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}
             ref={el => { itemRefs.current[i] = el }}
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => {
               e.preventDefault()
-              onSelect(r.block.id, row.label)
+              onPick(row)
             }}
           >
-            <SuggestionRow title={row.label} aside={row.mainName} tags={r.tags} ancestors={r.ancestors} />
+            <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} />
           </button>
         )
       })}

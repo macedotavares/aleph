@@ -763,7 +763,7 @@ shows them:
 |---|---|---|---|
 | Text | the row editor; can hold @-mentions beside text | none | yes |
 | Number | the row editor | "not a number"; search compares numerically | yes |
-| Date | a calendar picker ("Pick a date"): a day, with "With time" a time of day, and "+ End" a range; the value is an Org timestamp, reached from its days by date | none | no |
+| Date | a calendar picker ("Pick a date"): a day, with "With time" a time of day, and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
 | Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
 
@@ -1176,8 +1176,10 @@ a link to it.
 - Calendar levels take no checkbox, appear in no search results and have no
   title menu.
 
-Not built: natural language dates, a continuous-scroll calendar, and
-datetree names Emacs can capture into.
+Dates typed in words are read in the @ menu (§11, "The @ menu") and in a Date value's
+picker, which takes "amanhã 15h" or "next friday 2pm-3pm" in a field above
+its month (DT2). Not built: a continuous-scroll calendar, and datetree names
+Emacs can capture into.
 
 ### 6.5 Schema
 
@@ -2398,6 +2400,10 @@ the text after that `@`.
   node an other name matched lists its own row, then a row per such name,
   the main name beside it in faint ink; that row's pick is labelled with the
   name.
+- **A date in words**: a query that is a date and nothing else, in English
+  or Portuguese ("next friday", "tomorrow", "amanhã", "próxima sexta", "25
+  dez"), puts that day first, labelled as a date mention is; picking it
+  makes the day if it doesn't exist (`docs/plans/datetime.md`, DT2).
 - **Keys**: ↑/↓ move, ↑ from the first result reaches Create; Enter picks,
   or creates when nothing is highlighted; Cmd+Enter always creates; Escape
   closes.

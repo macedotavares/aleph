@@ -1,0 +1,77 @@
+// Dates typed in words (docs/plans/datetime.md, DT2): in a Date cell's
+// picker, "amanhã 15h" reads as tomorrow at three and Enter writes it; in a
+// row, "@next friday" offers that day first and Enter links it, the day made
+// when it has none yet.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { MONTH_NAMES, dateValueLabel, formatDayLabel } from '@aleph/shared'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-06 Tue 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const MEETING = 'nd000000-0000-4000-a000-000000000001'
+const WHEN = 'nd000000-0000-4000-a000-000000000002'
+const NOTE = 'nd000000-0000-4000-a000-000000000003'
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting
+${drawer(MEETING)}*** Lunch
+${drawer(NOTE)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** when
+${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
+
+const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const pad = (n: number) => String(n).padStart(2, '0')
+
+test('a Date cell takes a date in words', async () => {
+  const ws = await launchWith(SOURCE.replace(drawer(MEETING), drawer(MEETING, ':when: <2026-10-01 Thu>\n')))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
+    await meeting.locator('.outline-item-bullet').first().click()
+    const value = meeting.locator('.outline-item-row[data-property-value-id]').first()
+    await value.locator('.date-property-trigger').click()
+    const field = page.getByLabel('Type a date')
+    await expect(field).toBeFocused()
+    await field.fill('amanhã 15h')
+    const t = new Date()
+    t.setDate(t.getDate() + 1)
+    const label = dateValueLabel({ start: { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate(), time: { h: 15, min: 0 } }, end: null })
+    await expect(page.locator('.date-value-picker-guess')).toHaveText(label)
+    await field.press('Enter')
+    await expect(page.locator('.calendar-date-picker')).toHaveCount(0)
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText(label)
+    const iso = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
+    await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`:when: <${iso} \\w+ 15:00>`))
+  } finally {
+    await ws.close()
+  }
+})
+
+test('@ offers a date in words first, and links its day', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: /^Lunch$/ }).click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' @next friday', { delay: 30 })
+    // The coming Friday, a week on when today is one.
+    const t = new Date()
+    t.setDate(t.getDate() + (((5 - t.getDay() + 7) % 7) || 7))
+    const label = formatDayLabel(t.getDate(), MONTH_NAMES[t.getMonth()]!, t.getFullYear())
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText(label)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.pill-widget, .inline-link', { hasText: label }).first()).toBeVisible()
+    await page.locator('.section-title').first().click()
+    await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`Lunch \\[\\[id:[^\\]]+\\]\\[${label}\\]\\]`))
+    // The day exists now, under its month, and the link opens it.
+    expect(readOrg(ws)).toContain(`**** ${MONTH_NAMES[t.getMonth()]}`)
+  } finally {
+    await ws.close()
+  }
+})

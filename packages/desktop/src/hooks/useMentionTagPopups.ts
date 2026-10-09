@@ -3,6 +3,7 @@ import { useSearchBlocks } from './useSearchBlocks.js'
 import { useSearchTags } from './useSearchTags.js'
 import { isModKey } from '../lib/keys.js'
 import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
+import { localDataService } from '../services/local-data-service.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -36,6 +37,8 @@ import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
 export interface MentionTagPopups {
   /** The @ menu's rows: a node's own, then one per other name that matched. */
   mentionResults: MentionRow[]
+  /** Link a row: its node, or its date's day, made if needed. */
+  pickMention: (row: MentionRow) => Promise<void>
   selectedMentionIndex: number
   setSelectedMentionIndex: (n: number) => void
   tagResults: string[]
@@ -67,7 +70,18 @@ export function useMentionTagPopups({
   createAndMentionBlock: () => void | Promise<void>
 }): MentionTagPopups {
   const found = useSearchBlocks(mentionQuery, blockId)
-  const mentionResults = useMemo(() => mentionRows(found), [found])
+  const mentionResults = useMemo(() => mentionRows(found, mentionQuery), [found, mentionQuery])
+
+  // A row's link: its node, or a date's day, made first when it has none yet.
+  const pickMention = useCallback(
+    async (row: MentionRow) => {
+      if (row.result !== null) return insertMention(row.result.block.id, row.label)
+      if (row.day === undefined) return
+      const path = await localDataService.getOrCreateDate(row.day.y, row.day.m, row.day.d)
+      insertMention(path.dayId, row.label)
+    },
+    [insertMention],
+  )
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => {
     setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1)
@@ -123,7 +137,7 @@ export function useMentionTagPopups({
           } else {
             const row = mentionResults[selectedMentionIndex]
             // Same label as a click on the suggestion (`MentionAutocomplete`).
-            if (row) insertMention(row.result.block.id, row.label)
+            if (row) void pickMention(row)
           }
           return true
         }
@@ -140,13 +154,14 @@ export function useMentionTagPopups({
       mentionQuery,
       mentionResults,
       selectedMentionIndex,
-      insertMention,
+      pickMention,
       createAndMentionBlock,
     ],
   )
 
   return {
     mentionResults,
+    pickMention,
     selectedMentionIndex,
     setSelectedMentionIndex,
     tagResults,

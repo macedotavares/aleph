@@ -1732,6 +1732,7 @@ export function OutlineItem({
   // composition — popups first, then the editor's own keys.
   const {
     mentionResults,
+    pickMention,
     selectedMentionIndex,
     setSelectedMentionIndex,
     tagResults,
@@ -2922,7 +2923,7 @@ export function OutlineItem({
               results={mentionResults}
               selectedIndex={selectedMentionIndex}
               query={mentionQuery}
-              onSelect={insertMentionAndReread}
+              onPick={(row) => { void pickMention(row) }}
               onCreateBlock={createAndMentionBlock}
               anchorOffset={mentionAnchor}
             />

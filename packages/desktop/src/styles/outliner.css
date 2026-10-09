@@ -3743,6 +3743,28 @@ code.inline-code {
   background: var(--accent-wash);
 }
 
+/* A date in words, above the month (DT2), and what it reads as. */
+.date-value-picker-typed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.calendar-date-picker .date-value-picker-typed .input {
+  width: 100%;
+  font-size: var(--type-caption-size);
+}
+
+.date-value-picker-guess {
+  padding: 0 var(--space-3);
+  color: var(--color-accent);
+}
+
+.date-value-picker-guess.is-none {
+  color: var(--ink-faint);
+}
+
 /* A Date value's start and end, under the month grid. */
 .date-value-picker-footer {
   display: flex;

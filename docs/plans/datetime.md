@@ -5,8 +5,8 @@ From the decision round of 2026-10-08 and 09 (`TASKS.md`: Properties & tags,
 "Recurring tasks"). Three stages, in phase 1's queue in this order: DT1
 Datetime, DT2 natural-language dates, DT3 Org's repeaters.
 
-**Status: planned 2026-10-09, overnight, from your answers. DT1 shipped the
-same night** (As built under it).
+**Status: planned 2026-10-09, overnight, from your answers. DT1 and DT2
+shipped the same night** (As built under each).
 
 ## Your answers (2026-10-08)
 
@@ -175,6 +175,25 @@ places:
 
 The week starts on Monday for "next week", and "next friday" is the coming
 Friday, as both languages say it.
+
+### DT2 as built (2026-10-09)
+
+- `src/lib/natural-dates.ts`: chrono-node 2.10 (MIT), `en.GB` (3/11 is 3
+  November) and `pt.casual`, each with parsers chrono lacks: an hour as
+  `15h` or `15h30`, a span (`14h-15h30`) and an "às"; and in Portuguese
+  "depois de amanhã" (chrono read it as tomorrow), "próxima sexta" and
+  "sexta que vem" (the coming one, never today), "daqui a 3 dias", "em 2
+  semanas", "semana que vem". The text must be one date and nothing else; a
+  bare number is no date.
+- The @ menu's rows (`lib/mention-rows.ts`) put the day first; a day the
+  search found moves there, and one that doesn't exist yet is a row with no
+  result, its day made by `getOrCreateDate` when picked
+  (`useMentionTagPopups`' `pickMention`). A time in the query is left out:
+  a mention links a day.
+- The picker's field sits above the month, takes the focus when the picker
+  opens, shows what it reads (or "No date in that") under it, sets the draft
+  as it reads, and Enter writes it.
+- Tests: `src/lib/natural-dates.test.ts`, `e2e/natural-dates.spec.ts`.
 
 ## DT3 — Org's repeaters
 

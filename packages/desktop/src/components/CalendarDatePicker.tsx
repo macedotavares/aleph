@@ -23,6 +23,8 @@ interface CalendarDatePickerProps {
   rangeEnd?: Date | null
   // What Escape does, when it differs from a press outside.
   onEscape?: () => void
+  // Above the month: a Date value's typed field (DT2).
+  header?: ReactNode
   // Under the grid: a Date value's start, end and times.
   footer?: ReactNode
 }
@@ -49,6 +51,7 @@ export function CalendarDatePicker({
   triggerRef,
   rangeEnd = null,
   onEscape,
+  header,
   footer,
 }: CalendarDatePickerProps) {
   const today = new Date()
@@ -159,6 +162,7 @@ export function CalendarDatePicker({
       } as CSSProperties}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {header}
       <div className="calendar-date-picker-header">
         <button
           type="button"

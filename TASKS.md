@@ -34,7 +34,7 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 
 The rest of the queue comes from the decision round of 2026-10-08 and 09, on every `[ASK FIRST]` and `[QUESTION]` item (the roadmap's Gaps against other tools). Its order is yours, with Datetime first at your word ("real soon"). Each stage below names the entries it takes.
 
-10. **DT1** ✅ shipped 2026-10-09, Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2**, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3**, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
+10. **DT1** ✅ shipped 2026-10-09, Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2** ✅ shipped 2026-10-09, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3**, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
 11. **E1** Inline emphasis: bold, italic, strikethrough, underline, highlight (Outliner).
 12. **K1** The command palette on Cmd+K, and `/` in a row (App & settings). Then **K2**, custom shortcuts as a section in Settings, with the Portuguese layout's Cmd+[ and Cmd+] (App & settings).
 13. **TV1** The Trash view, with Library, Schema and Trash folded at the sidebar's bottom (Org file & data integrity; Sidebar).
@@ -203,9 +203,10 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Calendar & dates
 
-- [ ] [FEATURE] Natural-language date input, auto-linked to the day node.
+- [x] [FEATURE] Natural-language date input, auto-linked to the day node.
   Your answer, 2026-10-08: joins phase 1.
   Your answer, 2026-10-08, the design: in the @ menu ("@next friday" offers that day first, Enter links it) and in Date cells ("amanhã 15h"), in English and Portuguese, through chrono-node (MIT).
+  Status: DT2 shipped 2026-10-09. "@next friday", "@amanhã" or "@próxima sexta" puts that day first in the @ menu, and Enter links it, made if it doesn't exist. A Date cell's picker has a field above its month: "amanhã 15h" or "sexta 14h-15h30" shows what it reads under it, fills the start, end and times, and Enter writes it. chrono-node's Portuguese lacked `15h`, "depois de amanhã", "próxima sexta" and "daqui a 3 dias"; Aleph adds them.
 - [ ] [FEATURE] Calendar continuous scrolling mode. As an alternative to the paged view currently implemented, users will be able to choose to view their day nodes in one continuous "page". Previous/Next day should be kept along with jump to day (calendar picker), but sticky. Consider performance issues of loading a potentially gigantic number of days: virtualization may be needed, and lazy loading. Animating the jump to day, while ensuring near-immediate availability of previous and following days, is also important. Plan if you think it's warranted here. Filed 2026-09-28.
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
   Your answer, 2026-10-08: joins phase 1, after virtualizing the outliner (Outliner), its foundation. Its sticky day controls are designed with the sticky breadcrumbs, which claim the same top of the view.
