@@ -1,3 +1,5 @@
+import { useRowList, useRowStop } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
@@ -47,7 +49,7 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { PageViewButton } from './PageViewButton.js'
-import { viewEntries } from '../lib/view-rows.js'
+import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
@@ -128,6 +130,10 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // A file node (an image row, a file row) titles its page with the file's name.
   const fileTitle = block && (block.kind ?? null) === null ? parseSoleFileLink(block.content) : null
   const ref = useRef<HTMLDivElement>(null)
+  // The row above the first one, in the visible-rows model: a stop the
+  // arrows reach, and no row (`lib/visible-rows.ts`).
+  useRowStop('stop:title', ref)
+  useRowList([RANK.title], ['stop:title'])
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
 
@@ -950,8 +956,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
       : (hoistParentBlock?.content ?? null)
   const inheritedFields = useInheritedTagFields(hoistedBlock?.kind === FIELDS_KIND ? tagContext : null)
 
-  if (loading && items.length === 0) return null
-
   // Calendar children (years/months/days) are not user-creatable; suppress
   // the affordance so the user can't manufacture stray calendar entries.
   // Search-kind children are computed from the filter, so the "+" doesn't
@@ -970,6 +974,16 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
   // container; once it is there, rows are added inside it like any list.
   const fieldsIndex = isTagPage ? items.findIndex(i => i.block.kind === FIELDS_KIND) : -1
   const hasTemplate = isTagPage && items.some(i => i.block.kind === TEMPLATE_KIND)
+
+  // The page's rows in the view's order, for the visible-rows model
+  // (`lib/visible-rows.ts`); an empty outline's add row is a stop after them.
+  const entries = viewEntries(items)
+  useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId))
+  const addStopKey = `stop:add:${hoistedBlockId}`
+  useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
+
+  // After every hook: a list still loading shows nothing yet.
+  if (loading && items.length === 0) return null
   const addFieldRow = showAddRow && isTagPage && (
     <AddBlockRow key="add-field" label="Add field" onAdd={() => handleAddSlotRow(FIELDS_KIND)} />
   )
@@ -988,7 +1002,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
         // here too (T7).
         <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
       )}
-      {viewEntries(items).map((entry) => entry.kind === 'group' ? (
+      {entries.map((entry) => entry.kind === 'group' ? (
         // A list with a view shows in its order, a group's head before its
         // first row (V1, docs/plans/views.md).
         <GroupHead
@@ -1024,7 +1038,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
         // With no rows, the + is where the caret goes from the title: an
         // arrow stop that takes the first keystroke.
         items.length === 0
-          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop onAttachFiles={handleAttachFiles} />
+          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop stopKey={addStopKey} onAttachFiles={handleAttachFiles} />
           : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} />
       )}
     </>
@@ -1580,6 +1594,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         <ReferencesSection
           key={`refs-${hoistedBlockId}`}
           blockId={hoistedBlockId}
+          rank={RANK.referencesAtRoot}
           // The place you came through, which the page already shows; a jump
           // came through none, so References lists every place.
           currentParentId={hoistStack.length > pathFrom ? hoistStack[hoistStack.length - 1] ?? null : null}

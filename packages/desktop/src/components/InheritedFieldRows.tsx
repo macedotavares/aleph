@@ -1,3 +1,5 @@
+import { useRowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { PROPERTIES_BLOCK_ID, displayTagName, type InheritedTagField } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -51,6 +53,11 @@ export function InheritedFieldRows({
   // The definitions' own rows under Properties, which the rows render.
   const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
   const { navigateToTag } = useNavigationContext()
+  // The rows drawn, in order, for the visible-rows model.
+  useRowList([RANK.inherited], fields.flatMap((field) => {
+    const def = definitions.find(d => d.block.id === field.propertyId)
+    return def === undefined ? [] : [def.placement.id]
+  }))
   if (fields.length === 0) return null
 
   return (

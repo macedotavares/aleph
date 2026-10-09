@@ -21,6 +21,20 @@ export type ViewEntry =
     }
   | { kind: 'group'; group: ViewGroup }
 
+/**
+ * The row keys a list's entries render, in order, for the visible-rows
+ * model (`lib/visible-rows.ts`): a row's placement id, and a group head's
+ * own key (`GroupHead`); a group with no node draws a label, not a row.
+ */
+export function entryRowKeys(entries: readonly ViewEntry[], parentBlockId: string): string[] {
+  const out: string[] = []
+  for (const entry of entries) {
+    if (entry.kind === 'row') out.push(entry.item.placement.id)
+    else if (entry.group.nodeId !== null) out.push(`group:${parentBlockId}:${entry.group.nodeId}`)
+  }
+  return out
+}
+
 export function viewEntries(items: readonly BlockWithPlacement[]): ViewEntry[] {
   if (!items.some(i => i.view !== undefined)) return items.map((item, index) => ({ kind: 'row', item, index }))
   const placed = items

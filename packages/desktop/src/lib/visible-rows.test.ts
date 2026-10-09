@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest'
+import { RANK, RowsModel, type RowFacts } from './visible-rows.js'
+
+function facts(key: string, extra: Partial<RowFacts> = {}): RowFacts {
+  return {
+    key,
+    blockId: `b:${key}`,
+    placementId: key.startsWith('value:') ? null : key,
+    parentBlockId: null,
+    propertyValueId: key.startsWith('value:') ? key.slice(6) : null,
+    propertyId: null,
+    libraryEntry: false,
+    notTreePosition: false,
+    hidden: false,
+    calendar: false,
+    task: null,
+    content: key,
+    ...extra,
+  }
+}
+
+/** A row's element: `.outline-item-row` with an editor inside. */
+function rowEl(key: string, focusables = 1): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'outline-item-row'
+  el.dataset.rowKey = key
+  for (let i = 0; i < focusables; i++) {
+    const editor = document.createElement('div')
+    editor.setAttribute('contenteditable', 'true')
+    editor.dataset.blockId = `b:${key}`
+    editor.textContent = `${key}#${i}`
+    el.appendChild(editor)
+  }
+  return el
+}
+
+function stopEl(label: string): HTMLElement {
+  const el = document.createElement('div')
+  el.tabIndex = -1
+  el.textContent = label
+  return el
+}
+
+/** A model with rows registered under parents, and lists giving the order. */
+function build() {
+  const m = new RowsModel()
+  const ids = new Map<string, number>()
+  const row = (key: string, parent: string | null, extra?: Partial<RowFacts>, el = rowEl(key)) => {
+    const id = m.newId()
+    ids.set(key, id)
+    m.setEntry(id, parent === null ? null : ids.get(parent)!, key, el, facts(key, extra))
+    return id
+  }
+  const stop = (key: string, parent: string | null, el = stopEl(key)) => {
+    const id = m.newId()
+    ids.set(key, id)
+    m.setEntry(id, parent === null ? null : ids.get(parent)!, key, el, null)
+    return id
+  }
+  const list = (parent: string | null, rank: readonly [number, number?], keys: string[]) => {
+    const id = m.newId()
+    m.setList(id, parent === null ? null : ids.get(parent)!, rank, keys)
+    return id
+  }
+  return { m, ids, row, stop, list }
+}
+
+const keys = (m: RowsModel) => m.all().map((e) => e.key)
+
+describe('RowsModel', () => {
+  it('orders a parent’s lists by rank, each list’s keys in order, then what is under each row', () => {
+    const { m, row, list } = build()
+    row('a', null)
+    row('b', null)
+    row('a1', 'a')
+    row('a2', 'a')
+    row('a2x', 'a2')
+    list(null, [RANK.children], ['a', 'b'])
+    list('a', [RANK.children], ['a1', 'a2'])
+    list('a2', [RANK.children], ['a2x'])
+    expect(keys(m)).toEqual(['a', 'a1', 'a2', 'a2x', 'b'])
+    const rows = m.visible()
+    expect(rows.map((r) => r.depth)).toEqual([0, 1, 1, 2, 0])
+    expect(rows[3]!.parent?.key).toBe('a2')
+    expect(RowsModel.ancestors(rows[3]!).map((r) => r.key)).toEqual(['a', 'a2'])
+    expect(rows.map((r) => r.open)).toEqual([true, false, true, false, false])
+  })
+
+  it('registration order does not matter: the lists decide', () => {
+    const { m, row, list } = build()
+    list(null, [RANK.children], ['x', 'y', 'z'])
+    row('z', null)
+    row('x', null)
+    row('y', null)
+    expect(keys(m)).toEqual(['x', 'y', 'z'])
+  })
+
+  it('sections under a row come in rank order, and a section’s lists by their index', () => {
+    const { m, row, list } = build()
+    row('host', null)
+    list(null, [RANK.children], ['host'])
+    row('child', 'host')
+    row('value:v1', 'host')
+    row('ref1', 'host')
+    row('ref2', 'host')
+    row('key1', 'host', { hidden: true })
+    list('host', [RANK.children], ['child'])
+    list('host', [RANK.references, 1], ['ref2'])
+    list('host', [RANK.references, 0], ['ref1'])
+    list('host', [RANK.properties, 0], ['key1', 'value:v1'])
+    expect(keys(m)).toEqual(['host', 'key1', 'value:v1', 'ref1', 'ref2', 'child'])
+    const rows = m.visible()
+    expect(rows.map((r) => r.key)).toEqual(['host', 'value:v1', 'ref1', 'ref2', 'child'])
+    expect(m.all().find((e) => e.key === 'key1')).toMatchObject({ kind: 'row', hidden: true, inProperties: true })
+    expect(rows.find((r) => r.key === 'value:v1')).toMatchObject({ inProperties: true, inReferences: false })
+    expect(rows.find((r) => r.key === 'ref1')).toMatchObject({ inReferences: true, inProperties: false })
+    expect(m.levels().map((r) => r.key)).toEqual(['host', 'child'])
+  })
+
+  it('a key under two parents is two rows, each in its parent’s place', () => {
+    const { m, row, list } = build()
+    row('p', null)
+    row('q', null)
+    list(null, [RANK.children], ['p', 'q'])
+    row('shared', 'p')
+    row('shared', 'q')
+    list('p', [RANK.children], ['shared'])
+    list('q', [RANK.children], ['shared'])
+    expect(keys(m)).toEqual(['p', 'shared', 'q', 'shared'])
+    expect(m.visible()[1]!.parent?.key).toBe('p')
+    expect(m.visible()[3]!.parent?.key).toBe('q')
+  })
+
+  it('a listed key with no mounted row is skipped; a mounted row no list names is unlisted', () => {
+    const { m, row, list } = build()
+    row('a', null)
+    row('lost', null)
+    list(null, [RANK.children], ['a', 'gone'])
+    expect(keys(m)).toEqual(['a'])
+    expect(m.unlisted().map((r) => r.key)).toEqual(['lost'])
+    list(null, [RANK.add], ['lost'])
+    expect(m.unlisted()).toEqual([])
+  })
+
+  it('stops sit in the order and count among the focusables, not the rows', () => {
+    const { m, row, stop, list } = build()
+    stop('stop:title', null)
+    row('a', null, {}, rowEl('a', 2))
+    row('b', null)
+    stop('stop:add', null)
+    list(null, [RANK.title], ['stop:title'])
+    list(null, [RANK.children], ['a', 'b'])
+    list(null, [RANK.add], ['stop:add'])
+    expect(keys(m)).toEqual(['stop:title', 'a', 'b', 'stop:add'])
+    expect(m.visible().map((r) => r.key)).toEqual(['a', 'b'])
+    expect(m.focusables().map((el) => el.textContent)).toEqual(['stop:title', 'a#0', 'a#1', 'b#0', 'stop:add'])
+  })
+
+  it('finds the entry holding a node, a row by key and a value’s row', () => {
+    const { m, row, list } = build()
+    const a = rowEl('a')
+    row('a', null, {}, a)
+    row('value:v', 'a')
+    list(null, [RANK.children], ['a'])
+    list('a', [RANK.properties], ['value:v'])
+    expect(m.at(a.firstElementChild)?.key).toBe('a')
+    expect(m.rowAt(a)?.key).toBe('a')
+    expect(m.at(document.body)).toBeNull()
+    expect(m.byKey('value:v')?.propertyValueId).toBe('v')
+    expect(m.valueRow('v')?.key).toBe('value:v')
+  })
+
+  it('an entry registered again moves, and a removed one goes', () => {
+    const { m, ids, row, list } = build()
+    row('a', null)
+    row('b', null)
+    row('c', 'a')
+    list(null, [RANK.children], ['a', 'b'])
+    list('a', [RANK.children], ['c'])
+    list('b', [RANK.children], ['c'])
+    expect(keys(m)).toEqual(['a', 'c', 'b'])
+    m.setEntry(ids.get('c')!, ids.get('b')!, 'c', rowEl('c'), facts('c'))
+    expect(keys(m)).toEqual(['a', 'b', 'c'])
+    m.removeEntry(ids.get('c')!)
+    expect(keys(m)).toEqual(['a', 'b'])
+  })
+
+  it('a list set again replaces its keys, and a removed list takes its rows out of the order', () => {
+    const { m, row, list } = build()
+    row('a', null)
+    row('b', null)
+    const l = list(null, [RANK.children], ['a', 'b'])
+    expect(keys(m)).toEqual(['a', 'b'])
+    m.setList(l, null, [RANK.children], ['b'])
+    expect(keys(m)).toEqual(['b'])
+    m.removeList(l)
+    expect(keys(m)).toEqual([])
+    expect(m.unlisted().map((r) => r.key).sort()).toEqual(['a', 'b'])
+  })
+})

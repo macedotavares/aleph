@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useMemo } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useMemo, useState } from 'react'
 import { setCursorAt } from '../lib/cursor.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { placeCaretOnLine } from '../lib/caret-lines.js'
+import { ROW_FOCUSABLE, RowsModel } from '../lib/visible-rows.js'
 
 /**
  * Where the caret lands on the row a ↑/↓ reaches: at `x` on the line it
@@ -65,11 +66,19 @@ interface OutlinerContextValue {
   // The outline's canvas. A hoisted search node holds its results while
   // the user works anywhere on it (`useSearchResults`).
   containerRef: React.RefObject<HTMLDivElement | null>
+  // The rows on screen, in order, as the renderers register them
+  // (`lib/visible-rows.ts`, VZ1 stage 2): what selection, the keyboard and
+  // the shortcuts read in place of the DOM.
+  rows: RowsModel
   // The outline takes no edits (the Trash): every row draws as a listing's,
   // its editor not editable, no menu unless the surface gives it one
   // (`lib/freeze-outline.ts` stops what gets past the rows).
   readOnly: boolean
 }
+
+// Rows rendered under no shell (the capture window) register here, and
+// nothing reads it.
+const NO_SHELL_ROWS = new RowsModel()
 
 const OutlinerContext = createContext<OutlinerContextValue>({
   registerBlock: () => {},
@@ -88,6 +97,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   getPrevEditorInfo: () => null,
   getNextEditorInfo: () => null,
   containerRef: { current: null },
+  rows: NO_SHELL_ROWS,
   readOnly: false,
 })
 
@@ -98,14 +108,11 @@ export function useOutlinerContext() {
 // Focusable rows for keyboard navigation: contentEditable editors AND
 // non-editable pill widgets (resting clone / sole-link rows). Both carry
 // `data-block-id`; the widget additionally carries `data-pill-widget`. The
-// hoisted title is one too (`data-title-row`), first in document order, so
+// hoisted title is one too (`data-title-row`), first in the order, so
 // ArrowUp from the first row reaches it. So is the + of an empty outline
-// (`data-row-stop`), so ArrowDown from a childless title has somewhere to go.
-const FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id], [data-row-stop]'
-
-function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
-  return Array.from(container.querySelectorAll<HTMLDivElement>(FOCUSABLE))
-}
+// and a field's + row, so ArrowDown from a childless title has somewhere to
+// go. They come from the visible-rows model in its order
+// (`lib/visible-rows.ts`, `focusables`), the DOM's before VZ1's stage 2.
 
 /**
  * The row of `blockId` among `focusables`: the focused one when it shows
@@ -143,7 +150,7 @@ function rowsAround(container: HTMLElement, focusables: HTMLDivElement[]): { pre
 
 /** The editor or pill widget of one row, given the row element. */
 export function rowFocusable(row: Element): HTMLDivElement | null {
-  return row.querySelector<HTMLDivElement>(FOCUSABLE)
+  return row.querySelector<HTMLDivElement>(ROW_FOCUSABLE)
 }
 
 /**
@@ -172,6 +179,9 @@ export function OutlinerProvider({
   containerRef: React.RefObject<HTMLDivElement | null>
   readOnly?: boolean | undefined
 }) {
+  // One model for the shell's life; the rows and lists under it register
+  // and leave as they mount and unmount.
+  const [rows] = useState(() => new RowsModel())
   const focusMap = useRef<Map<string, (col?: number) => void>>(new Map())
   const pendingFocus = useRef<string | null>(null)
   // Paired with pendingFocus: a caret column to apply when the pending
@@ -298,11 +308,11 @@ export function OutlinerProvider({
   const neighbour = useCallback(
     (side: 'prev' | 'next'): HTMLDivElement | null => {
       if (!containerRef.current) return null
-      const focusables = getFocusables(containerRef.current)
+      const focusables = rows.focusables() as HTMLDivElement[]
       const around = rowsAround(containerRef.current, focusables)
       return (around ? focusables[around[side]] : undefined) ?? null
     },
-    [containerRef],
+    [containerRef, rows],
   )
 
   const focusPrev = useCallback(
@@ -329,7 +339,7 @@ export function OutlinerProvider({
   const focusRowBefore = useCallback(
     (blockId: string, from: Element) => {
       if (!containerRef.current) return
-      const focusables = getFocusables(containerRef.current)
+      const focusables = rows.focusables() as HTMLDivElement[]
       for (let i = focusables.length - 1; i >= 0; i--) {
         const el = focusables[i]!
         if (el.dataset.blockId !== blockId) continue
@@ -338,7 +348,7 @@ export function OutlinerProvider({
         return
       }
     },
-    [containerRef],
+    [containerRef, rows],
   )
 
   // Adjacent editor for text-merge. We walk the full focusables list so a
@@ -350,27 +360,27 @@ export function OutlinerProvider({
   const getPrevEditorInfo = useCallback(
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
-      const focusables = getFocusables(containerRef.current)
+      const focusables = rows.focusables() as HTMLDivElement[]
       const idx = rowIndexOf(focusables, blockId)
       if (idx <= 0) return null
       const el = focusables[idx - 1]
       if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
       return { el, blockId: el.dataset.blockId! }
     },
-    [containerRef],
+    [containerRef, rows],
   )
 
   const getNextEditorInfo = useCallback(
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
-      const focusables = getFocusables(containerRef.current)
+      const focusables = rows.focusables() as HTMLDivElement[]
       const idx = rowIndexOf(focusables, blockId)
       if (idx < 0 || idx >= focusables.length - 1) return null
       const el = focusables[idx + 1]
       if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
       return { el, blockId: el.dataset.blockId! }
     },
-    [containerRef],
+    [containerRef, rows],
   )
 
   // One value for the shell's life: every row reads this context, and a
@@ -394,6 +404,7 @@ export function OutlinerProvider({
       getPrevEditorInfo,
       getNextEditorInfo,
       containerRef,
+      rows,
       readOnly,
     }),
     [
@@ -413,6 +424,7 @@ export function OutlinerProvider({
       getPrevEditorInfo,
       getNextEditorInfo,
       containerRef,
+      rows,
       readOnly,
     ],
   )

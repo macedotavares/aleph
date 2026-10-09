@@ -7,7 +7,8 @@ scrolling and live drag stand on its foundation.
 
 **Status: planned 2026-10-09, overnight; its two questions answered the
 same day: the page's top-level rows (A), with `@tanstack/react-virtual`.
-Stage 1, the typing cost, shipped 2026-10-09 (below).** The spec listed the library as an
+Stage 1, the typing cost, shipped 2026-10-09; stage 2, the visible-rows
+model, built 2026-10-09 (both below).** The spec listed the library as an
 open decision ("Open", the last section); the answer closes it and brings
 in the one dependency.
 
@@ -83,6 +84,97 @@ away (it already is: `SelectionContext` holds ids); the focused row and
 the dragged rows pinned mounted; and a morph that falls back to a fade
 when its row isn't on screen.
 
+### Stage 2 as built (2026-10-09): the visible-rows model
+
+`lib/visible-rows.ts` holds a `RowsModel`, one per outline shell
+(`OutlinerContext`'s `rows`), that answers what the DOM used to: the rows
+on screen, in order, each with its identity (its key, block, placement,
+parent block, value and field, the Library and listing marks, its task
+state, its text), its depth, its parent row, whether it sits in a
+References section or a properties table, and whether anything is open
+under it. Nothing in it is read from the DOM but each row's own element,
+kept for geometry and focus.
+
+It is fed by the renderers, in two kinds of registration:
+
+- **Rows** register themselves in `BlockRowShell`, the one primitive every
+  row passes through, with their facts and the row they sit under. The
+  parent comes from a context the shell provides to its `below`
+  (`RowParentContext`), so nothing is threaded through props: a row is
+  under the row whose body it renders in, as in the DOM.
+- **Lists** give the order. Each site that renders a sequence of rows
+  registers the keys it renders, in order, under the same parent context
+  and at a **rank** that says where the sequence sits among the parent's
+  sections (`RANK`: a search node's clauses, a portal, the properties
+  table, References, inherited fields, the children, the + row, a day's
+  walks; References at a page's foot ranks last). A section with several
+  lists (fields, subsections, walks) adds its index. The walk emits each
+  parent's lists by rank, each list's keys in order, and each key's
+  registered row, then what is under it.
+
+The sites: the page's list and its + row (`OutlinerInner`), a row's
+children (`OutlineItem`, through `<RowList>` inside its body, both the
+plain and the calendar branch), the hoisted title (`HoistTitle`), the
+properties table (`BlockPropertiesSection`: each field's key cell, its
+values and its + row), a search node's clauses (`SearchClauseRow`), a
+portal's row (`PortalView`), References' subsections
+(`ReferencesSection`), inherited fields (`InheritedFieldRows`), a day's
+walks (`WalkEntry`), the Trash's entries (`TrashView`) and the graph's
+preview (`GraphNodePreview`). A row rendered under no list is not on the
+page for the model; `unlisted()` names any, and the probe below checks
+there are none.
+
+Two refinements of what the DOM gave:
+
+- **Hidden rows** (`RowScopeContext`): a table's key cells and a clause's
+  node rows are rows for focus, so the arrows still reach their pills, and
+  not rows of the outline for selection or levels, as `visibleRows` left
+  them out by class.
+- **Stops**: the hoisted title, an empty outline's add row and a field's
+  add row register as entries with no row facts. They sit in the order,
+  so the keyboard's neighbours come from the model (a field's add row used
+  to be placed by document position, since it was no `[data-row-stop]`).
+
+What reads it in place of the DOM: `lib/selection-rows.ts` (every visible
+row, a range, the top-most selected, a row's parent), the marquee's rows
+(their boxes still from their elements), every selection action (delete,
+move, indent, outdent, Move to, the task cycle, Cmd+D, copy, cut, paste,
+Select All), the shortcuts (the focused row, the levels and their depths,
+the progressive expand and collapse, the hoist's path), the focus keeper
+(the row focusables and the remembered row), the row navigation and
+merges in `OutlinerContext`, Shift+↑/↓ from a row's text, and the targets
+of a tag applied to a selection. Each reads from the model; a row's
+element is touched for its box, its focusables and `scrollIntoView` only.
+
+What stays on the DOM, by design: focus itself (`document.activeElement`
+and `closest` from it), motion and marks that find a row's element by
+id (`undo-mark`, `select-row-text`, `row-leave`), the editor's own
+reads, and drag and drop, which stage 3 takes with the dragged rows
+pinned.
+
+The check: no change on screen, so the e2e suite, and a probe that opens
+Home, a hoisted node with properties and References, a search node, a
+day with walks, the Library and the calendar, and holds the model's
+order equal to the DOM's `.outline-item-row[data-row-key]` order on each,
+with no unlisted row. `visible-rows.test.ts` holds the walk: ranks,
+indices, nesting, a key under two parents, hidden rows, stops, a listed
+key not mounted, a mounted row not listed.
+
+Checked 2026-10-09 on a copy of the live workspace (the model is on each
+shell's container as `__rows`, for a probe): Home, 26 rows; Home with two
+levels opened by Cmd+Opt+→, 2,366 rows and 2,918 focusables; today's day
+page; the meeting hoisted from it, with its table and References; the
+Library, 712 rows; the Schema. The model's order equal to the DOM's on
+each, the focusables in the same order, no row unlisted. The whole e2e
+suite ran on the build.
+
+Two things learned building it. A hook added to a component has to sit
+above its early returns: the page's list hook landed under "still
+loading, show nothing", and the first render after the load threw React's
+error 310 on every page. And on a copy of a large workspace the harness's
+`firstWindow` is not the main window: a probe polls the app's windows for
+the one that shows the sidebar.
+
 ## Question 1: how much is virtualized
 
 - **A. The page's top-level rows** (recommended). Each top-level row and
@@ -122,6 +214,7 @@ when its row isn't on screen.
 2. **The visible-rows model**: built from the outline's lists, read by
    selection moves, keyboard navigation, the marquee and expand all in
    place of the DOM. No change on screen; the e2e suite is the check.
+   ✅ built 2026-10-09, above.
 3. **Windowing the top level** (A) behind the model, with the focused row
    and dragged rows pinned, and the morph's fallback. A page under a
    threshold (a few hundred top-level rows) renders as today.

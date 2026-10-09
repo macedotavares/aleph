@@ -1,3 +1,5 @@
+import { RowList } from "../contexts/RowsModelContext.js";
+import { RANK } from "../lib/visible-rows.js";
 import { useCallback, useEffect, useState } from "react";
 import {
   DAY_NAMES,
@@ -113,6 +115,8 @@ export function TrashView() {
         className="outliner trash-outline"
       >
         <ExpansionDepthBoundary>
+          {/* The entries' rows, in order, for the shell's visible-rows model. */}
+          <RowList rank={[RANK.children]} keys={(entries ?? []).map((t) => t.entry.placement.id)} />
           {entries?.map((t) => (
             <div key={t.ids[0]} className="references-entry trash-entry">
               <EntryPath

@@ -4,6 +4,7 @@ import { PortalProvider } from '../../contexts/PortalContext.js'
 import { ReferencesProvider } from '../../contexts/ReferencesContext.js'
 import { SelectionProvider, useSelectionContext } from '../../contexts/SelectionContext.js'
 import { OutlinerProvider } from '../../contexts/OutlinerContext.js'
+import { useRowsHandle } from '../../contexts/RowsModelContext.js'
 import {
   useMarqueeSelection,
   useSelectionActions,
@@ -155,6 +156,7 @@ function ShellCanvasWithDnD({
   children: React.ReactNode
 }) {
   const { clear } = useSelectionContext()
+  useRowsHandle(containerRef)
   const { rect, active } = useMarqueeSelection(containerRef)
   const deleteDialog = useSelectionActions(containerRef, hoistedBlockId)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
@@ -201,6 +203,7 @@ function ShellCanvasNoDnD({
   className: string
   children: React.ReactNode
 }) {
+  useRowsHandle(containerRef)
   const { rect, active } = useMarqueeSelection(containerRef)
   const deleteDialog = useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)

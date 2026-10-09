@@ -1,3 +1,5 @@
+import { useRowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { useState, useCallback } from 'react'
 import { motion } from 'motion/react'
 import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
@@ -21,6 +23,11 @@ import { SPRING } from '../lib/motion.js'
 // ---------------------------------------------------------------------------
 
 interface ReferencesSectionProps {
+  /**
+   * Where the section sits among its parent's sections (`RANK`): under a
+   * row by default; a page's foot passes `referencesAtRoot`.
+   */
+  rank?: number | undefined
   blockId: string
   // Parent of the current placement of `blockId` in the hoist context.
   // Used to exclude that placement from the "Cloned in" list — the
@@ -30,7 +37,7 @@ interface ReferencesSectionProps {
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }
 
-export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigateAbsolute }: ReferencesSectionProps) {
+export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigateAbsolute, rank = RANK.references }: ReferencesSectionProps) {
   // A tag block lists what carries it. This used to be `TagView`'s "Tagged
   // blocks" panel — the one thing the bespoke tag page had that the outliner
   // did not, and therefore the only reason the two pages could not be one.
@@ -104,6 +111,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 
         {hasTagged && (
           <ReferenceSubsection
+            rank={rank}
+            index={0}
             title="Tagged with this"
             entries={taggedBlocks}
             total={taggedBlocks.length}
@@ -115,6 +124,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 
         {hasMentions && (
           <ReferenceSubsection
+            rank={rank}
+            index={1}
             title="Mentioned in"
             entries={references.mentionedIn}
             total={references.mentionedInTotal}
@@ -127,6 +138,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 
         {hasClones && (
           <ClonedInSubsection
+            rank={rank}
+            index={2}
             entries={references.clonedIn}
             total={references.clonedInTotal}
             onLoadMore={loadMoreClones}
@@ -135,12 +148,14 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
           />
         )}
 
-        {references.appearsAsProperty.map((group) => {
+        {references.appearsAsProperty.map((group, i) => {
           const page = propertyPages.get(group.propertyId)
           if (!page || page.total === 0) return null
           return (
             <ReferenceSubsection
               key={group.propertyId}
+              rank={rank}
+              index={3 + i}
               title={`Appears as ${formatPropertyName(group.propertyName)}`}
               entries={page.entries}
               total={page.total}
@@ -154,6 +169,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 
         {hasUsedByTags && (
           <ReferenceSubsection
+            rank={rank}
+            index={1000}
             title="Used by tags"
             entries={references.usedByTags}
             total={references.usedByTags.length}
@@ -166,6 +183,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
         {hasExtendedBy && (
           // The tags that extend this one (T7).
           <ReferenceSubsection
+            rank={rank}
+            index={1001}
             title="Extended by"
             entries={references.extendedBy}
             total={references.extendedBy.length}
@@ -177,6 +196,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 
         {showUnlinked && unlinkedMentions && (
           <ReferenceSubsection
+            rank={rank}
+            index={1002}
             title="Unlinked mentions"
             entries={unlinkedMentions.entries}
             total={unlinkedMentions.total}
@@ -198,6 +219,9 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 // ---------------------------------------------------------------------------
 
 interface ReferenceSubsectionProps {
+  /** The section's rank and this subsection's place in it, for the visible-rows model. */
+  rank: number
+  index: number
   title: string
   entries: ReferenceEntry[]
   total: number
@@ -214,6 +238,8 @@ interface ReferenceSubsectionProps {
 }
 
 function ReferenceSubsection({
+  rank,
+  index,
   title,
   entries,
   total,
@@ -225,6 +251,8 @@ function ReferenceSubsection({
   onLinkMention,
 }: ReferenceSubsectionProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
+  // The entries' rows while open, for the visible-rows model.
+  useRowList([rank, index], expanded ? entries.map((e) => e.placement.id) : [])
 
   const handleToggle = useCallback(() => {
     const next = !expanded
@@ -272,6 +300,8 @@ function ReferenceSubsection({
 // ---------------------------------------------------------------------------
 
 interface ClonedInSubsectionProps {
+  rank: number
+  index: number
   entries: ClonedInEntry[]
   total: number
   onLoadMore: () => void
@@ -280,6 +310,8 @@ interface ClonedInSubsectionProps {
 }
 
 function ClonedInSubsection({
+  rank,
+  index,
   entries,
   total,
   onLoadMore,
@@ -287,6 +319,8 @@ function ClonedInSubsection({
   onNavigateAbsolute,
 }: ClonedInSubsectionProps) {
   const [expanded, setExpanded] = useState(true)
+  // The parents' rows while open, for the visible-rows model.
+  useRowList([rank, index], expanded ? entries.map((e) => e.parentPlacement.id) : [])
   const handleToggle = useCallback(() => setExpanded((e) => !e), [])
   const showLoadMore = expanded && total > 0 && entries.length < total
 

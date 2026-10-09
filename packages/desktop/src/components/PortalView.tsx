@@ -1,3 +1,5 @@
+import { useRowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useRef } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
@@ -41,6 +43,8 @@ export function PortalView({
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
   const containerRef = useRef<HTMLDivElement>(null)
+  // The target's row, under the host row, for the visible-rows model.
+  useRowList([RANK.portal], state.status !== 'loading' && state.status !== 'missing' ? [state.target.item.placement.id] : [])
 
   // A peek shows a link's target, so opening anything in it is a jump, as
   // the link's own click is: the rows carry the target's home path, which

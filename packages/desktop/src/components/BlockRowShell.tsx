@@ -1,9 +1,12 @@
 import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
+import type { TaskState } from '@aleph/shared'
 import { useHistoryInView, useHistoryMark } from '../contexts/HistoryContext.js'
 import type { MouseEvent, ReactNode, Ref } from 'react'
 import { rowKeyFor } from '../lib/row-key.js'
 import { motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { RowParentContext, RowScopeContext, useRowInstance } from '../contexts/RowsModelContext.js'
 import { DataVersionContext, useRowTravel } from '../contexts/DataVersion.js'
 import { SPRING, tween } from '../lib/motion.js'
 import { leaveAsSpace } from '../lib/row-leave.js'
@@ -49,6 +52,13 @@ interface BlockRowShellProps {
   // the placement and its parent without a service round-trip per row.
   placementId?: string | undefined
   parentBlockId?: string
+  // What the row tells the visible-rows model about itself besides its
+  // identity (`lib/visible-rows.ts`): the selection's task cycle reads the
+  // state, a delete's inverse and the dissolve dialog read the text, and
+  // an outdent leaves a calendar day's rows where they are.
+  task?: TaskState | null | undefined
+  text?: string | undefined
+  calendar?: boolean | undefined
   /** The row is a listing of its block (a search result, a References
    *  entry, a value), not a position in the tree: a neighbour's merge
    *  must not join it. */
@@ -133,6 +143,9 @@ export function BlockRowShell({
   blockId,
   placementId,
   parentBlockId,
+  task = null,
+  text = '',
+  calendar = false,
   notTreePosition = false,
   libraryEntry = false,
   propertyValueId,
@@ -183,6 +196,34 @@ export function BlockRowShell({
   const rowKey = rowKeyFor({ placementId, propertyValueId })
   const selected = rowKey !== undefined && isSelected(rowKey)
 
+  // The row in the visible-rows model (`lib/visible-rows.ts`, VZ1 stage 2):
+  // its facts, its element, and the row it sits under, which the shell
+  // around this one provides; this shell provides itself to its body. A
+  // scope above may mark the row hidden (a table's key cell).
+  const { rows } = useOutlinerContext()
+  const parentRow = useContext(RowParentContext)
+  const { hidden } = useContext(RowScopeContext)
+  const rowId = useRowInstance()
+  const rowEl = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (rowKey === undefined) return
+    rows.setEntry(rowId, parentRow, rowKey, rowEl.current, {
+      key: rowKey,
+      blockId: blockId ?? null,
+      placementId: placementId ?? null,
+      parentBlockId: parentBlockId ?? null,
+      propertyValueId: propertyValueId ?? null,
+      propertyId: propertyId ?? null,
+      libraryEntry,
+      notTreePosition,
+      hidden,
+      calendar,
+      task,
+      content: text,
+    })
+  }, [rows, rowId, parentRow, rowKey, blockId, placementId, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, task, text])
+  useLayoutEffect(() => () => rows.removeEntry(rowId), [rows, rowId])
+
   // A node's history in view (H2): what the version added, changed or
   // removed, marked on the row itself, and no row moves.
   const historyMark = useHistoryMark(parentBlockId, blockId)
@@ -226,6 +267,7 @@ export function BlockRowShell({
       transition={{ layout: SPRING.row, opacity: tween() }}
     >
       <div
+        ref={rowEl}
         className={rowClasses.join(' ')}
         data-row-key={rowKey}
         data-row-block-id={blockId}
@@ -278,17 +320,19 @@ export function BlockRowShell({
           after that measurement, so the panel would otherwise stop
           animating at the loading-state height and snap up to its full
           size. */}
-      {asyncBelow ? (
-        showBelow && (
-          <div className="outline-item-children outline-item-children--fade">{below}</div>
-        )
-      ) : (
-        hasBelow && (
-          <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways>
-            {below}
-          </CollapsibleBody>
-        )
-      )}
+      <RowParentContext.Provider value={rowId}>
+        {asyncBelow ? (
+          showBelow && (
+            <div className="outline-item-children outline-item-children--fade">{below}</div>
+          )
+        ) : (
+          hasBelow && (
+            <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways>
+              {below}
+            </CollapsibleBody>
+          )
+        )}
+      </RowParentContext.Provider>
     </motion.div>
   )
 }

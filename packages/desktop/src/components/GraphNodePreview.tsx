@@ -1,3 +1,5 @@
+import { RowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
@@ -61,6 +63,7 @@ export function GraphNodePreview({
       <OutlinerShell collapseStorageKey={null} defaultCollapsed className="outliner graph-preview-outline">
         <ExpandOnce collapseKey={collapseKey} />
         <ExpansionDepthBoundary>
+          <RowList rank={[RANK.children]} keys={[target.item.placement.id]} />
           <OutlineItem
             item={target.item}
             parentBlockId={target.parentBlockId}

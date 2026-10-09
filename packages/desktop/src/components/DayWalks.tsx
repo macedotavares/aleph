@@ -29,9 +29,9 @@ export function DayWalks({ date, onHoist }: DayWalksProps) {
         {/* One piece with the rows above it, as References is. */}
         <motion.div className="references-section day-walks" layout="position" layoutDependency={travel} transition={SPRING.row}>
           <div className="references-heading">Walks</div>
-          {walks.map(w => (
+          {walks.map((w, index) => (
             // Kept, a walk leaves for its trail in the day's outline above.
-            <WalkEntry key={`${w.key}:${w.end}`} walk={w} keptInPlace={false} onHoist={onHoist} />
+            <WalkEntry key={`${w.key}:${w.end}`} walk={w} index={index} keptInPlace={false} onHoist={onHoist} />
           ))}
         </motion.div>
       </ExpansionDepthBoundary>

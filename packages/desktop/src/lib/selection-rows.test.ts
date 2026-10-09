@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { rangeKeys } from './selection-rows.js'
+import type { VisibleRow } from './visible-rows.js'
 
-const rows = (...keys: string[]) =>
-  keys.map((k) => {
-    const el = document.createElement('div')
-    el.dataset.rowKey = k
-    return el
-  })
+// Only the keys are read here.
+const rows = (...keys: string[]) => keys.map((key) => ({ key }) as VisibleRow)
 
 describe('rangeKeys', () => {
   const list = rows('a', 'b', 'c', 'd')

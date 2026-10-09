@@ -716,13 +716,14 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 No filters yet. Add one below.
               </div>
             )}
-            {draft.clauses.map((clause) => (
+            {draft.clauses.map((clause, index) => (
               <motion.div
                 key={clause.id}
                 layout="position"
                 transition={SPRING.row}
               >
                 <SearchClauseRow
+                  index={index}
                   clause={clause}
                   propertyById={propertyById}
                   definitions={effectiveDefinitions}

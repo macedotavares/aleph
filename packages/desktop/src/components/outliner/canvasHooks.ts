@@ -17,7 +17,9 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, parentRow, rangeKeys, topMostSelected, visibleRows } from '../../lib/selection-rows.js'
+import { focusedRowKey, rangeKeys, topMostSelected } from '../../lib/selection-rows.js'
+import { ROW_FOCUSABLE, RowsModel, type VisibleRow } from '../../lib/visible-rows.js'
+import { contentToPlainText } from '../../lib/render-links.js'
 import {
   historyStore,
   recordRemovePropertyValue,
@@ -51,6 +53,9 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
   const [rect, setRect] = useState<MarqueeRect | null>(null)
   const [active, setActive] = useState(false)
   const { selectedIds, setSelectedIds, clear, anchorRef } = useSelectionContext()
+  // The rows on screen, in order (`lib/visible-rows.ts`): which rows a
+  // rectangle crosses is read from their elements, everything else from here.
+  const { rows: model } = useOutlinerContext()
   // Read by the Cmd and Shift gestures, which start from what is selected.
   const selectedRef = useRef(selectedIds)
   selectedRef.current = selectedIds
@@ -112,10 +117,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       )
     }
 
-    function rowAt(target: HTMLElement): HTMLElement | null {
-      const row = target.closest<HTMLElement>('.outline-item-row[data-row-key]')
-      if (!row || !container!.contains(row) || row.closest('.search-setup-panel')) return null
-      return row
+    // The selectable row under the pointer: a hidden row (a clause's node, a
+    // table's key cell) is none.
+    function rowAt(target: HTMLElement): VisibleRow | null {
+      const row = model.rowAt(target)
+      return row !== null && !row.hidden ? row : null
     }
 
     function blurActive() {
@@ -159,10 +165,10 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // gesture reads "this one too".
       if (modified && !keepsModifiedClick(e.target)) {
         const base = new Set(selectedRef.current)
-        const editing = focusedRowKey()
+        const editing = focusedRowKey(model)
         if (base.size === 0 && editing) base.add(editing)
         additiveBase = base
-        pendingToggle = row?.dataset.rowKey ?? null
+        pendingToggle = row?.key ?? null
         originEditor = null
         blurActive()
         promoteToMarquee()
@@ -174,12 +180,12 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // Shift+click on another row selects the range from the anchor. In
       // the row being edited it stays the editor's: extend the text.
       if (e.shiftKey && row && !keepsModifiedClick(e.target)) {
-        const key = row.dataset.rowKey!
-        const editing = focusedRowKey()
+        const key = row.key
+        const editing = focusedRowKey(model)
         if (editing === key) return
-        const rows = visibleRows(container!)
-        const firstSelected = rows.find((r) => selectedRef.current.has(r.dataset.rowKey ?? ''))
-        const anchor = anchorRef.current ?? firstSelected?.dataset.rowKey ?? editing
+        const rows = model.visible()
+        const firstSelected = rows.find((r) => selectedRef.current.has(r.key))
+        const anchor = anchorRef.current ?? firstSelected?.key ?? editing
         e.preventDefault()
         blurActive()
         if (!anchor) {
@@ -247,12 +253,9 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       const bottom = y + h
       const top = y
       const hits = new Set<string>(additiveBase ?? [])
-      for (const row of visibleRows(container!)) {
-        const r = row.getBoundingClientRect()
-        if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) {
-          const key = row.dataset.rowKey
-          if (key) hits.add(key)
-        }
+      for (const row of model.visible()) {
+        const r = row.el.getBoundingClientRect()
+        if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) hits.add(row.key)
       }
       setSelectedIds(hits)
     }
@@ -351,8 +354,8 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         return
       }
       // A fresh marquee's first row is where Shift+click measures from.
-      const first = visibleRows(container!).find((r) => selectedRef.current.has(r.dataset.rowKey ?? ''))
-      anchorRef.current = first?.dataset.rowKey ?? null
+      const first = model.visible().find((r) => selectedRef.current.has(r.key))
+      anchorRef.current = first?.key ?? null
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -383,7 +386,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       window.removeEventListener('mouseup', handleMouseUp)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [containerRef, setSelectedIds, clear, anchorRef])
+  }, [containerRef, model, setSelectedIds, clear, anchorRef])
 
   return { rect, active }
 }
@@ -414,6 +417,8 @@ export function useSelectionActions(
   ensureExpandedRef.current = ensureExpanded
   const { bump } = useDataVersion()
   const outlinerCtx = useOutlinerContext()
+  // The rows on screen, in order, with their facts (`lib/visible-rows.ts`).
+  const model = outlinerCtx.rows
   // Avoid reattaching the keydown listener on every selection change.
   const selectedIdsRef = useRef(selectedIds)
   selectedIdsRef.current = selectedIds
@@ -424,8 +429,6 @@ export function useSelectionActions(
     async function deleteSelected() {
       const keys = selectedIdsRef.current
       if (keys.size === 0) return
-      const container = containerRef.current
-      if (!container) return
       // Resolve each selected row-key to the action it implies:
       // - value rows  → removePropertyValue (trashing the underlying orphan
       //   leaves the value visible on next reload)
@@ -435,18 +438,17 @@ export function useSelectionActions(
       // - every other row → deleteRendering, where the main process decides
       //   between detaching this placement and trashing the node
       const valueIds: string[] = []
-      const renderings: HTMLElement[] = []
-      const libraryRows: HTMLElement[] = []
+      const renderings: VisibleRow[] = []
+      const libraryRows: VisibleRow[] = []
       // A selected row inside a selected row goes with it: deleting both
       // would remove the child twice (O3).
-      topMostSelected(container, keys).forEach((row) => {
-        const valueId = row.dataset.propertyValueId
-        if (valueId) {
-          valueIds.push(valueId)
+      topMostSelected(model, keys).forEach((row) => {
+        if (row.propertyValueId !== null) {
+          valueIds.push(row.propertyValueId)
           return
         }
-        if (!row.dataset.placementId || !row.dataset.rowBlockId) return
-        if (row.dataset.libraryEntry === 'true') libraryRows.push(row)
+        if (row.placementId === null || row.blockId === null) return
+        if (row.libraryEntry) libraryRows.push(row)
         else renderings.push(row)
       })
       const run = async () => {
@@ -459,7 +461,7 @@ export function useSelectionActions(
             // Capture pre-state for value rows before we delete them — the
             // recorded service can't read it on its own.
             for (const valueId of valueIds) {
-              const meta = readValuePreState(container, valueId)
+              const meta = readValuePreState(model, valueId)
               if (meta) {
                 await recordRemovePropertyValue(valueId, fieldAddressOf(meta.propertyId), meta.value, meta.refBlockId)
               } else {
@@ -467,15 +469,15 @@ export function useSelectionActions(
               }
             }
             for (const row of renderings) {
-              const placementId = row.dataset.placementId!
-              const parentId = row.dataset.parentBlockId ?? null
+              const placementId = row.placementId!
+              const parentId = row.parentBlockId
               const position = parentId === null
                 ? ''
                 : (await localDataService.getChildren(parentId)).find((c) => c.placement.id === placementId)
                     ?.placement.position ?? ''
-              await recordDeleteRendering(placementId, row.dataset.rowBlockId!, parentId, position)
+              await recordDeleteRendering(placementId, row.blockId!, parentId, position)
             }
-            for (const row of libraryRows) await recordDissolveLibraryNode(row.dataset.rowBlockId!)
+            for (const row of libraryRows) await recordDissolveLibraryNode(row.blockId!)
           }, null)
           bump()
           clear()
@@ -486,28 +488,22 @@ export function useSelectionActions(
         return
       }
       await requestDissolveRef.current(
-        libraryRows.map((r) => r.dataset.rowBlockId!),
-        libraryRows.map((r) => r.querySelector<HTMLElement>('.block-editor-input')?.textContent ?? ''),
+        libraryRows.map((r) => r.blockId!),
+        libraryRows.map((r) => contentToPlainText(r.content)),
         run,
       )
     }
 
     async function moveSelected(direction: 'up' | 'down') {
-      const container = containerRef.current
-      if (!container) return
       const ids = selectedIdsRef.current
       if (ids.size === 0) return
 
-      // DOM order matches visual order; for "up" we process top-to-bottom so
-      // a group of contiguous selected siblings migrates upward as a unit.
-      // For "down" we reverse so the group migrates downward as a unit.
-      const rows = Array.from(
-        container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]'),
-      )
-      let selectedRows = rows.filter((r) => {
-        const key = r.dataset.rowKey
-        return !!key && ids.has(key)
-      })
+      // The model's order is the visual order; for "up" we process
+      // top-to-bottom so a group of contiguous selected siblings migrates
+      // upward as a unit. For "down" we reverse so the group migrates
+      // downward as a unit.
+      const rows = model.visible()
+      let selectedRows = rows.filter((r) => ids.has(r.key))
       if (direction === 'down') selectedRows = selectedRows.reverse()
 
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
@@ -520,9 +516,9 @@ export function useSelectionActions(
           // selected siblings migrates by one slot in the chosen direction.
           const valueSelectionByProperty = new Map<string, Set<string>>()
           for (const row of selectedRows) {
-            const valueId = row.dataset.propertyValueId
-            const propertyId = row.dataset.propertyId
-            if (!valueId || !propertyId) continue
+            const valueId = row.propertyValueId
+            const propertyId = row.propertyId
+            if (valueId === null || propertyId === null) continue
             let set = valueSelectionByProperty.get(propertyId)
             if (!set) {
               set = new Set<string>()
@@ -531,14 +527,10 @@ export function useSelectionActions(
             set.add(valueId)
           }
           for (const [propertyId, selectedSet] of valueSelectionByProperty) {
-            const propertyRows = Array.from(
-              container.querySelectorAll<HTMLElement>(
-                `.outline-item-row[data-property-id="${CSS.escape(propertyId)}"]`,
-              ),
-            )
-            const ordered = propertyRows
-              .map((r) => r.dataset.propertyValueId)
-              .filter((v): v is string => !!v)
+            const ordered = rows
+              .filter((r) => r.propertyId === propertyId)
+              .map((r) => r.propertyValueId)
+              .filter((v): v is string => v !== null)
             if (ordered.length < 2) continue
             const before = [...ordered]
             // Single-pass swap: every selected row whose neighbor in the
@@ -560,9 +552,9 @@ export function useSelectionActions(
           }
 
           for (const row of selectedRows) {
-            const placementId = row.dataset.placementId
-            const parentBlockId = row.dataset.parentBlockId
-            if (!placementId || !parentBlockId) continue
+            const placementId = row.placementId
+            const parentBlockId = row.parentBlockId
+            if (placementId === null || parentBlockId === null) continue
 
             const siblings = await localDataService.getChildren(parentBlockId)
             const idx = siblings.findIndex((s) => s.placement.id === placementId)
@@ -591,11 +583,9 @@ export function useSelectionActions(
 
     // Tree rows of the selection a structural batch acts on: top-most, with
     // a placement (a value row has none), in visible order.
-    function structuralRows(): HTMLElement[] {
-      const container = containerRef.current
-      if (!container) return []
-      return topMostSelected(container, selectedIdsRef.current).filter(
-        (r) => !!r.dataset.placementId && !!r.dataset.parentBlockId && !r.dataset.propertyValueId,
+    function structuralRows(): VisibleRow[] {
+      return topMostSelected(model, selectedIdsRef.current).filter(
+        (r) => r.placementId !== null && r.parentBlockId !== null && r.propertyValueId === null,
       )
     }
 
@@ -610,8 +600,8 @@ export function useSelectionActions(
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-indent', async () => {
           for (const row of rows) {
-            const placementId = row.dataset.placementId!
-            const parentId = row.dataset.parentBlockId!
+            const placementId = row.placementId!
+            const parentId = row.parentBlockId!
             // The Library files itself (O7): its rows stay at its top level.
             if (parentId === LIBRARY_BLOCK_ID) continue
             const siblings = await localDataService.getChildren(parentId)
@@ -658,12 +648,12 @@ export function useSelectionActions(
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-outdent', async () => {
           for (const row of rows) {
-            const up = parentRow(row)
-            if (!up || up.querySelector('.calendar-label')) continue
-            const parentId = row.dataset.parentBlockId!
-            const grandparentId = up.dataset.parentBlockId
-            const parentPlacementId = up.dataset.placementId
-            if (!grandparentId || !parentPlacementId) continue
+            const up = row.parent
+            if (up === null || up.calendar) continue
+            const parentId = row.parentBlockId!
+            const grandparentId = up.parentBlockId
+            const parentPlacementId = up.placementId
+            if (grandparentId === null || parentPlacementId === null) continue
             // Nothing is written into the Library's top level (O7).
             if (grandparentId === LIBRARY_BLOCK_ID) continue
             const outer = await localDataService.getChildren(grandparentId)
@@ -673,7 +663,7 @@ export function useSelectionActions(
             const next = outer.find((c) => c.placement.position > afterPos)
             const position = generateKeyBetween(afterPos, next?.placement.position ?? null)
             const own = (await localDataService.getChildren(parentId)).find(
-              (c) => c.placement.id === row.dataset.placementId,
+              (c) => c.placement.id === row.placementId,
             )
             if (!own) continue
             await recordMovePlacement(own.placement.id, parentId, own.placement.position, grandparentId, position)
@@ -703,9 +693,9 @@ export function useSelectionActions(
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-move-to', async () => {
           for (const row of rows) {
-            const parentId = row.dataset.parentBlockId!
+            const parentId = row.parentBlockId!
             const own = (await localDataService.getChildren(parentId)).find(
-              (c) => c.placement.id === row.dataset.placementId,
+              (c) => c.placement.id === row.placementId,
             )
             if (!own) continue
             const kids = await localDataService.getChildren(destinationId)
@@ -725,15 +715,11 @@ export function useSelectionActions(
     // a mixed selection stay as they are. A block shown twice in the
     // selection counts once.
     async function toggleSelectedTasks() {
-      const container = containerRef.current
-      if (!container) return
       const keys = selectedIdsRef.current
       const states = new Map<string, TaskState | null>()
-      for (const row of container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')) {
-        const blockId = row.dataset.rowBlockId
-        if (!keys.has(row.dataset.rowKey ?? '') || !blockId || !row.dataset.placementId || row.dataset.propertyValueId) continue
-        const box = row.querySelector<HTMLElement>(':scope > .task-checkbox')
-        states.set(blockId, box === null ? null : box.classList.contains('is-done') ? 'done' : 'todo')
+      for (const row of model.visible()) {
+        if (!keys.has(row.key) || row.blockId === null || row.placementId === null || row.propertyValueId !== null) continue
+        states.set(row.blockId, row.task)
       }
       if (states.size === 0) return
       const all = [...states.values()]
@@ -753,17 +739,17 @@ export function useSelectionActions(
     // Cmd+D on a selection (docs/plans/rows-on-the-clipboard.md): copies of
     // its tree rows, each run's after it, and the copies become the selection.
     async function duplicateSelected() {
-      const rows = structuralRows().filter((r) => r.dataset.libraryEntry !== 'true' && r.dataset.notTreePosition !== 'true')
+      const rows = structuralRows().filter((r) => !r.libraryEntry && !r.notTreePosition)
       const last = rows[rows.length - 1]
       if (last === undefined) {
-        ringRowBell(topMostSelected(containerRef.current!, selectedIdsRef.current)[0])
+        ringRowBell(topMostSelected(model, selectedIdsRef.current)[0]?.el)
         return
       }
       const result = await rowsClipboardRef.current.duplicate(
-        rows.map((r) => ({ placementId: r.dataset.placementId!, blockId: r.dataset.rowBlockId! })),
+        rows.map((r) => ({ placementId: r.placementId!, blockId: r.blockId! })),
       )
       if (result === null || result.rows.length === 0) {
-        ringRowBell(last)
+        ringRowBell(last.el)
         return
       }
       anchorRef.current = result.rows[0]!.placementId
@@ -774,17 +760,15 @@ export function useSelectionActions(
       deleteSelected,
       moveSelectedTo,
       duplicateSelected,
-      selectedBlockIds: () => structuralRows().map((r) => r.dataset.rowBlockId!).filter(Boolean),
+      selectedBlockIds: () => structuralRows().map((r) => r.blockId!).filter(Boolean),
     }
 
     // Shift+↑/↓ grow or shrink the selection a row at a time. The anchor,
     // the row it started from, stays; the far end moves. Shift+↑/↓ from
     // the edge of a row's text starts it (`useKeyboardRowSelection`).
     function extendSelection(dir: -1 | 1) {
-      const container = containerRef.current
-      if (!container) return
-      const rows = visibleRows(container)
-      const keys = rows.map((r) => r.dataset.rowKey ?? '')
+      const rows = model.visible()
+      const keys = rows.map((r) => r.key)
       const selected = keys.flatMap((k, i) => (selectedIdsRef.current.has(k) ? [i] : []))
       const first = selected[0]
       const last = selected[selected.length - 1]
@@ -796,7 +780,7 @@ export function useSelectionActions(
       if (next < 0 || next >= keys.length) return
       anchorRef.current = keys[anchor]!
       setSelectedIds(new Set(keys.slice(Math.min(anchor, next), Math.max(anchor, next) + 1)))
-      rows[next]!.scrollIntoView({ block: 'nearest' })
+      rows[next]!.el.scrollIntoView({ block: 'nearest' })
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -849,7 +833,7 @@ export function useSelectionActions(
       window.removeEventListener('keydown', handleKeyDown, true)
       actionsRef.current = null
     }
-  }, [containerRef, clear, bump, actionsRef, setSelectedIds, anchorRef])
+  }, [containerRef, model, clear, bump, actionsRef, setSelectedIds, anchorRef])
 
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): a copy, a
   // cut and a paste with rows selected, a paste with nothing focused, and
@@ -858,28 +842,25 @@ export function useSelectionActions(
   useEffect(() => {
     /** What the selection copies as: its top-most rows. Null when a cut holds a row only a copy can take. */
     function sourceRows(forCut: boolean): ClipboardSourceRow[] | null {
-      const container = containerRef.current
-      if (!container) return []
       const out: ClipboardSourceRow[] = []
-      for (const row of topMostSelected(container, selectedIdsRef.current)) {
-        const blockId = row.dataset.rowBlockId
+      for (const row of topMostSelected(model, selectedIdsRef.current)) {
+        const blockId = row.blockId
         // A value row is part of a field: nothing a copy takes.
-        if (!blockId || row.dataset.propertyValueId) {
+        if (blockId === null || row.propertyValueId !== null) {
           if (forCut) return null
           continue
         }
         // A References entry or a search result stands for its node. A cut
         // moves tree rows only: a Library entry's delete dissolves the node.
-        const listed = row.dataset.notTreePosition === 'true' || row.closest('.references-section') !== null
-        if (forCut && (listed || row.dataset.libraryEntry === 'true')) return null
-        out.push(listed ? { placementId: row.dataset.placementId ?? null, blockId, listed: true } : { placementId: row.dataset.placementId ?? null, blockId })
+        const listed = row.notTreePosition || row.inReferences
+        if (forCut && (listed || row.libraryEntry)) return null
+        out.push(listed ? { placementId: row.placementId, blockId, listed: true } : { placementId: row.placementId, blockId })
       }
       return out
     }
 
     function bellAtSelection(): void {
-      const container = containerRef.current
-      if (container) ringRowBell(topMostSelected(container, selectedIdsRef.current)[0])
+      ringRowBell(topMostSelected(model, selectedIdsRef.current)[0]?.el)
     }
 
     function onCopyOrCut(e: ClipboardEvent) {
@@ -916,8 +897,6 @@ export function useSelectionActions(
 
     function onPaste(e: ClipboardEvent) {
       if (e.defaultPrevented) return
-      const container = containerRef.current
-      if (!container) return
       const active = document.activeElement as HTMLElement | null
       const field = active !== null && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
       let target: PasteTarget | null = null
@@ -925,9 +904,9 @@ export function useSelectionActions(
       if (selectedIdsRef.current.size > 0 && !field) {
         // With rows selected the selection holds the keyboard: the rows go
         // after its last tree row, and become the selection.
-        const rows = topMostSelected(container, selectedIdsRef.current).filter(
-          (r) => !!r.dataset.placementId && !!r.dataset.parentBlockId && !r.dataset.propertyValueId
-            && r.dataset.notTreePosition !== 'true' && r.dataset.libraryEntry !== 'true',
+        const rows = topMostSelected(model, selectedIdsRef.current).filter(
+          (r) => r.placementId !== null && r.parentBlockId !== null && r.propertyValueId === null
+            && !r.notTreePosition && !r.libraryEntry,
         )
         const last = rows[rows.length - 1]
         e.preventDefault()
@@ -936,7 +915,7 @@ export function useSelectionActions(
           bellAtSelection()
           return
         }
-        target = { kind: 'after', placementId: last.dataset.placementId! }
+        target = { kind: 'after', placementId: last.placementId! }
         selectAfter = true
       } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body)) {
         // Nothing focused: at the end of the page.
@@ -953,8 +932,8 @@ export function useSelectionActions(
       void (async () => {
         const result = await rowsClipboardRef.current.paste(request)
         const bellRow = selectAfter
-          ? topMostSelected(container, selectedIdsRef.current).at(-1)
-          : visibleRows(container).at(-1)
+          ? topMostSelected(model, selectedIdsRef.current).at(-1)?.el
+          : model.visible().at(-1)?.el
         if (result === null || result.rows.length === 0) {
           ringRowBell(bellRow)
           return
@@ -970,14 +949,14 @@ export function useSelectionActions(
     }
 
     /** Every row of the page, References and the Properties table left out. */
-    function selectEveryRow(container: HTMLElement): void {
-      const rows = visibleRows(container).filter((r) => !r.closest('.references-section, .block-properties-item'))
+    function selectEveryRow(): void {
+      const rows = model.visible().filter((r) => !r.inReferences && !r.inProperties)
       if (rows.length === 0) return
       const active = document.activeElement as HTMLElement | null
       active?.blur()
       window.getSelection()?.removeAllRanges()
-      anchorRef.current = rows[0]!.dataset.rowKey ?? null
-      setSelectedIds(new Set(rows.map((r) => r.dataset.rowKey ?? '').filter(Boolean)))
+      anchorRef.current = rows[0]!.key
+      setSelectedIds(new Set(rows.map((r) => r.key)))
     }
 
     /** Whether an editor's whole text is selected already, or it has none. */
@@ -1002,20 +981,20 @@ export function useSelectionActions(
         if (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') return false
         const pill = active.closest<HTMLElement>('[data-pill-widget]')
         if (pill) {
-          if (pill.dataset.slot === 'selected') selectEveryRow(container)
+          if (pill.dataset.slot === 'selected') selectEveryRow()
           // The pill selects itself on its own Cmd+A, which the menu takes.
           else active.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', metaKey: IS_MAC, ctrlKey: !IS_MAC, bubbles: true, cancelable: true }))
           return true
         }
         if (active.isContentEditable) {
           if (!wholeTextSelected(active)) return false
-          selectEveryRow(container)
+          selectEveryRow()
           return true
         }
         return false
       }
       if (selectedIdsRef.current.size > 0 || (pageIdRef.current !== null && (active === null || active === document.body))) {
-        selectEveryRow(container)
+        selectEveryRow()
         return true
       }
       return false
@@ -1031,28 +1010,21 @@ export function useSelectionActions(
       window.removeEventListener('paste', onPaste, true)
       unregister()
     }
-  }, [containerRef, actionsRef, setSelectedIds, anchorRef])
+  }, [containerRef, model, actionsRef, setSelectedIds, anchorRef])
 
   return confirmDialog
 }
 
-// Read pre-state for a value row from the DOM. The selection delete path needs
-// to know each value's propertyId / value text / refBlockId so the inverse can
-// re-add it; we don't have a getValueById API.
+// Read pre-state for a value row from the model. The selection delete path
+// needs to know each value's propertyId / value text / refBlockId so the
+// inverse can re-add it; we don't have a getValueById API.
 function readValuePreState(
-  container: HTMLElement,
+  model: RowsModel,
   valueId: string,
 ): { propertyId: string; value: string; refBlockId: string | null } | null {
-  const row = container.querySelector<HTMLElement>(
-    `.outline-item-row[data-property-value-id="${CSS.escape(valueId)}"]`,
-  )
-  if (!row) return null
-  const propertyId = row.dataset.propertyId ?? null
-  if (!propertyId) return null
-  const refBlockId = row.dataset.rowBlockId ?? null
-  const editor = row.querySelector<HTMLElement>('.block-editor-input')
-  const value = editor?.textContent ?? ''
-  return { propertyId, value, refBlockId }
+  const row = model.valueRow(valueId)
+  if (row === null || row.propertyId === null) return null
+  return { propertyId: row.propertyId, value: contentToPlainText(row.content), refBlockId: row.blockId }
 }
 
 // Keyboard shortcuts for the outliner. All operate on currently-rendered
@@ -1076,6 +1048,8 @@ export function useOutlinerShortcuts(
   onUnhoist: () => void,
 ) {
   const { setManyCollapsed } = useCollapseContext()
+  // The rows on screen, in order, with their depth (`lib/visible-rows.ts`).
+  const { rows: model } = useOutlinerContext()
   const ctxRef = useRef({ setManyCollapsed, onHoistFocused, onUnhoist })
   ctxRef.current = { setManyCollapsed, onHoistFocused, onUnhoist }
 
@@ -1089,60 +1063,33 @@ export function useOutlinerShortcuts(
     // a level of this outline. Counted, a node's open properties table was
     // the deepest level, so Cmd+Opt+→ kept "expanding" its key cells and the
     // outline stopped opening.
-    function rowsInContainer(): HTMLElement[] {
-      return Array.from(
-        container!.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]'),
-      ).filter(row => !row.closest('.block-properties-item, .references-section, .search-setup-panel'))
+    function rowsInContainer(): VisibleRow[] {
+      return model.levels()
     }
 
-    function depthOfRow(row: HTMLElement): number {
-      // Walk up to the outliner root, counting the .outline-item-children
-      // wrappers. That count equals the row's nesting depth (0 = top level).
-      let d = 0
-      let n: Element | null = row.parentElement
-      while (n && n !== container) {
-        if (n.classList.contains('outline-item-children')) d++
-        n = n.parentElement
-      }
-      return d
-    }
-
-    function rowHasVisibleChildren(row: HTMLElement): boolean {
-      // The OutlineItem renders <.outline-item-row> followed by an
-      // <.outline-item-children> sibling when the row is expanded AND has
-      // children. We can't tell a leaf from a collapsed-with-children row
-      // from the DOM, but we can tell expanded-with-children unambiguously.
-      const item = row.parentElement
-      if (!item) return false
-      return !!item.querySelector(':scope > .outline-item-children')
-    }
-
-    function focusedRow(): HTMLElement | null {
-      const active = document.activeElement as Element | null
-      if (!active || !container!.contains(active)) return null
+    function focusedRow(): VisibleRow | null {
       // A value row too (FD5): it has no placement, and folds under a key
       // of its own; with placement rows alone, Cmd+↓ in a value cell went
       // to the page's top row (your second look, 2026-10-09).
-      return active.closest<HTMLElement>('.outline-item-row[data-row-block-id]')
+      return model.rowAt(document.activeElement)
     }
 
     /** The key a row's children fold under: its placement's, or a value's own. */
-    function collapseKeyOf(row: HTMLElement): string | undefined {
-      const valueId = row.dataset.propertyValueId
-      return row.dataset.placementId ?? (valueId !== undefined ? `propvalue:${valueId}` : undefined)
+    function collapseKeyOf(row: VisibleRow): string | undefined {
+      return row.placementId ?? (row.propertyValueId !== null ? `propvalue:${row.propertyValueId}` : undefined)
     }
 
     // When the user invokes a row-targeted shortcut with nothing focused
     // (focus on body or just outside the container), fall back to the
     // topmost row so the shortcut still has a sensible target instead of
     // silently no-op-ing.
-    function ensureFocusedRow(): HTMLElement | null {
+    function ensureFocusedRow(): VisibleRow | null {
       const existing = focusedRow()
       if (existing) return existing
       const rows = rowsInContainer()
       const top = rows[0]
       if (!top) return null
-      const editor = top.querySelector<HTMLElement>('.block-editor-input')
+      const editor = top.el.querySelector<HTMLElement>('.block-editor-input')
       if (editor) editor.focus()
       return top
     }
@@ -1158,7 +1105,7 @@ export function useOutlinerShortcuts(
     function progressive(direction: 'expand' | 'collapse') {
       const rows = rowsInContainer()
       if (rows.length === 0) return
-      const depths = rows.map(r => depthOfRow(r))
+      const depths = rows.map(r => r.depth)
       // Compute the depth from rows currently in the user's viewport, not
       // every rendered row — an out-of-view collapsed branch deeper in the
       // document would otherwise pull maxDepth past what the user can see,
@@ -1177,10 +1124,10 @@ export function useOutlinerShortcuts(
       })()
       const visibleDepths = rows
         .filter(row => {
-          const r = row.getBoundingClientRect()
+          const r = row.el.getBoundingClientRect()
           return r.bottom > viewport.top && r.top < viewport.bottom
         })
-        .map(r => depthOfRow(r))
+        .map(r => r.depth)
       const maxDepth = Math.max(...(visibleDepths.length > 0 ? visibleDepths : depths))
       if (direction === 'expand') {
         // Open every row at the deepest currently-rendered level. Their
@@ -1189,8 +1136,8 @@ export function useOutlinerShortcuts(
         const updates: Array<{ key: string; collapsed: boolean }> = []
         rows.forEach((row, i) => {
           if (depths[i] !== maxDepth) return
-          const key = row.dataset.placementId
-          if (!key) return
+          const key = row.placementId
+          if (key === null) return
           updates.push({ key, collapsed: false })
         })
         if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
@@ -1202,7 +1149,7 @@ export function useOutlinerShortcuts(
         let targetDepth = -1
         for (let d = maxDepth; d >= 0; d--) {
           const someExpanded = rows.some(
-            (row, i) => depths[i] === d && rowHasVisibleChildren(row),
+            (row, i) => depths[i] === d && row.open,
           )
           if (someExpanded) { targetDepth = d; break }
         }
@@ -1210,9 +1157,9 @@ export function useOutlinerShortcuts(
         const updates: Array<{ key: string; collapsed: boolean }> = []
         rows.forEach((row, i) => {
           if (depths[i] !== targetDepth) return
-          if (!rowHasVisibleChildren(row)) return
-          const key = row.dataset.placementId
-          if (!key) return
+          if (!row.open) return
+          const key = row.placementId
+          if (key === null) return
           updates.push({ key, collapsed: true })
         })
         if (updates.length === 0) return
@@ -1229,33 +1176,21 @@ export function useOutlinerShortcuts(
           if (!container!.contains(a)) return null
           return a.closest<HTMLElement>('.block-editor-input') ?? null
         })()
-        const ancestorChain: string[] = []
-        if (focusedEditor) {
-          let n: Element | null = focusedEditor
-          while (n && n !== container) {
-            if (n instanceof HTMLElement
-              && n.classList.contains('outline-item-row')
-              && n.dataset.placementId) {
-              ancestorChain.push(n.dataset.placementId)
-            }
-            n = n.parentElement
-          }
-        }
+        // The focused row's ancestors, nearest first: a row that stays
+        // rendered keeps its element.
+        const focusedNow = focusedRow()
+        const ancestors = focusedNow === null ? [] : RowsModel.ancestors(focusedNow).reverse()
 
         ctxRef.current.setManyCollapsed(updates)
 
-        if (focusedEditor && ancestorChain.length > 0) {
+        if (focusedEditor && ancestors.length > 0) {
           requestAnimationFrame(() => {
             if (focusedEditor.isConnected) return
-            // ancestorChain[0] is the focused row itself — already gone.
-            // Walk outward to find the deepest still-rendered ancestor.
-            for (let i = 1; i < ancestorChain.length; i++) {
-              const id = ancestorChain[i]!
-              const row = container!.querySelector<HTMLElement>(
-                `.outline-item-row[data-placement-id="${CSS.escape(id)}"]`,
-              )
-              if (!row) continue
-              const editor = row.querySelector<HTMLElement>('.block-editor-input')
+            // The focused row itself is gone; the deepest ancestor still
+            // rendered takes the caret.
+            for (const up of ancestors) {
+              if (!up.el.isConnected) continue
+              const editor = up.el.querySelector<HTMLElement>('.block-editor-input')
               if (editor) {
                 editor.focus()
                 return
@@ -1278,25 +1213,17 @@ export function useOutlinerShortcuts(
       }
       const row = ensureFocusedRow()
       if (!row) return
-      const blockId = row.dataset.rowBlockId
-      if (!blockId) return
+      const blockId = row.blockId
+      if (blockId === null) return
       // The rows it sits in, outermost first: the path the hoist came from,
       // so unhoisting comes back here, as it does after a bullet's
       // double-click. A property value hoists by its own path (null), as
       // its bullet does.
       let within: string[] | null = null
-      if (row.dataset.propertyValueId === undefined) {
-        within = []
-        for (
-          let item = row.parentElement?.parentElement?.closest<HTMLElement>('.outline-item') ?? null;
-          item && container!.contains(item);
-          item = item.parentElement?.closest<HTMLElement>('.outline-item') ?? null
-        ) {
-          const id = item.querySelector<HTMLElement>(':scope > .outline-item-row')?.dataset.rowBlockId
-          if (id) within.unshift(id)
-        }
+      if (row.propertyValueId === null) {
+        within = RowsModel.ancestors(row).map((up) => up.blockId).filter((id): id is string => id !== null)
       }
-      ctxRef.current.onHoistFocused(blockId, within, row)
+      ctxRef.current.onHoistFocused(blockId, within, row.el)
     }
 
     function onKeyDown(e: KeyboardEvent) {
@@ -1345,7 +1272,7 @@ export function useOutlinerShortcuts(
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [containerRef])
+  }, [containerRef, model])
 }
 
 // ---------------------------------------------------------------------------
@@ -1358,13 +1285,12 @@ export function useOutlinerShortcuts(
 // it was lost by accident, and lets ArrowUp/ArrowDown/Enter resume when
 // nothing holds focus.
 
-// The hoisted title matches too (it carries its block id), so it is a row
-// here like any other: the row above the first one, where a keyboard hoist
-// lands, and what a view with no children resumes on. So is the + of an
-// empty outline (`data-row-stop`), as for the arrow keys (`OutlinerContext`):
-// when an undo takes away a day's only row, the + takes its place, not the
-// first row of the references below.
-const ROW_FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id], [data-row-stop]'
+// The hoisted title is a stop in the model too, so it is a row here like
+// any other: the row above the first one, where a keyboard hoist lands, and
+// what a view with no children resumes on. So is the + of an empty outline,
+// as for the arrow keys (`OutlinerContext`): when an undo takes away a day's
+// only row, the + takes its place, not the first row of the references
+// below.
 // Anything that owns the keyboard while it is open.
 const KEYBOARD_OWNER = '.overlay-surface, [role="dialog"], .global-search-modal'
 // A click or an Escape this recent means the user chose where focus went.
@@ -1383,8 +1309,9 @@ interface RememberedRow {
   index: number
 }
 
-function rowFocusables(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(ROW_FOCUSABLE))
+/** The keyboard stops in order: each row's focusables and the stops between (`lib/visible-rows.ts`). */
+function rowFocusables(model: RowsModel): HTMLElement[] {
+  return model.focusables()
 }
 
 function focusRowAtEnd(target: HTMLElement): void {
@@ -1421,6 +1348,7 @@ export function useFocusKeeper(
   // Rows selected from the keyboard (Shift+↑/↓ past a row's text) leave
   // focus on purpose: the selection holds the keyboard.
   const { selectedIds } = useSelectionContext()
+  const { rows: model } = useOutlinerContext()
   const selectingRef = useRef(false)
   selectingRef.current = selectedIds.size > 0
   // The hoisted block of the view the remembered row belonged to. When the
@@ -1452,18 +1380,17 @@ export function useFocusKeeper(
     let timer: number | null = null
 
     function remember(el: HTMLElement) {
-      const row = el.closest<HTMLElement>('.outline-item-row[data-row-key]')
       remembered = {
         el,
-        rowKey: row?.dataset.rowKey ?? null,
+        rowKey: model.rowAt(el)?.key ?? null,
         blockId: el.dataset.blockId ?? null,
-        index: rowFocusables(container!).indexOf(el),
+        index: rowFocusables(model).indexOf(el),
       }
     }
 
     /** The remembered row if it is still here, else its nearest neighbour. */
     function resumeTarget(): HTMLElement | null {
-      const all = rowFocusables(container!)
+      const all = rowFocusables(model)
       if (all.length === 0) return null
       const r = remembered
       if (r === null) return null
@@ -1477,10 +1404,7 @@ export function useFocusKeeper(
         return (left !== null ? all.find(e => e.dataset.blockId === left) : undefined) ?? all[0] ?? null
       }
       if (r.rowKey !== null) {
-        const row = container!.querySelector(
-          `.outline-item-row[data-row-key="${CSS.escape(r.rowKey)}"]`,
-        )
-        const el = row?.querySelector<HTMLElement>(ROW_FOCUSABLE)
+        const el = model.byKey(r.rowKey)?.el.querySelector<HTMLElement>(ROW_FOCUSABLE)
         if (el) return el
       }
       if (r.blockId !== null) {
@@ -1553,7 +1477,7 @@ export function useFocusKeeper(
       // Enter on a focused button keeps its meaning.
       if (e.key === 'Enter' && !onBody) return
       if (keyboardOwnerOpen()) return
-      const all = rowFocusables(container!)
+      const all = rowFocusables(model)
       const target =
         resumeTarget() ??
         (e.key === 'ArrowUp' ? all[all.length - 1] : all[0])
@@ -1580,5 +1504,5 @@ export function useFocusKeeper(
       window.removeEventListener('pointerdown', onPointerDown, true)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [containerRef])
+  }, [containerRef, model])
 }

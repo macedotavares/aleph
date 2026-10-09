@@ -1,3 +1,5 @@
+import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, displayTagName, isSystemFieldType, isThisNode } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
@@ -131,6 +133,8 @@ function tagChoicesFor(op: TagOp, not: boolean): { choices: TagChoice[]; current
 }
 
 interface SearchClauseRowProps {
+  /** Its place among the panel's clauses, for the visible-rows model. */
+  index: number
   clause: ClauseDraft
   propertyById: Map<string, PropertyDefinition>
   definitions: PropertyDefinition[]
@@ -155,6 +159,7 @@ interface SearchClauseRowProps {
 }
 
 export function SearchClauseRow({
+  index,
   clause,
   propertyById,
   definitions,
@@ -255,7 +260,7 @@ export function SearchClauseRow({
           formatPropertyName={formatPropertyName}
         />
       ) : clause.kind === 'relation' ? (
-        <RelationClauseEditor clause={clause} onChange={onChange} />
+        <RelationClauseEditor index={index} clause={clause} onChange={onChange} />
       ) : clause.kind === 'text' ? (
         <TextClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'meaning' ? (
@@ -382,15 +387,20 @@ const RELATIONS: Array<{ value: SearchRelation; label: string }> = [
 ]
 
 function RelationClauseEditor({
+  index,
   clause,
   onChange,
 }: {
+  index: number
   clause: Extract<ClauseDraft, { kind: 'relation' }>
   onChange: (patch: Partial<ClauseDraft>) => void
 }) {
   const { jumpToBlock } = useNavigationContext()
   // The target as a row; null once it is known to be gone.
   const [row, setRow] = useState<BlockWithPlacement | null | undefined>(undefined)
+  // The clause's node is a hidden row of the search node: a stop for the
+  // arrows, no row for selection (`lib/visible-rows.ts`).
+  useRowList([RANK.search, index], row ? [row.placement.id] : [])
   const [picking, setPicking] = useState(false)
   const addRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -443,7 +453,7 @@ function RelationClauseEditor({
             <RemoveButton title="Remove from search" onClick={removeTarget} />
           </span>
         ) : row ? (
-          <OutlineItem
+          <HiddenRows><OutlineItem
             item={row}
             parentBlockId={row.placement.parentId ?? ''}
             grandparentBlockId={null}
@@ -466,7 +476,7 @@ function RelationClauseEditor({
             asClonePill
             onDetachOverride={removeTarget}
             rowGestures={removeGestures}
-          />
+          /></HiddenRows>
         ) : row === null ? (
           <span className="search-clause-missing">This node no longer exists.</span>
         ) : null}

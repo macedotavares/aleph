@@ -1,3 +1,5 @@
+import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, displayTagName, isSystemFieldType } from '@aleph/shared'
@@ -82,6 +84,19 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   // once empty, since no tag gives it.
   const visible = properties.filter(p =>
     p.hidden !== true && !waitsInTray(p) && (p.source !== 'trashed' || p.values.length > 0))
+
+  // The table's rows for the visible-rows model (`lib/visible-rows.ts`):
+  // each field's key cell (a hidden row), its values, and its add row while
+  // it is empty. A system field draws its time, no rows.
+  useRowList([RANK.properties], visible.flatMap(p => {
+    const def = p.propertyId === null ? undefined : defBlocksById.get(p.propertyId)
+    const system = isSystemFieldType(p.propertyType)
+    return [
+      ...(def ? [def.placement.id] : []),
+      ...(system ? [] : p.values.map(v => `value:${v.id}`)),
+      ...(!system && p.values.length === 0 ? [`stop:add:${p.id}`] : []),
+    ]
+  }))
 
   // From a field's name to its value, as → or Tab moves along a table row:
   // the caret lands at the start of the first value, or on the + row of an
@@ -177,7 +192,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       // visible. Settings are rows behind a collapse now, so
                       // they cost nothing until the user opens the row, and
                       // then they are what the user opened it for.
-                      <OutlineItem
+                      <HiddenRows><OutlineItem
                         item={defBlock}
                         parentBlockId={PROPERTIES_BLOCK_ID}
                         grandparentBlockId={null}
@@ -204,7 +219,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                           label: `Add to #${displayTagName(tag)} fields`,
                           onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },
                         }))}
-                      />
+                      /></HiddenRows>
                     ) : propertyId === null ? (
                       <AdhocKeyCell keyName={p.key} tags={tags} />
                     ) : (

@@ -9,6 +9,8 @@
 // the walk leaves for the trail in the day's outline. "Discard" drops the
 // walk as a suggestion. Both are one undo step.
 
+import { useRowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement, ShownWalk } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -35,6 +37,8 @@ function useJump(onHoist: OnHoist) {
 
 interface WalkEntryProps {
   walk: ShownWalk
+  /** Its place among the walks shown, for the visible-rows model. */
+  index?: number | undefined
   /** Where walks of several days list together, each reads its date. */
   dated?: boolean
   /** Open as it mounts: Came by's one walk. */
@@ -47,7 +51,7 @@ interface WalkEntryProps {
   onHoist: OnHoist
 }
 
-export function WalkEntry({ walk, dated = false, initiallyOpen = false, keptInPlace = true, onHoist }: WalkEntryProps) {
+export function WalkEntry({ walk, index = 0, dated = false, initiallyOpen = false, keptInPlace = true, onHoist }: WalkEntryProps) {
   // Kept or discarded here, it shows so at once. The walk read again says
   // the same, or, after an undo, offers itself again: a walk read again is a
   // new object.
@@ -59,12 +63,13 @@ export function WalkEntry({ walk, dated = false, initiallyOpen = false, keptInPl
     // The stops chosen, when kept here; the rules' otherwise.
     const n = keptHere?.trailId === kept.block.id ? keptHere.stops : walk.steps.filter(s => s.stop).length
     const meta = `${stopCount(n)} · ${walkTime(walk.at, dated)}`
-    return <KeptWalk row={kept} meta={meta} select={keptHere?.trailId === kept.block.id} onHoist={onHoist} />
+    return <KeptWalk row={kept} index={index} meta={meta} select={keptHere?.trailId === kept.block.id} onHoist={onHoist} />
   }
   if (pending !== null) return null
   return (
     <OpenWalk
       walk={walk}
+      index={index}
       dated={dated}
       initiallyOpen={initiallyOpen}
       onHoist={onHoist}
@@ -79,8 +84,9 @@ export function WalkEntry({ walk, dated = false, initiallyOpen = false, keptInPl
   )
 }
 
-function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept, onDiscarded }: {
+function OpenWalk({ walk, index, dated, initiallyOpen, onHoist, onKept, onDiscarded }: {
   walk: ShownWalk
+  index: number
   dated: boolean
   initiallyOpen: boolean
   onHoist: OnHoist
@@ -88,6 +94,8 @@ function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept, onDiscarded }: 
   onDiscarded: () => void
 }) {
   const [open, setOpen] = useState(initiallyOpen)
+  // The steps shown, for the visible-rows model: rows of this walk, under no row.
+  useRowList([RANK.walks, index], open ? walk.steps.map(s => s.row.placement.id) : [])
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => choices.get(choiceKey(walk)) ?? new Map())
   const [busy, setBusy] = useState(false)
   const { bump } = useDataVersion()
@@ -199,10 +207,11 @@ function OpenWalk({ walk, dated, initiallyOpen, onHoist, onKept, onDiscarded }: 
 }
 
 /** A kept walk: its trail's own row, the stops under it. Just kept, its text is selected, once. */
-function KeptWalk({ row, meta, select, onHoist }: { row: BlockWithPlacement; meta: string; select: boolean; onHoist: OnHoist }) {
+function KeptWalk({ row, index, meta, select, onHoist }: { row: BlockWithPlacement; index: number; meta: string; select: boolean; onHoist: OnHoist }) {
   const ref = useRef<HTMLDivElement>(null)
   const selected = useRef<string | null>(null)
   const jump = useJump(onHoist)
+  useRowList([RANK.walks, index], [row.placement.id])
   useLayoutEffect(() => {
     if (!select || selected.current === row.block.id) return
     selected.current = row.block.id

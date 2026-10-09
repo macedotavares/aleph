@@ -1,3 +1,4 @@
+import { useRowStop } from '../contexts/RowsModelContext.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { KeyboardEvent } from 'react'
@@ -33,6 +34,12 @@ interface AddBlockRowProps {
    * meaningful with `onType`.
    */
   arrowStop?: boolean | undefined
+  /**
+   * The key the site that renders this row lists it under in the
+   * visible-rows model (`lib/visible-rows.ts`), where a typable row is a
+   * keyboard stop. Unlisted without one.
+   */
+  stopKey?: string | undefined
   /**
    * Lets the caret be sent here: the row registers under this key with
    * `OutlinerContext`, the way an editor registers under its block id, and
@@ -77,9 +84,12 @@ interface AddBlockRowProps {
 // `layout="position"` and `layoutDependency` match BlockRowShell, so when a
 // click inserts a block above it the "+" slides down with the sibling rows,
 // and it stays put when anything else moves it.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles, stopKey }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
+  // A typable row is a keyboard stop in the visible-rows model, listed by
+  // the site that renders it under `stopKey` (`lib/visible-rows.ts`).
+  useRowStop(onType !== undefined ? stopKey : undefined, rowRef)
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
   const attachRef = useRef(onAttachFiles)
   attachRef.current = onAttachFiles

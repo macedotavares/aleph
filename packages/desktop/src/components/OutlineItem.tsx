@@ -1,3 +1,5 @@
+import { RowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
@@ -90,7 +92,7 @@ import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks } from '../lib/task.js'
 import { moveIntoSortedList } from '../lib/sort-off.js'
-import { viewEntries } from '../lib/view-rows.js'
+import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { WebEmbed, soleWebLink } from './WebEmbed.js'
@@ -1714,7 +1716,7 @@ function OutlineItemRow({
           }
           // A selection opens the rows a required field is missing on, and
           // leaves the caret. A link's target is not under this row: nothing.
-          if (targets.length > 1) void openAfterTag(selectedPlacementRows(targets, selectedIds), tag)
+          if (targets.length > 1) void openAfterTag(selectedPlacementRows(ctx.rows, targets, selectedIds), tag)
         })
     } else {
       void addTag(tag).then(promptRequired)
@@ -2634,7 +2636,7 @@ function OutlineItemRow({
     menuChipRef.current = chip && divRef.current?.contains(chip) ? chip : null
     setMenuChipPage(menuChipRef.current ? chipPageId(menuChipRef.current, item.block.id) : null)
     setMenuPos({ x: e.clientX, y: e.clientY })
-    setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
+    setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
     const batch =
       selectedIds.size > 1 && selectedIds.has(rowKey) ? selectionActionsRef.current?.selectedBlockIds() ?? [] : []
     setMenuBatch(batch.length > 1 ? batch : null)
@@ -2699,6 +2701,12 @@ function OutlineItemRow({
   const taskCount = countTasks(children)
   const taskCountLabel = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
 
+  // The children as the view lays them out (V1), and their keys in that
+  // order for the visible-rows model (`lib/visible-rows.ts`): registered
+  // from inside the row's body by `<RowList>`, so they sit under this row.
+  const entries = viewEntries(children)
+  const childKeys = hasChildren && !collapsed ? entryRowKeys(entries, item.block.id) : []
+
   // Calendar blocks get a simplified, non-editable render. The display
   // label comes from the decoration's `contentLabel` field — for day
   // blocks this is the formatted "Friday, 8 May" form, for year/month
@@ -2716,6 +2724,9 @@ function OutlineItemRow({
           parentBlockId={parentBlockId}
           dndDisabled={!decoration.draggable}
           notTreePosition={!decoration.structural}
+          task={taskState}
+          text={item.block.content}
+          calendar
           onRowContextMenu={handleRowContextMenu}
           layoutId={decoration.motion ? `row:${rowKey}` : undefined}
           bullet={
@@ -2735,7 +2746,9 @@ function OutlineItemRow({
           content={<div className="block-editor-input calendar-label" data-task-count={taskCountLabel}>{displayLabel}</div>}
           note={noteSlot}
           collapsed={collapsed}
-          below={hasChildren ? children.map((child, index) => (
+          below={hasChildren ? (<>
+            <RowList rank={[RANK.children]} keys={childKeys} />
+            {children.map((child, index) => (
             <OutlineItem
               key={child.block.id}
               item={child}
@@ -2752,7 +2765,8 @@ function OutlineItemRow({
               parentIsCalendarBlock
               disableMorph={!decoration.motion}
             />
-          )) : null}
+            ))}
+          </>) : null}
         />
         <BlockMenu
           {...menuBase}
@@ -2787,7 +2801,10 @@ function OutlineItemRow({
       libraryEntry={isLibraryEntry}
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
-          notTreePosition={!decoration.structural}
+      notTreePosition={!decoration.structural}
+      task={taskState}
+      text={item.block.content}
+      calendar={isCalendarBlock}
       pillMode={isPill || isVirtualPill}
       {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || decoration.header === true
         ? {
@@ -3102,7 +3119,8 @@ function OutlineItemRow({
             // The fields the tag inherits (T7), before its own.
             <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
           )}
-          {hasChildren && !collapsed && viewEntries(children).map((entry) => {
+          <RowList rank={[RANK.children]} keys={childKeys} />
+          {hasChildren && !collapsed && entries.map((entry) => {
             // A list with a view shows in its order, a group's head before
             // its first row (V1, docs/plans/views.md).
             if (entry.kind === 'group') {
