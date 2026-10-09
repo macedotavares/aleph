@@ -327,15 +327,17 @@ function PropertyValueRow({
     }
   }, [blockId, propertyType, ctx, bump, ensureExpanded, value.id])
 
+  // Cmd+Shift+↑/↓ among the field's values; at either end, the bell (every
+  // no-op move rings, your third look of 2026-10-09).
   const handleMoveUp = useCallback(() => {
-    if (selfIndex <= 0) return
+    if (selfIndex <= 0) { ringRowBell(document.activeElement); return }
     const ids = siblingValues.map(v => v.id)
     ;[ids[selfIndex - 1], ids[selfIndex]] = [ids[selfIndex]!, ids[selfIndex - 1]!]
     onReorderValues(propertyId, ids)
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 
   const handleMoveDown = useCallback(() => {
-    if (selfIndex >= siblingValues.length - 1) return
+    if (selfIndex >= siblingValues.length - 1) { ringRowBell(document.activeElement); return }
     const ids = siblingValues.map(v => v.id)
     ;[ids[selfIndex], ids[selfIndex + 1]] = [ids[selfIndex + 1]!, ids[selfIndex]!]
     onReorderValues(propertyId, ids)

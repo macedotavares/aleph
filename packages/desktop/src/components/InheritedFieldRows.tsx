@@ -2,6 +2,7 @@ import { PROPERTIES_BLOCK_ID, displayTagName, type InheritedTagField } from '@al
 import { useChildren } from '../hooks/useChildren.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { listingRow } from '../lib/decoration.js'
+import { ringRowBell } from '../lib/row-bell.js'
 import type { RowGestures } from '../lib/row-gestures.js'
 import { OutlineItem } from './OutlineItem.js'
 import { TagChip } from './TagChip.js'
@@ -18,14 +19,18 @@ import { TagChip } from './TagChip.js'
 // on the tag that binds it. Binding the same field on this tag moves it into
 // this tag's own rows, where its Required flag is this tag's.
 
-/** Every key a tree row would act on, answered with nothing. */
+/**
+ * Every key a tree row would act on, answered with nothing; a move, which
+ * the row refuses on purpose, with the bell (every no-op move rings, your
+ * third look of 2026-10-09). Tab and Shift+Tab ring from the row itself.
+ */
 const INERT: RowGestures = {
   onEnter: () => {},
   onEnterEmpty: () => {},
   onShiftEnter: () => {},
   onBackspaceEmpty: () => {},
-  onMoveUp: () => {},
-  onMoveDown: () => {},
+  onMoveUp: () => ringRowBell(document.activeElement),
+  onMoveDown: () => ringRowBell(document.activeElement),
   onDelete: () => {},
   canDelete: false,
 }

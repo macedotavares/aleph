@@ -140,7 +140,13 @@ values as live, so their children are. Shift+Enter on a value is refused
 only on a Date, and opens the row on the child it makes (review fix,
 2026-10-09: a value's children start folded, so the first child landed
 hidden and never took the caret). Tab and Shift+Tab on a value, and
-Shift+Tab on a value's child, wait on a question (TASKS.md). Tests: `value-children.test.ts`, `org-writer.test.ts`,
+Shift+Tab on a value's first row, ring the bell and move nothing (your
+answer of 2026-10-09: a field's values are a set, and those keys would
+change the field's data); deeper rows indent and outdent as anywhere. In
+a block's Properties table, Shift+Tab on a value keeps going back to the
+field's name, the table's own gesture, and rings only where there is no
+name to go to. Every other no-op indent, outdent or move rings too (your
+third look, same day; the list is in TASKS.md's Status). Tests: `value-children.test.ts`, `org-writer.test.ts`,
 `kept-index.test.ts`, `e2e/value-children.spec.ts`.
 
 **FD shipped 2026-10-09**, its five stages.

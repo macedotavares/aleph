@@ -1256,15 +1256,13 @@ export function OutlineItem({
     // false for such a row so these are unreachable there; the guard says
     // so to the compiler.
     const placement = item.placement
-    if (placement === null) return
+    // A value (no placement; your answer of 2026-10-09: a field's values are
+    // a set) and a listing row (a schema panel, a references entry: not a
+    // tree position, where Tab would move the placement under the previous
+    // sibling and the row would vanish from the listing) can't indent: the
+    // bell, as every no-op indent rings (your third look, same day).
+    if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return }
     if (isProcessing.current) return
-    // Listing surfaces (schema panels, references entries) are not tree
-    // positions — Tab on a property-def row would move the placement
-    // under the previous sibling, removing it from the listing source
-    // (PROPERTIES_BLOCK_ID's children) and making the row vanish. Skip
-    // the structural op entirely; the editor still gets the focus
-    // event, which is the only thing the user sees.
-    if (!decoration.structural) return
     if (atLibraryTop) { ringRowBell(divRef.current); return }
     // The row remounts under its new parent; the caret goes back to this
     // column (SPEC §11.3).
@@ -1310,6 +1308,10 @@ export function OutlineItem({
           ? [`children:${parentBlockId}`, `children:${target.block.id}`]
           : [`children:${parentBlockId}`, `children:${target.block.id}`, `block:${prevSibling.block.id}`])
       }, item.block.id)
+    } catch {
+      // A move the main process refuses (a tag's Fields or Template keeps
+      // its rows): heard, and refused.
+      ringRowBell(divRef.current)
     } finally {
       // Defer reset: bump() schedules a re-render that unmounts this element and
       // fires blur. The reset must happen AFTER blur so the isProcessing guard in
@@ -1324,9 +1326,10 @@ export function OutlineItem({
     // false for such a row so these are unreachable there; the guard says
     // so to the compiler.
     const placement = item.placement
-    if (placement === null) return
+    // A value and a listing row can't outdent, as they can't indent (see
+    // handleTab): the bell.
+    if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return }
     if (isProcessing.current) return
-    if (!decoration.structural) return // listing rows aren't tree positions — see handleTab
     // Out of the Library, or into its top level: neither by keyboard (O7).
     if (atLibraryTop || grandparentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
     // The row remounts under its new parent; the caret goes back to this
@@ -1334,7 +1337,10 @@ export function OutlineItem({
     const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
-      if (grandparentBlockId === null) { ringRowBell(divRef.current); return } // root level — can't dedent further
+      // The root level (null), or a value's first row ("": the value has no
+      // place of its own to land beside; your answer of 2026-10-09): the
+      // row stays, and rings.
+      if (!grandparentBlockId) { ringRowBell(divRef.current); return }
       if (parentIsCalendarBlock) { ringRowBell(divRef.current); return } // can't escape a calendar block
       // Find where the current parent sits in the grandparent's children list
       // so we can insert this block immediately after it.
@@ -1359,6 +1365,10 @@ export function OutlineItem({
       // Same reasoning as handleTab: block remounts under new parent.
       ctx.forcePendingFocus(item.block.id, caretCol)
       bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
+    } catch {
+      // Refused by the main process (Template content stays in Template, a
+      // definition stays in Properties): the bell.
+      ringRowBell(divRef.current)
     } finally {
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
@@ -1376,7 +1386,10 @@ export function OutlineItem({
     // false for such a row so these are unreachable there; the guard says
     // so to the compiler.
     const placement = item.placement
-    if (placement === null) return
+    // No placement, or a listing row (not a tree position; a key cell in the
+    // Properties table lists a definition placed in the anchor): no move
+    // here, the bell (your third look, 2026-10-09).
+    if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return }
     if (isProcessing.current) return
     if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to move at this level
     // A sorted list can't show the move: it asks to turn the sort off.
@@ -1398,10 +1411,12 @@ export function OutlineItem({
       )
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`])
+    } catch {
+      ringRowBell(divRef.current) // refused by the main process
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump, decoration.structural])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
@@ -1410,7 +1425,7 @@ export function OutlineItem({
     // false for such a row so these are unreachable there; the guard says
     // so to the compiler.
     const placement = item.placement
-    if (placement === null) return
+    if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return } // see handleMoveUp
     if (isProcessing.current) return
     if (selfIndex >= siblings.length - 1) { ringRowBell(divRef.current); return } // last sibling — nowhere to move at this level
     if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
@@ -1431,10 +1446,12 @@ export function OutlineItem({
       )
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`])
+    } catch {
+      ringRowBell(divRef.current) // refused by the main process
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump, decoration.structural])
 
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering()
   const handleDeleteBlock = useCallback(async () => {

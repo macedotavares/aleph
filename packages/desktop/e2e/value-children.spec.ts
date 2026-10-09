@@ -64,6 +64,46 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
   }
 })
 
+test("Tab on a value, a move past its field's ends and Shift+Tab on its first row ring, and move nothing", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
+    const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
+    await expect(value).toBeVisible()
+    const rung = async (row: ReturnType<typeof page.locator>) => {
+      await expect(row).toHaveAttribute('data-bell', '')
+      await expect(row).not.toHaveAttribute('data-bell', '')
+    }
+    // Tab on the value (your answer of 2026-10-09: a field's values are a set).
+    await value.locator('.block-editor-input').first().click()
+    await page.keyboard.press('Tab')
+    await rung(value)
+    // Cmd+Shift+↑ and ↓ on the field's only value.
+    await page.keyboard.press('Meta+Shift+ArrowUp')
+    await rung(value)
+    await page.keyboard.press('Meta+Shift+ArrowDown')
+    await rung(value)
+    // Shift+Tab on the value's first row: it stays under the value.
+    await value.locator('.outline-item-bullet').first().click()
+    const money = page.locator('.property-field-values .outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^money$/ }) }).first()
+    await money.locator('.block-editor-input').click()
+    await page.keyboard.press('Shift+Tab')
+    await rung(money)
+    await expect(page.locator('.property-field-values .outline-item-children .block-editor-input', { hasText: /^money$/ })).toBeVisible()
+    expect(org(ws)).toMatch(/\n\*\*\*\* How we got here\n[\s\S]*?\n\*\*\*\*\* money\n[\s\S]*?\n\*\*\*\*\* religion\n/)
+    // Deeper, rows indent and outdent as anywhere: religion under money, and back.
+    await page.locator('.property-field-values .block-editor-input', { hasText: /^religion$/ }).click()
+    await page.keyboard.press('Tab')
+    await expect.poll(() => org(ws)).toMatch(/\n\*\*\*\*\* money\n[\s\S]*?\n\*\*\*\*\*\* religion\n/)
+    await page.keyboard.press('Shift+Tab')
+    await expect.poll(() => org(ws)).toMatch(/\n\*\*\*\*\* money\n[\s\S]*?\n\*\*\*\*\* religion\n/)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Shift+Enter on a value with no children yet opens the row on its new child', async () => {
   const ws = await launchWith(SOURCE)
   try {
