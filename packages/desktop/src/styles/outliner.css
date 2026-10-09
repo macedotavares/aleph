@@ -1711,11 +1711,14 @@ code.inline-code {
   margin-left: -3px;
 }
 
-/* The row keeps one line for its text and its extras: the text cell gives
-   way (it wraps inside itself), and when it went with the two actions sit
-   at the right, centred on the text's first line. */
+/* The row keeps its first line for its text and its extras: the text cell
+   gives way (it wraps inside itself, with no floor, below), and when it
+   went with the two actions sit at the right, centred on the text's first
+   line. The row still wraps, as every row does: what sits under the text,
+   a note, figures, a web embed, takes a full line below it. Set to
+   `nowrap` (the first fix, 2026-10-09), it kept an embed on the text's
+   line and squeezed the text to a character a line. */
 .trash-entry .outline-item-row {
-  flex-wrap: nowrap;
   /* The actions end where Empty trash does, at the view's right edge: no
      breathing room on the row's right (your second look, 2026-10-09). */
   padding-right: 0;
@@ -1727,6 +1730,8 @@ code.inline-code {
   margin-left: 0;
 }
 
+/* No floor: the cell's basis is 0, so it never pushes the extras to a
+   second line, however long its text. */
 .trash-entry .block-title-cell {
   min-width: 0;
 }

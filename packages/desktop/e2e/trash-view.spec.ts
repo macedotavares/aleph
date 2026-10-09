@@ -92,3 +92,49 @@ test('after a relaunch the trash reads it back from history; Delete for good and
     await ws.close()
   }
 })
+
+test('a trashed row keeps its text beside its actions, with its embed and note on lines below', async () => {
+  // A row that is one web link, with a note under it: in the Trash the
+  // text and the actions share the first line, and the embed's question
+  // and the note take full lines under the text, as in the outline. With
+  // the row set to `nowrap` the embed stayed on the text's line and the
+  // text wrapped a character a line (your report, 2026-10-09).
+  const LINK = 'tw000000-0000-4000-a000-000000000009'
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** https://www.youtube.com/watch?v=aaaaaaaaaaa
+${drawer(LINK)}A note under the link.
+*** The next one
+${drawer('tw000000-0000-4000-a000-000000000003')}`
+  const ws = await launchWith(source)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: /youtube\.com/ }).click()
+    await page.keyboard.press('Meta+Shift+Backspace')
+    await expect.poll(() => readOrg(ws)).not.toContain(LINK)
+    await gotoSection(page, 'Trash')
+    const entry = page.locator('.trash-entry')
+    await expect(entry).toHaveCount(1)
+    await expect(entry.locator('.web-embed')).toBeVisible()
+    await expect(entry.locator('.block-note')).toHaveValue('A note under the link.')
+    const boxes = await entry.evaluate((el) => {
+      const box = (sel: string) => {
+        const r = el.querySelector(sel)!.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height }
+      }
+      return { text: box('.block-editor-input'), extras: box('.trash-entry-extras'), embed: box('.web-embed'), note: box('.block-note') }
+    })
+    // The text holds its line: one line tall, and most of the row wide.
+    expect(boxes.text.height).toBeLessThan(30)
+    expect(boxes.text.width).toBeGreaterThan(200)
+    // The actions sit on that line, at its right.
+    expect(boxes.extras.top).toBeLessThan(boxes.text.bottom)
+    expect(boxes.extras.left).toBeGreaterThan(boxes.text.left + boxes.text.width - 1)
+    // The embed and the note come under it, each on a line of its own.
+    expect(boxes.embed.top).toBeGreaterThanOrEqual(boxes.text.bottom - 1)
+    expect(boxes.note.top).toBeGreaterThanOrEqual(boxes.embed.bottom - 1)
+  } finally {
+    await ws.close()
+  }
+})

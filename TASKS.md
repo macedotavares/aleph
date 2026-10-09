@@ -19,7 +19,8 @@ behind Next up, and each stage's design notes, live in
 
 ## Next up
 
-0. **[CRITICAL]** ✅ resolved 2026-10-09: #tarefa's Done is "terminado", written to your file, and setting a task now writes its Done and Not done values (Org file & data integrity). ✅ fixed 2026-10-09: a pick in a field's value cell sent the caret to the end of the row above (Properties & tags).
+0. **[CRITICAL]** ✅ resolved 2026-10-09: #tarefa's Done is "terminado", written to your file, and setting a task now writes its Done and Not done values (Org file & data integrity). ✅ fixed 2026-10-09: a pick in a field's value cell sent the caret to the end of the row above (Properties & tags). ✅ fixed 2026-10-09: a trashed row with a video preview broke the Trash's layout, the link's text a character a line beside the player (your report, 2026-10-09, with a screenshot).
+   Status: the Trash row had been set to `nowrap` (the morning's fix, the actions at the row's right), which kept the embed, a full-width line under the text in any row, on the text's line. The row wraps again; the text cell's floor stays lifted, which was what kept the actions on the first line. A note and a figure under a trashed row take their own lines too. `e2e/trash-view.spec.ts` holds it.
 
 **Review first** (your comments of 2026-10-09 on the night's stages). Before VZ1, in this order (R1 first); each entry is under its area, with where to start:
 
