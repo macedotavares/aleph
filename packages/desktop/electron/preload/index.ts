@@ -67,6 +67,13 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:open-settings', listener)
   },
 
+  /** How far the Trash's read back from history has got (TV1, `main/ipc/trash-progress.ts`). Returns the unsubscribe. */
+  onTrashProgress(callback: (progress: { done: number; total: number }) => void): () => void {
+    const listener = (_e: unknown, progress: { done: number; total: number }) => callback(progress)
+    ipcRenderer.on('aleph:trash-progress', listener)
+    return () => ipcRenderer.removeListener('aleph:trash-progress', listener)
+  },
+
   /**
    * A copy or cut of selected rows, as its clipboard flavours
    * (docs/plans/rows-on-the-clipboard.md). Synchronous on purpose, and the

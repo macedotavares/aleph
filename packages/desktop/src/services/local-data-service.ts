@@ -19,6 +19,7 @@ import type {
   TaskFieldSnapshot,
   RepeatReceipt,
   TrashEntry,
+  TrashProgress,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -271,6 +272,8 @@ export interface LocalDataService {
   restoreBlock(blockId: string): Promise<void>
   /** The Trash view (TV1). Delete for good and Empty are not undoable. */
   listTrashEntries(): Promise<TrashEntry[]>
+  /** Hear how far a listing's read back from history has got. Returns the unsubscribe. */
+  onTrashProgress(callback: (progress: TrashProgress) => void): () => void
   /** Restore from the Trash view: one undo step where history records. */
   restoreFromTrash(blockId: string): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
@@ -510,6 +513,7 @@ class ElectronLocalDataService implements LocalDataService {
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
   restoreBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.restoreBlock(blockId))) }
   listTrashEntries() { return ipc.listTrashEntries() }
+  onTrashProgress(callback: (progress: TrashProgress) => void) { return ipc.onTrashProgress(callback) }
   restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
   async deleteForGood(ids: string[]) {
     await ipc.deleteForGood(ids)

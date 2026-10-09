@@ -42,6 +42,7 @@ import type {
   PasteRowsRequest,
   PasteReceipt,
   DuplicateRowsRequest,
+  TrashProgress,
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -113,6 +114,7 @@ export class RecordedLocalDataService implements LocalDataService {
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
   listTrashEntries() { return this.raw.listTrashEntries() }
+  onTrashProgress(callback: (progress: TrashProgress) => void) { return this.raw.onTrashProgress(callback) }
   /** Restore from the Trash view (TV1): one undo step. */
   async restoreFromTrash(blockId: string) {
     await this.raw.restoreBlock(blockId)

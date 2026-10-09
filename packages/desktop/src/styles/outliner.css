@@ -1693,7 +1693,10 @@ code.inline-code {
   gap: var(--space-5);
 }
 
-.trash-empty {
+/* The empty words, and the line while the list is read (your third look,
+   2026-10-09: nothing at all read as an empty trash). */
+.trash-empty,
+.trash-reading {
   color: var(--ink-faint);
   font-size: var(--type-caption-size);
   padding: var(--space-3) 0;

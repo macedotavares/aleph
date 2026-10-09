@@ -30,6 +30,7 @@ import * as dateValues from '../services/date-values.js'
 import * as taskRepeat from '../services/task-repeat.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
 import { deleteRendering } from '../services/delete-rendering.js'
+import { notifyTrashProgress } from './trash-progress.js'
 import * as semantic from '../services/semantic-search.js'
 import * as globalSearch from '../services/global-search.js'
 import * as codeBlocks from '../services/code-blocks.js'
@@ -212,7 +213,7 @@ export const HANDLERS: Record<string, Handler> = {
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
   restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
   // The Trash view (TV1): what the trash holds, read back from history.
-  list_trash_entries: c => trashView.listTrashEntries(c),
+  list_trash_entries: c => trashView.listTrashEntries(c, notifyTrashProgress),
   delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
   empty_trash: c => trashView.emptyTrash(c),
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),

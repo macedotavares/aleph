@@ -15,32 +15,43 @@
 // rest. The user can't see such a block, so there is nothing to decide.
 
 import type { Database } from 'better-sqlite3'
-import type { ReferenceEntry, TrashEntry } from '@aleph/shared'
+import type { ReferenceEntry, TrashEntry, TrashProgress } from '@aleph/shared'
 import type { HistoryEntry } from '../history/workspace-history.js'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
 import { buildAncestorPaths } from './placements.js'
 
-/** The newest file text that holds `blockId` among `entries`, or null when none does. */
-async function textHolding(ctx: Ctx, blockId: string, entries: HistoryEntry[], texts: Map<string, Promise<string>>): Promise<string | null> {
+/** What one read of history shares across the blocks it reads back. */
+type Reads = { texts: Map<string, Promise<string>>; parents: Map<string, Promise<string | null>> }
+
+/** The newest version among `entries` that holds `blockId`, with its text, or null when none does. */
+async function versionHolding(ctx: Ctx, blockId: string, entries: HistoryEntry[], reads: Reads): Promise<{ commit: string; text: string } | null> {
   const history = ctx.history
   if (history === undefined) return null
   const marker = `:ID: ${blockId}\n`
   const textAt = (commit: string): Promise<string> => {
-    let t = texts.get(commit)
+    let t = reads.texts.get(commit)
     if (t === undefined) {
       t = history.textAt(commit)
-      texts.set(commit, t)
+      reads.texts.set(commit, t)
     }
     return t
   }
+  const parentOf = (commit: string): Promise<string | null> => {
+    let p = reads.parents.get(commit)
+    if (p === undefined) {
+      p = history.parentOf(commit)
+      reads.parents.set(commit, p)
+    }
+    return p
+  }
   for (const e of entries.slice(0, 8)) {
     const text = await textAt(e.commit)
-    if (text.includes(marker)) return text
-    const parent = await history.parentOf(e.commit)
+    if (text.includes(marker)) return { commit: e.commit, text }
+    const parent = await parentOf(e.commit)
     if (parent !== null) {
       const before = await textAt(parent)
-      if (before.includes(marker)) return before
+      if (before.includes(marker)) return { commit: parent, text: before }
     }
   }
   return null
@@ -126,11 +137,14 @@ export function copyTrashedSubtree(version: Database, live: Database, rootId: st
 
 /**
  * Read the blocks of `blockIds` the index no longer holds back from history,
- * still trashed: one read of the log for all of them, each file text read
- * once, and an id no version holds remembered as lost (your second look,
- * 2026-10-09: a log and a few reads per block took seconds on a long list).
+ * still trashed: one read of the log for all of them, each file text and
+ * each version's parent read once, one scratch index per version that
+ * holds any of them, and an id no version holds remembered as lost (your
+ * second look, 2026-10-09: a log and a few reads per block took seconds on
+ * a long list; your third look, same day: a scratch index of the whole
+ * file per block was most of what was left).
  */
-export async function reviveTrashed(ctx: Ctx, blockIds: readonly string[]): Promise<void> {
+export async function reviveTrashed(ctx: Ctx, blockIds: readonly string[], onProgress?: (progress: TrashProgress) => void): Promise<void> {
   const { db } = ctx
   if (ctx.versions === undefined || ctx.history === undefined) return
   let lost = lostIds.get(db)
@@ -141,31 +155,50 @@ export async function reviveTrashed(ctx: Ctx, blockIds: readonly string[]): Prom
   const has = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
   const wanted = blockIds.filter(id => !lost!.has(id) && has.get(id) === undefined)
   if (wanted.length === 0) return
+  // How far the read has got: the view says so while it waits.
+  let done = 0
+  const total = wanted.length
+  onProgress?.({ done, total })
   const versions = await ctx.history.versionsOfMany(wanted)
-  const texts = new Map<string, Promise<string>>()
+  const reads: Reads = { texts: new Map(), parents: new Map() }
+  // The blocks each version gives back, so the version is indexed once.
+  const byVersion = new Map<string, { text: string; ids: string[] }>()
   for (const id of wanted) {
-    const text = await textHolding(ctx, id, versions.get(id) ?? [], texts)
-    if (text === null) {
+    const found = await versionHolding(ctx, id, versions.get(id) ?? [], reads)
+    if (found === null) {
       lost.add(id)
+      onProgress?.({ done: ++done, total })
       continue
     }
+    const group = byVersion.get(found.commit)
+    if (group === undefined) byVersion.set(found.commit, { text: found.text, ids: [id] })
+    else group.ids.push(id)
+  }
+  for (const { text, ids } of byVersion.values()) {
     const version = ctx.versions.scratchDb(text)
     try {
-      copyTrashedSubtree(version, db, id)
+      for (const id of ids) {
+        copyTrashedSubtree(version, db, id)
+        onProgress?.({ done: ++done, total })
+      }
     } finally {
       version.close()
     }
   }
 }
 
-/** What the trash holds, newest first, for the view. */
-export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
+/** What the trash holds, newest first, for the view; `onProgress` hears the read back from history as it goes. */
+export async function listTrashEntries(ctx: Ctx, onProgress?: (progress: TrashProgress) => void): Promise<TrashEntry[]> {
   const { db } = ctx
   const trash = db.prepare('SELECT block_id AS id, trashed_at AS at FROM trash ORDER BY trashed_at DESC').all() as Array<{
     id: string
     at: number
   }>
-  await reviveTrashed(ctx, trash.map(t => t.id))
+  await reviveTrashed(
+    ctx,
+    trash.map(t => t.id),
+    onProgress,
+  )
 
   const trashed = new Set(trash.map(t => t.id))
   const blockOf = db.prepare(`SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)

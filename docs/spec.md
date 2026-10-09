@@ -1776,6 +1776,9 @@ see what you are deleting. The trash list keeps only ids and times: the
 next open drops a trashed block's rows, and the view reads each one back
 from history (§8.5), from the newest version of the file that holds its
 `:ID:`. A block stays until it is deleted for good or the trash is emptied.
+While the list is read, a line says so, with how many blocks are back from
+history so far; "The trash is empty" shows only once the list is known
+empty.
 
 - **Restore** puts the block back under the parent it had, at its place, as
   undo does; a parent gone since files it in the Library. One undo step.

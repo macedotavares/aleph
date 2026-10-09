@@ -4,6 +4,7 @@
 // node is left out, and duplicates from one place show as one.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TrashProgress } from '@aleph/shared'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -72,7 +73,13 @@ describe('the Trash view', () => {
     const ctx = s.getCtx()!
     expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(NOTE)).toBeUndefined()
 
-    const entries = await listTrashEntries(ctx)
+    // The read says how far it is, for the view's line (third look, 2026-10-09).
+    const progress: TrashProgress[] = []
+    const entries = await listTrashEntries(ctx, p => progress.push(p))
+    expect(progress).toEqual([
+      { done: 0, total: 1 },
+      { done: 1, total: 1 },
+    ])
     expect(entries).toHaveLength(1)
     expect(entries[0]!.ids).toEqual([NOTE])
     expect(entries[0]!.entry?.block.content).toBe('A note worth keeping')
@@ -122,7 +129,16 @@ describe('the Trash view', () => {
     insert.run('tv000000-0000-4000-a000-000000000077', Date.now())
     insert.run('tv000000-0000-4000-a000-000000000099', Date.now())
     trashBlock(ctx, OTHER)
-    expect((await listTrashEntries(ctx)).map(e => e.ids[0])).toEqual([OTHER])
+    // The lost id counts as read, so the line reaches its total.
+    const progress: TrashProgress[] = []
+    expect((await listTrashEntries(ctx, p => progress.push(p))).map(e => e.ids[0])).toEqual([OTHER])
+    expect(progress).toEqual([
+      { done: 0, total: 1 },
+      { done: 1, total: 1 },
+    ])
+    // Known lost: the next listing reads nothing back.
+    expect(await listTrashEntries(ctx, p => progress.push(p))).toHaveLength(1)
+    expect(progress).toHaveLength(2)
     emptyTrash(ctx)
     expect(await listTrashEntries(ctx)).toEqual([])
     expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)

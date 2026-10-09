@@ -870,11 +870,21 @@ export interface RelabelReceipt {
  * A row of the Trash view (TV1, docs/plans/trash-view.md): a trashed block
  * as References lists one, with where it was, when it went, and the
  * trashed blocks it stands for (exact duplicates from the same place, newest
- * first). `entry` is null for a block no version of the file holds any more:
- * listed by its id and time, with nothing to restore.
+ * first). A block no version of the file holds any more is not listed
+ * (review, 2026-10-09).
  */
 export interface TrashEntry {
   ids: string[]
   trashedAt: number
   entry: ReferenceEntry
+}
+
+/**
+ * How far the Trash's read back from history has got (TV1, your third look
+ * of 2026-10-09): `done` of `total` blocks the index no longer held, as
+ * each comes back or proves lost. The view says so while it waits.
+ */
+export interface TrashProgress {
+  done: number
+  total: number
 }

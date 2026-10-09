@@ -136,3 +136,27 @@ Trash under Go to.
   stops what gets past the rows. The entry's own text is its editor,
   read-only, in place of a span. The "rows under it" count is gone, and
   so is `TrashEntry.children`.
+
+## Third look (2026-10-09)
+
+- The progress line. Measured on a copy of your trash (62 rows, 61 with
+  no block in the index after a relaunch, a 70-version history, a 700 KB
+  file): the batched read took 2.3 s, and the view showed nothing until it
+  was done, which read as an empty trash. 1.7 s of it built a scratch
+  index of the whole file for each of the 15 blocks read back, though
+  they came from 6 versions, and 0.4 s asked git the same parents 62
+  times. `reviveTrashed` now groups the blocks by the version that holds
+  them and indexes each version once, with each version's parent read
+  once: 0.96 s, 0.7 s of it the 6 indexes. Still a second, so the view
+  says so in the empty state's place (`.trash-reading`, Empty's dress):
+  "Reading the trash…", then "Reading N of M back from history…" as each
+  block comes back or proves lost, from `aleph:trash-progress`
+  (`main/ipc/trash-progress.ts`, sent to every window as the graph's
+  changes are; the registry hands `listTrashEntries` the notifier) through
+  the preload, `lib/ipc.ts` and the data service's `onTrashProgress`
+  (`TrashProgress` in shared). The empty words wait for the list. The
+  filing's first step, the rows the index holds listed at once, is not
+  built: after a relaunch the index holds almost none of them (1 of 62
+  here), so that step would show one row for a second.
+  `history/trash-view.test.ts` holds the counts; `e2e/trash-view.spec.ts`
+  watches the line show and the empty words not.

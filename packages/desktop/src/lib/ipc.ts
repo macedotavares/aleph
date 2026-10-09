@@ -28,6 +28,7 @@ import type {
   TaskFieldSnapshot,
   RepeatReceipt,
   TrashEntry,
+  TrashProgress,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -104,6 +105,7 @@ declare global {
       captureKeyStatus(): Promise<CaptureKeyStatus>
       onCaptureBegin(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
+      onTrashProgress(callback: (progress: TrashProgress) => void): () => void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void
@@ -155,6 +157,11 @@ export function onNewTab(callback: () => void): () => void {
 
 export function onCloseTab(callback: () => void): () => void {
   return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCloseTab(callback)
+}
+
+/** The Trash's read back from history, as it goes (TV1). Returns the unsubscribe; a no-op with no bridge. */
+export function onTrashProgress(callback: (progress: TrashProgress) => void): () => void {
+  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onTrashProgress(callback)
 }
 
 export async function windowId(): Promise<number | null> {

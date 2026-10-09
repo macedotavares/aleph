@@ -71,9 +71,20 @@ test('after a relaunch the trash reads it back from history; Delete for good and
   try {
     await trashTheNote(ws)
     const page = await ws.relaunch()
+    // While the list is read, a line says so, and the empty words never show
+    // (third look, 2026-10-09): watched from before the section opens.
+    await page.evaluate(() => {
+      const seen = new Set<string>()
+      ;(window as { __trashSeen?: Set<string> }).__trashSeen = seen
+      new MutationObserver(() => {
+        if (document.querySelector('.trash-reading')) seen.add('reading')
+        if (document.querySelector('.trash-empty')) seen.add('empty')
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
+    })
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
     await expect(entry.locator('.block-editor-input').first()).toHaveText('A note to lose')
+    expect(await page.evaluate(() => [...((window as { __trashSeen?: Set<string> }).__trashSeen ?? [])])).toEqual(['reading'])
     await entry.getByRole('button', { name: 'Delete for good' }).click()
     await page.getByRole('button', { name: 'Delete for good' }).last().click()
     await expect(page.locator('.trash-empty')).toBeVisible()
