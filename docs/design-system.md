@@ -484,6 +484,12 @@ raised by surface colour alone. No `box-shadow`: a lift would read as a
 floating panel, which is what `surface-ratchet.test.ts` reserves for
 `.overlay-surface`.
 
+Keeps its own width in any layout (`width: fit-content`). A column's
+children and a grid's cells stretch by default, which spread the track
+with the options huddled at its left: the theme switch in Settings, fixed
+there alone, then View…'s Completed (2026-10-09). The rule lives on the
+primitive now, and the Settings-only rule is gone.
+
 ### `<DisclosureToggle>` 🟡
 
 Already exists as a component (`DisclosureToggle.tsx`). Stays —

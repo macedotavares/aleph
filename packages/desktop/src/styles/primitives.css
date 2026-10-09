@@ -1315,12 +1315,6 @@
   gap: var(--space-3);
 }
 
-/* The pads stretch; a control row keeps its own width. A column's children
-   stretch by default, which made the theme switch span the pane. */
-.settings-field .segmented-control {
-  align-self: flex-start;
-}
-
 /* A settings control on its own row: Storage's count and deleter (A3),
    Trails' tag (TR1). */
 .settings-storage-row,
@@ -1447,9 +1441,13 @@
    A row of mutually exclusive options on a sunken track, the selected one
    raised by surface colour alone. No box-shadow: a lift here would read as a
    floating panel, and `surface-ratchet.test.ts` reserves that pairing for the
-   one place a floating surface is painted. */
+   one place a floating surface is painted. It keeps its own width in any
+   layout: a column's children and a grid's cells stretch by default, which
+   left the options huddled at the left of a long empty track (the theme
+   switch in Settings, then View…'s Completed). */
 .segmented-control {
   display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: 2px;
   padding: 2px;
