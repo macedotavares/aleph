@@ -954,7 +954,17 @@ reference to its target. A hand-typed `:mood: happy` becomes a link line at
 the next save. A value can point at any node, a search node or a day. Value
 cells render through the same row as any block: Enter adds a value
 (Multiple only), Backspace removes one, and moving a row reorders values.
-Values keep no children.
+
+**A value keeps children** (FD5, 2026-10-09, `docs/plans/fields.md`):
+Shift+Enter on a value makes its first child, its bullet opens them, and
+they are rows like any other. In the file, a value that keeps children is
+written as a heading under the block holding it, before that block's own
+children, with `:KIND: value` and the value's children under it; the
+value stays on the holder's drawer line. A value several blocks share is
+written so under its first holder, by id, and its children show wherever
+it does. The load reads the heading as the value's block, with no place
+in the outline. A Date value keeps none: its block holds the stamp, and
+its bullet opens the day.
 
 **Fixed options** (`:VALUES: fixed`) take their options from the definition's
 `Options` container, which holds values of the property's own type, and the
@@ -3295,7 +3305,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :CREATED: [YYYY-MM-DD Dow HH:MM]        local time
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
-:KIND: search|code|trail|fields|template|options
+:KIND: search|code|trail|fields|template|options|value
 :QUERY: <one-line JSON>                 search nodes
 :SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
 :GROUP: field <key>                     a list's groups

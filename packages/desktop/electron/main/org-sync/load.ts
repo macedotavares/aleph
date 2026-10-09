@@ -32,6 +32,7 @@ import {
   SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
+  VALUE_HEADING_KIND,
   slugifyPropertyName,
   type OrgBlock,
   type OrgTagTask,
@@ -703,10 +704,14 @@ function loadBlockTree(
     const blockCreatedAt = block.createdAt ?? ownDate ?? dateAbove() ?? now
     const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
 
+    // A value's heading (FD5, docs/plans/fields.md): the value's block, named
+    // by its holder's drawer line, with no place in the outline; its
+    // children are its own. The kind is the file's alone.
+    const isValueHeading = block.kind === VALUE_HEADING_KIND && parentId !== null
     insertBlock.run(
       blockId,
       block.content,
-      block.kind,
+      isValueHeading ? null : block.kind,
       block.templateTag,
       block.templateSourceId,
       block.note,
@@ -734,7 +739,7 @@ function loadBlockTree(
 
     for (const tag of block.tags) insertTag.run(blockId, tag, now)
 
-    if (parentId !== null) {
+    if (parentId !== null && !isValueHeading) {
       insertPlacement.run(randomUUID(), blockId, parentId, nextPosition(parentId), now)
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
       // under Tags when it is one of the twelve names, or one of the first

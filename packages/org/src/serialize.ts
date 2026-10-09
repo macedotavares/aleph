@@ -31,6 +31,7 @@ import {
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
+  VALUE_HEADING_KIND,
 } from './types.js'
 import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData } from './serialize-types.js'
 
@@ -96,7 +97,7 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
  * clipboard's plain flavour asks for it with no drawer
  * (docs/plans/rows-on-the-clipboard.md); the file always has one.
  */
-function renderBlock(blockId: string, data: SerializeData, drawer = true): string {
+function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOverride?: string): string {
   const out: string[] = []
   // A missing block degrades to empty content and epoch 0 rather than
   // throwing. The Rust does the same, and a save that fails outright is worse
@@ -118,7 +119,7 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true): strin
   // A code block's heading has no text (C3): its code is the source block
   // after the drawer. Any other heading is one line, whatever reached it: a
   // line break there would end the heading and start a note.
-  const kind = data.blockKinds.get(blockId)
+  const kind = kindOverride ?? data.blockKinds.get(blockId)
   const isCode = kind === CODE_KIND
   const text = isCode ? '' : content.replaceAll('\n', ' ')
   out.push(` ${taskKeywordPrefix(task)}${text}${tagSuffix}\n`)
@@ -301,6 +302,20 @@ function writeBlock(
   out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderBlock(blockId, data)))
   written.add(blockId)
   const kids = data.children.get(blockId)
+
+  // The values it holds that keep children (FD5): each a heading of its
+  // own before the block's children, the value's children under it.
+  for (const valueId of data.valueHeadings.get(blockId) ?? []) {
+    out.push(starsFor(level + 1))
+    out.push(
+      cache?.get(valueId, blockId) ??
+        remember(cache, valueId, blockId, renderBlock(valueId, data, true, VALUE_HEADING_KIND)),
+    )
+    written.add(valueId)
+    for (const child of data.children.get(valueId) ?? []) {
+      writeBlock(child, level + 2, out, data, valueId, null, written, cache)
+    }
+  }
 
   if (blockId === PROPERTIES_BLOCK_ID) {
     // A definition's heading and drawer are synthesised from

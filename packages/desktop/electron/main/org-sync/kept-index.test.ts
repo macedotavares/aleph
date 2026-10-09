@@ -396,6 +396,21 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.hidden).toEqual([])
   })
 
+  it('after a value takes children (FD5)', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const value = ctx.db
+        .prepare(
+          'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+            'WHERE v.ref_block_id IS NOT NULL LIMIT 1',
+        )
+        .pluck()
+        .get() as string
+      createBlock(ctx, 'under a value', null, value, 'a0')
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
   it('after views set, and the field one sorts by goes to the trash (V1)', () => {
     const { kept, rebuilt } = session(ctx => {
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)

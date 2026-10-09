@@ -1149,6 +1149,20 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, FD — the fields stage (✅ shipped 2026-10-09)
+
+Planned in [`plans/fields.md`](../plans/fields.md), in five stages, each its
+own commit. The queue named it with no rationale of its own (V1's, "V1
+before FD", is archived with V1).
+
+What shipped (As built, per stage): FD1, a pill's menu sets one of the
+row's fields to its node; FD2, "this node" and "this node's parent" in a
+clause, and Template copies that carry a search node's query; FD3, the
+Kind clause on what a block's text holds (a date, a link, a number), from
+`blocks.type` kept by triggers; FD4, a field's default (`:DEFAULT:`) and
+Created and Last edited as system fields; FD5, a value that keeps
+children, written as a `:KIND: value` heading under its holder.
+
 ## Phase 1, V1 — sort, filter and group (✅ shipped 2026-10-09)
 
 Planned in [`plans/views.md`](../plans/views.md). The queue's rationale,

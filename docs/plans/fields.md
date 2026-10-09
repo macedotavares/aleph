@@ -7,7 +7,7 @@ Search, "Clauses relative to the search node"; Org file & data integrity,
 08 and 09. The roadmap names one stage and asks its plan to split it:
 five, each its own commit, smallest first.
 
-**Status: planned 2026-10-09, overnight.** Each stage's state is under it.
+**Status: planned and shipped 2026-10-09, overnight.** Each stage's state is under it.
 
 ## FD1 — A mention into a field value
 
@@ -125,6 +125,19 @@ outline apply as they are (one full heading, link lines elsewhere).
   in full under the first holder and as a link line under the others.
 - **At load**: a `:KIND: value` heading is the value block named by the
   holder's drawer line; its children are its children.
+
+**FD5 shipped 2026-10-09.** `VALUE_HEADING_KIND` in `@aleph/org`; the
+writer's model works out each holder's value headings
+(`setValueHeadings`: a value block with children and no placement, under
+its first live holder by id) and the serializer writes them before the
+holder's children (`writeBlock`), the heading's own lines cached as any
+heading's. The load inserts the heading's block unplaced, with no kind,
+and places its children under it. Library filing counts a live block's
+values as live, so their children are. Shift+Enter on a value is refused
+only on a Date. Tests: `value-children.test.ts`, `org-writer.test.ts`,
+`kept-index.test.ts`, `e2e/value-children.spec.ts`.
+
+**FD shipped 2026-10-09**, its five stages.
 
 ## Tests
 

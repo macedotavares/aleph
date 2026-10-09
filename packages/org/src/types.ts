@@ -196,6 +196,15 @@ export const RESERVED_KEYS: readonly string[] = [
   'LAST_REPEAT',
 ]
 
+/**
+ * The kind of a value's heading (FD5, docs/plans/fields.md): a property
+ * value that keeps children is written as a heading of this kind under the
+ * block holding it, its children under it; the value stays on the
+ * holder's drawer line. The heading is the value's block, with no place in
+ * the outline: the kind is the file's, never the index's.
+ */
+export const VALUE_HEADING_KIND = 'value'
+
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is
 // the contract, and both the main process and the renderer read these).
 export { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/shared'

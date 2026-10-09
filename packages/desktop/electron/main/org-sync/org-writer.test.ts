@@ -363,6 +363,23 @@ describe('a save that reads what changed writes what a full render writes', () =
     })
   })
 
+  it('after a value takes children, loses them, and is shared (FD5)', () => {
+    return withWorkspace((ctx, check) => {
+      const director = valueBlockOf(ctx.db, FILM)
+      const child = createBlock(ctx, 'a note on the director', null, director, 'a0')
+      check('a first child under a value')
+      createBlock(ctx, 'and another', null, director, 'a1')
+      check('a second')
+      const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === DIRECTOR)
+      addPropertyValue(ctx, status ?? { id: 'w', blockId: WRITE, propertyId: DIRECTOR }, 'Directed by Ana', director)
+      check('shared with a second holder')
+      updateBlock(ctx, child.block.id, 'renamed', null)
+      check('its child edited')
+      deleteRendering(ctx, placementOf(ctx.db, child.block.id, director))
+      check('a child deleted')
+    })
+  })
+
   it('after a code block made, its code and header changed, cloned, and turned back (C3)', () => {
     return withWorkspace((ctx, check) => {
       setBlockKind(ctx, STEP, 'code')

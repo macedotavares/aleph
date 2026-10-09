@@ -79,6 +79,12 @@ export interface SerializeData {
    */
   views: Map<string, { sort: string | null; group: string | null; filter: string | null }>
   /**
+   * holderId -> the values whose headings it writes (FD5, docs/plans/fields.md):
+   * value blocks with children, no place of their own, written under their
+   * first holder before its children, `:KIND: value`.
+   */
+  valueHeadings: Map<string, string[]>
+  /**
    * Code block id -> its header (C3): what follows `#+begin_src`, the
    * language first. A code block that names no language is absent.
    */
@@ -141,6 +147,7 @@ export function emptySerializeData(): SerializeData {
     blockKinds: new Map(),
     blockSearchQueries: new Map(),
     views: new Map(),
+    valueHeadings: new Map(),
     codeHeaders: new Map(),
     templateTags: new Map(),
     templateSources: new Map(),

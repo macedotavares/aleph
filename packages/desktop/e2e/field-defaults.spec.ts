@@ -60,7 +60,8 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     await expect.poll(() => drawerOf(ws, ROW)).toContain(`:estado: [[id:${TODO}][to do]]`)
     const drawer = drawerOf(ws, ROW)
     expect(drawer).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3}>/)
-    expect(drawer).toContain(':nota: por ver')
+    // A value is a node, written as its link.
+    expect(drawer).toMatch(/:nota: \[\[id:[^\]]+\]\[por ver\]\]/)
     expect(drawer).not.toContain(':criado:')
 
     // The row's fields: Created reads the block's own time.

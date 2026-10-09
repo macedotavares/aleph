@@ -177,7 +177,9 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
 3. **One heading per `:ID:`.** Aleph writes each block once, in full, at its
    home placement, and link lines everywhere else. A second heading with an
    `:ID:` already loaded, which only an edit outside Aleph makes, loads as a
-   copy with a fresh ID.
+   copy with a fresh ID. A property value that keeps children has no place
+   of its own: its heading, `:KIND: value`, is written under its first
+   holder (`docs/plans/fields.md`, FD5).
 
 4. **The file outlives the app.** Read the file in plain Emacs with Aleph
    gone. A feature that leaves it unreadable or unnavigable there, or loses

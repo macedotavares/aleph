@@ -292,12 +292,12 @@ function PropertyValueRow({
     if (isProcessing.current) return
     isProcessing.current = true
     try {
-      // A value that is no node of its own (its block has no placement) has
-      // nowhere in the org file for children: they showed, and the next
-      // launch dropped them. Until values can keep children, Shift+Enter
-      // there is refused. A value that points at a node still adds to that
-      // node, which is written where it lives.
-      if ((await localDataService.getPlacementCount(blockId)) === 0) {
+      // A value keeps children (FD5, docs/plans/fields.md): one that is no
+      // node of its own is written as a heading under its holder, its
+      // children under it; one that points at a node adds to that node,
+      // written where it lives. A Date's block holds its stamp, and its
+      // bullet opens its day: it keeps none.
+      if (propertyType === 'date') {
         ringRowBell(document.activeElement)
         return
       }
@@ -313,7 +313,7 @@ function PropertyValueRow({
     } finally {
       isProcessing.current = false
     }
-  }, [blockId, ctx, bump])
+  }, [blockId, propertyType, ctx, bump])
 
   const handleMoveUp = useCallback(() => {
     if (selfIndex <= 0) return

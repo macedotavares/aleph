@@ -33,14 +33,21 @@ import { notCode } from './code-blocks.js'
 
 const PLUCK = { pluck: true }
 
-/** Every block reachable from Root through blocks that are not in the trash. */
+/**
+ * Every block reachable from Root through blocks that are not in the trash,
+ * and through a live block's values (FD5): a value's children hang under it.
+ */
 export function liveBlocks(db: Database): Set<string> {
   const ids = db
     .prepare(
       'WITH RECURSIVE live(id) AS (' +
         'SELECT ? ' +
         'UNION SELECT p.block_id FROM placements p JOIN live l ON p.parent_id = l.id ' +
-        'WHERE p.block_id NOT IN (SELECT block_id FROM trash)' +
+        'WHERE p.block_id NOT IN (SELECT block_id FROM trash) ' +
+        // A live block's values, whose children are written under it (FD5).
+        'UNION SELECT v.ref_block_id FROM block_property_values v ' +
+        'JOIN block_properties bp ON bp.id = v.property_id JOIN live l ON bp.block_id = l.id ' +
+        'WHERE v.ref_block_id IS NOT NULL AND v.ref_block_id NOT IN (SELECT block_id FROM trash)' +
         ') SELECT id FROM live',
     )
     .pluck()

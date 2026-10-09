@@ -1,53 +1,60 @@
-// A value that is no node of its own has nowhere in the org file for
-// children: Shift+Enter under it used to make rows that showed and were gone
-// at the next launch. Until values can keep children, it refuses with the
-// visual bell and makes nothing.
+// A value keeps children (FD5, docs/plans/fields.md): Shift+Enter on a
+// value makes its first child, the file holds it under the value's heading,
+// and a relaunch reads it back.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING } from './workspace.js'
-import type { Page } from 'playwright'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
-async function openDraft(page: Page) {
-  await gotoSection(page, 'Library')
-  await page
-    .locator('.outline-item-row')
-    .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
-    .first()
-    .locator('.outline-item-bullet')
-    .first()
-    .click()
-  await page.waitForTimeout(800)
-  // `status` is empty and optional, so it waits in the tray until opened.
-  await openFieldFromTray(page, 'Status')
-}
+const STAMP = '[2026-10-09 Fri 09:00]'
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const id = (n: number) => `vc000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const BOOK = id(1)
+const SUMMARY = id(2)
+const RESUMO = id(10)
+const OTHER = id(3)
 
-function field(page: Page, key: string) {
-  return page
-    .locator('.property-table-row')
-    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${key}$`) }) })
-    .first()
-}
+const SOURCE =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  h(3, 'Sapiens', BOOK, `:resumo: [[id:${SUMMARY}][How we got here]]\n`) +
+  h(4, 'How we got here', SUMMARY, ':KIND: value\n') +
+  h(5, 'money', id(4)) +
+  h(5, 'religion', id(5)) +
+  h(4, 'A note on the cover', id(6)) +
+  h(3, 'Other', OTHER) +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'resumo', RESUMO, ':TYPE: text\n:MULTI: false\n')
 
-test('Shift+Enter under a text value rings the bell and makes no child', async () => {
-  const ws = await launchWith(VALUE_EDITING)
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+test("Shift+Enter on a value makes its child, which the file keeps under the value's heading", async () => {
+  const ws = await launchWith(SOURCE)
   try {
-    const { page } = ws
-    await openDraft(page)
-    await field(page, 'status').locator('.outline-item-add-row').first().click()
-    await page.waitForTimeout(500)
-    await page.keyboard.type('shipped')
-    await page.waitForTimeout(400)
+    let page = ws.page
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
+    const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
+    await expect(value).toBeVisible()
+    // Its children show under it once opened.
+    await value.locator('.outline-item-bullet').first().click()
+    await expect(page.locator('.property-field-values .block-editor-input', { hasText: /^money$/ })).toBeVisible()
 
+    await value.locator('.block-editor-input').first().click()
+    await page.keyboard.press('End')
     await page.keyboard.press('Shift+Enter')
-    const valueRow = field(page, 'status')
-      .locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^shipped$/ }) })
-      .first()
-    await expect(valueRow).toHaveAttribute('data-bell', '')
+    await page.keyboard.type('nations', { delay: 30 })
+    await page.keyboard.press('Escape')
+    await expect.poll(() => org(ws)).toMatch(/:KIND: value\n:END:\n\*\*\*\*\* nations\n/)
 
-    // Expanded, the value shows no child row.
-    await field(page, 'status').locator('.property-field-values .outline-item-bullet').first().click()
-    await page.waitForTimeout(700)
-    await expect(field(page, 'status').locator('.block-editor-input')).toHaveCount(1)
+    page = await ws.relaunch()
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
+    const again = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
+    await expect(again).toBeVisible()
+    await expect(page.locator('.property-field-values .block-editor-input', { hasText: /^nations$/ })).toBeAttached()
   } finally {
     await ws.close()
   }

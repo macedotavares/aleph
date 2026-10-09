@@ -267,6 +267,7 @@ export class SerializeModel {
     for (const holder of new Set([...this.propRowsOf.keys(), ...this.hiddenOf.keys(), ...this.viewOf.keys()])) {
       this.setDrawer(holder)
     }
+    this.setValueHeadings()
   }
 
   /**
@@ -364,6 +365,7 @@ export class SerializeModel {
       const after = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder), this.data.views.get(holder)]
       if (!sameJson(before, after)) dirty.add(holder)
     }
+    this.setValueHeadings()
 
     return { dirty, read: scope.size }
   }
@@ -807,6 +809,27 @@ export class SerializeModel {
           })
     if (lines !== null) this.data.views.set(holder, lines)
     else this.data.views.delete(holder)
+  }
+
+  /**
+   * The values that keep children (FD5, docs/plans/fields.md): a value
+   * block with children and no place of its own is written as a heading
+   * under its first live holder (by id), before that holder's children.
+   * Worked out whole each time: few values keep children.
+   */
+  private setValueHeadings(): void {
+    const next = new Map<string, string[]>()
+    for (const [ref, holders] of this.refHolders) {
+      if (!this.data.children.has(ref) || !this.rows.has(ref)) continue
+      if ((this.placementsOf.get(ref)?.length ?? 0) > 0) continue
+      const holder = [...holders.keys()].filter(h => this.rows.has(h) && h !== ref).sort()[0]
+      if (holder === undefined) continue
+      const list = next.get(holder)
+      if (list) list.push(ref)
+      else next.set(holder, [ref])
+    }
+    for (const list of next.values()) list.sort()
+    this.data.valueHeadings = next
   }
 
   // --- globals --------------------------------------------------------------
