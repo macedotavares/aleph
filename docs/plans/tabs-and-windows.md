@@ -147,6 +147,11 @@ Back and Forward, as a tab has.
   kept across tabs and closed with the window; Shift+click; the sidebar
   drives the left page; no drag to resize the split yet; a view switch in
   the pane is instant, without the page's cross-fade.
+- **A drag across panes** (review fix, 2026-10-09): each pane's outline
+  runs a DnD hook, and both hear every bullet press, so only the pane
+  under the pointer takes part, with its line, its ghost and the drop; the
+  other shows nothing and drops nothing. Before, both drew a line, each at
+  its own row nearest the pointer's height, and both moved the row.
 
 ## W3 as built (2026-10-09)
 

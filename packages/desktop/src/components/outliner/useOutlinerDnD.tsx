@@ -839,6 +839,17 @@ export function useOutlinerDnD({
       window.addEventListener('mouseup', handleMouseUp, true)
     }
 
+    // Whether the pointer is over this hook's canvas. A split view runs a
+    // hook per pane, and both hear every press (the listener is the
+    // document's), so only the pane under the pointer takes part: its
+    // line, its ghost, and the drop; the other shows nothing and drops
+    // nothing (W3 review, 2026-10-09: both drew a line, each at the row of
+    // its own nearest the pointer's height, and both moved the row).
+    function pointerOverCanvas(clientX: number, clientY: number): boolean {
+      const r = container!.getBoundingClientRect()
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
+    }
+
     function handleMouseMove(e: MouseEvent) {
       const state = stateRef.current
       if (!state) return
@@ -847,6 +858,24 @@ export function useOutlinerDnD({
       if (!state.active) {
         if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) < THRESHOLD) return
         startDrag(state)
+      }
+      if (!pointerOverCanvas(e.clientX, e.clientY)) {
+        state.target = null
+        state.hoverRowId = null
+        state.scrollDy = 0
+        if (state.scrollRaf !== null) {
+          cancelAnimationFrame(state.scrollRaf)
+          state.scrollRaf = null
+        }
+        setOverlay({
+          active: false,
+          pointerX: e.clientX,
+          pointerY: e.clientY,
+          ghostLabel: state.ghostLabel,
+          ghostCount: state.multi,
+          target: null,
+        })
+        return
       }
       const target = computeDropTarget(e.clientX, e.clientY)
       state.target = target
