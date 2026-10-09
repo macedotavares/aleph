@@ -244,6 +244,14 @@ own text is left alone.
 
 ## Review fixes (2026-10-09)
 
+- DT2, a month written first: "october 12 13:00" found no date, and
+  "october 12" read as 1 October (chrono's `en.GB`, which reads the day
+  first as Portugal writes it, leaves its month-first parser out and takes
+  the 12 for a year). chrono's own English reads last now, after the
+  day-first readings, and a result with a year and no day is no date. A
+  typed time counts in a day-only field too, as DT1 built it: the flag
+  decides what the picker offers, and a value keeps the time it has.
+
 - An empty Date field showed a bare "+" row until a click made its value,
   and only then the trigger's "Pick a date". The field's add-row now reads
   "Pick a date" from the start (the definition's note still wins when it

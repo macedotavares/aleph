@@ -20,6 +20,11 @@ describe('a date typed in words (DT2)', () => {
     expect(read('25 dec')).toBe('2026-12-25')
     // Day first, as Portugal writes it.
     expect(read('3/11')).toBe('2026-11-03')
+    // Month first, as English writes it (review, 2026-10-09).
+    expect(read('october 12')).toBe('2026-10-12')
+    expect(read('october 12 13:00')).toBe('2026-10-12T13:00')
+    expect(read('oct 12 1pm')).toBe('2026-10-12T13:00')
+    expect(read('october 12, 2027')).toBe('2027-10-12')
   })
 
   it('reads Portuguese', () => {
@@ -41,6 +46,8 @@ describe('a date typed in words (DT2)', () => {
   })
 
   it('reads nothing else as a date', () => {
+    // A month and a year with no day is no date for a cell.
+    expect(read('october 2012')).toBeNull()
     for (const text of ['', 'ana', 'march planning', 'lunch with ana tomorrow', '25', '15h00 de aula de']) {
       expect(read(text), text).toBeNull()
     }

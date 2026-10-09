@@ -3,7 +3,10 @@
 // Portuguese, through chrono-node.
 //
 // chrono reads the day first in English here (`en.GB`: 3/11 is 3 November),
-// as Portugal writes it. Its Portuguese misses some common phrases, which
+// as Portugal writes it; a month written first ("october 12", "oct 12 1pm")
+// is read last by chrono's own English, since `en.GB` leaves its month-first
+// parser out and reads "october 12" as October 2012 (review, 2026-10-09).
+// Its Portuguese misses some common phrases, which
 // the parsers below add: an hour written `15h` or `15h30`, with a span
 // (`14h-15h30`) and an optional "às"; "depois de amanhã"; "próxima sexta"
 // and "sexta que vem"; "daqui a 3 dias", "em 2 semanas"; "semana que vem".
@@ -76,7 +79,12 @@ function extended(base: chrono.Chrono, extra: chrono.Parser[]): chrono.Chrono {
   return c
 }
 
-const PARSERS = [extended(chrono.en.GB, [HOURS]), extended(chrono.pt.casual, [HOURS, ...PT_EXTRA])]
+const PARSERS = [
+  extended(chrono.en.GB, [HOURS]),
+  extended(chrono.pt.casual, [HOURS, ...PT_EXTRA]),
+  // Month first, as English writes it; after the day-first readings.
+  extended(chrono.en.casual, [HOURS]),
+]
 
 function point(c: chrono.ParsedComponents): DateTime {
   const time = c.isCertain('hour') ? { h: c.get('hour') ?? 0, min: c.get('minute') ?? 0 } : null
@@ -95,6 +103,9 @@ export function parseNaturalDate(text: string, ref: Date = new Date()): DateValu
     if (results.length !== 1) continue
     const r = results[0]!
     if (r.index !== 0 || r.text.trim().toLowerCase() !== wanted.toLowerCase()) continue
+    // A month and a year with no day ("october 2012", and `en.GB`'s reading
+    // of "october 12") is no date for a cell: the next reading may be.
+    if (r.start.isCertain('year') && !r.start.isCertain('day')) continue
     return { start: point(r.start), end: r.end ? point(r.end) : null }
   }
   return null
