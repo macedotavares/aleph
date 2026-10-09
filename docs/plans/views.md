@@ -27,8 +27,9 @@ palette's, and a button at the title's top right, shown while the pointer
 is over the title, with a dot while a view is on (review, 2026-10-09): a
 small panel under the row with Sort (your order, text, date
 created, date edited, or a field; ascending or descending), Group (none,
-or a field) and Completed (show, hide). Each change is saved at once and
-is one undo step. It applies to the list under that block wherever the
+or a field) and Completed (show, hide), and Clear, which takes the whole
+view off at once while one is set (review, 2026-10-09). Each change is
+saved at once and is one undo step. It applies to the list under that block wherever the
 list shows (the row's children, its page) and to a search node's
 results. Sort and Group offer the fields that apply to the list's rows:
 those their tags bind, inherited ones included, and those a row holds a
@@ -138,3 +139,5 @@ its tooltip; on a page, under the title. A click opens View….
   the walk a bullet makes, in place of `jumpToBlock`; the title under a
   parent that doesn't hold the node finds no row, and its row-bound
   actions stay off.
+- R2, Clear: a `btn btn--ghost` in `.view-panel-footer`, while
+  `isNoView` is false; it saves `NO_VIEW`.

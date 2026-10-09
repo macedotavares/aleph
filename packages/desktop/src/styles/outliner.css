@@ -5551,6 +5551,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--ink-faint);
 }
 
+/* View…'s footer: Clear, at the right, while the list has a view. */
+.view-panel-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-1);
+}
+
 /* "This node" in a clause (FD2): a word in a muted chip, removed by its ×. */
 .search-clause-this {
   gap: var(--space-2);

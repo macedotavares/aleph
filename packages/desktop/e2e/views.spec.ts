@@ -119,6 +119,32 @@ test("a group's head hoists its node along the list's path", async () => {
   }
 })
 
+test('Clear takes the whole view off at once, and undo puts it back', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, FRUIT)
+    await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
+    await text(page, 'Fruit').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const panel = page.locator('.view-panel')
+    await panel.getByRole('button', { name: 'Clear' }).click()
+    await expect(panel.getByRole('button', { name: 'Clear' })).toHaveCount(0)
+    await expect.poll(() => shown(page, FRUIT)).toEqual(['Pear', 'Apple', 'Date', 'Fig'])
+    await expect.poll(() => drawerOf(ws, FRUIT)).not.toMatch(/:SORT:|:GROUP:/)
+    await expect(row(page, FRUIT).locator('.view-chip')).toHaveCount(0)
+
+    await page.keyboard.press('Escape')
+    await text(page, 'Pear').click()
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
+    await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':SORT: text\n:GROUP: field status\n')
+  } finally {
+    await ws.close()
+  }
+})
+
 test("the page title's View button opens View…, and carries a dot while a view is on", async () => {
   const ws = await launchWith(SOURCE)
   try {

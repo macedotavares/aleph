@@ -2799,8 +2799,9 @@ a view, set on a parent or a search node and kept in the file on it
   button at the title's top right (shown while the pointer is over the
   title, with a dot while a view is on), opens a panel under the row: Sort (your order, text, date created, date edited,
   or a field; ascending or descending), Group (none, or a field) and
-  Completed (show, hide). Each change saves at once, one undo step. The
-  view applies wherever the list shows, and to a search node's results.
+  Completed (show, hide), and Clear, which takes the whole view off at
+  once. Each change saves at once, one undo step. The view applies
+  wherever the list shows, and to a search node's results.
   The fields offered are those that apply to the list's rows (their tags
   bind them, inherited ones included, or a row holds a value in one), and
   the one set.

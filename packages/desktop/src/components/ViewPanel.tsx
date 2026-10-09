@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Select } from './buttons/Select.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
@@ -13,7 +13,8 @@ import { contentToPlainText } from '../lib/render-links.js'
 // Sort by its text, its times or a field, either way; group by a field;
 // hide completed tasks. Each change is saved at once, one undo step, and
 // kept in the file on the block; the file keeps your order. The fields
-// offered are those that apply to the list's rows, and the one set.
+// offered are those that apply to the list's rows, and the one set. Clear
+// takes the whole view off at once, one undo step.
 
 const NONE = ''
 
@@ -139,6 +140,13 @@ export function ViewPanel({
             label="Completed tasks"
           />
         </div>
+        {!isNoView(view) && (
+          <div className="view-panel-footer">
+            <button type="button" className="btn btn--ghost" onMouseDown={(e) => e.preventDefault()} onClick={() => void save(NO_VIEW)}>
+              Clear
+            </button>
+          </div>
+        )}
       </div>
     </PortaledAutocomplete>
   )
