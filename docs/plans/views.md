@@ -71,9 +71,10 @@ your order.
 under "No <field>". A value that is a node (an option, a mentioned node:
 a block with a place, or one several values hold) heads its group as that
 node's row, in a header's dress: the caption size, semibold, its bullet
-hidden with its column kept, its menu kept, and a click opens the node.
-Any other value heads it as a plain label, and equal values share one
-group: a value block of the row's own, which every value the app makes
+hidden with its column kept, its menu kept, and a click hoists the node
+along the list's path, so the trail reads where you came from (review,
+2026-10-09). Any other value heads it as a plain label, and equal values
+share one group: a value block of the row's own, which every value the app makes
 has, is text here.
 
 **Hide completed.** Done tasks (a ticked checkbox, or a tag's task in its
@@ -133,3 +134,7 @@ its tooltip; on a page, under the title. A click opens View….
   `options` with a dot in the accent while `isNoView` is false; it opens
   `ViewPanel` with itself as the trigger, so a click toggles. Design-system
   D69 has the dress.
+- R2, the head's trail: `GroupHead` calls `onHoist(nodeId, ancestorIds)`,
+  the walk a bullet makes, in place of `jumpToBlock`; the title under a
+  parent that doesn't hold the node finds no row, and its row-bound
+  actions stay off.

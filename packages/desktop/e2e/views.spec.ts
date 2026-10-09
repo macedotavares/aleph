@@ -105,6 +105,20 @@ test("View… offers the fields the list's rows have, and no others", async () =
   }
 })
 
+test("a group's head hoists its node along the list's path", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, FRUIT)
+    await page.locator('.view-group-head', { hasText: 'To do' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText('To do')
+    await expect(page.locator('.breadcrumb-bar .crumb', { hasText: 'Fruit' })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
 test("the page title's View button opens View…, and carries a dot while a view is on", async () => {
   const ws = await launchWith(SOURCE)
   try {

@@ -2812,7 +2812,8 @@ a view, set on a parent or a search node and kept in the file on it
   with none last under "No <field>". A value that is a node (an option,
   a mentioned node) heads its group as the node's row in a header's
   dress: the caption size, semibold, its bullet hidden, its menu kept; a
-  click opens the node. Any other value, a value block of the row's own
+  click hoists the node along the list's path, so the trail reads where
+  you came from. Any other value, a value block of the row's own
   included, heads it as a plain label, and equal values share one group.
 - **Hide completed** leaves done tasks out of the list.
 - **Editing in a view.** Every edit reads your order: Enter makes a row

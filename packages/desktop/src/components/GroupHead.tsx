@@ -2,13 +2,14 @@ import type { BlockWithPlacement, ViewGroup } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { listingRow } from '../lib/decoration.js'
 import { renderLinksHTML } from '../lib/render-links.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 
 // A group's head in a list's view (V1, docs/plans/views.md). A value that is
 // a node heads its group as that node's row (rule §10), in a header's
-// dress: the caption size, its bullet hidden, its menu kept; a click opens
-// the node. Any other value, and the rows with none, get a plain label.
+// dress: the caption size, its bullet hidden, its menu kept; a click hoists
+// the node along the list's path, as a row's bullet does, so the trail reads
+// where you came from. Any other value, and the rows with none, get a plain
+// label.
 
 interface GroupHeadProps {
   group: ViewGroup
@@ -39,7 +40,6 @@ function NodeHead({
   onHoist: GroupHeadProps['onHoist']
 }) {
   const { block } = useBlock(nodeId)
-  const { jumpToBlock } = useNavigationContext()
   const shown = block?.content ?? label
   // The node's row here is the head, in no place of the tree: its key is
   // the group's, so it never shares a row's selection or motion.
@@ -80,7 +80,7 @@ function NodeHead({
           <button
             type="button"
             className="view-group-head"
-            onClick={() => void jumpToBlock(nodeId, 'link')}
+            onClick={() => onHoist(nodeId, ancestorIds)}
             dangerouslySetInnerHTML={{ __html: renderLinksHTML(shown) || '&nbsp;' }}
           />
         ),
