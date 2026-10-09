@@ -5447,6 +5447,48 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   margin-top: var(--space-2);
 }
 
+/* The page title's View button (design-system D69): icon only, at the top
+   right of the title's first line, shown while the pointer is over the
+   title, while it has focus, and while its panel is open. The title keeps
+   clear of it. A dot in the accent says the list has a view. */
+.hoist-title-wrapper > .page-view-button {
+  position: absolute;
+  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
+  right: 0;
+  /* Sized as the window's chrome buttons: the glyph is the control. */
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--icon-lg);
+  justify-content: center;
+  opacity: 0;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.hoist-title-wrapper:hover > .page-view-button,
+.hoist-title-wrapper > .page-view-button:focus-visible,
+.hoist-title-wrapper > .page-view-button[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.hoist-title-wrapper:has(> .page-view-button) > .hoist-title-morph {
+  max-width: calc(100% - 32px - var(--space-3));
+}
+
+.page-view-button-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 /* A group's head: the value's node as its row, in a header's dress — the
    caption size, the bullet hidden (its column kept, so the text lines up
    with the rows under it), its menu kept; a click opens the node. */

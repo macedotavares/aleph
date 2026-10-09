@@ -1,0 +1,43 @@
+import { useRef, useState } from 'react'
+import { isNoView, type BlockView } from '@aleph/shared'
+import { Icon } from './Icon.js'
+import { ViewPanel } from './ViewPanel.js'
+
+// The page title's View button (V1 review, docs/plans/views.md): View…
+// one click away, at the title's top right, shown while the pointer is over
+// the title. A dot on it says the list has a view: a sort, a group, or
+// done tasks hidden.
+
+export function PageViewButton({
+  blockId,
+  parentBlockId,
+  view,
+}: {
+  blockId: string
+  parentBlockId: string | null
+  view: BlockView | undefined
+}) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const on = !isNoView(view)
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className="btn btn--ghost page-view-button"
+        aria-label={on ? 'View, set' : 'View'}
+        aria-expanded={open}
+        title="View…"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="options" size={20} />
+        {on && <span className="page-view-button-dot" aria-hidden="true" />}
+      </button>
+      {open && (
+        <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
+      )}
+    </>
+  )
+}

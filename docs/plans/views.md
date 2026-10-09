@@ -23,7 +23,9 @@ first filter.
 ## The design
 
 **Where it's set.** "View…" on a row's menu, the page title's, and the
-palette's: a small panel under the row with Sort (your order, text, date
+palette's, and a button at the title's top right, shown while the pointer
+is over the title, with a dot while a view is on (review, 2026-10-09): a
+small panel under the row with Sort (your order, text, date
 created, date edited, or a field; ascending or descending), Group (none,
 or a field) and Completed (show, hide). Each change is saved at once and
 is one undo step. It applies to the list under that block wherever the
@@ -127,3 +129,7 @@ its tooltip; on a page, under the title. A click opens View….
   channel `view_field_ids`) reads the list's children and a search node's
   results, then their tags' effective fields and the fields they hold
   values in. `ViewPanel` lists those, and the field already set.
+- R2, the View button: `PageViewButton` in the title wrapper, Fluent's
+  `options` with a dot in the accent while `isNoView` is false; it opens
+  `ViewPanel` with itself as the trigger, so a click toggles. Design-system
+  D69 has the dress.

@@ -38,16 +38,19 @@ export function ViewPanel({
   blockId,
   parentBlockId,
   anchorEl,
+  trigger,
   onClose,
 }: {
   blockId: string
   /** The list the block's own row sits in, whose chip on the row shows the view. */
   parentBlockId: string | null
   anchorEl: HTMLElement | null
+  /** The control that opened the panel, which a press then closes it from. */
+  trigger?: HTMLElement | null
   onClose: () => void
 }) {
   const surfaceRef = useRef<HTMLDivElement>(null)
-  useDismiss(surfaceRef, onClose)
+  useDismiss(surfaceRef, onClose, { trigger })
   const { bump } = useDataVersion()
   const [view, setView] = useState<BlockView | null>(null)
   const [applicable, setApplicable] = useState<ReadonlySet<string> | null>(null)

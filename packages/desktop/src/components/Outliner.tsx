@@ -46,6 +46,7 @@ import { useTypingStepBreaks } from '../hooks/useTypingStepBreaks.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
+import { PageViewButton } from './PageViewButton.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -683,6 +684,11 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           />
         )}
       </BlockTitleText>
+      {hasMenu && !isCode && (
+        // View… one click away (V1 review); a code block's page keeps this
+        // corner for its tools.
+        <PageViewButton blockId={blockId} parentBlockId={parentId ?? null} view={block?.view} />
+      )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}
       {otherNames.length > 0 && (
         // The node's other names (docs/plans/other-names.md); a click opens

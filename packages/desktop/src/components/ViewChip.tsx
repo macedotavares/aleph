@@ -49,7 +49,9 @@ export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; pa
       >
         {parts.join(' · ')}
       </button>
-      {open && <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={ref.current} onClose={() => setOpen(false)} />}
+      {open && (
+        <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
+      )}
     </>
   )
 }

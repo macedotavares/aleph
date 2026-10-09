@@ -2795,8 +2795,9 @@ V1, 2026-10-09 (`docs/plans/views.md`). How the list under a block shows:
 a view, set on a parent or a search node and kept in the file on it
 (`:SORT:`, `:GROUP:`, `:FILTER:`, §15). The file keeps your order.
 
-- **View…**, on the row menu, the page title's and the palette, opens a
-  panel under the row: Sort (your order, text, date created, date edited,
+- **View…**, on the row menu, the page title's and the palette, and on a
+  button at the title's top right (shown while the pointer is over the
+  title, with a dot while a view is on), opens a panel under the row: Sort (your order, text, date created, date edited,
   or a field; ascending or descending), Group (none, or a field) and
   Completed (show, hide). Each change saves at once, one undo step. The
   view applies wherever the list shows, and to a search node's results.

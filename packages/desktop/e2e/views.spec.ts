@@ -105,6 +105,29 @@ test("View… offers the fields the list's rows have, and no others", async () =
   }
 })
 
+test("the page title's View button opens View…, and carries a dot while a view is on", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    // Fruit has a view: the dot. Chores has none.
+    await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
+    const button = page.locator('.page-view-button')
+    await expect(button).toHaveAttribute('aria-label', 'View, set')
+    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await button.click()
+    await expect(page.locator('.view-panel')).toBeVisible()
+    await button.click()
+    await expect(page.locator('.view-panel')).toHaveCount(0)
+    await page.keyboard.press('Meta+[')
+    await row(page, CHORES).locator('.outline-item-bullet').first().dblclick()
+    await expect(button).toHaveAttribute('aria-label', 'View')
+    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('View… hides completed tasks, kept in the file, and undo shows them again', async () => {
   const ws = await launchWith(SOURCE)
   try {
