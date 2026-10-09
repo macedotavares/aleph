@@ -35,7 +35,8 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
 ${drawer(STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${drawer('v1000000-0000-4000-a000-000000000013', ':KIND: options\n')}***** To do
 ${drawer(TODO)}***** Doing
-${drawer(DOING)}`
+${drawer(DOING)}*** participants
+${drawer('v1000000-0000-4000-a000-000000000014', ':TYPE: text\n:MULTI: false\n')}`
 
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 /** The drawer of a block's heading in the file. */
@@ -84,6 +85,21 @@ test('a grouped, sorted list shows each group under its value, and says so on it
     await page.keyboard.press('Tab')
     await expect(page.locator(`.outline-item-row[data-row-block-id="${DATE}"]`).locator('xpath=..').getByText('Pear')).toBeVisible()
     await expect.poll(() => org(ws)).toMatch(/\*\*\*\* Date\n(?:.*\n)*?\*\*\*\*\* Pear/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test("View… offers the fields the list's rows have, and no others", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Fruit').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const sortBy = page.locator('.view-panel').getByLabel('Sort by')
+    await expect(sortBy.locator('option')).toHaveText(['Your order', 'Text', 'Date created', 'Date edited', 'status'])
+    await expect(page.locator('.view-panel').getByLabel('Group by').locator('option')).toHaveText(['None', 'status'])
   } finally {
     await ws.close()
   }

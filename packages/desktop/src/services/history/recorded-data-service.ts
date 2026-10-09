@@ -567,6 +567,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
 
   getBlockView(blockId: string): Promise<BlockView | null> { return this.raw.getBlockView(blockId) }
+  viewFieldIds(blockId: string): Promise<string[]> { return this.raw.viewFieldIds(blockId) }
   fieldsTakingNode(holderId: string, nodeId: string) { return this.raw.fieldsTakingNode(holderId, nodeId) }
   // Quick capture's row is the window's own: it comes and goes with the
   // window, and no undo there takes it away under the caret (W2).

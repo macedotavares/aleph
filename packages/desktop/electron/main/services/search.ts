@@ -917,6 +917,14 @@ export async function executeSearchQuery(
     : viewed
 }
 
+/** The blocks a search node lists, in no order; none when it has no query. */
+export async function searchResultIds(ctx: Ctx, blockId: string): Promise<string[]> {
+  const query = getSearchQuery(ctx, blockId)
+  if (query === null) return []
+  const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
+  return results.map(r => r.block.id)
+}
+
 async function matchSearchQuery(
   ctx: Ctx,
   blockId: string,

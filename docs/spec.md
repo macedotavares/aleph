@@ -2800,6 +2800,9 @@ a view, set on a parent or a search node and kept in the file on it
   or a field; ascending or descending), Group (none, or a field) and
   Completed (show, hide). Each change saves at once, one undo step. The
   view applies wherever the list shows, and to a search node's results.
+  The fields offered are those that apply to the list's rows (their tags
+  bind them, inherited ones included, or a row holds a value in one), and
+  the one set.
 - **Sorting** compares text as it reads, numbers by value; a field by its
   first value: an option by its place among the field's options, a number
   as one, a date by its day. Rows with no value come last either way; ties

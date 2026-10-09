@@ -1129,6 +1129,11 @@ export async function setBlockView(blockId: string, view: BlockView | null): Pro
   return invoke<void>('set_block_view', { blockId, view })
 }
 
+/** The fields that apply to the rows the list under a block shows. */
+export async function viewFieldIds(blockId: string): Promise<string[]> {
+  return invoke<string[]>('view_field_ids', { blockId })
+}
+
 // --- a node's history (H2, docs/plans/history.md) ---------------------------
 
 export function historyVersions(blockId: string): Promise<NodeVersion[]> {

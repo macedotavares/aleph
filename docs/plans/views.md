@@ -28,7 +28,9 @@ created, date edited, or a field; ascending or descending), Group (none,
 or a field) and Completed (show, hide). Each change is saved at once and
 is one undo step. It applies to the list under that block wherever the
 list shows (the row's children, its page) and to a search node's
-results.
+results. Sort and Group offer the fields that apply to the list's rows:
+those their tags bind, inherited ones included, and those a row holds a
+value in, with the field set kept in the list (review, 2026-10-09).
 
 **In the file.** Three keys on the block's drawer, after `:QUERY:`, each
 written only when set:
@@ -121,3 +123,7 @@ its tooltip; on a page, under the title. A click opens View….
 - R2, the duplicated groups: each row's value is a block of its own, and
   groups were keyed by that block, so every recipe's "4" headed a group of
   one. `placeInView` keys a value by its text unless it is a node.
+- R2, the fields that apply: `services/view-fields.ts` (`viewFieldIds`,
+  channel `view_field_ids`) reads the list's children and a search node's
+  results, then their tags' effective fields and the fields they hold
+  values in. `ViewPanel` lists those, and the field already set.

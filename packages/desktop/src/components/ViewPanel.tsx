@@ -12,7 +12,8 @@ import { contentToPlainText } from '../lib/render-links.js'
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.
 // Sort by its text, its times or a field, either way; group by a field;
 // hide completed tasks. Each change is saved at once, one undo step, and
-// kept in the file on the block; the file keeps your order.
+// kept in the file on the block; the file keeps your order. The fields
+// offered are those that apply to the list's rows, and the one set.
 
 const NONE = ''
 
@@ -49,16 +50,15 @@ export function ViewPanel({
   useDismiss(surfaceRef, onClose)
   const { bump } = useDataVersion()
   const [view, setView] = useState<BlockView | null>(null)
+  const [applicable, setApplicable] = useState<ReadonlySet<string> | null>(null)
   const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
-  const fields = definitions
-    .map((d) => ({ id: d.block.id, name: contentToPlainText(d.block.content).trim() }))
-    .filter((f) => f.name !== '')
-    .sort((a, b) => a.name.localeCompare(b.name))
 
   useEffect(() => {
     let cancelled = false
-    void localDataService.getBlockView(blockId).then((v) => {
-      if (!cancelled) setView(v ?? NO_VIEW)
+    void Promise.all([localDataService.getBlockView(blockId), localDataService.viewFieldIds(blockId)]).then(([v, ids]) => {
+      if (cancelled) return
+      setView(v ?? NO_VIEW)
+      setApplicable(new Set(ids))
     })
     return () => {
       cancelled = true
@@ -71,7 +71,12 @@ export function ViewPanel({
     bump([`children:${blockId}`, `block:${blockId}`, `search:${blockId}`, ...(parentBlockId ? [`children:${parentBlockId}`] : [])])
   }
 
-  if (view === null) return null
+  if (view === null || applicable === null) return null
+  const set = new Set([view.sort?.propertyId, view.groupPropertyId].filter((id): id is string => id != null))
+  const fields = definitions
+    .map((d) => ({ id: d.block.id, name: contentToPlainText(d.block.content).trim() }))
+    .filter((f) => f.name !== '' && (applicable.has(f.id) || set.has(f.id)))
+    .sort((a, b) => a.name.localeCompare(b.name))
   const sortBy = (value: string) => {
     if (value === NONE) return void save({ ...view, sort: null })
     const [by, id] = value.startsWith('field:') ? ['field', value.slice('field:'.length)] : [value, null]

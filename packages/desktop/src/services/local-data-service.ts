@@ -366,6 +366,8 @@ export interface LocalDataService {
   /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
   getBlockView(blockId: string): Promise<BlockView | null>
   setBlockView(blockId: string, view: BlockView | null): Promise<void>
+  /** The fields View… offers: those that apply to the rows the list shows. */
+  viewFieldIds(blockId: string): Promise<string[]>
   executeSearchQuery(blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]>
   /** An attachment's bytes into the workspace folder's assets/ (A1,
    *  docs/plans/attachments.md). The link that names it is an ordinary
@@ -638,6 +640,7 @@ class ElectronLocalDataService implements LocalDataService {
   startCapture() { return ipc.startCapture() }
   endCapture(blockId: string) { return ipc.endCapture(blockId) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
+  viewFieldIds(blockId: string) { return ipc.viewFieldIds(blockId) }
   setBlockView(blockId: string, view: BlockView | null) { return ipc.setBlockView(blockId, view) }
   executeSearchQuery(blockId: string, query: SearchQuery) {
     return ipc.executeSearchQuery(blockId, query)

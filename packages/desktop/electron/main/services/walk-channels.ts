@@ -276,6 +276,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_search_query: READ,
   set_search_query: on('blockId'),
   get_block_view: READ,
+  view_field_ids: READ,
   fields_taking_node: READ,
   // Quick capture (W2): the row it makes is yours, logged as a new row is;
   // a blank one going when the window goes is logged as a blank going on
