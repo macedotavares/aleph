@@ -34,7 +34,7 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 
 The rest of the queue comes from the decision round of 2026-10-08 and 09, on every `[ASK FIRST]` and `[QUESTION]` item (the roadmap's Gaps against other tools). Its order is yours, with Datetime first at your word ("real soon"). Each stage below names the entries it takes.
 
-10. **DT1** ✅ shipped 2026-10-09, Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2** ✅ shipped 2026-10-09, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3**, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
+10. **DT1** ✅ shipped 2026-10-09, Datetime: a flag on Date, a duration as one range, every Date value an Org timestamp (Properties & tags, "Date becomes Datetime"). Then **DT2** ✅ shipped 2026-10-09, natural-language dates in the @ menu and Date cells (Calendar & dates), and **DT3** ✅ shipped 2026-10-09, Org's repeaters honoured on a tick (Calendar & dates, "Recurring tasks").
 11. **E1** Inline emphasis: bold, italic, strikethrough, underline, highlight (Outliner).
 12. **K1** The command palette on Cmd+K, and `/` in a row (App & settings). Then **K2**, custom shortcuts as a section in Settings, with the Portuguese layout's Cmd+[ and Cmd+] (App & settings).
 13. **TV1** The Trash view, with Library, Schema and Trash folded at the sidebar's bottom (Org file & data integrity; Sidebar).
@@ -213,10 +213,11 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 - [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
   Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
   Your answer, 2026-10-09: on screen only. The year shows when the day's year isn't this one, and the stored label stays as written.
-- [ ] [FEATURE] Recurring tasks: a task that comes back on a schedule once done, as the Tasks plugin does for Obsidian. Org has repeaters for this (`SCHEDULED: <2026-10-09 Fri +1w>`), and Emacs moves the date on when the task is marked done. Filed 2026-10-07, from the comparison with other tools.
+- [x] [FEATURE] Recurring tasks: a task that comes back on a schedule once done, as the Tasks plugin does for Obsidian. Org has repeaters for this (`SCHEDULED: <2026-10-09 Fri +1w>`), and Emacs moves the date on when the task is marked done. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: a tick in Aleph marks such a task `DONE` and keeps its planning line as written, so a repeater set in Emacs stops repeating once Aleph ticks it.
   Your answer, 2026-10-08: joins phase 1 as honouring Org's repeaters: a tick on a repeating task moves its date on and sets it back to TODO, as Emacs does. Setting a repeater from Aleph is a later step, unscheduled.
   Your answer, 2026-10-08, the design: a tick moves the date on, sets the task back to TODO and records `:LAST_REPEAT:`, as Emacs does, without Emacs's log line, which would be a second line of note.
+  Status: DT3 shipped 2026-10-09, checked against Emacs itself (Org 9.8.7, batch). A tick on a task whose stamp repeats (`+1w`, `++1w`, `.+1w`) moves every repeating stamp of the task's on, its SCHEDULED or DEADLINE, its Date values and its note, as Emacs does; the task stays to do, with no CLOSED, and `:LAST_REPEAT:` records the tick. The box stays empty, so the row takes the undo's wash to show the tick landed; one undo puts it all back. The new date shows only in a Date field: Aleph keeps SCHEDULED and DEADLINE without showing them.
 
 ### Sidebar
 

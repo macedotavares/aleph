@@ -529,6 +529,21 @@ export interface TaskStateChange {
   parents: string[]
   /** The mapped fields a tick or an untick set, as they were (T9). */
   fields: TaskFieldSnapshot[]
+  /**
+   * A tick on a repeating task (docs/plans/datetime.md, DT3) moved its dates
+   * on and left it to do: what it held before, for the undo. Null otherwise.
+   */
+  repeat: RepeatReceipt | null
+}
+
+/** What a repeating task held before a tick moved its dates on (DT3). */
+export interface RepeatReceipt {
+  blockId: string
+  planning: string | null
+  note: string
+  lastRepeat: number | null
+  /** Its values whose stamps moved: the value string and the block's text. */
+  values: Array<{ valueId: string; value: string; refBlockId: string; content: string }>
 }
 
 /** What `set_tag_task` changed, so the caller can record the inverse. */

@@ -5,8 +5,8 @@ From the decision round of 2026-10-08 and 09 (`TASKS.md`: Properties & tags,
 "Recurring tasks"). Three stages, in phase 1's queue in this order: DT1
 Datetime, DT2 natural-language dates, DT3 Org's repeaters.
 
-**Status: planned 2026-10-09, overnight, from your answers. DT1 and DT2
-shipped the same night** (As built under each).
+**Status: planned 2026-10-09, overnight, from your answers. DT1, DT2 and
+DT3 shipped the same night** (As built under each).
 
 ## Your answers (2026-10-08)
 
@@ -212,5 +212,32 @@ tick, and Emacs's log line is not written. A task with several stamps moves
 each one with a repeater. Undo puts the planning line, the state and the
 drawer back as one step.
 
-A Date field's value with a repeater (a stamp written in Emacs) is not
-moved by a tick: Emacs moves only planning lines.
+### DT3 as built (2026-10-09)
+
+Checked against Emacs first: Org 9.8.7 in batch, `org-todo 'done` on five
+repeating tasks. Emacs moves every repeating stamp in the entry, the
+planning line, a drawer value (`:hora: <… +1w>`) and a stamp in the body
+alike, so this plan's first draft (planning lines only) was wrong, and
+Aleph moves all three: the planning line, the task's Date values (and a
+text value holding only a stamp), and its note. A stamp in the heading's
+own text is left alone.
+
+- `repeatOrgDates` (`packages/shared/src/date-value.ts`) moves each active
+  stamp that carries a repeater; its tests are Emacs's answers: `+1w` from 2
+  October is 9 October, `++1w` from 1 September is 13 October, `.+3d` is
+  three days from today and keeps 08:00-09:00, `+1m` from 31 January is 3
+  March (Emacs's month arithmetic, which rolls over), `++2h` from 00:30 at
+  01:14 is 02:30. A range keeps its length; Emacs moves only a range's
+  first stamp, which would break it.
+- `repeatTask` (`services/task-repeat.ts`) runs inside `setTaskState` for a
+  tick from to do to done; with no repeating stamp the tick is an ordinary
+  one. `:LAST_REPEAT:` is a reserved key now, `blocks.last_repeat` (V40),
+  written last in the drawer as Emacs appends it; a file with one used to
+  load it as an ad-hoc field.
+- Undo is one step: the tick's command carries a receipt, `undoRepeat`
+  puts back the planning line, the note, the values and the time.
+- The date a repeat moves to shows nowhere unless it is a Date value: the
+  planning line is kept, not shown. The row takes the undo mark (D44) so
+  the box that stays empty reads as a tick.
+- Tests: `date-value.test.ts`, `org-sync/task-repeat.test.ts` (Emacs's
+  output, line for line), `e2e/task-repeat.spec.ts`.

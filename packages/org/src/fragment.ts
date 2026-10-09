@@ -94,5 +94,6 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     task,
     closedAt: null,
     planning: null,
+    lastRepeat: null,
   }
 }

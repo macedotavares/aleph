@@ -75,6 +75,7 @@ import {
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { calendarPosition, isCalendarBlock } from './calendar-blocks.js'
+import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
@@ -1275,12 +1276,19 @@ export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): Tas
   }
   const now = nowMs()
   const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
+  // A tick on a repeating task moves its dates on and leaves it to do, as
+  // Emacs does (docs/plans/datetime.md, DT3): the box and its fields stay.
+  const repeat = state === 'done' && before === 'todo' ? repeatTask(db, id, now) : null
+  if (repeat !== null) {
+    ctx.requestOrgSync()
+    return { parents, fields: [], repeat }
+  }
   writeBox(db, id, state, now)
   // A tick or an untick sets the fields a tag maps the box onto (T9);
   // taking the box off sets none.
   const fields = state !== null && state !== before ? applyBoxToFields(db, id, state, now) : []
   ctx.requestOrgSync()
-  return { parents, fields }
+  return { parents, fields, repeat: null }
 }
 
 export function createBlock(

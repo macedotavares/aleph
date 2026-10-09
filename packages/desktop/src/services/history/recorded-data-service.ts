@@ -8,6 +8,7 @@ import type {
   TagTaskSetting,
   TaskBoxChange,
   TaskFieldSnapshot,
+  RepeatReceipt,
   AddedTag,
   PropertyValueCount,
   Block,
@@ -117,6 +118,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // Recorded by `recordSetTaskState`: the row knows the state it had.
   setTaskState(id: string, state: TaskState | null) { return this.raw.setTaskState(id, state) }
   restoreTaskFields(snapshots: TaskFieldSnapshot[]) { return this.raw.restoreTaskFields(snapshots) }
+  undoRepeat(receipt: RepeatReceipt) { return this.raw.undoRepeat(receipt) }
   getTagTask(tagId: string) { return this.raw.getTagTask(tagId) }
   // Recorded by `recordSetTagTask`, which has the receipt.
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return this.raw.setTagTask(tagId, setting) }

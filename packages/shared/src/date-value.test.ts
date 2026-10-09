@@ -8,6 +8,7 @@ import {
   parseDateValue,
   parseOrgDate,
   parseTimeOfDay,
+  repeatOrgDates,
 } from './date-value.js'
 
 // docs/plans/datetime.md, DT1: the plan's table, row by row.
@@ -101,5 +102,27 @@ describe('a Date value', () => {
     expect(t('12am')).toBe('0:00')
     expect(t('12pm')).toBe('12:00')
     for (const bad of ['', '25:00', '14:61', '13pm', 'noon', '1:2']) expect(t(bad), bad).toBeNull()
+  })
+})
+
+// The cases Emacs (Org 9.8.7, batch) answered on Friday 9 October 2026 at
+// 01:14: `org-todo 'done` on each repeating task.
+describe('a repeating stamp, as Emacs moves it', () => {
+  const NOW = new Date(2026, 9, 9, 1, 14)
+  it.each([
+    ['SCHEDULED: <2026-10-02 Fri 09:00 +1w> DEADLINE: <2026-10-03 Sat>', 'SCHEDULED: <2026-10-09 Fri 09:00 +1w> DEADLINE: <2026-10-03 Sat>'],
+    ['SCHEDULED: <2026-09-01 Tue ++1w>', 'SCHEDULED: <2026-10-13 Tue ++1w>'],
+    ['SCHEDULED: <2026-09-01 Tue 08:00-09:00 .+3d>', 'SCHEDULED: <2026-10-12 Mon 08:00-09:00 .+3d>'],
+    ['DEADLINE: <2026-01-31 Sat +1m -3d>', 'DEADLINE: <2026-03-03 Tue +1m -3d>'],
+    ['SCHEDULED: <2026-10-09 Fri 00:30 ++2h>', 'SCHEDULED: <2026-10-09 Fri 02:30 ++2h>'],
+    ['Body stamp <2026-10-02 Fri +1d> here.', 'Body stamp <2026-10-03 Sat +1d> here.'],
+    ['<2026-10-02 Fri 22:00 +1w>--<2026-10-03 Sat 01:00>', '<2026-10-09 Fri 22:00 +1w>--<2026-10-10 Sat 01:00>'],
+  ])('%s', (before, after) => {
+    expect(repeatOrgDates(before, NOW)).toBe(after)
+  })
+
+  it('leaves a text with no repeater alone', () => {
+    expect(repeatOrgDates('DEADLINE: <2026-10-03 Sat -2d>', NOW)).toBeNull()
+    expect(repeatOrgDates('no stamp', NOW)).toBeNull()
   })
 })

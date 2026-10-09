@@ -88,6 +88,8 @@ export interface SerializeData {
    * after `CLOSED:` on the same line. Blocks with none are absent.
    */
   planning: Map<string, string>
+  /** blockId -> when a repeating task was last done (DT3), written `:LAST_REPEAT:`. */
+  lastRepeat: Map<string, number>
   /**
    * Tag block id -> its colour name (docs/plans/tag-colours.md). Written by
    * the tag-block writer alone; a tag with none is absent.
@@ -137,6 +139,7 @@ export function emptySerializeData(): SerializeData {
     taskStates: new Map(),
     closedAt: new Map(),
     planning: new Map(),
+    lastRepeat: new Map(),
     tagColors: new Map(),
     tagExtends: new Map(),
     tagTasks: new Map(),

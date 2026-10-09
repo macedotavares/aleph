@@ -26,6 +26,7 @@ import * as tagTasks from '../services/tag-tasks.js'
 import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as dateValues from '../services/date-values.js'
+import * as taskRepeat from '../services/task-repeat.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
@@ -93,6 +94,7 @@ export const HANDLERS: Record<string, Handler> = {
   set_tag_task: (c, x) => tagTasks.setTagTask(c, a(x, 'tagId'), a(x, 'setting')),
   undo_tag_task: (c, x) => tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt')),
   restore_task_fields: (c, x) => tagTasks.restoreTaskFields(c, a(x, 'snapshots')),
+  undo_repeat: (c, x) => taskRepeat.undoRepeat(c, a(x, 'receipt')),
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),

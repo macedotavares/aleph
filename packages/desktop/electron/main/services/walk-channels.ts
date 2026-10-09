@@ -168,6 +168,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_tag_task: on('tagId'),
   undo_tag_task: on('tagId'),
   restore_task_fields: RECEIPT,
+  undo_repeat: RECEIPT,
   search_blocks: READ,
   recent_blocks: READ,
   find_property_owner: READ,

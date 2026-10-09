@@ -94,6 +94,7 @@ interface RowFacts {
   taskState: string | null
   closedAt: number | null
   planning: string | null
+  lastRepeat: number | null
   codeHeader: string | null
   aliases: string | null
 }
@@ -110,6 +111,7 @@ interface RowRecord {
   task_state: string | null
   closed_at: number | null
   planning: string | null
+  last_repeat: number | null
   code_header: string | null
   aliases: string | null
 }
@@ -351,7 +353,7 @@ export class SerializeModel {
 
     for (const r of db
       .prepare(
-        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header, aliases FROM blocks ' +
+        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, aliases FROM blocks ' +
           `WHERE id NOT IN (SELECT block_id FROM trash)${where('id')}`,
       )
       .all() as RowRecord[]) {
@@ -480,6 +482,7 @@ export class SerializeModel {
       taskState: r.task_state,
       closedAt: r.closed_at,
       planning: r.planning,
+      lastRepeat: r.last_repeat,
       codeHeader: r.code_header,
       aliases: r.aliases,
     })
@@ -494,6 +497,7 @@ export class SerializeModel {
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
     if (r.planning !== null && r.planning !== '') d.planning.set(r.id, r.planning)
+    if (r.last_repeat !== null) d.lastRepeat.set(r.id, r.last_repeat)
     if (r.template_tag !== null && r.template_tag !== '') d.templateTags.set(r.id, r.template_tag)
     if (r.template_source_id !== null && r.template_source_id !== '') {
       d.templateSources.set(r.id, r.template_source_id)
@@ -555,6 +559,7 @@ export class SerializeModel {
       d.taskStates.delete(id)
       d.closedAt.delete(id)
       d.planning.delete(id)
+      d.lastRepeat.delete(id)
       d.templateTags.delete(id)
       d.templateSources.delete(id)
       if (row.templateSource !== null && row.templateSource !== '') {

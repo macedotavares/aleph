@@ -667,7 +667,8 @@ The workspace is a tree, and a graph, of blocks. A block has:
   `options`, each identified by its kind alone.
 - **A task state**: none, open or done, with the time it was done (§5.6).
 - **A planning line**, `SCHEDULED:` or `DEADLINE:` from Emacs, kept as
-  written and not editable in the app.
+  written and not editable in the app; a tick moves a repeating one on
+  (§5.6).
 - **Template marks** on a row copied from a tag's Template.
 - **Other names**, which a mention can use and a search finds it by
   (§7.4), written as `:ALIASES:`. Not on a tag, a field or a day.
@@ -1025,6 +1026,13 @@ first on a row, or in a hoisted title, makes one.
   kept on Org's planning line, `CLOSED: [2026-09-26 Sat 14:05]`, in local
   time as Emacs writes it, beside any `SCHEDULED:` or `DEADLINE:`. Unticking
   removes it.
+- **A repeating task** (a stamp with Org's repeater, `+1w`, `++1w` or
+  `.+1w`, written in Emacs) is not finished by a tick. As Emacs does, every
+  stamp of the task's that repeats moves on, in its planning line, its Date
+  values and its note; the task stays to do, with no `CLOSED:`; and
+  `:LAST_REPEAT:` records the tick. Emacs's log line is not written. The row
+  takes the mark an undo leaves, and one undo puts it all back
+  (`docs/plans/datetime.md`, DT3). Setting a repeater in Aleph is not built.
 - **A row with tasks directly under it** shows how many are done, "2/5",
   after its text, open or collapsed. A day in the month view shows its count.
 - **Only content.** Anchors, calendar levels, tag blocks, property
@@ -3151,6 +3159,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :REQUIRED: <key> <key>                  Fields containers
 :HIDDEN: <key> <key>                    tag fields hidden on this block
 :<key>: <value>                         one line per value
+:LAST_REPEAT: [YYYY-MM-DD Dow HH:MM]    a repeating task's last tick, local time
 :END:
 ```
 
@@ -3158,7 +3167,7 @@ A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 `:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false` and, on a
 Date, `:WITH_TIME: true` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
-REQUIRED HIDDEN VALUES SUGGEST WITH_TIME KIND
+REQUIRED HIDDEN VALUES SUGGEST WITH_TIME LAST_REPEAT KIND
 QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those

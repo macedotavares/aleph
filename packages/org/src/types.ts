@@ -134,6 +134,12 @@ export interface OrgBlock {
    * is none.
    */
   planning: string | null
+  /**
+   * `:LAST_REPEAT:`, when a repeating task was last done, epoch ms: Emacs
+   * writes it when a tick moves the task's dates on, and so does Aleph
+   * (docs/plans/datetime.md, DT3). Null when there is none.
+   */
+  lastRepeat: number | null
 }
 
 /**
@@ -170,6 +176,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_DONE',
   'TASK_TODO',
   'TRAILS',
+  'LAST_REPEAT',
 ]
 
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is

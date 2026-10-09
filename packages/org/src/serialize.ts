@@ -185,6 +185,9 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true): strin
   // One line per VALUE: a multi-value property repeats its key. Joining
   // them onto one line is lossy for free text containing whitespace.
   for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
+  // Last, where Emacs appends it (DT3).
+  const lastRepeat = data.lastRepeat.get(blockId)
+  if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat)}\n`)
   out.push(':END:\n')
   // A code block's code, as Org's source block, before its note.
   if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)

@@ -3,6 +3,7 @@ import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
+import { markTouched } from '../../lib/undo-mark.js'
 
 /**
  * Helpers for mutations whose inverse needs pre-state that the data-service
@@ -53,8 +54,11 @@ export async function recordSetTaskState(
   after: TaskState | null,
 ): Promise<void> {
   if (before === after) return
-  const { fields } = await svc().setTaskState(blockId, after)
-  historyStore.run({ kind: 'setTaskState', blockId, before, after, fields }, blockId)
+  const { fields, repeat } = await svc().setTaskState(blockId, after)
+  historyStore.run({ kind: 'setTaskState', blockId, before, after, fields, repeat }, blockId)
+  // A repeating task stays to do, its dates moved on (DT3): the row takes
+  // the mark an undo leaves (D44), so the tick reads as done.
+  if (repeat !== null) requestAnimationFrame(() => markTouched({ blocks: [blockId], placements: [] }))
 }
 
 /**

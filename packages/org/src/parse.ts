@@ -143,6 +143,7 @@ interface Accum {
   task: TaskState | null
   closedAt: number | null
   planning: string | null
+  lastRepeat: number | null
   /** Lines read since the heading, to spot a planning line right under it. */
   bodyLines: number
   /** The first of those was the planning line. */
@@ -189,6 +190,7 @@ function emptyAccum(): Accum {
     task: null,
     closedAt: null,
     planning: null,
+    lastRepeat: null,
     bodyLines: 0,
     planningRead: false,
     srcIndent: null,
@@ -247,6 +249,7 @@ export function parse(content: string): OrgBlock[] {
       task: cur.task,
       closedAt: cur.closedAt,
       planning: cur.planning,
+      lastRepeat: cur.lastRepeat,
     })
   }
 
@@ -329,6 +332,9 @@ export function parse(content: string): OrgBlock[] {
         cur.createdAt = parseCreatedValue(t.slice(':CREATED:'.length))
       } else if (t.startsWith(':UPDATED:')) {
         cur.updatedAt = parseCreatedValue(t.slice(':UPDATED:'.length))
+      } else if (t.startsWith(':LAST_REPEAT:')) {
+        // When a repeating task was last done (DT3), as Emacs writes it.
+        cur.lastRepeat = parseOrgLocalTimestamp(t.slice(':LAST_REPEAT:'.length))
       } else if (t.startsWith(':ALIASES:')) {
         // The node's other names (docs/plans/other-names.md).
         cur.aliases = parseAliases(t.slice(':ALIASES:'.length))

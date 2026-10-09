@@ -877,8 +877,12 @@ async function applyCommand(
         // A tick set the fields a tag maps the box onto; put back what
         // they held (T9), Doing and all.
         if (cmd.fields && cmd.fields.length > 0) await svc.restoreTaskFields(cmd.fields)
+        // A tick on a repeating task moved its dates on (DT3).
+        if (cmd.repeat) await svc.undoRepeat(cmd.repeat)
       } else {
-        cmd.fields = (await svc.setTaskState(cmd.blockId, cmd.after)).fields
+        const change = await svc.setTaskState(cmd.blockId, cmd.after)
+        cmd.fields = change.fields
+        cmd.repeat = change.repeat
       }
       return
     }

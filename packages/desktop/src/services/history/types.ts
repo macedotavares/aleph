@@ -1,4 +1,4 @@
-import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition } from '@aleph/shared'
+import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -191,7 +191,15 @@ export type Command =
   | { kind: 'restoreNames'; blockId: string; before: NodeNames; after: NodeNames }
   // A block's checkbox added, ticked, unticked or taken off (O8).
   // `fields`: the fields a tag maps the box onto, as they were (T9).
-  | { kind: 'setTaskState'; blockId: string; before: TaskState | null; after: TaskState | null; fields?: TaskFieldSnapshot[] }
+  | {
+      kind: 'setTaskState'
+      blockId: string
+      before: TaskState | null
+      after: TaskState | null
+      fields?: TaskFieldSnapshot[]
+      // A tick on a repeating task moved its dates on (DT3): what it held.
+      repeat?: RepeatReceipt | null
+    }
   | {
       kind: 'setSearchQuery'
       blockId: string

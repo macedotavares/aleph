@@ -16,6 +16,7 @@ import type {
   TagTaskSetting,
   TaskBoxChange,
   TaskFieldSnapshot,
+  RepeatReceipt,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -270,6 +271,8 @@ export interface LocalDataService {
   /** Give a block a checkbox, tick or untick it, or take it off with `null` (O8). */
   setTaskState(id: string, state: TaskState | null): Promise<TaskStateChange>
   restoreTaskFields(snapshots: TaskFieldSnapshot[]): Promise<void>
+  /** Put back what a repeating tick moved (DT3). */
+  undoRepeat(receipt: RepeatReceipt): Promise<void>
   /** A tag's task rows (T9). */
   getTagTask(tagId: string): Promise<TagTaskInfo>
   setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult>
@@ -499,6 +502,10 @@ class ElectronLocalDataService implements LocalDataService {
   async restoreTaskFields(snapshots: TaskFieldSnapshot[]) {
     await ipc.restoreTaskFields(snapshots)
     bridgeBump(snapshots.map((s) => `properties:${s.blockId}`))
+  }
+  async undoRepeat(receipt: RepeatReceipt) {
+    await ipc.undoRepeat(receipt)
+    bridgeBump([`block:${receipt.blockId}`, `properties:${receipt.blockId}`])
   }
   getTagTask(tagId: string) { return ipc.getTagTask(tagId) }
   // Boxes and fields on many blocks change: every row reads again.

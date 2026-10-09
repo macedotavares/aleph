@@ -1149,6 +1149,22 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, DT3 — Org's repeaters (✅ shipped 2026-10-09)
+
+Planned with DT1 and DT2 in [`plans/datetime.md`](../plans/datetime.md).
+The queue's rationale for the three, moved with the last of them:
+
+  - **DT1 first** at the author's word: a meeting field that takes only a
+    date "already bugs" the author. Every Date value becomes an active Org
+    timestamp, so Emacs's agenda reads them (checked in Org 9.8.7). DT2
+    (natural-language dates) and DT3 (repeaters) stand on its timestamp
+    reading.
+
+What shipped (DT3 as built): a tick on a repeating task moves every
+repeating stamp of the task's on (planning line, Date values, note), as
+Emacs does, checked against Org 9.8.7 in batch; the task stays to do, with
+`:LAST_REPEAT:` recording the tick; one undo puts it back.
+
 ## Phase 1, DT2 — natural-language dates (✅ shipped 2026-10-09)
 
 Planned with DT1 in [`plans/datetime.md`](../plans/datetime.md); its

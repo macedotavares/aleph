@@ -84,13 +84,18 @@ describe('an Emacs-edited file through load and save', () => {
     })
   })
 
-  it('keeps the schedule when Aleph ticks or unticks a task', () => {
+  it('keeps the schedule when Aleph ticks or unticks a task, and moves a repeating one on (DT3)', () => {
     withCtx(SOURCE, ctx => {
       setTaskState(ctx, idOf(ctx, 'Water the plants'), 'done')
       setTaskState(ctx, PLUMBER, 'todo')
       const text = serializeWorkspace(ctx.db)
-      expect(text).toMatch(/\*\*\* DONE Water the plants\nCLOSED: \[[^\]]+\] SCHEDULED: <2026-09-29 Tue \+1w>\n/)
+      // `+1w` repeats, as in Emacs: the date moves on a week and the task
+      // stays to do (docs/plans/datetime.md, DT3).
+      expect(text).toMatch(/\*\*\* TODO Water the plants\nSCHEDULED: <2026-10-06 Tue \+1w>\n/)
+      expect(text).toMatch(/:LAST_REPEAT: \[[^\]]+\]\n:END:/)
       expect(text).toContain('*** TODO Call the plumber\nDEADLINE: <2026-09-27 Sun>\n:PROPERTIES:\n')
+      setTaskState(ctx, PLUMBER, 'done')
+      expect(serializeWorkspace(ctx.db)).toMatch(/\*\*\* DONE Call the plumber\nCLOSED: \[[^\]]+\] DEADLINE: <2026-09-27 Sun>\n/)
     })
   })
 

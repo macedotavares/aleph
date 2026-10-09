@@ -247,3 +247,102 @@ export function parseTimeOfDay(text: string): { h: number; min: number } | null 
 export function formatTimeOfDay(t: { h: number; min: number }): string {
   return hm(t)
 }
+
+// --- repeaters (DT3) ---------------------------------------------------------------
+
+type Unit = 'h' | 'd' | 'w' | 'm' | 'y'
+
+/** A stamp's repeater: `+1w` once, `++1w` until it's in the future, `.+1w` from now. */
+interface Repeater {
+  kind: '+' | '++' | '.+'
+  n: number
+  unit: Unit
+}
+
+function repeaterOf(cookies: string): Repeater | null {
+  const m = /(?:^|\s)(\.\+|\+\+|\+)(\d+)([hdwmy])(?:\/\d+[hdwmy])?(?=\s|$)/.exec(cookies)
+  if (!m) return null
+  const n = Number(m[2])
+  return n > 0 ? { kind: m[1] as Repeater['kind'], n, unit: m[3] as Unit } : null
+}
+
+function toDate(p: DateTime): Date {
+  return new Date(p.y, p.m - 1, p.d, p.time?.h ?? 0, p.time?.min ?? 0)
+}
+
+function fromDate(d: Date, timed: boolean): DateTime {
+  return {
+    y: d.getFullYear(),
+    m: d.getMonth() + 1,
+    d: d.getDate(),
+    time: timed ? { h: d.getHours(), min: d.getMinutes() } : null,
+  }
+}
+
+/**
+ * `p` moved by `n` units. Months and years roll over as Emacs's do: 31
+ * January and a month is 3 March. Hours on a stamp with no time move it by
+ * whole days, at least one.
+ */
+function shift(p: DateTime, n: number, unit: Unit): DateTime {
+  const d = toDate(p)
+  if (unit === 'h' && p.time === null) d.setDate(d.getDate() + Math.max(1, Math.round(n / 24)))
+  else if (unit === 'h') d.setHours(d.getHours() + n)
+  else if (unit === 'd') d.setDate(d.getDate() + n)
+  else if (unit === 'w') d.setDate(d.getDate() + 7 * n)
+  else if (unit === 'm') d.setMonth(d.getMonth() + n)
+  else d.setFullYear(d.getFullYear() + n)
+  return fromDate(d, p.time !== null)
+}
+
+/** Whole days from `a` to `b`, by their dates. */
+function daysBetween(a: DateTime, b: DateTime): number {
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86_400_000)
+}
+
+/** Where a repeating value goes when its task is done at `now`. */
+function repeated(v: DateValue, r: Repeater, now: Date): DateValue {
+  let start: DateTime
+  if (r.kind === '+') start = shift(v.start, r.n, r.unit)
+  else if (r.kind === '++') {
+    start = shift(v.start, r.n, r.unit)
+    for (let i = 0; i < 100_000 && toDate(start) <= now; i++) start = shift(start, r.n, r.unit)
+  } else if (r.unit === 'h' && v.start.time !== null) {
+    start = shift(fromDate(now, true), r.n, 'h')
+  } else {
+    const today: DateTime = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate(), time: v.start.time }
+    start = shift(today, r.n, r.unit)
+  }
+  if (v.end === null) return { start, end: null }
+  // The end keeps its distance from the start.
+  const days = daysBetween(v.start, start)
+  const end = fromDate(
+    new Date(v.end.y, v.end.m - 1, v.end.d + days, v.end.time?.h ?? 0, v.end.time?.min ?? 0),
+    v.end.time !== null,
+  )
+  if (r.unit === 'h' && start.time !== null && v.start.time !== null && end.time !== null) {
+    const minutes = (toDate(start).getTime() - toDate(v.start).getTime()) / 60_000
+    return { start, end: fromDate(new Date(toDate(v.end).getTime() + minutes * 60_000), true) }
+  }
+  return { start, end }
+}
+
+/** Active stamps, a `--` range taken whole. */
+const STAMPS = /<\d{4}-\d{2}-\d{2}[^<>\n]*>(?:--<\d{4}-\d{2}-\d{2}[^<>\n]*>)?/g
+
+/**
+ * `text` with every active stamp that carries a repeater moved on, as Emacs
+ * moves them when a repeating task is done (docs/plans/datetime.md, DT3).
+ * Null when no stamp in it repeats.
+ */
+export function repeatOrgDates(text: string, now: Date): string | null {
+  let changed = false
+  const out = text.replace(STAMPS, (stamp) => {
+    const read = parseOrgDate(stamp)
+    const r = read === null ? null : repeaterOf(read.cookies)
+    if (read === null || r === null) return stamp
+    changed = true
+    return formatOrgDate(repeated(read.value, r, now), read.cookies)
+  })
+  return changed ? out : null
+}

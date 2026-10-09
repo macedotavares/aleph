@@ -20,6 +20,7 @@ import type {
   TagTaskSetting,
   TaskBoxChange,
   TaskFieldSnapshot,
+  RepeatReceipt,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -520,6 +521,11 @@ export async function setTaskState(id: string, state: TaskState | null): Promise
 }
 
 /** Put fields back as a tick found them: its undo (T9). */
+/** Put back what a repeating tick moved (docs/plans/datetime.md, DT3). */
+export async function undoRepeat(receipt: RepeatReceipt): Promise<void> {
+  return invoke<void>('undo_repeat', { receipt })
+}
+
 export async function restoreTaskFields(snapshots: TaskFieldSnapshot[]): Promise<void> {
   return invoke<void>('restore_task_fields', { snapshots })
 }
