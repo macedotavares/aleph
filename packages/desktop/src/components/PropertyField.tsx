@@ -95,6 +95,11 @@ function ValuesField({
     if (isEmpty && focusAddRow) setFocusAddRow(false)
   }, [isEmpty, focusAddRow])
   const valuesRef = useRef<HTMLDivElement>(null)
+  // A Date field's empty row reads "Pick a date" from the start, and the
+  // click that makes its value opens the picker on it (review, 2026-10-09):
+  // the value the click made, whose cell opens its picker as it mounts.
+  const isDate = property.propertyType === 'date'
+  const [pickFor, setPickFor] = useState<string | null>(null)
 
   const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
@@ -110,12 +115,13 @@ function ValuesField({
         generateKeyBetween(null, null),
       )
       await onAddValue(property.id, '', newBlock.block.id)
+      if (isDate) setPickFor(newBlock.block.id)
       bump()
       ctx.requestFocus(newBlock.block.id)
     } finally {
       requestAnimationFrame(() => { isCreating.current = false })
     }
-  }, [property.id, onAddValue, bump, ctx])
+  }, [property.id, onAddValue, bump, ctx, isDate])
 
   // Files attached on the empty field's + row — right-click's "Attach
   // file…", or a drop (A2, docs/plans/attachments.md) — become one value
@@ -184,6 +190,7 @@ function ValuesField({
           ancestorIds={ancestorIds}
           onLastValueRemoved={() => setFocusAddRow(true)}
           onToName={onToName}
+          openPickerOnMount={isDate && v.refBlockId === pickFor}
         />
       ))}
       {isEmpty && (
@@ -199,7 +206,7 @@ function ValuesField({
             focusKey={property.propertyId === null ? undefined : fieldFocusKey(property.blockId, placementId, property.propertyId)}
             escapeTo={property.blockId}
             onPrevCell={onToName}
-            placeholder={firstLine(helpText)}
+            placeholder={firstLine(helpText) || (isDate ? 'Pick a date' : undefined)}
           />
           {showRequiredHint && (
             <span className="property-field-required-hint" title="This property is required on one of the block's tags">

@@ -408,7 +408,7 @@ all of the above.
 ### `<EmptyState>` ⚪
 
 Today's parallel placeholders:
-- "Pick a date" (date property cell and search date clause — the words inside `DatePickerTrigger`, `.date-property-trigger--empty`)
+- "Pick a date" (date property cell and search date clause — the words inside `DatePickerTrigger`, `.date-property-trigger--empty`) Since 2026-10-09 (review) an empty Date field's add-row carries the same words as its placeholder (`AddBlockRow`, `.outline-item-add-placeholder`), unless the definition's note gives it a line, and the click that makes the value opens the picker on it.
 - "no properties yet" (search clause property select)
 - "No values yet" (search clause value picker)
 - "No blocks tagged X yet" (tag view, `.outliner-empty`)

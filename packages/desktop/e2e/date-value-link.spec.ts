@@ -97,3 +97,34 @@ test('with time: a start, an end and their times make one stamp', async () => {
     await ws.close()
   }
 })
+
+const WHEN_TAG = 'dv000000-0000-4000-a000-000000000004'
+// #reuniao binds `when`; Meeting has no value yet, so the field waits in the tray.
+const tagged = (definition: string) => `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting  :reuniao:
+${drawer(MEETING)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** reuniao
+${drawer(WHEN_TAG)}**** Fields
+${drawer('dv000000-0000-4000-a000-000000000005', ':KIND: fields\n')}***** [[ref:${WHEN}][when]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** when
+${drawer(WHEN, definition)}`
+
+test('an empty Date field says "Pick a date" from the start, and one click opens the picker', async () => {
+  const ws = await launchWith(tagged(':TYPE: date\n:MULTI: false\n'))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
+    await meeting.locator('.outline-item-bullet').first().click()
+    await page.locator('button', { hasText: '+ When' }).first().click()
+    const addRow = page.locator('.property-field-add-row')
+    await expect(addRow).toContainText('Pick a date')
+    await addRow.click()
+    await expect(page.locator('.date-value-picker-typed')).toBeVisible()
+    await expect(page.locator('.date-property-cell .date-property-empty')).toHaveText('Pick a date')
+  } finally {
+    await ws.close()
+  }
+})

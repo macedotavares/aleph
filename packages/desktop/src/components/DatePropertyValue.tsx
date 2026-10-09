@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { dateValueLabel, formatDateValue, parseDateValue, type DateValue } from '@aleph/shared'
 import { DateValuePicker } from './DateValuePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -25,14 +25,22 @@ interface DatePropertyValueProps {
   value: string
   /** The definition's "with time". */
   withTime: boolean
+  /** The value was just made by a click on "Pick a date": the picker opens with the cell. */
+  openOnMount?: boolean
   onNavigate?: (blockId: string) => void
   onChanged?: () => void
 }
 
-export function DatePropertyValue({ valueId, value, withTime, onNavigate, onChanged }: DatePropertyValueProps) {
+export function DatePropertyValue({ valueId, value, withTime, openOnMount = false, onNavigate, onChanged }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
+  // Once, as the cell mounts: the click that made the value was on "Pick a
+  // date", so the picker is what it asked for.
+  useEffect(() => {
+    if (openOnMount && value.trim() === '' && triggerRef.current) setPickerAnchor(triggerRef.current.getBoundingClientRect())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const openPicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()

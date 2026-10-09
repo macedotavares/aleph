@@ -109,6 +109,8 @@ interface PropertyValueOutlineItemProps {
   ancestorIds: string[]
   /** This row removed the field's last value; the field decides where the caret goes. */
   onLastValueRemoved?: () => void
+  /** A Date value the user just made: its picker opens as the cell mounts. */
+  openPickerOnMount?: boolean
   /** Back along the table row to the field's name: ← at the start, Shift+Tab. */
   onToName?: (() => void) | undefined
 }
@@ -144,6 +146,7 @@ function PropertyValueRow({
   propertyValuesMode,
   propertySuggestSaved,
   propertyWithTime = false,
+  openPickerOnMount = false,
   propertySourceTag = null,
   propertyHasSource = false,
   siblingValues,
@@ -732,6 +735,7 @@ function PropertyValueRow({
         valueId={value.id}
         value={value.value}
         withTime={propertyWithTime}
+        openOnMount={openPickerOnMount}
         onNavigate={(id) => { void handleBulletHoist(id) }}
       />
     ) : isBoolean ? (

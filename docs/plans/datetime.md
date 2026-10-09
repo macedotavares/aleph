@@ -241,3 +241,12 @@ own text is left alone.
   the box that stays empty reads as a tick.
 - Tests: `date-value.test.ts`, `org-sync/task-repeat.test.ts` (Emacs's
   output, line for line), `e2e/task-repeat.spec.ts`.
+
+## Review fixes (2026-10-09)
+
+- An empty Date field showed a bare "+" row until a click made its value,
+  and only then the trigger's "Pick a date". The field's add-row now reads
+  "Pick a date" from the start (the definition's note still wins when it
+  has one), and the click that makes the value opens the picker on it
+  (`openPickerOnMount` down to `DatePropertyValue`), so one click does
+  what the words say.
