@@ -79,6 +79,14 @@ export interface OrgBlock {
   kind: string | null
   /** `:QUERY:`. Raw JSON string, never parsed here. */
   queryJson: string | null
+  /**
+   * A list's view (V1, docs/plans/views.md): `:SORT:`, `:GROUP:` and
+   * `:FILTER:` as written, read by the load, which resolves a field's key
+   * as it resolves a value's.
+   */
+  viewSort: string | null
+  viewGroup: string | null
+  viewFilter: string | null
   /** `:TEMPLATE_TAG:`. */
   templateTag: string | null
   /** `:TEMPLATE_SOURCE:`. */
@@ -167,6 +175,9 @@ export const RESERVED_KEYS: readonly string[] = [
   'WITH_TIME',
   'KIND',
   'QUERY',
+  'SORT',
+  'GROUP',
+  'FILTER',
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',
   'COLOR',

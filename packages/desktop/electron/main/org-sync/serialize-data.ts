@@ -35,6 +35,7 @@ import {
   type SerializeData,
 } from '@aleph/org'
 import { readNames } from '../services/names.js'
+import { viewDrawerValues } from '../services/views.js'
 
 /**
  * Collect every `[[id:…` target in `content`.
@@ -177,6 +178,20 @@ function bumpPair(pairs: Map<string, Map<string, number>>, key: string, member: 
   if (inner.size === 0) pairs.delete(key)
 }
 
+/** A list's view as the index keeps it (V1). */
+interface ViewFact {
+  sortBy: string | null
+  sortPropertyId: string | null
+  sortDesc: boolean
+  groupPropertyId: string | null
+  hideDone: boolean
+}
+
+/** The definitions a view names. */
+function viewFields(v: ViewFact): string[] {
+  return [v.sortPropertyId, v.groupPropertyId].filter((p): p is string => p !== null)
+}
+
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
@@ -194,6 +209,8 @@ export class SerializeModel {
   private readonly propRowsOf = new Map<string, PropRowFact[]>()
   /** Block -> the definitions of the tag fields hidden on it (P3), in the order hidden. */
   private readonly hiddenOf = new Map<string, string[]>()
+  /** Block -> its list's view (V1); its fields are named by their drawer keys. */
+  private readonly viewOf = new Map<string, ViewFact>()
 
   // Links out, per block, and the counts they add up to. A live block's text
   // links; every saved query and every value links, trashed or not, as the
@@ -247,7 +264,9 @@ export class SerializeModel {
     for (const id of this.placementsOf.keys()) this.setCanonical(id, reachable)
     for (const id of this.defIds) this.setCanonical(id, reachable)
 
-    for (const holder of new Set([...this.propRowsOf.keys(), ...this.hiddenOf.keys()])) this.setDrawer(holder)
+    for (const holder of new Set([...this.propRowsOf.keys(), ...this.hiddenOf.keys(), ...this.viewOf.keys()])) {
+      this.setDrawer(holder)
+    }
   }
 
   /**
@@ -329,7 +348,10 @@ export class SerializeModel {
     const drawers = new Set<string>()
     for (const id of scope) {
       const d = this.data
-      if (this.propRowsOf.has(id) || d.blockProps.has(id) || this.hiddenOf.has(id) || d.hiddenFields.has(id)) {
+      if (
+        this.propRowsOf.has(id) || d.blockProps.has(id) || this.hiddenOf.has(id) || d.hiddenFields.has(id) ||
+        this.viewOf.has(id) || d.views.has(id)
+      ) {
         drawers.add(id)
       }
     }
@@ -337,9 +359,10 @@ export class SerializeModel {
     for (const holder of this.keyHolders) drawers.add(holder)
     this.keyHolders.clear()
     for (const holder of drawers) {
-      const before = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder)]
+      const before = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder), this.data.views.get(holder)]
       this.setDrawer(holder)
-      if (!sameJson(before, [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder)])) dirty.add(holder)
+      const after = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder), this.data.views.get(holder)]
+      if (!sameJson(before, after)) dirty.add(holder)
     }
 
     return { dirty, read: scope.size }
@@ -431,6 +454,32 @@ export class SerializeModel {
       if (list) list.push(r.property_id)
       else this.hiddenOf.set(r.block_id, [r.property_id])
       bumpPair(this.defHolders, r.property_id, r.block_id, 1)
+    }
+
+    // Each list's view (V1). Its fields are named by their drawer keys, so
+    // a rename moves them as it moves a value's.
+    for (const r of db
+      .prepare(
+        'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views ' +
+          `WHERE 1${where('block_id')}`,
+      )
+      .all() as Array<{
+      block_id: string
+      sort_by: string | null
+      sort_property_id: string | null
+      sort_desc: number
+      group_property_id: string | null
+      hide_done: number
+    }>) {
+      const fact: ViewFact = {
+        sortBy: r.sort_by,
+        sortPropertyId: r.sort_property_id,
+        sortDesc: r.sort_desc === 1,
+        groupPropertyId: r.group_property_id,
+        hideDone: r.hide_done === 1,
+      }
+      this.viewOf.set(r.block_id, fact)
+      for (const p of viewFields(fact)) bumpPair(this.defHolders, p, r.block_id, 1)
     }
   }
 
@@ -600,6 +649,10 @@ export class SerializeModel {
     for (const propertyId of this.hiddenOf.get(id) ?? []) bumpPair(this.defHolders, propertyId, id, -1)
     this.hiddenOf.delete(id)
 
+    const view = this.viewOf.get(id)
+    if (view !== undefined) for (const p of viewFields(view)) bumpPair(this.defHolders, p, id, -1)
+    this.viewOf.delete(id)
+
     this.trashed.delete(id)
     this.ids.delete(id)
   }
@@ -741,6 +794,19 @@ export class SerializeModel {
     }
     if (hidden.length > 0) this.data.hiddenFields.set(holder, hidden)
     else this.data.hiddenFields.delete(holder)
+
+    // The view's lines (V1). A field the file leaves out names nothing, so
+    // its sort or group isn't written.
+    const view = this.viewOf.get(holder)
+    const lines =
+      view === undefined
+        ? null
+        : viewDrawerValues(view, (propertyId) => {
+            const name = g.propDefNames.get(propertyId)
+            return name === undefined ? null : propertyDrawerKey(propertyId, name, g.slugIndex)
+          })
+    if (lines !== null) this.data.views.set(holder, lines)
+    else this.data.views.delete(holder)
   }
 
   // --- globals --------------------------------------------------------------

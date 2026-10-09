@@ -1,5 +1,6 @@
 import { historyScope } from './history-scope.js'
 import type {
+  BlockView,
   Keymap,
   HiddenBlockField,
   NodeVersion,
@@ -1002,6 +1003,15 @@ export async function getSearchQuery(blockId: string): Promise<SearchQuery | nul
 
 export async function setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {
   return invoke<void>('set_search_query', { blockId, query })
+}
+
+/** How the list under a block shows (V1, docs/plans/views.md). */
+export async function getBlockView(blockId: string): Promise<BlockView | null> {
+  return invoke<BlockView | null>('get_block_view', { blockId })
+}
+
+export async function setBlockView(blockId: string, view: BlockView | null): Promise<void> {
+  return invoke<void>('set_block_view', { blockId, view })
 }
 
 // --- a node's history (H2, docs/plans/history.md) ---------------------------

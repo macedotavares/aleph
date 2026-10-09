@@ -51,6 +51,7 @@ import {
   leaveProperties,
 } from './properties-anchor.js'
 import { nodeNames } from './node-names.js'
+import { attachViews, getBlockView, placeInView } from './views.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -565,7 +566,10 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   // difference between row data appearing progressively and landing in one
   // frame.
   finishRows(ctx, items)
-  return items
+  // Each row's own view, for its chip; and this list in its parent's view
+  // (V1, docs/plans/views.md), still in your order.
+  attachViews(ctx.db, items.map((i) => i.block))
+  return parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
 }
 
 /**

@@ -520,6 +520,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'restoreNames':
     case 'setTaskState':
     case 'setSearchQuery':
+    case 'setBlockView':
     case 'linkUnlinkedMention':
       return cmd.blockId
     case 'createPlacement':
@@ -890,6 +891,10 @@ async function applyCommand(
         cmd.fields = change.fields
         cmd.repeat = change.repeat
       }
+      return
+    }
+    case 'setBlockView': {
+      await svc.setBlockView(cmd.blockId, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'setSearchQuery': {

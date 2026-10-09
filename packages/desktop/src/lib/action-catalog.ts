@@ -30,6 +30,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.other-names', name: 'Other names…', group: 'Row' },
   { id: 'row.attach-file', name: 'Attach file…', group: 'Row' },
   { id: 'row.move-to', name: 'Move to…', group: 'Row' },
+  { id: 'row.view', name: 'View…', group: 'Row' },
   { id: 'row.pin', name: 'Pin to sidebar', group: 'Row' },
   { id: 'row.unpin', name: 'Unpin from sidebar', group: 'Row' },
   { id: 'row.turn-into-search', name: 'Turn into search node', group: 'Row' },

@@ -44,6 +44,9 @@ import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { useTypingStepBreaks } from '../hooks/useTypingStepBreaks.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
+import { GroupHead } from './GroupHead.js'
+import { ViewChip } from './ViewChip.js'
+import { viewEntries } from '../lib/view-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
@@ -726,6 +729,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           {decoration.trailingChips}
         </div>
       )}
+      {block?.view !== undefined && (
+        // How the page's list shows (V1).
+        <div className="hoist-title-view">
+          <ViewChip blockId={blockId} parentBlockId={parentId ?? null} view={block.view} />
+        </div>
+      )}
       {role.role === 'property-definition' && decoration.editors && (
         // The hoisted title is its own renderer — it has no `below` slot,
         // so a definition hoisted into its own page showed none of the
@@ -777,6 +786,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           movablePlacement={row?.placement ?? null}
           onMoved={onRelocated}
           protectedBlock={false}
+          // The page shows the title's list: "View…" sets how (V1).
+          listView
           // The main process answers whether it can become Fields or
           // Template; asking is only worth it somewhere under a tag.
           onTagPage={ancestorIds.includes(TAGS_BLOCK_ID)}
@@ -971,21 +982,32 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
         // here too (T7).
         <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
       )}
-      {items.map((item, index) => (
-        <Fragment key={item.block.id}>
+      {viewEntries(items).map((entry) => entry.kind === 'group' ? (
+        // A list with a view shows in its order, a group's head before its
+        // first row (V1, docs/plans/views.md).
+        <GroupHead
+          key={`group:${entry.group.key}`}
+          group={entry.group}
+          parentBlockId={hoistedBlockId}
+          ancestorIds={[...hoistStack, hoistedBlockId]}
+          onHoist={onHoist}
+        />
+      ) : (
+        <Fragment key={entry.item.block.id}>
           <OutlineItem
-            item={item}
+            item={entry.item}
             parentBlockId={hoistedBlockId}
             parentKind={hoistedBlock?.kind ?? null}
             tagContext={tagContext}
             grandparentBlockId={null}
             siblings={items}
-            selfIndex={index}
+            selfIndex={entry.index}
+            viewPrev={entry.prev}
             ancestorIds={[...hoistStack, hoistedBlockId]}
             onHoist={onHoist}
             calendarMeta={calendarMeta}
           />
-          {index === fieldsIndex && addFieldRow}
+          {entry.index === fieldsIndex && addFieldRow}
         </Fragment>
       ))}
       {fieldsIndex === -1 && !hasTemplate && addFieldRow}

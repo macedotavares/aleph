@@ -1,4 +1,4 @@
-import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition } from '@aleph/shared'
+import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -207,6 +207,13 @@ export type Command =
       blockId: string
       before: SearchQuery | null
       after: SearchQuery | null
+    }
+  // A list's view set or cleared (V1, docs/plans/views.md).
+  | {
+      kind: 'setBlockView'
+      blockId: string
+      before: BlockView | null
+      after: BlockView | null
     }
   // A value added to a field, or taken off it. The field is named by its
   // address, so a redo or an undo that adds the value again finds the field

@@ -45,7 +45,8 @@ import { setTrailTag } from '../services/tag-trails.js'
 import { settleLabels } from '../services/labels.js'
 import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
-import { restoreBlock } from '../services/trash.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { setBlockView } from '../services/views.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { serializeWorkspace } from './sync.js'
@@ -340,6 +341,25 @@ describe('a save that reads what changed writes what a full render writes', () =
       const row = createBlock(ctx, 'People', null, HOME, 'zz')
       setBlockKind(ctx, row.block.id, 'search')
       check('kind')
+    })
+  })
+
+  it('after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)', () => {
+    return withWorkspace((ctx, check) => {
+      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: STATUS, desc: true }, groupPropertyId: DIRECTOR, hideDone: true })
+      check('a view')
+      setBlockView(ctx, SEARCH, { sort: { by: 'created', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false })
+      check('a search node sorted')
+      updatePropertyDefinition(ctx, STATUS, { name: 'state' })
+      check('its field renamed')
+      updatePropertyDefinition(ctx, DIRECTOR, { name: 'State' })
+      check('a slug collision')
+      setBlockView(ctx, DAY, { sort: null, groupPropertyId: null, hideDone: true })
+      check('a day hides done tasks')
+      trashBlock(ctx, DIRECTOR)
+      check('its group field trashed')
+      setBlockView(ctx, HOME, null)
+      check('cleared')
     })
   })
 

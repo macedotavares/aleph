@@ -43,6 +43,7 @@ import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
+import { readDrawerView } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { namesColumn, normalizeNames } from '../services/names.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
@@ -119,6 +120,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'block_property_values',
       'block_properties',
       'block_hidden_fields',
+      'block_views',
       'tag_properties',
       'property_definitions',
       'block_search_queries',
@@ -523,6 +525,10 @@ function loadBlockTree(
   const insertHidden = db.prepare(
     'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
   )
+  const insertView = db.prepare(
+    'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+  )
   const insertValueBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
@@ -832,6 +838,21 @@ function loadBlockTree(
       const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
       if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
       insertHidden.run(blockId, propertyId, now)
+    }
+
+    // The list's view (V1, docs/plans/views.md). A field named by a key that
+    // names no definition is dropped, and the rest of the view stays.
+    const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
+    if (view !== null) {
+      insertView.run(
+        blockId,
+        view.sort?.by ?? null,
+        view.sort?.propertyId ?? null,
+        view.sort?.desc === true ? 1 : 0,
+        view.groupPropertyId,
+        view.hideDone ? 1 : 0,
+        now,
+      )
     }
 
     parentStack.push([block.level, blockId])

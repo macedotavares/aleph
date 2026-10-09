@@ -33,6 +33,7 @@ import type {
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
+  BlockView,
   TagSchemaProperty,
   UnlinkedMentions,
   DissolvedLibraryNode,
@@ -563,6 +564,13 @@ export class RecordedLocalDataService implements LocalDataService {
     } catch {}
     await this.raw.setSearchQuery(blockId, query)
     push({ kind: 'setSearchQuery', blockId, before, after: query }, blockId)
+  }
+
+  getBlockView(blockId: string): Promise<BlockView | null> { return this.raw.getBlockView(blockId) }
+  async setBlockView(blockId: string, view: BlockView | null): Promise<void> {
+    const before = await this.raw.getBlockView(blockId)
+    await this.raw.setBlockView(blockId, view)
+    push({ kind: 'setBlockView', blockId, before, after: view }, blockId)
   }
 
   async addPropertyValue(

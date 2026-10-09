@@ -31,6 +31,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'restoreNames':
       case 'setTaskState':
       case 'setSearchQuery':
+      case 'setBlockView':
       case 'linkUnlinkedMention':
       case 'renameTag':
         blocks.add(c.blockId)

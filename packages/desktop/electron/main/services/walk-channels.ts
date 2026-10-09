@@ -274,6 +274,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_code_header: on('blockId'),
   get_search_query: READ,
   set_search_query: on('blockId'),
+  get_block_view: READ,
+  set_block_view: on('blockId'),
   search_matches: READ,
   semantic_search: READ,
   semantic_status: READ,

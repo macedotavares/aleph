@@ -38,6 +38,7 @@ import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { TrashView } from './components/TrashView.js'
+import { SortOffDialog } from './components/SortOffDialog.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -922,6 +923,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         />
         {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
         {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}
+        <SortOffDialog />
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <MainContent mainEl={mainEl} />

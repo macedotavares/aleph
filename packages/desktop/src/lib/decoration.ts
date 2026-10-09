@@ -152,6 +152,12 @@ export interface Decoration {
    * leaving the cell then dropped when it was none of the field's choices.
    */
   mentions: boolean
+  /**
+   * The row heads a group of its list's view (V1, docs/plans/views.md): the
+   * value's node, in a header's dress, at the caption size with its bullet
+   * hidden, keeping its click and its menu. Absent everywhere else.
+   */
+  header?: boolean
 }
 
 /**

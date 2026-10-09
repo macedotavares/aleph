@@ -48,6 +48,7 @@ import type {
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
+  BlockView,
   TagColor,
   TrailTag,
   TagSchemaProperty,
@@ -354,6 +355,9 @@ export interface LocalDataService {
   setCodeHeader(blockId: string, header: string | null): Promise<void>
   getSearchQuery(blockId: string): Promise<SearchQuery | null>
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
+  /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
+  getBlockView(blockId: string): Promise<BlockView | null>
+  setBlockView(blockId: string, view: BlockView | null): Promise<void>
   executeSearchQuery(blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]>
   /** An attachment's bytes into the workspace folder's assets/ (A1,
    *  docs/plans/attachments.md). The link that names it is an ordinary
@@ -622,6 +626,8 @@ class ElectronLocalDataService implements LocalDataService {
   restoreNames(id: string, content: string, names: string[]) { return ipc.restoreNames(id, content, names) }
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
+  getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
+  setBlockView(blockId: string, view: BlockView | null) { return ipc.setBlockView(blockId, view) }
   executeSearchQuery(blockId: string, query: SearchQuery) {
     return ipc.executeSearchQuery(blockId, query)
   }

@@ -88,6 +88,10 @@ import { TaskCheckbox } from './TaskCheckbox.js'
 import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks } from '../lib/task.js'
+import { moveIntoSortedList } from '../lib/sort-off.js'
+import { viewEntries } from '../lib/view-rows.js'
+import { GroupHead } from './GroupHead.js'
+import { ViewChip } from './ViewChip.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -131,6 +135,12 @@ interface OutlineItemProps {
   grandparentBlockId: string | null
   siblings: BlockWithPlacement[]
   selfIndex: number
+  /**
+   * In a list with a view (V1, docs/plans/views.md), the row shown above
+   * this one in its group, which Tab indents under; null at a group's top.
+   * Undefined in a list in your order, where it is `siblings[selfIndex - 1]`.
+   */
+  viewPrev?: BlockWithPlacement | null | undefined
   // ancestorIds: all block IDs from the current hoisted root down to (and including)
   // this block's parent. Passed through the tree so hoisting captures the full path.
   ancestorIds: string[]
@@ -237,6 +247,7 @@ export function OutlineItem({
   grandparentBlockId,
   siblings,
   selfIndex,
+  viewPrev,
   ancestorIds,
   onHoist,
   calendarMeta,
@@ -1254,9 +1265,10 @@ export function OutlineItem({
     const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
-      if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to indent into
-      const prevSibling = siblings[selfIndex - 1]
-      if (!prevSibling) return
+      // Under the row shown above: in a sorted or grouped list, that is the
+      // view's, which your order may put anywhere.
+      const prevSibling = viewPrev !== undefined ? viewPrev : siblings[selfIndex - 1]
+      if (!prevSibling) { ringRowBell(divRef.current); return } // first row — nowhere to indent into
       // Indented under a clone, the row stays local: the clone becomes a
       // wrapper first (the clone rule, docs/plans/library-home-clones.md,
       // D4), so the row doesn't appear under every place of the node.
@@ -1298,7 +1310,7 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, decoration.structural])
+  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural])
 
   const handleShiftTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -1361,6 +1373,8 @@ export function OutlineItem({
     if (placement === null) return
     if (isProcessing.current) return
     if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to move at this level
+    // A sorted list can't show the move: it asks to turn the sort off.
+    if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
     isProcessing.current = true
     try {
       const target = siblings[selfIndex - 1]
@@ -1381,7 +1395,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
@@ -1393,6 +1407,7 @@ export function OutlineItem({
     if (placement === null) return
     if (isProcessing.current) return
     if (selfIndex >= siblings.length - 1) { ringRowBell(divRef.current); return } // last sibling — nowhere to move at this level
+    if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
     isProcessing.current = true
     try {
       const target = siblings[selfIndex + 1]
@@ -1413,7 +1428,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump])
 
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering()
   const handleDeleteBlock = useCallback(async () => {
@@ -2602,6 +2617,8 @@ export function OutlineItem({
     blockId: item.block.id,
     blockKind: isCodeKind ? CODE_KIND : (item.block.kind ?? null),
     protectedBlock: PROTECTED_IDS.has(item.block.id),
+    // Where the row shows its list, "View…" sets how (V1).
+    listView: decoration.belowSlots.includes('children') && decoration.header !== true,
     onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
     onKindChanged: () => {
       ensureExpanded(rowKey)
@@ -2736,9 +2753,10 @@ export function OutlineItem({
       dndDisabled={!decoration.draggable}
           notTreePosition={!decoration.structural}
       pillMode={isPill || isVirtualPill}
-      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind
+      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || decoration.header === true
         ? {
             rowClassName: [
+              decoration.header === true ? 'is-group-header' : null,
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
               taskState !== null ? 'has-task' : null,
@@ -2894,6 +2912,12 @@ export function OutlineItem({
               {decoration.trailingChips}
             </div>
           )}
+          {item.block.view !== undefined && decoration.belowSlots.includes('children') && decoration.header !== true && (
+            // How its list shows (V1): the row says so.
+            <div className="block-decoration-chips">
+              <ViewChip blockId={item.block.id} parentBlockId={parentBlockId || null} view={item.block.view} />
+            </div>
+          )}
           {showCloneEditWarning && livePlaceCount > 1 && (
             <div
               className="clone-edit-warning"
@@ -3042,7 +3066,21 @@ export function OutlineItem({
             // The fields the tag inherits (T7), before its own.
             <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
           )}
-          {hasChildren && !collapsed && children.map((child, index) => {
+          {hasChildren && !collapsed && viewEntries(children).map((entry) => {
+            // A list with a view shows in its order, a group's head before
+            // its first row (V1, docs/plans/views.md).
+            if (entry.kind === 'group') {
+              return (
+                <GroupHead
+                  key={`group:${entry.group.key}`}
+                  group={entry.group}
+                  parentBlockId={item.block.id}
+                  ancestorIds={[...ancestorIds, item.block.id]}
+                  onHoist={onHoist}
+                />
+              )
+            }
+            const { item: child, index, prev } = entry
             // Cycle guard: a block already up the ancestor chain would
             // otherwise recurse forever. Render it with a per-occurrence
             // collapse key (cycle:…) that defaults to collapsed. The user
@@ -3079,6 +3117,7 @@ export function OutlineItem({
                 grandparentBlockId={parentBlockId}
                 siblings={children}
                 selfIndex={index}
+                viewPrev={prev}
                 ancestorIds={[...ancestorIds, item.block.id]}
                 onHoist={onHoist}
                 calendarMeta={childCalendarMeta}

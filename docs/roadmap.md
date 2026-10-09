@@ -141,7 +141,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 
 ```
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
-→ DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 → FD → MD1 → MD2 → MD3
+→ DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD → MD1 → MD2 → MD3
 → W1 → W2 → W3 → E2 → VZ1 → VZ2
 ```
 
@@ -171,8 +171,7 @@ Rationale:
   - **K1 before K2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **TV1** (✅ shipped 2026-10-09; the rationale is archived).
   - **ST1 before VZ2** (✅ ST1 shipped 2026-10-09; the rationale is archived).
-  - **V1 before FD**: group labels and filters set the view layer the
-    fields stage's clauses meet.
+  - **V1 before FD** (✅ V1 shipped 2026-10-09; the rationale is archived).
   - **MD1 before MD2**: the figure brings pdf.js in, and annotation is the
     step on top.
   - **W1 before W2**: the capture window is a second window, drawing one

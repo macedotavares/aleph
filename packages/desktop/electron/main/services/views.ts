@@ -1,0 +1,278 @@
+// A list's view (V1, docs/plans/views.md): how a parent or a search node
+// shows the rows under it. A sort and a group order the list on screen; the
+// file keeps your order, so every edit (Enter, Tab, a paste) still acts in
+// it. Hide completed leaves done tasks out of the list.
+
+import type { Database } from 'better-sqlite3'
+import {
+  FILTER_HIDE_DONE,
+  OPTIONS_KIND,
+  formatViewGroup,
+  formatViewSort,
+  isNoView,
+  parseViewFilter,
+  parseViewGroup,
+  parseViewSort,
+  plainInline,
+  type Block,
+  type BlockView,
+  type BlockWithPlacement,
+  type ViewGroup,
+  type ViewSortKey,
+} from '@aleph/shared'
+import { AppError, nowMs, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
+import { stripOrgLinks } from './placements.js'
+
+interface ViewRow {
+  block_id: string
+  sort_by: string | null
+  sort_property_id: string | null
+  sort_desc: number
+  group_property_id: string | null
+  hide_done: number
+}
+
+function toView(r: ViewRow): BlockView | null {
+  const by = r.sort_by as ViewSortKey | null
+  const sortable = by !== null && (by !== 'field' || r.sort_property_id !== null)
+  const view: BlockView = {
+    sort: sortable ? { by: by!, propertyId: by === 'field' ? r.sort_property_id : null, desc: r.sort_desc === 1 } : null,
+    groupPropertyId: r.group_property_id,
+    hideDone: r.hide_done === 1,
+  }
+  return isNoView(view) ? null : view
+}
+
+const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done'
+
+export function getBlockView(db: Database, blockId: string): BlockView | null {
+  const row = statement(db, `SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id = ?`).get(blockId) as
+    | ViewRow
+    | undefined
+  return row === undefined ? null : toView(row)
+}
+
+/** Every listed block's view, in one read, onto its `view`. */
+export function attachViews(db: Database, blocks: Array<Pick<Block, 'id' | 'view'>>): void {
+  if (blocks.length === 0) return
+  const byId = new Map(blocks.map(b => [b.id, b]))
+  const rows = db
+    .prepare(`SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id IN (SELECT value FROM json_each(?))`)
+    .all(JSON.stringify([...byId.keys()])) as ViewRow[]
+  for (const r of rows) {
+    const view = toView(r)
+    const block = byId.get(r.block_id)
+    if (block !== undefined && view !== null) block.view = view
+  }
+}
+
+/** Sets a block's view; `null`, or a view with nothing in it, clears it. */
+export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null): void {
+  const db = ctx.db
+  if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) throw AppError.notFound(blockId)
+  const field = (id: string | null) =>
+    id === null || statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
+  if (view !== null && !field(view.sort?.propertyId ?? null)) throw AppError.invalidInput('no such field to sort by')
+  if (view !== null && !field(view.groupPropertyId)) throw AppError.invalidInput('no such field to group by')
+  if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
+  const now = nowMs()
+  if (view === null || isNoView(view)) {
+    statement(db, 'DELETE FROM block_views WHERE block_id = ?').run(blockId)
+  } else {
+    statement(
+      db,
+      'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ).run(
+      blockId,
+      view.sort?.by ?? null,
+      view.sort?.by === 'field' ? view.sort.propertyId : null,
+      view.sort?.desc === true ? 1 : 0,
+      view.groupPropertyId,
+      view.hideDone ? 1 : 0,
+      now,
+    )
+  }
+  // A view is something the user made: the block's time moves, as a search
+  // node's does when its query changes.
+  statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
+  ctx.requestOrgSync()
+}
+
+// --- the file ----------------------------------------------------------------
+
+/** A block's view as the load reads it from the drawer; a field `resolve` can't name is dropped. */
+export function readDrawerView(
+  block: { viewSort: string | null; viewGroup: string | null; viewFilter: string | null },
+  resolve: (key: string) => string | null,
+): BlockView | null {
+  const sort = block.viewSort === null ? null : parseViewSort(block.viewSort)
+  const sortField = sort?.fieldKey != null ? resolve(sort.fieldKey) : null
+  const groupKey = block.viewGroup === null ? null : parseViewGroup(block.viewGroup)
+  const view: BlockView = {
+    sort:
+      sort === null || (sort.by === 'field' && sortField === null)
+        ? null
+        : { by: sort.by, propertyId: sort.by === 'field' ? sortField : null, desc: sort.desc },
+    groupPropertyId: groupKey === null ? null : resolve(groupKey),
+    hideDone: block.viewFilter !== null && parseViewFilter(block.viewFilter),
+  }
+  return isNoView(view) ? null : view
+}
+
+/** A view's drawer lines' values, its fields named by `key`; null when nothing is left to write. */
+export function viewDrawerValues(
+  view: { sortBy: string | null; sortPropertyId: string | null; sortDesc: boolean; groupPropertyId: string | null; hideDone: boolean },
+  key: (propertyId: string) => string | null,
+): { sort: string | null; group: string | null; filter: string | null } | null {
+  const by = view.sortBy as ViewSortKey | null
+  const sort =
+    by === null
+      ? null
+      : formatViewSort(
+          { by, propertyId: view.sortPropertyId, desc: view.sortDesc },
+          by === 'field' && view.sortPropertyId !== null ? key(view.sortPropertyId) : null,
+        )
+  const groupKey = view.groupPropertyId === null ? null : key(view.groupPropertyId)
+  const group = groupKey === null ? null : formatViewGroup(groupKey)
+  const filter = view.hideDone ? FILTER_HIDE_DONE : null
+  return sort === null && group === null && filter === null ? null : { sort, group, filter }
+}
+
+// --- a list in its view --------------------------------------------------------
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+/** A row's text as it reads: links as their labels, no markers. */
+function rowText(content: string): string {
+  return plainInline(stripOrgLinks(content)).trim()
+}
+
+interface FieldFacts {
+  name: string
+  type: string
+  /** An option's place among its field's options. */
+  optionRank: Map<string, number>
+  /** Each row's first value. */
+  first: Map<string, { value: string; refId: string | null }>
+}
+
+function fieldFacts(db: Database, propertyId: string, rowIds: string[]): FieldFacts | null {
+  const def = db
+    .prepare('SELECT b.content AS name, pd.type AS type FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE pd.id = ?')
+    .get(propertyId) as { name: string; type: string } | undefined
+  if (def === undefined) return null
+  const options = db
+    .prepare(
+      'SELECT p.block_id AS id FROM placements p WHERE p.parent_id = (' +
+        '  SELECT c.id FROM placements cp JOIN blocks c ON c.id = cp.block_id ' +
+        '  WHERE cp.parent_id = ? AND c.kind = ? AND c.id NOT IN (SELECT block_id FROM trash) ' +
+        '  ORDER BY cp.position LIMIT 1) ' +
+        'AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+    )
+    .pluck()
+    .all(propertyId, OPTIONS_KIND) as string[]
+  const first = new Map<string, { value: string; refId: string | null }>()
+  for (const r of db
+    .prepare(
+      'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref FROM block_properties bp ' +
+        'JOIN block_property_values v ON v.property_id = bp.id ' +
+        'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
+        'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
+    )
+    .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null }>) {
+    if (!first.has(r.block_id)) first.set(r.block_id, { value: r.value, refId: r.ref })
+  }
+  return { name: rowText(def.name), type: def.type, optionRank: new Map(options.map((id, i) => [id, i])), first }
+}
+
+/** Compares two values of one field: an option by its place, a number as one, the rest as text. */
+function compareValues(f: FieldFacts, a: { value: string; refId: string | null }, b: { value: string; refId: string | null }): number {
+  const ra = a.refId !== null ? f.optionRank.get(a.refId) : undefined
+  const rb = b.refId !== null ? f.optionRank.get(b.refId) : undefined
+  if (ra !== undefined && rb !== undefined) return ra - rb
+  if (f.type === 'number') {
+    const na = parseFloat(a.value)
+    const nb = parseFloat(b.value)
+    if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb
+  }
+  return collator.compare(rowText(a.value), rowText(b.value))
+}
+
+/**
+ * The list in its view: done tasks left out when it hides them, and each row
+ * given its place and its group. The rows keep the order they came in (your
+ * order, for a parent's children), so a caller that walks them still walks
+ * the file. Rows with no value of the sort's or the group's field come last,
+ * whichever way the sort runs; a row with several values goes by its first.
+ */
+export function placeInView<T extends BlockWithPlacement>(db: Database, view: BlockView | null, rows: T[]): T[] {
+  if (view === null || isNoView(view)) return rows
+  const listed = view.hideDone ? rows.filter(r => r.block.task !== 'done') : rows
+  if (view.sort === null && view.groupPropertyId === null) return listed
+
+  const ids = listed.map(r => r.block.id)
+  const sortField = view.sort?.by === 'field' && view.sort.propertyId !== null ? fieldFacts(db, view.sort.propertyId, ids) : null
+  const groupField = view.groupPropertyId !== null ? fieldFacts(db, view.groupPropertyId, ids) : null
+
+  const groupOf = (r: T): ViewGroup | null => {
+    if (groupField === null) return null
+    const v = groupField.first.get(r.block.id)
+    if (v === undefined) return { key: '', label: `No ${groupField.name || 'value'}`, nodeId: null }
+    return { key: v.refId ?? `text:${v.value}`, label: rowText(v.value), nodeId: v.refId }
+  }
+
+  const sortValue = (r: T): number | string | { value: string; refId: string | null } | null => {
+    switch (view.sort?.by) {
+      case 'text': {
+        const t = rowText(r.block.content)
+        return t === '' ? null : t
+      }
+      case 'created':
+        return r.block.createdAt
+      case 'edited':
+        return r.block.updatedAt
+      case 'field':
+        return sortField?.first.get(r.block.id) ?? null
+      default:
+        return null
+    }
+  }
+
+  const entries = listed.map((row, index) => ({ row, index, group: groupOf(row), key: sortValue(row) }))
+  const dir = view.sort?.desc === true ? -1 : 1
+  entries.sort((a, b) => {
+    if (groupField !== null) {
+      // Groups in their value's order; the rows with none last.
+      const ga = groupField.first.get(a.row.block.id)
+      const gb = groupField.first.get(b.row.block.id)
+      if (ga === undefined || gb === undefined) {
+        if (ga !== gb) return ga === undefined ? 1 : -1
+      } else {
+        const g = compareValues(groupField, ga, gb)
+        if (g !== 0) return g
+      }
+    }
+    if (view.sort !== null) {
+      if (a.key === null || b.key === null) {
+        if (a.key !== b.key) return a.key === null ? 1 : -1
+      } else {
+        const c =
+          typeof a.key === 'number' && typeof b.key === 'number'
+            ? a.key - b.key
+            : typeof a.key === 'string' && typeof b.key === 'string'
+              ? collator.compare(a.key, b.key)
+              : sortField !== null && typeof a.key === 'object' && typeof b.key === 'object'
+                ? compareValues(sortField, a.key, b.key)
+                : 0
+        if (c !== 0) return c * dir
+      }
+    }
+    return a.index - b.index
+  })
+  entries.forEach((e, rank) => {
+    e.row.view = { rank, group: e.group, sorted: view.sort !== null }
+  })
+  return listed
+}

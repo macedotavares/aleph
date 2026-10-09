@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
+import { moveIntoSortedList } from '../../lib/sort-off.js'
 import {
   historyStore,
   recordMovePlacement,
@@ -591,6 +592,11 @@ export function useOutlinerDnD({
     }
 
     async function performPlacementToPlacement(state: DragState, target: DropTarget & { kind: 'placement' }) {
+      // A drag within a sorted list can't show where the rows went: it asks
+      // to turn the sort off first (V1, docs/plans/views.md). Rows dragged
+      // in from elsewhere land in their sorted place.
+      const within = state.startParentBlockIds.every((p) => p === target.newParentId)
+      if (within && !(await moveIntoSortedList(target.newParentId))) return
       // One undo step for the whole drag, as a selection's Tab or Move to… is.
       await historyStore.batch('drop', () => movePlacements(state, target), state.draggedBlockIds[0] ?? null)
     }

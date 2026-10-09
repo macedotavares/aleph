@@ -12,6 +12,7 @@ import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
 import { notCode } from './code-blocks.js'
 import { DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL } from './date-values.js'
+import { attachViews, getBlockView, placeInView } from './views.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -846,7 +847,25 @@ const SYSTEM_BLOCK_EXCLUSION_SQL = `
            AND b.id NOT IN (SELECT id FROM property_definitions)
            AND COALESCE(b.kind, '') NOT IN (${CONTAINER_KINDS.map(quote).join(', ')})`
 
+/**
+ * A search node's results, in its view (V1, docs/plans/views.md): sorted,
+ * grouped, done tasks left out when it hides them. Results have no order of
+ * their own in the file, so they arrive in the view's.
+ */
 export async function executeSearchQuery(
+  ctx: Ctx,
+  blockId: string,
+  query: SearchQuery,
+): Promise<BlockWithPlacement[]> {
+  const results = await matchSearchQuery(ctx, blockId, query)
+  attachViews(ctx.db, results.map(r => r.block))
+  const viewed = placeInView(ctx.db, getBlockView(ctx.db, blockId), results)
+  return viewed.some(r => r.view !== undefined)
+    ? [...viewed].sort((a, b) => (a.view?.rank ?? 0) - (b.view?.rank ?? 0))
+    : viewed
+}
+
+async function matchSearchQuery(
   ctx: Ctx,
   blockId: string,
   query: SearchQuery,

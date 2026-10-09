@@ -52,6 +52,9 @@ interface BlockContextMenuProps {
   onTurnIntoCode?: (() => void) | undefined
   onTurnIntoText?: (() => void) | undefined
   onPickLanguage?: (() => void) | undefined
+  // How the list under the block shows (V1, docs/plans/views.md): sort,
+  // filter, group. Where the rendering shows the block's children.
+  onView?: (() => void) | undefined
   // Pin or unpin to the sidebar. Mutually exclusive — caller passes
   // whichever matches the current pin state. Hidden for anchor blocks.
   onPin?: (() => void) | undefined
@@ -113,6 +116,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
     out.push('divider')
   }
   add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+  add('view', 'View…', p.onView)
   add('pin', 'Pin to sidebar', p.onPin)
   add('unpin', 'Unpin from sidebar', p.onUnpin)
   add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)

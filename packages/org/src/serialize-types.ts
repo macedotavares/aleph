@@ -71,6 +71,12 @@ export interface SerializeData {
   blockKinds: Map<string, string>
   blockSearchQueries: Map<string, string>
   /**
+   * blockId -> its list's view (V1, docs/plans/views.md), as the drawer
+   * lines' values: a field already named by its drawer key. Absent for a
+   * list in your order, every row.
+   */
+  views: Map<string, { sort: string | null; group: string | null; filter: string | null }>
+  /**
    * Code block id -> its header (C3): what follows `#+begin_src`, the
    * language first. A code block that names no language is absent.
    */
@@ -132,6 +138,7 @@ export function emptySerializeData(): SerializeData {
     requiredByContainer: new Map(),
     blockKinds: new Map(),
     blockSearchQueries: new Map(),
+    views: new Map(),
     codeHeaders: new Map(),
     templateTags: new Map(),
     templateSources: new Map(),

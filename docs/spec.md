@@ -159,8 +159,8 @@ old MVP's thin publishing lands.
   in another place; the file writes the node once, in full, at its home
   (§7).
 - Knowledge is relational. References are first-class.
-- A view you configure is a block. A search node's query, and later a sort,
-  filter or group, or a trail, live in the file, so the workspace rebuilds
+- A view you configure is a block. A search node's query, a list's sort,
+  filter and group (§11.16), or a trail, live in the file, so the workspace rebuilds
   from its text. Transient view state (collapse, scroll, the graph's layout)
   stays local (§15.1). *(2026-10-05)*
 
@@ -2594,7 +2594,7 @@ Next day and the date picker.
 
 Right-click on a row (Ctrl+click on the Mac), with the entries its role
 allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
-Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Pin to
+Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · View… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
 block · Turn into Fields / Turn into Template · Show in graph · Duplicate /
 Duplicate N blocks · Delete block
@@ -2723,6 +2723,41 @@ its stops under it, which Emacs reads as a heading with links.
   becomes the trail's own; on the day, in the trail's row in the day's
   outline, the walk leaving Walks. An undo of Keep forgets the note and
   offers the walk again; a walk kept again reads by the latest trail.
+
+### 11.16 Sort, Filter and Group
+
+V1, 2026-10-09 (`docs/plans/views.md`). How the list under a block shows:
+a view, set on a parent or a search node and kept in the file on it
+(`:SORT:`, `:GROUP:`, `:FILTER:`, §15). The file keeps your order.
+
+- **View…**, on the row menu, the page title's and the palette, opens a
+  panel under the row: Sort (your order, text, date created, date edited,
+  or a field; ascending or descending), Group (none, or a field) and
+  Completed (show, hide). Each change saves at once, one undo step. The
+  view applies wherever the list shows, and to a search node's results.
+- **Sorting** compares text as it reads, numbers by value; a field by its
+  first value: an option by its place among the field's options, a number
+  as one, a date by its day. Rows with no value come last either way; ties
+  keep your order.
+- **Grouping** by a field's first value, in the value's order, the rows
+  with none last under "No <field>". A value that is a node heads its
+  group as the node's row in a header's dress: the caption size,
+  semibold, its bullet hidden, its menu kept; a click opens the node. Any
+  other value heads it as a plain label.
+- **Hide completed** leaves done tasks out of the list.
+- **Editing in a view.** Every edit reads your order: Enter makes a row
+  after this one in the file, shown where the sort puts it; Tab indents
+  under the row shown above, in its group. A move by hand (Cmd+Shift+↑/↓,
+  a drag within the list) in a sorted list asks "Turn the sort off?"
+  first: yes turns it off, keeping the group and filter, and moves. Rows
+  dragged in from elsewhere land in their sorted place.
+- **The chip.** A row whose list has a view names it after its text,
+  muted ("Created ↓ · By status · Done hidden"), the sentence in its
+  tooltip; a page, under its title. A click opens View….
+
+Not built: copying a view with a Duplicate or a paste, a second sort key,
+grouping by tag. The sidebar's pins and a link's peek show the filter in
+your order.
 
 ---
 ## 12. Visual Graph
@@ -3228,6 +3263,9 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
 :KIND: search|code|trail|fields|template|options
 :QUERY: <one-line JSON>                 search nodes
+:SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
+:GROUP: field <key>                     a list's groups
+:FILTER: hide-done                      a list's filter
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies
 :REQUIRED: <key> <key>                  Fields containers
@@ -3242,7 +3280,7 @@ A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 Date, `:WITH_TIME: true` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST WITH_TIME LAST_REPEAT KIND
-QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
+QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four
@@ -3339,6 +3377,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `property_definitions` | `id` (the definition's block), `type`, `multi`, `values_mode`, `suggest_saved` |
 | `tag_properties` | `tag`, `property_id`, `position`, `required`: derived from each tag's `Fields` |
 | `block_search_queries` | a search node's query JSON |
+| `block_views` | a list's view: its sort, its group's field, whether it hides done tasks (V1) |
 | `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
 | `org_preamble` | the lines before the first heading |
 | `trash` | trashed block IDs and when; survives the rebuild, and the Trash reads each block back from history (§8.1) |

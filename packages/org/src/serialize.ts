@@ -57,6 +57,7 @@ function isEmptyCalendarSubtree(
   if ((data.tags.get(blockId)?.length ?? 0) > 0) return false
   if ((data.blockProps.get(blockId)?.length ?? 0) > 0) return false
   if (data.hiddenFields.has(blockId)) return false
+  if (data.views.has(blockId)) return false
 
   const kids = data.children.get(blockId)
   if (kids === undefined) return true
@@ -162,6 +163,13 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true): strin
       const q = data.blockSearchQueries.get(blockId)
       if (q !== undefined) out.push(`:QUERY: ${q}\n`)
     }
+  }
+  // How the list under it shows (V1), after what a search node lists.
+  const view = data.views.get(blockId)
+  if (view !== undefined) {
+    if (view.sort !== null) out.push(`:SORT: ${view.sort}\n`)
+    if (view.group !== null) out.push(`:GROUP: ${view.group}\n`)
+    if (view.filter !== null) out.push(`:FILTER: ${view.filter}\n`)
   }
   if (templateTag !== undefined && templateTag !== '') {
     out.push(`:TEMPLATE_TAG: ${templateTag}\n`)

@@ -1,0 +1,114 @@
+# V1 — Sort, filter and group
+
+From `TASKS.md`, Outliner: "Sort, filter and group for outlines and search
+nodes" (filed 2026-10-04) and "Hide completed tasks" (filed 2026-10-07),
+with your answers of 2026-10-08. One stage: hiding completed tasks is the
+first filter.
+
+**Status: planned and shipped 2026-10-09, overnight** (As built, below).
+
+## Your answers
+
+- Sort, filter and group join phase 1, group's headers included, ahead of
+  T8's other views (Parked) (2026-10-08).
+- A sort is a view, kept as a drawer key on the parent or the search node;
+  the file keeps your order, and a drag in a sorted list offers to turn
+  the sort off (2026-10-08).
+- A group is headed by the value's node as a row in a header's dress
+  (caption type, no bullet), keeping the row's click and menu (rule §10); a
+  value that isn't a node (text, a number) gets a plain label (2026-10-08).
+- Hide completed tasks is a filter on each outline, set on a parent or a
+  search node and kept in the file; no app-wide switch (2026-10-08).
+
+## The design
+
+**Where it's set.** "View…" on a row's menu, the page title's, and the
+palette's: a small panel under the row with Sort (your order, text, date
+created, date edited, or a field; ascending or descending), Group (none,
+or a field) and Completed (show, hide). Each change is saved at once and
+is one undo step. It applies to the list under that block wherever the
+list shows (the row's children, its page) and to a search node's
+results.
+
+**In the file.** Three keys on the block's drawer, after `:QUERY:`, each
+written only when set:
+
+```
+:SORT: created desc        text, created or edited; or field <key>; desc when high to low
+:GROUP: field status       a field, by its drawer key, as :HIDDEN: names one
+:FILTER: hide-done
+```
+
+A field is named by its drawer key, so a rename moves the key, as it
+moves a value's. A key that names no field loads as no sort or no group.
+
+**Showing a list.** The list's rows arrive in your order, each with its
+place in the view and its group. The outline draws them in the view's
+order, a group's head before its first row. Every edit reads the list in
+your order, so a new row's position is always between two neighbours in
+the file:
+
+- Enter makes a row after this one in your order; the list shows it where
+  the sort puts it.
+- Tab indents under the row shown above, in its group.
+- A move by hand (Cmd+Shift+↑/↓, a drag within the list) in a sorted list
+  asks first: "Turn the sort off?" Yes turns it off (the group and filter
+  stay) and moves; no leaves both. Rows dragged in from elsewhere land in
+  their sorted place.
+
+**Sorting.** Text compares as it reads (links by their labels, numbers by
+value); a field compares its first value: an option by its place among
+the field's options, a number as a number, a date by its day, the rest as
+text. Rows with no value come last, whichever way the sort runs. Ties keep
+your order.
+
+**Grouping.** By a field's first value. Groups follow the value's order
+(an option field's options, as listed); the rows with none come last,
+under "No <field>". A value that is a node heads its group as that node's
+row, in a header's dress: the caption size, semibold, its bullet hidden
+with its column kept, its menu kept, and a click opens the node. Any
+other value heads it as a plain label.
+
+**Hide completed.** Done tasks (a ticked checkbox, or a tag's task in its
+done state) leave the list.
+
+**Saying so.** A row whose list has a view shows a muted chip after its
+text naming it ("Created ↓ · By status · Done hidden"), the sentence in
+its tooltip; on a page, under the title. A click opens View….
+
+## Not in V1
+
+- A view isn't copied with a Duplicate, a copy or a paste.
+- One sort key; no grouping by tag; a multi-valued field groups by its
+  first value.
+- The sidebar's pins and a link's peek show the filter, in your order.
+
+## Tests
+
+- Unit: the drawer round trip, a rename moving the key, sorting and
+  grouping with options, hiding done tasks, clearing; the writer's save
+  equal to a full render; the kept index equal to a rebuild after a
+  view's field went to the trash.
+- e2e: a grouped, sorted list and its heads; Tab under the row shown
+  above; View… hiding completed tasks, in the file, undone; a move in a
+  sorted list asking, then moving.
+
+## As built (2026-10-09)
+
+- Migration v41: `block_views` (sort key, sort field, direction, group
+  field, hide done). Loaded from the drawer by `readDrawerView`; written
+  by the writer's model, which tracks the fields a view names so a rename
+  re-renders the drawer (`viewDrawerValues`); watched by a writer
+  trigger; carried by history's restore and the Trash. `settleViews`
+  drops a sort or group whose field the file leaves out, at each open.
+- `services/views.ts`: `getBlockView`, `setBlockView`, `attachViews` (a
+  row's own view, for its chip) and `placeInView` (the filter, then each
+  row's `view`: its rank, its group, whether the list is sorted). It runs
+  in `getChildren` and on a search node's results, which arrive in the
+  view's order since they have none of their own.
+- Renderer: `lib/view-rows.ts` lays a list out; `GroupHead` (the node's
+  `OutlineItem` with the new `header` decoration, or a label);
+  `ViewPanel`; `ViewChip`; `lib/sort-off.ts` and `SortOffDialog` for the
+  question; the `setBlockView` undo step.
+- Tests: `services/views.test.ts`, `org-writer.test.ts`,
+  `kept-index.test.ts`, `e2e/views.spec.ts`.

@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
+import type { BlockKind, BlockView, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -37,6 +37,7 @@ import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
 import * as walks from '../services/walks.js'
+import * as views from '../services/views.js'
 import * as nodeHistory from '../history/restore.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
@@ -239,6 +240,10 @@ export const HANDLERS: Record<string, Handler> = {
   semantic_status: (c) => semantic.semanticStatus(c),
   execute_search_query: (c, x) =>
     search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+
+  // --- a list's view (V1, docs/plans/views.md) --------------------------------
+  get_block_view: (c, x) => views.getBlockView(c.db, a(x, 'blockId')),
+  set_block_view: (c, x) => views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view')),
 
   // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),

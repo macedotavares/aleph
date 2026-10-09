@@ -73,6 +73,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
         `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
         `DELETE FROM block_properties WHERE block_id ${IN}`,
         `DELETE FROM block_hidden_fields WHERE block_id ${IN}`,
+        `DELETE FROM block_views WHERE block_id ${IN}`,
         `DELETE FROM block_tags WHERE block_id ${IN}`,
         `DELETE FROM block_search_queries WHERE block_id ${IN}`,
         `DELETE FROM placements WHERE block_id ${IN} OR parent_id ${IN}`,
@@ -107,4 +108,18 @@ export function settleFieldSources(db: Database): void {
     'DELETE FROM block_hidden_fields WHERE property_id IN (SELECT block_id FROM trash) ' +
       'OR property_id NOT IN (SELECT id FROM property_definitions)',
   ).run()
+  settleViews(db)
+}
+
+/**
+ * A view as the file keeps it (V1): a field the file leaves out (a
+ * definition in the trash, or gone) is named by nothing, so the sort or the
+ * group on it goes, and a view left with nothing goes too.
+ */
+export function settleViews(db: Database): void {
+  const gone = (col: string) =>
+    `${col} IS NOT NULL AND (${col} IN (SELECT block_id FROM trash) OR ${col} NOT IN (SELECT id FROM property_definitions))`
+  db.prepare(`UPDATE block_views SET sort_by = NULL, sort_property_id = NULL, sort_desc = 0 WHERE ${gone('sort_property_id')} OR (sort_by = 'field' AND sort_property_id IS NULL)`).run()
+  db.prepare(`UPDATE block_views SET group_property_id = NULL WHERE ${gone('group_property_id')}`).run()
+  db.prepare('DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0').run()
 }

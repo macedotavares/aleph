@@ -5368,3 +5368,83 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   user-select: none;
   pointer-events: none;
 }
+
+/* A list's view (V1, docs/plans/views.md). The chip on a row, and under a
+   page's title, names how its list shows; a click opens View…. */
+.view-chip {
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-chip:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.hoist-title-view {
+  display: flex;
+  margin-top: var(--space-2);
+}
+
+/* A group's head: the value's node as its row, in a header's dress — the
+   caption size, the bullet hidden (its column kept, so the text lines up
+   with the rows under it), its menu kept; a click opens the node. */
+.outline-item-row.is-group-header {
+  margin-top: var(--space-4);
+}
+
+.outline-item-row.is-group-header .outline-item-bullet {
+  visibility: hidden;
+}
+
+.view-group-head {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-group-head:hover {
+  color: var(--color-text);
+}
+
+/* A value that isn't a node, and the rows with none: a plain label where a
+   head's text sits. */
+.view-group-label {
+  margin-top: var(--space-4);
+  padding: 2px 0 2px 24px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-muted);
+}
+
+/* View…: a label column and its control, one line each. */
+.view-panel {
+  z-index: 1000;
+  min-width: 280px;
+  padding: var(--space-4);
+}
+
+.view-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.view-panel-row {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.view-panel-label {
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}

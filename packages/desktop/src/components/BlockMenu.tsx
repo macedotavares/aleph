@@ -4,6 +4,7 @@ import { BlockContextMenu, blockMenuEntries, type MenuExtra } from './BlockConte
 import { useProvideActions } from '../lib/action-registry.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
+import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
@@ -67,6 +68,8 @@ interface BlockMenuProps {
   onPickLanguage?: (() => void) | undefined
   /** The block's name is not the user's to give others here: a day's is its date. */
   namesFixed?: boolean | undefined
+  /** The rendering shows the block's list: "View…" sets how (V1). */
+  listView?: boolean | undefined
 }
 
 /**
@@ -112,6 +115,7 @@ export function BlockMenu({
   extraItems,
   onPickLanguage,
   namesFixed,
+  listView,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
@@ -134,6 +138,8 @@ export function BlockMenu({
   const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
   // The names editor (docs/plans/other-names.md), under the rendering.
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
+  // The list's view (V1), under the rendering.
+  const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
 
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
 
@@ -150,6 +156,7 @@ export function BlockMenu({
     onToggleCheckbox: batch ? undefined : onToggleCheckbox,
     // A node's names belong to one block too.
     onOtherNames: batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current),
+    onView: batch || listView !== true ? undefined : () => setViewAnchor(anchorRef.current),
     hasCheckbox,
     canDelete,
     // On a row of a multi-selection, Delete takes the whole selection.
@@ -190,6 +197,9 @@ export function BlockMenu({
       )}
       {namesAnchor && (
         <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => setNamesAnchor(null)} />
+      )}
+      {viewAnchor && (
+        <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={viewAnchor} onClose={() => setViewAnchor(null)} />
       )}
       {labelPill && (
         <LinkLabelEditor

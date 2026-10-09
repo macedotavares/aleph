@@ -37,6 +37,7 @@ import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.
 import { copyRows } from '../services/rows-clipboard.js'
 import { parseOrgDate, type PasteReceipt } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
+import { setBlockView } from '../services/views.js'
 import { setTrailTag } from '../services/tag-trails.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { loadWorkspace } from './load.js'
@@ -125,6 +126,10 @@ function snapshot(db: Database) {
   const trash = all<{ block_id: string }>(
     'SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM blocks) ORDER BY 1',
   ).map(r => r.block_id)
+  // A list's view (V1), as the file names it.
+  const views = all<Record<string, unknown>>(
+    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views ORDER BY 1',
+  )
   const settings = [
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
@@ -144,6 +149,7 @@ function snapshot(db: Database) {
     properties,
     values,
     hidden,
+    views,
     trash,
     settings,
     search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
@@ -388,6 +394,20 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('rebuilt')
     expectSame(kept, rebuilt)
     expect(kept.hidden).toEqual([])
+  })
+
+  it('after views set, and the field one sorts by goes to the trash (V1)', () => {
+    const { kept, rebuilt } = session(ctx => {
+      const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
+      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating.id, desc: true }, groupPropertyId: STATUS, hideDone: true })
+      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: false })
+      deletePropertyDefinition(ctx, rating.id)
+    })
+    expectSame(kept, rebuilt)
+    // The group and the filter stay; the sort and the view sorted alone go.
+    expect(kept.views).toEqual([
+      { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: STATUS, hide_done: 1 },
+    ])
   })
 
   it('after the definition a tag\'s checkbox maps onto goes to the trash', () => {

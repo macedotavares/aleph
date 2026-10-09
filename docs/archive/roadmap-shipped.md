@@ -1149,6 +1149,22 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, V1 — sort, filter and group (✅ shipped 2026-10-09)
+
+Planned in [`plans/views.md`](../plans/views.md). The queue's rationale,
+moved when it shipped:
+
+  - **V1 before FD**: group labels and filters set the view layer the
+    fields stage's clauses meet.
+
+What shipped (As built): View… on a row's menu, the title's and the
+palette's sets a list's sort (text, created, edited or a field, either
+way), its group (a field, headed by the value's node as a row in a
+header's dress, or a label) and Hide completed, kept in the file as
+`:SORT:`, `:GROUP:` and `:FILTER:`; the file keeps your order, Tab indents
+under the row shown above, and a move by hand in a sorted list asks to
+turn the sort off. A chip names the view on its row.
+
 ## Phase 1, ST1 — the sticky trail (✅ shipped 2026-10-09)
 
 Planned in [`plans/sticky-trail.md`](../plans/sticky-trail.md). The queue's

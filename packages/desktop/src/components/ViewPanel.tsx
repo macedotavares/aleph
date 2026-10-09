@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from 'react'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { PortaledAutocomplete } from './AutocompletePopups.js'
+import { Select } from './buttons/Select.js'
+import { SegmentedControl } from './buttons/SegmentedControl.js'
+import { useDismiss } from '../hooks/useDismiss.js'
+import { useChildren } from '../hooks/useChildren.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import { localDataService } from '../services/local-data-service.js'
+import { contentToPlainText } from '../lib/render-links.js'
+
+// "View…" (V1, docs/plans/views.md): how the list under a block shows.
+// Sort by its text, its times or a field, either way; group by a field;
+// hide completed tasks. Each change is saved at once, one undo step, and
+// kept in the file on the block; the file keeps your order.
+
+const NONE = ''
+
+const DIRECTIONS = [
+  { id: 'asc', label: 'Ascending' },
+  { id: 'desc', label: 'Descending' },
+] as const
+
+const COMPLETED = [
+  { id: 'show', label: 'Show' },
+  { id: 'hide', label: 'Hide' },
+] as const
+
+/** A sort's key in the select: one of the three, or `field:<id>`. */
+function sortValue(view: BlockView): string {
+  const s = view.sort
+  if (s === null) return NONE
+  return s.by === 'field' ? `field:${s.propertyId ?? ''}` : s.by
+}
+
+export function ViewPanel({
+  blockId,
+  parentBlockId,
+  anchorEl,
+  onClose,
+}: {
+  blockId: string
+  /** The list the block's own row sits in, whose chip on the row shows the view. */
+  parentBlockId: string | null
+  anchorEl: HTMLElement | null
+  onClose: () => void
+}) {
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  useDismiss(surfaceRef, onClose)
+  const { bump } = useDataVersion()
+  const [view, setView] = useState<BlockView | null>(null)
+  const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
+  const fields = definitions
+    .map((d) => ({ id: d.block.id, name: contentToPlainText(d.block.content).trim() }))
+    .filter((f) => f.name !== '')
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  useEffect(() => {
+    let cancelled = false
+    void localDataService.getBlockView(blockId).then((v) => {
+      if (!cancelled) setView(v ?? NO_VIEW)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [blockId])
+
+  const save = async (next: BlockView) => {
+    setView(next)
+    await localDataService.setBlockView(blockId, next)
+    bump([`children:${blockId}`, `block:${blockId}`, `search:${blockId}`, ...(parentBlockId ? [`children:${parentBlockId}`] : [])])
+  }
+
+  if (view === null) return null
+  const sortBy = (value: string) => {
+    if (value === NONE) return void save({ ...view, sort: null })
+    const [by, id] = value.startsWith('field:') ? ['field', value.slice('field:'.length)] : [value, null]
+    void save({ ...view, sort: { by: by as ViewSortKey, propertyId: id, desc: view.sort?.desc ?? false } })
+  }
+
+  return (
+    <PortaledAutocomplete className="view-panel" anchorEl={anchorEl} surfaceRef={surfaceRef}>
+      <div className="view-panel-body" role="group" aria-label="View">
+        <label className="view-panel-row">
+          <span className="view-panel-label">Sort</span>
+          <Select className="select" aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
+            <option value={NONE}>Your order</option>
+            <option value="text">Text</option>
+            <option value="created">Date created</option>
+            <option value="edited">Date edited</option>
+            {fields.map((f) => (
+              <option key={f.id} value={`field:${f.id}`}>
+                {f.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        {view.sort !== null && (
+          <div className="view-panel-row">
+            <span className="view-panel-label" />
+            <SegmentedControl
+              segments={DIRECTIONS}
+              value={view.sort.desc ? 'desc' : 'asc'}
+              onChange={(d) => void save({ ...view, sort: { ...view.sort!, desc: d === 'desc' } })}
+              label="Sort direction"
+            />
+          </div>
+        )}
+        <label className="view-panel-row">
+          <span className="view-panel-label">Group</span>
+          <Select
+            className="select"
+            aria-label="Group by"
+            value={view.groupPropertyId ?? NONE}
+            onChange={(e) => void save({ ...view, groupPropertyId: e.target.value === NONE ? null : e.target.value })}
+          >
+            <option value={NONE}>None</option>
+            {fields.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <div className="view-panel-row">
+          <span className="view-panel-label">Completed</span>
+          <SegmentedControl
+            segments={COMPLETED}
+            value={view.hideDone ? 'hide' : 'show'}
+            onChange={(c) => void save({ ...view, hideDone: c === 'hide' })}
+            label="Completed tasks"
+          />
+        </div>
+      </div>
+    </PortaledAutocomplete>
+  )
+}

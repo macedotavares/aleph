@@ -66,7 +66,7 @@ const ids = (list: Iterable<string>) => JSON.stringify([...list])
 const IN = 'IN (SELECT value FROM json_each(?))'
 
 /** The per-block tables, in the order they are written back. */
-const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_hidden_fields', 'trash'] as const
+const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_hidden_fields', 'block_views', 'trash'] as const
 
 export function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
   const b = ids(blocks)
@@ -142,7 +142,10 @@ function ownSignature(db: Database, id: string): string | null {
     .all(id)
   const query = db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(id) ?? null
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
-  return JSON.stringify([block, tags, props, query, hidden])
+  const view = db
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views WHERE block_id = ?')
+    .get(id) ?? null
+  return JSON.stringify([block, tags, props, query, hidden, view])
 }
 
 interface Child {
@@ -405,5 +408,25 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   live.prepare('DELETE FROM block_hidden_fields WHERE block_id = ?').run(to)
   for (const h of version.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ?').pluck().all(from) as string[]) {
     if (definition(h)) live.prepare('INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(to, h, now)
+  }
+
+  // The list's view (V1); a field gone since is left out of it.
+  live.prepare('DELETE FROM block_views WHERE block_id = ?').run(to)
+  const view = version
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views WHERE block_id = ?')
+    .get(from) as
+    | { sort_by: string | null; sort_property_id: string | null; sort_desc: number; group_property_id: string | null; hide_done: number }
+    | undefined
+  if (view !== undefined) {
+    const sortGone = view.sort_property_id !== null && !definition(view.sort_property_id)
+    const group = view.group_property_id !== null && definition(view.group_property_id) ? view.group_property_id : null
+    const sortBy = sortGone ? null : view.sort_by
+    if (sortBy !== null || group !== null || view.hide_done === 1) {
+      live
+        .prepare(
+          'INSERT INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(to, sortBy, sortGone ? null : view.sort_property_id, sortGone ? 0 : view.sort_desc, group, view.hide_done, now)
+    }
   }
 }

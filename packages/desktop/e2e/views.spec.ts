@@ -1,0 +1,144 @@
+// A list's view (V1, docs/plans/views.md): sorted, grouped under the
+// value's node as a head, done tasks hidden; kept in the file on the block;
+// the file keeps your order, so Tab indents under the row shown above, and a
+// move by hand in a sorted list asks to turn the sort off.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-09 Fri 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const FRUIT = 'v1000000-0000-4000-a000-000000000001'
+const CHORES = 'v1000000-0000-4000-a000-000000000002'
+const DATE = 'v1000000-0000-4000-a000-000000000003'
+const STATUS = 'v1000000-0000-4000-a000-000000000010'
+const TODO = 'v1000000-0000-4000-a000-000000000011'
+const DOING = 'v1000000-0000-4000-a000-000000000012'
+const id = (n: number) => `v1000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Fruit
+${drawer(FRUIT, ':SORT: text\n:GROUP: field status\n')}**** Pear
+${drawer(id(1), `:status: [[id:${TODO}][To do]]\n`)}**** Apple
+${drawer(id(2), `:status: [[id:${DOING}][Doing]]\n`)}**** Date
+${drawer(DATE, `:status: [[id:${TODO}][To do]]\n`)}**** Fig
+${drawer(id(3))}*** Chores
+${drawer(CHORES)}**** Shopping
+${drawer(id(4))}**** DONE Dishes
+${drawer(id(5))}**** Laundry
+${drawer(id(6))}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** status
+${drawer(STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer('v1000000-0000-4000-a000-000000000013', ':KIND: options\n')}***** To do
+${drawer(TODO)}***** Doing
+${drawer(DOING)}`
+
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+/** The drawer of a block's heading in the file. */
+const drawerOf = (ws: Workspace, blockId: string) => {
+  const text = org(ws)
+  const at = text.indexOf(`:ID: ${blockId}`)
+  return at === -1 ? '' : text.slice(at, text.indexOf(':END:', at))
+}
+const row = (page: Page, blockId: string) => page.locator(`.outline-item-row[data-row-block-id="${blockId}"]`).first()
+const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
+
+/** What a list under a row shows, in order: heads, labels and rows' text. */
+function shown(page: Page, blockId: string): Promise<string[]> {
+  return page.evaluate((id) => {
+    const item = document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`)?.parentElement
+    const list = item?.querySelector(':scope > .outline-item-children')
+    if (!list) return []
+    // The list's own entries: those whose nearest row up is this one.
+    return [...list.querySelectorAll('.view-group-label, .outline-item')]
+      .filter((el) => el.parentElement?.closest('.outline-item') === item)
+      .map((el) =>
+        el.classList.contains('view-group-label')
+          ? `[${el.textContent}]`
+          : el.querySelector(':scope > .outline-item-row.is-group-header')
+            ? `[${el.querySelector('.view-group-head')?.textContent ?? ''}]`
+            : (el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent ?? ''),
+      )
+  }, blockId)
+}
+
+async function open(page: Page, blockId: string): Promise<void> {
+  await row(page, blockId).locator('.outline-item-bullet').first().click()
+}
+
+test('a grouped, sorted list shows each group under its value, and says so on its row', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, FRUIT)
+    await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
+    await expect(row(page, FRUIT).locator('.view-chip')).toHaveText('Text ↑ · By status')
+
+    // Tab indents under the row shown above, whatever your order says.
+    await text(page, 'Pear').click()
+    await page.keyboard.press('Tab')
+    await expect(page.locator(`.outline-item-row[data-row-block-id="${DATE}"]`).locator('xpath=..').getByText('Pear')).toBeVisible()
+    await expect.poll(() => org(ws)).toMatch(/\*\*\*\* Date\n(?:.*\n)*?\*\*\*\*\* Pear/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('View… hides completed tasks, kept in the file, and undo shows them again', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, CHORES)
+    await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Dishes', 'Laundry'])
+
+    await text(page, 'Chores').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const panel = page.locator('.view-panel')
+    await expect(panel).toBeVisible()
+    await panel.getByRole('radio', { name: 'Hide' }).click()
+    await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Laundry'])
+    await expect.poll(() => drawerOf(ws, CHORES)).toContain(':FILTER: hide-done\n')
+    await expect(row(page, CHORES).locator('.view-chip')).toHaveText('Done hidden')
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await text(page, 'Shopping').click()
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Dishes', 'Laundry'])
+    await expect.poll(() => drawerOf(ws, CHORES)).not.toContain(':FILTER:')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a move by hand in a sorted list asks to turn the sort off, and then moves', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, CHORES)
+    await text(page, 'Chores').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
+    await expect.poll(() => shown(page, CHORES)).toEqual(['Dishes', 'Laundry', 'Shopping'])
+    await expect.poll(() => drawerOf(ws, CHORES)).toContain(':SORT: text\n')
+    await page.keyboard.press('Escape')
+
+    await text(page, 'Laundry').click()
+    await page.keyboard.press('Meta+Shift+ArrowUp')
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('Turn the sort off?')
+    await dialog.getByRole('button', { name: 'Turn sort off' }).click()
+    // Your order, with the move: Laundry up past Dishes.
+    await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Laundry', 'Dishes'])
+    await expect.poll(() => drawerOf(ws, CHORES)).not.toContain(':SORT:')
+  } finally {
+    await ws.close()
+  }
+})

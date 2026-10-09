@@ -60,6 +60,7 @@ import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, TRAIL_KIND, canonicalTagName,
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
+import { getBlockView } from './views.js'
 import { foldName, nameWordStarts, nodeNames, nodesNamed } from './node-names.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
@@ -1224,6 +1225,9 @@ export function getBlock(ctx: Ctx, id: string): Block {
   // Its other names (docs/plans/other-names.md).
   const aliases = readNames(row[9] as string | null)
   if (aliases.length > 0) block.aliases = aliases
+  // How the list under it shows (V1, docs/plans/views.md).
+  const view = getBlockView(ctx.db, id)
+  if (view !== null) block.view = view
   return block
 }
 

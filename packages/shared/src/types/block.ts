@@ -1,3 +1,4 @@
+import type { BlockView, ViewPlace } from './view.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
@@ -106,6 +107,9 @@ export interface Block {
   // it through a rename of the content. Written as `:ALIASES:`. Absent when
   // there are none. Carried by `getBlock` alone.
   aliases?: string[]
+  // How the list under it shows (V1, docs/plans/views.md): sorted,
+  // filtered, grouped. Absent when it shows your order, every row.
+  view?: BlockView
 }
 
 /**
@@ -158,6 +162,10 @@ export interface BlockWithPlacement {
   // nothing referencing it. Set by `getChildren` on the Library's own rows;
   // absent elsewhere. The row shows an "Orphan" chip.
   orphan?: boolean
+  // Its place in its list's view (V1), set when the list has one: the
+  // list shows in this order, under these groups, and keeps your order for
+  // every edit.
+  view?: ViewPlace
   // Tags attached to this block, prefetched alongside the placement so
   // the row's first paint already has them. Optional so existing
   // construction paths that don't have a tag list (ReferenceEntry-shaped

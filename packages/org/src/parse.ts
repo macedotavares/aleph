@@ -133,6 +133,9 @@ interface Accum {
   hiddenKeys: string[]
   kind: string | null
   queryJson: string | null
+  viewSort: string | null
+  viewGroup: string | null
+  viewFilter: string | null
   templateTag: string | null
   templateSourceId: string | null
   color: string | null
@@ -180,6 +183,9 @@ function emptyAccum(): Accum {
     hiddenKeys: [],
     kind: null,
     queryJson: null,
+    viewSort: null,
+    viewGroup: null,
+    viewFilter: null,
     templateTag: null,
     templateSourceId: null,
     color: null,
@@ -239,6 +245,9 @@ export function parse(content: string): OrgBlock[] {
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
       queryJson: cur.queryJson,
+      viewSort: cur.viewSort,
+      viewGroup: cur.viewGroup,
+      viewFilter: cur.viewFilter,
       templateTag: cur.templateTag,
       templateSourceId: cur.templateSourceId,
       color: cur.color,
@@ -388,6 +397,13 @@ export function parse(content: string): OrgBlock[] {
         cur.kind = emptyToNull(t.slice(':KIND:'.length))
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
+      } else if (t.startsWith(':SORT:')) {
+        // A list's view (V1), as written; the load reads it.
+        cur.viewSort = emptyToNull(t.slice(':SORT:'.length))
+      } else if (t.startsWith(':GROUP:')) {
+        cur.viewGroup = emptyToNull(t.slice(':GROUP:'.length))
+      } else if (t.startsWith(':FILTER:')) {
+        cur.viewFilter = emptyToNull(t.slice(':FILTER:'.length))
       } else if (t.startsWith(':TEMPLATE_TAG:')) {
         cur.templateTag = emptyToNull(t.slice(':TEMPLATE_TAG:'.length))
       } else if (t.startsWith(':TEMPLATE_SOURCE:')) {
