@@ -16,27 +16,40 @@
 
 import type { Database } from 'better-sqlite3'
 import type { ReferenceEntry, TrashEntry } from '@aleph/shared'
+import type { HistoryEntry } from '../history/workspace-history.js'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
 import { buildAncestorPaths } from './placements.js'
 
-/** The newest file text that holds `blockId`, or null when none does. */
-async function textHolding(ctx: Ctx, blockId: string): Promise<string | null> {
+/** The newest file text that holds `blockId` among `entries`, or null when none does. */
+async function textHolding(ctx: Ctx, blockId: string, entries: HistoryEntry[], texts: Map<string, Promise<string>>): Promise<string | null> {
   const history = ctx.history
   if (history === undefined) return null
   const marker = `:ID: ${blockId}\n`
-  const entries = await history.versionsOf(blockId)
+  const textAt = (commit: string): Promise<string> => {
+    let t = texts.get(commit)
+    if (t === undefined) {
+      t = history.textAt(commit)
+      texts.set(commit, t)
+    }
+    return t
+  }
   for (const e of entries.slice(0, 8)) {
-    const text = await history.textAt(e.commit)
+    const text = await textAt(e.commit)
     if (text.includes(marker)) return text
     const parent = await history.parentOf(e.commit)
     if (parent !== null) {
-      const before = await history.textAt(parent)
+      const before = await textAt(parent)
       if (before.includes(marker)) return before
     }
   }
   return null
 }
+
+// The ids history couldn't read back, per index: a block no version holds
+// never gains one (a trashed block is never written again), so one look is
+// enough for the session. The next open brings a new index and a new set.
+const lostIds = new WeakMap<Database, Set<string>>()
 
 /** `rootId` and every block under it in `db`, through every placement. */
 function subtree(db: Database, rootId: string): string[] {
@@ -111,20 +124,38 @@ export function copyTrashedSubtree(version: Database, live: Database, rootId: st
   })()
 }
 
-/** Read `blockId` back from history into the index, still trashed. Whether it is there now. */
-export async function reviveTrashed(ctx: Ctx, blockId: string): Promise<boolean> {
+/**
+ * Read the blocks of `blockIds` the index no longer holds back from history,
+ * still trashed: one read of the log for all of them, each file text read
+ * once, and an id no version holds remembered as lost (your second look,
+ * 2026-10-09: a log and a few reads per block took seconds on a long list).
+ */
+export async function reviveTrashed(ctx: Ctx, blockIds: readonly string[]): Promise<void> {
   const { db } = ctx
-  if (db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck().get(blockId) !== undefined) return true
-  if (ctx.versions === undefined) return false
-  const text = await textHolding(ctx, blockId)
-  if (text === null) return false
-  const version = ctx.versions.scratchDb(text)
-  try {
-    copyTrashedSubtree(version, db, blockId)
-  } finally {
-    version.close()
+  if (ctx.versions === undefined || ctx.history === undefined) return
+  let lost = lostIds.get(db)
+  if (lost === undefined) {
+    lost = new Set()
+    lostIds.set(db, lost)
   }
-  return db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck().get(blockId) !== undefined
+  const has = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
+  const wanted = blockIds.filter(id => !lost!.has(id) && has.get(id) === undefined)
+  if (wanted.length === 0) return
+  const versions = await ctx.history.versionsOfMany(wanted)
+  const texts = new Map<string, Promise<string>>()
+  for (const id of wanted) {
+    const text = await textHolding(ctx, id, versions.get(id) ?? [], texts)
+    if (text === null) {
+      lost.add(id)
+      continue
+    }
+    const version = ctx.versions.scratchDb(text)
+    try {
+      copyTrashedSubtree(version, db, id)
+    } finally {
+      version.close()
+    }
+  }
 }
 
 /** What the trash holds, newest first, for the view. */
@@ -134,7 +165,7 @@ export async function listTrashEntries(ctx: Ctx): Promise<TrashEntry[]> {
     id: string
     at: number
   }>
-  for (const t of trash) await reviveTrashed(ctx, t.id)
+  await reviveTrashed(ctx, trash.map(t => t.id))
 
   const trashed = new Set(trash.map(t => t.id))
   const blockOf = db.prepare(`SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)

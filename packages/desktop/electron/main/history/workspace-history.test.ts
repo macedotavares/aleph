@@ -92,6 +92,12 @@ describe('a workspace’s history', () => {
     expect(home).toHaveLength(3)
     expect(home[0]!.pages).toContain('home')
     expect(await h.textAt(ana[0]!.commit)).toBe(V2)
+    // Many at once, each as its own read gives it, and an unknown id the
+    // first version alone.
+    const many = await h.versionsOfMany(['ana', 'home', 'nobody'])
+    expect(many.get('ana')).toEqual(ana)
+    expect(many.get('home')).toEqual(home)
+    expect(many.get('nobody')!.map(v => v.blocks)).toEqual([null])
   })
 
   it('remembers the pending text, and how long it has waited', () => {

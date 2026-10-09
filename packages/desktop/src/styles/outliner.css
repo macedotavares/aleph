@@ -1699,11 +1699,12 @@ code.inline-code {
   padding: var(--space-3) 0;
 }
 
-/* An entry's path starts at the bullet column's edge, not the text's:
-   the entry's own 3px hover padding is pulled back so the first label
-   begins where the outline does. */
+/* An entry's path starts near the bullet column's edge, not at the
+   text's: the crumb's own 3px hover padding is pulled back, and the first
+   label begins 4px in from where the outline does (your second look,
+   2026-10-09; flush with the edge read too far left). */
 .references-entry.trash-entry .crumbs--compact {
-  padding-left: 0;
+  padding-left: 4px;
   margin-left: -3px;
 }
 
@@ -1712,6 +1713,15 @@ code.inline-code {
    at the right, centred on the text's first line. */
 .trash-entry .outline-item-row {
   flex-wrap: nowrap;
+  /* The actions end where Empty trash does, at the view's right edge: no
+     breathing room on the row's right (your second look, 2026-10-09). */
+  padding-right: 0;
+}
+
+/* The two buttons keep the extras' gap alone: their inline margin, meant
+   for a lone "Link this" after a row's badges, doubled the space here. */
+.trash-entry-extras .references-entry-link-button {
+  margin-left: 0;
 }
 
 .trash-entry .block-title-cell {

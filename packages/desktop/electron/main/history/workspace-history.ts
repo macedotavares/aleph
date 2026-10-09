@@ -251,18 +251,45 @@ export class WorkspaceHistory {
 
   /** Every commit that names `blockId`, newest first, and the first version. */
   async versionsOf(blockId: string): Promise<HistoryEntry[]> {
+    return (await this.versionsOfMany([blockId])).get(blockId) ?? []
+  }
+
+  /**
+   * Each block's versions, as `versionsOf` gives them, in one read of the
+   * log for all of them: the Trash asks for every block it holds at once
+   * (review, 2026-10-09; a log per block took seconds on a long list).
+   */
+  async versionsOfMany(blockIds: readonly string[]): Promise<Map<string, HistoryEntry[]>> {
+    const out = new Map<string, HistoryEntry[]>()
+    if (blockIds.length === 0) return out
     await this.chain
-    const out = await this.git.run([
+    // Several --grep patterns match any of them.
+    const log = await this.git.run([
       'log',
       '--format=%H%x1f%ct%x1f%B%x1e',
       '--fixed-strings',
-      `--grep=${blockId}`,
+      ...blockIds.map(id => `--grep=${id}`),
       BRANCH,
     ])
-    const root = await this.git.run(['log', '--format=%H%x1f%ct%x1f%B%x1e', '--max-parents=0', BRANCH])
-    const entries = parseLog(out)
-    for (const r of parseLog(root)) if (!entries.some(e => e.commit === r.commit)) entries.push(r)
-    return entries
+    const entries = parseLog(log)
+    const root = await this.rootEntries()
+    for (const id of blockIds) {
+      // What the one-id grep matched: the message names the block, or a
+      // page above it.
+      const own = entries.filter(e => e.blocks === null || e.blocks.includes(id) || e.pages.includes(id))
+      for (const r of root) if (!own.some(e => e.commit === r.commit)) own.push(r)
+      out.set(id, own)
+    }
+    return out
+  }
+
+  /** The first version, which every block's versions end with. Read once. */
+  private rootPromise: Promise<HistoryEntry[]> | null = null
+  private rootEntries(): Promise<HistoryEntry[]> {
+    this.rootPromise ??= this.git
+      .run(['log', '--format=%H%x1f%ct%x1f%B%x1e', '--max-parents=0', BRANCH])
+      .then(parseLog)
+    return this.rootPromise
   }
 
   /** The file's text at `commit`. */
