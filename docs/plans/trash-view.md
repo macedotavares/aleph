@@ -96,5 +96,10 @@ Trash under Go to.
   providers (`OutlinerShell`, in memory, children folded).
 - The sidebar's folded group is `SidebarFolded` in `App.tsx`; it shows
   while one of its sections is in view, so the lit row shows where you are.
+- Migration v44 (found by the full e2e run the same night): the trash list
+  loses its foreign key to `blocks`, since it now keeps ids the index no
+  longer holds, and an undo of a history restore writes one back with
+  foreign keys on. A history restore of such a block takes it out of the
+  trash (`restoreVersion`).
 - Tests: `history/trash-view.test.ts`, `e2e/trash-view.spec.ts`,
   `e2e/home-and-library.spec.ts`, the profile menu's unit tests.

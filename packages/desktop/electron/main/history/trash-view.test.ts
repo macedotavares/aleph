@@ -78,6 +78,8 @@ describe('the Trash view', () => {
     expect(entries[0]!.entry?.ancestors.map(a => a.blockId)).toContain(HOME)
     expect(entries[0]!.children).toBe(1)
 
+    // The list keeps an id the index no longer holds: no foreign key (v44).
+    expect(ctx.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'trash'").pluck().get()).not.toMatch(/REFERENCES/)
     restoreBlock(ctx, NOTE)
     s.flush()
     const text = readFileSync(org, 'utf8')

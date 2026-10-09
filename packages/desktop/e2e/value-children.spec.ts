@@ -45,6 +45,8 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
     await value.locator('.block-editor-input').first().click()
     await page.keyboard.press('End')
     await page.keyboard.press('Shift+Enter')
+    // The new child takes the caret once it is made.
+    await expect(page.locator('.block-editor-input:focus')).toHaveText('')
     await page.keyboard.type('nations', { delay: 30 })
     await page.keyboard.press('Escape')
     await expect.poll(() => org(ws)).toMatch(/:KIND: value\n:END:\n\*\*\*\*\* nations\n/)
@@ -59,3 +61,4 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
     await ws.close()
   }
 })
+

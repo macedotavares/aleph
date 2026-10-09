@@ -259,6 +259,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
         }
         untrash.add(c)
       }
+      // Trashed and gone from the index since (the next open drops a
+      // trashed block's rows, and keeps it on the trash list for the Trash
+      // view, TV1): it comes back out of the trash, its rows the version's.
+      if (!exists(c) && trashed(c)) untrash.add(c)
       if (ownSignature(version, c) !== ownSignature(live, c) || untrash.has(c)) writeOwn.add(c)
       claimed.add(c)
       result.push(v)

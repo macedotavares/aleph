@@ -93,7 +93,8 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     await page.waitForTimeout(500)
     expect(log(ws.dir)).toHaveLength(before)
     const prefs = JSON.parse(readFileSync(join(ws.dir, 'userdata', 'app-preferences.json'), 'utf8')) as unknown
-    expect(prefs).toEqual({ recordWalks: false })
+    // Beside the keymap Settings › Shortcuts keeps there (K2).
+    expect(prefs).toMatchObject({ recordWalks: false })
 
     // It stays off across a relaunch, and the log stays.
     const again = await ws.relaunch()

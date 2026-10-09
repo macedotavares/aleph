@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, displayTagName, isSystemFieldType } from '@aleph/shared'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -61,8 +61,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   }, [])
   const newlyFilled = properties.filter(p => p.values.length > 0 && !opened.has(p.id))
   if (newlyFilled.length > 0) setOpened(new Set([...opened, ...newlyFilled.map(p => p.id)]))
+  // A system field is never empty (FD4): it shows the block's own time.
   const waitsInTray = useCallback((p: BlockProperty) => (
-    p.source === 'tag' && p.values.length === 0 && p.isRequired !== true && !opened.has(p.id)
+    p.source === 'tag' && p.values.length === 0 && p.isRequired !== true && !opened.has(p.id) &&
+      !isSystemFieldType(p.propertyType)
   ), [opened])
 
   // The tray also holds the tag fields × took off this block (P3). The read
