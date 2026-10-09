@@ -38,6 +38,7 @@ import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
 import * as walks from '../services/walks.js'
 import * as views from '../services/views.js'
+import * as fieldMentions from '../services/field-mentions.js'
 import * as nodeHistory from '../history/restore.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
@@ -244,6 +245,9 @@ export const HANDLERS: Record<string, Handler> = {
   // --- a list's view (V1, docs/plans/views.md) --------------------------------
   get_block_view: (c, x) => views.getBlockView(c.db, a(x, 'blockId')),
   set_block_view: (c, x) => views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view')),
+
+  // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
+  fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),
 
   // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),

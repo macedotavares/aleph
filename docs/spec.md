@@ -2601,6 +2601,14 @@ Duplicate N blocks · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
 
+On a pill, the menu opens with Edit label and, after it, "Set as <field>"
+for each of the row's fields that accept the pill's node (FD1, 2026-10-09,
+`docs/plans/fields.md`): a Search result whose source finds the node, or
+that has none; a field with fixed options, one of them the node. A field
+already holding the node isn't offered. Picking one sets the value (a
+single-valued field's value is replaced), one undo step; the pill stays in
+the text. Aleph guesses nothing: the menu only lists.
+
 ### 11.14 References
 
 A node's References sit at the bottom of its hoisted page, hidden when there

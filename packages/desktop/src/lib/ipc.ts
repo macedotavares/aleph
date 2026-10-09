@@ -1005,6 +1005,11 @@ export async function setSearchQuery(blockId: string, query: SearchQuery): Promi
   return invoke<void>('set_search_query', { blockId, query })
 }
 
+/** The definitions of a block's fields that accept a node as a value (FD1, docs/plans/fields.md). */
+export async function fieldsTakingNode(holderId: string, nodeId: string): Promise<string[]> {
+  return invoke<string[]>('fields_taking_node', { holderId, nodeId })
+}
+
 /** How the list under a block shows (V1, docs/plans/views.md). */
 export async function getBlockView(blockId: string): Promise<BlockView | null> {
   return invoke<BlockView | null>('get_block_view', { blockId })

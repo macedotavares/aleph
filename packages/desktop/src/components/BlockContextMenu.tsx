@@ -72,6 +72,9 @@ interface BlockContextMenuProps {
   batchCount?: number | undefined
   // Right-clicked on an inline link pill: edit that link's label.
   onEditLinkLabel?: (() => void) | undefined
+  // Right-clicked on a pill: the row's fields that accept its node, each
+  // set to it by its entry (FD1, docs/plans/fields.md).
+  setFieldEntries?: Array<{ label: string; run: () => void }> | undefined
   extraItems?: MenuExtra[] | undefined
 }
 
@@ -101,6 +104,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   }
   if (p.onEditLinkLabel) {
     add('edit-label', 'Edit label', p.onEditLinkLabel)
+    p.setFieldEntries?.forEach((e, i) => add(`set-field-${i}`, e.label, e.run))
     out.push('divider')
   }
   if (p.onAddTag || p.onEditNote || p.onOtherNames || p.onAttachFile || p.onToggleCheckbox) {

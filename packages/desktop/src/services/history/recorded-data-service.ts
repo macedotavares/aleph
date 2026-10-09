@@ -567,6 +567,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
 
   getBlockView(blockId: string): Promise<BlockView | null> { return this.raw.getBlockView(blockId) }
+  fieldsTakingNode(holderId: string, nodeId: string) { return this.raw.fieldsTakingNode(holderId, nodeId) }
   async setBlockView(blockId: string, view: BlockView | null): Promise<void> {
     const before = await this.raw.getBlockView(blockId)
     await this.raw.setBlockView(blockId, view)
