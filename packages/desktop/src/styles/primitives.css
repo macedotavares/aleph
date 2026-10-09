@@ -1332,6 +1332,13 @@
    right that records new ones, Reset beside it once they're changed. */
 .shortcut-row {
   min-height: var(--control-height);
+  flex-wrap: wrap;
+}
+
+/* Quick capture's keys, when macOS or another app holds them (W2): a line
+   of its own under the row. */
+.shortcut-unheld {
+  flex-basis: 100%;
 }
 
 .shortcut-name {

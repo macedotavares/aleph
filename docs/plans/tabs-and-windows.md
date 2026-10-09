@@ -7,6 +7,7 @@ model; quick capture's window is a second window drawing one real row;
 split panes follow on the tab model.
 
 **Status: W1 planned and shipped 2026-10-09, overnight** (As built, below).
+**W2 planned and shipped 2026-10-09, overnight** (W2, As built, below).
 
 ## Your answers
 
@@ -57,6 +58,69 @@ split panes follow on the tab model.
   written back).
 - Tests: `e2e/tabs-and-windows.spec.ts`.
 
-## W2 and W3
+## W2 — quick capture
 
-Planned when they start, from the answers above.
+- **The key** is Ctrl+Option+Space, a global key the main process holds,
+  so it works over any app. Settings › Shortcuts lists it under App as
+  "Quick capture" and records new keys as for any action. A global key
+  needs Cmd, Ctrl or Option, or is an F key: Tab or an arrow alone would
+  take that key from every app. Keys macOS or another app holds can't be
+  had, and the row says so. The palette offers it too.
+- **The window** is a small panel over the app in front, on every Space
+  and over full-screen apps, centred on the pointer's screen a fifth of
+  the way down. It is made on first use and kept hidden after, so the next
+  press shows it at once.
+- **The row** is one real row, made at the end of today's day node when
+  the window opens (today is made if needed), and drawn by `OutlineItem`
+  with what a row has: `#tags`, `@mentions`, a note (Option+Enter), a task
+  box (Cmd+Enter), the fields its tags bring. A line above it says where
+  it lands.
+- **Keys in the window**: Enter files it and the window goes (an open
+  `#` or `@` menu takes Enter first). Escape and Cmd+W close it too. A row
+  left blank leaves nothing: it goes the way a blank row goes on blur, to
+  the trash, which hides blanks. Shift+Enter does nothing: the window
+  holds one row.
+- **Back to where you were**: pressed over another app, that app has the
+  keys again when the window goes. When showing the window brought Aleph
+  forward, Aleph hides as it goes.
+- **Two windows, one index**: the capture window's writes reach every
+  other window as W1's do.
+- **Choices made overnight**, yours to change: the window stays when you
+  click elsewhere, so you can copy from another app into it; Escape keeps
+  what you typed, since the row is already in today (emptying it before
+  Escape takes it out, and so does the row's Delete in today); the line
+  above the row.
+
+### W2 as built (2026-10-09)
+
+- Shared: `types/capture.ts`, the action's id and default keys
+  (`Ctrl+Alt+Space`), `CaptureRow`, `CaptureKeyStatus`, and
+  `acceleratorOf`, the keymap's keys as an Electron accelerator, or null
+  for keys every app types or a character with no key of its own.
+- Main: `services/quick-capture.ts` (`startCapture`, `endCapture`,
+  `isBlankCapture`) behind the data channels `start_capture` and
+  `end_capture`, logged as a new row and, for a blank one, its going.
+  `capture-window.ts` holds the key (`globalShortcut`, again after every
+  keymap save), makes the panel on first use (`type: 'panel'`, frameless,
+  transparent, on every Space) and keeps it hidden after, and answers its
+  calls: `aleph:open_capture`, `capture_ready`, `capture_row`,
+  `capture_done`, `capture_mouse` (`setIgnoreMouseEvents` with forwarding
+  over the clear part), `capture_key_status`. A blank row the panel holds
+  goes at quit. Every lookup of "the app's window" in `index.ts` leaves the
+  panel out (`appWindows`, `frontWindow`).
+- Renderer: `main.tsx` draws `CaptureApp` at `#capture`; `useQuickCapture`
+  runs a capture; the row's gestures end it on Enter and on Escape when no
+  menu is open. `NavigationProvider` takes `logViews={false}` there. K2's
+  key listener and the editing actions moved into `useCustomShortcuts`, so
+  the panel's row answers the person's keys too. The palette's App group
+  offers Quick capture. K2's recorder reads Option+Space as Space, which
+  the Mac types as a no-break space.
+- Tests: `services/quick-capture.test.ts`, `types/capture.test.ts`,
+  `keymap.test.ts`, `e2e/quick-capture.spec.ts`.
+- Not tried on a real screen (the night ran headless): the panel taking
+  the keys over another app, the app getting them back as Aleph hides, and
+  clicks through the clear part.
+
+## W3
+
+Planned when it starts, from the answers above.

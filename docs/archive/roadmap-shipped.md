@@ -1149,6 +1149,21 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, W1 and W2 — tabs and a second window, and quick capture (✅ shipped 2026-10-09)
+
+Planned in [`plans/tabs-and-windows.md`](../plans/tabs-and-windows.md). The
+queue's rationale for W1 and W2, moved with the second:
+
+  - **W1 before W2**: the capture window is a second window, drawing one
+    real row.
+
+What shipped (As built): tabs, each a view with its own Back and Forward, a
+tab bar in the titlebar from two tabs, and File › New Window, whose writes
+reach every other window (W1). A global key, Ctrl+Option+Space by default,
+opens a small panel over any app holding one real row at the end of today's
+day node, drawn by `OutlineItem`; Enter files it, a blank one leaves nothing,
+and Settings › Shortcuts gives the key others (W2).
+
 ## Phase 1, FD — the fields stage (✅ shipped 2026-10-09)
 
 Planned in [`plans/fields.md`](../plans/fields.md), in five stages, each its

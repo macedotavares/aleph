@@ -2961,7 +2961,21 @@ remembers in each section (§11.12).
   rows again once the writes pause, the rows not being typed in taking
   their text from the index.
 - Tabs last the session: each launch opens on Today, in one tab. Not
-  built: split view (W3), and quick capture's window (W2).
+  built: split view (W3).
+
+**Quick capture** (W2, 2026-10-09). A global key, Ctrl+Option+Space
+unless Settings › Shortcuts gives it others, opens a small panel over
+whatever app is in front, on every Space and over full-screen apps: one
+real row at the end of today's day node (today made if needed), with what
+any row has, `#tags`, `@mentions`, a note, a task box and the fields its
+tags bring, under a line naming the day. Enter files it and the panel goes;
+Escape and Cmd+W close it too, an open menu closing first. A row left blank
+goes to the trash, which hides blanks; Shift+Enter makes no second row. The
+panel stays when the pointer goes elsewhere, and its clear part lets clicks
+through to the app below. Pressed over another app, that app has the keys
+again when the panel goes (Aleph hides). A global key needs Cmd, Ctrl or
+Option, or is an F key; Settings says when macOS or another app holds the
+ones given. The palette offers "Quick capture" too.
 
 ### 13.2 Launch and the Default View
 

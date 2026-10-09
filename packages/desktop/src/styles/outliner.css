@@ -5704,3 +5704,39 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .titlebar-tab-new {
   -webkit-app-region: no-drag;
 }
+
+/* Quick capture's window (W2, docs/plans/tabs-and-windows.md; design-system
+   D74): the row's box at the top of a clear window, the rest left for its
+   menus and for clicks through to the app below. The box is opaque, since a
+   backdrop filter can't reach the desktop behind a window; macOS draws the
+   window's shadow around it. Its top line, where the row lands, moves the
+   window. */
+.capture-root {
+  height: 100%;
+}
+
+.capture-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+}
+
+.capture-where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink-muted);
+  -webkit-app-region: drag;
+}
+
+.capture-where-today {
+  color: var(--ink);
+}

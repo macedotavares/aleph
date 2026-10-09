@@ -39,6 +39,7 @@ import * as pasteRows from '../services/paste-rows.js'
 import * as walks from '../services/walks.js'
 import * as views from '../services/views.js'
 import * as fieldMentions from '../services/field-mentions.js'
+import * as quickCapture from '../services/quick-capture.js'
 import * as nodeHistory from '../history/restore.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
@@ -248,6 +249,10 @@ export const HANDLERS: Record<string, Handler> = {
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),
+
+  // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
+  start_capture: c => quickCapture.startCapture(c),
+  end_capture: (c, x) => quickCapture.endCapture(c, a(x, 'blockId')),
 
   // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),

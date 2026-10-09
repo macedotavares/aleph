@@ -8,6 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import { refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
 import { linkPreview } from '../link-preview.js'
@@ -245,6 +246,8 @@ export function registerIpc(deps: IpcDeps): void {
     const clean: Keymap = {}
     for (const [id, keys] of Object.entries(keymap ?? {})) if (typeof keys === 'string' || keys === null) clean[id] = keys
     deps.preferences?.set({ keymap: clean })
+    // Quick capture's key is a global one, which the main process holds (W2).
+    refreshCaptureKey()
   })
 
   // Web embeds (MD3, docs/plans/media-figures.md): each site's answer, and a

@@ -10,7 +10,7 @@ import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
-import { onCloseTab, onNewTab, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
+import { onCloseTab, onNewTab, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
 import { TabBar } from './components/TabBar.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
@@ -22,7 +22,7 @@ import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsConte
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -43,10 +43,10 @@ import { SortOffDialog } from './components/SortOffDialog.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
-import { pressKeys, type PaletteAction } from './lib/actions.js'
+import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
-import { currentOverrides, effectiveKeys, eventMatches, isRecordingKeys, loadKeymap } from './lib/keymap.js'
-import { catalogAction } from './lib/action-catalog.js'
+import { effectiveKeys, eventMatches } from './lib/keymap.js'
+import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
@@ -731,39 +731,8 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
-  // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the person's keys,
-  // read once; a press of keys given to an action runs it, and the old keys
-  // of an action given others do nothing. Ahead of every other key handler
-  // (the window, in its capture), and never for a press an action itself
-  // makes (`pressKeys`, untrusted), nor while Settings records keys.
-  useEffect(() => {
-    void loadKeymap().catch((err: unknown) => console.error('keymap not read', err))
-    function onKeyDown(e: KeyboardEvent) {
-      if (!e.isTrusted || isRecordingKeys()) return
-      const changed = currentOverrides()
-      const ids = Object.keys(changed)
-      if (ids.length === 0) return
-      for (const id of ids) {
-        const keys = changed[id]
-        if (keys === null || keys === undefined || id === 'app.palette' || !eventMatches(keys, e)) continue
-        const action = readActions().find((a) => a.id === id)
-        if (action === undefined) continue
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        action.run()
-        return
-      }
-      for (const id of ids) {
-        const given = catalogAction(id)?.keys
-        if (given === undefined || id === 'app.palette' || !eventMatches(given, e)) continue
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        return
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [])
+  // The person's keys, and the text actions they can run (K2).
+  useCustomShortcuts()
 
   const paletteRef = useRef(palette)
   paletteRef.current = palette
@@ -785,36 +754,8 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     { id: 'app.sidebar', name: sidebarOpen ? 'Hide sidebar' : 'Show sidebar', group: 'App', run: () => setSidebarOpen((o) => !o) },
     { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z', run: () => void historyStore.undo() },
     { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z', run: () => void historyStore.redo() },
+    { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS, run: () => void openCapture() },
   ])
-  useProvideActions('editing', () => {
-    const el = document.activeElement
-    if (!(el instanceof HTMLElement) || !el.isContentEditable) return []
-    const press = (keys: string) => () => {
-      const now = document.activeElement
-      if (now !== null) pressKeys(now, keys)
-    }
-    const key = (id: string, name: string, group: 'Row' | 'Text', keys: string): PaletteAction => ({ id, name, group, keys, run: press(keys) })
-    const row = el.closest('.outline-item-row') !== null
-      ? [
-          key('row.indent', 'Indent', 'Row', 'Tab'),
-          key('row.outdent', 'Outdent', 'Row', 'Shift+Tab'),
-          key('row.move-up', 'Move up', 'Row', 'Mod+Shift+ArrowUp'),
-          key('row.move-down', 'Move down', 'Row', 'Mod+Shift+ArrowDown'),
-          key('row.new-child', 'New child row', 'Row', 'Shift+Enter'),
-          key('row.open', 'Open the row', 'Row', 'Mod+.'),
-          key('row.expand', 'Expand', 'Row', 'Mod+ArrowDown'),
-          key('row.collapse', 'Collapse', 'Row', 'Mod+ArrowUp'),
-        ]
-      : []
-    return [
-      ...row,
-      key('text.bold', 'Bold', 'Text', 'Mod+B'),
-      key('text.italic', 'Italic', 'Text', 'Mod+I'),
-      key('text.underline', 'Underline', 'Text', 'Mod+U'),
-      key('text.strike', 'Strikethrough', 'Text', 'Mod+Shift+X'),
-      key('text.code', 'Inline code', 'Text', 'Mod+E'),
-    ]
-  })
   // The Edit menu's Select All and Paste as Clones, whose keys the menu
   // takes on macOS (docs/plans/rows-on-the-clipboard.md).
   useEffect(() => {

@@ -243,7 +243,11 @@ function blockView(blockId: string, fullPath: string[], pathFrom: number): AppVi
   return { type: 'block', rootId: fullPath[0]!, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
 }
 
-export function NavigationProvider({ children }: { children: React.ReactNode }) {
+/**
+ * `logViews` false: the views aren't logged as walks. Quick capture's window
+ * (W2) holds one row and shows no page, so its navigation is no walk.
+ */
+export function NavigationProvider({ children, logViews = true }: { children: React.ReactNode; logViews?: boolean }) {
   const { primeChildren } = useDataVersion()
   const [back, setBack] = useState<AppView[]>([])
   const [forward, setForward] = useState<AppView[]>([])
@@ -260,11 +264,11 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const viaRef = useRef<WalkVia>('launch')
   const reportedRef = useRef<AppView | null>(null)
   useEffect(() => {
-    if (reportedRef.current === view) return
+    if (!logViews || reportedRef.current === view) return
     reportedRef.current = view
     splitRowSpan()
     reportWalk(viewReport(view, viaRef.current))
-  }, [view])
+  }, [view, logViews])
 
   // Section switches, Back and Forward, and the Calendar's days cross-fade
   // over `base` (docs/plans/u3b-rows-undo-views.md, item 4; design-system

@@ -1,6 +1,8 @@
 import { historyScope } from './history-scope.js'
 import type {
   BlockView,
+  CaptureKeyStatus,
+  CaptureRow,
   LinkPreview,
   PreviewSites,
   Keymap,
@@ -94,6 +96,13 @@ declare global {
       onCloseTab(callback: () => void): () => void
       windowId(): Promise<number>
       closeWindow(): Promise<void>
+      openCapture(): Promise<void>
+      captureReady(): Promise<boolean>
+      captureRow(blockId: string): Promise<void>
+      captureDone(): Promise<void>
+      captureMouse(through: boolean): Promise<void>
+      captureKeyStatus(): Promise<CaptureKeyStatus>
+      onCaptureBegin(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
@@ -159,6 +168,43 @@ export async function windowId(): Promise<number | null> {
 export async function closeWindow(): Promise<void> {
   if (typeof window.aleph === 'undefined') return
   await window.aleph.closeWindow()
+}
+
+/** Quick capture (W2, docs/plans/tabs-and-windows.md): open its window. */
+export async function openCapture(): Promise<void> {
+  if (typeof window.aleph === 'undefined') return
+  await window.aleph.openCapture()
+}
+
+/** The capture window is up: whether a capture waits for it. */
+export function captureReady(): Promise<boolean> {
+  return window.aleph.captureReady()
+}
+
+/** The row the open capture holds, so a blank one goes even at quit. */
+export function captureRow(blockId: string): Promise<void> {
+  return window.aleph.captureRow(blockId)
+}
+
+/** The capture is over: the window hides. */
+export function captureDone(): Promise<void> {
+  return window.aleph.captureDone()
+}
+
+/** Whether clicks at the pointer go through the capture window to the app below. */
+export function captureMouse(through: boolean): Promise<void> {
+  return window.aleph.captureMouse(through)
+}
+
+/** Whether the main process holds quick capture's global key. */
+export async function captureKeyStatus(): Promise<CaptureKeyStatus | null> {
+  if (typeof window.aleph === 'undefined') return null
+  return window.aleph.captureKeyStatus()
+}
+
+/** The next capture begins. Returns the unsubscribe. */
+export function onCaptureBegin(callback: () => void): () => void {
+  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCaptureBegin(callback)
 }
 
 /** The app menu's "Settings…" (and its Cmd+,). Returns the unsubscribe. */
@@ -1062,6 +1108,16 @@ export async function setSearchQuery(blockId: string, query: SearchQuery): Promi
 /** The definitions of a block's fields that accept a node as a value (FD1, docs/plans/fields.md). */
 export async function fieldsTakingNode(holderId: string, nodeId: string): Promise<string[]> {
   return invoke<string[]>('fields_taking_node', { holderId, nodeId })
+}
+
+/** Quick capture's row, at the end of today's day node (W2, docs/plans/tabs-and-windows.md). */
+export async function startCapture(): Promise<CaptureRow> {
+  return invoke<CaptureRow>('start_capture')
+}
+
+/** The capture window went: a blank row goes. Returns whether it went. */
+export async function endCapture(blockId: string): Promise<boolean> {
+  return invoke<boolean>('end_capture', { blockId })
 }
 
 /** How the list under a block shows (V1, docs/plans/views.md). */

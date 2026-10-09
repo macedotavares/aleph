@@ -142,7 +142,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 ```
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 → MD3 ✅
-→ W1 ✅ → W2 → W3 → E2 ✅ → VZ1 → VZ2
+→ W1 ✅ → W2 ✅ → W3 → E2 ✅ → VZ1 → VZ2
 ```
 
 Rationale:
@@ -174,8 +174,7 @@ Rationale:
   - **V1 before FD** (✅ V1 shipped 2026-10-09; the rationale is archived).
   - **MD1 before MD2**: the figure brings pdf.js in, and annotation is the
     step on top.
-  - **W1 before W2**: the capture window is a second window, drawing one
-    real row.
+  - **W1 before W2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **VZ1 before VZ2**: continuous scrolling stands on virtualization's
     foundation, and so does live drag.
 

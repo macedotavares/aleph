@@ -24,6 +24,12 @@ describe('a press read against keys (K2)', () => {
     expect(eventMatches('Mod+[', press({ key: '[', code: 'Digit8', altKey: true, ...MOD }))).toBe(true)
     expect(eventMatches('Mod+[', press({ key: '“', code: 'BracketLeft', altKey: true, ...MOD }))).toBe(false)
   })
+
+  it('matches Space by its place: Option+Space types a no-break space on the Mac', () => {
+    expect(eventMatches('Alt+Mod+Space', press({ key: '\u00a0', code: 'Space', altKey: true, ...MOD }))).toBe(true)
+    expect(eventMatches('Mod+Space', press({ key: ' ', code: 'Space', ...MOD }))).toBe(true)
+    expect(eventMatches('Mod+Space', press({ key: ' ', code: 'Space', altKey: true, ...MOD }))).toBe(false)
+  })
 })
 
 describe('recording keys (K2)', () => {
@@ -33,6 +39,7 @@ describe('recording keys (K2)', () => {
     expect(keysOf(press({ key: '∫', code: 'KeyB', altKey: true, ...MOD }))).toBe('Alt+Mod+B')
     expect(keysOf(press({ key: '[', code: 'Digit8', altKey: true, ...MOD }))).toBe('Mod+[')
     expect(keysOf(press({ key: 'Tab', code: 'Tab' }))).toBe('Tab')
+    expect(keysOf(press({ key: '\u00a0', code: 'Space', altKey: true, ...MOD }))).toBe('Alt+Mod+Space')
     expect(keysOf(press({ key: 'b', code: 'KeyB' }))).toBeNull()
     expect(keysOf(press({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }))).toBeNull()
   })

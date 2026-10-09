@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { acceleratorOf, type CaptureKeyStatus } from '@aleph/shared'
 import { ACTION_GROUPS, formatKeys } from '../../lib/actions.js'
 import { ACTION_CATALOG, catalogAction } from '../../lib/action-catalog.js'
 import {
@@ -10,6 +11,7 @@ import {
   setRecordingKeys,
   useKeymapVersion,
 } from '../../lib/keymap.js'
+import { captureKeyStatus } from '../../lib/ipc.js'
 
 // Settings › Shortcuts (K2, docs/plans/custom-shortcuts.md): every action
 // the palette offers, by group, with its keys. A press on the keys records
@@ -18,12 +20,27 @@ import {
 // what it had. Keys another action had move here, and the line under the
 // list says so. Reset puts an action's default back, Reset all every one.
 // Settings' own key belongs to the app menu, which takes it first.
+// Quick capture's keys work in every app (W2): they need Cmd, Ctrl or
+// Option, or are an F key, and its row says when macOS or another app holds
+// them.
 
 export function ShortcutsSection() {
-  useKeymapVersion()
+  const version = useKeymapVersion()
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const changed = Object.keys(currentOverrides()).length > 0
+  // The global key as the main process holds it, read again after a change:
+  // it takes the keymap first, since it takes calls in order.
+  const [globalStatus, setGlobalStatus] = useState<CaptureKeyStatus | null>(null)
+  useEffect(() => {
+    let live = true
+    void captureKeyStatus().then((s) => {
+      if (live) setGlobalStatus(s)
+    })
+    return () => {
+      live = false
+    }
+  }, [version])
 
   useEffect(() => {
     if (recordingId === null) return
@@ -45,6 +62,10 @@ export function ShortcutsSection() {
       }
       const keys = keysOf(e)
       if (keys === null) return
+      if (catalogAction(id)?.global === true && acceleratorOf(keys) === null) {
+        setNotice(`${catalogAction(id)?.name ?? id} works in every app: its keys need Cmd, Ctrl or Option.`)
+        return
+      }
       const took = bindKeys(id, keys)
       setNotice(
         took === null
@@ -71,6 +92,7 @@ export function ShortcutsSection() {
             const keys = effectiveKeys(a.id)
             const own = Object.hasOwn(currentOverrides(), a.id)
             const recording = recordingId === a.id
+            const unheld = a.global === true && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered
             return (
               <div key={a.id} className="settings-control-row shortcut-row">
                 <span className="shortcut-name">{a.name}</span>
@@ -92,6 +114,9 @@ export function ShortcutsSection() {
                     {recording ? 'Type the keys' : keys !== undefined ? formatKeys(keys) : 'None'}
                   </button>
                 </span>
+                {unheld && (
+                  <span className="settings-storage-note shortcut-unheld">macOS or another app has these keys: give it others.</span>
+                )}
               </div>
             )
           })}

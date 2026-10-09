@@ -42,6 +42,22 @@ const api = {
   closeWindow: (): Promise<void> => ipcRenderer.invoke('aleph:close_window'),
 
   /**
+   * Quick capture (W2): open it from any window; the capture window's own
+   * calls, and the main process's word that the next capture begins.
+   */
+  openCapture: (): Promise<void> => ipcRenderer.invoke('aleph:open_capture'),
+  captureReady: (): Promise<boolean> => ipcRenderer.invoke('aleph:capture_ready'),
+  captureRow: (blockId: string): Promise<void> => ipcRenderer.invoke('aleph:capture_row', blockId),
+  captureDone: (): Promise<void> => ipcRenderer.invoke('aleph:capture_done'),
+  captureMouse: (through: boolean): Promise<void> => ipcRenderer.invoke('aleph:capture_mouse', through),
+  captureKeyStatus: (): Promise<unknown> => ipcRenderer.invoke('aleph:capture_key_status'),
+  onCaptureBegin(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:capture-begin', listener)
+    return () => ipcRenderer.removeListener('aleph:capture-begin', listener)
+  },
+
+  /**
    * Hear the app menu's "Settings…" (main/menu.ts), whose Cmd+, accelerator
    * the OS handles before the window sees the key. Returns the unsubscribe.
    */

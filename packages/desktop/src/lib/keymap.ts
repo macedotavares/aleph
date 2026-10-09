@@ -129,10 +129,9 @@ export function eventMatches(keys: string, e: KeyboardEvent): boolean {
     return e.shiftKey === k.shift && e.altKey === k.alt
   }
   if (isDigit(k.key)) return e.code === `Digit${k.key}` && e.shiftKey === k.shift && e.altKey === k.alt
-  if (isNamed(k.key)) {
-    const named = k.key === 'Space' ? ' ' : k.key
-    return e.key === named && e.shiftKey === k.shift && e.altKey === k.alt
-  }
+  // Space by its place: Option+Space types a no-break space on the Mac.
+  if (k.key === 'Space') return e.code === 'Space' && e.shiftKey === k.shift && e.altKey === k.alt
+  if (isNamed(k.key)) return e.key === k.key && e.shiftKey === k.shift && e.altKey === k.alt
   // A symbol: the character the layout gave, Option or not when the keys
   // name none, since a layout may need it to type the symbol at all.
   if (e.key !== k.key) return false
@@ -151,6 +150,8 @@ export function keysOf(e: KeyboardEvent): string | null {
   let key: string
   let symbol = false
   if (/^Key[A-Z]$/.test(e.code) && (e.altKey || !isLetter(e.key))) key = e.code.slice(3)
+  // Option+Space types a no-break space on the Mac: the key is still Space.
+  else if (e.code === 'Space') key = 'Space'
   else if (e.altKey && e.key.length === 1 && !/^[a-z0-9]$/i.test(e.key)) {
     // A symbol Option made, as a Portuguese layout makes `[` from Option+8.
     key = e.key

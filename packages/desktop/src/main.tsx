@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { MotionConfig } from 'motion/react'
 import App from './App.js'
+import CaptureApp from './CaptureApp.js'
 import { DataVersionProvider } from './contexts/DataVersion.js'
 import { tween } from './lib/motion.js'
 import { applyStoredThemeEarly } from './hooks/useTheme.js'
@@ -24,11 +25,16 @@ applyStoredTextSettingsEarly()
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()
 
+// Quick capture's window loads the same page at `#capture` (W2,
+// docs/plans/tabs-and-windows.md): one row, on a clear window.
+const capture = window.location.hash === '#capture'
+if (capture) document.documentElement.classList.add('capture-mode')
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <MotionConfig reducedMotion="user" transition={tween()}>
       <DataVersionProvider>
-        <App />
+        {capture ? <CaptureApp /> : <App />}
       </DataVersionProvider>
     </MotionConfig>
   </React.StrictMode>,

@@ -25,8 +25,9 @@ import { answerWithoutAsking, outsideEditAlert, type OutsideEditQuestion } from 
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
-import { preferenceStore } from './preferences.js'
+import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './walk-attention.js'
+import { endOpenCapture, installQuickCapture, isCaptureWindow } from './capture-window.js'
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
@@ -49,12 +50,25 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let session: WorkspaceSession | null = null
+/** The app's preferences, read once at bootstrap. */
+let appPreferences: PreferenceStore | null = null
 
 /**
  * Open a workspace in place of the current one, and start the window over on
  * it: a workspace switch, and Rebuild Index. The window reloads after the
  * call that asked returns, so its answer still arrives.
  */
+/** The app's windows, the quick-capture panel left out (W2). */
+function appWindows(): BrowserWindow[] {
+  return BrowserWindow.getAllWindows().filter(w => !isCaptureWindow(w))
+}
+
+/** The focused window, when it is one of the app's; else the first of them. */
+function frontWindow(): BrowserWindow | undefined {
+  const focused = BrowserWindow.getFocusedWindow()
+  return focused !== null && !isCaptureWindow(focused) ? focused : appWindows()[0]
+}
+
 function reopenWorkspace(open: (s: WorkspaceSession) => void): void {
   if (session === null) return
   open(session)
@@ -106,7 +120,7 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
   // (`window-state.ts`); the default size otherwise.
   const stateDir = app.getPath('userData')
   const saved = readWindowState(stateDir)
-  const beside = opts.primary ? null : BrowserWindow.getFocusedWindow()?.getBounds() ?? null
+  const beside = opts.primary ? null : frontWindow()?.getBounds() ?? null
   const bounds =
     beside !== null
       ? { ...beside, x: beside.x + 32, y: beside.y + 32 }
@@ -124,15 +138,7 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
     // Finder's lights and toolbar buttons share one line at that height.
     trafficLightPosition: { x: 20, y: 19 },
     ...MATERIAL,
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      backgroundThrottling: !BACKGROUND,
-      // Chromium's PDF viewer, where a PDF's figure opens (MD1).
-      plugins: true,
-    },
+    webPreferences: WEB_PREFERENCES,
   })
 
   if (opts.primary && bounds !== null && saved?.maximized === true) win.maximize()
@@ -198,10 +204,26 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
     return { action: 'deny' }
   })
 
-  if (RENDERER_DEV_URL) void win.loadURL(RENDERER_DEV_URL)
-  else void win.loadFile(path.join(__dirname, '../renderer/index.html'))
+  loadRenderer(win)
 
   return win
+}
+
+/** Every window's: the one bridge, isolated and sandboxed. */
+const WEB_PREFERENCES = {
+  preload: path.join(__dirname, '../preload/index.cjs'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  backgroundThrottling: !BACKGROUND,
+  // Chromium's PDF viewer, where a PDF's figure opens (MD1).
+  plugins: true,
+}
+
+/** The renderer, at `hash` when given: `capture` is the quick-capture window (W2). */
+function loadRenderer(win: BrowserWindow, hash?: string): void {
+  if (RENDERER_DEV_URL) void win.loadURL(hash === undefined ? RENDERER_DEV_URL : `${RENDERER_DEV_URL}#${hash}`)
+  else void win.loadFile(path.join(__dirname, '../renderer/index.html'), hash === undefined ? {} : { hash })
 }
 
 /**
@@ -217,14 +239,14 @@ function outsideEditOptions(question: OutsideEditQuestion): MessageBoxOptions {
 const outsideEditPrompts: OutsideEditPrompts = {
   ask: question => {
     if (BACKGROUND) return answerWithoutAsking()
-    const win = BrowserWindow.getAllWindows()[0]
+    const win = appWindows()[0]
     const options = outsideEditOptions(question)
     const response = win === undefined ? dialog.showMessageBoxSync(options) : dialog.showMessageBoxSync(win, options)
     return response === 1 ? 'keep' : 'load'
   },
   askLater: async question => {
     if (BACKGROUND) return answerWithoutAsking()
-    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    const win = frontWindow()
     const options = outsideEditOptions(question)
     const { response } = win === undefined ? await dialog.showMessageBox(options) : await dialog.showMessageBox(win, options)
     return response === 1 ? 'keep' : 'load'
@@ -278,6 +300,7 @@ function bootstrap(): void {
   if (gitPath === null) console.warn('[history] no git in the app; no history is kept')
   // One store for the app's preferences, shared by the session and the IPC.
   const preferences = preferenceStore(appDataDir)
+  appPreferences = preferences
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
@@ -309,7 +332,7 @@ const isFirstInstance = app.requestSingleInstanceLock()
 if (!isFirstInstance) app.quit()
 
 app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0]
+  const win = appWindows()[0]
   if (win === undefined) return
   if (win.isMinimized()) win.restore()
   win.focus()
@@ -359,18 +382,18 @@ void app.whenReady().then(() => {
   buildAppMenu({
     rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
     openSettings: () => {
-      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const win = frontWindow()
       win?.webContents.send('aleph:open-settings')
     },
     // The Edit menu's own items (docs/plans/rows-on-the-clipboard.md). With
     // DevTools in front, they act there as the roles did.
     selectAll: () => {
-      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const win = frontWindow()
       if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.selectAll()
       else win?.webContents.send('aleph:select-all')
     },
     newTab: () => {
-      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const win = frontWindow()
       win?.webContents.send('aleph:new-tab')
     },
     newWindow: () => {
@@ -383,7 +406,7 @@ void app.whenReady().then(() => {
       else win.webContents.send('aleph:close-tab')
     },
     pasteAsClones: () => {
-      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const win = frontWindow()
       if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.paste()
       else win?.webContents.send('aleph:paste-as-clones')
     },
@@ -404,14 +427,25 @@ void app.whenReady().then(() => {
     }
   }
   createWindow()
+  // Quick capture (W2): the global key, and the window it opens.
+  installQuickCapture({
+    preferences: appPreferences,
+    getCtx: () => session?.getCtx() ?? null,
+    windowOptions: { webPreferences: WEB_PREFERENCES },
+    load: loadRenderer,
+    background: BACKGROUND,
+  })
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (appWindows().length === 0) createWindow()
   })
 })
 
 // One last synchronous write before exit, so the final second of edits is not
 // lost to the debounce; then the index closes and the file is let go.
-app.on('before-quit', () => session?.close())
+app.on('before-quit', () => {
+  endOpenCapture()
+  session?.close()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

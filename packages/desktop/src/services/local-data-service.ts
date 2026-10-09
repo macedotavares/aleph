@@ -1,4 +1,5 @@
 import type {
+  CaptureRow,
   HiddenBlockField,
   NodeVersion,
   OpenedVersion,
@@ -358,6 +359,10 @@ export interface LocalDataService {
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   /** The definitions of a block's fields that accept a node as a value (FD1). */
   fieldsTakingNode(holderId: string, nodeId: string): Promise<string[]>
+  /** Quick capture's row, at the end of today's day node (W2). */
+  startCapture(): Promise<CaptureRow>
+  /** The capture window went: a blank row goes. Returns whether it went. */
+  endCapture(blockId: string): Promise<boolean>
   /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
   getBlockView(blockId: string): Promise<BlockView | null>
   setBlockView(blockId: string, view: BlockView | null): Promise<void>
@@ -630,6 +635,8 @@ class ElectronLocalDataService implements LocalDataService {
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   fieldsTakingNode(holderId: string, nodeId: string) { return ipc.fieldsTakingNode(holderId, nodeId) }
+  startCapture() { return ipc.startCapture() }
+  endCapture(blockId: string) { return ipc.endCapture(blockId) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
   setBlockView(blockId: string, view: BlockView | null) { return ipc.setBlockView(blockId, view) }
   executeSearchQuery(blockId: string, query: SearchQuery) {
