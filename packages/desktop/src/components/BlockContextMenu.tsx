@@ -100,53 +100,77 @@ type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
  * A block's menu entries, in order, `'divider'` between the groups: the one
  * list the right-click menu draws and the palette and `/` read (K1,
  * docs/plans/command-palette.md), so an entry added here reaches all three.
+ *
+ * The groups, by theme (your ask, 2026-10-09, the menu had grown too long
+ * to scan): the pill under the pointer; what the block holds (a tag, a
+ * note, a checkbox, a file, its other names); what it is (the kinds); where
+ * it sits (Move to…, Duplicate); where to see it (its list's view, a tab or
+ * pane, the sidebar, the graph, its history); the surface's own entries;
+ * and Delete. A group with no entry draws no divider.
  */
 export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider'> {
   const out: Array<BlockMenuEntry | 'divider'> = []
   const add = (id: string, label: string, run: (() => void) | undefined, extra: Partial<BlockMenuEntry> = {}) => {
     if (run) out.push({ id, label, run, ...extra })
   }
-  if (p.onEditLinkLabel) {
+  const group = (fill: () => void) => {
+    const at = out.length
+    fill()
+    if (out.length > at) out.push('divider')
+  }
+  // The pill the menu opened on: its label, and the row's fields it can fill.
+  group(() => {
+    if (!p.onEditLinkLabel) return
     add('edit-label', 'Edit label', p.onEditLinkLabel)
     p.setFieldEntries?.forEach((e, i) => add(`set-field-${i}`, e.label, e.run))
-    out.push('divider')
-  }
-  if (p.onAddTag || p.onEditNote || p.onOtherNames || p.onAttachFile || p.onToggleCheckbox) {
+  })
+  // What the block holds.
+  group(() => {
     add(
       'add-tag',
       p.addTagMultiCount && p.addTagMultiCount > 1 ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag',
       p.onAddTag,
     )
     add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote, { keys: 'Alt+Enter' })
-    add('other-names', 'Other names…', p.onOtherNames)
-    add('attach-file', 'Attach file…', p.onAttachFile)
     add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox, { keys: 'Mod+Enter' })
-    out.push('divider')
-  }
-  add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
-  add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab)
-  add('open-to-side', 'Open to the side', p.onOpenToSide)
-  add('view', 'View…', p.onView)
-  add('pin', 'Pin to sidebar', p.onPin)
-  add('unpin', 'Unpin from sidebar', p.onUnpin)
-  add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
-  add('turn-into-trail', 'Turn into trail', p.onTurnIntoTrail)
-  add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
-  add('language', 'Language…', p.onPickLanguage)
-  add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
-  add('turn-into-text', 'Turn into text', p.onTurnIntoText)
-  add('turn-into-fields', 'Turn into Fields', p.onTurnIntoFields)
-  add('turn-into-template', 'Turn into Template', p.onTurnIntoTemplate)
-  for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect)
-  add('show-in-graph', 'Show in graph', p.onShowInGraph)
-  add('history', 'History', p.onShowHistory)
-  add(
-    'duplicate',
-    p.batchCount !== undefined && p.batchCount > 1 ? `Duplicate ${p.batchCount} blocks` : 'Duplicate',
-    p.onDuplicate,
-    { keys: 'Mod+D' },
-  )
-  out.push('divider')
+    add('attach-file', 'Attach file…', p.onAttachFile)
+    add('other-names', 'Other names…', p.onOtherNames)
+  })
+  // What it is.
+  group(() => {
+    add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
+    add('turn-into-trail', 'Turn into trail', p.onTurnIntoTrail)
+    add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
+    add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
+    add('turn-into-text', 'Turn into text', p.onTurnIntoText)
+    add('language', 'Language…', p.onPickLanguage)
+    add('turn-into-fields', 'Turn into Fields', p.onTurnIntoFields)
+    add('turn-into-template', 'Turn into Template', p.onTurnIntoTemplate)
+  })
+  // Where it sits.
+  group(() => {
+    add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+    add(
+      'duplicate',
+      p.batchCount !== undefined && p.batchCount > 1 ? `Duplicate ${p.batchCount} blocks` : 'Duplicate',
+      p.onDuplicate,
+      { keys: 'Mod+D' },
+    )
+  })
+  // Where to see it.
+  group(() => {
+    add('view', 'View…', p.onView)
+    add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab)
+    add('open-to-side', 'Open to the side', p.onOpenToSide)
+    add('pin', 'Pin to sidebar', p.onPin)
+    add('unpin', 'Unpin from sidebar', p.onUnpin)
+    add('show-in-graph', 'Show in graph', p.onShowInGraph)
+    add('history', 'History', p.onShowHistory)
+  })
+  // The surface's own.
+  group(() => {
+    for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect)
+  })
   out.push({
     id: 'delete',
     label: p.deleteLabel ?? 'Delete block',
