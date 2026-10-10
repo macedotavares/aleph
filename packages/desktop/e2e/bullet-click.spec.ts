@@ -1,8 +1,9 @@
-// A click on a bullet collapses or expands its row at once
-// (docs/plans/u3b-rows-undo-views.md, item 1). It used to wait 250 ms for a
-// possible second click, so the row answered about 350 ms late. A double
-// click still hoists: its first click toggled the row, and the hoist puts
-// the row back, so Back finds it as it was, with nothing animating.
+// A click on a bullet collapses or expands its row after a 150 ms wait for
+// a second press (Miguel's answer of 2026-10-08; U3b's item 1 had it answer
+// at once, after a 250 ms wait before, and a double click then caught the
+// row halfway through opening). A double click inside the wait hoists with
+// nothing toggled; a slower one, inside the 250 ms window, hoists after the
+// toggle, and the hoist puts the row back, so Back finds it as it was.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -67,32 +68,55 @@ function recordChildren(page: Page, ms: number) {
 }
 
 test.describe('a click on a bullet', () => {
-  test('expands the row at once, and collapses it at once', async () => {
+  test('expands the row after the 150 ms wait, and collapses it after it', async () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
       await expect(bullet(page)).toBeVisible()
 
-      const opening = recordChildren(page, 500)
+      const opening = recordChildren(page, 600)
       await page.waitForTimeout(30)
       await bullet(page).click()
       const open = await opening
-      // The children mount in the frame after the mouse-up, or the one after.
+      // The children mount once the wait is over, within a frame or two.
       const first = open.find((f) => f.t >= 0 && f.b1)
       expect(first, JSON.stringify(open)).toBeDefined()
-      expect(first!.t).toBeLessThan(50)
+      expect(first!.t).toBeGreaterThanOrEqual(150)
+      expect(first!.t).toBeLessThan(220)
 
-      await page.waitForTimeout(300)
-      const closing = recordChildren(page, 500)
+      await page.waitForTimeout(400)
+      const closing = recordChildren(page, 600)
       await page.waitForTimeout(30)
       await bullet(page).click()
       const closed = await closing
-      // The body starts shrinking at once and is gone by the end.
+      // The body starts shrinking once the wait is over and is gone by the end.
       const shrinking = closed.find((f) => f.t >= 0 && f.height !== null && f.height < 50)
       expect(shrinking, JSON.stringify(closed)).toBeDefined()
-      expect(shrinking!.t).toBeLessThan(50)
+      expect(shrinking!.t).toBeGreaterThanOrEqual(150)
+      expect(shrinking!.t).toBeLessThan(220)
       expect(closed[closed.length - 1]!.b1).toBe(false)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('a slower double click, past the wait, still hoists, and Back finds the row closed as it was', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await expect(bullet(page)).toBeVisible()
+      await bullet(page).click()
+      // Past the 150 ms wait, inside the 250 ms window: the row has opened.
+      await page.waitForTimeout(200)
+      await bullet(page).click()
+      await expect(page.locator('.hoist-title')).toHaveText('Bravo one')
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Meta+[')
+      await expect(page.locator('.hoist-title')).toHaveCount(0)
+      await page.waitForTimeout(300)
+      await expect(page.locator('.block-editor-input', { hasText: /^b1$/ })).toHaveCount(0)
     } finally {
       await ws.close()
     }

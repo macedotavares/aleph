@@ -281,7 +281,13 @@ Each item has an e2e spec that records the outline frame by frame, as
 **Item 1, collapse at once** (2026-10-05). As planned. `BlockBullet`
 toggles on mouse-up and keeps a 250 ms window open; a press inside it
 hoists, and once the hoist's promise settles the bullet toggles the row
-back, so the revert lands on a view that no longer shows the row. A pinned
+back, so the revert lands on a view that no longer shows the row.
+Revised 2026-10-10 (Miguel's answer of 2026-10-08, TASKS.md): the instant
+toggle let a double click catch the row halfway through opening, and the
+hoist's animation started from there. The toggle now waits 150 ms for a
+second press, inside the 250 ms window, which stays: a double click
+faster than the wait hoists with nothing toggled, and a slower one still
+sees the opening, hoists and puts the row back as before. A pinned
 node's bullet in the sidebar takes the same path; its children show and
 hide without animation, so its revert is instant.
 

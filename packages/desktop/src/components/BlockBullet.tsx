@@ -28,6 +28,11 @@ interface BlockBulletProps {
   passive?: boolean | undefined
 }
 
+/** How long a click on a bullet waits for a second press before it toggles the row. */
+const CLICK_WAIT = 150
+/** How long after a release a second press still makes a double click. */
+const DOUBLE_CLICK = 250
+
 export function BlockBullet({
   hasHiddenContent,
   collapsed,
@@ -39,8 +44,16 @@ export function BlockBullet({
   tint,
   passive = false,
 }: BlockBulletProps) {
-  // Open for 250ms after a click: a second press inside it is a double click.
-  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // After a click the row waits `CLICK_WAIT` before it toggles, and the
+  // double click's window stays open for `DOUBLE_CLICK` from the release.
+  // A second press inside the wait hoists with nothing toggled; one after
+  // the wait, inside the window, hoists and puts the toggle back once the
+  // new view is up. Miguel's answer of 2026-10-08 (TASKS.md): 150 ms, from
+  // the 250 ms before U3b; U3b had the click answer at once, so a double
+  // click caught the row halfway through opening, and the hoist's
+  // animation started from there.
+  const toggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const windowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Whether that click collapsed or expanded the row.
   const toggledRef = useRef(false)
 
@@ -50,13 +63,18 @@ export function BlockBullet({
       e.preventDefault()
       e.stopPropagation()
 
-      // Double-click → hoist. The first click already toggled the row, and
+      // Double-click → hoist. Inside the wait, nothing has toggled yet, so
+      // the hoist is clean. After it, the first click toggled the row, and
       // the hoist puts it back once the new view has replaced it, so the
       // row is as you left it when you come back and nothing animates
       // (docs/plans/u3b-rows-undo-views.md, item 1).
-      if (clickTimerRef.current) {
-        clearTimeout(clickTimerRef.current)
-        clickTimerRef.current = null
+      if (windowTimerRef.current) {
+        clearTimeout(windowTimerRef.current)
+        windowTimerRef.current = null
+        if (toggleTimerRef.current) {
+          clearTimeout(toggleTimerRef.current)
+          toggleTimerRef.current = null
+        }
         const toggled = toggledRef.current
         toggledRef.current = false
         void Promise.resolve(onHoist()).finally(() => {
@@ -84,14 +102,18 @@ export function BlockBullet({
         window.removeEventListener('mousemove', handleMove, true)
         window.removeEventListener('mouseup', handleUp, true)
         if (dragged) return
-        // The click answers at once. A second press within 250ms makes it
-        // a double click, which hoists (the branch above).
-        toggledRef.current = hasHiddenContent
-        if (hasHiddenContent) onToggleCollapse()
-        clickTimerRef.current = setTimeout(() => {
-          clickTimerRef.current = null
+        // The toggle waits for a possible second press; the window for one
+        // outlasts the wait (the branch above).
+        toggledRef.current = false
+        toggleTimerRef.current = setTimeout(() => {
+          toggleTimerRef.current = null
+          toggledRef.current = hasHiddenContent
+          if (hasHiddenContent) onToggleCollapse()
+        }, CLICK_WAIT)
+        windowTimerRef.current = setTimeout(() => {
+          windowTimerRef.current = null
           toggledRef.current = false
-        }, 250)
+        }, DOUBLE_CLICK)
       }
       window.addEventListener('mousemove', handleMove, true)
       window.addEventListener('mouseup', handleUp, true)
