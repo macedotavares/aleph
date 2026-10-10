@@ -2289,8 +2289,9 @@ Cmd+F opens, listing actions by name, each with its key. Grouped while
 nothing is typed (Row and Text for the row being edited, Go to, App), best
 matches first once something is. The Row actions are the row's own menu and
 its keys (Indent, Move up, New child row, Open the row, Expand…); Text is
-the emphasis and code; Go to the sections, Today, Back, Forward and Search;
-App Settings, the sidebar, Undo and Redo. An action with a key runs as the
+the emphasis and code; Go to the sections, Today, Random node (a node of
+the Library by chance, Cmd+Shift+L), Back, Forward and Search; App Settings,
+the sidebar, Undo and Redo. An action with a key runs as the
 key does, on the row the palette opened over, its caret and selection given
 back. Cmd+F stays the box for nodes.
 
@@ -2308,6 +2309,24 @@ symbol matches the character the layout types, with Option or not, so
 Cmd+[ and Cmd+] work on a Portuguese layout (Cmd+Option+8 and 9).
 
 Not built: Cmd+Home and Cmd+End.
+
+#### A key with nothing focused
+
+A printable key typed with nothing focused, or with a sidebar or titlebar
+button focused, starts a row at the page's end and lands in it: the first
+keys are held for the row, so `#`, `@`, `?` and `/` act there as typed, and
+the row takes the undo mark's wash (D44). Space scrolls, as before. A page
+with no + row (a tag's, a search node's, the Library's, a year's or a
+month's, a past version) offers nothing, and the key stays the page's
+(TASKS.md, "Make Aleph readier for input", 2026-10-10).
+
+#### Links from outside
+
+`aleph://id/<uuid>` opens a node from Mail, a calendar event or a script,
+as a link in a row would; "Copy link" on a row's menu writes one. It opens
+and writes nothing. A link that launched the app opens its node once the
+window is up (`packages/shared/src/url-scheme.ts`). This is the first part
+of the API, the rest of which is parked (TASKS.md, "An API").
 
 ### 11.5 Split and Merge Semantics
 

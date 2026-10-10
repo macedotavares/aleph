@@ -51,6 +51,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.turn-into-template', name: 'Turn into Template', group: 'Row' },
   { id: 'row.show-in-graph', name: 'Show in graph', group: 'Row' },
   { id: 'row.history', name: 'History', group: 'Row' },
+  { id: 'row.copy-link', name: 'Copy link', group: 'Row' },
   { id: 'row.delete', name: 'Delete block', group: 'Row' },
   { id: 'text.bold', name: 'Bold', group: 'Text', keys: 'Mod+B' },
   { id: 'text.italic', name: 'Italic', group: 'Text', keys: 'Mod+I' },

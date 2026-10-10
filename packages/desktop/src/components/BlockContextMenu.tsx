@@ -67,6 +67,8 @@ interface BlockContextMenuProps {
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
   onShowHistory?: (() => void) | undefined
+  /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
+  onCopyLink?: (() => void) | undefined
   /** Duplicate: the row, or the selection's rows when `batchCount` says so (Cmd+D). */
   onDuplicate?: (() => void) | undefined
   // Open the `move to…` picker. Hidden for rows with no placement of their
@@ -166,6 +168,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
     add('unpin', 'Unpin from sidebar', p.onUnpin)
     add('show-in-graph', 'Show in graph', p.onShowInGraph)
     add('history', 'History', p.onShowHistory)
+    add('copy-link', 'Copy link', p.onCopyLink)
   })
   // The surface's own.
   group(() => {

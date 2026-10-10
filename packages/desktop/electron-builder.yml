@@ -7,6 +7,12 @@ appId: com.aleph.desktop
 productName: Aleph
 copyright: Copyright © Miguel Tavares. GPL-3.0-or-later.
 
+# aleph://id/<uuid> opens a node (packages/shared/src/url-scheme.ts): the
+# bundle declares the scheme, and the main process registers for it.
+protocols:
+  - name: Aleph
+    schemes: [aleph]
+
 directories:
   output: release
   buildResources: build

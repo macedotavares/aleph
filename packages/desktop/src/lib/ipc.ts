@@ -95,6 +95,8 @@ declare global {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       onGraphChanged(callback: (change: { from: number[] }) => void): () => void
       onNewTab(callback: () => void): () => void
+      onOpenBlock(callback: (blockId: string) => void): () => void
+      takeOpenUrl(): Promise<string | null>
       onCloseTab(callback: () => void): () => void
       windowId(): Promise<number>
       closeWindow(): Promise<void>
@@ -159,6 +161,16 @@ export function onNewTab(callback: () => void): () => void {
 
 export function onCloseTab(callback: () => void): () => void {
   return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCloseTab(callback)
+}
+
+/** An aleph://id/<uuid> link opened outside the app (packages/shared/src/url-scheme.ts); a no-op with no bridge. */
+export function onOpenBlock(callback: (blockId: string) => void): () => void {
+  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onOpenBlock(callback)
+}
+
+/** The link the app was launched with, or one that came before this window could hear it; once. */
+export function takeOpenUrl(): Promise<string | null> {
+  return typeof window.aleph === 'undefined' ? Promise.resolve(null) : window.aleph.takeOpenUrl()
 }
 
 /** The Trash's read back from history, as it goes (TV1). Returns the unsubscribe; a no-op with no bridge. */

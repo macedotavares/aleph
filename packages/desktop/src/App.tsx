@@ -10,7 +10,7 @@ import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
-import { onCloseTab, onNewTab, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
+import { onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
 import { TabBar } from './components/TabBar.js'
 import { useViewTitle } from './hooks/useViewTitle.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
@@ -26,7 +26,7 @@ import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -450,6 +450,20 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       if (pick !== undefined) void jumpToBlock(pick.block.id, 'random')
     })
   }, [jumpToBlock, openBlockId])
+
+  // An aleph://id/<uuid> link opened outside the app (TASKS.md, App &
+  // settings, "A URL scheme"; packages/shared/src/url-scheme.ts) opens its
+  // node as a link would. The one the app was launched with, or one that
+  // came before this window could hear it, is taken once on mount.
+  useEffect(() => {
+    const open = (blockId: string) => void jumpToBlock(blockId, 'link')
+    const off = onOpenBlock(open)
+    void takeOpenUrl().then((url) => {
+      const blockId = url === null ? null : parseBlockUrl(url)
+      if (blockId !== null) open(blockId)
+    })
+    return off
+  }, [jumpToBlock])
 
   // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
   // Calendar, Graph. Like a click on the row, from anywhere, the caret in a

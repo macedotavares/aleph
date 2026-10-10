@@ -25,7 +25,7 @@ const GROUPS: string[][] = [
   ['Add tag', 'Add note', 'Edit note', 'Add checkbox', 'Remove checkbox', 'Attach file…', 'Other names…'],
   ['Turn into search node', 'Turn into trail', 'Turn into plain block', 'Turn into code block', 'Turn into text', 'Language…', 'Turn into Fields', 'Turn into Template'],
   ['Move to…', 'Duplicate'],
-  ['View…', 'Open in new tab', 'Open to the side', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'History'],
+  ['View…', 'Open in new tab', 'Open to the side', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'History', 'Copy link'],
 ]
 
 /** The menu as drawn: labels, with '—' for each divider. */

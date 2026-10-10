@@ -10,6 +10,7 @@
 
 import { refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { takeOpenUrl } from '../url-scheme.js'
 import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
 import { linkPreview } from '../link-preview.js'
 import { asWindow } from './graph-changed.js'
@@ -132,6 +133,9 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:close_window', event => {
     BrowserWindow.fromWebContents(event.sender)?.close()
   })
+  // The aleph:// link the app was launched with, or one that came before a
+  // window could hear it (../url-scheme.ts); the window asks once on mount.
+  ipcMain.handle('aleph:take_open_url', () => takeOpenUrl())
 
   // A copy of rows (docs/plans/rows-on-the-clipboard.md): synchronous, the
   // only channel that is, since the copy event sets its data before it

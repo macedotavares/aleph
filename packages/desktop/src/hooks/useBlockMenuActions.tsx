@@ -7,6 +7,7 @@ import {
   PROPERTIES_BLOCK_ID,
   TEMPLATE_KIND,
   TRAIL_KIND,
+  blockUrl,
   type BlockKind,
   type Placement,
   type TagContainerKind,
@@ -44,6 +45,8 @@ export interface BlockMenuActions {
   onPin?: (() => void) | undefined
   onUnpin?: (() => void) | undefined
   onShowInGraph?: (() => void) | undefined
+  /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
+  onCopyLink?: (() => void) | undefined
   /** The node's page as it was, version by version (H2, docs/plans/history.md). */
   onShowHistory?: (() => void) | undefined
   onTurnIntoSearch?: (() => void) | undefined
@@ -216,6 +219,8 @@ export function useBlockMenuActions(
         }
       : undefined,
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
+    // Every block, a section's anchor included: its link opens its page.
+    onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
     onTurnIntoSearch: !isSearchKind && !isCodeKind && !isTrailKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : isTrailKind ? () => void trailToPlain() : undefined,

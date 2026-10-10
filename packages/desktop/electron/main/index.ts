@@ -28,6 +28,7 @@ import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState
 import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './walk-attention.js'
 import { endOpenCapture, installQuickCapture, isCaptureWindow } from './capture-window.js'
+import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
@@ -331,7 +332,23 @@ function bootstrap(): void {
 const isFirstInstance = app.requestSingleInstanceLock()
 if (!isFirstInstance) app.quit()
 
-app.on('second-instance', () => {
+// aleph://id/<uuid> (./url-scheme.ts): the front window opens the node. A
+// hidden window (ALEPH_BACKGROUND, the probes) stays hidden.
+const urlSchemeHost: UrlSchemeHost = {
+  frontWindow,
+  reveal: (win) => {
+    if (BACKGROUND) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  },
+}
+if (isFirstInstance) listenForUrls(urlSchemeHost)
+
+app.on('second-instance', (_event, argv) => {
+  // Windows and Linux pass a link as the second launch's argument.
+  const url = urlInArgv(argv)
+  if (url !== null) openUrl(url, urlSchemeHost)
   const win = appWindows()[0]
   if (win === undefined) return
   if (win.isMinimized()) win.restore()
@@ -352,6 +369,8 @@ try {
 
 void app.whenReady().then(() => {
   if (!isFirstInstance) return
+  // The packaged app answers aleph:// links (./url-scheme.ts).
+  registerUrlScheme()
   // aleph-asset://workspace/assets/NAME → the open workspace's assets/.
   // `resolveAssetPath` is the gate: nothing outside that folder is served.
   // Handled here because a protocol handler can only be set once the app

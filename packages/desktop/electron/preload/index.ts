@@ -38,6 +38,14 @@ const api = {
     ipcRenderer.on('aleph:close-tab', listener)
     return () => ipcRenderer.removeListener('aleph:close-tab', listener)
   },
+  /** An aleph://id/<uuid> link opened outside the app (packages/shared/src/url-scheme.ts): the block to open. */
+  onOpenBlock(callback: (blockId: string) => void): () => void {
+    const listener = (_e: unknown, blockId: string) => callback(blockId)
+    ipcRenderer.on('aleph:open-block', listener)
+    return () => ipcRenderer.removeListener('aleph:open-block', listener)
+  },
+  /** The link the app was launched with, or one that came before this window could hear it; once. */
+  takeOpenUrl: (): Promise<string | null> => ipcRenderer.invoke('aleph:take_open_url'),
   windowId: (): Promise<number> => ipcRenderer.invoke('aleph:window_id'),
   closeWindow: (): Promise<void> => ipcRenderer.invoke('aleph:close_window'),
 
