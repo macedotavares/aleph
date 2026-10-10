@@ -4548,7 +4548,10 @@ code.inline-code {
 
 /* ---------------------------------------------------------------------------
    Search-node setup panel — sits in OutlineItem.below for `kind === 'search'`
-   blocks, mirrors the visual rhythm of BlockPropertiesSection.
+   blocks, mirrors the visual rhythm of BlockPropertiesSection. Its box
+   starts where the property table's does, under the left of the Search
+   heading's chevron (`--properties-inset`, 2026-10-10), as Properties and
+   References do.
 --------------------------------------------------------------------------- */
 
 .search-setup-panel {
@@ -4559,6 +4562,7 @@ code.inline-code {
   background: var(--color-surface-3);
   border-radius: var(--radius-lg);
   margin-top: 4px;
+  margin-left: var(--properties-inset);
   font-size: var(--type-body-size);
   color: var(--ink);
 }

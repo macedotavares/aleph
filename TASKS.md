@@ -175,8 +175,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
   Your answer, 2026-10-09: answered already, by question 2 of [`docs/plans/library-out-of-paths.md`](docs/plans/library-out-of-paths.md) (2026-10-06): a result's path names its place outside the Library, the oldest if it has several, as a list's path does. The option is a view you configure, so it rides the search node's drawer.
 - [ ] [IMPROVEMENT] A search node's Text clause skips notes (spec §6.7), while Cmd+F's Matches reads them since V31. A switcher who keeps text in notes, as Workflowy users do, finds it with Cmd+F and loses it in a search node. Filed 2026-10-07, from the comparison with other tools.
   Your answer, 2026-10-08: joins phase 1. The Text clause reads notes, as Matches does; spec §6.7 changes with it.
-- [ ] [IMPROVEMENT] Align the search config block to the left, with the heading's chevron, as the Properties table and References already are. Filed 2026-10-09, from your Inbox.
+- [x] [IMPROVEMENT] Align the search config block to the left, with the heading's chevron, as the Properties table and References already are. Filed 2026-10-09, from your Inbox.
   Claude, filing: the panel is `SearchSetupPanel`, under the search node's row. Properties and References were lined up under the chevron on 2026-10-05 ("Align References the same way", [`docs/archive/done.md`](docs/archive/done.md)); the same offset applies here.
+  Status: done 2026-10-10 (autopilot). The panel mounts as the Properties section does, but only the property table took the inset that puts it under the chevron; the panel's box takes it now, under a hoisted title and under a row alike. Measured in the packaged app: the box starts 2px right of the chevron icon's left, as the table does. `e2e/search-panel-inset.spec.ts` holds the three against each other.
 
 ### Graph
 
