@@ -46,3 +46,17 @@ function subscribe(listener: () => void): () => void {
 export function useSpellcheck(): boolean {
   return useSyncExternalStore(subscribe, read, read)
 }
+
+/**
+ * The switch set in any window reaches this one at once (W1): the `storage`
+ * event fires in every other window of the same origin when one writes the
+ * store. Installed at boot.
+ */
+export function followSpellcheckAcrossWindows(): void {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEY) return
+    current = null
+    read()
+    for (const l of listeners) l()
+  })
+}

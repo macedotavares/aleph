@@ -6,8 +6,9 @@ import CaptureApp from './CaptureApp.js'
 import { DataVersionProvider } from './contexts/DataVersion.js'
 import { tween } from './lib/motion.js'
 import { applyStoredThemeEarly, followThemeAcrossWindows } from './hooks/useTheme.js'
-import { applyStoredAppearanceEarly } from './hooks/useAppearance.js'
-import { applyStoredTextSettingsEarly } from './hooks/useTextSettings.js'
+import { applyStoredAppearanceEarly, followAppearanceAcrossWindows } from './hooks/useAppearance.js'
+import { applyStoredTextSettingsEarly, followTextSettingsAcrossWindows } from './hooks/useTextSettings.js'
+import { followSpellcheckAcrossWindows } from './lib/spellcheck.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
 // The code face, bundled (design-system D46): regular and medium, each in
 // subsets the browser loads only for the characters a page uses.
@@ -23,6 +24,11 @@ applyStoredThemeEarly()
 followThemeAcrossWindows()
 applyStoredAppearanceEarly()
 applyStoredTextSettingsEarly()
+// And the appearance, the text settings and the spellcheck switch set in any
+// window reach this one at once, through the store they share.
+followAppearanceAcrossWindows()
+followTextSettingsAcrossWindows()
+followSpellcheckAcrossWindows()
 
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()

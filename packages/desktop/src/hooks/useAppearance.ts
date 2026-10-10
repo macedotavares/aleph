@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_APPEARANCE,
   isAppearanceSettings,
@@ -96,7 +96,36 @@ export function useAppearance(): {
     apply(saved.current)
   }, [])
 
+  // A save in another window (W1): it is what discard returns to, and what
+  // this window draws unless a draft is being previewed here.
+  const dirtyRef = useRef(dirty)
+  dirtyRef.current = dirty
+  useEffect(() => onStoredChange(() => {
+    const next = readStored()
+    saved.current = next
+    if (dirtyRef.current) return
+    setAppearance(next)
+    apply(next)
+  }), [])
+
   return { appearance, dirty, preview, save, discard }
+}
+
+/** Calls `fn` when another window of Aleph writes the stored appearance. */
+function onStoredChange(fn: () => void): () => void {
+  const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) fn() }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+}
+
+/**
+ * The appearance saved in any window reaches this one at once (W1,
+ * docs/plans/tabs-and-windows.md; TASKS.md, 2026-10-09): every window shares
+ * the store, and the `storage` event fires in every other window of the
+ * same origin when one writes it. Installed at boot, beside the theme's.
+ */
+export function followAppearanceAcrossWindows(): void {
+  onStoredChange(() => apply(readStored()))
 }
 
 /**

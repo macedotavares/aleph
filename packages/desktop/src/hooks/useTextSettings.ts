@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_TEXT_SETTINGS, isTextSettings, type TextSettings } from '@aleph/shared'
 
 // Text settings (E2, docs/plans/text-settings.md): the face of what you
@@ -35,6 +35,8 @@ function apply(s: TextSettings): void {
 
 export function useTextSettings(): { settings: TextSettings; change: (patch: Partial<TextSettings>) => void } {
   const [settings, setSettings] = useState<TextSettings>(readStored)
+  // A change in another window (W1) shows here, in the pane too.
+  useEffect(() => onStoredChange(() => setSettings(readStored())), [])
   const change = useCallback((patch: Partial<TextSettings>) => {
     setSettings(prev => {
       const next = { ...prev, ...patch }
@@ -53,4 +55,20 @@ export function useTextSettings(): { settings: TextSettings; change: (patch: Par
 /** Before React mounts, beside the theme's and the tint's early apply. */
 export function applyStoredTextSettingsEarly(): void {
   apply(readStored())
+}
+
+/** Calls `fn` when another window of Aleph writes the stored text settings. */
+function onStoredChange(fn: () => void): () => void {
+  const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) fn() }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+}
+
+/**
+ * The text settings changed in any window reach this one at once (W1;
+ * TASKS.md, 2026-10-09): the `storage` event fires in every other window
+ * of the same origin when one writes the store. Installed at boot.
+ */
+export function followTextSettingsAcrossWindows(): void {
+  onStoredChange(() => apply(readStored()))
 }

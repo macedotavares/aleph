@@ -187,3 +187,5 @@ Back and Forward, as a tab has.
 - CSS: the layout rules under `:has(.side-pane)`, the view fade and the
   band's stuck-trail rule scoped to the page column.
 - Tests: `e2e/split-view.spec.ts`.
+
+**The settings across windows** (2026-10-10, autopilot, from Miguel's third look): the theme rides the main process's broadcast; the appearance, the text settings and the spellcheck switch, kept in `localStorage`, reach the other windows through the `storage` event, which fires in every other window of the same origin when one writes the store (`followAppearanceAcrossWindows`, `followTextSettingsAcrossWindows`, `followSpellcheckAcrossWindows`, installed at boot in `main.tsx`). Checked in the packaged app: the event crosses Aleph's windows. `e2e/settings-across-windows.spec.ts`.
