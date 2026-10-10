@@ -439,7 +439,9 @@ export function MentionAutocomplete({
           </button>
         )
       })}
-      {onIgnore && (
+      {/* Only once nothing is suggested (Miguel's look, 2026-10-10): with
+          results the row is noise, and Escape does the same at any time. */}
+      {onIgnore && results.length === 0 && (
         <button
           className="mention-autocomplete-ignore"
           onMouseDown={(e) => { e.preventDefault(); onIgnore() }}

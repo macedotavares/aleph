@@ -64,6 +64,7 @@ import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
 import { foldName, nameWordStarts, nodeNames, nodesNamed } from './node-names.js'
+import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -969,10 +970,12 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
          )
          AND b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY b.updated_at DESC
-         LIMIT 20`,
+         LIMIT 40`,
     // The Rust bound ?1 = fts, ?2 = tag pattern, ?3 = Library; the ordering
     // clause's `?` comes first in the statement text, so the positional
     // arguments are re-ordered to match — the SQL itself is unchanged.
+    // Twice the rows listed: the block named what was typed goes first
+    // (below), and the date's cut must not drop it.
     [LIBRARY_BLOCK_ID, ftsQuery, tagPattern],
   )
   const hits = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
@@ -997,7 +1000,14 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     const at = merged.findIndex((h) => h.block.updatedAt < item.block.updatedAt)
     merged.splice(at === -1 ? merged.length : at, 0, item)
   }
-  const items = decorateSearchItems(ctx, merged.slice(0, 20))
+  // The block named what was typed, whole, or one of whose other names is,
+  // leads; the rest keep their order by date (Miguel's look of 2026-10-10:
+  // "Marta Pereira" sat under two tasks edited later that mention her).
+  const exact = (h: BlockWithPlacement) =>
+    foldName(blockLabel(h.block.content, h.block.kind)).trim() === q ||
+    (named.get(h.block.id)?.some((name) => foldName(name).trim() === q) ?? false)
+  const ordered = q === '' ? merged : [...merged.filter(exact), ...merged.filter((h) => !exact(h))]
+  const items = decorateSearchItems(ctx, ordered.slice(0, 20))
   for (const item of items) {
     const names = named.get(item.block.id)
     if (names !== undefined) item.matchedNames = names
