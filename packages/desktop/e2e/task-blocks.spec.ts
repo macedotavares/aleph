@@ -89,6 +89,29 @@ test('a click ticks the box, undo unticks it, and a restart keeps what is left',
   }
 })
 
+test('an open task carries no strike line, so a selection and the tag wave show none', async () => {
+  // The open task once carried its line in transparent ink, and a text
+  // selection (which draws the decorations it covers in the text's colour)
+  // and the tag wave (whose clip takes the line's shape) both showed it.
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const decoration = (title: string) =>
+      text(page, title).evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return { line: cs.textDecorationLine, color: cs.textDecorationColor }
+      })
+    expect(await decoration('Finish Dune')).toEqual({ line: 'none', color: 'rgba(0, 0, 0, 0)' })
+    await box(page, 'Finish Dune').click()
+    await expect(row(page, 'Finish Dune')).toHaveClass(/is-task-done/)
+    await expect.poll(() => decoration('Finish Dune').then((d) => d.line)).toBe('line-through')
+    await expect.poll(() => decoration('Finish Dune').then((d) => d.color)).not.toBe('rgba(0, 0, 0, 0)')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the same task shows its box in a references panel', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws
