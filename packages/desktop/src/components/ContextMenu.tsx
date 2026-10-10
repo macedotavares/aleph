@@ -35,6 +35,15 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
     origin: '0px 0px',
     popDy: '-2px',
   })
+  // The strip of sidebar the menu covers, backed opaque while the menu is
+  // open (Miguel's answer of 2026-10-09, TASKS.md, Styling). Chromium blurs
+  // nothing behind a popover where the window is see-through, and under
+  // the sidebar it is: its veil sits on the native material, so a menu
+  // over it showed the sidebar sharp (the workspace picker, 2026-10-02).
+  // The backing paints the page's floor under that strip, below the
+  // sidebar, so its veil has pixels to rest on and the menu has pixels to
+  // blur; over Graph, whose canvas is opaque, it changes nothing.
+  const [backing, setBacking] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -53,11 +62,30 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
         : y
     const { transformOrigin, popDy } = popFrom({ x, y }, { left, top, height: rect.height })
     setPos({ left, top, origin: transformOrigin, popDy })
+    const sidebar = document.querySelector('.sidebar:not(.sidebar--hidden)')?.getBoundingClientRect()
+    if (sidebar === undefined) {
+      setBacking(null)
+      return
+    }
+    // The menu's layout box: `rect` carries the pop's first frame, scaled.
+    const l = Math.max(left, sidebar.left)
+    const t = Math.max(top, sidebar.top)
+    const r = Math.min(left + el.offsetWidth, sidebar.right)
+    const b = Math.min(top + el.offsetHeight, sidebar.bottom)
+    setBacking(r > l && b > t ? { left: l, top: t, width: r - l, height: b - t } : null)
   }, [x, y])
 
   useDismiss(ref, onClose, { trigger: anchorRef, closeOnScroll: true })
 
   return createPortal(
+    <>
+    {backing !== null && (
+      <div
+        className="overlay-backing"
+        aria-hidden="true"
+        style={{ position: 'fixed', left: backing.left, top: backing.top, width: backing.width, height: backing.height }}
+      />
+    )}
     <div
       ref={ref}
       // `overlay-surface` is a zero-specificity floor (see primitives.css):
@@ -80,7 +108,8 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
       onContextMenu={(e) => e.preventDefault()}
     >
       {children}
-    </div>,
+    </div>
+    </>,
     document.body,
   )
 }
