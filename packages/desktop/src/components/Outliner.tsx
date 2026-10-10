@@ -1188,6 +1188,21 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   }, [])
   const closePicker = useCallback(() => setPickerAnchor(null), [])
 
+  // A year's, a month's or a day's title has the row's menu (Miguel's
+  // answer of 2026-10-08: a day is a block), with what its row in the
+  // calendar offers and no more: no move, no kind, no name of its own, no
+  // delete. The Calendar's own title is an anchor's and has none.
+  const titleRef = useRef<HTMLDivElement>(null)
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  const closeMenu = useCallback(() => setMenuPos(null), [])
+  const hasMenu = calendarDepth >= 1
+  const handleTitleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!hasMenu) return
+    e.preventDefault()
+    e.stopPropagation()
+    setMenuPos({ x: e.clientX, y: e.clientY })
+  }, [hasMenu])
+
   // The header takes its full height from the first frame: its line and the
   // day's buttons need only the depth, and the words land when the blocks
   // do. Left out until then, it mounted a commit after the rows the hoist
@@ -1226,7 +1241,26 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   return (
     <div>
       {/* A no-break space holds the line while the blocks load. */}
-      <div className="section-title">{titleText || '\u00a0'}</div>
+      <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
+      {hasMenu && (
+        <BlockMenu
+          at={menuPos}
+          onClose={closeMenu}
+          anchorRef={titleRef}
+          blockId={hoistedBlockId}
+          blockKind={null}
+          movablePlacement={null}
+          protectedBlock={false}
+          kindFixed
+          namesFixed
+          // A day's page shows its list: "View…" sets how (V1).
+          listView={isDay}
+          canDelete={false}
+          onDelete={() => {}}
+          editorRef={titleRef}
+          parentBlockId={hoistStack[hoistStack.length - 1] ?? null}
+        />
+      )}
       {/* A day's note (O6), added from its row's menu in the month. */}
       {hoistedBlock?.note && (
         <BlockNote
