@@ -14,6 +14,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { formatBlockLabel } from '../lib/calendar.js'
+import { blockTimesTitle } from '../lib/block-times.js'
 import type { AncestorEntry } from '@aleph/shared'
 
 const SIDEBAR_COLLAPSE_KEY = 'aleph:sidebar-pinned-expanded'
@@ -128,6 +129,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
         onContextMenu={handleContextMenu}
       >
         <BlockBullet
+          title={blockTimesTitle(block.block.createdAt, block.block.updatedAt)}
           hasHiddenContent={hasChildren}
           collapsed={collapsed}
           glyph={glyph}

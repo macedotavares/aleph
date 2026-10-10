@@ -9,6 +9,7 @@ import { hasFigure } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { AttachmentFigure } from './AttachmentFigure.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
+import { useSpellcheck } from '../lib/spellcheck.js'
 
 /** A file name's stem and extension: `beach.png` → `beach`, `.png`. */
 function splitName(name: string): { stem: string; ext: string } {
@@ -18,6 +19,7 @@ function splitName(name: string): { stem: string; ext: string } {
 
 /** The hoisted title of a file node: the stem typed over, the extension kept. */
 export function FileNodeTitle({ path }: { path: string }) {
+  const spellcheck = useSpellcheck()
   const { stem, ext } = splitName(path.slice(path.lastIndexOf('/') + 1))
   const stemRef = useRef<HTMLSpanElement>(null)
   const settled = useRef(false)
@@ -53,7 +55,7 @@ export function FileNodeTitle({ path }: { path: string }) {
         // the drawn caret takes it; a paste lands as one line of plain text.
         contentEditable
         suppressContentEditableWarning
-        spellCheck={false}
+        spellCheck={spellcheck}
         onPaste={(e) => {
           e.preventDefault()
           const text = e.clipboardData.getData('text/plain').replace(/[\r\n]+/g, ' ')

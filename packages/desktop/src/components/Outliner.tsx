@@ -85,6 +85,7 @@ import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
 import '../styles/outliner.css'
 import { Icon } from './Icon.js'
+import { useSpellcheck } from '../lib/spellcheck.js'
 
 export type { CalendarMeta }
 export { formatDayLabel }
@@ -129,6 +130,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   onRelocated: (destinationId: string) => void
 }, forwardedRef: React.ForwardedRef<HTMLDivElement>) {
   const { block } = useBlock(blockId)
+  const spellcheck = useSpellcheck()
   // A file node (an image row, a file row) titles its page with the file's name.
   const fileTitle = block && (block.kind ?? null) === null ? parseSoleFileLink(block.content) : null
   const ref = useRef<HTMLDivElement>(null)
@@ -659,7 +661,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           data-code={isCode ? '' : undefined}
           contentEditable={!isCode}
           suppressContentEditableWarning
-          spellCheck={false}
+          spellCheck={spellcheck && !isCode}
           onKeyDown={handleKeyDown}
           onInput={handleInput}
           onFocus={handleFocus}

@@ -2035,8 +2035,10 @@ redo, a tag's name committed on blur).
 file's. Keeping the browser's own editing, one row at a time, keeps typing
 immediate and the file the one truth.
 
-Spellcheck, autocorrect and autocapitalisation are off in rows today;
-honouring the system's text services is an open item.
+Spellcheck is off by default, with a switch in Settings › Appearance that
+reaches every content editor (2026-10-10); code is never checked.
+Autocorrect and autocapitalisation stay off in rows, and the system's text
+replacements apply either way.
 
 ### 10.2 Mentions
 

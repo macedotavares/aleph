@@ -5,6 +5,8 @@ import { BulletShape } from './BulletShape.js'
 
 interface BlockBulletProps {
   hasHiddenContent: boolean
+  // What the bullet's tooltip says: the block's times (lib/block-times.ts).
+  title?: string | undefined
   collapsed: boolean
   // What the block is, as a shape: see `bulletGlyphFor`.
   glyph: BulletGlyph
@@ -35,6 +37,7 @@ const DOUBLE_CLICK = 250
 
 export function BlockBullet({
   hasHiddenContent,
+  title,
   collapsed,
   glyph,
   onToggleCollapse,
@@ -133,7 +136,7 @@ export function BlockBullet({
   if (passive) bulletClasses.push('is-passive')
   const style = tint !== undefined ? ({ '--tag-tint': tint } as CSSProperties) : undefined
   return (
-    <span className={wrapperClasses.join(' ')} style={style}>
+    <span className={wrapperClasses.join(' ')} style={style} title={title}>
       <span
         className={bulletClasses.join(' ')}
         data-glyph={glyph}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useBlockNote } from '../hooks/useBlockNote.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
+import { useSpellcheck } from '../lib/spellcheck.js'
 
 // A block's note (O6, docs/plans/o6-block-notes.md): plain text under its
 // row, smaller and subdued, shown whether the row is open or collapsed.
@@ -33,6 +34,7 @@ interface BlockNoteProps {
 }
 
 export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onFocusChange, variant = 'row' }: BlockNoteProps) {
+  const spellcheck = useSpellcheck()
   const ref = useRef<HTMLTextAreaElement>(null)
   const edit = useBlockNote(blockId)
   const ctx = useOutlinerContext()
@@ -120,6 +122,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
 
   return (
     <textarea
+      spellCheck={spellcheck}
       ref={ref}
       className={`block-note block-note--${variant}`}
       data-note-for={blockId}

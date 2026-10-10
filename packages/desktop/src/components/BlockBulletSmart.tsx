@@ -4,6 +4,8 @@ import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 
 interface BlockBulletSmartProps {
   blockId: string
+  // What the bullet's tooltip says: the block's times. Forwarded to BlockBullet.
+  title?: string | undefined
   ancestorIds: string[]
   hasHiddenContent: boolean
   glyph: BulletGlyph
@@ -29,6 +31,7 @@ interface BlockBulletSmartProps {
 // handlers manually.
 export function BlockBulletSmart({
   blockId,
+  title,
   ancestorIds,
   hasHiddenContent,
   glyph,
@@ -42,6 +45,7 @@ export function BlockBulletSmart({
   const { collapsed, toggle } = useBlockCollapse(collapseKey ?? blockId)
   return (
     <BlockBullet
+      title={title}
       hasHiddenContent={hasHiddenContent}
       collapsed={collapsed}
       glyph={glyph}

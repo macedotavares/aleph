@@ -13,6 +13,7 @@ import { TrailsSection } from './TrailsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
 import { useTextSettings } from '../../hooks/useTextSettings.js'
+import { setSpellcheck, useSpellcheck } from '../../lib/spellcheck.js'
 
 // The text settings' steps (E2): the faces by name, as the user named them.
 const FACES = [
@@ -25,6 +26,13 @@ const SIZES = [
   { id: 'default', label: 'Default' },
   { id: 'large', label: 'Large' },
 ] as const
+// Spellcheck (lib/spellcheck.ts): off by default; the system's text
+// replacements apply either way.
+const SPELLCHECK = [
+  { id: 'on', label: 'On' },
+  { id: 'off', label: 'Off' },
+] as const
+
 const WIDTHS = [
   { id: 'standard', label: 'Standard' },
   { id: 'wide', label: 'Wide' },
@@ -82,6 +90,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
   useOverlayLeave(paneRef)
   const { preference, setPreference } = useTheme()
   const text = useTextSettings()
+  const spellcheck = useSpellcheck()
   const { appearance, dirty, preview, save, discard } = useAppearance()
   const theme = useEffectiveTheme(preference)
 
@@ -296,6 +305,19 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
               onChange={(width) => text.change({ width })}
               label="Page width"
             />
+          </div>
+
+          <div className="settings-field">
+            <div className="settings-field-label">Spellcheck</div>
+            <SegmentedControl
+              segments={SPELLCHECK}
+              value={spellcheck ? 'on' : 'off'}
+              onChange={(v) => setSpellcheck(v === 'on')}
+              label="Spellcheck"
+            />
+            <span className="settings-storage-note">
+              Marks misspelled words in what you write. The system's text replacements apply either way.
+            </span>
           </div>
 
           <div className="settings-field">

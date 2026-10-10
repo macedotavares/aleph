@@ -73,6 +73,8 @@ import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
+import { blockTimesTitle } from '../lib/block-times.js'
+import { useSpellcheck } from '../lib/spellcheck.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { BlockRowShell } from './BlockRowShell.js'
@@ -357,6 +359,8 @@ function OutlineItemRow({
   // and the editor took the old text as code.
   const codeSource = liveBlock ?? item.block
   const isCodeKind = codeSource.kind === CODE_KIND
+  // Spellcheck in what you write (Settings › Appearance, lib/spellcheck.ts); never on code.
+  const spellcheck = useSpellcheck()
   const codeHeader = codeSource.codeHeader ?? null
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false)
 
@@ -2732,6 +2736,7 @@ function OutlineItemRow({
           bullet={
             <BlockBulletSmart
               blockId={item.block.id}
+              title={blockTimesTitle(item.block.createdAt, item.block.updatedAt)}
               ancestorIds={ancestorIds}
               hasHiddenContent={bulletHasHiddenContent}
               glyph="dot"
@@ -2824,6 +2829,7 @@ function OutlineItemRow({
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
+          title={blockTimesTitle(item.block.createdAt, item.block.updatedAt)}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
           glyph={bulletGlyph}
@@ -2910,7 +2916,7 @@ function OutlineItemRow({
               data-code={isCodeKind ? '' : undefined}
               contentEditable={!readOnly}
               suppressContentEditableWarning
-              spellCheck={false}
+              spellCheck={spellcheck && !isCodeKind}
               autoCorrect="off"
               autoCapitalize="off"
               onKeyDown={e => {
