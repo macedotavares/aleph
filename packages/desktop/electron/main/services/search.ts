@@ -1012,7 +1012,8 @@ async function matchSearchQuery(
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
+                b.task_state, b.note, b.code_header, b.template_tag
          FROM blocks b
          JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -1051,6 +1052,9 @@ async function matchSearchQuery(
     const tagsCsv = row[13] as string | null
     const tags = tagsCsv === null ? [] : tagsCsv.split('\u001F')
     return {
+      // What shapes the row's box comes with the row, as a page's rows have
+      // it: its box waited on the live block's read, and a search node's
+      // tasks grew their checkboxes a frame late (TASKS.md, 2026-10-09).
       block: toBlock({
         id: row[0] as string,
         content: row[1] as string,
@@ -1058,6 +1062,10 @@ async function matchSearchQuery(
         created_at: row[3] as number,
         updated_at: row[4] as number,
         kind: row[5] as string | null,
+        task_state: row[14] as string | null,
+        note: row[15] as string | null,
+        code_header: row[16] as string | null,
+        template_tag: row[17] as string | null,
       }),
       placement: toPlacement({
         id: row[6] as string,

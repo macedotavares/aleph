@@ -847,7 +847,7 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
                 COALESCE(p.created_at, b.created_at) AS p_created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
+                b.kind, b.task_state, b.note, b.code_header, b.template_tag
          FROM blocks b
          LEFT JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -859,15 +859,28 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
 function toSearchItem(row: unknown[]): BlockWithPlacement {
   const placementCount = row[10] as number
   const propValueRefs = row[11] as number
+  const block: Block = {
+    id: row[0] as string,
+    content: row[1] as string,
+    type: row[2] as ContentKind | null,
+    kind: row[12] as Block['kind'],
+    createdAt: row[3] as number,
+    updatedAt: row[4] as number,
+  }
+  // What shapes the row's box comes with the row, as `toBlock` carries it,
+  // so a result paints whole: its box waited on the live block's read, and
+  // a search node's tasks grew their checkboxes a frame late (TASKS.md,
+  // 2026-10-09).
+  const task = row[13]
+  if (task === 'todo' || task === 'done') block.task = task
+  const note = row[14]
+  if (typeof note === 'string' && note !== '') block.note = note
+  const header = row[15]
+  if (typeof header === 'string' && header !== '') block.codeHeader = header
+  const templateTag = row[16]
+  if (typeof templateTag === 'string') block.templateTag = templateTag
   return {
-    block: {
-      id: row[0] as string,
-      content: row[1] as string,
-      type: row[2] as ContentKind | null,
-      kind: row[12] as Block['kind'],
-      createdAt: row[3] as number,
-      updatedAt: row[4] as number,
-    },
+    block,
     placement: {
       id: row[5] as string,
       blockId: row[6] as string,

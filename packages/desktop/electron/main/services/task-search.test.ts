@@ -56,6 +56,15 @@ const idOf = (ctx: Ctx, content: string) =>
   ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string
 
 describe('the Task criterion', () => {
+
+  it('a result row carries its task state, so its checkbox paints with the row', () =>
+    withCtx(async (ctx) => {
+      const rows = await executeSearchQuery(ctx, SEARCH, { filter: task('any') })
+      const byText = new Map(rows.map(r => [r.block.content, r.block.task ?? null]))
+      expect(byText.get('Water the plants')).toBe('todo')
+      expect(byText.get('Pay rent')).toBe('done')
+      expect(byText.has('Project')).toBe(false)
+    }))
   it('finds every task, the open ones, the done ones', async () => {
     await withCtx(async (ctx) => {
       expect(await run(ctx, task('any'))).toEqual(['Book the room', 'Draft the brief', 'Pay rent', 'Water the plants'])
