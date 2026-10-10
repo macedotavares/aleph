@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { setBumpBridge } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
+import { snapshotRowLayouts } from '../lib/row-layout-group.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -246,6 +247,10 @@ export function DataVersionProvider({
         // Rows come and go only where they travel.
         if (global || options?.travel !== false) {
           presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(options?.still), options?.swapped ?? []), at }
+          // Every row's layout snapshot, taken now, while the DOM still shows
+          // the lists as they were: a row that moves morphs from this box
+          // (lib/row-layout-group.ts).
+          snapshotRowLayouts()
         }
         fetched.forEach((key, i) => {
           stashes.current.set(key, {

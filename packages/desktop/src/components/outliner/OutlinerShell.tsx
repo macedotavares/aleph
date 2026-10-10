@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react'
+import { LayoutGroupContext } from 'motion/react'
+import { ROW_LAYOUT_GROUP } from '../../lib/row-layout-group.js'
 import { CollapseProvider } from '../../contexts/CollapseContext.js'
 import { PortalProvider } from '../../contexts/PortalContext.js'
 import { ReferencesProvider } from '../../contexts/ReferencesContext.js'
@@ -116,26 +118,30 @@ function ShellInner({
   }, [readOnly])
   return (
     <OutlinerProvider containerRef={containerRef} readOnly={readOnly}>
-      {hoistedBlockId != null ? (
-        <ShellCanvasWithDnD
-          containerRef={containerRef}
-          hoistedBlockId={hoistedBlockId}
-          onHoistFocused={onHoistFocused}
-          onUnhoist={onUnhoist}
-          className={className}
-        >
-          {children}
-        </ShellCanvasWithDnD>
-      ) : (
-        <ShellCanvasNoDnD
-          containerRef={containerRef}
-          onHoistFocused={onHoistFocused}
-          onUnhoist={onUnhoist}
-          className={className}
-        >
-          {children}
-        </ShellCanvasNoDnD>
-      )}
+      {/* One layout group for the rows, so an edit snapshots them all before
+          its commit (lib/row-layout-group.ts). */}
+      <LayoutGroupContext.Provider value={ROW_LAYOUT_GROUP}>
+        {hoistedBlockId != null ? (
+          <ShellCanvasWithDnD
+            containerRef={containerRef}
+            hoistedBlockId={hoistedBlockId}
+            onHoistFocused={onHoistFocused}
+            onUnhoist={onUnhoist}
+            className={className}
+          >
+            {children}
+          </ShellCanvasWithDnD>
+        ) : (
+          <ShellCanvasNoDnD
+            containerRef={containerRef}
+            onHoistFocused={onHoistFocused}
+            onUnhoist={onUnhoist}
+            className={className}
+          >
+            {children}
+          </ShellCanvasNoDnD>
+        )}
+      </LayoutGroupContext.Provider>
     </OutlinerProvider>
   )
 }
