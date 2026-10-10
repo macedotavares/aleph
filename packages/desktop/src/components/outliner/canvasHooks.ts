@@ -34,6 +34,8 @@ import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { IS_MAC, isMacContextClick, isModKey } from '../../lib/keys.js'
 import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
 import { ringRowBell } from '../../lib/row-bell.js'
+import { typeHeldKeysInto } from '../../lib/held-keys.js'
+import { markTouched } from '../../lib/undo-mark.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
 
@@ -1505,12 +1507,12 @@ export function useFocusKeeper(
     }
 
     // Resume on a navigation key when nothing holds focus, or when a button
-    // outside the outline (sidebar, titlebar) does. Printable keys are not
-    // routed: a letter typed into a row the user did not pick edits it.
+    // outside the outline (sidebar, titlebar) does. A printable key there
+    // starts a row at the page's end and lands in it (your answer of
+    // 2026-10-08: Aleph always on), never in a row the user did not pick.
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented) return
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Enter') return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
       const a = document.activeElement as HTMLElement | null
       const onBody = focusIsLost()
       const onOutsideButton =
@@ -1519,6 +1521,30 @@ export function useFocusKeeper(
         (a.tagName === 'BUTTON' || a.getAttribute('role') === 'button') &&
         a.closest('.sidebar, .main-titlebar') !== null
       if (!onBody && !onOutsideButton) return
+      // Any printable key but Space, which scrolls the page: `#`, `@`, `?`
+      // and `/` act in the new row as typed. The page offers the start
+      // (`aleph:start-row`, Outliner) where it has a + row; the keys typed
+      // while the row is made are held for it (lib/held-keys.ts), and the
+      // row takes the undo mark's wash so the eye finds it (D44).
+      if (e.key.length === 1 && e.key !== ' ') {
+        if (keyboardOwnerOpen()) return
+        const offer: { start?: () => Promise<void> } = {}
+        container!.dispatchEvent(new CustomEvent('aleph:start-row', { detail: offer }))
+        const start = offer.start
+        if (start === undefined) return
+        e.preventDefault()
+        e.stopPropagation()
+        const accepts = (editor: HTMLElement) =>
+          container!.contains(editor) && editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined
+        void typeHeldKeysInto(accepts, start, e.key).then(() => {
+          const editor = document.activeElement as HTMLElement | null
+          const blockId = editor !== null && accepts(editor) ? editor.dataset.blockId : undefined
+          if (blockId !== undefined) markTouched({ blocks: [blockId], placements: [] })
+        })
+        return
+      }
+      if (e.shiftKey) return
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Enter') return
       // Enter on a focused button keeps its meaning.
       if (e.key === 'Enter' && !onBody) return
       if (keyboardOwnerOpen()) return

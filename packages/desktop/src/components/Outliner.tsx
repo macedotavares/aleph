@@ -980,6 +980,24 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
   // those two places to add a row in place of the bare +.
   const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0
 
+  // Readier for input (your answer of 2026-10-08): a printable key typed
+  // with nothing focused starts a row at the page's end, where the + row
+  // would. The focus keeper (`useFocusKeeper`) asks the page for the start
+  // through this event on the shell's container; a page that offers no +
+  // row (a tag's, a search node's, the Library's, a year's or a month's,
+  // a past version) offers nothing, and the key stays the page's.
+  const offersStart = showAddRow && !isTagPage && !ctx.readOnly
+  useEffect(() => {
+    const container = ctx.containerRef.current
+    if (!container || !offersStart) return
+    const offer = (e: Event) => {
+      const detail = (e as CustomEvent<{ start?: () => Promise<void> }>).detail
+      if (detail.start === undefined) detail.start = handleAppendChild
+    }
+    container.addEventListener('aleph:start-row', offer)
+    return () => container.removeEventListener('aleph:start-row', offer)
+  }, [ctx.containerRef, offersStart, handleAppendChild])
+
 
   // On a tag page "Add field" belongs to Fields: right after the Fields
   // container, or where it will be created (Fields sorts first) when there
