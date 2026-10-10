@@ -787,7 +787,7 @@
 
 .app-menu-item:hover,
 .crumb-menu .crumb:hover {
-  background: var(--surface-hover);
+  background: var(--menu-hover);
 }
 
 .app-menu-item.is-selected {
@@ -1043,7 +1043,7 @@
 }
 
 .settings-popover-item:hover {
-  background: var(--surface-hover);
+  background: var(--menu-hover);
 }
 
 .settings-popover-item.is-current {
@@ -1282,14 +1282,15 @@
   min-height: 0;
 }
 
-/* The section rail reuses the app menu's rows; it differs only in sitting
-   on the sunken surface, like a source list. */
+/* The section rail reuses the app menu's rows. It paints nothing of its
+   own: the window is one surface of glass, the rail and the content, with
+   the rule between them (Miguel's answer of 2026-10-09; it sat on the
+   sunken surface, opaque, like a source list, until 2026-10-10). */
 .settings-pane-nav {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-5) var(--space-4);
-  background: var(--surface-sunken);
   border-right: 1px solid var(--rule);
 }
 

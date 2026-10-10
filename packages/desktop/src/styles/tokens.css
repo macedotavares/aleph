@@ -88,6 +88,12 @@
      it; mixed from `ink` so it darkens a light panel and lightens a dark one
      without a second declaration. */
   --surface-selected: color-mix(in srgb, var(--ink) 10%, transparent);
+  /* The row under the pointer in a menu (the app menus, the workspace
+     picker, the row's menu, the crumb fold, the settings popovers): ink at a
+     few percent over whatever is behind, so a menu over the sidebar's
+     material takes no tinted grey of its own (Miguel's answer of
+     2026-10-09); one declaration for both themes, as `--surface-selected`. */
+  --menu-hover: color-mix(in srgb, var(--ink) 6%, transparent);
   /* Inline code's ground (C2, D46): a faint wash of ink, so it reads on any
      ground, a selected row's included, and in both themes from one
      declaration. */
