@@ -2224,7 +2224,7 @@ Ctrl+click is a right-click.
 | Key or gesture | Does |
 |---|---|
 | Shift+↑ / ↓ | Extend the text selection. At the start or end of the text, the next press selects the row; after that each press grows or shrinks the selection by a row. On a pill, the row is selected at once. |
-| Cmd+A | Select the row's text; pressed again (or in an empty row, or with rows selected) select every row of the page, References and the Properties table left out. On a pill, the first press selects the pill. The Edit menu's Select All carries it, since the menu takes the key on macOS. |
+| Cmd+A | Select the row's text; each press after that widens the selection a step: the row's siblings, their parent, the parent's siblings, and so on up to every row of the page, References and the Properties table left out. A selected row paints with its open children. An empty row starts at the siblings; with rows selected, the steps start from them and keep them; with nothing focused or selected, every row at once. On a pill, the first press selects the pill. The Edit menu's Select All carries it, since the menu takes the key on macOS. |
 | Shift+click | Select the range from the anchor, across levels. |
 | Cmd+click | Add or remove a row. |
 | Drag from empty space, or out of a row's text | A marquee; Cmd+drag adds one. |

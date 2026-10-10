@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rangeKeys } from './selection-rows.js'
+import { rangeKeys, widenedSelection } from './selection-rows.js'
 import type { VisibleRow } from './visible-rows.js'
 
 // Only the keys are read here.
@@ -18,5 +18,140 @@ describe('rangeKeys', () => {
 
   it('an anchor no longer on screen yields just the clicked row', () => {
     expect(rangeKeys(list, 'gone', 'c')).toEqual(['c'])
+  })
+})
+
+// A tree of rows as the model walks it: each list's keys shared by its
+// rows, each row knowing its parent and its section.
+interface Node {
+  key: string
+  children?: Node[]
+  /** The row's References section, listed after its children. */
+  references?: Node[]
+  /** The row's table's value rows, listed before its children. */
+  values?: Node[]
+}
+
+function node(key: string, children: Node[] = [], extra: Omit<Node, 'key' | 'children'> = {}): Node {
+  return { key, children, ...extra }
+}
+
+function tree(top: Node[], references: Node[] = []): VisibleRow[] {
+  const out: VisibleRow[] = []
+  const list = (nodes: Node[], parent: VisibleRow | null, inReferences: boolean, inProperties: boolean) => {
+    const listKeys = nodes.map((n) => n.key)
+    nodes.forEach((n, listAt) => {
+      const row = {
+        key: n.key,
+        parent,
+        depth: parent === null ? 0 : parent.depth + 1,
+        listKeys,
+        listAt,
+        inReferences,
+        inProperties,
+      } as unknown as VisibleRow
+      out.push(row)
+      if (n.values) list(n.values, row, inReferences, true)
+      if (n.children) list(n.children, row, inReferences, inProperties)
+      if (n.references) list(n.references, row, true, inProperties)
+    })
+  }
+  list(top, null, false, false)
+  list(references, null, true, false)
+  return out
+}
+
+const keys = (set: Set<string>) => [...set].sort()
+const find = (list: VisibleRow[], key: string) => list.find((r) => r.key === key)!
+
+describe('widenedSelection', () => {
+  // a
+  //   a1
+  //   a2
+  //     a2x
+  //     a2y
+  //   a3
+  // b
+  const page = tree([
+    node('a', [node('a1'), node('a2', [node('a2x'), node('a2y')]), node('a3')]),
+    node('b'),
+  ])
+
+  it('from a row, takes its siblings, each with its branch', () => {
+    const got = widenedSelection(page, new Set(), find(page, 'a1'))
+    expect(keys(got)).toEqual(['a1', 'a2', 'a2x', 'a2y', 'a3'])
+  })
+
+  it('with the siblings selected, takes their parent', () => {
+    const siblings = new Set(['a1', 'a2', 'a2x', 'a2y', 'a3'])
+    expect(keys(widenedSelection(page, siblings))).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3'])
+  })
+
+  it('with the parent selected, takes the parent’s siblings', () => {
+    const parent = new Set(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3'])
+    expect(keys(widenedSelection(page, parent))).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3', 'b'])
+  })
+
+  it('climbs one level per step from a deep row, up to the page', () => {
+    let set = widenedSelection(page, new Set(), find(page, 'a2x'))
+    expect(keys(set)).toEqual(['a2x', 'a2y'])
+    set = widenedSelection(page, set)
+    expect(keys(set)).toEqual(['a2', 'a2x', 'a2y'])
+    set = widenedSelection(page, set)
+    expect(keys(set)).toEqual(['a1', 'a2', 'a2x', 'a2y', 'a3'])
+    set = widenedSelection(page, set)
+    expect(keys(set)).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3'])
+    set = widenedSelection(page, set)
+    expect(keys(set)).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3', 'b'])
+    // Every row: a further step changes nothing.
+    expect(keys(widenedSelection(page, set))).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3', 'b'])
+  })
+
+  it('a row with no siblings is taken alone first, then its parent', () => {
+    const only = tree([node('p', [node('c', [node('g')])])])
+    let set = widenedSelection(only, new Set(), find(only, 'c'))
+    expect(keys(set)).toEqual(['c', 'g'])
+    set = widenedSelection(only, set)
+    expect(keys(set)).toEqual(['c', 'g', 'p'])
+  })
+
+  it('from a top-level row, the first step is every row', () => {
+    expect(keys(widenedSelection(page, new Set(), find(page, 'b')))).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3', 'b'])
+  })
+
+  it('a clicked row paints with its branch, and its siblings join', () => {
+    expect(keys(widenedSelection(page, new Set(['a2'])))).toEqual(['a1', 'a2', 'a2x', 'a2y', 'a3'])
+  })
+
+  it('keeps what was selected while it widens', () => {
+    // b and a2x selected by Cmd+click: a2x's siblings join, b stays.
+    expect(keys(widenedSelection(page, new Set(['b', 'a2x'])))).toEqual(['a', 'a1', 'a2', 'a2x', 'a2y', 'a3', 'b'])
+    const some = tree([node('a', [node('a1'), node('a2')]), node('b', [node('b1'), node('b2')])])
+    expect(keys(widenedSelection(some, new Set(['a1', 'b2'])))).toEqual(['a1', 'a2', 'b1', 'b2'])
+  })
+
+  it('a branch leaves a row’s table and References out', () => {
+    const withTable = tree([
+      node('a', [node('a1'), node('a2')], { values: [node('value:v1')], references: [node('ref1', [node('ref1a')])] }),
+      node('b'),
+    ])
+    const set = widenedSelection(withTable, new Set(['a']))
+    expect(keys(set)).toEqual(['a', 'a1', 'a2', 'b'])
+  })
+
+  it('inside References, siblings are the section’s entries, and the climb reaches the page', () => {
+    const withRefs = tree([node('a'), node('b')], [node('r1', [node('r1a')]), node('r2')])
+    let set = widenedSelection(withRefs, new Set(), find(withRefs, 'r1'))
+    expect(keys(set)).toEqual(['r1', 'r1a', 'r2'])
+    set = widenedSelection(withRefs, set)
+    expect(keys(set)).toEqual(['a', 'b', 'r1', 'r1a', 'r2'])
+  })
+
+  it('a value row’s siblings are the field’s values, then the row that holds the table', () => {
+    const withTable = tree([node('a', [node('a1')], { values: [node('value:v1'), node('value:v2')] }), node('b')])
+    let set = widenedSelection(withTable, new Set(), find(withTable, 'value:v1'))
+    expect(keys(set)).toEqual(['value:v1', 'value:v2'])
+    set = widenedSelection(withTable, set)
+    expect(keys(set)).toEqual(['a', 'a1', 'value:v1', 'value:v2'])
   })
 })

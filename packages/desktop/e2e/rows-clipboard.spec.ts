@@ -199,6 +199,37 @@ test('Select All takes the row\'s text first, then every row of the page, which 
   }
 })
 
+test('Select All climbs from a nested row: itself, its parent, the parent\'s siblings, every row', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
+    await text(page, 'Agreed on budget').click()
+    const selected = () =>
+      page.locator('.outline-item-row.is-selected .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/​/g, '')))
+    await clickMenu(app, 'Select All')
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Agreed on budget')
+    // Its siblings: it has none, so the row alone.
+    await clickMenu(app, 'Select All')
+    await expect.poll(selected).toEqual(['Agreed on budget'])
+    // Its parent, with its children.
+    await clickMenu(app, 'Select All')
+    await expect.poll(selected).toEqual(['Meeting', 'Agreed on budget'])
+    // The parent's siblings: the page's rows, so every row.
+    await clickMenu(app, 'Select All')
+    await expect.poll(selected).toEqual(['Meeting', 'Agreed on budget', 'Bruno', 'Plans', 'see Meeting'])
+    // A click-selected row paints with its children on the next press.
+    await page.keyboard.press('Escape')
+    await selectRow(page, 'Meeting')
+    await expect.poll(selected).toEqual(['Meeting'])
+    await clickMenu(app, 'Select All')
+    await expect.poll(selected).toEqual(['Meeting', 'Agreed on budget', 'Bruno', 'Plans', 'see Meeting'])
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Paste as Clones places the copied row itself', async () => {
   const ws = await launchWith(ORG)
   try {

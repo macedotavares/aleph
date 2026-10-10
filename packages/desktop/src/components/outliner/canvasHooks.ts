@@ -17,7 +17,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, rangeKeys, topMostSelected } from '../../lib/selection-rows.js'
+import { focusedRowKey, pageRows, rangeKeys, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
 import { ROW_FOCUSABLE, RowsModel, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText } from '../../lib/render-links.js'
 import {
@@ -995,15 +995,33 @@ export function useSelectionActions(
       })()
     }
 
-    /** Every row of the page, References and the Properties table left out. */
-    function selectEveryRow(): void {
-      const rows = model.visible().filter((r) => !r.inReferences && !r.inProperties)
-      if (rows.length === 0) return
+    /** Make `keys` the selection, in place of any text selection or focus. */
+    function selectRows(rows: readonly VisibleRow[], keys: Set<string>): void {
+      if (keys.size === 0) return
       const active = document.activeElement as HTMLElement | null
       active?.blur()
       window.getSelection()?.removeAllRanges()
-      anchorRef.current = rows[0]!.key
-      setSelectedIds(new Set(rows.map((r) => r.key)))
+      anchorRef.current = rows.find((r) => keys.has(r.key))?.key ?? null
+      setSelectedIds(keys)
+    }
+
+    /** Every row of the page, References and the Properties table left out. */
+    function selectEveryRow(): void {
+      const rows = model.visible()
+      selectRows(rows, new Set(pageRows(rows).map((r) => r.key)))
+    }
+
+    /**
+     * Select All's next step (`lib/selection-rows.ts`, `widenedSelection`):
+     * from `from`, the row whose text or pill the first press selected, else
+     * from the selected rows.
+     */
+    function selectWidened(from: VisibleRow | null): void {
+      const rows = model.visible()
+      const keys = widenedSelection(rows, selectedIdsRef.current, from)
+      // Nothing to start from (a pill in no row): every row at once.
+      if (keys.size === 0) selectEveryRow()
+      else selectRows(rows, keys)
     }
 
     /** Whether an editor's whole text is selected already, or it has none. */
@@ -1019,7 +1037,10 @@ export function useSelectionActions(
       return range.compareBoundaryPoints(Range.START_TO_START, all) <= 0 && range.compareBoundaryPoints(Range.END_TO_END, all) >= 0
     }
 
-    // Select All: a row's text first (the browser's own), then every row.
+    // Select All: a row's text first (the browser's own), then the ladder
+    // (docs/spec.md, Cmd+A): the row's siblings, their parent, the parent's
+    // siblings, and so on up to every row of the page. With nothing focused
+    // and nothing selected, every row at once.
     function onSelectAll(): boolean {
       const container = containerRef.current
       if (!container) return false
@@ -1028,19 +1049,26 @@ export function useSelectionActions(
         if (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') return false
         const pill = active.closest<HTMLElement>('[data-pill-widget]')
         if (pill) {
-          if (pill.dataset.slot === 'selected') selectEveryRow()
+          if (pill.dataset.slot === 'selected') selectWidened(model.rowAt(pill))
           // The pill selects itself on its own Cmd+A, which the menu takes.
           else active.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', metaKey: IS_MAC, ctrlKey: !IS_MAC, bubbles: true, cancelable: true }))
           return true
         }
         if (active.isContentEditable) {
           if (!wholeTextSelected(active)) return false
-          selectEveryRow()
+          // The hoisted title is no row: every row at once.
+          const row = model.rowAt(active)
+          if (row === null) selectEveryRow()
+          else selectWidened(row)
           return true
         }
         return false
       }
-      if (selectedIdsRef.current.size > 0 || (pageIdRef.current !== null && (active === null || active === document.body))) {
+      if (selectedIdsRef.current.size > 0) {
+        selectWidened(null)
+        return true
+      }
+      if (pageIdRef.current !== null && (active === null || active === document.body)) {
         selectEveryRow()
         return true
       }
