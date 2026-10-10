@@ -30,6 +30,9 @@ async function openSettings(page: Page): Promise<void> {
 /** A press a third across, near the top: a saturated warm tint, far from the stock blue. */
 async function pickATint(page: Page): Promise<void> {
   const pad = page.locator('.color-pad').first()
+  // The pane scrolls: since the Spellcheck field (2026-10-10) the pad sits
+  // below its first screen, so bring it up before pressing on its pixels.
+  await pad.scrollIntoViewIfNeeded()
   const box = (await pad.boundingBox())!
   await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.15)
 }
