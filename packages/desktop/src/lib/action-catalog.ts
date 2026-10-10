@@ -64,6 +64,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+4' },
   { id: 'go.schema', name: 'Schema', group: 'Go to', keys: 'Mod+5' },
   { id: 'go.trash', name: 'Trash', group: 'Go to' },
+  { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L' },
   { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[' },
   { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]' },
   { id: 'go.search', name: 'Search', group: 'Go to', keys: 'Mod+F' },

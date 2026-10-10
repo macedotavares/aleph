@@ -28,6 +28,8 @@ export type WalkVia =
   | 'graph-node'
   /** A node a search node's clause names. */
   | 'clause'
+  /** A node picked by chance: Random node, from the palette or its key. */
+  | 'random'
   /** A crumb on the page's own path, or the key that goes up a level. */
   | 'up'
   | 'back'

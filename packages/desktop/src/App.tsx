@@ -424,7 +424,7 @@ function MainContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }
 }
 
 const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
-  const { view, navigateToSection, navigateToBlock, navigateBack, navigateForward } = useNavigationContext()
+  const { view, navigateToSection, navigateToBlock, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
   const { bump } = useDataVersion()
@@ -439,6 +439,18 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     )
   }, [navigateToBlock])
 
+  // Random node (your answers of 2026-10-08 and 09): a node from the
+  // Library, the filed ones, picked by chance, so old notes come back; never
+  // the page already open, and nothing where the Library is empty.
+  const openBlockId = view.type === 'block' ? view.blockId : null
+  const goRandom = useCallback(() => {
+    void localDataService.getChildren(LIBRARY_BLOCK_ID).then((entries) => {
+      const others = entries.filter((e) => e.block.id !== openBlockId)
+      const pick = others[Math.floor(Math.random() * others.length)]
+      if (pick !== undefined) void jumpToBlock(pick.block.id, 'random')
+    })
+  }, [jumpToBlock, openBlockId])
+
   // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
   // Calendar, Graph. Like a click on the row, from anywhere, the caret in a
   // row included. Cmd+Shift+2 opens Today, as the Calendar row's Today
@@ -448,6 +460,13 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     function onKeyDown(e: KeyboardEvent) {
       if (!isModKey(e) || e.altKey) return
       if (e.shiftKey) {
+        // Cmd+Shift+L: a random node (the catalog's default; Settings ›
+        // Shortcuts gives it other keys, and then this one does nothing).
+        if (e.code === 'KeyL') {
+          e.preventDefault()
+          goRandom()
+          return
+        }
         if (e.code !== 'Digit2') return
         e.preventDefault()
         goToday()
@@ -461,7 +480,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [navigateToSection, goToday])
+  }, [navigateToSection, goToday, goRandom])
 
   // The palette's Go to actions (K1, docs/plans/command-palette.md).
   useProvideActions('go-to', () => [
@@ -472,6 +491,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('library') },
     { id: 'go.schema', name: 'Schema', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('schema') },
     { id: 'go.trash', name: 'Trash', group: 'Go to', run: () => navigateToSection('trash') },
+    { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
     { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },
     {
