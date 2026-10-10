@@ -1,5 +1,5 @@
-// A click on a bullet collapses or expands its row after a 150 ms wait for
-// a second press (Miguel's answer of 2026-10-08; U3b's item 1 had it answer
+// A click on a bullet collapses or expands its row after a 100 ms wait for
+// a second press (Miguel's answers of 2026-10-08 and 2026-10-10; U3b's item 1 had it answer
 // at once, after a 250 ms wait before, and a double click then caught the
 // row halfway through opening). A double click inside the wait hoists with
 // nothing toggled; a slower one, inside the 250 ms window, hoists after the
@@ -68,7 +68,7 @@ function recordChildren(page: Page, ms: number) {
 }
 
 test.describe('a click on a bullet', () => {
-  test('expands the row after the 150 ms wait, and collapses it after it', async () => {
+  test('expands the row after the 100 ms wait, and collapses it after it', async () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
@@ -82,8 +82,8 @@ test.describe('a click on a bullet', () => {
       // The children mount once the wait is over, within a frame or two.
       const first = open.find((f) => f.t >= 0 && f.b1)
       expect(first, JSON.stringify(open)).toBeDefined()
-      expect(first!.t).toBeGreaterThanOrEqual(150)
-      expect(first!.t).toBeLessThan(220)
+      expect(first!.t).toBeGreaterThanOrEqual(100)
+      expect(first!.t).toBeLessThan(170)
 
       await page.waitForTimeout(400)
       const closing = recordChildren(page, 600)
@@ -93,8 +93,8 @@ test.describe('a click on a bullet', () => {
       // The body starts shrinking once the wait is over and is gone by the end.
       const shrinking = closed.find((f) => f.t >= 0 && f.height !== null && f.height < 50)
       expect(shrinking, JSON.stringify(closed)).toBeDefined()
-      expect(shrinking!.t).toBeGreaterThanOrEqual(150)
-      expect(shrinking!.t).toBeLessThan(220)
+      expect(shrinking!.t).toBeGreaterThanOrEqual(100)
+      expect(shrinking!.t).toBeLessThan(170)
       expect(closed[closed.length - 1]!.b1).toBe(false)
     } finally {
       await ws.close()
@@ -108,7 +108,7 @@ test.describe('a click on a bullet', () => {
       await gotoSection(page, 'Home')
       await expect(bullet(page)).toBeVisible()
       await bullet(page).click()
-      // Past the 150 ms wait, inside the 250 ms window: the row has opened.
+      // Past the 100 ms wait, inside the 250 ms window: the row has opened.
       await page.waitForTimeout(200)
       await bullet(page).click()
       await expect(page.locator('.hoist-title')).toHaveText('Bravo one')

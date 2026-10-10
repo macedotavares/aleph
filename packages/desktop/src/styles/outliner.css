@@ -273,12 +273,13 @@ body.outliner-dnd-active * {
    solid shapes, draws one ink step up: `--ink-faint`, `--ink-muted`.
    Tinted (`--tag-tint`, the tag's colour or a blend of several in oklab,
    which `BlockBullet` sets on the toggle from the row's tags or its
-   template's; unset, every rule falls back to the accent), a solid glyph
+   template's; unset, every rule falls back to the accent), every glyph
    rests one step lighter, the tint mixed into the surface, and stands at
-   the full tint; a line glyph rests at the full tint, since a thin stroke
-   reads faint, and stands a step past it, `--tint-lift` more chroma, so
-   its state reads the way a solid bullet's does. It used to stand pressed
-   toward ink, which read duller than its rest (filed 2026-10-07). */
+   the full tint, the line glyphs with the solid ones: a tagged search
+   node's magnifier and its halo are the colour of a tagged row's dot
+   (Miguel's look of 2026-10-10; it rested at the full tint before, which
+   read far more vivid beside the dot, and stood pressed toward ink, duller
+   than its rest, filed 2026-10-07). */
 .outline-item-toggle:is(.tag-tinted, .template-tinted) {
   --bullet-rest: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
   --bullet-active: var(--tag-tint, var(--accent));
@@ -291,8 +292,8 @@ body.outliner-dnd-active * {
 }
 
 .outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
-  --bullet-rest: var(--tag-tint, var(--accent));
-  --bullet-active: oklch(from var(--tag-tint, var(--accent)) l calc(c + var(--tint-lift)) h);
+  --bullet-rest: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
+  --bullet-active: var(--tag-tint, var(--accent));
 }
 
 /* The active step: the pointer over the bullet, or the row holding focus,
@@ -1565,6 +1566,34 @@ body.outliner-dnd-active * {
 
 .mention-autocomplete-header .mention-autocomplete-search {
   margin-bottom: 6px;
+}
+
+/* The @ menu's last row (Miguel's ask of 2026-10-10): the `@` stays text,
+   and no key after it opens the menu again, as Escape does. A muted word at
+   the create row's size, its key beside it, over a rule. */
+.mention-autocomplete-ignore {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin-top: 4px;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.mention-autocomplete-ignore:hover {
+  background: var(--menu-hover);
+  color: var(--ink);
+}
+
+.mention-autocomplete-ignore-key {
+  color: var(--ink-faint);
 }
 
 .mention-autocomplete-header .mention-autocomplete-create {

@@ -791,9 +791,10 @@
 }
 
 /* The opaque backing under the strip of sidebar a menu covers, while it is
-   open (`ContextMenu`): the page's floor, below the sidebar (z 22) and
-   above the floor itself (`.app-layout::before`, z -1), so the sidebar's
-   veil rests on pixels and the menu's glass has something to blur. */
+   open (`ContextMenu`): the page's floor in the menu's own rounded shape,
+   cut where the sidebar ends, below the sidebar (z 22) and above the floor
+   itself (`.app-layout::before`, z -1), so the sidebar's veil rests on
+   pixels and the menu's glass has something to blur. */
 .overlay-backing {
   background: var(--color-bg);
   z-index: 21;

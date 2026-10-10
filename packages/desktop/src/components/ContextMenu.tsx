@@ -43,7 +43,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
   // The backing paints the page's floor under that strip, below the
   // sidebar, so its veil has pixels to rest on and the menu has pixels to
   // blur; over Graph, whose canvas is opaque, it changes nothing.
-  const [backing, setBacking] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const [backing, setBacking] = useState<{ left: number; top: number; width: number; height: number; radius: string; clip: string } | null>(null)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -67,12 +67,24 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
       setBacking(null)
       return
     }
-    // The menu's layout box: `rect` carries the pop's first frame, scaled.
-    const l = Math.max(left, sidebar.left)
-    const t = Math.max(top, sidebar.top)
-    const r = Math.min(left + el.offsetWidth, sidebar.right)
-    const b = Math.min(top + el.offsetHeight, sidebar.bottom)
-    setBacking(r > l && b > t ? { left: l, top: t, width: r - l, height: b - t } : null)
+    // The menu's layout box (`rect` carries the pop's first frame, scaled),
+    // in the menu's own shape, its corners rounded as the menu's are, and
+    // cut where the sidebar ends: a strip of the menu's rectangle showed its
+    // square corners past the menu's round ones (Miguel's look, 2026-10-10).
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    const over = {
+      top: Math.max(0, sidebar.top - top),
+      right: Math.max(0, left + w - sidebar.right),
+      bottom: Math.max(0, top + h - sidebar.bottom),
+      left: Math.max(0, sidebar.left - left),
+    }
+    const covers = w - over.left - over.right > 0 && h - over.top - over.bottom > 0
+    setBacking(covers ? {
+      left, top, width: w, height: h,
+      radius: getComputedStyle(el).borderRadius,
+      clip: `inset(${over.top}px ${over.right}px ${over.bottom}px ${over.left}px)`,
+    } : null)
   }, [x, y])
 
   useDismiss(ref, onClose, { trigger: anchorRef, closeOnScroll: true })
@@ -83,7 +95,15 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
       <div
         className="overlay-backing"
         aria-hidden="true"
-        style={{ position: 'fixed', left: backing.left, top: backing.top, width: backing.width, height: backing.height }}
+        style={{
+          position: 'fixed',
+          left: backing.left,
+          top: backing.top,
+          width: backing.width,
+          height: backing.height,
+          borderRadius: backing.radius,
+          clipPath: backing.clip,
+        }}
       />
     )}
     <div

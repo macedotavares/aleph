@@ -373,6 +373,7 @@ export function MentionAutocomplete({
   query,
   onPick,
   onCreateBlock,
+  onIgnore,
   anchorOffset,
 }: {
   results: MentionRow[]
@@ -380,6 +381,8 @@ export function MentionAutocomplete({
   query: string
   onPick: (row: MentionRow) => void
   onCreateBlock: () => void
+  /** The `@` stays text, and no key after it opens this menu again (Escape does the same). */
+  onIgnore?: (() => void) | undefined
   anchorOffset?: number | null
 }) {
   const createRef = useRef<HTMLButtonElement | null>(null)
@@ -436,6 +439,15 @@ export function MentionAutocomplete({
           </button>
         )
       })}
+      {onIgnore && (
+        <button
+          className="mention-autocomplete-ignore"
+          onMouseDown={(e) => { e.preventDefault(); onIgnore() }}
+        >
+          <span>Ignore</span>
+          <span className="mention-autocomplete-ignore-key">Esc</span>
+        </button>
+      )}
     </PortaledAutocomplete>
   )
 }

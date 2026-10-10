@@ -30,8 +30,8 @@ interface BlockBulletProps {
   passive?: boolean | undefined
 }
 
-/** How long a click on a bullet waits for a second press before it toggles the row. */
-const CLICK_WAIT = 150
+/** How long a click on a bullet waits for a second press before it toggles the row (Miguel's answer of 2026-10-10: 100, from 150). */
+const CLICK_WAIT = 100
 /** How long after a release a second press still makes a double click. */
 const DOUBLE_CLICK = 250
 
@@ -52,7 +52,7 @@ export function BlockBullet({
   // A second press inside the wait hoists with nothing toggled; one after
   // the wait, inside the window, hoists and puts the toggle back once the
   // new view is up. Miguel's answer of 2026-10-08 (TASKS.md): 150 ms, from
-  // the 250 ms before U3b; U3b had the click answer at once, so a double
+  // the 250 ms before U3b, and 100 ms on his look of 2026-10-10; U3b had the click answer at once, so a double
   // click caught the row halfway through opening, and the hoist's
   // animation started from there.
   const toggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

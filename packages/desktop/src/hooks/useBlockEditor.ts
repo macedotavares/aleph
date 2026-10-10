@@ -36,6 +36,7 @@ import {
 import { joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
+import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
 import { ROWS_CLIPBOARD_MIME, pasteHasStructure } from '@aleph/shared'
@@ -534,6 +535,17 @@ export function useBlockEditor({
     tagAnchorRef.current = -1
   }, [])
 
+  // Escape, or the menu's Ignore row: the trigger stays text, and no key
+  // after it opens the menu again (lib/ignored-triggers.ts).
+  const ignoreMention = useCallback(() => {
+    if (mentionAnchorRef.current !== -1) ignoreTrigger(blockId, 'mention', mentionAnchorRef.current)
+    closeMention()
+  }, [blockId, closeMention])
+  const ignoreTag = useCallback(() => {
+    if (tagAnchorRef.current !== -1) ignoreTrigger(blockId, 'tag', tagAnchorRef.current)
+    closeTag()
+  }, [blockId, closeTag])
+
   const closeSlash = useCallback(() => {
     setSlashQuery(null)
     setSlashAnchor(null)
@@ -728,11 +740,12 @@ export function useBlockEditor({
       const el = divRef.current
       if (!el) return
 
-      // Close autocomplete popups on Escape.
+      // Close autocomplete popups on Escape; a mention's or a tag's trigger
+      // stays text from then on.
       if (e.key === 'Escape' && (isMentionOpenRef.current || isTagOpenRef.current || isSlashOpenRef.current || isSelectionMentionOpenRef.current)) {
         e.preventDefault()
-        closeMention()
-        closeTag()
+        ignoreMention()
+        ignoreTag()
         closeSlash()
         setSelectionMention(null)
         isSelectionMentionOpenRef.current = false
@@ -1021,7 +1034,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, divRef, blockId, closeMention, closeTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey, mentions],
+    [ctx, divRef, blockId, closeMention, closeTag, ignoreMention, ignoreTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey, mentions],
   )
 
   const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
@@ -1094,6 +1107,8 @@ export function useBlockEditor({
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
     // Where mentions are off, `@` is a character like any other.
     if (trigger?.kind === 'mention' && !mentions) trigger = null
+    // A trigger the user dismissed stays text (lib/ignored-triggers.ts).
+    if (trigger && isTriggerIgnored(blockId, trigger.kind, trigger.index)) trigger = null
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
       tagAnchorRef.current = trigger.index
@@ -1349,6 +1364,7 @@ export function useBlockEditor({
     mentionAnchor,
     insertMention,
     closeMention,
+    ignoreMention,
     tagQuery,
     tagAnchor,
     applyTag,

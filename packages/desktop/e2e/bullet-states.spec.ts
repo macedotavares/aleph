@@ -1,8 +1,8 @@
 // A bullet's states are one ladder (D30 and D33, revised 2026-10-10 on
-// Miguel's answer of 2026-10-09): every glyph rests in one step and stands
-// in another, and a tinted line glyph (a tagged search node's magnifier)
-// stands past its tint, a step more chroma, as a solid bullet's state
-// reads. Tagged search nodes used to rest brighter than they stood.
+// Miguel's answers of 2026-10-09 and 10): every tinted glyph rests one step
+// lighter and stands at the tint, a tagged search node's magnifier the same
+// colour as a tagged row's dot. Search nodes used to rest at the full tint,
+// far more vivid than the dot beside them, and stand duller than they rested.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -45,7 +45,7 @@ async function bulletLC(page: Page, id: string): Promise<{ l: number; c: number 
   }, id)
 }
 
-test('a tagged search node\'s magnifier stands more vivid than it rests, as a tagged dot stands at its tint', async () => {
+test('a tagged search node\'s magnifier rests and stands as a tagged dot does', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -56,13 +56,14 @@ test('a tagged search node\'s magnifier stands more vivid than it rests, as a ta
 
     const lineRest = await bulletLC(page, SEARCH)
     const dotRest = await bulletLC(page, PLAIN)
-    // The line glyph rests at the full tint; the dot one step lighter.
-    expect(lineRest.c).toBeGreaterThan(dotRest.c)
+    // Both rest in the same mixed step.
+    expect(Math.abs(lineRest.c - dotRest.c)).toBeLessThan(0.005)
+    expect(Math.abs(lineRest.l - dotRest.l)).toBeLessThan(0.01)
 
     await search.locator('.block-editor-input').first().click()
     await expect(search).toHaveClass(/outline-item-row/)
     const lineActive = await bulletLC(page, SEARCH)
-    // Standing, it gains chroma past the tint and reads no duller.
+    // Standing, it takes the full tint, up from its rest.
     expect(lineActive.c).toBeGreaterThan(lineRest.c + 0.02)
 
     await plain.locator('.block-editor-input').first().click()

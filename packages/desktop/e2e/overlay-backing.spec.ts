@@ -30,13 +30,18 @@ test('the workspace picker backs the sidebar strip it covers, and the backing go
       backing.boundingBox(),
       page.locator('.sidebar').boundingBox(),
     ])
-    // The strip: where the menu and the sidebar overlap, and no more.
+    // The menu's own box and shape, cut where the sidebar ends: the part
+    // past the sidebar's right edge is clipped away.
     const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2)
-    near(b!.x, Math.max(m!.x, s!.x))
-    near(b!.y, Math.max(m!.y, s!.y))
-    near(b!.x + b!.width, Math.min(m!.x + m!.width, s!.x + s!.width))
-    near(b!.y + b!.height, Math.min(m!.y + m!.height, s!.y + s!.height))
-    expect(await backing.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+    near(b!.x, m!.x)
+    near(b!.y, m!.y)
+    near(b!.width, m!.width)
+    near(b!.height, m!.height)
+    const style = await backing.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius, clip: el.style.clipPath }))
+    expect(style.bg).not.toBe('rgba(0, 0, 0, 0)')
+    expect(style.radius).toBe(await menu.evaluate((el) => getComputedStyle(el).borderRadius))
+    const overRight = Math.max(0, Math.round(m!.x + m!.width - (s!.x + s!.width)))
+    expect(style.clip).toMatch(new RegExp(`^inset\\(0px ${overRight}(\\.\\d+)?px 0px 0px\\)$`))
 
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)

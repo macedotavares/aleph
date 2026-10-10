@@ -1564,6 +1564,7 @@ function OutlineItemRow({
     mentionQuery,
     mentionAnchor,
     insertMention,
+    ignoreMention,
     tagQuery,
     tagAnchor,
     applyTag,
@@ -3025,6 +3026,7 @@ function OutlineItemRow({
               query={mentionQuery}
               onPick={(row) => { void pickMention(row) }}
               onCreateBlock={createAndMentionBlock}
+              onIgnore={ignoreMention}
               anchorOffset={mentionAnchor}
             />
           )}
