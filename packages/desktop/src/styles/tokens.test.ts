@@ -1,19 +1,20 @@
-// Keep the two dark palettes in step.
+// Keep the two dark blocks in step, and the colours out of them.
 //
 // A theme is chosen three ways: `:root` carries light, `[data-theme='dark']`
 // carries an explicit choice, and a `prefers-color-scheme` block carries the
-// system default. The last two describe the SAME palette but are necessarily
-// written twice, because a media condition cannot join a selector list.
+// system default. Since 2026-10-10 (design-system D10) every colour is
+// written once, in the light block, as a `light-dark()` pair that the
+// theme's `color-scheme` resolves; the last two blocks hold only what isn't
+// a colour (the tint steps, the shadows), and describe the SAME values but
+// are necessarily written twice, because a media condition cannot join a
+// selector list.
 //
-// Nothing about editing one of them makes you edit the other, and the result of
-// getting it wrong is invisible in the theme you happen to be testing in: pick
-// Dark from the menu and the app is right, leave it on Auto and one
-// colour is stale. That is the kind of defect that survives review, so it fails
-// here instead.
-//
-// If this test becomes a nuisance, the real fix is the CSS `light-dark()`
-// function, which collapses both blocks into the light one. See the note in
-// docs/design-system.md.
+// Nothing about editing one of them makes you edit the other, and the result
+// of getting it wrong is invisible in the theme you happen to be testing in:
+// pick Dark from the menu and the app is right, leave it on Auto and one
+// value is stale. That is the kind of defect that survives review, so it
+// fails here instead; and a colour written back into a dark block, where its
+// dark side would drift from the pair, fails here too.
 
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -49,9 +50,23 @@ describe('theme tokens', () => {
   const explicit = declarationsAfter(ruleLine(":root[data-theme='dark']"))
   const system = declarationsAfter(ruleLine(":root:not([data-theme='light'])"))
 
-  it('declares a dark palette in both places', () => {
-    expect(explicit.size).toBeGreaterThan(10)
-    expect(system.size).toBeGreaterThan(10)
+  it('declares the dark steps in both places', () => {
+    expect(explicit.size).toBeGreaterThan(3)
+    expect(system.size).toBeGreaterThan(3)
+  })
+
+  it('keeps every colour in the light block, as a light-dark() pair', () => {
+    const light = declarationsAfter(ruleLine(':root {'))
+    const paired = [...light].filter(([, value]) => value.startsWith('light-dark(')).map(([name]) => name)
+    expect(paired.length).toBeGreaterThan(20)
+    for (const name of paired) {
+      expect(explicit.has(name), `${name} is written again in the explicit dark block`).toBe(false)
+      expect(system.has(name), `${name} is written again in the system dark block`).toBe(false)
+    }
+    // Only steps and shadows stay dark-only: nothing there is a colour.
+    for (const [name, value] of explicit) {
+      expect(/^(oklch|rgb|#|color-mix)/.test(value), `${name} looks like a colour written in the dark block`).toBe(false)
+    }
   })
 
   it('overrides the same tokens in both', () => {

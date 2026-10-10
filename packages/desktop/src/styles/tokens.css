@@ -72,15 +72,14 @@
      3), and the page the words sit on is this surface, so a light theme
      showed the tint only in the strips of ground around it
      (design-system D42). */
-  --ground: oklch(calc(0.977 - var(--light-drop)) calc(var(--chrome-s) * 0.004) var(--chrome-h));
-  --surface: oklch(
-    calc(1 - var(--light-drop))
-    calc(var(--chrome-over) * 0.01)
-    var(--chrome-h)
+  --ground: light-dark(oklch(calc(0.977 - var(--light-drop)) calc(var(--chrome-s) * 0.004) var(--chrome-h)), oklch(0.1924 calc(var(--chrome-s) * 0.0102) var(--chrome-h)));
+  --surface: light-dark(
+    oklch(calc(1 - var(--light-drop)) calc(var(--chrome-over) * 0.01) var(--chrome-h)),
+    oklch(0.2285 calc(var(--chrome-s) * 0.0136) var(--chrome-h))
   );
-  --surface-sunken: oklch(calc(0.9596 - var(--light-drop)) calc(var(--chrome-s) * 0.0067) var(--chrome-h));
-  --surface-hover: oklch(calc(0.9569 - var(--light-drop)) calc(var(--chrome-s) * 0.008) var(--chrome-h));
-  --surface-active: oklch(calc(0.9339 - var(--light-drop)) calc(var(--chrome-s) * 0.0134) var(--chrome-h));
+  --surface-sunken: light-dark(oklch(calc(0.9596 - var(--light-drop)) calc(var(--chrome-s) * 0.0067) var(--chrome-h)), oklch(0.1743 calc(var(--chrome-s) * 0.0105) var(--chrome-h)));
+  --surface-hover: light-dark(oklch(calc(0.9569 - var(--light-drop)) calc(var(--chrome-s) * 0.008) var(--chrome-h)), oklch(0.2632 calc(var(--chrome-s) * 0.0168) var(--chrome-h)));
+  --surface-active: light-dark(oklch(calc(0.9339 - var(--light-drop)) calc(var(--chrome-s) * 0.0134) var(--chrome-h)), oklch(0.2968 calc(var(--chrome-s) * 0.0199) var(--chrome-h)));
   /* The fill on the one selected row in a list of navigation rows. Mono on
      purpose — the accent is carried by the row's icon, and two accent
      treatments on the same row is one too many. Translucent, because it sits
@@ -117,22 +116,24 @@
      thing in hand, and stays translucent so the page is still THERE — a
      search with no visible context behind it is a different screen, not a
      layer over the one you were reading. Tinted from `ink`, not grey. */
-  --scrim: rgb(21 22 30 / 0.28);
+  /* Deeper in the dark: on a dark page a 28% wash is barely there, and the
+     dialog needs something to sit on. */
+  --scrim: light-dark(rgb(21 22 30 / 0.28), rgb(6 7 11 / 0.58));
 
   /* ── Ink ───────────────────────────────────────────────────────────────
      Blue-black rather than near-black. `ink` is the user's content and has
      the strongest contrast on the page by a clear margin. */
-  --ink: oklch(0.2029 0.016 var(--chrome-h));
-  --ink-muted: oklch(0.4622 0.0309 var(--chrome-h));
+  --ink: light-dark(oklch(0.2029 0.016 var(--chrome-h)), oklch(0.9366 0.0121 var(--chrome-h)));
+  --ink-muted: light-dark(oklch(0.4622 0.0309 var(--chrome-h)), oklch(0.7106 0.029 var(--chrome-h)));
   /* The faint inks step down with the light ramp, so they keep their
      contrast on a tinted page; the ink and muted ink have it to spare. */
-  --ink-faint: oklch(calc(0.6488 - var(--light-drop)) 0.0312 var(--chrome-h));
-  --ink-ghost: oklch(calc(0.7797 - var(--light-drop)) 0.0227 var(--chrome-h));
+  --ink-faint: light-dark(oklch(calc(0.6488 - var(--light-drop)) 0.0312 var(--chrome-h)), oklch(0.5398 0.0296 var(--chrome-h)));
+  --ink-ghost: light-dark(oklch(calc(0.7797 - var(--light-drop)) 0.0227 var(--chrome-h)), oklch(0.436 0.028 var(--chrome-h)));
 
   /* ── Rules ─────────────────────────────────────────────────────────────
      Hairlines carry structure. They should be felt, not read. */
-  --rule: oklch(calc(0.9245 - var(--light-drop)) calc(var(--chrome-s) * 0.0121) var(--chrome-h));
-  --rule-strong: oklch(calc(0.87 - var(--light-drop)) calc(var(--chrome-s) * 0.0178) var(--chrome-h));
+  --rule: light-dark(oklch(calc(0.9245 - var(--light-drop)) calc(var(--chrome-s) * 0.0121) var(--chrome-h)), oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h)));
+  --rule-strong: light-dark(oklch(calc(0.87 - var(--light-drop)) calc(var(--chrome-s) * 0.0178) var(--chrome-h)), oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h)));
 
   /* ── Accent ────────────────────────────────────────────────────────────
      A deep lapis by default (#3b4ac4). Deliberately not the framework
@@ -141,27 +142,27 @@
      palette: hover 0.895 of the accent's chroma, pressed 0.778, the washes
      0.093 and 0.146, the edge 0.304 — so a user accent keeps the same
      restraint. `--accent-on` stays literal because the lightness is fixed. */
-  --accent: oklch(0.475 var(--accent-c) var(--accent-h));
-  --accent-hover: oklch(0.4164 calc(var(--accent-c) * 0.895) var(--accent-h));
-  --accent-pressed: oklch(0.3713 calc(var(--accent-c) * 0.778) var(--accent-h));
-  --accent-on: #ffffff;
-  --accent-wash: oklch(0.9514 calc(var(--accent-c) * 0.093) var(--accent-h));
-  --accent-wash-hover: oklch(0.9218 calc(var(--accent-c) * 0.146) var(--accent-h));
-  --accent-edge: oklch(0.8447 calc(var(--accent-c) * 0.304) var(--accent-h));
+  --accent: light-dark(oklch(0.475 var(--accent-c) var(--accent-h)), oklch(0.7008 calc(var(--accent-c) * 0.749) calc(var(--accent-h) + 6)));
+  --accent-hover: light-dark(oklch(0.4164 calc(var(--accent-c) * 0.895) var(--accent-h)), oklch(0.7597 calc(var(--accent-c) * 0.6) calc(var(--accent-h) + 6)));
+  --accent-pressed: light-dark(oklch(0.3713 calc(var(--accent-c) * 0.778) var(--accent-h)), oklch(0.8071 calc(var(--accent-c) * 0.479) calc(var(--accent-h) + 6)));
+  --accent-on: light-dark(#ffffff, #14151c);
+  --accent-wash: light-dark(oklch(0.9514 calc(var(--accent-c) * 0.093) var(--accent-h)), oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6)));
+  --accent-wash-hover: light-dark(oklch(0.9218 calc(var(--accent-c) * 0.146) var(--accent-h)), oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6)));
+  --accent-edge: light-dark(oklch(0.8447 calc(var(--accent-c) * 0.304) var(--accent-h)), oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6)));
   /* Text selection (design-system D39): a translucent band of the accent
      over whatever ground the text sits on, the macOS way. The text keeps
      its own inks — a link stays a link — and the band reads on the page,
      in an input and over a chip alike. */
-  --selection: color-mix(in oklab, var(--accent) 22%, transparent);
+  --selection: light-dark(color-mix(in oklab, var(--accent) 22%, transparent), color-mix(in oklab, var(--accent) 38%, transparent));
 
   /* ── Status ────────────────────────────────────────────────────────────
      Muted enough to sit in a dense list without shouting. */
-  --danger: #b4283c;
-  --danger-hover: #96182b;
-  --danger-wash: #fbeaec;
-  --warn: #8a5a00;
-  --warn-wash: #fbf0dc;
-  --ok: #1f6b4a;
+  --danger: light-dark(#b4283c, #f2788a);
+  --danger-hover: light-dark(#96182b, #f79aa8);
+  --danger-wash: light-dark(#fbeaec, #3a1f26);
+  --warn: light-dark(#8a5a00, #e0b268);
+  --warn-wash: light-dark(#fbf0dc, #33280f);
+  --ok: light-dark(#1f6b4a, #62c39b);
 
   /* ── Tag colours ───────────────────────────────────────────────────────
      Twelve, IBM Carbon's categorical palette 01–12, light set here and the
@@ -470,49 +471,20 @@
    user cannot read is not a stylistic matter.
 
    Shadows do almost nothing on dark surfaces, so elevation is carried by the
-   surface stepping lighter and by a slightly stronger hairline. */
+   surface stepping lighter and by a slightly stronger hairline.
+
+   Since 2026-10-10 (design-system D10) every colour is written once, in the
+   light block, as a `light-dark()` pair, and `color-scheme: dark` here picks
+   its dark side; what stays below are the declarations that aren't colours
+   (the tint steps, the shadows), written twice, in this block and the system
+   one, and held equal by tokens.test.ts. */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --ground: oklch(0.1924 calc(var(--chrome-s) * 0.0102) var(--chrome-h));
-  --surface: oklch(0.2285 calc(var(--chrome-s) * 0.0136) var(--chrome-h));
-  --surface-sunken: oklch(0.1743 calc(var(--chrome-s) * 0.0105) var(--chrome-h));
-  --surface-hover: oklch(0.2632 calc(var(--chrome-s) * 0.0168) var(--chrome-h));
-  --surface-active: oklch(0.2968 calc(var(--chrome-s) * 0.0199) var(--chrome-h));
-  /* Deeper than the light scrim: on a dark page a 28% wash is barely there,
-     and the dialog needs something to sit on. */
-  --scrim: rgb(6 7 11 / 0.58);
-
-  --ink: oklch(0.9366 0.0121 var(--chrome-h));
-  --ink-muted: oklch(0.7106 0.029 var(--chrome-h));
-  --ink-faint: oklch(0.5398 0.0296 var(--chrome-h));
-  --ink-ghost: oklch(0.436 0.028 var(--chrome-h));
-
-  --rule: oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h));
-  --rule-strong: oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h));
-
-  --accent: oklch(0.7008 calc(var(--accent-c) * 0.749) calc(var(--accent-h) + 6));
-  --accent-hover: oklch(0.7597 calc(var(--accent-c) * 0.6) calc(var(--accent-h) + 6));
-  --accent-pressed: oklch(0.8071 calc(var(--accent-c) * 0.479) calc(var(--accent-h) + 6));
-  --accent-on: #14151c;
-  --accent-wash: oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6));
-  --accent-wash-hover: oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6));
-  --accent-edge: oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6));
-  --selection: color-mix(in oklab, var(--accent) 38%, transparent);
-
-  --danger: #f2788a;
-  --danger-hover: #f79aa8;
-  --danger-wash: #3a1f26;
-  --warn: #e0b268;
-  --warn-wash: #33280f;
-  --ok: #62c39b;
-
-  /* The swatches live in the light block as `light-dark()` pairs, and
-     `color-scheme: dark` above picks their dark side here: Carbon's dark
-     categorical set. Measured (WCAG, text on `--surface`): most hold 4.5:1
-     and up; purple, teal and pink sit at Carbon's graphics floor, 3.0:1
-     (the light-theme comment has the trade). The steps rise with the
-     surface. */
+  /* The swatches' dark side is Carbon's dark categorical set. Measured
+     (WCAG, text on `--surface`): most hold 4.5:1 and up; purple, teal and
+     pink sit at Carbon's graphics floor, 3.0:1 (the light-theme comment has
+     the trade). The steps rise with the surface. */
   --tint-soft: 42%;
   --tint-press: 26%;
   --tag-wash-mix: 14%;
@@ -526,37 +498,6 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-
-    --ground: oklch(0.1924 calc(var(--chrome-s) * 0.0102) var(--chrome-h));
-    --surface: oklch(0.2285 calc(var(--chrome-s) * 0.0136) var(--chrome-h));
-    --surface-sunken: oklch(0.1743 calc(var(--chrome-s) * 0.0105) var(--chrome-h));
-    --surface-hover: oklch(0.2632 calc(var(--chrome-s) * 0.0168) var(--chrome-h));
-    --surface-active: oklch(0.2968 calc(var(--chrome-s) * 0.0199) var(--chrome-h));
-    --scrim: rgb(6 7 11 / 0.58);
-
-    --ink: oklch(0.9366 0.0121 var(--chrome-h));
-    --ink-muted: oklch(0.7106 0.029 var(--chrome-h));
-    --ink-faint: oklch(0.5398 0.0296 var(--chrome-h));
-    --ink-ghost: oklch(0.436 0.028 var(--chrome-h));
-
-    --rule: oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h));
-    --rule-strong: oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h));
-
-    --accent: oklch(0.7008 calc(var(--accent-c) * 0.749) calc(var(--accent-h) + 6));
-    --accent-hover: oklch(0.7597 calc(var(--accent-c) * 0.6) calc(var(--accent-h) + 6));
-    --accent-pressed: oklch(0.8071 calc(var(--accent-c) * 0.479) calc(var(--accent-h) + 6));
-    --accent-on: #14151c;
-    --accent-wash: oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6));
-    --accent-wash-hover: oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6));
-    --accent-edge: oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6));
-  --selection: color-mix(in oklab, var(--accent) 38%, transparent);
-
-    --danger: #f2788a;
-    --danger-hover: #f79aa8;
-    --danger-wash: #3a1f26;
-    --warn: #e0b268;
-    --warn-wash: #33280f;
-    --ok: #62c39b;
 
     --tint-soft: 42%;
     --tint-press: 26%;
