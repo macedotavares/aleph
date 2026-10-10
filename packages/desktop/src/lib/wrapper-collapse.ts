@@ -1,6 +1,7 @@
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { recordConvertToClone } from '../services/history/index.js'
+import type { BumpOptions } from '../contexts/DataVersion.js'
 import { parseSoleLink } from './render-links.js'
 
 // Anchors a wrapper can never be.
@@ -27,7 +28,7 @@ export async function maybeCollapseWrapper(
   parentBlockId: string | null,
   parentPlacementId: string | null,
   grandparentBlockId: string | null,
-  bumpFn: (topics?: string[]) => void,
+  bumpFn: (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void,
 ): Promise<void> {
   if (!parentBlockId || !parentPlacementId) return
   if (PROTECTED_IDS.has(parentBlockId)) return
@@ -41,16 +42,18 @@ export async function maybeCollapseWrapper(
     // Emptied, the wrapper is one of the node's places again, collapsed or
     // not: the node's other rows ask the clone rule again.
     bumpFn([`block:${soleLink.id}`])
-    await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id)
+    const newPlacementId = await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id)
     // Refresh the wrapper's parent so the row swaps from "wrapper W" to
     // "placement of X" without waiting for a stray blur to retrigger
     // bumps. `block:${parentBlockId}` invalidates anything still keyed on
     // W (the trashed wrapper) so it can repaint as the canonical instead.
+    // The swap is one row to the user: it neither leaves nor arrives.
+    const swapped: BumpOptions = { swapped: [[parentPlacementId, newPlacementId]] }
     if (grandparentBlockId) {
-      bumpFn([`children:${grandparentBlockId}`, `block:${parentBlockId}`])
+      bumpFn([`children:${grandparentBlockId}`, `block:${parentBlockId}`], undefined, swapped)
     } else {
       // Hoist root level — bump everything so the top-level outliner refreshes.
-      bumpFn()
+      bumpFn(undefined, undefined, swapped)
     }
   } catch {
     // Stale parent / canonical trashed — leave the wrapper as-is.

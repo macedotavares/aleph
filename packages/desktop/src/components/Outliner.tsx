@@ -1397,8 +1397,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         const placementId = row?.dataset.placementId
         if (placementId) {
           try {
-            await recordConvertToClone(placementId, requestedId, blockId)
-            bump([`children:${row.dataset.parentBlockId ?? 'null'}`])
+            const newPlacementId = await recordConvertToClone(placementId, requestedId, blockId)
+            bump([`children:${row.dataset.parentBlockId ?? 'null'}`], undefined, { swapped: [[placementId, newPlacementId]] })
           } catch {
             // Refused (the parent holds the node already…): the row stays a link.
           }

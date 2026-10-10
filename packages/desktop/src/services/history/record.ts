@@ -260,13 +260,15 @@ export async function recordSetBlockNote(blockId: string, before: string, after:
  * referenced block at the container's slot. Pre-state is captured here so
  * undo can restore the container and peel off the new placement. The
  * Library entry, if the node gained one, is the filing rule's (O7): it
- * follows the placements on undo by itself.
+ * follows the placements on undo by itself. Returns the new placement's id:
+ * the caller's bump names the swap, so the row neither leaves nor arrives
+ * (`lib/row-presence.ts`).
  */
 export async function recordConvertToClone(
   containerPlacementId: string,
   containerBlockId: string,
   referencedBlockId: string,
-): Promise<void> {
+): Promise<string> {
   const result = await svc().convertToClone(containerPlacementId, referencedBlockId)
   // The result placement may be a brand-new row at the container's slot or a
   // pre-existing placement under the same parent that the Rust side reused.
@@ -285,6 +287,7 @@ export async function recordConvertToClone(
   // subscribers tracking its renderingCount (e.g. property-value cells
   // deciding pill mode) update without waiting for a view change.
   bridgeBump([`block:${referencedBlockId}`])
+  return result.placement.id
 }
 
 /**

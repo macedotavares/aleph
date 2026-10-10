@@ -3,7 +3,7 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { setBumpBridge } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
-import { rowPresence, type RowPresence } from '../lib/row-presence.js'
+import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -19,6 +19,8 @@ import { rowPresence, type RowPresence } from '../lib/row-presence.js'
 export interface BumpOptions {
   travel?: boolean
   still?: string[]
+  /** Placements replaced in their slot, `[from, to]`: one row to the user (`lib/row-presence.ts`). */
+  swapped?: SwappedPlacement[]
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
@@ -243,7 +245,7 @@ export function DataVersionProvider({
         const at = ++bumpCount.current
         // Rows come and go only where they travel.
         if (global || options?.travel !== false) {
-          presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(options?.still)), at }
+          presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(options?.still), options?.swapped ?? []), at }
         }
         fetched.forEach((key, i) => {
           stashes.current.set(key, {

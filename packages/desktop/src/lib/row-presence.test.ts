@@ -49,6 +49,25 @@ describe('rowPresence', () => {
     expect(p.arriving.size).toBe(0)
   })
 
+  it('a placement swapped for another in its slot neither leaves nor arrives (a wrapper becoming a clone)', () => {
+    // Blur on a pill-only row: W's placement p-w goes, X's new placement
+    // p-x stands in its slot.
+    const p = rowPresence(
+      shown({ home: ['p-a', 'p-w', 'p-b'] }),
+      ['home'],
+      [[row('a'), row('x', 'p-x'), row('b')]],
+      new Set(),
+      [['p-w', 'p-x']],
+    )
+    expect(p.arriving.size).toBe(0)
+    expect(p.leaving.size).toBe(0)
+  })
+
+  it('a swap named for a row that was not on screen changes nothing', () => {
+    const p = rowPresence(shown({ home: ['p-a'] }), ['home'], [[row('a'), row('x', 'p-x')]], new Set(), [['p-w', 'p-x']])
+    expect([...p.arriving]).toEqual(['p-x'])
+  })
+
   it('a row a list in another place already showed does not arrive (a clone shown twice)', () => {
     const p = rowPresence(
       shown({ home: ['p-a'], other: ['p-c'] }),

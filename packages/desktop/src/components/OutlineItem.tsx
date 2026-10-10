@@ -641,9 +641,10 @@ function OutlineItemRow({
       const remaining = await localDataService.getChildren(item.block.id)
       if (cancelled || remaining.length > 0) return
       try {
-        await recordConvertToClone(rowKey, item.block.id, soleLink.id)
-        // Refresh the parent so the row swaps from "wrapper W" to "clone of X".
-        bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+        const newPlacementId = await recordConvertToClone(rowKey, item.block.id, soleLink.id)
+        // Refresh the parent so the row swaps from "wrapper W" to "clone of
+        // X", one row to the user: it neither leaves nor arrives.
+        bump([`children:${parentBlockId}`, `block:${item.block.id}`], undefined, { swapped: [[rowKey, newPlacementId]] })
       } catch {
         // Canonical missing/trashed — leave the wrapper alone rather than
         // throwing in an effect.
@@ -2467,8 +2468,10 @@ function OutlineItemRow({
       const soleLink = parseSoleLink(content)
       if (soleLink && soleLink.id !== item.block.id) {
         try {
-          await recordConvertToClone(rowKey, item.block.id, soleLink.id)
-          bump([`children:${parentBlockId}`])
+          // The swap is one row to the user (`lib/row-presence.ts`): the
+          // old placement's row neither leaves nor the new one's arrives.
+          const newPlacementId = await recordConvertToClone(rowKey, item.block.id, soleLink.id)
+          bump([`children:${parentBlockId}`], undefined, { swapped: [[rowKey, newPlacementId]] })
           return
         } catch {
           // Referenced block may not exist or is trashed — skip conversion silently.
@@ -2482,8 +2485,8 @@ function OutlineItemRow({
         const node = await localDataService.fileNodeFor(soleFile.path, item.block.id)
         if (node !== null) {
           try {
-            await recordConvertToClone(rowKey, item.block.id, node)
-            bump([`children:${parentBlockId}`])
+            const newPlacementId = await recordConvertToClone(rowKey, item.block.id, node)
+            bump([`children:${parentBlockId}`], undefined, { swapped: [[rowKey, newPlacementId]] })
             return
           } catch {
             // Refused (the parent holds the node already…): the row keeps the file.

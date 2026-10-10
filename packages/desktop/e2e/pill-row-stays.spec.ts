@@ -1,0 +1,89 @@
+// A pill-only row stays put when it is left (your report, 2026-10-10): on
+// blur the sole-link wrapper becomes a placement of its node, which the
+// main process does by inserting a new placement at the slot. The presence
+// rules used to see that as a row leaving and another arriving, so a
+// stand-in held the old place while the clone row mounted under it, faded
+// in, and was pushed up as the stand-in closed: a jump down and up again.
+// The bump after a conversion names the swap now (`lib/row-presence.ts`).
+
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+import type { Page } from 'playwright'
+
+const STAMP = '[2026-10-06 Tue 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const ZEF = 'ps000000-0000-4000-a000-000000000001'
+const ROW = 'ps000000-0000-4000-a000-000000000002'
+const OTHER = 'ps000000-0000-4000-a000-000000000003'
+
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Call
+${drawer(ROW)}*** Later
+${drawer(OTHER)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Zeferino
+${drawer(ZEF)}`
+
+interface Frame { t: number; pill: { top: number; opacity: string; blockId: string } | null; standins: number }
+
+/** On every frame for `ms`: the row that reads "Zeferino", and any leave stand-in. */
+function sample(page: Page, ms: number) {
+  return page.evaluate((ms) => new Promise<Frame[]>((resolve) => {
+    const frames: Frame[] = []
+    const start = performance.now()
+    const tick = () => {
+      const t = performance.now() - start
+      const row = [...document.querySelectorAll<HTMLElement>('.outline-item-row')]
+        .find((r) => (r.textContent ?? '').trim() === 'Zeferino')
+      const pill = row
+        ? {
+            top: Math.round(row.getBoundingClientRect().top * 10) / 10,
+            opacity: getComputedStyle(row.parentElement as HTMLElement).opacity,
+            blockId: row.dataset['rowBlockId'] ?? '',
+          }
+        : null
+      frames.push({ t: Math.round(t), pill, standins: document.querySelectorAll('.row-leave').length })
+      if (t < ms) requestAnimationFrame(tick)
+      else resolve(frames)
+    }
+    requestAnimationFrame(tick)
+  }), ms)
+}
+
+test('Enter after a fresh pill-only row leaves the pill where it is', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
+    await row.locator('.block-editor-input').first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(300)
+    await page.keyboard.type('@Zef', { delay: 30 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Zeferino')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.block-editor-input .inline-link')).toHaveText('Zeferino')
+    await page.waitForTimeout(400)
+
+    const sampling = sample(page, 700)
+    await page.waitForTimeout(50)
+    await page.keyboard.press('Enter')
+    const frames = await sampling
+
+    // The row was there in every frame, at one place, fully drawn.
+    const tops = new Set(frames.map((f) => f.pill?.top ?? -1))
+    expect([...tops]).toHaveLength(1)
+    expect(frames.every((f) => f.pill?.opacity === '1')).toBe(true)
+    // No stand-in was left for it.
+    expect(frames.every((f) => f.standins === 0)).toBe(true)
+    // And it did become the node's placement: the wrapper went.
+    const last = frames[frames.length - 1]!.pill!
+    expect(last.blockId).toBe(ZEF)
+    expect(frames[0]!.pill!.blockId).not.toBe(ZEF)
+    // The new row sits under it, with the caret.
+    await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+  } finally {
+    await ws.close()
+  }
+})
