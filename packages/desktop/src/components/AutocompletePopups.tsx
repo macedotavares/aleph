@@ -399,7 +399,10 @@ export function MentionAutocomplete({
   const createLabel = query ? `Create "${query}"` : 'Create new block'
 
   return (
-    <PortaledAutocomplete anchorOffset={anchorOffset}>
+    // The list scrolls inside the popup, and the Ignore row sits after it,
+    // outside the scroll, in view from the start (Miguel's look, 2026-10-10).
+    <PortaledAutocomplete anchorOffset={anchorOffset} className="mention-autocomplete mention-autocomplete--footed">
+      <div className="mention-autocomplete-scroll">
       <button
         ref={createRef}
         className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
@@ -439,9 +442,8 @@ export function MentionAutocomplete({
           </button>
         )
       })}
-      {/* Only once nothing is suggested (Miguel's look, 2026-10-10): with
-          results the row is noise, and Escape does the same at any time. */}
-      {onIgnore && results.length === 0 && (
+      </div>
+      {onIgnore && (
         <button
           className="mention-autocomplete-ignore"
           onMouseDown={(e) => { e.preventDefault(); onIgnore() }}

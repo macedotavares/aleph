@@ -1568,10 +1568,31 @@ body.outliner-dnd-active * {
   margin-bottom: 6px;
 }
 
-/* The @ menu's last row (Miguel's ask of 2026-10-10): the `@` stays text,
-   and no key after it opens the menu again, as Escape does. A muted word at
-   the create row's size, its key beside it, over a rule. */
+/* The @ menu with a foot (Miguel's ask of 2026-10-10): the list scrolls in
+   a box of its own, and the Ignore row sits after it, outside the scroll,
+   in view from the start. The popup is a column whose height floating-ui
+   clamps (`size`, from this max-height); the list gives way, the foot never
+   does. The popup's 4px padding moves onto the list. */
+.mention-autocomplete--footed {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  max-height: 232px;
+  overflow: hidden;
+}
+
+.mention-autocomplete-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+/* The foot: the `@` stays text, and no key after it opens the menu again,
+   as Escape does. A muted word at the create row's size, its key beside it,
+   over a rule. */
 .mention-autocomplete-ignore {
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1579,8 +1600,7 @@ body.outliner-dnd-active * {
   background: none;
   border: none;
   border-top: 1px solid var(--rule);
-  margin-top: 4px;
-  padding: 6px 8px;
+  padding: 6px 12px;
   text-align: left;
   font-size: var(--type-caption-size);
   color: var(--ink-muted);

@@ -37,14 +37,17 @@ test('Escape and the Ignore row keep a typed @ as text, and the menu stays shut 
     await expect(menu).toHaveCount(0)
     await expect(editor).toHaveText('Note @home office')
 
-    // A new @ opens the menu as before; Ignore does what Escape did.
-    await page.keyboard.type(' @zed', { delay: 30 })
+    // A new @ opens the menu as before. With suggestions in the list, the
+    // Ignore row is in view at the popup's foot; it does what Escape did.
+    await page.keyboard.type(' @Ano', { delay: 30 })
     await expect(menu).toBeVisible()
+    await expect(page.locator('.mention-autocomplete-item')).toHaveCount(1)
+    await expect(page.locator('.mention-autocomplete-ignore')).toBeInViewport({ ratio: 1 })
     await page.locator('.mention-autocomplete-ignore').click()
     await expect(menu).toHaveCount(0)
     await page.keyboard.type('x', { delay: 30 })
     await expect(menu).toHaveCount(0)
-    await expect.poll(() => org(ws.dir)).toContain('*** Note @home office @zedx\n')
+    await expect.poll(() => org(ws.dir)).toContain('*** Note @home office @Anox\n')
 
     // The row remounted: the dismissed @ is still text.
     await gotoSection(page, 'Calendar')
