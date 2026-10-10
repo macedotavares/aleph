@@ -89,6 +89,36 @@ describe('useChildren and the one-commit bump', () => {
     expect(getChildren).not.toHaveBeenCalled()
   })
 
+  it('a lazy bump fetches a named list only where it is on screen; one that mounts later reads for itself', async () => {
+    // The Library's filing after a move (`touchesLibrary`): off screen, its
+    // 700 rows and their rows four levels down were read once a move.
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider>
+    const { result } = renderHook(
+      () => ({ a: useChildren('a'), bump: useDataVersion().bump }),
+      { wrapper },
+    )
+    await waitFor(() => expect(ids(result.current.a.items)).toBe('x,y'))
+    getChildren.mockClear()
+
+    store = { a: ['y'], b: ['x'], lib: ['l1', 'l2'] }
+    await act(async () => { result.current.bump(['children:a', 'children:lib'], undefined, { lazy: true }) })
+    await waitFor(() => expect(ids(result.current.a.items)).toBe('y'))
+    // Only the list on screen was fetched (and its new rows followed, as ever).
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    expect(fetchLists.mock.calls.flatMap((c) => c[0])).not.toContain('lib')
+    expect(getChildren).not.toHaveBeenCalled()
+
+    // The Library mounts later and reads for itself.
+    const lib = renderHook(() => useChildren('lib'), { wrapper })
+    await waitFor(() => expect(ids(lib.result.current.items)).toBe('l1,l2'))
+    expect(getChildren).toHaveBeenCalledWith('lib')
+
+    // A bump without `lazy` fetches what it names, on screen or not.
+    await act(async () => { result.current.bump(['children:b']) })
+    await waitFor(() => expect(fetchLists.mock.calls.some((c) => c[0].includes('b'))).toBe(true))
+  })
+
   it('shows a row that appears with its children in the same render', async () => {
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
     const seen: string[] = []

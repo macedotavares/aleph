@@ -96,7 +96,10 @@ async function touchesDefinitions<T>(call: Promise<T>): Promise<T> {
  */
 async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T> {
   const result = await call
-  bridgeBump(blockId === undefined ? [`children:${LIBRARY_BLOCK_ID}`] : [`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`])
+  // Lazy: the Library's list is fetched only where it is on screen. Fetched
+  // regardless, every move read its 700 rows and their rows four levels
+  // down, and fifteen rows nested took two seconds (2026-10-10).
+  bridgeBump(blockId === undefined ? [`children:${LIBRARY_BLOCK_ID}`] : [`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`], { lazy: true })
   return result
 }
 

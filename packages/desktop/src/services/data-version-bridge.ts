@@ -11,7 +11,18 @@
 // created elsewhere should also notify the target block's renderingCount
 // subscribers) are exactly the ones that cause stale-view bugs.
 
-type BumpFn = (topics?: string[]) => void
+/**
+ * `lazy`: the bump is a write's side effect on a list that may be off screen
+ * (the Library's filing after a move), so it fetches the list only where it
+ * is on screen; one that mounts later reads for itself. A bump without it
+ * fetches every list it names, since a structural edit names the list it
+ * opens so the rows land in one commit (`DataVersion`).
+ */
+export interface BridgeBumpOptions {
+  lazy?: boolean
+}
+
+type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BridgeBumpOptions) => void
 
 let bumpFn: BumpFn | null = null
 
@@ -19,8 +30,8 @@ export function setBumpBridge(fn: BumpFn): void {
   bumpFn = fn
 }
 
-export function bridgeBump(topics?: string[]): void {
-  bumpFn?.(topics)
+export function bridgeBump(topics?: string[], options?: BridgeBumpOptions): void {
+  bumpFn?.(topics, undefined, options)
 }
 
 /**

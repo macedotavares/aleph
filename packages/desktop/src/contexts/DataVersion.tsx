@@ -22,6 +22,17 @@ export interface BumpOptions {
   still?: string[]
   /** Placements replaced in their slot, `[from, to]`: one row to the user (`lib/row-presence.ts`). */
   swapped?: SwappedPlacement[]
+  /**
+   * A write's side effect on a list that may be off screen (the Library's
+   * filing after every move, `touchesLibrary`): its lists are fetched only
+   * where they are on screen, and one that mounts later reads for itself.
+   * Without it every list named is fetched, mounted or not, since a
+   * structural edit names the list it opens (Tab into a childless row) so
+   * the rows land in its commit. Measured on a 3,700-heading workspace:
+   * fifteen moves fetched the Library's 700 rows, and their rows four
+   * levels down, once a move, 75 reads and two seconds (2026-10-10).
+   */
+  lazy?: boolean
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
@@ -214,9 +225,12 @@ export function DataVersionProvider({
         return
       }
     }
+    const named = listTopics.map(t => t.slice(CHILDREN_PREFIX.length))
     const keys = global
       ? [...mountedLists.current.keys()]
-      : listTopics.map(t => t.slice(CHILDREN_PREFIX.length))
+      : options?.lazy
+        ? named.filter(key => mountedLists.current.has(key))
+        : named
     // The travel topic goes out with the lists, so rows travel in their
     // commit. A global bump moves every topic, travel with them.
     const toNotify = global
