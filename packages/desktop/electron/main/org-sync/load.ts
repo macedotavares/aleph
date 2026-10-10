@@ -234,6 +234,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     db.exec("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")
   }
   if (searchIndex) db.exec("INSERT INTO search_fts(search_fts) VALUES('rebuild');")
+  if (tableExists(db, 'notes_fts')) db.exec("INSERT INTO notes_fts(notes_fts) VALUES('rebuild');")
 
   db.pragma('foreign_keys = ON')
 }

@@ -465,15 +465,26 @@ function ftsWords(text: string): string {
     .join(' ')
 }
 
+/**
+ * The Text clause: the text, or the note under it (Miguel's answer of
+ * 2026-10-08: as Cmd+F's Matches reads notes, spec §6.7). "contains"
+ * matches every word as a prefix in either, through the pickers' word
+ * index and the notes' own (V45); "contains exactly" the phrase.
+ */
 function textSql(text: string, exact: boolean, params: string[]): string {
   const trimmed = text.trim()
   if (trimmed === '') return '1=0'
   if (exact) {
-    params.push(`%${trimmed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
-    return "b.content LIKE ? ESCAPE '\\'"
+    const like = `%${trimmed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+    params.push(like, like)
+    return "(b.content LIKE ? ESCAPE '\\' OR b.note LIKE ? ESCAPE '\\')"
   }
-  params.push(ftsWords(trimmed))
-  return 'b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)'
+  const words = ftsWords(trimmed)
+  params.push(words, words)
+  return (
+    '(b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)' +
+    ' OR b.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?))'
+  )
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

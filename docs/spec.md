@@ -1311,7 +1311,8 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
   `"this-parent"` where an id would be; with no such block the clause
   matches nothing.
 - **Text**: "contains" matches every word as a prefix; "contains exactly"
-  matches the phrase. Notes are not searched.
+  matches the phrase. Both read the block's text and the note under it
+  (2026-10-10; notes were left out before, while Cmd+F's Matches read them).
 - **Meaning** (S4): the blocks closest in meaning to a text, from the
   semantic index (§13.6), whatever their words or language. The clause
   names its window — "the N closest", default 25 — and the window lands
