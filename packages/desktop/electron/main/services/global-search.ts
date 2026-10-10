@@ -1,8 +1,8 @@
-// Cmd+F's first group, Matches (docs/plans/s3-search-box.md): the blocks whose
-// text or note holds what is typed, or one of whose other names does
-// (docs/plans/other-names.md), then those holding most of it (a typo), best
-// first. It reads `search_fts`, the trigram index V31 keeps for Cmd+F alone;
-// the pickers keep `searchBlocks`.
+// Cmd+F's first group, Matches (docs/plans/s3-search-box.md): the blocks
+// named what is typed, then those whose text or note holds it, or one of
+// whose other names does (docs/plans/other-names.md), then those holding most
+// of it (a typo), best first. It reads `search_fts`, the trigram index V31
+// keeps for Cmd+F alone; the pickers keep `searchBlocks`.
 
 import { flattenOrgLabel } from '@aleph/org'
 import { CODE_KIND, type BlockWithPlacement } from '@aleph/shared'
@@ -59,7 +59,14 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
   const take = (ids: string[]) => {
     for (const id of ids) if (!seen.has(id)) { seen.add(id); ranked.push(id) }
   }
-  take(find(quote(q)).map((c) => c.id))
+  // What was typed, whole, as a block's text or one of its other names,
+  // comes first: bm25 scores a name held twice, or in a text and its note,
+  // above the name alone.
+  const phrase = find(quote(q))
+  const text = (c: Candidate) => fold(c.kind === CODE_KIND ? c.content : flattenOrgLabel(c.content))
+  take(phrase.filter((c) => text(c) === q).map((c) => c.id))
+  take([...nodesNamed(ctx.db, (name) => name.trim() === q).keys()])
+  take(phrase.map((c) => c.id))
   // A node one of whose other names holds it (docs/plans/other-names.md).
   take([...nodesNamed(ctx.db, (name) => name.includes(q)).keys()])
   // A tag whose name holds the query lists what carries it, as today.

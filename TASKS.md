@@ -163,7 +163,8 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Search
 
-- [ ] [BUG] Cmd+F's Matches ranks an exact match below partial ones. Split 2026-10-09 from the item above, your answer.
+- [x] [BUG] Cmd+F's Matches ranks an exact match below partial ones. Split 2026-10-09 from the item above, your answer.
+  Status: fixed 2026-10-10 (autopilot). Reproduced with a fixture the size of a small workspace: bm25 scores a name held twice in one row, or in a row's text and its note, above the row named that alone ("Pasabahce kickoff" with a note on Pasabahce ranked over "Pasabahce"). A block whose text is what was typed, whole, or one of whose other names is, now comes first in Matches, and bm25 orders the rest as before. `global-search.test.ts` holds both.
 - [ ] [BUG] Cmd+F's By meaning returns results unrelated to the query. Split 2026-10-09 from the item above, your answer. Bring the failing queries from your use to the fix; S1's query set was written blind against `showoff.org`.
   Your note, 2026-10-09: you don't like Matches and By meaning as two separate lists, maybe because both are poor right now. Look at one list again once this and the ranking bug above are fixed.
 - [ ] [IMPROVEMENT] Cmd+F highlights, in each result, the words that made it relevant, exact or by meaning. Split 2026-10-09 from the item above, your answer.
