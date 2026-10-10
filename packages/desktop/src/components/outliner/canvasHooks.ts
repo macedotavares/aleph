@@ -589,6 +589,37 @@ export function useSelectionActions(
       )
     }
 
+    // The lists a run of moves reads, each fetched once and kept in step with
+    // the moves, so 25 rows cost one round trip per move and one per list,
+    // where each row read its siblings, the target's rows and the clone
+    // check again (your report, 2026-10-10: 25 rows took noticeably long,
+    // and a couple felt less than snappy).
+    function listCache() {
+      const lists = new Map<string, Awaited<ReturnType<typeof localDataService.getChildren>>>()
+      return {
+        async get(parentId: string) {
+          let list = lists.get(parentId)
+          if (list === undefined) {
+            list = await localDataService.getChildren(parentId)
+            lists.set(parentId, list)
+          }
+          return list
+        },
+        /** The row left `fromId` for `toId`, at `position`. */
+        moved(row: VisibleRow, fromId: string, toId: string, position: string) {
+          const from = lists.get(fromId)
+          const idx = from?.findIndex((c) => c.placement.id === row.placementId) ?? -1
+          const entry = idx === -1 ? undefined : from!.splice(idx, 1)[0]
+          const to = lists.get(toId)
+          if (entry === undefined || to === undefined) return
+          const landed = { ...entry, placement: { ...entry.placement, parentId: toId, position } }
+          const after = to.findIndex((c) => c.placement.position > position)
+          if (after === -1) to.push(landed)
+          else to.splice(after, 0, landed)
+        },
+      }
+    }
+
     // Tab on a selection (O3): each run of selected siblings goes to the end
     // of the nearest unselected sibling above it, as single-row Tab does.
     async function indentSelected() {
@@ -597,6 +628,8 @@ export function useSelectionActions(
       const keys = selectedIdsRef.current
       const touched = new Set<string>()
       const nodes = new Set<string>()
+      const lists = listCache()
+      const cloneChecks = new Map<string, Promise<boolean>>()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-indent', async () => {
           for (const row of rows) {
@@ -604,7 +637,7 @@ export function useSelectionActions(
             const parentId = row.parentBlockId!
             // The Library files itself (O7): its rows stay at its top level.
             if (parentId === LIBRARY_BLOCK_ID) continue
-            const siblings = await localDataService.getChildren(parentId)
+            const siblings = await lists.get(parentId)
             const idx = siblings.findIndex((c) => c.placement.id === placementId)
             if (idx <= 0) continue
             let targetIdx = idx - 1
@@ -614,7 +647,12 @@ export function useSelectionActions(
             // A clone as the new parent becomes a local wrapper first, so the
             // moved rows don't appear under every place of the node
             // (single-row Tab's rule, docs/plans/library-home-clones.md, D4).
-            if (await localDataService.isClonePlacement(target.placement.id)) {
+            let isClone = cloneChecks.get(target.placement.id)
+            if (isClone === undefined) {
+              isClone = localDataService.isClonePlacement(target.placement.id)
+              cloneChecks.set(target.placement.id, isClone)
+            }
+            if (await isClone) {
               // A wrapper with a child is no place of the node: its other
               // rows ask the clone rule again.
               nodes.add(target.block.id)
@@ -622,10 +660,15 @@ export function useSelectionActions(
                 target.placement.id,
                 target.block.id,
               )
+              // The wrapper stands in the clone's slot: the next row of the
+              // run finds it there, a wrapper now.
+              siblings[targetIdx] = target
+              cloneChecks.set(target.placement.id, Promise.resolve(false))
             }
-            const kids = await localDataService.getChildren(target.block.id)
+            const kids = await lists.get(target.block.id)
             const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
             await recordMovePlacement(placementId, parentId, siblings[idx]!.placement.position, target.block.id, position)
+            lists.moved(row, parentId, target.block.id, position)
             ensureExpandedRef.current(target.placement.id)
             touched.add(parentId).add(target.block.id)
           }
@@ -645,6 +688,7 @@ export function useSelectionActions(
       // goes after it and the run keeps its order.
       const lastLanded = new Map<string, string>()
       const emptied: Array<{ parentId: string; parentPlacementId: string; grandparentId: string }> = []
+      const lists = listCache()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-outdent', async () => {
           for (const row of rows) {
@@ -656,17 +700,18 @@ export function useSelectionActions(
             if (grandparentId === null || parentPlacementId === null) continue
             // Nothing is written into the Library's top level (O7).
             if (grandparentId === LIBRARY_BLOCK_ID) continue
-            const outer = await localDataService.getChildren(grandparentId)
+            const outer = await lists.get(grandparentId)
             const afterPos =
               lastLanded.get(parentId) ?? outer.find((c) => c.placement.id === parentPlacementId)?.placement.position
             if (afterPos === undefined) continue
             const next = outer.find((c) => c.placement.position > afterPos)
             const position = generateKeyBetween(afterPos, next?.placement.position ?? null)
-            const own = (await localDataService.getChildren(parentId)).find(
+            const own = (await lists.get(parentId)).find(
               (c) => c.placement.id === row.placementId,
             )
             if (!own) continue
             await recordMovePlacement(own.placement.id, parentId, own.placement.position, grandparentId, position)
+            lists.moved(row, parentId, grandparentId, position)
             lastLanded.set(parentId, position)
             touched.add(parentId).add(grandparentId)
             emptied.push({ parentId, parentPlacementId, grandparentId })
