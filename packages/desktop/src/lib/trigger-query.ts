@@ -23,14 +23,31 @@ function startsWord(text: string, index: number, boundaries: ReadonlySet<number>
   return index === 0 || boundaries.has(index) || /\s/u.test(text[index - 1]!)
 }
 
+/**
+ * Whether the `#` at `index` opens the tag menu. Where a word starts, as
+ * ever; inside a word too (your answer, 2026-10-08: `C#` opens it until the
+ * space closes it), except in a URL or a path, where the word before it
+ * holds a `/` or a `:`, and before a digit (`issue#42`), which stays text.
+ */
+function opensTag(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
+  if (startsWord(text, index, boundaries)) return true
+  let start = index
+  while (start > 0 && !boundaries.has(start) && !/\s/u.test(text[start - 1]!)) start--
+  const word = text.slice(start, index)
+  if (word.includes('/') || word.includes(':')) return false
+  const next = text[index + 1]
+  return next === undefined || !/\d/u.test(next)
+}
+
 const NO_BOUNDARIES: ReadonlySet<number> = new Set()
 
 /**
- * The trigger the caret is typing after, if any: the nearest `#` or `@`
- * before the caret that starts a word, `#` only while its query has no
- * whitespace. `boundaries` are further word starts in the text: where a
- * pill or a link ends (`elementEndOffsets`), since a `#` typed right after
- * a pill is a new word though the pill's label precedes it.
+ * The trigger the caret is typing after, if any: the nearest `@` before the
+ * caret that starts a word, or the nearest `#` that opens the tag menu
+ * (`opensTag`), `#` only while its query has no whitespace. `boundaries`
+ * are further word starts in the text: where a pill or a link ends
+ * (`elementEndOffsets`), since a `#` typed right after a pill is a new word
+ * though the pill's label precedes it.
  */
 export function findTriggerQuery(
   text: string,
@@ -39,7 +56,7 @@ export function findTriggerQuery(
 ): TriggerQuery | null {
   const before = text.slice(0, cursor)
   let hashIdx = before.lastIndexOf('#')
-  while (hashIdx !== -1 && !startsWord(before, hashIdx, boundaries)) hashIdx = before.lastIndexOf('#', hashIdx - 1)
+  while (hashIdx !== -1 && !opensTag(before, hashIdx, boundaries)) hashIdx = before.lastIndexOf('#', hashIdx - 1)
   let atIdx = before.lastIndexOf('@')
   while (atIdx !== -1 && !startsWord(before, atIdx, boundaries)) atIdx = before.lastIndexOf('@', atIdx - 1)
   let slashIdx = before.lastIndexOf('/')

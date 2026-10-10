@@ -137,6 +137,10 @@ export function useMentionTagPopups({
           return true
         }
         if (e.key === 'Enter') {
+          // Enter on an empty query never tags (your answer, 2026-10-08): a
+          // `#` inside a word opens the menu too now, so "C#" and Enter is
+          // the row's Enter, with the `#` as text.
+          if (tagQuery.trim() === '') return false
           e.preventDefault()
           enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
           return true

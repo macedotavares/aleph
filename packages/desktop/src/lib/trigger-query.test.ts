@@ -31,13 +31,30 @@ describe('findTriggerQuery', () => {
 
   it('takes the end of a pill as a word start', () => {
     // `[Zeferino]#pers`: the pill's label precedes the # in the text.
-    expect(findTriggerQuery('Zeferino#pers', 13)).toBeNull()
     expect(findTriggerQuery('Zeferino#pers', 13, new Set([8]))).toEqual({ kind: 'tag', index: 8, query: 'pers' })
   })
 
-  it('falls back to an earlier trigger that starts a word when the nearest does not', () => {
+  it('falls back to an earlier trigger when the nearest stays text', () => {
     expect(findTriggerQuery('#tag a@b', 8)).toBeNull()
-    expect(findTriggerQuery('@ana x#y', 8)).toEqual({ kind: 'mention', index: 0, query: 'ana x#y' })
+    expect(findTriggerQuery('@ana x/y#z', 10)).toEqual({ kind: 'mention', index: 0, query: 'ana x/y#z' })
+  })
+
+  it('opens the tag menu on a # inside a word too (your answer, 2026-10-08)', () => {
+    expect(findTriggerQuery('C#', 2)).toEqual({ kind: 'tag', index: 1, query: '' })
+    expect(findTriggerQuery('in C#lang', 9)).toEqual({ kind: 'tag', index: 4, query: 'lang' })
+    expect(findTriggerQuery('@ana x#y', 8)).toEqual({ kind: 'tag', index: 6, query: 'y' })
+    // The space closes it, as at a word start.
+    expect(findTriggerQuery('C# and', 6)).toBeNull()
+  })
+
+  it('keeps a # before a digit, in a URL and in a path as text', () => {
+    expect(findTriggerQuery('issue#42', 8)).toBeNull()
+    expect(findTriggerQuery('issue#4', 7)).toBeNull()
+    expect(findTriggerQuery('https://x.com/a#b', 17)).toBeNull()
+    expect(findTriggerQuery('see docs/plans/x.md#anchor', 26)).toBeNull()
+    expect(findTriggerQuery('file:a#b', 8)).toBeNull()
+    // A # at a word start keeps opening before a digit: a tag can be a year.
+    expect(findTriggerQuery('#2026', 5)).toEqual({ kind: 'tag', index: 0, query: '2026' })
   })
 })
 

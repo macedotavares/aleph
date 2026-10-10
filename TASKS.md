@@ -139,9 +139,10 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
   Your answer, 2026-10-08: both, as Draft 18 had them: a gesture to give any block any key, and search clauses over any key in the file. Fields no longer come from tags alone.
   Your answer, 2026-10-09: waits for phase 3, with import: an Obsidian note's frontmatter is a set of ad-hoc keys, and import needs them to land anywhere.
 
-- [ ] [IMPROVEMENT] A `#` typed straight after a character opens the tag picker too, except where a URL is being typed. Today it doesn't. Filed 2026-10-05, from the Inbox.
+- [x] [IMPROVEMENT] A `#` typed straight after a character opens the tag picker too, except where a URL is being typed. Today it doesn't. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: the picker opens where a word starts, at the start of the text, after a space, or right after a pill (`findTriggerQuery`), so a `#` inside a word stays text. A URL is one case; others are "C#", "issue#42" and an anchor in a path. The plan names which of those still type a plain `#`.
   Your answer, 2026-10-08: besides a URL, a `#` followed by digits (`issue#42`) and a path's anchor stay text; `C#` opens the picker until the space closes it. Enter on an empty query never tags.
+  Status: done 2026-10-10 (autopilot). A `#` inside a word opens the tag menu ("C#"), and the space closes it; a `#` before a digit ("issue#42"), in a URL or in a path (the word before it holds a `/` or a `:`) stays text; at a word start a `#` keeps opening before a digit, since a tag can be a year. Enter on an empty query is the row's Enter and tags nothing, whatever the menu shows selected: "C#" and Enter leaves "C#" and starts a new row. `trigger-query.test.ts` (12 cases), `e2e/hash-in-word.spec.ts`; the trigger-menus, fields-typing, library-home and mention suites ran on it.
 
 ### Search
 
