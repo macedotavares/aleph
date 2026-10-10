@@ -55,7 +55,7 @@ import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { RowWindow } from './outliner/RowWindow.js'
-import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
+import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -666,7 +666,16 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onInput={handleInput}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          onMouseDown={handleMouseDown}
+          onMouseDown={(e) => {
+            // A triple-click selects the whole title, pills included, as on
+            // a row (`handleDivMouseDown` in OutlineItem).
+            if (e.detail >= 3 && e.button === 0) {
+              e.preventDefault()
+              selectAllContents(e.currentTarget)
+              return
+            }
+            handleMouseDown(e)
+          }}
           onPaste={(e) => {
             // Titles are single-line. Strip formatting AND collapse newlines
             // so a multi-line clipboard doesn't sneak past the Enter guard

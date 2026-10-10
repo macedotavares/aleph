@@ -59,7 +59,7 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { getCursorOffsetWithin, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { isHeldForInsert, SETTLE_BLUR_EVENT } from '../lib/insert-link.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -2518,6 +2518,15 @@ function OutlineItemRow({
   // through to the inline-link handler otherwise.
   const handleDivMouseDown = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
+      // A triple-click selects the whole row, pills included (your report,
+      // 2026-10-10). Left to Chromium, the third press selects the
+      // paragraph, which an atomic pill cuts short: before the pill it
+      // collapsed to the row's start, after it it took the tail alone.
+      if (e.detail >= 3 && e.button === 0) {
+        e.preventDefault()
+        selectAllContents(e.currentTarget)
+        return
+      }
       // An attachment chip (A2): an image toggles its preview below, any
       // other file opens in its OS default app. Atomic like a pill, so the
       // press never moves the caret into it.

@@ -425,6 +425,19 @@ export function setCursorAtEnd(el: HTMLElement): void {
   sel.addRange(range)
 }
 
+/** Select the whole of `el`'s contents, pills and chips included, as Cmd+A
+ * in the editor does. A triple-click asks Chromium for the paragraph, and
+ * the paragraph stops at an atomic pill (or collapses before one), so the
+ * row selects itself (your report, 2026-10-10). */
+export function selectAllContents(el: HTMLElement): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
 /** Delete the visible-text range [from, to) from `el`, preserving pills
  * outside that range. */
 export function deleteVisibleRange(el: HTMLElement, from: number, to: number): void {
