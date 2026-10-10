@@ -107,7 +107,10 @@
   align-items: center;
   justify-content: center;
   gap: 0;
-  color: var(--ink-ghost);
+  /* The ladder of state steps every glyph reads (below, "One ladder"). */
+  --bullet-rest: var(--ink-ghost);
+  --bullet-active: var(--ink-faint);
+  color: var(--bullet-rest);
   user-select: none;
 }
 
@@ -125,10 +128,6 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-md);
-}
-
-.outline-item-bullet:hover {
-  color: var(--ink-faint);
 }
 
 /* The disc behind the glyph of a collapsed row that hides content (D30):
@@ -264,62 +263,44 @@ body.outliner-dnd-active * {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-/* Tagged-row bullet tint: the tag's colour, read through `--tag-tint`,
-   which `BlockBullet` sets from the row's tags (several blend in oklab,
-   docs/plans/tag-colours.md). Unset, every rule falls back to the accent,
-   so an untagged surface looks as it did. A solid glyph (dot, diamond)
-   sits one step lighter at rest, mixed into the surface; hover lifts it
-   to the full tint. */
+/* One ladder of state steps (D30 and D33, revised 2026-10-10 on Miguel's
+   answer of 2026-10-09): every bullet reads its rest and its active step
+   (the pointer over it, and the row holding focus, D32) through two
+   tokens, `--bullet-rest` and `--bullet-active`, so a state rule only picks
+   a step and no glyph rests brighter than it stands. A solid glyph (dot,
+   diamond) rests in `--ink-ghost` and stands in `--ink-faint`; a line
+   glyph (the tag, the magnifier, the field icons), 1px strokes beside
+   solid shapes, draws one ink step up: `--ink-faint`, `--ink-muted`.
+   Tinted (`--tag-tint`, the tag's colour or a blend of several in oklab,
+   which `BlockBullet` sets on the toggle from the row's tags or its
+   template's; unset, every rule falls back to the accent), a solid glyph
+   rests one step lighter, the tint mixed into the surface, and stands at
+   the full tint; a line glyph rests at the full tint, since a thin stroke
+   reads faint, and stands a step past it, `--tint-lift` more chroma, so
+   its state reads the way a solid bullet's does. It used to stand pressed
+   toward ink, which read duller than its rest (filed 2026-10-07). */
 .outline-item-toggle:is(.tag-tinted, .template-tinted) {
-  color: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
+  --bullet-rest: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
+  --bullet-active: var(--tag-tint, var(--accent));
 }
 
-.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet:hover {
-  color: var(--tag-tint, var(--accent));
-}
-
-/* Template-seeded row bullet: the same steps in its source tag's colour,
-   which `OutlineItem` passes as the tint when the row has no tags of its
-   own. A row's own tags win over its template tint. */
-
-/* Line glyphs (tag, search, the field icons) are 1px strokes where the dot
-   and the diamond are solid, so they draw one ink step up to read at the
-   same weight (D30): --ink-faint, --ink-muted on hover; on a tinted row,
-   the full tint, and on hover the tint pressed toward ink. */
 .outline-item-bullet.is-line {
-  color: var(--ink-faint);
-}
-
-.outline-item-bullet.is-line:hover {
-  color: var(--ink-muted);
+  --bullet-rest: var(--ink-faint);
+  --bullet-active: var(--ink-muted);
+  color: var(--bullet-rest);
 }
 
 .outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
-  color: var(--tag-tint, var(--accent));
+  --bullet-rest: var(--tag-tint, var(--accent));
+  --bullet-active: oklch(from var(--tag-tint, var(--accent)) l calc(c + var(--tint-lift)) h);
 }
 
-.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line:hover {
-  color: color-mix(in oklab, var(--tag-tint, var(--accent)) calc(100% - var(--tint-press)), var(--ink));
-}
-
-/* The active row, the one holding focus, marks itself in the gutter: its
-   bullet takes the ink hover gives it, one step up, and the row paints no
-   background (D32). A block bullet only (`data-glyph`), so the add row's +
-   keeps its own focus style. */
+/* The active step: the pointer over the bullet, or the row holding focus,
+   which marks itself in the gutter and paints no background (D32). A block
+   bullet only (`data-glyph`), so the add row's + keeps its own focus style. */
+.outline-item-bullet:hover,
 .outline-item-row:focus-within > .outline-item-toggle > .outline-item-bullet[data-glyph] {
-  color: var(--ink-faint);
-}
-
-.outline-item-row:focus-within > .outline-item-toggle > .outline-item-bullet[data-glyph].is-line {
-  color: var(--ink-muted);
-}
-
-.outline-item-row:focus-within > .outline-item-toggle:is(.tag-tinted, .template-tinted) > .outline-item-bullet[data-glyph] {
-  color: var(--tag-tint, var(--accent));
-}
-
-.outline-item-row:focus-within > .outline-item-toggle:is(.tag-tinted, .template-tinted) > .outline-item-bullet[data-glyph].is-line {
-  color: color-mix(in oklab, var(--tag-tint, var(--accent)) calc(100% - var(--tint-press)), var(--ink));
+  color: var(--bullet-active);
 }
 
 /* Block context menu — portalled to <body>, opened on right-click of any

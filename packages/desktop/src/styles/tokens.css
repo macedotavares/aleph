@@ -217,6 +217,9 @@
   --tag-navy: light-dark(#012749, #4671b7); /* Carbon 12, Cyan 90 / oklch(0.55 0.12 260) */
   --tint-soft: 32%;
   --tint-press: 22%;
+  /* How much chroma a tinted line glyph gains past its tint when it stands
+     (the ladder in outliner.css, D30 and D33); one value for both themes. */
+  --tint-lift: 0.06;
   --tag-wash-mix: 10%;
 
   /* ── Elevation ─────────────────────────────────────────────────────────
