@@ -1766,7 +1766,8 @@ function OutlineItemRow({
 
   const createAndMentionBlock = useCallback(async () => {
     if (mentionQuery === null) return
-    const label = mentionQuery || 'Untitled'
+    // The name typed, without the whitespace around it, which stays text.
+    const label = mentionQuery.trim() || 'Untitled'
     // A link target with no place: the Library files it (O7). It goes with
     // the mention on undo, a part of the typing that made it.
     const newBlock = await rawLocalDataService.createLinkTarget(label)

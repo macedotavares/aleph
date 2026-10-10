@@ -581,7 +581,15 @@ export function useBlockEditor({
       if (!el) return
       const anchor = mentionAnchorRef.current
       if (anchor === -1) return
+      // The whitespace typed after the name stays as text after the pill,
+      // with the caret after it: the menu spans words, so "@Livia Maranda "
+      // and a pick put the space inside the link or lost it, and the next
+      // word joined the label (TASKS.md, 2026-10-08).
+      const caret = getCursorOffset(el)
+      const trailing = /\s+$/u.exec((el.textContent ?? '').slice(anchor, caret))?.[0] ?? ''
+      if (trailing.length > 0) setCursorAt(el, caret - trailing.length)
       insertPillAtCursor(el, id, label, anchor)
+      if (trailing.length > 0) setCursorAt(el, anchor + label.length + trailing.length)
       closeMention()
       // Cancel any pending debounced save and write immediately.
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
