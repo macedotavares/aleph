@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState, useLayoutEffect } from 'react'
 import { dateValueLabel, formatDateValue, parseDateValue, type DateValue } from '@aleph/shared'
 import { DateValuePicker } from './DateValuePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -38,8 +38,10 @@ export function DatePropertyValue({ valueId, value, withTime, openOnMount = fals
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
   // Once, as the cell mounts: the click that made the value was on "Pick a
-  // date", so the picker is what it asked for.
-  useEffect(() => {
+  // date", so the picker is what it asked for. Before the paint, so the
+  // picker's field holds focus in the same task that took the + row away,
+  // and a key typed meanwhile has somewhere to land.
+  useLayoutEffect(() => {
     if (openOnMount && value.trim() === '' && triggerRef.current) setPickerAnchor(triggerRef.current.getBoundingClientRect())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

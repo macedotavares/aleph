@@ -173,8 +173,12 @@ function ValuesField({
   const handleTypeOnAddRow = useCallback((char: string) => {
     // A key typed on an empty Date field goes to the picker's "Type a
     // date", which opens with the value (your second look, 2026-10-09).
+    // The keys typed while the value is still being made land here too,
+    // and join the seed: one that replaced it lost the first key once in
+    // a while ("13:00" read "3:00"; TASKS.md, Tests & tooling, 2026-10-09).
     if (isDate) {
-      setPickSeed(char)
+      const joining = isCreating.current
+      setPickSeed((prev) => (joining ? prev + char : char))
       void handleAddValue()
       return
     }
