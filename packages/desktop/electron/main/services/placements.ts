@@ -67,6 +67,13 @@ import { attachViews, getBlockView, placeInView } from './views.js'
 export interface BlockBreadcrumbs {
   ancestors: string[]
   /**
+   * The ancestors through the block's one place outside the Library and
+   * the pins, when it has exactly one: a jump (a link, Cmd+F, the graph, a
+   * pin) shows that place as the trail (Miguel's answer of 2026-10-08,
+   * TASKS.md, Outliner). Absent for a node with no such place, or several.
+   */
+  solePlace?: string[]
+  /**
    * Same chain as `ancestors`, but each entry carries the block's content.
    * Surfaces that detect roles by ancestor content (formatting a day block
    * as "Friday, 8 May" from its Calendar > year > month chain) read this
@@ -2085,6 +2092,29 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
 
 // --- hoist breadcrumbs (ancestors + optional property-field suffix) --------
 
+/**
+ * The path through the block's one place outside the Library and the pins,
+ * or null when it has none or several: its parent there, under the parent's
+ * own path (`BlockBreadcrumbs.solePlace`). A place whose own path runs
+ * through the Library (a row under a node filed there alone) is none: no
+ * path names the Library (docs/plans/library-out-of-paths.md).
+ */
+function solePlaceOf(ctx: Ctx, blockId: string): string[] | null {
+  const parents = ctx.db
+    .prepare(
+      `SELECT parent_id FROM placements
+        WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id != ? AND parent_id != ?
+        LIMIT 2`,
+    )
+    .pluck()
+    .all(blockId, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as string[]
+  if (parents.length !== 1) return null
+  const parent = parents[0]!
+  const path = [...walkAncestors(ctx, parent), parent]
+  if (path.includes(LIBRARY_BLOCK_ID) || path.includes(FAVORITES_BLOCK_ID)) return null
+  return path.filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
+}
+
 function walkAncestors(ctx: Ctx, startId: string): string[] {
   const path: string[] = []
   let current = startId
@@ -2127,9 +2157,11 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
 
   const ancestors = walkAncestors(ctx, blockId)
   if (ancestors.length > 0) {
+    const sole = solePlaceOf(ctx, blockId)
     return {
       ancestors,
       ancestorEntries: fetchAncestorEntries(ctx, ancestors),
+      ...(sole !== null ? { solePlace: sole } : {}),
     }
   }
 

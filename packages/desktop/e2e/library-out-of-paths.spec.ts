@@ -1,7 +1,8 @@
 // The Library out of paths (docs/plans/library-out-of-paths.md): no path
-// names the Library or Pinned, a pin opens with no path, a path under a
-// search result names where the node lives, and a pin goes with the node's
-// last place.
+// names the Library or Pinned, a path under a search result names where the
+// node lives, and a pin goes with the node's last place. A jump (a pin, a
+// link, Cmd+F) to a node with one place outside the Library shows that place
+// as the path (Miguel's answer of 2026-10-08); with none, or several, no path.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -35,13 +36,20 @@ ${drawer('lp000000-0000-4000-a000-000000000005')}`
 
 const pin = (page: Page, name: string) => page.locator('.sidebar-pinned-title', { hasText: name }).first()
 
-test('a pin opens its node with no path', async () => {
+test("a pin opens its node with its one place as the path, and a jump to a node in several places with none", async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
+    // Tarefas lives in Home alone: the path is Home.
     await pin(page, 'Tarefas').click()
     await expect(page.locator('.hoist-title')).toHaveText('Tarefas')
-    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(1)
+    // José, tagged, lives in Home › People besides the Library: that place is the path.
+    await pin(page, 'José Silva').click()
+    // The last title: the one before it is still fading out.
+    await expect(page.locator('.hoist-title').last()).toHaveText('José Silva')
+    await expect(page.locator('.breadcrumb-bar .crumb').last()).toHaveText('People')
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(2)
   } finally {
     await ws.close()
   }

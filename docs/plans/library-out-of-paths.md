@@ -245,3 +245,18 @@ it's taken off by hand: no launch-time sweep.
    everywhere else. Removing that pin leaves the node in the Library only.
    This one can ship with the plan or after it.
    **Answer: the node's last place too, shipping with the plan** (§5).
+
+## Revised 2026-10-10: a jump through a node's one place
+
+Miguel's answer of 2026-10-08 (TASKS.md, Outliner) reopens rule 1 for the
+case it reasoned about a page that only links to the node: a node with
+**one place outside the Library and the pins** opens through that place on
+every jump (a link, Cmd+F, the graph, a pin), tagged or not, with the
+place as the trail, so "up" and the title's menu act on a parent the node
+is in. A node with none, or several, keeps no trail, as before.
+`getBlockBreadcrumbs` returns the path through that place as `solePlace`
+beside the home path, and `jumpToBlock` takes it with the trail from its
+root. The pinned search node Tarefas, placed in Home alone, opens with
+Home as its trail; José, in Home › People besides the Library, with
+"Home › People"; Zeferino, in the Library alone, with none.
+`sole-place.test.ts`; `e2e/library-out-of-paths.spec.ts`.

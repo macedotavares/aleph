@@ -433,8 +433,15 @@ export function NavigationProvider({
 
   const jumpToBlock = useCallback(async (blockId: string, via: JumpVia) => {
     let stack: string[]
+    // A node with one place outside the Library and the pins opens through
+    // it, with that place as the trail, tagged or not; one with several
+    // keeps no trail, as a jump has none (Miguel's answer of 2026-10-08,
+    // TASKS.md, Outliner; docs/plans/library-out-of-paths.md).
+    let sole = false
     try {
-      stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
+      const crumbs = await localDataService.getBlockBreadcrumbs(blockId)
+      sole = crumbs.solePlace !== undefined && crumbs.solePlace.length > 0
+      stack = sole ? crumbs.solePlace! : crumbs.ancestors
     } catch {
       return // In the trash, or gone: nowhere to open it.
     }
@@ -448,7 +455,7 @@ export function NavigationProvider({
     if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
     // A section's own anchor opens the section.
     if (stack.length === 0) navigateToBlock(blockId, [], 0, via)
-    else navigateToBlock(blockId, stack, jumpPathFrom(stack), via)
+    else navigateToBlock(blockId, stack, sole ? 0 : jumpPathFrom(stack), via)
   }, [navigateToBlock, primeChildren])
 
   // The stacks as of the last render, to choose whether a step fades.

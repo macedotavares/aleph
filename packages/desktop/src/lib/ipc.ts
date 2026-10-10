@@ -1080,6 +1080,8 @@ export async function getBlockAncestors(blockId: string): Promise<string[]> {
 
 export interface BlockBreadcrumbs {
   ancestors: string[]
+  /** The path through the block's one place outside the Library and the pins, when it has exactly one. */
+  solePlace?: string[]
   // Same chain as `ancestors`, but each entry carries the block's content.
   // Surfaces that detect roles by ancestor content (e.g. format a day block
   // as "Friday, 8 May" from its Calendar > year > month chain via
