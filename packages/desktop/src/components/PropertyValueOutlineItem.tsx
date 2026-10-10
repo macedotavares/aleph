@@ -812,11 +812,8 @@ function PropertyValueRow({
               onPick: (b) => { void pickOutside(b) },
             }}
             create={newOptionName === null ? null : {
-              label: !searchResult
-                ? `Add "${newOptionName}" to options`
-                : propertySourceTag !== null
-                  ? `New #${displayTagName(propertySourceTag)} "${newOptionName}"`
-                  : `New "${newOptionName}"`,
+              label: !searchResult ? `Add "${newOptionName}" to options` : `New "${newOptionName}"`,
+              ...(searchResult && propertySourceTag !== null ? { tag: displayTagName(propertySourceTag) } : {}),
               onCreate: () => { void addOption(newOptionName) },
             }}
           />

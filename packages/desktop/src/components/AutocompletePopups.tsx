@@ -553,9 +553,10 @@ export function PropertyValueSuggestAutocomplete({
   /**
    * A typed name the property does not have yet, offered last, after the
    * results and the outside nodes: added to its options, or made a node
-   * with its tag.
+   * with its tag, which the row says as an outside node's does (Miguel's
+   * answer of 2026-10-08: no value is tagged unseen).
    */
-  create?: { label: string; onCreate: () => void } | null
+  create?: { label: string; tag?: string; onCreate: () => void } | null
 }) {
   const outsideBlocks = outside?.blocks ?? []
   const createIndex = results.length + outsideBlocks.length
@@ -604,7 +605,14 @@ export function PropertyValueSuggestAutocomplete({
           className={`mention-autocomplete-create${selectedIndex === createIndex ? ' mention-autocomplete-item--selected' : ''}`}
           onMouseDown={(e) => { e.preventDefault(); create.onCreate() }}
         >
-          + {create.label}
+          {create.tag === undefined ? (
+            <>+ {create.label}</>
+          ) : (
+            <span className="property-name-suggestion">
+              <span className="property-name-suggestion-label">+ {create.label}</span>
+              <span className="property-name-suggestion-type">+ #{create.tag}</span>
+            </span>
+          )}
         </button>
       )}
     </PortaledAutocomplete>

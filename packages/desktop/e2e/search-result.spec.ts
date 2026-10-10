@@ -143,7 +143,8 @@ test('a file with Values · Nodes tagged loads as a search result, and a new nam
 
     await startProjectValue(page)
     await page.keyboard.type('Mercury')
-    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New #project "Mercury"')
+    await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-label')).toHaveText('+ New "Mercury"')
+    await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-type')).toHaveText('+ #project')
     await page.keyboard.press('Enter')
     await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Mercury')
     await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury\s+:project:$/m)
@@ -208,7 +209,9 @@ test('a node outside the search is listed with the tag a pick gives it, and @ op
     const outside = popup(page).locator('.mention-autocomplete-item')
     await expect(outside.locator('.property-name-suggestion-label')).toHaveText(['Rex'])
     await expect(outside.locator('.property-name-suggestion-type')).toHaveText(['+ #project'])
-    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New #project "Re"')
+    // New says the tag too, as the outside node does, in the same place.
+    await expect(popup(page).locator('.mention-autocomplete-create .property-name-suggestion-label')).toHaveText('+ New "Re"')
+    await expect(popup(page).locator('.mention-autocomplete-create .property-name-suggestion-type')).toHaveText('+ #project')
     await expect(page.locator('.mention-autocomplete-create', { hasText: '+ Create' })).toHaveCount(0)
 
     await page.keyboard.press('Enter')
@@ -232,8 +235,10 @@ test('the block whose field it is is not offered as its own value', async () => 
     await startProjectValue(page)
     // Launch holds the field, and finds itself by name.
     await page.keyboard.type('Lau')
-    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New #project "Lau"')
-    await expect(popup(page).locator('.property-name-suggestion')).toHaveCount(0)
+    await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-label')).toHaveText('+ New "Lau"')
+    await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-type')).toHaveText('+ #project')
+    // No row offers it: not as a result, nor as a node outside the search.
+    await expect(popup(page).locator('.mention-autocomplete-item')).toHaveCount(0)
   } finally {
     await ws.close()
   }
