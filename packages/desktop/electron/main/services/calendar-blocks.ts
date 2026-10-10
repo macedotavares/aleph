@@ -15,7 +15,7 @@
 // rule. Only the three calendar levels are covered.
 
 import type { Database } from 'better-sqlite3'
-import { MONTH_NAMES, generateKeyBetween } from '@aleph/shared'
+import { MONTH_NAMES, generateKeyBetween, type CalendarDay } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 
@@ -181,6 +181,11 @@ export function calendarDayDates(db: Database): Map<string, string> {
     if (iso !== null) out.set(r.id, iso)
   }
   return out
+}
+
+/** Every calendar day with its date, for the renderer's day-year stylesheet (lib/day-years.ts). */
+export function listCalendarDays(db: Database): CalendarDay[] {
+  return [...calendarDayDates(db)].map(([blockId, iso]) => ({ blockId, iso }))
 }
 
 /** The date of one calendar day, or null for any other block. */

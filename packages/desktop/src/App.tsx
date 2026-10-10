@@ -24,6 +24,7 @@ import { focusInSidePane, SidePaneProvider, useSidePane } from './contexts/SideP
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
+import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
@@ -932,6 +933,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       <TagColorsProvider>
       <FileNodesProvider>
       <LinkTints />
+      <DayYears />
       <div
         ref={layoutRef}
         className={

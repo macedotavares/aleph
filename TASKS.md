@@ -198,9 +198,10 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
   Your answer, 2026-10-08: joins phase 1, after virtualizing the outliner (Outliner), its foundation. Its sticky day controls are designed with the sticky breadcrumbs, which claim the same top of the view.
   Claude, 2026-10-09, autopilot: waits on VZ1's two questions; its stage is the last in `docs/plans/virtualization.md`.
-- [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
+- [x] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
   Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
   Your answer, 2026-10-09: on screen only. The year shows when the day's year isn't this one, and the stored label stays as written.
+  Status: done 2026-10-10 (autopilot), for date mentions: a link to a day outside this year draws the year after its label, in the label's ink and line, wherever the link is drawn (a row, a title, a pill). It is a stylesheet rule per day, as the link tints are, so the row's text and the file keep the label as written, and a copy carries no year (design-system D76). The @ menu's rows, search results and paths still name a day without its year: say if those should too. `e2e/day-year.spec.ts`.
 
 ### Sidebar
 

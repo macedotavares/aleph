@@ -8,6 +8,7 @@ import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { useOutlinerContext } from './contexts/OutlinerContext.js'
 import { ExpansionDepthBoundary } from './contexts/ExpansionDepthContext.js'
 import { LinkTints } from './components/LinkTints.js'
+import { DayYears } from './components/DayYears.js'
 import { OutlineItem } from './components/OutlineItem.js'
 import { OutlinerShell } from './components/outliner/OutlinerShell.js'
 import { SectionIcon } from './components/SectionIcon.js'
@@ -35,6 +36,7 @@ export default function CaptureApp() {
           <TagColorsProvider>
             <FileNodesProvider>
               <LinkTints />
+              <DayYears />
               <CaptureBox />
             </FileNodesProvider>
           </TagColorsProvider>

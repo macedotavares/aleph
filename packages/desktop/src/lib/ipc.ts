@@ -10,6 +10,7 @@ import type {
   NodeVersion,
   OpenedVersion,
   RestoreReceipt,
+  CalendarDay,
   FileNode,
   WalkReport,
   ShownWalk,
@@ -724,6 +725,11 @@ export async function listFileNodes(): Promise<FileNode[]> {
 /** Every live block that carries a tag, with its tags (docs/plans/clones-pills-links.md). */
 export async function listTaggedBlocks(): Promise<TaggedBlock[]> {
   return invoke<TaggedBlock[]>('list_tagged_blocks')
+}
+
+/** Every calendar day with its date: what draws a year after a link to a day outside this year. */
+export async function listCalendarDays(): Promise<CalendarDay[]> {
+  return invoke<CalendarDay[]>('list_calendar_days')
 }
 
 export async function setTagColor(tagId: string, color: string): Promise<void> {

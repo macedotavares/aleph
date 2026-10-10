@@ -88,6 +88,7 @@ export const HANDLERS: Record<string, Handler> = {
   list_tag_colors: c => tagColors.listTagColors(c),
   list_tagged_blocks: c => tagColors.listTaggedBlocks(c),
   list_file_nodes: c => assetLinks.listFileNodes(c),
+  list_calendar_days: c => calendarBlocks.listCalendarDays(c.db),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
   get_trail_tag: c => tagTrails.getTrailTag(c),

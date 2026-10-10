@@ -7,6 +7,7 @@ import type {
   WalkReport,
   ShownWalk,
   KeptWalk,
+  CalendarDay,
   FileNode,
   RelabelReceipt,
   RenamedAsset,
@@ -225,6 +226,8 @@ export interface LocalDataService {
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
   listFileNodes(): Promise<FileNode[]>
+  /** Every calendar day with its date: what draws a year after a link to a day outside this year. */
+  listCalendarDays(): Promise<CalendarDay[]>
   /** The file node a row holding `path` alone stands for (the oldest other one), or null. */
   fileNodeFor(path: string, exceptId: string): Promise<string | null>
   setTagColor(tagId: string, color: string): Promise<void>
@@ -462,6 +465,7 @@ class ElectronLocalDataService implements LocalDataService {
   listTagColors() { return ipc.listTagColors() }
   listTaggedBlocks() { return ipc.listTaggedBlocks() }
   listFileNodes() { return ipc.listFileNodes() }
+  listCalendarDays() { return ipc.listCalendarDays() }
   fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTrailTag() { return ipc.getTrailTag() }
