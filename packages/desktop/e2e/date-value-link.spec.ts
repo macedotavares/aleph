@@ -63,19 +63,22 @@ test('a day link from before DT1 is the day: its pill and its bullet open it', a
   }
 })
 
-test('with time: a start, an end and their times make one stamp', async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n:WITH_TIME: true\n'))
+test('a day click holds the picker, the caret in its time field; a start, an end and their times make one stamp', async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     const value = await openMeeting(ws)
     await value.locator('.date-property-trigger').click()
     const picker = page.locator('.calendar-date-picker')
     await expect(picker).toBeVisible()
-    // A day click holds the draft while a time is still to set.
+    // A day click holds the draft, and a time is the next thing typed
+    // (the fourth look, 2026-10-11: it used to pick and close at once).
     await picker.locator('.calendar-date-picker-cell', { hasText: /^24$/ }).click()
     await expect(picker).toBeVisible()
-    await picker.getByLabel('Start time').fill('14')
+    await expect(picker.getByLabel('Start time')).toBeFocused()
+    await page.keyboard.type('14')
     await picker.getByText('+ End').click()
+    await expect(picker.getByLabel('End time')).toBeFocused()
     await picker.getByLabel('End time').fill('15h30')
     await picker.getByLabel('End time').press('Enter')
     await expect(picker).toHaveCount(0)
@@ -93,6 +96,15 @@ test('with time: a start, an end and their times make one stamp', async () => {
     // One undo step takes the pick back.
     await page.keyboard.press('Meta+z')
     await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September')
+
+    // Done writes the draft, as Enter and a press outside do.
+    await value.locator('.date-property-trigger').click()
+    await picker.locator('.calendar-date-picker-cell', { hasText: /^25$/ }).click()
+    await expect(picker).toBeVisible()
+    await picker.getByRole('button', { name: 'Done' }).click()
+    await expect(picker).toHaveCount(0)
+    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Friday, 25 September')
+    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-25 Fri>')
   } finally {
     await ws.close()
   }
@@ -130,7 +142,7 @@ test('an empty Date field says "Pick a date" from the start, and one click opens
   }
 })
 
-test('the time field beside the day is there on a day-only field, masked as it is typed', async () => {
+test('the time field beside the day is there from the start, masked as it is typed', async () => {
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {

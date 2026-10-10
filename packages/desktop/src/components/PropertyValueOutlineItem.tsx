@@ -95,8 +95,6 @@ interface PropertyValueOutlineItemProps {
   propertyValuesMode?: ValuesMode
   /** Whether to offer values already used for this property. Absent means yes. */
   propertySuggestSaved?: boolean
-  /** A Date definition's "with time" (docs/plans/datetime.md, DT1). */
-  propertyWithTime?: boolean
   /** For `search-result`: the tag a new node gets, from the source search. */
   propertySourceTag?: string | null
   /** For `search-result`: whether the definition has a source search. Without one, any node. */
@@ -150,7 +148,6 @@ function PropertyValueRow({
   propertyMulti,
   propertyValuesMode,
   propertySuggestSaved,
-  propertyWithTime = false,
   openPickerOnMount = false,
   pickerSeed = '',
   propertySourceTag = null,
@@ -751,7 +748,6 @@ function PropertyValueRow({
       <DatePropertyValue
         valueId={value.id}
         value={value.value}
-        withTime={propertyWithTime}
         openOnMount={openPickerOnMount}
         seed={pickerSeed}
         onNavigate={(id) => { void handleBulletHoist(id) }}

@@ -2291,7 +2291,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     `SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
             bp.created_at, bp.updated_at,
             COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
-            COALESCE(pd.values_mode, 'freeform'), COALESCE(pd.suggest_saved, 1), COALESCE(pd.with_time, 0)
+            COALESCE(pd.values_mode, 'freeform'), COALESCE(pd.suggest_saved, 1)
        FROM block_properties bp
        LEFT JOIN property_definitions pd ON pd.id = bp.property_id
       WHERE bp.block_id = ?
@@ -2311,7 +2311,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
   if (missing.length > 0) {
     for (const row of statement(
       db,
-      `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, pd.with_time, b.created_at, b.updated_at
+      `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
          FROM property_definitions pd JOIN blocks b ON b.id = pd.id
         WHERE pd.id IN (SELECT value FROM json_each(?))
           AND pd.id NOT IN (SELECT block_id FROM trash)`,
@@ -2376,7 +2376,6 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (row[8] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      propertyWithTime: declaration.withTime,
       ...valueRowSource(ctx, propertyId, type),
       isRequired: propertyId !== null && required.has(propertyId),
       source,
@@ -2398,13 +2397,12 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (def[3] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      propertyWithTime: declaration.withTime,
       ...valueRowSource(ctx, propertyId, type),
       isRequired: required.has(propertyId),
       source: 'tag',
       values: [],
-      createdAt: def[7] as number,
-      updatedAt: def[8] as number,
+      createdAt: def[6] as number,
+      updatedAt: def[7] as number,
     }
   }
 
@@ -2791,12 +2789,11 @@ export function findOrCreatePropertyDefinition(
 function readDeclaration(
   row: unknown[],
   at: number,
-): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved' | 'withTime'> {
+): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved'> {
   const mode = row[at] as string
   return {
     valuesMode: mode === 'fixed' ? 'fixed' : 'freeform',
     suggestSaved: (row[at + 1] as number) !== 0,
-    withTime: (row[at + 2] as number) === 1,
   }
 }
 
@@ -2840,7 +2837,6 @@ export function createPropertyDefinition(
     // Constraining is a choice the user makes afterwards.
     valuesMode: 'freeform',
     suggestSaved: true,
-    withTime: false,
     defaultValue: null,
     sourceTag: null,
     hasSource: false,
@@ -2870,7 +2866,6 @@ export function updatePropertyDefinition(
   const multi = patch.multi ?? before.multi
   const valuesMode = patch.valuesMode ?? before.valuesMode
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved
-  const withTime = patch.withTime ?? before.withTime
   const defaultValue = patch.defaultValue !== undefined ? patch.defaultValue : before.defaultValue
 
   // Capture the old key before overwriting it — saved searches name
@@ -2878,9 +2873,9 @@ export function updatePropertyDefinition(
   const oldName = before.name
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
-    'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, with_time = ?, ' +
+    'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, ' +
       'default_value = ?, updated_at = ? WHERE id = ?',
-  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, withTime ? 1 : 0, defaultValue === '' ? null : defaultValue, now, id)
+  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
   // anything. `boolean` already defines its two values, a `date` is picked
@@ -2917,7 +2912,6 @@ export function updatePropertyDefinition(
     multi,
     valuesMode,
     suggestSaved,
-    withTime,
     defaultValue: defaultValue === '' ? null : defaultValue,
     ...sourceOf(ctx, id, propType as PrimitiveType),
     createdAt: before.createdAt,
@@ -3303,7 +3297,7 @@ export function deletePropertyDefinition(ctx: Ctx, id: string): void {
 export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const rows = rawRows(
     ctx.db,
-    'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, pd.with_time, ' +
+    'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
       'pd.created_at, pd.updated_at, pd.default_value ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
@@ -3320,9 +3314,9 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       multi: (row[3] as number) !== 0,
       ...declaration,
       ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType),
-      defaultValue: (row[9] as string | null) ?? null,
-      createdAt: row[7] as number,
-      updatedAt: row[8] as number,
+      defaultValue: (row[8] as string | null) ?? null,
+      createdAt: row[6] as number,
+      updatedAt: row[7] as number,
     }
   })
 }
@@ -3330,7 +3324,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
 export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition {
   const row = rawRows(
     ctx.db,
-    'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, pd.with_time, ' +
+    'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
       'pd.created_at, pd.updated_at, pd.default_value ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
@@ -3348,9 +3342,9 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     multi: (row[3] as number) !== 0,
     ...declaration,
     ...sourceOf(ctx, id, row[2] as PrimitiveType),
-    defaultValue: (row[9] as string | null) ?? null,
-    createdAt: row[7] as number,
-    updatedAt: row[8] as number,
+    defaultValue: (row[8] as string | null) ?? null,
+    createdAt: row[6] as number,
+    updatedAt: row[7] as number,
   }
 }
 

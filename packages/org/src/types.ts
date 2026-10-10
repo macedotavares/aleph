@@ -60,8 +60,6 @@ export interface OrgBlock {
   propValuesMode: string | null
   /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
   propSuggest: boolean | null
-  /** `:WITH_TIME:`, a Date definition's "with time" (DT1). The literal "true"; absent means a day. */
-  propWithTime: boolean | null
   /**
    * `:DEFAULT:`, a definition's default (FD4, docs/plans/fields.md): `today`,
    * an option's link, or text, as written. Absent means none.
@@ -177,7 +175,6 @@ export const RESERVED_KEYS: readonly string[] = [
   'HIDDEN',
   'VALUES',
   'SUGGEST',
-  'WITH_TIME',
   'DEFAULT',
   'KIND',
   'QUERY',

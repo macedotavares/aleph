@@ -4137,8 +4137,19 @@ code.inline-code {
 }
 
 .date-value-picker-add-end {
-  align-self: flex-start;
   padding: var(--space-2) var(--space-3);
+}
+
+/* Under the rows: "+ End" at the left while there is no end, Done at the right. */
+.date-value-picker-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.date-value-picker-done {
+  margin-left: auto;
 }
 
 .date-value-picker-remove:hover,

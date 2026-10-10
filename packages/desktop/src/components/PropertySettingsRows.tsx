@@ -64,12 +64,6 @@ const SUGGEST_CHOICES: Choice<boolean>[] = [
   { value: false, label: 'Off' },
 ]
 
-// A Date's "with time" (docs/plans/datetime.md, DT1).
-const TIME_CHOICES: Choice<boolean>[] = [
-  { value: false, label: 'Day only' },
-  { value: true, label: 'With time' },
-]
-
 /** The `◦` a synthesised row carries instead of a block bullet. */
 export function SettingsBullet() {
   return (
@@ -330,14 +324,6 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           value={def.multi}
           choices={MULTI_CHOICES}
           onPick={(multi) => patch({ multi })}
-        />
-      )}
-      {def.type === 'date' && (
-        <SettingRow
-          label="Time"
-          value={def.withTime}
-          choices={TIME_CHOICES}
-          onPick={(withTime) => patch({ withTime })}
         />
       )}
       {caps.options && (

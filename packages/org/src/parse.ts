@@ -128,7 +128,6 @@ interface Accum {
   propMulti: boolean | null
   propValuesMode: string | null
   propSuggest: boolean | null
-  propWithTime: boolean | null
   propDefault: string | null
   requiredIds: string[]
   hiddenKeys: string[]
@@ -179,7 +178,6 @@ function emptyAccum(): Accum {
     propMulti: null,
     propValuesMode: null,
     propSuggest: null,
-    propWithTime: null,
     propDefault: null,
     requiredIds: [],
     hiddenKeys: [],
@@ -242,7 +240,6 @@ export function parse(content: string): OrgBlock[] {
       propMulti: cur.propMulti,
       propValuesMode: cur.propValuesMode,
       propSuggest: cur.propSuggest,
-      propWithTime: cur.propWithTime,
       propDefault: cur.propDefault,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
@@ -376,9 +373,6 @@ export function parse(content: string): OrgBlock[] {
         // (applied by the caller); anything that is not the literal "false"
         // is true, so a typo leaves the suggestions on.
         cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
-      } else if (t.startsWith(':WITH_TIME:')) {
-        // A Date definition's "with time" (docs/plans/datetime.md, DT1).
-        cur.propWithTime = t.slice(':WITH_TIME:'.length).trim() === 'true'
       } else if (t.startsWith(':DEFAULT:')) {
         // A definition's default (FD4), as written.
         cur.propDefault = emptyToNull(t.slice(':DEFAULT:'.length))

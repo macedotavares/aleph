@@ -261,11 +261,6 @@ export interface PropertyDefinition {
    */
   suggestSaved: boolean
   /**
-   * From `:WITH_TIME:`, a Date's "with time" (docs/plans/datetime.md, DT1):
-   * the picker offers a time of day. Absent in the org file means a day.
-   */
-  withTime: boolean
-  /**
    * From `:DEFAULT:` (FD4): the value a block takes when a tag binding the
    * field is added and it has none. Null for none.
    */
@@ -289,7 +284,6 @@ export interface PropertyDefinitionPatch {
   multi?: boolean
   valuesMode?: ValuesMode
   suggestSaved?: boolean
-  withTime?: boolean
   /** The field's default (FD4); null clears it. */
   defaultValue?: string | null
   /**
@@ -740,8 +734,6 @@ export interface BlockProperty {
   // fetching every definition per row would be one IPC call per value.
   propertyValuesMode: ValuesMode
   propertySuggestSaved: boolean
-  /** The definition's `withTime`: a Date cell's picker offers a time. */
-  propertyWithTime: boolean
   /** The definition's `sourceTag`: what a new node in a `search-result` cell is tagged with. */
   propertySourceTag: string | null
   /** The definition's `hasSource`: with none, any node is a value. */

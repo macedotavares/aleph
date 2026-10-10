@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   compareDateTimes,
   dateValueLabel,
@@ -18,16 +18,19 @@ import { parseNaturalDate } from '../lib/natural-dates.js'
 // time of day beside it, empty for a day with no time (your third look,
 // 2026-10-09: the time was behind "+ Time" on a day-only field). The time
 // field is masked: digits, the colon placed as the hour completes, and the
-// words (`2pm`, `14h30`) still read on leaving it. A click on the grid sets
-// whichever end is active. The definition's "with time" keeps one job: on a
-// day-only field with no end, a click on a day picks it and closes.
-// Otherwise the picker holds a draft, and closing it writes the draft;
-// Escape closes without writing.
+// words (`2pm`, `14h30`) still read on leaving it.
+//
+// The picker holds a draft (your fourth look, 2026-10-11: a day's click
+// used to pick and close at once on a day-only field, so the time field
+// was never seen, and the definition's "with time" setting, whose one job
+// that was, is gone). A click on the grid sets whichever end is active and
+// puts the caret in that end's time field, so a time is the next thing
+// typed. Done, Enter anywhere, and a press outside write the draft, one
+// undo step; Escape closes without writing.
 //
 // Above the month, a field takes a date in words, in English or Portuguese
 // ("amanhã 15h", "next friday 2pm-3pm", DT2): what it reads shows under it
-// and becomes the draft, and Enter writes it. A time read on a field
-// without time is kept, as a time is when the setting goes off.
+// and becomes the draft, and Enter writes it.
 
 type End = 'start' | 'end'
 
@@ -45,7 +48,6 @@ function asDate(p: DateTime): Date {
 export function DateValuePicker({
   anchorRect,
   value,
-  withTime,
   onWrite,
   onClose,
   triggerRef,
@@ -54,8 +56,6 @@ export function DateValuePicker({
   anchorRect: DOMRect
   /** The value the cell holds, or null when it holds none. */
   value: DateValue | null
-  /** The definition's "with time": off, a day's click picks it and closes. */
-  withTime: boolean
   /** Write the value; the picker has closed. */
   onWrite: (next: DateValue) => void
   onClose: () => void
@@ -78,25 +78,34 @@ export function DateValuePicker({
     if (d !== null) onWrite(normalizeDateValue(d))
   }, [onClose, onWrite])
 
+  // The end whose time field takes the caret once the render that shows
+  // it has committed: after a day's click, and after "+ End".
+  const startTimeRef = useRef<HTMLInputElement>(null)
+  const endTimeRef = useRef<HTMLInputElement>(null)
+  const focusTime = useRef<End | null>(null)
+  useLayoutEffect(() => {
+    const which = focusTime.current
+    if (which === null) return
+    focusTime.current = null
+    const input = (which === 'start' ? startTimeRef : endTimeRef).current
+    if (!input) return
+    input.focus()
+    input.select()
+  })
+
   const pick = (y: number, m: number, d: number) => {
     const cur = draftRef.current
     const at = (old: DateTime | null): DateTime => ({ y, m, d, time: old?.time ?? null })
     if (cur === null || active === 'start') {
-      const start = at(cur?.start ?? null)
-      const next: DateValue = { start, end: cur?.end ?? null }
-      // The one gesture: a day-only field, and no end to set.
-      if (!withTime && next.end === null) {
-        onClose()
-        onWrite(next)
-        return
-      }
-      setDraft(next)
+      setDraft({ start: at(cur?.start ?? null), end: cur?.end ?? null })
+      focusTime.current = 'start'
       return
     }
     const end = at(cur.end)
     // An end before the start swaps with it, the end staying active.
     if (compareDateTimes(end, cur.start) < 0) setDraft({ start: end, end: cur.start })
     else setDraft({ start: cur.start, end })
+    focusTime.current = 'end'
   }
 
   const setTime = (which: End, t: DateTime['time']) => {
@@ -111,12 +120,14 @@ export function DateValuePicker({
     const start: DateTime = draft?.start ?? { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate(), time: null }
     setDraft({ start, end: { ...start } })
     setActive('end')
+    focusTime.current = 'end'
   }
 
   const dropEnd = () => {
     const d = draftRef.current
     if (d !== null) setDraft({ start: d.start, end: null })
     setActive('start')
+    focusTime.current = 'start'
   }
 
   const [typed, setTyped] = useState(initialText)
@@ -154,25 +165,33 @@ export function DateValuePicker({
         label="Start"
         point={draft?.start ?? null}
         active={active === 'start'}
+        timeRef={startTimeRef}
         onActivate={() => setActive('start')}
         onTime={(t) => setTime('start', t)}
         onEnter={finish}
       />
-      {draft?.end ? (
+      {draft?.end && (
         <EndRow
           label="End"
           point={draft.end}
           active={active === 'end'}
+          timeRef={endTimeRef}
           onActivate={() => setActive('end')}
           onTime={(t) => setTime('end', t)}
           onEnter={finish}
           onRemove={dropEnd}
         />
-      ) : (
-        <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
-          + End
-        </button>
       )}
+      <div className="date-value-picker-actions">
+        {!draft?.end && (
+          <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
+            + End
+          </button>
+        )}
+        <button type="button" className="btn btn--primary date-value-picker-done" onClick={finish}>
+          Done
+        </button>
+      </div>
     </div>
   )
 
@@ -184,6 +203,7 @@ export function DateValuePicker({
       onPick={pick}
       onClose={finish}
       onEscape={onClose}
+      onEnter={finish}
       {...(triggerRef ? { triggerRef } : {})}
       header={header}
       footer={footer}
@@ -195,6 +215,7 @@ function EndRow({
   label,
   point,
   active,
+  timeRef,
   onActivate,
   onTime,
   onEnter,
@@ -203,6 +224,7 @@ function EndRow({
   label: string
   point: DateTime | null
   active: boolean
+  timeRef: React.RefObject<HTMLInputElement>
   onActivate: () => void
   onTime: (t: DateTime['time']) => void
   onEnter: () => void
@@ -235,6 +257,7 @@ function EndRow({
       </button>
       {point ? (
         <input
+          ref={timeRef}
           className="input date-value-picker-time"
           value={text}
           placeholder="Time"

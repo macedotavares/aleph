@@ -805,12 +805,11 @@ sorted or added up; how a value looks is the renderer's
 (`docs/plans/property-types.md`, 2026-09-29). URL, Image, File and Location
 were retired then: they load as Text. A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
-doesn't apply to a type is kept and not enforced. A Date's "Time" setting,
-"Day only" or "With time" (`:WITH_TIME: true`), sets whether a day's click
-in its picker picks it and closes at once; the time field is beside the day
-either way (2026-10-09), and a value keeps a time it has when the setting goes off
-(`docs/plans/datetime.md`, DT1). Not built: number display in the system's
-locale.
+doesn't apply to a type is kept and not enforced. A Date has no setting of
+its own: every Date value's picker offers a time beside the day, and holds
+its draft until Done, Enter or a press outside writes it
+(`docs/plans/datetime.md`, DT1; the "with time" setting of 2026-10-09 went
+on 2026-10-11). Not built: number display in the system's locale.
 
 Created and Last edited are system fields (FD4, 2026-10-09,
 `docs/plans/fields.md`): a field of either shows the block's own time and
@@ -3435,11 +3434,10 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false`, on a Date
-`:WITH_TIME: true`, and `:DEFAULT:` only when they differ from the
-defaults. The
+`:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false` and
+`:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
-REQUIRED HIDDEN VALUES SUGGEST WITH_TIME DEFAULT LAST_REPEAT KIND
+REQUIRED HIDDEN VALUES SUGGEST DEFAULT LAST_REPEAT KIND
 QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those

@@ -23,6 +23,9 @@ interface CalendarDatePickerProps {
   rangeEnd?: Date | null
   // What Escape does, when it differs from a press outside.
   onEscape?: () => void
+  // What Enter does when no control of the picker's own takes it: a Date
+  // value's picker writes its draft, whatever has focus.
+  onEnter?: () => void
   // Above the month: a Date value's typed field (DT2).
   header?: ReactNode
   // Under the grid: a Date value's start, end and times.
@@ -51,6 +54,7 @@ export function CalendarDatePicker({
   triggerRef,
   rangeEnd = null,
   onEscape,
+  onEnter,
   header,
   footer,
 }: CalendarDatePickerProps) {
@@ -94,6 +98,22 @@ export function CalendarDatePicker({
   }, [anchorRect])
 
   useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: true, ...(onEscape ? { onEscape } : {}) })
+
+  // Enter with the focus outside the picker (on nothing, after a press on
+  // its blank surface) is heard as Escape is, before the page's own key
+  // handlers. Inside it, the fields and buttons take their own Enter.
+  useEffect(() => {
+    if (!onEnter) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Enter' || e.isComposing) return
+      if (e.target instanceof Node && ref.current?.contains(e.target)) return
+      e.preventDefault()
+      e.stopPropagation()
+      onEnter?.()
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [onEnter])
 
   const stepMonth = (delta: number) => {
     const next = startOfMonth(viewYear, viewMonth + delta)

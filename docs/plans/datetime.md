@@ -89,25 +89,28 @@ empty one.
 
 ### The flag
 
-`:WITH_TIME: true` on the definition's drawer, written only when set, like
-`:SUGGEST: false`, and a reserved key. Settings › the field: a "Time" row, "Day only" or "With
-time", shown for Date. The flag decides what the picker offers; a value
-with a time keeps it after the flag goes off, and the picker then shows it.
+Gone on 2026-10-11 (the fourth look, at the end). As DT1 built it:
+`:WITH_TIME: true` on the definition's drawer, written only when set, a
+reserved key, and a "Time" row in Settings › the field, "Day only" or
+"With time". The third look left it one job, whether a day's click closes
+the picker at once, and the fourth took that job away. The key is no
+longer read or written; no file of Miguel's carried it, so nothing
+transitions.
 
 ### The picker
 
 The month grid stays. Under it, for a Date value (the Outliner's jump to a
 day keeps the bare grid):
 
-- **Start**: the picked day, and with time a time field (`14:00`, `14`,
+- **Start**: the picked day, and a time field beside it (`14:00`, `14`,
   `1430`, `2pm`, `14h30`).
 - **End**: "+ End" makes the value a range; the end gets its own day and
   time. A click on the grid sets whichever of the two is active. An end
   before the start swaps them. × on the end drops it.
-- A day field with no end keeps today's one gesture: a click on a day picks
-  it and closes.
-- Otherwise the picker holds a draft, and closing it writes the draft as
-  one undo step. Escape closes without writing.
+- The picker holds a draft (since the fourth look, 2026-10-11; before it, a
+  day-only field's click picked and closed at once). A day's click puts the
+  caret in that end's time field. Done, Enter anywhere, and a press outside
+  write the draft as one undo step. Escape closes without writing.
 - The cell's label names both days when a range crosses midnight:
   "Thursday, 8 October, 22:00 – Friday, 9 October, 01:00"; in one day,
   "Thursday, 8 October, 14:00–15:30".
@@ -377,3 +380,34 @@ Effort, Claude-Code-paced: one session.
   input": left aside for its own look and the locale's format, which the
   picker's dress and the file's `HH:MM` don't share. `date-value.test.ts`
   holds the mask both ways; `e2e/date-value-link.spec.ts` types it.
+
+## The fourth look (2026-10-11)
+
+Miguel: "in datetime value fields, once I open the date picker and click a
+day, it immediately commits, thus not giving the user a chance to see the
+Time input field... it forces the user to open the picker twice in order to
+add a time. Maybe we need to add a button that commits the user's choice."
+
+The day-only path, the default. Since the third look the time field sat
+beside Start on every field, and the flag's one job left was closing the
+picker on a day's click, so the field offered a time and the click took
+the picker away before it showed. The picker is a form on every field now:
+
+- A day's click sets the active end, keeps the picker open, and puts the
+  caret in that end's time field, its text selected, so a time is the next
+  thing typed; "+ End" does the same for the end. Enter in a field writes.
+- A Done button, `.btn--primary`, at the right of a last row, "+ End" at
+  its left while there is no end. A press outside writes as before, and so
+  does Enter with the focus on nothing, heard on the document as Escape is,
+  before the page's own key handlers. Escape discards. One undo step.
+- The "with time" setting went with its last job: the Time row in
+  Settings, `withTime` on the shared definition and its patch,
+  `propertyWithTime` on a value row, `:WITH_TIME:` in the parser, the
+  serializer and the reserved keys, and V46 drops V39's column. Miguel's
+  file never carried the key, so the code keeps no transition.
+- Live writes (each click written at once, the cell behind updating, no
+  commit) were weighed and left: they cost the one undo step and Escape
+  discarding, and make every click a write to the file.
+
+Tests: `e2e/date-value-link.spec.ts` holds the click, the caret, Enter and
+Done; `datetime.test.ts` lost the flag's case.

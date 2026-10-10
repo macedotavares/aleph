@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import type { FilterNode, PropertyOp, TypedValue } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
-import { getBlockProperties, getPropertyDefinition, updatePropertyDefinition } from '../services/blocks.js'
+import { getBlockProperties } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { getBlockReferences } from '../services/placements.js'
@@ -119,17 +119,6 @@ describe('a Date value in the file', () => {
       expect(valueOf(ctx, LATER).value).toBe('')
       const text = serializeWorkspace(ctx.db)
       expect(drawerLines(text, 'note')).toEqual([':note: <2026-10-02 Fri>'])
-    })
-  })
-
-  it('takes "with time" on its definition, written only when set', () => {
-    withDb(SOURCE, ctx => {
-      expect(getPropertyDefinition(ctx, HORA).withTime).toBe(false)
-      expect(serializeWorkspace(ctx.db)).not.toContain(':WITH_TIME:')
-      updatePropertyDefinition(ctx, HORA, { withTime: true })
-      const text = serializeWorkspace(ctx.db)
-      expect(text).toContain(':TYPE: date\n:MULTI: false\n:WITH_TIME: true\n')
-      expect(withDb(text, c => getPropertyDefinition(c, HORA).withTime)).toBe(true)
     })
   })
 })
