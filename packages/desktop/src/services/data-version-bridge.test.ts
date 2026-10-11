@@ -15,7 +15,18 @@ describe('data-version-bridge', () => {
     bridgeBump(['block:abc'])
 
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalledWith(['block:abc'])
+    expect(spy).toHaveBeenCalledWith(['block:abc'], undefined, undefined)
+  })
+
+  // A write's side effect on a list that may be off screen asks for a lazy
+  // bump (cff2771, the Library's filing), and the bridge passes it on.
+  it('forwards a lazy bump with its option', () => {
+    const spy = vi.fn()
+    setBumpBridge(spy)
+
+    bridgeBump(['children:lib'], { lazy: true })
+
+    expect(spy).toHaveBeenCalledWith(['children:lib'], undefined, { lazy: true })
   })
 
   it('forwards no-arg bumps as a global bump', () => {
@@ -25,7 +36,7 @@ describe('data-version-bridge', () => {
     bridgeBump()
 
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalledWith(undefined)
+    expect(spy).toHaveBeenCalledWith(undefined, undefined, undefined)
   })
 
   it('replaces the previously-registered fn on re-register', () => {
