@@ -594,9 +594,9 @@ function OutlineItemRow({
   const inheritedFields = useInheritedTagFields(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
   const hasInheritedFields = inheritedFields.length > 0
   const { properties } = useBlockProperties(item.block.id)
+  // A search node's too: its tags bind fields as any node's do (2026-10-11).
   const hasProperties =
     decoration.belowSlots.includes('properties') &&
-    !isSearchKind &&
     properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
@@ -1698,12 +1698,12 @@ function OutlineItemRow({
   // Properties: elsewhere there is no field to send it to.
   const { promptAfterTag, openAfterTag } = useRequiredFieldPrompt()
   const promptRequired = useCallback((tag: string | null) => {
-    if (tag === null || !decoration.belowSlots.includes('properties') || isSearchKind) return
+    if (tag === null || !decoration.belowSlots.includes('properties')) return
     void promptAfterTag(item.block.id, tag, {
       collapseKey: effectiveCollapseKey,
       placementId: item.placement?.id,
     })
-  }, [promptAfterTag, decoration.belowSlots, isSearchKind, item.block.id, effectiveCollapseKey, item.placement?.id])
+  }, [promptAfterTag, decoration.belowSlots, item.block.id, effectiveCollapseKey, item.placement?.id])
 
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
@@ -3110,12 +3110,6 @@ function OutlineItemRow({
               ? <PropertySettingsRows propertyId={item.block.id} />
               : <TagSettingsRows tagId={item.block.id} />
           )}
-          {isSearchKind && (
-            <SearchSetupPanel
-              blockId={item.block.id}
-              placementId={item.placement?.id}
-            />
-          )}
           {portalLinkId !== null && (
             <PortalView
               hostPlacementId={rowKey}
@@ -3144,6 +3138,14 @@ function OutlineItemRow({
           {hasInheritedFields && !collapsed && (
             // The fields the tag inherits (T7), before its own.
             <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
+          )}
+          {isSearchKind && (
+            // What the results are, then how they show (the view's line),
+            // then the results: under the node's own Properties.
+            <SearchSetupPanel
+              blockId={item.block.id}
+              placementId={item.placement?.id}
+            />
           )}
           {viewSlot}
           <RowList rank={[RANK.children]} keys={childKeys} />

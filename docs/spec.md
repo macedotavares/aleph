@@ -1288,10 +1288,15 @@ into plain block" reverses it. An untitled one reads "Untitled search". In
 the file it is `:KIND: search` with a one-line `:QUERY:` holding JSON; a
 property clause names its property by name.
 
-**The panel** under the title is a "Search" disclosure: "Match all | any
-of", the clauses (dragged by a grip to reorder), "No filters yet. Add one
-below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
-"+ Meaning", "+ Date", "+ Task", "+ Shape", "+ Kind".
+A search node takes its tags' fields as any node does: its Properties show
+under its title, on its row and its page, and their values sit in its drawer
+after `:QUERY:` (2026-10-11).
+
+**The panel**, under the Properties and above the results, is a "Search"
+disclosure: "Match all | any of", the clauses (dragged by a grip to
+reorder), "No filters yet. Add one below." when empty, and "+ Tag",
+"+ Property", "+ Node", "+ Text", "+ Meaning", "+ Date", "+ Task",
+"+ Shape", "+ Kind".
 
 **The criteria:**
 

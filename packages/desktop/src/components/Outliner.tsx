@@ -1684,18 +1684,16 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         </AnimatePresence>
       ) : null}
       {hoistedBlockId !== rootId && (
-        isSearchKindHoisted ? (
-          // Search nodes don't carry a properties table — their config
-          // lives in the setup panel. Render it where properties would
-          // normally sit so the hoisted view exposes the filter UI.
-          <SearchSetupPanel blockId={hoistedBlockId} />
-        ) : (
-          <BlockPropertiesSection
-            blockId={hoistedBlockId}
-            onHoist={hoist}
-            ancestorIds={[hoistedBlockId]}
-          />
-        )
+        <BlockPropertiesSection
+          blockId={hoistedBlockId}
+          onHoist={hoist}
+          ancestorIds={[hoistedBlockId]}
+        />
+      )}
+      {hoistedBlockId !== rootId && isSearchKindHoisted && (
+        // A search node's setup, under its Properties (its tags bind fields
+        // as any node's do, 2026-10-11) and above its results.
+        <SearchSetupPanel blockId={hoistedBlockId} />
       )}
       {/* On a page whose title offers View…: a section's, a hoisted node's,
           a day's; a year and a month list the calendar. */}

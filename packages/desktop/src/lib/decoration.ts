@@ -283,8 +283,9 @@ export function defaultsFor(role: BlockRole): Decoration {
         contentCell: null,
         trailingChips: [],
         // Search nodes always reveal their setup panel + result list
-        // under the row; properties/portal don't apply.
-        belowSlots: ['children', 'references'],
+        // under the row, under the Properties its tags bind (2026-10-11);
+        // a portal doesn't apply.
+        belowSlots: ['children', 'properties', 'references'],
         motion: true,
         hoistable: true,
         editors: true,
