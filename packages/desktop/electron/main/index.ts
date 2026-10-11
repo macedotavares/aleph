@@ -426,8 +426,9 @@ void app.whenReady().then(() => {
       if (win.webContents.isDevToolsFocused()) win.webContents.closeDevTools()
       else win.webContents.send('aleph:close-tab')
     },
+    // Quick capture, while open, takes it as a paste: its draft holds no rows.
     pasteAsClones: () => {
-      const win = frontWindow()
+      const win = captureInFront() ?? frontWindow()
       if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.paste()
       else win?.webContents.send('aleph:paste-as-clones')
     },

@@ -276,3 +276,35 @@ test("the Edit menu's Select All, with the capture open, selects the draft's tex
     await ws.close()
   }
 })
+
+test("the Edit menu's Paste as Clones, with the capture open, pastes into the draft and leaves the main window be", async () => {
+  // It went to the main window, as Select All did (2026-10-11).
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Notes').click()
+    const opened = app.waitForEvent('window')
+    await quickCaptureFromPalette(page)
+    const capture = await opened
+    await captureRow(capture, 'Draft ')
+    await app.evaluate(({ clipboard }) => clipboard.writeText('pasted'))
+    await app.evaluate(({ Menu }) => {
+      const find = (items: Electron.MenuItem[]): Electron.MenuItem | null => {
+        for (const item of items) {
+          if (item.label === 'Paste as Clones') return item
+          const inner = item.submenu ? find(item.submenu.items) : null
+          if (inner !== null) return inner
+        }
+        return null
+      }
+      find(Menu.getApplicationMenu()!.items)!.click()
+    })
+    await expect(capture.locator('.capture-window .block-editor-input')).toHaveText('Draft pasted')
+    await page.waitForTimeout(500)
+    await expect(text(page, 'Notes')).toHaveCount(1)
+    await expect(page.locator('.block-editor-input', { hasText: 'pasted' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

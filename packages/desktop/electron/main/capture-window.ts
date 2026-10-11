@@ -66,8 +66,8 @@ let held: string | null = null
 
 /**
  * The capture window while a capture is open. It puts itself away as it
- * loses the keys, so open means in front: the Edit menu's Select All goes to
- * it (2026-10-11: it went to the main window).
+ * loses the keys, so open means in front: the Edit menu's Select All and
+ * Paste as Clones go to it (2026-10-11: they went to the main window).
  */
 export function captureInFront(): BrowserWindow | null {
   return capturing && win !== null && !win.isDestroyed() ? win : null

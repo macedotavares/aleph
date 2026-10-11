@@ -18,7 +18,7 @@ import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { useQuickCapture } from './hooks/useQuickCapture.js'
-import { onSelectAll } from './lib/ipc.js'
+import { onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
 import type { RowGestures } from './lib/row-gestures.js'
 
 // Quick capture's window (W2, docs/plans/tabs-and-windows.md): one row, a
@@ -45,6 +45,9 @@ export default function CaptureApp() {
       }),
     [],
   )
+  // Paste as Clones: the draft is one row and holds none, so a paste, as
+  // Cmd+V's; it went to the main window (2026-10-11).
+  useEffect(() => onPasteAsClones(() => void triggerPaste()), [])
   return (
     <NavigationProvider logViews={false}>
       <HistoryProvider>
