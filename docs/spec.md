@@ -1239,9 +1239,11 @@ a link to it.
   made, or a link line written outside Aleph) becomes, at load, a row holding
   the day's link, as a date mention writes it; a pin stays a pin. A date property's value is an Org
   timestamp (§18.1), and the day lists it under "Appears as" by its date: a
-  range on each day it covers. Its row opens nothing under it, and its pill,
-  or a double press on its bullet, opens the day it starts on, made if
-  needed.
+  range on each day it covers. Its row opens nothing under it. The value is
+  a pill and its bullet the diamond: a press on the pill selects it,
+  Backspace takes it, the calendar icon after it opens the picker, and a
+  double press on the diamond opens the day it starts on, made if needed
+  (2026-10-11).
 - Calendar levels take no checkbox, appear in no search results and have no
   title menu.
 

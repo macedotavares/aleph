@@ -740,17 +740,21 @@ function PropertyValueRow({
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)
   const decorationOverrides = {
     ...propertyValueRow({ pillable: !typedCell, mentions: !optionsConstrained }),
-    // A date value is a link to its day, as a date mention is: the day is
-    // opened by its link, and the row has nothing to expand
-    // (docs/plans/clones-pills-links.md, decision 6).
-    ...(isDate ? { belowSlots: ['references' as const] } : {}),
+    // A date value stands for its day: a pill, the diamond, and a double
+    // press on it opens the day; the row has nothing to expand
+    // (docs/plans/datetime.md, the fifth look, which took decision 6 of
+    // clones-pills-links.md, a plain link, back for value cells).
+    ...(isDate ? { belowSlots: ['references' as const], cloneGlyph: parseDateValue(value.value) !== null } : {}),
     contentCell: isDate ? (
       <DatePropertyValue
         valueId={value.id}
+        blockId={blockId}
         value={value.value}
         openOnMount={openPickerOnMount}
         seed={pickerSeed}
-        onNavigate={(id) => { void handleBulletHoist(id) }}
+        onRemove={removeValue}
+        onPrevCell={onToName}
+        onMove={(direction) => (direction === 'up' ? handleMoveUp() : handleMoveDown())}
       />
     ) : isBoolean ? (
       <BooleanValueEditor blockId={blockId} initialValue={block.content} />

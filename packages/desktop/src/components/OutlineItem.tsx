@@ -2231,7 +2231,7 @@ function OutlineItemRow({
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
     fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
-    isClone: isCloneRendering || isVirtualPill || !!asClonePill,
+    isClone: isCloneRendering || isVirtualPill || !!asClonePill || decoration.cloneGlyph === true,
   })
   // A row that is only a link stands for its target (a mention just made,
   // before leaving the row makes it a clone): it shows the target's tags,

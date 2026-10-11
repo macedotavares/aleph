@@ -1,37 +1,56 @@
 import { useCallback, useRef, useState, useLayoutEffect } from 'react'
 import { dateValueLabel, formatDateValue, parseDateValue, type DateValue } from '@aleph/shared'
 import { DateValuePicker } from './DateValuePicker.js'
+import { PillWidget } from './PillWidget.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
+import { ringRowBell } from '../lib/row-bell.js'
 
 // Date-typed property cell (docs/plans/datetime.md, DT1).
 //
 // A Date value is a day, a moment or a range, kept as its value string in
 // `bpv.value` and as an active Org timestamp in the file. The day it starts
-// on is reached by date: its References list the value by matching dates,
-// and the pill opens it, made if it doesn't exist yet, as navigating to a
-// date does.
+// on is reached by date: its References list the value by matching dates.
 //
-// Visual: the value renders as a regular `.inline-link` pill, the primitive
-// every link to a block uses, labelled "Thursday, 8 October, 14:00–15:30".
-// A small calendar-icon button next to the pill opens the picker. When the
-// value is empty, the trigger carries the words "Pick a date" beside its
-// icon, and the whole of it opens the picker. Text that isn't a date (a
-// field retyped to Date) shows as it is, beside the trigger.
+// Visual (the fifth look, 2026-10-11): the value is a pill, the widget every
+// pill is (`PillWidget`), labelled "Thursday, 8 October, 14:00–15:30", and
+// the row's bullet is the diamond, which a double press opens the day by. A
+// press on the pill selects it; a press on the room around it places the
+// caret beside it; Backspace selects it, and Backspace again removes the
+// value. Typing beside it does nothing. Enter or a double press opens the
+// picker, as does the calendar icon after the pill. When the value is empty,
+// the trigger carries the words "Pick a date" beside its icon, and the whole
+// of it opens the picker. Text that isn't a date (a field retyped to Date)
+// is the pill's text, removed the same way.
 interface DatePropertyValueProps {
   valueId: string
+  /** The value's own block, which the pill stands for in the row. */
+  blockId: string
   /** `bpv.value`: the value string, '' when nothing is picked yet. */
   value: string
   /** The value was just made by a click on "Pick a date": the picker opens with the cell. */
   openOnMount?: boolean
   /** What was typed on the empty row, for the picker's "Type a date". */
   seed?: string
-  onNavigate?: (blockId: string) => void
-  onChanged?: () => void
+  /** The pill's Backspace on the selected pill, and Cmd+Backspace: the value goes. */
+  onRemove: () => void
+  /** ← from the pill's left, and Shift+Tab: the field's name. */
+  onPrevCell?: (() => void) | undefined
+  /** Cmd+Shift+↑/↓: the value among the field's others. */
+  onMove: (direction: 'up' | 'down') => void
 }
 
-export function DatePropertyValue({ valueId, value, openOnMount = false, seed = '', onNavigate, onChanged }: DatePropertyValueProps) {
+// Typing beside a date's pill does nothing (your answer, 2026-10-11). The
+// pill takes a handler all the same: a pill with none has no caret slots,
+// and the caret beside the pill is what Backspace starts from.
+const typingIsInert = () => {}
+
+// A Date value keeps no children: Shift+Enter, which makes one on a value
+// row, rings the bell.
+const ringOnShiftEnter = () => ringRowBell(document.activeElement)
+
+export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
@@ -48,7 +67,30 @@ export function DatePropertyValue({ valueId, value, openOnMount = false, seed = 
     const rect = e.currentTarget.getBoundingClientRect()
     setPickerAnchor((prev) => (prev ? null : rect))
   }, [])
-  const closePicker = useCallback(() => setPickerAnchor(null), [])
+
+  // Opened from the pill (Enter, a double press), the picker hands the
+  // caret back to it when it closes with nothing else focused: after Done,
+  // Enter or Escape, not after a press on another row.
+  const fromPill = useRef(false)
+  const openFromPill = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    fromPill.current = true
+    setPickerAnchor(trigger.getBoundingClientRect())
+  }, [])
+  const closePicker = useCallback(() => {
+    setPickerAnchor(null)
+    if (!fromPill.current) return
+    fromPill.current = false
+    const pill = triggerRef.current?.closest<HTMLElement>('[data-pill-widget]')
+    requestAnimationFrame(() => {
+      if (!pill?.isConnected) return
+      const active = document.activeElement
+      if (active !== null && active !== document.body) return
+      pill.dataset.enterSlot = 'select'
+      pill.focus()
+    })
+  }, [])
 
   const parsed = parseDateValue(value)
 
@@ -57,48 +99,52 @@ export function DatePropertyValue({ valueId, value, openOnMount = false, seed = 
     if (text === value) return
     await localDataService.setDatePropertyValue(valueId, text, value)
     bump()
-    onChanged?.()
-  }, [valueId, value, bump, onChanged])
+  }, [valueId, value, bump])
 
-  const openDay = useCallback(async () => {
-    if (parsed === null) return
-    const { y, m, d } = parsed.start
-    const path = await localDataService.getOrCreateDate(y, m, d)
-    onNavigate?.(path.dayId)
-  }, [parsed, onNavigate])
+  const trigger = (
+    <DatePickerTrigger
+      triggerRef={triggerRef}
+      onClick={openPicker}
+      emptyLabel={value.trim() !== '' ? null : 'Pick a date'}
+      title={parsed ? 'Pick another date' : 'Pick a date'}
+    />
+  )
+  const picker = pickerAnchor && (
+    <DateValuePicker
+      initialText={openOnMount ? seed : ''}
+      anchorRect={pickerAnchor}
+      value={parsed}
+      onWrite={(next) => void write(next)}
+      onClose={closePicker}
+      triggerRef={triggerRef}
+    />
+  )
 
+  if (value.trim() === '') {
+    return (
+      <span className="date-property-row date-property-cell">
+        {trigger}
+        {picker}
+      </span>
+    )
+  }
   return (
-    <span className="date-property-row date-property-cell">
-      {parsed ? (
-        <span
-          className="inline-link"
-          onClick={(e) => {
-            e.stopPropagation()
-            void openDay()
-          }}
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {dateValueLabel(parsed)}
-        </span>
-      ) : value.trim() !== '' ? (
-        <span className="date-property-text">{value}</span>
-      ) : null}
-      <DatePickerTrigger
-        triggerRef={triggerRef}
-        onClick={openPicker}
-        emptyLabel={value.trim() !== '' ? null : 'Pick a date'}
-        title={parsed ? 'Pick another date' : 'Pick a date'}
+    <>
+      <PillWidget
+        content={parsed ? dateValueLabel(parsed) : value}
+        blockId={blockId}
+        onAddText={typingIsInert}
+        onEditCanonical={openFromPill}
+        // Enter from either side of the pill opens the picker too: a Date
+        // value makes no sibling by Enter.
+        onEnterSibling={openFromPill}
+        onDetach={onRemove}
+        onPrevCell={onPrevCell}
+        onMove={onMove}
+        onShiftEnter={ringOnShiftEnter}
+        after={trigger}
       />
-      {pickerAnchor && (
-        <DateValuePicker
-          initialText={openOnMount ? seed : ''}
-          anchorRect={pickerAnchor}
-          value={parsed}
-          onWrite={(next) => void write(next)}
-          onClose={closePicker}
-          triggerRef={triggerRef}
-        />
-      )}
-    </span>
+      {picker}
+    </>
   )
 }

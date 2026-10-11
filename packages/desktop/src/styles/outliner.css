@@ -4365,12 +4365,20 @@ code.inline-code {
   font-variant-numeric: tabular-nums;
 }
 
-/* Date property cell — the date renders as a regular .inline-link
-   pill (clone of the day block), exactly matching how every other
-   block reference appears anywhere else in the app. The only date-
-   specific affordance is a small calendar-icon trigger that opens
-   the picker for a different date. Click pill = navigate to day;
-   click trigger = picker. */
+/* Date property cell. A date is a pill, the widget every pill is
+   (`PillWidget`), and the calendar-icon trigger rides after it inside the
+   widget (`.pill-widget-after`), so the room around both still places the
+   caret. A press on the pill selects it, on the trigger opens the picker,
+   and a double press on the row's diamond opens the day (the fifth look,
+   docs/plans/datetime.md). With no date yet the trigger stands alone,
+   carrying "Pick a date". */
+.pill-widget-after {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: var(--space-1);
+}
+
 .date-property-row {
   display: inline-flex;
   align-items: center;
@@ -4404,10 +4412,10 @@ code.inline-code {
   font-size: var(--type-body-size);
 }
 
-/* A date value's cell stands where a value's editor would, so it takes the
-   editor's line box (`.block-editor-input`): same leading, same padding,
-   same minimum height. The words or the pill then sit on the bullet's
-   midline, and the row is as tall as every other value's. */
+/* An empty date value's cell stands where a value's editor would, so it
+   takes the editor's line box (`.block-editor-input`), as the pill widget
+   does: same leading, same padding, same minimum height. The words then sit
+   on the bullet's midline, and the row is as tall as every other value's. */
 .date-property-cell {
   line-height: var(--type-body-leading);
   padding: var(--row-text-pad) 0;

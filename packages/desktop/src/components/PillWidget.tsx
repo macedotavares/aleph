@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { parseSoleFileLink, renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
@@ -79,6 +79,10 @@ export interface PillWidgetProps {
   onChipRename?: ((chip: HTMLElement) => void) | undefined
   // Whether that chip's figure shows: an open chip is tinted (design-system D40).
   chipOpen?: boolean | undefined
+  // A control the pill carries after it, inside the widget: a Date value's
+  // calendar trigger. The widget's empty room still places the caret, and
+  // the control keeps its own press.
+  after?: ReactNode
 }
 
 /**
@@ -117,6 +121,7 @@ export function PillWidget({
   onChipClick,
   onChipRename,
   chipOpen = false,
+  after,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -157,6 +162,8 @@ export function PillWidget({
 
   // Click maps to a slot by comparing the click x to the pill's box.
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
+    // The control after the pill takes its own press.
+    if ((e.target as HTMLElement).closest('[data-pill-after]')) return
     // A file's chip, the pill of a clone of a file node: the press selects
     // it, and the click acts once no second press comes. A right-click is
     // the row's menu.
@@ -415,6 +422,7 @@ export function PillWidget({
         dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
       />
       {slot === 'caretRight' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
+      {after !== undefined && <span className="pill-widget-after" data-pill-after="">{after}</span>}
     </div>
   )
 }

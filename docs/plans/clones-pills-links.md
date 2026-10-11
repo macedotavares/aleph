@@ -56,6 +56,9 @@ here as written.
    step. The mention underline stays.
 6. **A date property's value is a plain link**, as a date @-mention is: a
    click opens the day, and the value row has nothing to expand.
+   *Taken back for value cells on 2026-10-11* (`datetime.md`, the fifth
+   look): the value is a pill with the diamond, as a row that is one node
+   is; a date mentioned in a row's text stays a link.
 7. **Day clones become date links at load.** A placement of a calendar
    day outside the calendar (not a pin) becomes a row of its own holding
    `[[id:DAY][label]]`, the label a date mention writes. Same pass as 1,

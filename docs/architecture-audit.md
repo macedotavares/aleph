@@ -103,6 +103,13 @@ trigger → picker. In search clauses the pill is read-only (no
 navigate target). Further consolidation into a single shared
 component folds into design-system D1 (`<Chip>` primitive).
 
+**2026-10-11, half resolved:** the property cell's date is now
+`PillWidget`, the one pill primitive, with the calendar trigger in the
+widget's `after` slot (design-system D83). A press selects it, the
+caret stands beside it, Backspace takes it; the diamond bullet opens the
+day. The search clause's date still draws its own `.inline-link` pill:
+the half left.
+
 **Locations:**
 - `packages/desktop/src/components/DatePropertyValue.tsx` — bare
   `<button className="date-property-value">` (line ~50).
@@ -562,7 +569,7 @@ evidence.
 |---|---|---|---|
 | **R0**. Define the decoration contract on `OutlineItem` | foundational | ✅ shipped 2026-05-08 | `BlockRole` (shared types) + `getBlockRole(block, placement, ancestors)` (pure fn, 9 unit tests) + `Decoration` shape + `defaultsFor(role)` + `useBlockDecoration` hook. `OutlineItem` consumes decoration internally; legacy props (`informational`, `disableMorph`, `calendarMeta`-derived label) preserved as shorthand. |
 | **R1**. Fix V1: property defs render via `OutlineItem` everywhere | critical | ✅ shipped 2026-05-08 | TypeChip + MultiFlag as standalone components in `components/decorations/`. `defaultsFor({role:'property-definition'})` populates `trailingChips` so chips surface in TagView schema, Properties anchor, references, hoisted view, and search results. `TagSchemaList` replaces `PropertyDefinitionsList`; rename via OutlineItem editor → `update_block` cascades into `block_properties.key` + server-side collision check. | **Completed 2026-09-22** by stage 3 of the tag & property outline program (`plans/row-capability-fields.md`): the `informational` boolean had been stripping `trailingChips`, so the tag schema panel rendered property defs through `OutlineItem` with none of their editors. Capability fields let a configuration surface keep them.
-| **R2**. Fix V2: unify `DatePropertyValue` + `DateClauseValue` | critical | ✅ visual unified 2026-05-08 | Both render `.inline-link` pill + calendar-icon trigger. Day-block clone semantics in property cells (click pill = navigate); read-only pill in search clauses. Further consolidation into one component → D1. |
+| **R2**. Fix V2: unify `DatePropertyValue` + `DateClauseValue` | critical | ✅ visual unified 2026-05-08; the property cell on `PillWidget` 2026-10-11, the clause left | Both render `.inline-link` pill + calendar-icon trigger. Day-block clone semantics in property cells (click pill = navigate); read-only pill in search clauses. Further consolidation into one component → D1. |
 | **R3**. Fix V3: `formatBlockLabel(block, ancestors)` everywhere | cross-cutting | ✅ shipped 2026-06-02, with V3 (this row was found still "not started" on 2026-10-08 and corrected) | One helper, replace `contentToPlainText` calls in autocomplete, global search, sidebar. Read from the code 2026-10-08: `formatBlockLabel` names a day in the mention list, Cmd+F, the pinned tree, the pickers (`picker/blockItems.tsx`) and paths. The two `contentToPlainText` labels left in `AutocompletePopups.tsx` list a Search result field's choices, which come from a search, and search results leave out calendar nodes (decisions log, 2026-09-25), so no day reaches them. |
 | **R4**. Fix V4: `SidebarPinnedTree.PinnedNode` is a parallel row renderer | moderate | not started — sharpened 2026-09-24 | A sweep of every surface that can render a property definition confirmed it builds its own row (`BlockBullet` + `button.sidebar-pinned-title`) and never touches `getBlockRole`, `useBlockDecoration`, `listingRow` or `OutlineItem`. So a pinned property definition shows none of its affordances, and — unlike the six other paths the sweep found — this one cannot be fixed by threading a flag, because the surface never asks the primitive anything. Same shape as `TagsSection`, `TagView` and `.hoist-title`, all since deleted. |
 | **R5**. Fix V5: extract single breadcrumb primitive | moderate | ✅ shipped 2026-10-06 | `components/Crumbs.tsx` (`CrumbTrail` with a compact form, `CrumbItem`, `EntryPath`) draws the page's trail and every References entry's path; `lib/paths.ts` is the one rule for what a path names. Shipped with `plans/library-out-of-paths.md`. |

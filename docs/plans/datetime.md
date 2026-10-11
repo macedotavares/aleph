@@ -411,3 +411,56 @@ the picker away before it showed. The picker is a form on every field now:
 
 Tests: `e2e/date-value-link.spec.ts` holds the click, the caret, Enter and
 Done; `datetime.test.ts` lost the flag's case.
+
+## The fifth look (2026-10-11)
+
+Miguel: "clicking an empty area of a datetime field that already contains a
+date should place a cursor there, allowing the user to backspace-delete that
+value. currently, the only way to empty the field is by right-clicking and
+choosing Delete Block", then "or maybe datetime values should be pills...
+just like what happens with regular nodes. users would still be able to
+click the diamond."
+
+The cell had no focusable element: a link, a trigger, and the row's hidden
+editor, so no caret could land and no key reached it. Weighed: a link with a
+drawn caret after it (a third caret model beside text's and the pill's), and
+the pill widget, which has the caret slots, the selection and the removal
+already. Chosen: the pill, which takes back decision 6 of
+`clones-pills-links.md` for value cells. A row that is one node is a pill; a
+node mentioned in text is a link; a cell that is one date is a pill, and a
+date in a row's text stays a link.
+
+Your answers, 2026-10-11: (1) value cells only, a stamp typed into text stays
+text, for now; (2) a press on the pill selects it, so it can be selected and
+removed, and the calendar icon opens the picker; (3) typing beside the pill
+does nothing.
+
+As built:
+
+- `DatePropertyValue` draws `PillWidget` for a value with text, labelled
+  with `dateValueLabel` (text that isn't a date shows as written). Typing is
+  inert: the widget takes a handler that does nothing, since a widget with
+  none has no caret slots.
+- The widget gained an `after` slot (`.pill-widget-after`), a control
+  inside it after the pill that keeps its own press: the calendar trigger.
+  The widget fills the row, so a press anywhere right of the date places
+  the caret after the pill.
+- Backspace from the caret selects the pill and a second removes the value
+  through the row's own removal (`removeValue`): the caret goes to the
+  value before it, else after, else the field's + row. One undo step.
+- Enter on the pill, from either side, or a double press, opens the picker;
+  closed with nothing else focused, it hands the caret back to the pill.
+  Shift+Enter rings the bell (a Date value keeps no children);
+  Cmd+Shift+↑/↓ move it among the field's values; ← from its left and
+  Shift+Tab go to the field's name.
+- The row's bullet is the diamond, through a decoration (`cloneGlyph`),
+  for a value that reads as a date; a double press on it opens the day, as
+  before.
+- The outline's marquee leaves a press on any pill widget to the widget.
+  Only rows in pill mode had that, so the date pill never took focus.
+- An empty value keeps the trigger alone with "Pick a date".
+
+Tests: `e2e/date-value-link.spec.ts` (the diamond, a press selects, the
+caret beside the date, inert typing, Enter and Escape, two Backspaces and
+the undo), the label checks moved to the pill in `natural-dates` and
+`undo-only-row`.

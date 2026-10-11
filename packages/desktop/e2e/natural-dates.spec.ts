@@ -44,7 +44,7 @@ test('a Date cell takes a date in words', async () => {
     await expect(page.locator('.date-value-picker-guess')).toHaveText(label)
     await field.press('Enter')
     await expect(page.locator('.calendar-date-picker')).toHaveCount(0)
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText(label)
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText(label)
     const iso = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
     await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`:when: <${iso} \\w+ 15:00>`))
   } finally {

@@ -118,6 +118,13 @@ export interface Decoration {
    */
   pillable: boolean
   /**
+   * The row stands for a node from elsewhere though no placement makes it a
+   * clone: a Date value's pill stands for its day, which a double press on
+   * the bullet opens. It takes the diamond, as a clone does. Absent: the
+   * clone rule alone decides.
+   */
+  cloneGlyph?: boolean
+  /**
    * Whether the row can be dragged, and whether clicking it focuses the
    * editor. Both are the same question — "is this row a thing you
    * manipulate, or a thing you are being shown".

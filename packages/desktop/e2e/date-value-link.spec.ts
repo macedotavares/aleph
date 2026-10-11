@@ -36,28 +36,78 @@ async function openMeeting(ws: Workspace) {
   return meeting.locator('.outline-item-row[data-property-value-id]').first()
 }
 
-test('a day link from before DT1 is the day: its pill and its bullet open it', async () => {
+test('a day link from before DT1 is the day: a pill, and its diamond opens it', async () => {
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     // The load wrote the stamp.
     await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu>')
     const value = await openMeeting(ws)
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September')
+    // The value stands for its day: the diamond (the fifth look, 2026-10-11).
+    await expect(value.locator('.outline-item-bullet')).toHaveAttribute('data-glyph', 'diamond')
 
     // The day's rows never open under the value.
     await expect(page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first().getByText('breakfast with Ana')).toHaveCount(0)
 
-    // A double press on its bullet opens the day, as hoisting a row does:
+    // A press on the pill selects it, and opens nothing.
+    await value.locator('.pill-widget .clone-pill').click()
+    await expect(value.locator('.pill-widget')).toBeFocused()
+    await expect(value.locator('.pill-widget')).toHaveAttribute('data-slot', 'selected')
+    await page.waitForTimeout(300)
+    await expect(page.getByText('breakfast with Ana')).toHaveCount(0)
+
+    // A double press on its diamond opens the day, as hoisting a row does:
     // the value's own block holds only the stamp.
     await value.locator('.outline-item-bullet').dblclick()
     await expect(page.getByText('breakfast with Ana')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
 
-    // So does its pill, back on Home, where the meeting stays open.
-    await gotoSection(page, 'Home')
-    await expect(page.getByText('breakfast with Ana')).toHaveCount(0)
-    await value.locator('.date-property-cell .inline-link').click()
-    await expect(page.getByText('breakfast with Ana')).toBeVisible()
+test('a press beside a date places the caret; two Backspaces take the value; typing does nothing; Enter opens the picker', async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const { page } = ws
+  try {
+    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu>')
+    const value = await openMeeting(ws)
+    const widget = value.locator('.pill-widget')
+    const pill = widget.locator('.clone-pill')
+
+    // The room right of the date, past the calendar icon: the caret after the pill.
+    const box = (await widget.boundingBox())!
+    await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
+    await expect(widget).toBeFocused()
+    await expect(widget).toHaveAttribute('data-slot', 'caretRight')
+
+    // A key typed there does nothing.
+    await page.keyboard.type('x')
+    await expect(pill).toHaveText('Thursday, 24 September')
+    await expect(widget).toHaveAttribute('data-slot', 'caretRight')
+
+    // Enter on the selected pill opens the picker; Escape hands the caret back.
+    await page.keyboard.press('ArrowLeft')
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
+    await page.keyboard.press('Enter')
+    const picker = page.locator('.calendar-date-picker')
+    await expect(picker).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(picker).toHaveCount(0)
+    await expect(widget).toBeFocused()
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
+
+    // Backspace from the caret selects the pill; a second takes the value.
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Backspace')
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
+    await page.keyboard.press('Backspace')
+    await expect(value).toHaveCount(0)
+    await expect.poll(() => readOrg(ws)).not.toContain(':when:')
+
+    // One undo step brings it back.
+    await page.keyboard.press('Meta+z')
+    await expect(page.locator('.outline-item-row[data-property-value-id] .pill-widget .clone-pill')).toHaveText('Thursday, 24 September')
   } finally {
     await ws.close()
   }
@@ -83,7 +133,7 @@ test('a day click holds the picker, the caret in its time field; a start, an end
     await picker.getByLabel('End time').press('Enter')
     await expect(picker).toHaveCount(0)
 
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 14:00–15:30')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 14:00–15:30')
     await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 14:00-15:30>')
 
     // Escape leaves the value as it was.
@@ -91,11 +141,11 @@ test('a day click holds the picker, the caret in its time field; a start, an end
     await picker.locator('.calendar-date-picker-cell', { hasText: /^25$/ }).click()
     await page.keyboard.press('Escape')
     await expect(picker).toHaveCount(0)
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 14:00–15:30')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 14:00–15:30')
 
     // One undo step takes the pick back.
     await page.keyboard.press('Meta+z')
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September')
 
     // Done writes the draft, as Enter and a press outside do.
     await value.locator('.date-property-trigger').click()
@@ -103,7 +153,7 @@ test('a day click holds the picker, the caret in its time field; a start, an end
     await expect(picker).toBeVisible()
     await picker.getByRole('button', { name: 'Done' }).click()
     await expect(picker).toHaveCount(0)
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Friday, 25 September')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Friday, 25 September')
     await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-25 Fri>')
   } finally {
     await ws.close()
@@ -163,7 +213,7 @@ test('the time field beside the day is there from the start, masked as it is typ
     await expect(time).toHaveValue('13:')
     // Left with the hour alone, it is the whole hour.
     await time.press('Enter')
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 13:00')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 13:00')
     await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 13:00>')
     // The words still read, and what isn't a time is dropped as typed.
     await value.locator('.date-property-trigger').click()
@@ -173,7 +223,7 @@ test('the time field beside the day is there from the start, masked as it is typ
     await page.keyboard.type('2xpm')
     await expect(again).toHaveValue('2pm')
     await again.press('Enter')
-    await expect(value.locator('.date-property-cell .inline-link')).toHaveText('Thursday, 24 September, 14:00')
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 14:00')
   } finally {
     await ws.close()
   }
@@ -193,7 +243,7 @@ test('a key typed on an empty Date field goes to the picker, which opens with th
     await expect(field).toHaveValue('13:00')
     await expect(field).toBeFocused()
     await field.press('Enter')
-    await expect(page.locator('.date-property-cell .inline-link')).toContainText('13:00')
+    await expect(page.locator('.outline-item-row[data-property-value-id] .pill-widget .clone-pill')).toContainText('13:00')
     await expect.poll(() => readOrg(ws)).toMatch(/:when: <\d{4}-\d{2}-\d{2} \w+ 13:00>/)
   } finally {
     await ws.close()

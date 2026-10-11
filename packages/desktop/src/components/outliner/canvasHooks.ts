@@ -105,8 +105,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // the lightbox and its thumb drags a resize; a chip's press toggles
       // or opens (A2, docs/plans/attachments.md). A marquee starting there
       // would eat the click pair under its shield.
+      // `[data-pill-widget]`: a pill widget maps its own press to a slot
+      // and takes focus, wherever it sits. A Date value's pill is one in a
+      // row that isn't in pill mode (the fifth look, docs/plans/datetime.md).
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, .attachment-image, .file-chip'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip'
       )
     }
 
