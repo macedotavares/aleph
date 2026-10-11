@@ -565,6 +565,16 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const closeTagInput = useCallback(() => setTagInputOpen(false), [])
+  // Closed by a key or a pick, the tag input gives the caret back to the
+  // title, at its end, as a row's gives it back to the row (2026-10-11).
+  const giveCaretBackFromTagInput = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = ref.current
+      if (!el) return
+      el.focus()
+      setCursorAtEnd(el)
+    })
+  }, [])
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted)
 
   // The checkbox (O8), on the same terms as the row the title stands for:
@@ -780,8 +790,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
               onApply={(tag) => {
                 void addTag(tag).then(promptRequired)
                 closeTagInput()
+                giveCaretBackFromTagInput()
               }}
-              onClose={closeTagInput}
+              onClose={(by) => {
+                closeTagInput()
+                if (by === 'key') giveCaretBackFromTagInput()
+              }}
             />
           )}
         </div>

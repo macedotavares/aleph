@@ -14,7 +14,12 @@ interface BlockTagInputProps {
   targetCount?: number | undefined
   /** A tag was picked or typed. The owner applies it and closes the input. */
   onApply: (tag: string) => void
-  onClose: () => void
+  /**
+   * Closed by a key (Escape, or Backspace on an empty inline query), when the
+   * owner gives the caret back to what it was opened from, or by a click or
+   * the focus going away, when it stays where it went.
+   */
+  onClose: (by: 'key' | 'away') => void
 }
 
 /**
@@ -62,7 +67,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
       const target = e.target as Node | null
       if (!target) return
       if (wrapperRef.current?.contains(target)) return
-      onCloseRef.current()
+      onCloseRef.current('away')
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
@@ -106,13 +111,13 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
           // Backspace on an empty inline query deletes the `#` it stands for.
           if (e.key === 'Escape' || (e.key === 'Backspace' && inline && value === '')) {
             e.preventDefault()
-            onClose()
+            onClose('key')
           }
         }}
         onBlur={() => {
           // Defer so a click on an autocomplete row (which preventDefaults
           // its mousedown) can still apply the chosen tag.
-          setTimeout(() => onCloseRef.current(), 0)
+          setTimeout(() => onCloseRef.current('away'), 0)
         }}
       />
       <TagAutocomplete

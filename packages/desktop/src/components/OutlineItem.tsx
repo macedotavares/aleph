@@ -1705,6 +1705,16 @@ function OutlineItemRow({
     })
   }, [promptAfterTag, decoration.belowSlots, item.block.id, effectiveCollapseKey, item.placement?.id])
 
+  // The tag input gives the caret back to the row it was opened for as it
+  // closes by a key or a pick: with nothing focused, typing went nowhere, and
+  // quick capture's draft took no more keys (2026-10-11). A selection keeps
+  // its rows selected; a click away leaves the focus where it went.
+  const giveCaretBackFromTagInput = useCallback(() => {
+    const targets = tagInputTargetIds
+    if (targets !== null && targets.length > 1) return
+    ctx.requestFocus(item.block.id)
+  }, [tagInputTargetIds, ctx, item.block.id])
+
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
     // Several blocks (a selection), or one that is not this row's own block
@@ -1727,8 +1737,9 @@ function OutlineItemRow({
     } else {
       void addTag(tag).then(promptRequired)
     }
+    giveCaretBackFromTagInput()
     closeTagInput()
-  }, [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput, openAfterTag, selectedIds, promptRequired])
+  }, [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput, openAfterTag, selectedIds, promptRequired, giveCaretBackFromTagInput])
 
   const applyTagAndAdd = useCallback(async (tag: string) => {
     isProcessing.current = true
@@ -2816,7 +2827,10 @@ function OutlineItemRow({
       inline={tagInputInline}
       targetCount={tagInputTargetIds?.length}
       onApply={applyTagInputResult}
-      onClose={closeTagInput}
+      onClose={(by) => {
+        if (by === 'key') giveCaretBackFromTagInput()
+        closeTagInput()
+      }}
     />
   )
 

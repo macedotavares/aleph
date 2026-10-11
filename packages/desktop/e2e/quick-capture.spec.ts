@@ -199,3 +199,50 @@ test('the global key is held, and Settings › Shortcuts gives it others', async
     await ws.close()
   }
 })
+
+test('the tag picker gives the caret back to the draft, closed by Escape or a pick, and Enter lands it', async () => {
+  // Closed, it left the focus on nothing: typing went nowhere and Enter
+  // landed nothing (2026-10-11). The row's own picker does the same in the
+  // main window.
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Notes
+${drawer('qc100000-0000-4000-a000-000000000001')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** idea
+${drawer('qc100000-0000-4000-a000-000000000002')}`)
+  try {
+    const { page, app } = ws
+    const addTag = async (p: Page, editor: ReturnType<Page['locator']>) => {
+      await editor.click({ button: 'right' })
+      await p.locator('.block-context-menu-item', { hasText: /^Add tag/ }).first().click()
+      await expect(p.locator('.block-tag-input')).toBeFocused()
+    }
+    await gotoSection(page, 'Home')
+    const notes = text(page, 'Notes')
+    await notes.click()
+    await addTag(page, notes)
+    await page.keyboard.press('Escape')
+    await expect(notes).toBeFocused()
+
+    const opened = app.waitForEvent('window')
+    await quickCaptureFromPalette(page)
+    const capture = await opened
+    const row = capture.locator('.capture-window .block-editor-input')
+    await captureRow(capture, 'Hello')
+    await addTag(capture, row)
+    await capture.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+    await capture.keyboard.type(' there')
+    await expect(row).toHaveText('Hello there')
+
+    await addTag(capture, row)
+    await capture.keyboard.type('idea')
+    await capture.keyboard.press('Enter')
+    await expect(capture.locator('.capture-window .block-tag', { hasText: 'idea' })).toHaveCount(1)
+    await expect(row).toBeFocused()
+    await capture.keyboard.press('Enter')
+    await expect.poll(() => readOrg(ws)).toMatch(/\* Hello there +:idea:\n/)
+  } finally {
+    await ws.close()
+  }
+})
