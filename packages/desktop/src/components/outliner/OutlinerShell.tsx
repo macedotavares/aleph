@@ -147,21 +147,22 @@ function ShellInner({
 }
 
 /**
- * A link to the page you are on, inside that page, is drawn in the muted ink
- * whatever its target's colour, its label one of the node's other names or
- * not: on Marcos Alves's page, the "Marcos Alves" links all through his
- * References tell nothing new, and the links to everyone else should stand
- * out from them (TASKS.md, 2026-10-11; design-system D52, revised). It goes
- * nowhere, so it has no hover and no pointer: the cursor is the text's, and
- * a press on it is a press on the text (`useLinkClickHoist`). One rule per
- * page, scoped to its own container, so a side pane showing another page
+ * A link to the page you are on, inside that page, its label one of the
+ * node's other names or not: on Marcos Alves's page, the "Marcos Alves"
+ * links all through his References. It keeps its colour, the one any link to
+ * the node takes, so you see at a glance where each row mentions the page;
+ * it goes nowhere, so it has no underline, no hover and no pointer: the
+ * cursor is the text's, and a press on it is a press on the text
+ * (`useLinkClickHoist`). TASKS.md, 2026-10-11, your looks; design-system D52.
+ * The line keeps its width, transparent, so the text doesn't move. One rule
+ * per page, scoped to its own container, so a side pane showing another page
  * keeps its own.
  */
 function SelfLinkStyle({ pageId }: { pageId: string }) {
   const id = CSS.escape(pageId)
   const self = `[data-page-id="${id}"] .inline-link[data-link-id="${id}"]`
   return (
-    <style>{`${self} { color: var(--ink-muted); border-bottom-color: var(--rule); cursor: inherit !important; }`}</style>
+    <style>{`${self} { border-bottom-color: transparent; cursor: inherit !important; }`}</style>
   )
 }
 
