@@ -255,3 +255,44 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
     await ws.close()
   }
 })
+
+// Home, the Library and a day had no View button: the button sat behind a
+// title's menu, which an anchor has none of, and a day's title is its own
+// (TASKS.md, 2026-10-11). Their lists take a view like any other.
+test('Home, the Library and a day carry the View button; a sort on Home orders it and lands on its drawer', async () => {
+  const HOME = '00000000-0000-0000-0000-000000000008'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** Pear
+${drawer(id(1))}*** Apple
+${drawer(id(2))}*** Fig
+${drawer(id(3))}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}`)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const top = () => page.locator('.outline-item-row[data-placement-id] .block-editor-input').allTextContents()
+    await expect.poll(top).toEqual(['Pear', 'Apple', 'Fig'])
+    const button = page.locator('.section-title-wrapper .page-view-button')
+    await expect(button).toHaveCount(1)
+    await page.locator('.section-title').hover()
+    await expect(button).toHaveCSS('opacity', '1')
+    await button.click()
+    await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
+    await expect.poll(top).toEqual(['Apple', 'Fig', 'Pear'])
+    await expect.poll(() => drawerOf(ws, HOME)).toContain(':SORT: text\n')
+    await page.keyboard.press('Escape')
+    // The view's chip under the title, and the dot.
+    await expect(page.locator('.hoist-title-view .chip, .hoist-title-view [class*="view-chip"]').first()).toBeVisible()
+    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.section-title-wrapper .page-view-button')).toHaveCount(1)
+    // Calendar opens on today's day.
+    await gotoSection(page, 'Calendar')
+    await expect(page.locator('.section-title-wrapper .page-view-button')).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})

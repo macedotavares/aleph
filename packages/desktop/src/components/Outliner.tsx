@@ -1163,6 +1163,30 @@ interface CalendarTitleProps {
 }
 
 /** Format the calendar title for the hoisted block. */
+/**
+ * Home's and the Library's title: the section's name, with the View button
+ * at its top right and the view's chip under it, as a hoisted page's title
+ * has them (V1, docs/plans/views.md). Their lists take a view like any
+ * other, written on the anchor's drawer (TASKS.md, 2026-10-11: "No View
+ * options in Library, Home, or Calendar nodes").
+ */
+function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
+  const { block } = useBlock(blockId)
+  return (
+    <>
+      <div className="section-title-wrapper">
+        <div className="section-title">{title}</div>
+        <PageViewButton blockId={blockId} parentBlockId={null} view={block?.view} />
+      </div>
+      {block?.view !== undefined && (
+        <div className="hoist-title-view">
+          <ViewChip blockId={blockId} parentBlockId={null} view={block.view} />
+        </div>
+      )}
+    </>
+  )
+}
+
 function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }: CalendarTitleProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const addFirstChild = useAddFirstChild(hoistedBlockId)
@@ -1267,8 +1291,20 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 
   return (
     <div>
-      {/* A no-break space holds the line while the blocks load. */}
-      <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
+      {/* A no-break space holds the line while the blocks load. A day's
+          page shows its list: the View button and the view's chip, as a
+          hoisted page has them (V1; TASKS.md, 2026-10-11). */}
+      <div className="section-title-wrapper">
+        <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
+        {isDay && (
+          <PageViewButton blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock?.view} />
+        )}
+      </div>
+      {isDay && hoistedBlock?.view !== undefined && (
+        <div className="hoist-title-view">
+          <ViewChip blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock.view} />
+        </div>
+      )}
       {hasMenu && (
         <BlockMenu
           at={menuPos}
@@ -1635,7 +1671,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         />
       )}
       {title && hoistedBlockId === rootId ? (
-        <div className="section-title">{title}</div>
+        <SectionTitle title={title} blockId={rootId} />
       ) : title && hoistedBlockId !== rootId ? (
         <AnimatePresence mode="popLayout" initial={false}>
           <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />

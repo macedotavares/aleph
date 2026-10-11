@@ -147,3 +147,11 @@ its tooltip; on a page, under the title. A click opens View….
   an option's head hoists as before. Your third look (2026-10-09): Clear
   takes the chip's box, so the two centre together in both places;
   `e2e/views.spec.ts` measures it.
+
+- 2026-10-11 (autopilot), Home, the Library and a day: their titles carry
+  the View button and the view's chip too (`SectionTitle` and
+  `CalendarTitle` in `Outliner.tsx`). The button sat behind the title's
+  menu, which an anchor has none of, and a day's title had only "View…" on
+  its right-click. The main process already applied a parent's view to any
+  list and the file already carried the keys on any heading; a sort on Home
+  is `:SORT: text` in Home's drawer. `e2e/views.spec.ts` holds it.

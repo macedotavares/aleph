@@ -5573,7 +5573,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    right of the title's first line, shown while the pointer is over the
    title, while it has focus, and while its panel is open. The title keeps
    clear of it. A dot in the accent says the list has a view. */
-.hoist-title-wrapper > .page-view-button {
+.hoist-title-wrapper > .page-view-button,
+.section-title-wrapper > .page-view-button {
   position: absolute;
   top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
   right: 0;
@@ -5594,12 +5595,23 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .hoist-title-wrapper:hover > .page-view-button,
 .hoist-title-wrapper > .page-view-button:focus-visible,
 .hoist-title-wrapper > .page-view-button[aria-expanded='true'],
-.hoist-title-wrapper > .page-view-button.is-on {
+.hoist-title-wrapper > .page-view-button.is-on,
+.section-title-wrapper:hover > .page-view-button,
+.section-title-wrapper > .page-view-button:focus-visible,
+.section-title-wrapper > .page-view-button[aria-expanded='true'],
+.section-title-wrapper > .page-view-button.is-on {
   opacity: 1;
 }
 
-.hoist-title-wrapper:has(> .page-view-button) > .hoist-title-morph {
+.hoist-title-wrapper:has(> .page-view-button) > .hoist-title-morph,
+.section-title-wrapper:has(> .page-view-button) > .section-title {
   max-width: calc(100% - 32px - var(--space-3));
+}
+
+/* Home's, the Library's and a day's title hold the View button the same
+   way (TASKS.md, 2026-10-11). */
+.section-title-wrapper {
+  position: relative;
 }
 
 .page-view-button-dot {
