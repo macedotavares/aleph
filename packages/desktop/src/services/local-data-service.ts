@@ -372,6 +372,8 @@ export interface LocalDataService {
   startCapture(): Promise<CaptureRow>
   /** The capture window went: a blank row goes. Returns whether it went. */
   endCapture(blockId: string): Promise<boolean>
+  /** The open capture's row as its window comes back after a click elsewhere; null when it is gone or no longer under today. */
+  resumeCapture(blockId: string): Promise<CaptureRow | null>
   /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
   getBlockView(blockId: string): Promise<BlockView | null>
   setBlockView(blockId: string, view: BlockView | null): Promise<void>
@@ -650,6 +652,7 @@ class ElectronLocalDataService implements LocalDataService {
   fieldsTakingNode(holderId: string, nodeId: string) { return ipc.fieldsTakingNode(holderId, nodeId) }
   startCapture() { return ipc.startCapture() }
   endCapture(blockId: string) { return ipc.endCapture(blockId) }
+  resumeCapture(blockId: string) { return ipc.resumeCapture(blockId) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
   viewFieldIds(blockId: string) { return ipc.viewFieldIds(blockId) }
   setBlockView(blockId: string, view: BlockView | null) { return ipc.setBlockView(blockId, view) }

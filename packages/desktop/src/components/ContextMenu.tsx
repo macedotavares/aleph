@@ -24,12 +24,13 @@ interface ContextMenuProps {
 // Generic right-click / contextual popup primitive. Portals to <body>,
 // closes by the popover rule (`useDismiss`: a press outside, Escape, another
 // popover opening) and on a scroll outside it, and clamps within the viewport
-// after measuring its own size on first paint. It grows from (x, y), wherever
-// the clamp put it, and leaves back towards it.
+// after measuring its own size on first paint; one taller than the window
+// scrolls. It grows from (x, y), wherever the clamp put it, and leaves back
+// towards it.
 export function ContextMenu({ x, y, onClose, children, className, anchorRef }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   useOverlayLeave(ref)
-  const [pos, setPos] = useState<{ left: number; top: number; origin: string; popDy: string }>({
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string; popDy: string; maxHeight?: number | undefined }>({
     left: x,
     top: y,
     origin: '0px 0px',
@@ -52,16 +53,21 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
     const vw = window.innerWidth
     const vh = window.innerHeight
     const margin = 8
+    // A menu taller than the window (the row's whole menu in quick capture's
+    // short window ran off its bottom) is held to it, and scrolls.
+    const room = vh - 2 * margin
+    const maxHeight = el.offsetHeight > room ? room : undefined
+    const height = Math.min(rect.height, room)
     const left =
       x + rect.width + margin > vw
         ? Math.max(margin, vw - rect.width - margin)
         : x
     const top =
-      y + rect.height + margin > vh
-        ? Math.max(margin, vh - rect.height - margin)
+      y + height + margin > vh
+        ? Math.max(margin, vh - height - margin)
         : y
-    const { transformOrigin, popDy } = popFrom({ x, y }, { left, top, height: rect.height })
-    setPos({ left, top, origin: transformOrigin, popDy })
+    const { transformOrigin, popDy } = popFrom({ x, y }, { left, top, height })
+    setPos({ left, top, origin: transformOrigin, popDy, maxHeight })
     const sidebar = document.querySelector('.sidebar:not(.sidebar--hidden)')?.getBoundingClientRect()
     if (sidebar === undefined) {
       setBacking(null)
@@ -72,7 +78,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
     // cut where the sidebar ends: a strip of the menu's rectangle showed its
     // square corners past the menu's round ones (Miguel's look, 2026-10-10).
     const w = el.offsetWidth
-    const h = el.offsetHeight
+    const h = maxHeight ?? el.offsetHeight
     const over = {
       top: Math.max(0, sidebar.top - top),
       right: Math.max(0, left + w - sidebar.right),
@@ -124,6 +130,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
         top: pos.top,
         transformOrigin: pos.origin,
         '--pop-dy': pos.popDy,
+        ...(pos.maxHeight !== undefined ? { maxHeight: pos.maxHeight, overflowY: 'auto' } : {}),
       } as CSSProperties}
       onContextMenu={(e) => e.preventDefault()}
     >

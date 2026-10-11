@@ -1,12 +1,15 @@
 // Quick capture (W2, docs/plans/tabs-and-windows.md): the palette's Quick
 // capture opens the capture window, which holds one real row; Enter files it
-// at the end of today's day node, where the main window shows it; Escape
-// closes an open menu before the window; a blank row leaves nothing; the global key is held, and Settings › Shortcuts gives
-// it others, refusing keys every app types.
+// at the end of today's day node, where the main window shows it, and so does
+// the window's Add button; Escape closes an open menu before the window; a
+// blank row leaves nothing; a click elsewhere puts the window away and the
+// next capture comes back to its row; the row's menu keeps what the row holds;
+// the global key is held, and Settings › Shortcuts gives it others, refusing
+// keys every app types.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
@@ -27,6 +30,13 @@ async function quickCaptureFromPalette(page: Page): Promise<void> {
   await expect(palette(page).locator('.global-search-item--selected')).toContainText('Quick capture')
   await page.keyboard.press('Enter')
   await expect(palette(page)).toHaveCount(0)
+}
+
+/** A click in another app: the capture window loses the focus. */
+async function clickElsewhere(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#capture'))?.emit('blur')
+  })
 }
 
 async function captureRow(capture: Page, words: string): Promise<void> {
@@ -77,6 +87,54 @@ test('a capture lands at the end of today, and a blank one leaves nothing', asyn
     const after = readOrg(ws).slice(readOrg(ws).indexOf('Second thought'))
     expect(after).not.toMatch(/\n\*+ \n/)
     await expect(page.locator('.block-editor-input', { hasText: /^$/ })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the Add button files the row; a click elsewhere keeps it for the next capture', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Calendar')
+    const opened = app.waitForEvent('window')
+    await quickCaptureFromPalette(page)
+    const capture = await opened
+    const row = capture.locator('.capture-window .block-editor-input')
+
+    // The Add button files it, as Enter does.
+    await captureRow(capture, 'Added by the button')
+    await capture.locator('.capture-add').click()
+    await expect(row).toHaveCount(0)
+    await expect(text(page, 'Added by the button')).toBeVisible({ timeout: 10_000 })
+
+    // A click elsewhere: the window goes, the row stays the capture's.
+    await quickCaptureFromPalette(page)
+    await captureRow(capture, 'Half a thought')
+    await clickElsewhere(app)
+    await expect(text(page, 'Half a thought')).toBeVisible({ timeout: 10_000 })
+    await quickCaptureFromPalette(page)
+    await expect(row).toHaveText('Half a thought')
+    await expect(row).toBeFocused()
+    await capture.keyboard.type(', finished')
+    await capture.keyboard.press('Enter')
+    await expect(text(page, 'Half a thought, finished')).toBeVisible({ timeout: 10_000 })
+    await expect.poll(() => readOrg(ws)).toMatch(/\* Added by the button\n[\s\S]*\* Half a thought, finished\n/)
+
+    // A blank row has nothing to keep: it goes, and the next capture is new.
+    await quickCaptureFromPalette(page)
+    await captureRow(capture, '')
+    const blankId = await row.getAttribute('data-block-id')
+    await clickElsewhere(app)
+    await quickCaptureFromPalette(page)
+    await expect(row).toHaveCount(1)
+    expect(await row.getAttribute('data-block-id')).not.toBe(blankId)
+
+    // The row's menu keeps what the row holds, and Delete.
+    await row.click({ button: 'right' })
+    await expect(capture.locator('.block-context-menu-item')).toHaveText([
+      'Add tag', 'Add note', 'Add checkbox', 'Attach file…', 'Delete block',
+    ])
   } finally {
     await ws.close()
   }

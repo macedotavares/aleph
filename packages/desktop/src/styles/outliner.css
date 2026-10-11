@@ -5902,24 +5902,28 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 /* Quick capture's window (W2, docs/plans/tabs-and-windows.md; design-system
    D74): the row's box at the top of a clear window, the rest left for its
-   menus and for clicks through to the app below. The box is opaque, since a
-   backdrop filter can't reach the desktop behind a window; macOS draws the
-   window's shadow around it. Its top line, where the row lands, moves the
-   window. */
+   menus and for clicks through to the app below. The box is opaque, as its
+   menus are here (below), since a backdrop filter can't reach the app behind
+   a window. It has a dialog's shadow, which the page draws: macOS's, for a
+   see-through window, traced the box and its menus with a jagged dark rim.
+   Its top line, where the row lands, moves the window. */
 .capture-root {
   height: 100%;
+  /* Clear room for the box's shadow (`CAPTURE_SHADOW_ROOM`, set inline). */
+  padding: var(--capture-room) var(--capture-room) 0;
 }
 
 .capture-window {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-3);
   max-height: 100%;
   overflow-y: auto;
-  padding: var(--space-2) var(--space-3) var(--space-3);
+  padding: var(--space-5) var(--space-6);
   background: var(--surface);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
 }
 
 .capture-where {
@@ -5932,8 +5936,48 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   -webkit-app-region: drag;
 }
 
+/* The calendar's icon centred over the row's bullet, and "Today" lined up
+   with the row's text: the icon sits in a box as wide as the bullet's column
+   (`.outline-item-toggle`, 20px), followed by that column's gap. */
+.capture-where > .icon {
+  flex: none;
+  box-sizing: content-box;
+  padding-inline: calc((20px - 1em) / 2);
+  margin-right: calc(var(--space-2) - var(--space-1));
+}
+
 .capture-where-today {
   color: var(--ink);
+}
+
+/* The row, and the button that adds it, at the end of its last line. */
+.capture-entry {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.capture-outline {
+  flex: 1;
+  min-width: 0;
+}
+
+.capture-add {
+  flex: none;
+}
+
+.capture-add .icon {
+  font-size: var(--icon-md);
+}
+
+/* The menus in the capture window. The floor's glass blurs what is behind
+   it in the page, and here that is the app below the window, which a
+   backdrop filter can't reach: it showed sharp through the glass's 50% tint.
+   They take the glass as it reads over a blank page, the surface, opaque. */
+.capture-mode .overlay-surface {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* The split's side pane (W3, docs/plans/tabs-and-windows.md; design-system

@@ -11,6 +11,16 @@ export const QUICK_CAPTURE_ACTION = 'app.quick-capture'
 /** Its keys until the person gives it others: Ctrl+Option+Space. */
 export const QUICK_CAPTURE_KEYS = 'Ctrl+Alt+Space'
 
+/** The capture box's width (design-system D74). */
+export const CAPTURE_BOX_WIDTH = 600
+
+/**
+ * The clear room the window keeps around the box for its shadow, which the
+ * page draws: macOS's own shadow for a see-through window traced the box and
+ * its menus with a hard dark rim.
+ */
+export const CAPTURE_SHADOW_ROOM = 32
+
 /** The row a capture made, and the day it lands in. */
 export interface CaptureRow {
   item: BlockWithPlacement

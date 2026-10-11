@@ -64,6 +64,11 @@ const api = {
     ipcRenderer.on('aleph:capture-begin', listener)
     return () => ipcRenderer.removeListener('aleph:capture-begin', listener)
   },
+  onCapturePause(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:capture-pause', listener)
+    return () => ipcRenderer.removeListener('aleph:capture-pause', listener)
+  },
 
   /**
    * Hear the app menu's "Settings…" (main/menu.ts), whose Cmd+, accelerator

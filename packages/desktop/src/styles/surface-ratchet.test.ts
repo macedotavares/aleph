@@ -68,6 +68,12 @@ const ALLOWED = new Set([
   // That is a design call, so it waits for one. See D16. Its material is
   // the floor's glass (D38), restated by hand.
   '.global-search-modal',
+  // Quick capture's box (D74): a panel floating over other apps that holds
+  // an outline row, so it can't take the floor's class, which marks a
+  // popover that owns the keyboard (`KEYBOARD_OWNER`, canvasHooks.ts). Opaque
+  // and with a dialog's shadow, both drawn by the page: the window is
+  // see-through, and macOS's own shadow traced it with a jagged rim.
+  '.capture-window',
 
   // --- real debt: not floating surfaces at all -------------------------
   // An in-flow card, 14px corners against the floor's 10px.

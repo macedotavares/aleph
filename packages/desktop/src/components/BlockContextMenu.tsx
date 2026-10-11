@@ -82,6 +82,8 @@ interface BlockContextMenuProps {
   // set to it by its entry (FD1, docs/plans/fields.md).
   setFieldEntries?: Array<{ label: string; run: () => void }> | undefined
   extraItems?: MenuExtra[] | undefined
+  /** Which entries the surface offers, by id; unset offers every one (`RowGestures.menuOffers`). */
+  offers?: ((id: string) => boolean) | undefined
 }
 
 /** One entry of a block's menu, as the menu draws it and the palette lists it. */
@@ -113,7 +115,7 @@ type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
 export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider'> {
   const out: Array<BlockMenuEntry | 'divider'> = []
   const add = (id: string, label: string, run: (() => void) | undefined, extra: Partial<BlockMenuEntry> = {}) => {
-    if (run) out.push({ id, label, run, ...extra })
+    if (run && p.offers?.(id) !== false) out.push({ id, label, run, ...extra })
   }
   const group = (fill: () => void) => {
     const at = out.length
@@ -174,13 +176,8 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   group(() => {
     for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect)
   })
-  out.push({
-    id: 'delete',
-    label: p.deleteLabel ?? 'Delete block',
-    run: p.onDelete,
-    destructive: true,
-    disabled: !p.canDelete,
-  })
+  add('delete', p.deleteLabel ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete })
+  if (out.at(-1) === 'divider') out.pop()
   return out
 }
 

@@ -101,10 +101,10 @@ split panes follow on the tab model.
 - **Two windows, one index**: the capture window's writes reach every
   other window as W1's do.
 - **Choices made overnight**, yours to change: the window stays when you
-  click elsewhere, so you can copy from another app into it; Escape keeps
-  what you typed, since the row is already in today (emptying it before
-  Escape takes it out, and so does the row's Delete in today); the line
-  above the row.
+  click elsewhere, so you can copy from another app into it (changed
+  2026-10-11, below); Escape keeps what you typed, since the row is already
+  in today (emptying it before Escape takes it out, and so does the row's
+  Delete in today); the line above the row.
 
 ### W2 as built (2026-10-09)
 
@@ -138,6 +138,30 @@ split panes follow on the tab model.
 - Fixed 2026-10-09 (R1): `setVisibleOnAllWorkspaces` takes
   `skipTransformProcessType`. Its default calls `app.dock.hide()`, so the
   first capture took Aleph out of the Dock and the app switcher.
+- Revised 2026-10-11, from your look at it on a real screen:
+  - **A click elsewhere** puts the window away (`blur`, `putAway` in
+    `capture-window.ts`) and keeps the row the capture's. The renderer saves
+    its last typing and ends a blank one (`aleph:capture-pause`). The next
+    press brings the row back with the caret in it (`resumeCapture`, the
+    data channel `resume_capture`), or makes a new one if the row went to
+    the trash or out of today meanwhile. Aleph doesn't hide: the app clicked
+    has the keys. A dialog the window opens (Attach file…) holds it
+    (`overCapture`).
+  - **An Add button** (`.capture-add`) at the end of the row's last line
+    files it as Enter does.
+  - **The row's menu** keeps Add tag, Add note, Add checkbox, Attach file…,
+    a pill's own entries and Delete (`RowGestures.menuOffers`), in the
+    palette and `/` too. Moving the row, its kind, and where else to see it
+    belong to a row on a page.
+  - **The shadows are the page's**: macOS's shadow for a see-through window
+    traced the box and every menu with a jagged dark rim (`hasShadow:
+    false`). The window keeps 32px of clear room around the box for its
+    shadow (`CAPTURE_SHADOW_ROOM`), and the box stays where it was on the
+    screen.
+  - **The menus are opaque** there: their glass can't reach the app behind
+    the window, and showed it sharp through a 50% tint.
+  - **A menu taller than its window scrolls** (`ContextMenu`, every
+    window): the row's whole menu ran off the capture window's bottom.
 
 ## W3 — split view
 

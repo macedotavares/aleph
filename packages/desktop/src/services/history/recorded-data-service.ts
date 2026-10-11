@@ -576,6 +576,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // window, and no undo there takes it away under the caret (W2).
   startCapture() { return this.raw.startCapture() }
   endCapture(blockId: string) { return this.raw.endCapture(blockId) }
+  resumeCapture(blockId: string) { return this.raw.resumeCapture(blockId) }
   async setBlockView(blockId: string, view: BlockView | null): Promise<void> {
     const before = await this.raw.getBlockView(blockId)
     await this.raw.setBlockView(blockId, view)

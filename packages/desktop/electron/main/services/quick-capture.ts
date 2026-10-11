@@ -7,6 +7,7 @@ import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, type CaptureRow } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { createBlock, getOrCreateToday } from './blocks.js'
+import { getChildren } from './placements.js'
 import { trashBlock } from './trash.js'
 
 /** A new row at the end of today's day node, today made if needed. */
@@ -18,6 +19,17 @@ export function startCapture(ctx: Ctx): CaptureRow {
     .get(dayId) as string | undefined
   const item = createBlock(ctx, '', null, dayId, generateKeyBetween(last ?? null, null))
   return { item, dayId, monthId }
+}
+
+/**
+ * The open capture's row again, as its window comes back after a click
+ * elsewhere put it away: null when the row has gone to the trash, or isn't
+ * under today any more (moved, or the day turned), so a new one is made.
+ */
+export function resumeCapture(ctx: Ctx, blockId: string): CaptureRow | null {
+  const { dayId, monthId } = getOrCreateToday(ctx)
+  const item = getChildren(ctx, dayId).find(c => c.block.id === blockId)
+  return item === undefined ? null : { item, dayId, monthId }
 }
 
 /** Whether the row holds nothing: no text, note, tag, value or row under it, and one place. */

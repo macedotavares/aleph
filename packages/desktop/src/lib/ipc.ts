@@ -107,6 +107,7 @@ declare global {
       captureMouse(through: boolean): Promise<void>
       captureKeyStatus(): Promise<CaptureKeyStatus>
       onCaptureBegin(callback: () => void): () => void
+      onCapturePause(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
       onTrashProgress(callback: (progress: TrashProgress) => void): () => void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
@@ -226,6 +227,11 @@ export async function captureKeyStatus(): Promise<CaptureKeyStatus | null> {
 /** The next capture begins. Returns the unsubscribe. */
 export function onCaptureBegin(callback: () => void): () => void {
   return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCaptureBegin(callback)
+}
+
+/** A click elsewhere put the capture window away, its row kept. Returns the unsubscribe. */
+export function onCapturePause(callback: () => void): () => void {
+  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCapturePause(callback)
 }
 
 /** The app menu's "Settings…" (and its Cmd+,). Returns the unsubscribe. */
@@ -1153,6 +1159,11 @@ export async function startCapture(): Promise<CaptureRow> {
 /** The capture window went: a blank row goes. Returns whether it went. */
 export async function endCapture(blockId: string): Promise<boolean> {
   return invoke<boolean>('end_capture', { blockId })
+}
+
+/** The open capture's row as its window comes back; null when it is gone or no longer under today. */
+export async function resumeCapture(blockId: string): Promise<CaptureRow | null> {
+  return invoke<CaptureRow | null>('resume_capture', { blockId })
 }
 
 /** How the list under a block shows (V1, docs/plans/views.md). */

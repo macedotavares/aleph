@@ -73,6 +73,8 @@ interface BlockMenuProps {
   namesFixed?: boolean | undefined
   /** The rendering shows the block's list: "View…" sets how (V1). */
   listView?: boolean | undefined
+  /** Which entries the surface offers, by id; unset offers every one (`RowGestures.menuOffers`). */
+  offers?: ((id: string) => boolean) | undefined
 }
 
 /**
@@ -119,6 +121,7 @@ export function BlockMenu({
   onPickLanguage,
   namesFixed,
   listView,
+  offers,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
@@ -178,6 +181,7 @@ export function BlockMenu({
     onDuplicate: batch ? batch.duplicate : onDuplicate,
     onEditLinkLabel: pill ? () => setLabelPill(pill) : undefined,
     setFieldEntries,
+    offers,
   }
   const offer = useId()
   useProvideActions(`row-menu:${offer}`, () => {

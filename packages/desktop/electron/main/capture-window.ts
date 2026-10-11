@@ -8,17 +8,28 @@
 // other windows hear as any write; this module only shows, sizes and hides
 // the window, holds the key, and remembers the row the window is on, so a
 // blank one still goes when Aleph quits with the window open.
+//
+// A click elsewhere puts the window away and keeps the row the capture's:
+// the next press brings it back as it was left (Miguel's ask, 2026-10-11).
 
-import { app, BrowserWindow, globalShortcut, ipcMain, screen, type BrowserWindowConstructorOptions } from 'electron'
-import { acceleratorOf, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, type CaptureKeyStatus } from '@aleph/shared'
+import { app, BrowserWindow, globalShortcut, ipcMain, screen, type BrowserWindowConstructorOptions, type WebContents } from 'electron'
+import {
+  acceleratorOf,
+  CAPTURE_BOX_WIDTH,
+  CAPTURE_SHADOW_ROOM,
+  QUICK_CAPTURE_ACTION,
+  QUICK_CAPTURE_KEYS,
+  type CaptureKeyStatus,
+} from '@aleph/shared'
 import type { Ctx } from './services/context.js'
 import { endCapture } from './services/quick-capture.js'
 import type { PreferenceStore } from './preferences.js'
 
-// The row's box sits at the top; the rest is clear, room for its `#` and
-// `@` menus, and lets clicks through to the app below (`capture_mouse`).
-const WIDTH = 600
-const HEIGHT = 440
+// The row's box sits at the top, with clear room around it for the shadow
+// the page draws; the rest is clear too, room for its `#` and `@` menus, and
+// lets clicks through to the app below (`capture_mouse`).
+const WIDTH = CAPTURE_BOX_WIDTH + 2 * CAPTURE_SHADOW_ROOM
+const HEIGHT = 440 + CAPTURE_SHADOW_ROOM
 
 export interface QuickCaptureDeps {
   preferences: PreferenceStore | null
@@ -35,9 +46,11 @@ let deps: QuickCaptureDeps | null = null
 let win: BrowserWindow | null = null
 /** A capture is open: the key was pressed and the window hasn't gone. */
 let capturing = false
+/** Dialogs the capture window has up: its blur then doesn't put it away. */
+let dialogs = 0
 /** The renderer is listening for the next capture. */
 let listening = false
-/** The row the open capture holds. */
+/** The row the open capture holds, kept while a click elsewhere has put the window away. */
 let row: string | null = null
 /** The key was pressed over another app: it gets the keys back after. */
 let cameFromElsewhere = false
@@ -49,7 +62,10 @@ export function isCaptureWindow(w: BrowserWindow | null | undefined): boolean {
   return w !== null && w !== undefined && w === win
 }
 
-/** Open the capture, or bring the open one forward. */
+/**
+ * Open the capture, or bring the open one forward. One a click elsewhere put
+ * away comes back with its row: the renderer, still holding it, resumes it.
+ */
 export function openCapture(): void {
   if (deps === null) return
   if (capturing && win !== null && !win.isDestroyed()) {
@@ -86,7 +102,9 @@ function makeWindow(d: QuickCaptureDeps): BrowserWindow {
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
-    hasShadow: true,
+    // The page draws the shadows: macOS's, for a see-through window, traced
+    // the box and every menu with a hard, jagged dark rim.
+    hasShadow: false,
     resizable: false,
     movable: true,
     minimizable: false,
@@ -101,6 +119,9 @@ function makeWindow(d: QuickCaptureDeps): BrowserWindow {
   // the Dock and the app switcher at the first capture. A panel floats there
   // already, so the process keeps its type.
   w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  w.on('blur', () => {
+    if (win === w) putAway()
+  })
   w.on('closed', () => {
     if (win === w) {
       win = null
@@ -116,12 +137,12 @@ function makeWindow(d: QuickCaptureDeps): BrowserWindow {
   return w
 }
 
-/** A fifth of the way down the screen the pointer is on, centred. */
+/** The box a fifth of the way down the screen the pointer is on, centred. */
 function place(w: BrowserWindow): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
   w.setBounds({
     x: Math.round(area.x + (area.width - WIDTH) / 2),
-    y: Math.round(area.y + area.height / 5),
+    y: Math.round(area.y + area.height / 5 - CAPTURE_SHADOW_ROOM),
     width: WIDTH,
     height: HEIGHT,
   })
@@ -137,6 +158,32 @@ function finish(): void {
   // Showing the window brought Aleph forward over the app the key was
   // pressed in; hiding Aleph hands that app its keys back.
   if (wasShown && cameFromElsewhere && process.platform === 'darwin') app.hide()
+}
+
+/**
+ * A click elsewhere: the window goes, and the row stays the capture's, for
+ * the next press to bring back. The app clicked keeps the keys, so Aleph
+ * doesn't hide. The renderer settles the row (`aleph:capture-pause`): a blank
+ * one goes, as at Escape, and the next press starts over.
+ */
+function putAway(): void {
+  if (win === null || win.isDestroyed() || !capturing || dialogs > 0) return
+  capturing = false
+  win.hide()
+  win.webContents.send('aleph:capture-pause')
+}
+
+/** A dialog the capture window opens: while it is up, the window stays. */
+export async function overCapture<T>(sender: WebContents, open: () => Promise<T>): Promise<T> {
+  const w = BrowserWindow.fromWebContents(sender)
+  if (!isCaptureWindow(w) || w === null) return open()
+  dialogs++
+  try {
+    return await open()
+  } finally {
+    dialogs--
+    if (capturing && !w.isDestroyed() && deps?.background === false) w.focus()
+  }
 }
 
 /** Hold the key the keymap gives quick capture, letting go of the last. */

@@ -8,7 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
-import { refreshCaptureKey } from '../capture-window.js'
+import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
 import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
@@ -187,14 +187,15 @@ export function registerIpc(deps: IpcDeps): void {
   // A2 (docs/plans/attachments.md): the row menu's "Attach file…" picks
   // files and copies each into assets/; open and reveal act on a link's
   // relPath, resolved through the same gate as the aleph-asset: protocol.
-  ipcMain.handle('aleph:pick_attachments', async () => {
+  ipcMain.handle('aleph:pick_attachments', async (e) => {
     const dir = deps.getWorkspaceDir()
     if (dir === null) throw AppError.invalidInput('No workspace is open')
-    const result = await dialog.showOpenDialog({
+    // From quick capture's window, which would go at the dialog's focus.
+    const result = await overCapture(e.sender, () => dialog.showOpenDialog({
       title: 'Attach a file',
       buttonLabel: 'Attach',
       properties: ['openFile', 'multiSelections'],
-    })
+    }))
     if (result.canceled) return []
     return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
   })

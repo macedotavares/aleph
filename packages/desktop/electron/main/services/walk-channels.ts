@@ -287,6 +287,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
     compare: (index, x) => (isBlankCapture(index, String(x['blockId'])) ? null : 'same'),
     target: x => ({ block: str(x['blockId']) }),
   },
+  // The window coming back to its row: today made to look, if the day turned.
+  resume_capture: UPKEEP,
   set_block_view: on('blockId'),
   search_matches: READ,
   semantic_search: READ,

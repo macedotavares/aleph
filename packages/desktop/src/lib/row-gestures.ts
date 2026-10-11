@@ -79,6 +79,14 @@ export interface RowGestures {
    */
   canDelete?: boolean
   /**
+   * Which of the row menu's entries this surface offers, by id
+   * (`BlockMenuEntry.id`), in the menu, the palette and `/` alike; unset
+   * offers every one. Quick capture's window keeps what the row holds and
+   * Delete: moving the row, its kind, and where else to see it belong to a
+   * row on a page.
+   */
+  menuOffers?: (id: string) => boolean
+  /**
    * → and Tab on the row's read-only pill, in a table whose row this pill
    * begins: go to the next cell. The properties table sends its field name
    * to the field's first value, or to its + row when it has none.

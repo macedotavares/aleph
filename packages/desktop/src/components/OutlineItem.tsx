@@ -2684,6 +2684,7 @@ function OutlineItemRow({
     canDelete,
     onDelete: onDeleteRow,
     deleteLabel: rowGestures?.deleteLabel,
+    offers: rowGestures?.menuOffers,
     editorRef: divRef,
     parentBlockId,
     extraItems: menuChipRef.current

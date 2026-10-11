@@ -257,6 +257,7 @@ export const HANDLERS: Record<string, Handler> = {
   // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
   start_capture: c => quickCapture.startCapture(c),
   end_capture: (c, x) => quickCapture.endCapture(c, a(x, 'blockId')),
+  resume_capture: (c, x) => quickCapture.resumeCapture(c, a(x, 'blockId')),
 
   // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),
