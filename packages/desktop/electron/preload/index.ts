@@ -55,7 +55,8 @@ const api = {
    */
   openCapture: (): Promise<void> => ipcRenderer.invoke('aleph:open_capture'),
   captureReady: (): Promise<boolean> => ipcRenderer.invoke('aleph:capture_ready'),
-  captureRow: (blockId: string): Promise<void> => ipcRenderer.invoke('aleph:capture_row', blockId),
+  captureDraft: (): Promise<unknown> => ipcRenderer.invoke('aleph:capture_draft'),
+  saveCaptureDraft: (draft: unknown): Promise<void> => ipcRenderer.invoke('aleph:save_capture_draft', draft),
   captureDone: (): Promise<void> => ipcRenderer.invoke('aleph:capture_done'),
   captureMouse: (through: boolean): Promise<void> => ipcRenderer.invoke('aleph:capture_mouse', through),
   captureKeyStatus: (): Promise<unknown> => ipcRenderer.invoke('aleph:capture_key_status'),

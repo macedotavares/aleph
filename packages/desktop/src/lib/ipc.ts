@@ -2,7 +2,7 @@ import { historyScope } from './history-scope.js'
 import type {
   BlockView,
   CaptureKeyStatus,
-  CaptureRow,
+  CaptureDraft,
   LinkPreview,
   PreviewSites,
   Keymap,
@@ -102,7 +102,8 @@ declare global {
       closeWindow(): Promise<void>
       openCapture(): Promise<void>
       captureReady(): Promise<boolean>
-      captureRow(blockId: string): Promise<void>
+      captureDraft(): Promise<CaptureDraft | null>
+      saveCaptureDraft(draft: CaptureDraft | null): Promise<void>
       captureDone(): Promise<void>
       captureMouse(through: boolean): Promise<void>
       captureKeyStatus(): Promise<CaptureKeyStatus>
@@ -203,9 +204,14 @@ export function captureReady(): Promise<boolean> {
   return window.aleph.captureReady()
 }
 
-/** The row the open capture holds, so a blank one goes even at quit. */
-export function captureRow(blockId: string): Promise<void> {
-  return window.aleph.captureRow(blockId)
+/** The capture's draft, as kept beside the workspace's index; null when there is none. */
+export function captureDraft(): Promise<CaptureDraft | null> {
+  return window.aleph.captureDraft()
+}
+
+/** Keep the capture's draft; null (or a blank one) removes it. */
+export function saveCaptureDraft(draft: CaptureDraft | null): Promise<void> {
+  return window.aleph.saveCaptureDraft(draft)
 }
 
 /** The capture is over: the window hides. */
@@ -229,7 +235,7 @@ export function onCaptureBegin(callback: () => void): () => void {
   return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCaptureBegin(callback)
 }
 
-/** A click elsewhere put the capture window away, its row kept. Returns the unsubscribe. */
+/** A click elsewhere put the capture window away, its draft kept. Returns the unsubscribe. */
 export function onCapturePause(callback: () => void): () => void {
   return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onCapturePause(callback)
 }
@@ -1151,19 +1157,9 @@ export async function fieldsTakingNode(holderId: string, nodeId: string): Promis
   return invoke<string[]>('fields_taking_node', { holderId, nodeId })
 }
 
-/** Quick capture's row, at the end of today's day node (W2, docs/plans/tabs-and-windows.md). */
-export async function startCapture(): Promise<CaptureRow> {
-  return invoke<CaptureRow>('start_capture')
-}
-
-/** The capture window went: a blank row goes. Returns whether it went. */
-export async function endCapture(blockId: string): Promise<boolean> {
-  return invoke<boolean>('end_capture', { blockId })
-}
-
-/** The open capture's row as its window comes back; null when it is gone or no longer under today. */
-export async function resumeCapture(blockId: string): Promise<CaptureRow | null> {
-  return invoke<CaptureRow | null>('resume_capture', { blockId })
+/** Quick capture's draft, landed at the end of today (docs/plans/capture-draft.md); null for a blank one. */
+export async function fileCapture(draft: CaptureDraft): Promise<BlockWithPlacement | null> {
+  return invoke<BlockWithPlacement | null>('file_capture', { draft })
 }
 
 /** How the list under a block shows (V1, docs/plans/views.md). */

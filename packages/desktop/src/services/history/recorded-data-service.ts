@@ -23,6 +23,7 @@ import type {
   BlockReferences,
   BlockTag,
   BlockWithPlacement,
+  CaptureDraft,
   CalendarPath,
   CalendarYear,
   GraphData,
@@ -574,9 +575,7 @@ export class RecordedLocalDataService implements LocalDataService {
   fieldsTakingNode(holderId: string, nodeId: string) { return this.raw.fieldsTakingNode(holderId, nodeId) }
   // Quick capture's row is the window's own: it comes and goes with the
   // window, and no undo there takes it away under the caret (W2).
-  startCapture() { return this.raw.startCapture() }
-  endCapture(blockId: string) { return this.raw.endCapture(blockId) }
-  resumeCapture(blockId: string) { return this.raw.resumeCapture(blockId) }
+  fileCapture(draft: CaptureDraft) { return this.raw.fileCapture(draft) }
   async setBlockView(blockId: string, view: BlockView | null): Promise<void> {
     const before = await this.raw.getBlockView(blockId)
     await this.raw.setBlockView(blockId, view)

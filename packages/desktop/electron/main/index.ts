@@ -27,7 +27,8 @@ import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './walk-attention.js'
-import { endOpenCapture, installQuickCapture, isCaptureWindow } from './capture-window.js'
+import { installQuickCapture, isCaptureWindow } from './capture-window.js'
+import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
 
 // Must run before anything reads the app name, including the default menu and
@@ -449,7 +450,11 @@ void app.whenReady().then(() => {
   // Quick capture (W2): the global key, and the window it opens.
   installQuickCapture({
     preferences: appPreferences,
-    getCtx: () => session?.getCtx() ?? null,
+    draftFile: () => {
+      const open = session?.getStatus()
+      if (open === undefined || open.status !== 'ready' || open.path === null) return null
+      return path.join(workspaceIndexDir(app.getPath('userData'), open.dir ?? open.path, open.path), 'capture-draft.json')
+    },
     windowOptions: { webPreferences: WEB_PREFERENCES },
     load: loadRenderer,
     background: BACKGROUND,
@@ -462,7 +467,6 @@ void app.whenReady().then(() => {
 // One last synchronous write before exit, so the final second of edits is not
 // lost to the debounce; then the index closes and the file is let go.
 app.on('before-quit', () => {
-  endOpenCapture()
   session?.close()
 })
 

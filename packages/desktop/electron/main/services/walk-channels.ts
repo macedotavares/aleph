@@ -14,7 +14,6 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
-import { isBlankCapture } from './quick-capture.js'
 
 type Args = Record<string, unknown>
 
@@ -279,16 +278,9 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_block_view: READ,
   view_field_ids: READ,
   fields_taking_node: READ,
-  // Quick capture (W2): the row it makes is yours, logged as a new row is;
-  // a blank one going when the window goes is logged as a blank going on
-  // blur is, and a row with anything in it stays, which is no write.
-  start_capture: { target: (_x, r) => madeRow(field(r, 'item')) },
-  end_capture: {
-    compare: (index, x) => (isBlankCapture(index, String(x['blockId'])) ? null : 'same'),
-    target: x => ({ block: str(x['blockId']) }),
-  },
-  // The window coming back to its row: today made to look, if the day turned.
-  resume_capture: UPKEEP,
+  // Quick capture (W2): the draft landing in today is a new row of yours,
+  // logged as one is (docs/plans/capture-draft.md). A blank one lands none.
+  file_capture: { target: (_x, r) => madeRow(r) },
   set_block_view: on('blockId'),
   search_matches: READ,
   semantic_search: READ,

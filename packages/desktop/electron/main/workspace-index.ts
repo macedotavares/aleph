@@ -7,6 +7,7 @@
 //   <userData>/workspaces/<key>/last-open.json how the last open went: kept, recovered or rebuilt
 //   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
 //   <userData>/workspaces/<key>/history.git    every version of the org file (H1, docs/plans/history.md)
+//   <userData>/workspaces/<key>/capture-draft.json  quick capture's draft until it lands (docs/plans/capture-draft.md)
 //
 // `<key>` is the first 16 hex digits of the SHA-256 of the workspace
 // folder's canonical path (docs/plans/workspace-vault.md), so one folder

@@ -1,10 +1,11 @@
 // Quick capture (W2, docs/plans/tabs-and-windows.md): the palette's Quick
-// capture opens the capture window, which holds one real row; Enter files it
-// at the end of today's day node, where the main window shows it, and so does
-// the window's Add button; Escape closes an open menu before the window; a
-// blank row leaves nothing; a click elsewhere puts the window away and the
-// next capture comes back to its row; the row's menu keeps what the row holds;
-// the global key is held, and Settings › Shortcuts gives it others, refusing
+// capture opens the capture window, whose row is a draft until Enter or the
+// Add button lands it at the end of today's day node, where the main window
+// shows it (docs/plans/capture-draft.md); nothing of it reaches the main
+// window or the file before; Escape closes an open menu before the window;
+// Escape and a click elsewhere keep the draft, Delete throws it away, and a
+// relaunch brings it back; the row's menu keeps what the row holds; the
+// global key is held, and Settings › Shortcuts gives it others, refusing
 // keys every app types.
 
 import { readFileSync } from 'node:fs'
@@ -46,7 +47,7 @@ async function captureRow(capture: Page, words: string): Promise<void> {
   if (words !== '') await capture.keyboard.type(words)
 }
 
-test('a capture lands at the end of today, and a blank one leaves nothing', async () => {
+test('a draft lands at the end of today on Enter, and nothing of it before', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
@@ -59,29 +60,34 @@ test('a capture lands at the end of today, and a blank one leaves nothing', asyn
     // Making the panel leaves Aleph in the Dock and the app switcher.
     expect(await app.evaluate(({ app: a }) => a.dock?.isVisible())).toBe(true)
     await expect(capture.locator('.capture-where')).toContainText('Today')
-    await captureRow(capture, 'First thought')
-    await capture.keyboard.press('Enter')
-    await expect(capture.locator('.capture-window .block-editor-input')).toHaveCount(0)
-    // The main window hears it.
-    await expect(text(page, 'First thought')).toBeVisible({ timeout: 10_000 })
-
-    // The next one reuses the window and lands after it.
-    await quickCaptureFromPalette(page)
-    await captureRow(capture, 'Second thought #i')
+    await captureRow(capture, 'First thought #i')
     // Escape closes an open menu first; the window stays.
     await expect(capture.locator('.mention-autocomplete')).toBeVisible()
     await capture.keyboard.press('Escape')
     await expect(capture.locator('.mention-autocomplete')).toHaveCount(0)
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveCount(1)
     for (let i = 0; i < 3; i++) await capture.keyboard.press('Backspace')
+    // Typed, and saved with the app, but not in Aleph.
+    await page.waitForTimeout(1500)
+    await expect(text(page, 'First thought')).toHaveCount(0)
+    expect(readOrg(ws)).not.toContain('First thought')
+
+    await capture.keyboard.press('Enter')
+    await expect(capture.locator('.capture-window .block-editor-input')).toHaveCount(0)
+    // The main window hears it.
+    await expect(text(page, 'First thought')).toBeVisible({ timeout: 10_000 })
+
+    // The next one is a new draft, and lands after it.
+    await quickCaptureFromPalette(page)
+    await captureRow(capture, 'Second thought')
     await capture.keyboard.press('Enter')
     await expect(text(page, 'Second thought')).toBeVisible({ timeout: 10_000 })
     await expect.poll(() => readOrg(ws)).toMatch(/\* First thought\n[\s\S]*\* Second thought\n/)
 
-    // A blank row goes when the window does.
+    // A blank draft lands nothing.
     await quickCaptureFromPalette(page)
     await captureRow(capture, '')
-    await capture.keyboard.press('Escape')
+    await capture.keyboard.press('Enter')
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveCount(0)
     await page.waitForTimeout(1500)
     const after = readOrg(ws).slice(readOrg(ws).indexOf('Second thought'))
@@ -92,49 +98,60 @@ test('a capture lands at the end of today, and a blank one leaves nothing', asyn
   }
 })
 
-test('the Add button files the row; a click elsewhere keeps it for the next capture', async () => {
+test('Add lands the draft; Escape and a click elsewhere keep it, Delete throws it away, a relaunch brings it back', async () => {
   const ws = await launchWith(SOURCE)
   try {
-    const { page, app } = ws
+    const { app } = ws
+    let page = ws.page
     await gotoSection(page, 'Calendar')
     const opened = app.waitForEvent('window')
     await quickCaptureFromPalette(page)
-    const capture = await opened
-    const row = capture.locator('.capture-window .block-editor-input')
+    let capture = await opened
+    const row = (c: Page) => c.locator('.capture-window .block-editor-input')
 
-    // The Add button files it, as Enter does.
+    // The Add button lands it, as Enter does.
     await captureRow(capture, 'Added by the button')
     await capture.locator('.capture-add').click()
-    await expect(row).toHaveCount(0)
+    await expect(row(capture)).toHaveCount(0)
     await expect(text(page, 'Added by the button')).toBeVisible({ timeout: 10_000 })
 
-    // A click elsewhere: the window goes, the row stays the capture's.
+    // Escape puts the window away and keeps the draft.
     await quickCaptureFromPalette(page)
     await captureRow(capture, 'Half a thought')
-    await clickElsewhere(app)
-    await expect(text(page, 'Half a thought')).toBeVisible({ timeout: 10_000 })
+    await capture.keyboard.press('Escape')
     await quickCaptureFromPalette(page)
-    await expect(row).toHaveText('Half a thought')
-    await expect(row).toBeFocused()
-    await capture.keyboard.type(', finished')
-    await capture.keyboard.press('Enter')
-    await expect(text(page, 'Half a thought, finished')).toBeVisible({ timeout: 10_000 })
-    await expect.poll(() => readOrg(ws)).toMatch(/\* Added by the button\n[\s\S]*\* Half a thought, finished\n/)
+    await expect(row(capture)).toHaveText('Half a thought')
+    await expect(row(capture)).toBeFocused()
 
-    // A blank row has nothing to keep: it goes, and the next capture is new.
-    await quickCaptureFromPalette(page)
-    await captureRow(capture, '')
-    const blankId = await row.getAttribute('data-block-id')
+    // So does a click elsewhere.
+    await capture.keyboard.type(', more')
     await clickElsewhere(app)
     await quickCaptureFromPalette(page)
-    await expect(row).toHaveCount(1)
-    expect(await row.getAttribute('data-block-id')).not.toBe(blankId)
+    await expect(row(capture)).toHaveText('Half a thought, more')
+    await expect(text(page, 'Half a thought')).toHaveCount(0)
+    expect(readOrg(ws)).not.toContain('Half a thought')
 
-    // The row's menu keeps what the row holds, and Delete.
-    await row.click({ button: 'right' })
+    // The row's menu keeps what the row holds, and Delete, which throws the draft away.
+    await row(capture).click({ button: 'right' })
     await expect(capture.locator('.block-context-menu-item')).toHaveText([
       'Add tag', 'Add note', 'Add checkbox', 'Attach file…', 'Delete block',
     ])
+    await capture.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
+    await expect(row(capture)).toHaveCount(0)
+    await quickCaptureFromPalette(page)
+    await expect(row(capture)).toHaveText('')
+
+    // A draft outlives a relaunch.
+    await captureRow(capture, 'Kept across launches')
+    await capture.keyboard.press('Escape')
+    page = await ws.relaunch()
+    await gotoSection(page, 'Calendar')
+    const reopened = ws.app.waitForEvent('window')
+    await quickCaptureFromPalette(page)
+    capture = await reopened
+    await expect(row(capture)).toHaveText('Kept across launches')
+    await capture.keyboard.press('Enter')
+    await expect(text(page, 'Kept across launches')).toBeVisible({ timeout: 10_000 })
   } finally {
     await ws.close()
   }

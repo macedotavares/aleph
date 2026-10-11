@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type CSSProperties } from 'react'
-import { CAPTURE_SHADOW_ROOM, formatDayLabel, MONTH_NAMES, type CaptureRow } from '@aleph/shared'
+import { CAPTURE_SHADOW_ROOM, DAYS_BLOCK_ID, formatDayLabel, MONTH_NAMES, type BlockWithPlacement } from '@aleph/shared'
 import { NavigationProvider } from './contexts/NavigationContext.js'
 import { HistoryProvider } from './contexts/HistoryContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
@@ -20,13 +20,14 @@ import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { useQuickCapture } from './hooks/useQuickCapture.js'
 import type { RowGestures } from './lib/row-gestures.js'
 
-// Quick capture's window (W2, docs/plans/tabs-and-windows.md): one real row
-// at the end of today's day node, drawn by `OutlineItem` as any row is
-// (rule §10), with its tags, mentions, note, task box and fields. The window
-// only says when the row is done: Enter, the Add button, Escape or Cmd+W. It
-// holds one row, so Shift+Enter makes none, and leaving the row keeps it as
-// it is: the blank row goes when the window does. Its menu keeps what the row
-// holds and Delete.
+// Quick capture's window (W2, docs/plans/tabs-and-windows.md): one row, a
+// draft until Enter or the Add button lands it at the end of today's day node
+// (docs/plans/capture-draft.md), drawn by `OutlineItem` as any row is (rule
+// §10), with its tags, mentions, note and task box; the draft's data service
+// answers for it. Escape and Cmd+W put the window away and keep the draft;
+// the menu's Delete throws it away. It holds one row, so Shift+Enter makes
+// none and Backspace on an empty one does nothing. Its menu keeps what the
+// row holds and Delete.
 
 export default function CaptureApp() {
   useDrawnCaret()
@@ -51,31 +52,33 @@ export default function CaptureApp() {
 }
 
 const noop = () => {}
+const NO_ANCESTORS: string[] = []
 
 /** The row menu's entries the capture offers: what the row holds, and Delete. */
 const CAPTURE_MENU = new Set(['edit-label', 'add-tag', 'note', 'checkbox', 'attach-file', 'delete'])
 const captureOffers = (id: string) => CAPTURE_MENU.has(id) || id.startsWith('set-field-')
 
 function CaptureBox() {
-  const { capture, shown, finish, remove } = useQuickCapture()
+  const { row, shown, land, putAway, discard } = useQuickCapture()
   const gestures = useMemo<RowGestures>(
     () => ({
-      onEnter: () => finish(),
-      onEnterEmpty: () => finish(),
+      onEnter: () => land(),
+      onEnterEmpty: () => land(),
       onShiftEnter: noop,
+      onBackspaceEmpty: noop,
       onBlur: noop,
-      onDelete: () => void remove(),
+      onDelete: () => void discard(),
       menuOffers: captureOffers,
       onEditorKeyDown: (e, row) => {
         if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false
         // An open `@`, `#` or `/` menu takes Escape first: the editor closes it.
         if (row.mentionActive || row.tagActive || document.querySelector('.mention-autocomplete') !== null) return false
         e.preventDefault()
-        void finish()
+        void putAway()
         return true
       },
     }),
-    [finish, remove],
+    [land, putAway, discard],
   )
   const now = new Date()
   const day = formatDayLabel(now.getDate(), MONTH_NAMES[now.getMonth()]!, now.getFullYear())
@@ -87,11 +90,11 @@ function CaptureBox() {
           <span className="capture-where-today">Today</span>
           <span>{day}</span>
         </div>
-        {capture !== null && (
+        {row !== null && (
           <div className="capture-entry">
             <OutlinerShell collapseStorageKey={null} className="outliner capture-outline">
               <ExpansionDepthBoundary>
-                <CaptureRowItem key={capture.item.block.id} capture={capture} gestures={gestures} shown={shown} />
+                <CaptureRowItem key={row.block.id} row={row} gestures={gestures} shown={shown} />
               </ExpansionDepthBoundary>
             </OutlinerShell>
             <button
@@ -101,7 +104,7 @@ function CaptureBox() {
               title="Add to today (Enter)"
               // The row keeps the caret until the capture ends, which saves it.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void finish()}
+              onClick={() => void land()}
             >
               <Icon name="arrow_enter_left" size={20} />
             </button>
@@ -112,20 +115,23 @@ function CaptureBox() {
   )
 }
 
-function CaptureRowItem({ capture, gestures, shown }: { capture: CaptureRow; gestures: RowGestures; shown: number }) {
+// The draft sits under the calendar, where it lands, with no day of its own
+// yet, so none is made to show it. Its ancestors are none: under the Days
+// anchor in its chain, it would be drawn as a year.
+function CaptureRowItem({ row, gestures, shown }: { row: BlockWithPlacement; gestures: RowGestures; shown: number }) {
   const { requestFocus } = useOutlinerContext()
   // Each time the window comes back to the row, the caret goes back into it.
   useEffect(() => {
-    requestFocus(capture.item.block.id)
-  }, [capture.item.block.id, requestFocus, shown])
+    requestFocus(row.block.id)
+  }, [row.block.id, requestFocus, shown])
   return (
     <OutlineItem
-      item={capture.item}
-      parentBlockId={capture.dayId}
-      grandparentBlockId={capture.monthId}
-      siblings={[capture.item]}
+      item={row}
+      parentBlockId={DAYS_BLOCK_ID}
+      grandparentBlockId={null}
+      siblings={[row]}
       selfIndex={0}
-      ancestorIds={[capture.dayId]}
+      ancestorIds={NO_ANCESTORS}
       onHoist={noop}
       calendarMeta={null}
       parentIsCalendarBlock

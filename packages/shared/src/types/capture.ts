@@ -1,8 +1,9 @@
-import type { BlockWithPlacement } from './block.js'
+import type { TaskState } from './block.js'
 
 /**
  * Quick capture (W2, docs/plans/tabs-and-windows.md): a global key opens a
- * small window holding one real row, made at the end of today's day node.
+ * small window holding one row, a draft until Enter lands it at the end of
+ * today's day node (docs/plans/capture-draft.md).
  */
 
 /** The action Settings › Shortcuts lists the global key under. */
@@ -21,11 +22,45 @@ export const CAPTURE_BOX_WIDTH = 600
  */
 export const CAPTURE_SHADOW_ROOM = 32
 
-/** The row a capture made, and the day it lands in. */
-export interface CaptureRow {
-  item: BlockWithPlacement
-  dayId: string
-  monthId: string
+/**
+ * A capture not landed yet (docs/plans/capture-draft.md): what its row holds
+ * in the capture window, which nothing else sees until Enter or the Add
+ * button lands it in today. Saved with the app, never in the workspace file.
+ */
+export interface CaptureDraft {
+  /** The id the window's row goes by. The row that lands gets its own. */
+  id: string
+  content: string
+  note: string
+  /** Its tags, by name, in the order given. */
+  tags: string[]
+  task: TaskState | null
+  createdAt: number
+}
+
+/** An empty draft. */
+export function newCaptureDraft(id: string, now: number): CaptureDraft {
+  return { id, content: '', note: '', tags: [], task: null, createdAt: now }
+}
+
+/** Whether the draft holds nothing to land: no text, note, tag or checkbox. */
+export function isBlankDraft(d: CaptureDraft): boolean {
+  return d.content.trim() === '' && d.note.trim() === '' && d.tags.length === 0 && d.task === null
+}
+
+/** Whether `v` is a draft, as the saved file is read back. */
+export function isCaptureDraft(v: unknown): v is CaptureDraft {
+  if (typeof v !== 'object' || v === null) return false
+  const d = v as Record<string, unknown>
+  return (
+    typeof d['id'] === 'string' &&
+    typeof d['content'] === 'string' &&
+    typeof d['note'] === 'string' &&
+    Array.isArray(d['tags']) &&
+    d['tags'].every((t) => typeof t === 'string') &&
+    (d['task'] === null || d['task'] === 'todo' || d['task'] === 'done') &&
+    typeof d['createdAt'] === 'number'
+  )
 }
 
 /** Whether the main process holds the global key: `keys` null when there are none. */

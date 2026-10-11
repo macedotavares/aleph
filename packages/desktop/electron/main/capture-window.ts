@@ -1,28 +1,31 @@
 // Quick capture (W2, docs/plans/tabs-and-windows.md): the global key, and
-// the small window it opens over whatever app is in front, holding one real
-// row at the end of today's day node.
+// the small window it opens over whatever app is in front, holding one row,
+// a draft until Enter lands it at the end of today's day node
+// (docs/plans/capture-draft.md).
 //
 // The window is made on the first press and kept hidden after, so the next
-// press shows it at once. The renderer makes the row and ends it through the
-// data channels (`start_capture`, `end_capture`), which the walk log and the
-// other windows hear as any write; this module only shows, sizes and hides
-// the window, holds the key, and remembers the row the window is on, so a
-// blank one still goes when Aleph quits with the window open.
+// press shows it at once. The renderer holds the draft and lands it through
+// the data channel `file_capture`, which the walk log and the other windows
+// hear as any write; this module shows, sizes and hides the window, holds
+// the key, and keeps the draft in a file beside the workspace's index, so a
+// quit or a crash doesn't lose it.
 //
-// A click elsewhere puts the window away and keeps the row the capture's:
-// the next press brings it back as it was left (Miguel's ask, 2026-10-11).
+// A click elsewhere puts the window away and keeps the draft: the next press
+// brings it back as it was left (Miguel's ask, 2026-10-11).
 
 import { app, BrowserWindow, globalShortcut, ipcMain, screen, type BrowserWindowConstructorOptions, type WebContents } from 'electron'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import {
   acceleratorOf,
   CAPTURE_BOX_WIDTH,
   CAPTURE_SHADOW_ROOM,
+  isBlankDraft,
+  isCaptureDraft,
   QUICK_CAPTURE_ACTION,
   QUICK_CAPTURE_KEYS,
+  type CaptureDraft,
   type CaptureKeyStatus,
 } from '@aleph/shared'
-import type { Ctx } from './services/context.js'
-import { endCapture } from './services/quick-capture.js'
 import type { PreferenceStore } from './preferences.js'
 
 // The row's box sits at the top, with clear room around it for the shadow
@@ -33,7 +36,8 @@ const HEIGHT = 440 + CAPTURE_SHADOW_ROOM
 
 export interface QuickCaptureDeps {
   preferences: PreferenceStore | null
-  getCtx: () => Ctx | null
+  /** Where the open workspace's draft is kept: `capture-draft.json` beside its index. Null with none open. */
+  draftFile: () => string | null
   /** The options every window shares: its preload and sandbox. */
   windowOptions: BrowserWindowConstructorOptions
   /** Load the renderer into `win`, at `hash`. */
@@ -50,8 +54,6 @@ let capturing = false
 let dialogs = 0
 /** The renderer is listening for the next capture. */
 let listening = false
-/** The row the open capture holds, kept while a click elsewhere has put the window away. */
-let row: string | null = null
 /** The key was pressed over another app: it gets the keys back after. */
 let cameFromElsewhere = false
 let status: CaptureKeyStatus = { keys: QUICK_CAPTURE_KEYS, registered: false }
@@ -63,8 +65,8 @@ export function isCaptureWindow(w: BrowserWindow | null | undefined): boolean {
 }
 
 /**
- * Open the capture, or bring the open one forward. One a click elsewhere put
- * away comes back with its row: the renderer, still holding it, resumes it.
+ * Open the capture, or bring the open one forward. One put away comes back
+ * with its draft, which the renderer still holds.
  */
 export function openCapture(): void {
   if (deps === null) return
@@ -151,7 +153,6 @@ function place(w: BrowserWindow): void {
 /** The window went: hidden for the next press, and the keys given back. */
 function finish(): void {
   capturing = false
-  row = null
   if (win === null || win.isDestroyed()) return
   const wasShown = win.isVisible()
   win.hide()
@@ -161,10 +162,9 @@ function finish(): void {
 }
 
 /**
- * A click elsewhere: the window goes, and the row stays the capture's, for
- * the next press to bring back. The app clicked keeps the keys, so Aleph
- * doesn't hide. The renderer settles the row (`aleph:capture-pause`): a blank
- * one goes, as at Escape, and the next press starts over.
+ * A click elsewhere: the window goes, and the draft stays, for the next
+ * press to bring back. The app clicked keeps the keys, so Aleph doesn't
+ * hide. The renderer saves the draft at once (`aleph:capture-pause`).
  */
 function putAway(): void {
   if (win === null || win.isDestroyed() || !capturing || dialogs > 0) return
@@ -208,16 +208,28 @@ export function refreshCaptureKey(): void {
   status = { keys, registered }
 }
 
-/** A blank row the open capture holds goes before Aleph quits. */
-export function endOpenCapture(): void {
-  const ctx = deps?.getCtx() ?? null
-  if (ctx === null || row === null) return
+/** The open workspace's draft, as last saved; null when there is none. */
+function readDraft(): CaptureDraft | null {
+  const file = deps?.draftFile() ?? null
+  if (file === null) return null
   try {
-    endCapture(ctx, row)
-  } catch (err) {
-    console.error('[capture] the open capture did not end', err)
+    const draft: unknown = JSON.parse(readFileSync(file, 'utf8'))
+    return isCaptureDraft(draft) ? draft : null
+  } catch {
+    return null
   }
-  row = null
+}
+
+/** Keep the draft; a blank one, or none (landed, thrown away), removes the file. */
+function writeDraft(draft: unknown): void {
+  const file = deps?.draftFile() ?? null
+  if (file === null) return
+  try {
+    if (isCaptureDraft(draft) && !isBlankDraft(draft)) writeFileSync(file, `${JSON.stringify(draft)}\n`, 'utf8')
+    else rmSync(file, { force: true })
+  } catch (err) {
+    console.error('[capture] the draft was not saved', err)
+  }
 }
 
 /** Hold the key, and answer the capture window's calls. */
@@ -234,8 +246,12 @@ export function installQuickCapture(d: QuickCaptureDeps): void {
     listening = true
     return capturing
   })
-  ipcMain.handle('aleph:capture_row', (event, blockId: string) => {
-    if (isCaptureWindow(BrowserWindow.fromWebContents(event.sender)) && typeof blockId === 'string') row = blockId
+  // The draft, kept beside the workspace's index between captures and launches.
+  ipcMain.handle('aleph:capture_draft', event =>
+    isCaptureWindow(BrowserWindow.fromWebContents(event.sender)) ? readDraft() : null,
+  )
+  ipcMain.handle('aleph:save_capture_draft', (event, draft: unknown) => {
+    if (isCaptureWindow(BrowserWindow.fromWebContents(event.sender))) writeDraft(draft)
   })
   ipcMain.handle('aleph:capture_done', event => {
     if (isCaptureWindow(BrowserWindow.fromWebContents(event.sender))) finish()

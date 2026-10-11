@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, BlockView, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
+import type { BlockKind, BlockView, CaptureDraft, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -255,9 +255,7 @@ export const HANDLERS: Record<string, Handler> = {
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),
 
   // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
-  start_capture: c => quickCapture.startCapture(c),
-  end_capture: (c, x) => quickCapture.endCapture(c, a(x, 'blockId')),
-  resume_capture: (c, x) => quickCapture.resumeCapture(c, a(x, 'blockId')),
+  file_capture: (c, x) => quickCapture.fileCapture(c, a<CaptureDraft>(x, 'draft')),
 
   // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),

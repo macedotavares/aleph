@@ -1,5 +1,5 @@
 import type {
-  CaptureRow,
+  CaptureDraft,
   HiddenBlockField,
   NodeVersion,
   OpenedVersion,
@@ -368,12 +368,8 @@ export interface LocalDataService {
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   /** The definitions of a block's fields that accept a node as a value (FD1). */
   fieldsTakingNode(holderId: string, nodeId: string): Promise<string[]>
-  /** Quick capture's row, at the end of today's day node (W2). */
-  startCapture(): Promise<CaptureRow>
-  /** The capture window went: a blank row goes. Returns whether it went. */
-  endCapture(blockId: string): Promise<boolean>
-  /** The open capture's row as its window comes back after a click elsewhere; null when it is gone or no longer under today. */
-  resumeCapture(blockId: string): Promise<CaptureRow | null>
+  /** Quick capture's draft, landed at the end of today (W2, docs/plans/capture-draft.md); null for a blank one. */
+  fileCapture(draft: CaptureDraft): Promise<BlockWithPlacement | null>
   /** How the list under a block shows (V1, docs/plans/views.md); null clears it. */
   getBlockView(blockId: string): Promise<BlockView | null>
   setBlockView(blockId: string, view: BlockView | null): Promise<void>
@@ -650,9 +646,7 @@ class ElectronLocalDataService implements LocalDataService {
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   fieldsTakingNode(holderId: string, nodeId: string) { return ipc.fieldsTakingNode(holderId, nodeId) }
-  startCapture() { return ipc.startCapture() }
-  endCapture(blockId: string) { return ipc.endCapture(blockId) }
-  resumeCapture(blockId: string) { return ipc.resumeCapture(blockId) }
+  fileCapture(draft: CaptureDraft) { return ipc.fileCapture(draft) }
   getBlockView(blockId: string) { return ipc.getBlockView(blockId) }
   viewFieldIds(blockId: string) { return ipc.viewFieldIds(blockId) }
   setBlockView(blockId: string, view: BlockView | null) { return ipc.setBlockView(blockId, view) }
@@ -663,8 +657,15 @@ class ElectronLocalDataService implements LocalDataService {
 
 // Raw service: speaks directly to the main process. Used by the history
 // replay path, by the typing autosave (so each keystroke isn't recorded), and
-// by callers that need to bypass history.
-export const rawLocalDataService: LocalDataService = new ElectronLocalDataService()
+// by callers that need to bypass history. In quick capture's window it
+// answers for the draft itself (./capture-draft.ts), under typing and history
+// alike.
+import { IN_CAPTURE_WINDOW, withCaptureDraft } from './capture-draft.js'
+
+const electronLocalDataService = new ElectronLocalDataService()
+export const rawLocalDataService: LocalDataService = IN_CAPTURE_WINDOW
+  ? withCaptureDraft(electronLocalDataService)
+  : electronLocalDataService
 
 // Recorded service: every mutating call auto-records a typed history command
 // for the methods whose inverse is derivable from input + a single read. The

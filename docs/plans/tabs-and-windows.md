@@ -140,13 +140,16 @@ split panes follow on the tab model.
   first capture took Aleph out of the Dock and the app switcher.
 - Revised 2026-10-11, from your look at it on a real screen:
   - **A click elsewhere** puts the window away (`blur`, `putAway` in
-    `capture-window.ts`) and keeps the row the capture's. The renderer saves
-    its last typing and ends a blank one (`aleph:capture-pause`). The next
-    press brings the row back with the caret in it (`resumeCapture`, the
-    data channel `resume_capture`), or makes a new one if the row went to
-    the trash or out of today meanwhile. Aleph doesn't hide: the app clicked
-    has the keys. A dialog the window opens (Attach file…) holds it
-    (`overCapture`).
+    `capture-window.ts`) and keeps what was typed for the next press, with
+    the caret back in it. Aleph doesn't hide: the app clicked has the keys.
+    A dialog the window opens (Attach file…) holds it (`overCapture`).
+  - **The row is a draft until Enter** (later the same day, your answer to
+    the `[ASK FIRST]` item): nothing reaches the day, the index or the file
+    before Enter or Add; Escape keeps the draft; a quit or a crash keeps it.
+    [`capture-draft.md`](./capture-draft.md) has the design. It replaces the
+    row made at the window's opening: `start_capture`, `end_capture`,
+    `isBlankCapture`, `capture_row` and the blank row's going at quit are
+    gone.
   - **An Add button** (`.capture-add`) at the end of the row's last line
     files it as Enter does.
   - **The row's menu** keeps Add tag, Add note, Add checkbox, Attach file…,
