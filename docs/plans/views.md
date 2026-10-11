@@ -84,7 +84,8 @@ done state) leave the list.
 **Saying so.** A row whose list has a view shows a muted chip naming it
 ("Created ↓ · By status · Done hidden"), the sentence in its tooltip, on
 a line of its own under the row's text while the row is open (2026-10-11,
-below); on a page, under the title. A click opens View….
+below); on a page, the last line under the title, below its tags and
+note, as on a row (2026-10-11). A click opens View….
 
 ## Not in V1
 

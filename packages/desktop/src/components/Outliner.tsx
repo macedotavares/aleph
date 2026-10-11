@@ -754,12 +754,6 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           {decoration.trailingChips}
         </div>
       )}
-      {block?.view !== undefined && (
-        // How the page's list shows (V1).
-        <div className="hoist-title-view">
-          <ViewChip blockId={blockId} parentBlockId={parentId ?? null} view={block.view} />
-        </div>
-      )}
       {role.role === 'property-definition' && decoration.editors && (
         // The hoisted title is its own renderer — it has no `below` slot,
         // so a definition hoisted into its own page showed none of the
@@ -800,6 +794,14 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onSelect={applyTagAndAdd}
           onCreate={createTagFromQuery}
         />
+      )}
+      {block?.view !== undefined && (
+        // How the page's list shows (V1): the last line above the list, as
+        // on a row, under the title's tags and note (2026-10-11: above them,
+        // the tags' pull toward the title laid them over it).
+        <div className="hoist-title-view">
+          <ViewChip blockId={blockId} parentBlockId={parentId ?? null} view={block.view} />
+        </div>
       )}
       {hasMenu && (
         <BlockMenu
@@ -1293,18 +1295,14 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     <div>
       {/* A no-break space holds the line while the blocks load. A day's
           page shows its list: the View button and the view's chip, as a
-          hoisted page has them (V1; TASKS.md, 2026-10-11). */}
+          hoisted page has them (V1; TASKS.md, 2026-10-11), the chip the
+          last line above the list. */}
       <div className="section-title-wrapper">
         <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
         {isDay && (
           <PageViewButton blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock?.view} />
         )}
       </div>
-      {isDay && hoistedBlock?.view !== undefined && (
-        <div className="hoist-title-view">
-          <ViewChip blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock.view} />
-        </div>
-      )}
       {hasMenu && (
         <BlockMenu
           at={menuPos}
@@ -1360,6 +1358,11 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           >
             <Icon name="calendar_ltr" size={16} />
           </button>
+        </div>
+      )}
+      {isDay && hoistedBlock?.view !== undefined && (
+        <div className="hoist-title-view">
+          <ViewChip blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock.view} />
         </div>
       )}
       {pickerAnchor && (

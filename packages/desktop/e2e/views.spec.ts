@@ -372,3 +372,35 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     await ws.close()
   }
 })
+
+test("a page's view chip sits under the title's tags, clear of them", async () => {
+  // The chip sat above the tags, which pull up toward the title, so the two
+  // overlapped (2026-10-11, with a screenshot).
+  const PAGE = id(30)
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Letter  :email:
+${drawer(PAGE, ':SORT: text\n')}**** b
+${drawer(id(31))}**** a
+${drawer(id(32))}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** email
+${drawer(id(33))}`)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await row(page, PAGE).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title-view .view-chip')).toBeVisible()
+    const box = (sel: string) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)
+    const title = await box('.hoist-title')
+    const tags = await box('.hoist-title-tags')
+    const chip = await box('.hoist-title-view .view-chip')
+    const first = await box('.outline-item-row[data-placement-id]')
+    // The tags close under the title; the chip below them with room between,
+    // and off the list's first row.
+    expect(tags.top - title.bottom).toBeLessThanOrEqual(8)
+    expect(chip.top - tags.bottom).toBeGreaterThanOrEqual(12)
+    expect(first.top - chip.bottom).toBeGreaterThanOrEqual(4)
+  } finally {
+    await ws.close()
+  }
+})

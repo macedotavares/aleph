@@ -5551,10 +5551,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--ink);
 }
 
+/* Under a page's title: the last line above the list, after the title's own
+   lines (tags, other names, a note), which keep close to the title. The
+   title's 12px end sets it apart from them; 8px below keeps it off the list
+   or the Properties under it (2026-10-11). */
 .hoist-title-view {
   display: flex;
   align-items: center;
-  margin-top: var(--space-2);
+  margin: var(--space-2) 0 var(--space-4);
 }
 
 /* Under a row, while its list is open: a line of its own in the text column,

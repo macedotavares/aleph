@@ -2865,7 +2865,8 @@ a view, set on a parent or a search node and kept in the file on it
   dragged in from elsewhere land in their sorted place.
 - **The chip.** A row whose list has a view names it on a line of its
   own under its text, muted ("Created ↓ · By status · Done hidden"), the
-  sentence in its tooltip, while the row is open; a page, under its title.
+  sentence in its tooltip, while the row is open; a page, as the last line
+  under its title, below its tags and note.
   A click opens View…; "Clear" beside it, centred on the chip, takes the
   view off.
 
