@@ -90,6 +90,81 @@ test('a grouped, sorted list shows each group under its value, and says so on it
   }
 })
 
+// On the row's line, at the right, the chip read as the page's (Home's first
+// row) and pushed the row's tags onto a line of their own (2026-10-11). It
+// says how the list under the row shows, so it shows with that list.
+test("a row's view shows under its text, and only while the row is open", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const chip = row(page, FRUIT).locator('.view-chip')
+    await expect(row(page, FRUIT)).toBeVisible()
+    await expect(chip).toHaveCount(0)
+    await open(page, FRUIT)
+    await expect(chip).toHaveText('Text ↑ · By status')
+    const under = await page.evaluate((id) => {
+      const r = document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`)!
+      const text = r.querySelector('.block-editor-input')!.getBoundingClientRect()
+      return r.querySelector('.view-chip')!.getBoundingClientRect().top >= text.bottom
+    }, FRUIT)
+    expect(under).toBe(true)
+    await open(page, FRUIT)
+    await expect(chip).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+// View… read the view once, when it opened: an undo while it was open left
+// it showing the old view, and its next change saved that back.
+test('View… follows an undo made while it is open', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Fruit').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const panel = page.locator('.view-panel')
+    const groupBy = panel.getByLabel('Group by')
+    await groupBy.selectOption({ label: 'None' })
+    await expect.poll(() => drawerOf(ws, FRUIT)).not.toContain(':GROUP:')
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':GROUP: field status\n')
+    await expect(groupBy).toHaveValue(STATUS)
+    // A change after it keeps the group the undo put back.
+    await panel.getByRole('radio', { name: 'Hide' }).click()
+    await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':FILTER: hide-done\n')
+    expect(drawerOf(ws, FRUIT)).toContain(':GROUP: field status\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A field in the trash keeps its place in a view until the next open
+// settles it; View… listed only the Properties anchor's fields, so its
+// select fell back to "None" while the list stayed grouped.
+test('View… names the field a view groups by after the field goes to the trash', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Properties')
+    await text(page, 'status').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
+    const confirm = page.getByRole('alertdialog')
+    if (await confirm.isVisible().catch(() => false)) await confirm.getByRole('button', { name: /Delete|Move/ }).click()
+    await expect(text(page, 'status')).toHaveCount(0)
+    await gotoSection(page, 'Home')
+    await text(page, 'Fruit').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const groupBy = page.locator('.view-panel').getByLabel('Group by')
+    await expect(groupBy).toHaveValue(STATUS)
+    await expect(groupBy.locator('option:checked')).toHaveText('status')
+  } finally {
+    await ws.close()
+  }
+})
+
 test("View… offers the fields the list's rows have, and no others", async () => {
   const ws = await launchWith(SOURCE)
   try {
@@ -164,6 +239,7 @@ test('Clear sits centred beside the chip, on the row and under the title', async
         }
         return Math.abs(mid('.view-chip') - mid('.view-chip-clear'))
       }, scope)
+    await open(page, FRUIT)
     await expect(row(page, FRUIT).locator('.view-chip-clear')).toBeVisible()
     expect(await apart(`.outline-item-row[data-row-block-id="${FRUIT}"]`)).toBeLessThanOrEqual(0.5)
     await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()

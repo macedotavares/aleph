@@ -5,7 +5,8 @@ import { Select } from './buttons/Select.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useChildren } from '../hooks/useChildren.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useFieldName } from '../hooks/useFieldName.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -13,8 +14,11 @@ import { contentToPlainText } from '../lib/render-links.js'
 // Sort by its text, its times or a field, either way; group by a field;
 // hide completed tasks. Each change is saved at once, one undo step, and
 // kept in the file on the block; the file keeps your order. The fields
-// offered are those that apply to the list's rows, and the one set. Clear
-// takes the whole view off at once, one undo step.
+// offered are those that apply to the list's rows, and the one set, by its
+// name even once it has left the Properties anchor (a field in the trash,
+// until the next open settles it). Clear takes the whole view off at once,
+// one undo step. The panel reads the view again on each change to the block
+// or its list, so an undo while it is open shows here (2026-10-11).
 
 const NONE = ''
 
@@ -56,6 +60,12 @@ export function ViewPanel({
   const [view, setView] = useState<BlockView | null>(null)
   const [applicable, setApplicable] = useState<ReadonlySet<string> | null>(null)
   const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
+  const blockVersion = useTopicVersion(`block:${blockId}`)
+  const childrenVersion = useTopicVersion(`children:${blockId}`)
+  const searchVersion = useTopicVersion(`search:${blockId}`)
+  const sortFieldId = view?.sort?.by === 'field' ? view.sort.propertyId : null
+  const sortFieldName = useFieldName(sortFieldId)
+  const groupFieldName = useFieldName(view?.groupPropertyId ?? null)
 
   useEffect(() => {
     let cancelled = false
@@ -67,7 +77,7 @@ export function ViewPanel({
     return () => {
       cancelled = true
     }
-  }, [blockId])
+  }, [blockId, blockVersion, childrenVersion, searchVersion])
 
   const save = async (next: BlockView) => {
     setView(next)
@@ -81,6 +91,9 @@ export function ViewPanel({
     .map((d) => ({ id: d.block.id, name: contentToPlainText(d.block.content).trim() }))
     .filter((f) => f.name !== '' && (applicable.has(f.id) || set.has(f.id)))
     .sort((a, b) => a.name.localeCompare(b.name))
+  for (const [id, name] of [[sortFieldId, sortFieldName], [view.groupPropertyId, groupFieldName]] as const) {
+    if (id !== null && !fields.some((f) => f.id === id)) fields.push({ id, name })
+  }
   const sortBy = (value: string) => {
     if (value === NONE) return void save({ ...view, sort: null })
     const [by, id] = value.startsWith('field:') ? ['field', value.slice('field:'.length)] : [value, null]

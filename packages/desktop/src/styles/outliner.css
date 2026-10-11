@@ -453,7 +453,7 @@ body.outliner-dnd-active * {
    the text, the line runs down their left. The indent they take is padding
    here, and the line is painted at the guide's x (9px, the children's
    `::before`), since the children's body clips anything reaching up. */
-.outline-item:not(.block-properties-item):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews) {
+.outline-item:not(.block-properties-item):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews, .row-view) {
   flex-basis: calc(100% - 9px);
   margin-left: 9px;
   padding-left: 15px;
@@ -5271,7 +5271,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: none;
 }
 
-.portal-view .outline-item-row > :is(.block-note--row, .attachment-previews) {
+.portal-view .outline-item-row > :is(.block-note--row, .attachment-previews, .row-view) {
   background: none;
 }
 
@@ -5555,6 +5555,19 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: flex;
   align-items: center;
   margin-top: var(--space-2);
+}
+
+/* Under a row, while its list is open: a line of its own in the text column,
+   as a note's (20px toggle + 4px gap), clear of the row's tags and of the
+   page's View button (2026-10-11). Its space below reaches 1px into the
+   row's bottom margin, as a note's does, so the guide meets the children's. */
+.row-view {
+  flex: 0 0 calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0 0 -1px 24px;
+  padding-bottom: calc(var(--space-1) + 1px);
 }
 
 /* "Clear" beside the chip: the word alone, in the faint ink, ink on hover.

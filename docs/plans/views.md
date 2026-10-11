@@ -81,9 +81,10 @@ has, is text here.
 **Hide completed.** Done tasks (a ticked checkbox, or a tag's task in its
 done state) leave the list.
 
-**Saying so.** A row whose list has a view shows a muted chip after its
-text naming it ("Created ↓ · By status · Done hidden"), the sentence in
-its tooltip; on a page, under the title. A click opens View….
+**Saying so.** A row whose list has a view shows a muted chip naming it
+("Created ↓ · By status · Done hidden"), the sentence in its tooltip, on
+a line of its own under the row's text while the row is open (2026-10-11,
+below); on a page, under the title. A click opens View….
 
 ## Not in V1
 
@@ -155,3 +156,19 @@ its tooltip; on a page, under the title. A click opens View….
   its right-click. The main process already applied a parent's view to any
   list and the file already carried the keys on any heading; a sort on Home
   is `:SORT: text` in Home's drawer. `e2e/views.spec.ts` holds it.
+
+- 2026-10-11, your look at Home: Home's panel said "Your order" while
+  "Created ↓ Clear" sat on its first row. Home had no view; the chip was
+  the Tarefas search node's own (`:SORT: created desc`), drawn at the
+  row's right, where it read as the page's and pushed the row's tags onto
+  a line of their own. A row's chip now has a line of its own under the
+  row's text, after its note, in the text column (`.row-view`), and shows
+  only while the row is open (`collapsed` false), when its list is on
+  screen. The audit of the other places found two more: View… read the
+  view once, when it opened, so an undo while it was open left it showing
+  the old view, and its next change saved that back (it now reads again on
+  the block's, its list's and its results' topics); and a field in the
+  trash, which a view keeps until the next open settles it, dropped out of
+  the panel's options, so the select fell back to "Your order" or "None"
+  (the field the view names keeps its option, by name, `useFieldName`).
+  `e2e/views.spec.ts` holds all three.

@@ -2843,7 +2843,8 @@ a view, set on a parent or a search node and kept in the file on it
   wherever the list shows, and to a search node's results.
   The fields offered are those that apply to the list's rows (their tags
   bind them, inherited ones included, or a row holds a value in one), and
-  the one set.
+  the one set, by name even once it is in the trash. The panel follows
+  the view while it is open, an undo included.
 - **Sorting** compares text as it reads, numbers by value; a field by its
   first value: an option by its place among the field's options, a number
   as one, a date by its day. Rows with no value come last either way; ties
@@ -2862,10 +2863,11 @@ a view, set on a parent or a search node and kept in the file on it
   a drag within the list) in a sorted list asks "Turn the sort off?"
   first: yes turns it off, keeping the group and filter, and moves. Rows
   dragged in from elsewhere land in their sorted place.
-- **The chip.** A row whose list has a view names it after its text,
-  muted ("Created ↓ · By status · Done hidden"), the sentence in its
-  tooltip; a page, under its title. A click opens View…; "Clear" beside
-  it, centred on the chip, takes the view off.
+- **The chip.** A row whose list has a view names it on a line of its
+  own under its text, muted ("Created ↓ · By status · Done hidden"), the
+  sentence in its tooltip, while the row is open; a page, under its title.
+  A click opens View…; "Clear" beside it, centred on the chip, takes the
+  view off.
 
 Not built: copying a view with a Duplicate or a paste, a second sort key,
 grouping by tag. The sidebar's pins and a link's peek show the filter in
