@@ -3038,8 +3038,10 @@ panel away and keep the draft for the next press, an open menu closing
 first; emptying it, or the row menu's Delete, throws it away. The row's
 menu keeps what the row holds (a tag, a note, a checkbox, a file) and
 Delete; Shift+Enter makes no second row. The panel's clear part lets clicks
-through to the app below. Pressed over another app, that app has the keys
-again when the panel goes (Aleph hides). A global key needs Cmd, Ctrl or
+through to the app below. The panel never brings Aleph forward: pressed
+over another app, that app has the keys again when the panel goes, and an
+Aleph window that had them gets them back; Aleph's windows stay where they
+are. A global key needs Cmd, Ctrl or
 Option, or is an F key; Settings says when macOS or another app holds the
 ones given. The palette offers "Quick capture" too.
 

@@ -97,7 +97,8 @@ split panes follow on the tab model.
   holds one row.
 - **Back to where you were**: pressed over another app, that app has the
   keys again when the window goes. When showing the window brought Aleph
-  forward, Aleph hides as it goes.
+  forward, Aleph hides as it goes. (Changed 2026-10-11, below: the panel
+  never brings Aleph forward, and Aleph never hides.)
 - **Two windows, one index**: the capture window's writes reach every
   other window as W1's do.
 - **Choices made overnight**, yours to change: the window stays when you
@@ -150,6 +151,15 @@ split panes follow on the tab model.
     row made at the window's opening: `start_capture`, `end_capture`,
     `isBlankCapture`, `capture_row` and the blank row's going at quit are
     gone.
+  - **Aleph never hides** (your report: with Aleph's window on one screen
+    and the capture on another, landing the row hid Aleph). Electron 44
+    shows and focuses a `panel` window without activating the app
+    (`NativeWindowMac::Show` and `Focus`), so the app in front stays the
+    active one and takes its keys back by itself; the `app.hide()` that
+    ended a capture pressed over another app had no job, and hid every
+    Aleph window. Now the Aleph window that had the keys when the key was
+    pressed gets them back (`returnTo`), and a click elsewhere leaves them
+    with the window clicked.
   - **An Add button** (`.capture-add`) at the end of the row's last line
     files it as Enter does.
   - **The row's menu** keeps Add tag, Add note, Add checkbox, Attach file…,

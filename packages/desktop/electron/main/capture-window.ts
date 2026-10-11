@@ -54,8 +54,13 @@ let capturing = false
 let dialogs = 0
 /** The renderer is listening for the next capture. */
 let listening = false
-/** The key was pressed over another app: it gets the keys back after. */
-let cameFromElsewhere = false
+/**
+ * The Aleph window that had the keys when the capture opened, which gets them
+ * back as it ends; null when another app had them. A panel never activates
+ * Aleph (Electron shows and focuses one without it), so that app is still the
+ * active one and takes its keys back by itself.
+ */
+let returnTo: BrowserWindow | null = null
 let status: CaptureKeyStatus = { keys: QUICK_CAPTURE_KEYS, registered: false }
 let held: string | null = null
 
@@ -75,7 +80,7 @@ export function openCapture(): void {
     return
   }
   const focused = BrowserWindow.getFocusedWindow()
-  cameFromElsewhere = focused === null
+  returnTo = focused !== null && !isCaptureWindow(focused) ? focused : null
   capturing = true
   if (win === null || win.isDestroyed()) {
     win = makeWindow(deps)
@@ -150,25 +155,32 @@ function place(w: BrowserWindow): void {
   })
 }
 
-/** The window went: hidden for the next press, and the keys given back. */
+/**
+ * The window went: hidden for the next press, and the keys given back to the
+ * Aleph window that had them. Aleph itself never hides: it hid every window
+ * it had, a main window on another screen included (Miguel's report,
+ * 2026-10-11).
+ */
 function finish(): void {
   capturing = false
   if (win === null || win.isDestroyed()) return
   const wasShown = win.isVisible()
   win.hide()
-  // Showing the window brought Aleph forward over the app the key was
-  // pressed in; hiding Aleph hands that app its keys back.
-  if (wasShown && cameFromElsewhere && process.platform === 'darwin') app.hide()
+  const back = returnTo
+  returnTo = null
+  if (wasShown && back !== null && !back.isDestroyed() && back.isVisible()) back.focus()
 }
 
 /**
  * A click elsewhere: the window goes, and the draft stays, for the next
- * press to bring back. The app clicked keeps the keys, so Aleph doesn't
- * hide. The renderer saves the draft at once (`aleph:capture-pause`).
+ * press to bring back. The window clicked keeps the keys. The renderer saves
+ * the draft at once (`aleph:capture-pause`).
  */
 function putAway(): void {
   if (win === null || win.isDestroyed() || !capturing || dialogs > 0) return
   capturing = false
+  // The window clicked keeps the keys.
+  returnTo = null
   win.hide()
   win.webContents.send('aleph:capture-pause')
 }
