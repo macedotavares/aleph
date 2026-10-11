@@ -82,3 +82,36 @@ ${drawer('md300000-0000-4000-a000-000000000002')}`
     await ws.close()
   }
 })
+
+test("an answer given in quick capture shows in the main window at once", async () => {
+  // Each window read the answers once, as it loaded: one given in quick
+  // capture was asked again in the outline (2026-10-11).
+  requests = []
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
+${drawer('md300000-0000-4000-a000-000000000001')}`
+  const ws = await launchWith(source)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.web-embed-ask')).toHaveCount(1)
+
+    const opened = app.waitForEvent('window')
+    await page.keyboard.press('Meta+k')
+    await page.keyboard.type('quick capture')
+    await expect(page.locator('.global-search-item--selected')).toContainText('Quick capture')
+    await page.keyboard.press('Enter')
+    const capture = await opened
+    await capture.locator('.capture-window .block-editor-input').click()
+    await capture.keyboard.type(`${origin}/moss`)
+    const ask = capture.locator('.web-embed-ask')
+    await expect(ask).toContainText('Show previews from 127.0.0.1?')
+    await ask.getByRole('button', { name: 'Show', exact: true }).click()
+
+    await expect(page.locator('.web-embed-ask')).toHaveCount(0)
+    await expect(page.locator('.web-embed-card .web-embed-card-title')).toHaveText('A Field Guide to Moss')
+  } finally {
+    await ws.close()
+  }
+})

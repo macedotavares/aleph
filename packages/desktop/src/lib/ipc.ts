@@ -141,6 +141,7 @@ declare global {
       getPreviewSites(): Promise<PreviewSites>
       setPreviewSite(site: string, answer: boolean | null): Promise<void>
       linkPreview(url: string): Promise<LinkPreview | null>
+      onPreviewSitesChanged(callback: (sites: PreviewSites) => void): () => void
     }
   }
 }
@@ -385,6 +386,13 @@ export async function getPreviewSites(): Promise<PreviewSites> {
 export async function setPreviewSite(site: string, answer: boolean | null): Promise<void> {
   if (typeof window.aleph === 'undefined') return
   await window.aleph.setPreviewSite(site, answer)
+}
+
+/** The sites' answers, after one given in any window. Returns the unsubscribe; a no-op with no bridge. */
+export function onPreviewSitesChanged(callback: (sites: PreviewSites) => void): () => void {
+  return typeof window.aleph === 'undefined' || typeof window.aleph.onPreviewSitesChanged !== 'function'
+    ? () => {}
+    : window.aleph.onPreviewSitesChanged(callback)
 }
 
 /** A link's preview, fetched by the main process for a site said yes to (MD3). */

@@ -1,10 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { PreviewSites } from '@aleph/shared'
-import { getPreviewSites, setPreviewSite } from './ipc.js'
+import { getPreviewSites, onPreviewSitesChanged, setPreviewSite } from './ipc.js'
 
 // Each site's answer to "Show previews from …?" (MD3,
 // docs/plans/media-figures.md), read once from app data and shared by every
-// row and Settings › Previews, so an answer anywhere shows everywhere.
+// row and Settings › Previews, so an answer anywhere shows everywhere: in
+// this window, and in the others as the main process tells them
+// (2026-10-11: one given in quick capture was asked again in the outline).
 
 let sites: PreviewSites = {}
 let loaded = false
@@ -14,6 +16,10 @@ const changed = () => listeners.forEach(l => l())
 function load(): void {
   if (loaded) return
   loaded = true
+  onPreviewSitesChanged(s => {
+    sites = s
+    changed()
+  })
   void getPreviewSites().then(s => {
     sites = s
     changed()

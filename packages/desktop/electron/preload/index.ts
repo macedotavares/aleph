@@ -186,6 +186,11 @@ const api = {
   setPreviewSite: (site: string, answer: boolean | null): Promise<void> =>
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
+  onPreviewSitesChanged(callback: (sites: Record<string, boolean>) => void): () => void {
+    const listener = (_e: unknown, sites: Record<string, boolean>) => callback(sites)
+    ipcRenderer.on('aleph:preview-sites-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:preview-sites-changed', listener)
+  },
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

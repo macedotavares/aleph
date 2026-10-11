@@ -272,6 +272,9 @@ export function registerIpc(deps: IpcDeps): void {
     if (answer === null) delete next[site]
     else next[site] = answer === true
     deps.preferences?.set({ previewSites: next })
+    // Every window keeps its own copy: an answer given in one, quick
+    // capture's included, shows in all (2026-10-11).
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:preview-sites-changed', next)
   })
   ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(deps.preferences ?? null, String(url)))
 }

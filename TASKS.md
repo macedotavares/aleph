@@ -166,8 +166,9 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### App & settings
 
-- [ ] [BUG] "When i approve link previews from within the quick-add window, i have to approve them again in Aleph's outline." Filed 2026-10-11, from your Inbox.
+- [x] [BUG] "When i approve link previews from within the quick-add window, i have to approve them again in Aleph's outline." Filed 2026-10-11, from your Inbox.
   Claude, 2026-10-11, filing: each window reads the sites' answers once, as it loads (`lib/preview-sites.ts`); an answer reaches app data and no other window, so two main windows miss each other's too. The fix: the main process tells every window of an answer, as it does a theme change (R8).
+  Status: fixed 2026-10-11 (autopilot), as filed: an answer, given in a row's ask or in Settings › Previews, reaches every window at once, quick capture's and a second main window's included. `e2e/web-embeds.spec.ts`.
 - [x] [BUG] "Select All no-ops in quick-add." Filed 2026-10-11, from your Inbox.
   Claude, 2026-10-11, filing: Cmd+A in the draft selects its text, as a row's first press does; the draft is one row, so a second press has nowhere wider to go.
   Your note, 2026-10-11: "it really no-ops in the quick-add bar. if i press Cmd+A, the text there doesn't get selected. (it seems to affect Aleph's main window instead, though.)"
