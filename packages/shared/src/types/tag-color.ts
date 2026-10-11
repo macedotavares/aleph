@@ -10,17 +10,20 @@
  * a glance can split. The hex values live in `tokens.css`, one set per
  * theme (Carbon's light and dark categorical sets).
  *
- * Palette order is Carbon's 01–12, and the picker shows it as-is. The
- * assignment walks it: a tag with no colour takes the least-used one, ties
- * broken by the next name after the last colour seen, so the first twelve
- * tags in a file are all distinct.
+ * Since 2026-10-11 the first entry is a neutral of Aleph's own in place of
+ * Carbon 12 (navy): a slate at the chrome's hue, harmonised with the app's
+ * chrome, which a new tag takes first (your answer of 2026-10-09, TASKS.md,
+ * Styling). The picker shows the order as-is. The assignment walks it: a
+ * tag with no colour takes the least-used one, ties broken by the next name
+ * after the last colour seen, so the first tag of a file takes the neutral
+ * and the first twelve are all distinct.
  *
  * The names describe the light rendering where the themes disagree (maroon
- * and navy render as pale tints in the dark theme — Carbon pairs a deep
- * shade with a light one), and they are written into the user's file for
- * good. Nobody "fixes" the names later.
+ * renders as a muted tint in the dark theme), and they are written into the
+ * user's file for good. Nobody "fixes" the names later.
  */
 export const TAG_COLOR_NAMES = [
+  'neutral', // Aleph's own, the chrome's hue at a low chroma (2026-10-11)
   'purple', // Carbon 01 — Purple 70 / Purple 60
   'cyan', // Carbon 02 — Cyan 50 / Cyan 40
   'teal', // Carbon 03 — Teal 70 / Teal 60
@@ -32,7 +35,6 @@ export const TAG_COLOR_NAMES = [
   'pink', // Carbon 09 — Magenta 50 / Magenta 60
   'yellow', // Carbon 10 — Yellow 50 / Yellow 40
   'aqua', // Carbon 11 — Teal 50 / Teal 40
-  'navy', // Carbon 12 — Cyan 90 / Cyan 20
 ] as const
 
 export type TagColorName = (typeof TAG_COLOR_NAMES)[number]
@@ -43,19 +45,22 @@ export function isTagColorName(value: unknown): value is TagColorName {
 }
 
 /**
- * The first palette's six retired names, each mapped to the Carbon entry
- * nearest its old hue. Files written before 2026-10-01 carry these; the
- * loader reads them through `normalizeTagColorName` and the next save
- * writes the current name. The map is a bijection onto the six names the
- * old palette didn't have, so twelve old tags stay twelve distinct colours.
+ * Retired names, each mapped to the entry that replaced it. The first
+ * palette's six (before 2026-10-01) went to the Carbon entry nearest each
+ * old hue, a bijection onto the names that palette didn't have; navy
+ * (Carbon 12, retired 2026-10-11) is read as the neutral that took its
+ * place, and so is indigo, which was read as navy. The loader reads them
+ * through `normalizeTagColorName`, and the session's first save, which
+ * renders the whole file, writes the current name.
  */
 export const LEGACY_TAG_COLOR_NAMES: Readonly<Record<string, TagColorName>> = {
   orange: 'maroon',
   amber: 'yellow',
   lime: 'aqua',
-  indigo: 'navy',
+  indigo: 'neutral',
   violet: 'purple',
   rose: 'pink',
+  navy: 'neutral',
 }
 
 /** A drawer value as a current name: the name itself, a retired name's

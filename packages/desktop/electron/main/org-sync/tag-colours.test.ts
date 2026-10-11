@@ -84,7 +84,7 @@ describe('the loader', () => {
     // `b` holds teal. `a` takes the first free name; after teal the walk
     // goes on from magenta, so `c` and `d` take magenta and red.
     expect(withCtx(workspace([['a'], ['b', 'teal'], ['c'], ['d']]), colours)).toEqual([
-      'purple',
+      'neutral',
       'teal',
       'magenta',
       'red',
@@ -94,13 +94,13 @@ describe('the loader', () => {
   it('repeats the least-used hue once the twelve are taken', () => {
     const list = withCtx(workspace([...TWELVE, ['tag13'], ['tag14']]), colours)
     expect(list.slice(0, 12)).toEqual([...TAG_COLOR_NAMES])
-    // After navy the walk wraps to purple, then cyan.
-    expect(list.slice(12)).toEqual(['purple', 'cyan'])
+    // After aqua the walk wraps to the neutral, then purple.
+    expect(list.slice(12)).toEqual(['neutral', 'purple'])
   })
 
   it('reads a name outside the twelve as unset', () => {
     const [list, text] = withCtx(workspace([['a', 'salmon'], ['b', 'Teal']]), ctx => [colours(ctx), serializeWorkspace(ctx.db)])
-    expect(list).toEqual(['purple', 'cyan'])
+    expect(list).toEqual(['neutral', 'purple'])
     expect(text).not.toContain('salmon')
     expect(text).not.toContain(':COLOR: Teal')
   })
@@ -121,7 +121,7 @@ describe('the loader', () => {
       loadWorkspace(ctx.db, text)
       return [text, ensureTagColors(ctx.db), serializeWorkspace(ctx.db)] as const
     })
-    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: purple\n:END:\n`)
+    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: neutral\n:END:\n`)
     expect(first).toContain(':COLOR: teal\n')
     expect(first).toContain(':COLOR: magenta\n')
     expect(assignedAgain).toBe(0)
@@ -131,12 +131,12 @@ describe('the loader', () => {
   it('leaves a trashed tag out of the count', () => {
     withCtx(workspace(TWELVE), (ctx) => {
       deleteTag(ctx, 'tag05')
-      expect(colours(ctx)).not.toContain('red')
+      expect(colours(ctx)).not.toContain('magenta')
       // The next tag takes the colour nothing live holds, whatever the cursor.
       addTag(ctx, NOTE, 'tag13')
-      expect(colours(ctx).at(-1)).toBe('red')
+      expect(colours(ctx).at(-1)).toBe('magenta')
       // The trashed tag keeps its row, for undo.
-      expect(ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tagId(5))).toBe('red')
+      expect(ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tagId(5))).toBe('magenta')
       expect(serializeWorkspace(ctx.db)).not.toContain('tag05')
     })
   })

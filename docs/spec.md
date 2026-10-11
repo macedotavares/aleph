@@ -916,10 +916,14 @@ extend it lose what they inherited from it. One undo restores everything.
 **Tag chips** follow a row's text and a title's. The whole chip opens the
 tag's page; on hover a cross to remove it sits outside the chip's fill.
 
-**Every tag has a colour**, one of twelve named colours — IBM Carbon's
-categorical palette 01–12 (purple, cyan, teal, magenta, red, maroon,
-green, blue, pink, yellow, aqua, navy; since 2026-10-01, the earlier
-OKLCH wheel's six retired names read as their replacement) — kept on the
+**Every tag has a colour**, one of twelve named colours: a neutral of
+Aleph's own (a slate at the chrome's hue, first, so a file's first tag
+takes it; since 2026-10-11, in navy's place) and IBM Carbon's categorical
+palette 01–11 (purple, cyan, teal, magenta, red, maroon, green, blue,
+pink, yellow, aqua). Retired names read as their replacement: the earlier
+OKLCH wheel's six since 2026-10-01, and navy, with indigo, as the neutral.
+A link takes its target's tag colour, except the neutral, which lends a
+link none, so a link to a node tagged only with it keeps the accent. It is kept on the
 tag block as `:COLOR: teal` and chosen on a `◦ Colour` settings row on the
 tag's page or under its row, from a popover of twelve swatches. A tag with
 no colour gets one when it is first seen: the least-used colour, tags in

@@ -18,4 +18,14 @@ describe('linkTintCss', () => {
   it('writes nothing for a node whose tags have no colour', () => {
     expect(linkTintCss([{ blockId: 'x', tags: ['nada'] }], colors, new Map())).toBe('')
   })
+
+  // The neutral lends a link no colour (2026-10-11): a link to a person tagged
+  // with it keeps the accent, and in a blend it stands aside.
+  it('leaves the neutral out of a link', () => {
+    const withNeutral = new Map([['pessoa', 'neutral'], ['livro', 'teal']] as const)
+    const ids = new Map([['t-pessoa', 'pessoa']])
+    expect(linkTintCss([{ blockId: 'ana', tags: ['pessoa'] }], withNeutral, ids)).toBe('')
+    const css = linkTintCss([{ blockId: 'x', tags: ['pessoa', 'livro'] }], withNeutral, new Map())
+    expect(css).toBe('.inline-link[data-link-id="x"] {\n  --link-tint: var(--tag-teal);\n}')
+  })
 })

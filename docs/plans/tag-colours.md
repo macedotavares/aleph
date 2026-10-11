@@ -338,3 +338,32 @@ graphics floor, under the old 4.5:1 text floor, and the palette no
 longer rises in chroma with a saturated chrome (`--tag-c` is gone). The
 derived steps (`--tint-soft`, `--tint-press`, `--tag-wash-mix`) and the
 oklab blend are untouched.
+
+## Revision — the neutral (2026-10-11)
+
+TASKS.md, Styling, filed 2026-10-07: "Replace the navy tag colour with a
+neutral one, well harmonised with the app's chrome, that becomes the default
+for new tags. Make it the first colour in the tag colour picker." Your
+answer, 2026-10-09: the neutral comes first in the walk, so the first tag
+takes it and later tags still walk the colours; `:COLOR: navy` reads as the
+neutral, as `indigo` read as navy, and the next save writes its name.
+
+- `neutral` heads `TAG_COLOR_NAMES` (shared), navy is gone from it, and
+  `LEGACY_TAG_COLOR_NAMES` maps `navy` and `indigo` to it. The walk takes
+  the list's order, so nothing else in it changed.
+- `--tag-neutral` (tokens.css) is a slate at the chrome's hue, so it sits
+  with the chrome whatever hue the chrome takes; the rest of the palette
+  stays fixed, as the Carbon revision chose. Deep in the light theme and
+  light in the dark one, as navy was: about 7:1 and 6:1 on the surface.
+- The session's first save renders the whole file (the writer starts cold),
+  so `:COLOR: navy` lines become `:COLOR: neutral` at the next save. In
+  `showoff.org`: pessoa, reunião and empresa.
+- The neutral lends a link no colour (design-system D52, revised). Your
+  Inbox entry of the same night, "Self-referential links (very common in the
+  references) are grey instead of accent. Aliases are grey too", was those
+  three tags: every link to a person, a meeting or a company drew in navy's
+  near-black ink, and a person's References are all links to them. Kept to
+  D52's rule, the neutral would have made them plain grey.
+- Tests: `tag-color.test.ts` (shared), `tag-colours.test.ts`,
+  `tag-colors.test.ts`, `link-tints.test.ts`, `e2e/tag-colours.spec.ts`.
+

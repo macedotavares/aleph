@@ -96,8 +96,9 @@ test('extending #task gives a child tag\'s blocks its fields, in the file, after
     await expect(inherited.locator('.clone-pill')).toHaveText(['priority', 'due-date'])
     await expect(inherited.first().locator('.inherited-field-source .block-tag-name')).toHaveText('task')
     // The fixture's `indigo` is a name the palette retired; a load writes its
-    // new one (dacdc7c, 2026-10-01).
-    await expect.poll(() => org(ws)).toContain(':COLOR: navy\n:EXTENDS: task\n')
+    // current one: navy from 2026-10-01, the neutral since navy's own
+    // retirement (2026-10-11).
+    await expect.poll(() => org(ws)).toContain(':COLOR: neutral\n:EXTENDS: task\n')
 
     // A block tagged #engineering_task has all three.
     await gotoSection(page, 'Home')

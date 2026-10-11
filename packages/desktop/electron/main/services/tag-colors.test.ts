@@ -94,7 +94,7 @@ describe('a tag takes a colour when it comes to exist', () => {
       deleteTag(ctx, 'book')
       ctx.db.prepare('DELETE FROM tag_colors WHERE tag_id = ?').run(BOOK)
       restoreBlock(ctx, BOOK)
-      expect(colourOf(ctx, 'book')).toBe('purple')
+      expect(colourOf(ctx, 'book')).toBe('neutral')
     })
   })
 })

@@ -1,7 +1,7 @@
 // Tag colours, end to end (docs/plans/tag-colours.md).
 //
 // A tag with no `:COLOR:` gets one at load, in placement order under Tags:
-// the first takes purple, the second cyan, and the initial sync writes both
+// the first takes the neutral, the second purple, and the initial sync writes both
 // to the file. The colour shows on the tag's chip and on the tagged row's
 // bullet at first paint, a row with two tags blends them, the Colour row on
 // the tag's page changes it and a reopen keeps it, and the graph fills the
@@ -76,29 +76,29 @@ async function colorOf(page: Page, blockId: string) {
   }
 }
 
-test('the first two tags take purple and cyan, on the chip, the bullet and in the file', async () => {
+test('the first two tags take neutral and purple, on the chip, the bullet and in the file', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
     await expect(row(page, ALPHA_ROW).locator('.block-tag-name')).toHaveText(['alpha'])
 
+    const neutral = await resolve(page, 'var(--tag-neutral)')
     const purple = await resolve(page, 'var(--tag-purple)')
-    const cyan = await resolve(page, 'var(--tag-cyan)')
-    expect(purple).not.toBe(cyan)
+    expect(neutral).not.toBe(purple)
 
     // The chip's name is the full tint; a solid bullet at rest is the soft
     // step and lifts to the full tint under the pointer.
     const alpha = await colorOf(page, ALPHA_ROW)
-    expect(alpha.chip).toBe(purple)
-    expect(alpha.bullet).toBe(await resolve(page, soft('var(--tag-purple)')))
+    expect(alpha.chip).toBe(neutral)
+    expect(alpha.bullet).toBe(await resolve(page, soft('var(--tag-neutral)')))
     const beta = await colorOf(page, BETA_ROW)
-    expect(beta.chip).toBe(cyan)
-    expect(beta.bullet).toBe(await resolve(page, soft('var(--tag-cyan)')))
+    expect(beta.chip).toBe(purple)
+    expect(beta.bullet).toBe(await resolve(page, soft('var(--tag-purple)')))
 
     const bullet = row(page, ALPHA_ROW).locator('.outline-item-bullet').first()
     await bullet.hover()
-    expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(purple)
+    expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(neutral)
     await page.mouse.move(0, 0)
 
     // Two tags blend into a colour that is neither.
@@ -107,8 +107,8 @@ test('the first two tags take purple and cyan, on the chip, the bullet and in th
     expect(both.bullet).not.toBe(beta.bullet)
 
     // The initial sync wrote the assignment to the file.
-    await expect.poll(() => org(ws)).toMatch(/\*\*\* alpha\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: purple\n/)
-    await expect.poll(() => org(ws)).toMatch(/\*\*\* beta\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: cyan\n/)
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* alpha\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: neutral\n/)
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* beta\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: purple\n/)
   } finally {
     await ws.close()
   }
@@ -125,7 +125,7 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/purple/i)
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/neutral/i)
 
     await colourRow.locator('.settings-row-value').click()
     await page.locator('.settings-popover').getByText('Teal', { exact: true }).click()
@@ -136,7 +136,7 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     await gotoSection(page, 'Home')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
     await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
-    expect(org(ws)).not.toContain(':COLOR: purple\n')
+    expect(org(ws)).not.toContain(':COLOR: neutral\n')
 
     page = await ws.reopen()
     await gotoSection(page, 'Home')
@@ -155,14 +155,14 @@ test('a colour chosen is one undo step, and redo chooses it again', async () => 
     await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/purple/i)
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/neutral/i)
     await colourRow.locator('.settings-row-value').click()
     await page.locator('.settings-popover').getByText('Teal', { exact: true }).click()
     await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
 
     await page.keyboard.press('Meta+z')
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/purple/i)
-    await expect.poll(() => org(ws)).toContain(':COLOR: purple\n')
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/neutral/i)
+    await expect.poll(() => org(ws)).toContain(':COLOR: neutral\n')
     await page.keyboard.press('Meta+Shift+z')
     await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
     await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
@@ -207,10 +207,10 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     await page.waitForTimeout(2500) // the layout settles
 
     // `--graph-disc-mix` lives on `.graph-view`, so the probe sits inside it.
-    const disc = await resolve(page, 'color-mix(in oklab, var(--tag-purple) var(--graph-disc-mix), var(--surface))', '.graph-view')
+    const disc = await resolve(page, 'color-mix(in oklab, var(--tag-neutral) var(--graph-disc-mix), var(--surface))', '.graph-view')
     expect(await alphaNode.locator('circle').evaluate(el => getComputedStyle(el).fill)).toBe(disc)
     const ring = page.locator('[data-graph-node="tag:alpha"] circle')
-    expect(await ring.evaluate(el => getComputedStyle(el).stroke)).toBe(await resolve(page, 'var(--tag-purple)'))
+    expect(await ring.evaluate(el => getComputedStyle(el).stroke)).toBe(await resolve(page, 'var(--tag-neutral)'))
 
     // The line between the alpha row and the plain row: its ends are the two
     // nodes' positions, read in the same task as the lines' endpoints.
@@ -252,8 +252,8 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     await alphaNode.hover()
     const tagLine = page.locator('.graph-tooltip-tag')
     await expect(tagLine).toBeVisible()
-    const inverted = await resolve(page, 'var(--tag-purple)', '.graph-tooltip')
-    expect(inverted).not.toBe(await resolve(page, 'var(--tag-purple)'))
+    const inverted = await resolve(page, 'var(--tag-neutral)', '.graph-tooltip')
+    expect(inverted).not.toBe(await resolve(page, 'var(--tag-neutral)'))
     expect(await tagLine.evaluate(el => getComputedStyle(el).color)).toBe(inverted)
   } finally {
     await ws.close()

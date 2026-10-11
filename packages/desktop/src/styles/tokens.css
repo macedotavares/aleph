@@ -173,7 +173,7 @@
      each neighbour differs in hue or in weight. The names are written into
      the user's file for good. Nobody "fixes" the names later.
 
-     Maroon and navy leave Carbon in the dark set (2026-10-07). Carbon pairs
+     Maroon and navy (retired 2026-10-11) leave Carbon in the dark set (2026-10-07). Carbon pairs
      their deep light shades with its palest tints in the dark (Red 10, Cyan
      20), which read as a near-white pink and a pale sky. Its own deep reds
      and blues fall to 2.2:1 on the dark surface, so these two are muted:
@@ -182,9 +182,9 @@
      the gap between cyan and blue, the set's closest pair.
 
      Measured (WCAG, sRGB, text on the surface), light: purple, teal,
-     magenta, maroon, green, blue and navy hold 4.5:1 and up; cyan, red,
+     magenta, maroon, green, blue and the neutral hold 4.5:1 and up; cyan, red,
      pink, yellow and aqua sit at Carbon's graphics floor, 3.2:1. Dark:
-     purple, teal, pink, maroon and navy are the lowest, about 3:1. Carbon buys
+     purple, teal, pink and maroon are the lowest, about 3:1. Carbon buys
      distinctness with lightness spread, and the spread costs the uniform
      text floor the old wheel had — a known trade of the palette, not of
      this file. The fixed hexes also drop the old `--tag-c` rise with
@@ -204,6 +204,11 @@
      `primitives.css` D26) flips the whole palette by flipping its
      `color-scheme` — a dark-theme pale tint would vanish on the tooltip's
      near-white ink. */
+  /* Aleph's own neutral, first in the walk (2026-10-11, in navy's place): a
+     slate at the chrome's hue, so it sits with the app's chrome whatever hue
+     the chrome takes; deep in the light theme and light in the dark one, as
+     navy was, 7:1 and 6:1 on the surface. */
+  --tag-neutral: light-dark(oklch(0.45 0.035 var(--chrome-h)), oklch(0.68 0.035 var(--chrome-h)));
   --tag-purple: light-dark(#6929c4, #8a3ffc); /* Carbon 01, Purple 70 / 60 */
   --tag-cyan: light-dark(#1192e8, #33b1ff); /* Carbon 02, Cyan 50 / 40 */
   --tag-teal: light-dark(#005d5d, #007d79); /* Carbon 03, Teal 70 / 60 */
@@ -215,7 +220,6 @@
   --tag-pink: light-dark(#ee538b, #d12771); /* Carbon 09, Magenta 50 / 60 */
   --tag-yellow: light-dark(#b28600, #d2a106); /* Carbon 10, Yellow 50 / 40 */
   --tag-aqua: light-dark(#009d9a, #08bdba); /* Carbon 11, Teal 50 / 40 */
-  --tag-navy: light-dark(#012749, #4671b7); /* Carbon 12, Cyan 90 / oklch(0.55 0.12 260) */
   --tint-soft: 32%;
   --tint-press: 22%;
   --tag-wash-mix: 10%;

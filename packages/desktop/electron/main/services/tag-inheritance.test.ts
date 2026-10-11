@@ -75,7 +75,7 @@ const SOURCE =
   `***** [[ref:${DUE}][due]]\n` +
   heading(4, 'Template', TASK_TEMPLATE, ':KIND: template\n') +
   heading(5, 'Notes', 'ee000000-0000-4000-a000-000000000013') +
-  heading(3, 'engineering_task', ENG, ':COLOR: navy\n:EXTENDS: task\n') +
+  heading(3, 'engineering_task', ENG, ':COLOR: blue\n:EXTENDS: task\n') +
   heading(4, 'Fields', ENG_FIELDS, ':KIND: fields\n') +
   `***** [[ref:${REPO}][repo]]\n` +
   heading(4, 'Template', ENG_TEMPLATE, ':KIND: template\n') +
@@ -130,7 +130,7 @@ describe('the file', () => {
     await withCtx(async (ctx) => {
       expect(getTagExtends(ctx, ENG).parents).toEqual(['task'])
       const once = serializeWorkspace(ctx.db)
-      expect(once).toContain(':COLOR: navy\n:EXTENDS: task\n:END:')
+      expect(once).toContain(':COLOR: blue\n:EXTENDS: task\n:END:')
       await withCtx(async (again) => expect(serializeWorkspace(again.db)).toBe(once), once)
     })
   })

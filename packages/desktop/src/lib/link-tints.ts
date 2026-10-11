@@ -11,11 +11,18 @@
 import type { TagColorName, TaggedBlock } from '@aleph/shared'
 import { blendTagTints, tagTintVar } from './tag-tint.js'
 
+/** The tag colour that lends a link none: the neutral (design-system D52, revised 2026-10-11). */
+const LINK_UNTINTED: TagColorName = 'neutral'
+
 /**
  * The stylesheet that tints each link to a tagged node: a tag block's links
  * by its own colour, a tagged block's by its tags' blend, leaving out a tag
- * with no colour. Rules are grouped by tint and ordered, so the same graph
- * writes the same text.
+ * with no colour, and the neutral, which lends a link no colour: a link in
+ * it reads as grey text, so a link to a node tagged only with it keeps the
+ * accent (TASKS.md, 2026-10-11: links to a person or a meeting, whose tags
+ * were navy, read grey "instead of accent", all through their References).
+ * Rules are grouped by tint and ordered, so the same graph writes the same
+ * text.
  */
 export function linkTintCss(
   tagged: readonly TaggedBlock[],
@@ -31,14 +38,14 @@ export function linkTintCss(
   }
   for (const [id, name] of tagNameById) {
     const color = colorByTag.get(name)
-    add(id, color === undefined ? null : tagTintVar(color))
+    add(id, color === undefined || color === LINK_UNTINTED ? null : tagTintVar(color))
   }
   for (const { blockId, tags } of tagged) {
     if (tagNameById.has(blockId)) continue
     const tints: string[] = []
     for (const tag of tags) {
       const color = colorByTag.get(tag)
-      if (color !== undefined) tints.push(tagTintVar(color))
+      if (color !== undefined && color !== LINK_UNTINTED) tints.push(tagTintVar(color))
     }
     add(blockId, blendTagTints(tints))
   }
