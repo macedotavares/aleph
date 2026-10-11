@@ -31,7 +31,7 @@ import {
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
-import { IS_MAC, isMacContextClick, isModKey } from '../../lib/keys.js'
+import { IS_MAC, isMacContextClick, isModKey, typesCharacter } from '../../lib/keys.js'
 import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -1543,7 +1543,7 @@ export function useFocusKeeper(
     // 2026-10-08: Aleph always on), never in a row the user did not pick.
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented) return
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.metaKey || e.ctrlKey || (e.altKey && !typesCharacter(e))) return
       const a = document.activeElement as HTMLElement | null
       const onBody = focusIsLost()
       const onOutsideButton =
@@ -1557,7 +1557,7 @@ export function useFocusKeeper(
       // (`aleph:start-row`, Outliner) where it has a + row; the keys typed
       // while the row is made are held for it (lib/held-keys.ts), and the
       // row takes the undo mark's wash so the eye finds it (D44).
-      if (e.key.length === 1 && e.key !== ' ') {
+      if (typesCharacter(e) && e.key !== ' ') {
         if (keyboardOwnerOpen()) return
         const offer: { start?: () => Promise<void> } = {}
         container!.dispatchEvent(new CustomEvent('aleph:start-row', { detail: offer }))

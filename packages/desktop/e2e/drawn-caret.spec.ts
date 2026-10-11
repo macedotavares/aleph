@@ -555,3 +555,45 @@ test.describe('the drawn caret', () => {
     }
   })
 })
+
+// A link picked from the @ menu at a row's end leaves an empty text node
+// after it, and the caret past the link stands after that node, on the
+// editor itself. Measured by that neighbour alone it had no box, and was
+// drawn at the row's start; the arrows then seemed to do nothing, and so
+// did a click right of the link (TASKS.md, CRITICAL, 2026-10-11).
+test('the caret after a link picked at a row\'s end stands after the link', async () => {
+  const MARTA = 'aa000000-0000-4000-a000-0000000000b1'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Marta
+${drawer(MARTA)}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Calendar')
+    await page.locator('.outline-item-add-row').first().click()
+    await page.keyboard.type('text @Marta', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item').first()).toContainText('Marta')
+    await page.keyboard.press('Enter')
+    const editor = page.locator('.block-editor-input', { hasText: /^text/ }).first()
+    const link = editor.locator('.inline-link')
+    await expect(link).toHaveText('Marta')
+    const stands = async () => {
+      const bar = await drawnCaret(page)
+      const box = (await link.boundingBox())!
+      return bar !== null && Math.abs(bar.cx - (box.x + box.width)) < 3
+    }
+    // Right after the pick, and after walking to it from the row's start.
+    await expect.poll(stands).toBe(true)
+    await page.keyboard.press('Meta+ArrowLeft')
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
+    await expect.poll(stands).toBe(true)
+    // A click right of the link puts it there too.
+    const box = (await editor.boundingBox())!
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
+    await expect.poll(stands).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { renderEditorHtml } from '../lib/editor-dom.js'
-import { isModKey } from '../lib/keys.js'
+import { isModKey, typesCharacter } from '../lib/keys.js'
 import { CLONE_WARNING_HOLD_MS, MOTION } from '../lib/motion.js'
 
 // How long the "editing in N places" warning stays mounted: its hold, then
@@ -412,8 +412,9 @@ export function usePillModeEditor({
         delegateKeyDown(e)
         return
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) {
-        // Printable char with modifier — also delegate (e.g. Cmd+B).
+      if (!typesCharacter(e)) {
+        // Printable char with modifier — also delegate (e.g. Cmd+B). Option
+        // on the Mac makes characters (`@` on a Portuguese layout): typing.
         delegateKeyDown(e)
         return
       }

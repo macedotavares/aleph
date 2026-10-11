@@ -5,6 +5,7 @@ import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import type { SavedAsset } from '@aleph/shared'
 import { SPRING } from '../lib/motion.js'
+import { typesCharacter } from '../lib/keys.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowTravel } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -130,7 +131,9 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!onType) return
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    // Option with a key that makes no character stays the page's; with one
+    // that does (`@` on a Portuguese layout), it is typing.
+    if (e.metaKey || e.ctrlKey || (e.altKey && !typesCharacter(e))) return
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       void onAdd()
@@ -148,7 +151,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
         e.preventDefault()
         ctx.focusRowBefore(escapeTo, rowRef.current)
       }
-    } else if (e.key.length === 1) {
+    } else if (typesCharacter(e)) {
       e.preventDefault()
       onType(e.key)
     }

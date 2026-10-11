@@ -3,7 +3,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as 
 import { parseSoleFileLink, renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
-import { isModKey } from '../lib/keys.js'
+import { isModKey, typesCharacter } from '../lib/keys.js'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
@@ -97,10 +97,6 @@ export interface PillWidgetProps {
  * for a moment and leaves a stray step in history.
  */
 const DOUBLE_CLICK_GRACE_MS = 250
-
-function isPrintable(e: ReactKeyboardEvent): boolean {
-  return e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey
-}
 
 export function PillWidget({
   content,
@@ -352,7 +348,7 @@ export function PillWidget({
           return
         }
         // Typing while selected inserts after the pill (never destroys it).
-        if (isPrintable(e)) {
+        if (typesCharacter(e)) {
           // Swallow on read-only pills so the keystroke can't reach a parent
           // editor and so nothing visibly happens.
           e.preventDefault()
@@ -370,7 +366,7 @@ export function PillWidget({
           if (onEnterSibling) { e.preventDefault(); onEnterSibling('right') }
           return
         }
-        if (isPrintable(e)) {
+        if (typesCharacter(e)) {
           e.preventDefault()
           if (onAddText) onAddText(e.key, 'right')
           return
@@ -386,7 +382,7 @@ export function PillWidget({
         if (onEnterSibling) { e.preventDefault(); onEnterSibling('left') }
         return
       }
-      if (isPrintable(e)) {
+      if (typesCharacter(e)) {
         e.preventDefault()
         if (onAddText) onAddText(e.key, 'left')
       }

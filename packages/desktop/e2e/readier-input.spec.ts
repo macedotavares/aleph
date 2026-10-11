@@ -86,3 +86,58 @@ test('a year page offers no row: the key stays the page\'s', async () => {
     await ws.close()
   }
 })
+
+// A Portuguese layout types `@` with Option. The + row, the keys held for a
+// new row and a key with nothing focused all took a key with Option as no
+// typing, so `@` on an empty day's + row did nothing (TASKS.md, CRITICAL,
+// 2026-10-11). Option with a key that makes a character is typing.
+test('@ typed with Option on an empty day\'s + row opens the mention list in a new row', async () => {
+  const ws = await launchWith(`* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: [2026-10-06 Tue 09:00]
+:END:
+** Home
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: [2026-10-06 Tue 09:00]
+:END:
+*** Ana
+:PROPERTIES:
+:ID: aa000000-0000-4000-a000-0000000000d1
+:CREATED: [2026-10-06 Tue 09:00]
+:END:
+** Calendar
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000003
+:CREATED: [2026-10-06 Tue 09:00]
+:END:
+`)
+  const { page } = ws
+  const optionAt = async () => {
+    await page.keyboard.down('Alt')
+    await page.keyboard.press('@')
+    await page.keyboard.up('Alt')
+  }
+  try {
+    await gotoSection(page, 'Calendar')
+    // The steps of the report: a click on the + row makes a row, Backspace
+    // takes it and leaves the caret on the +.
+    await page.locator('.outline-item-add-row').first().click()
+    await expect(focused(page)).toHaveCount(1)
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('.outline-item-add-row:focus')).toHaveCount(1)
+    await optionAt()
+    await expect(focused(page)).toHaveText('@')
+    await expect(page.locator('.mention-autocomplete')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // And with nothing focused.
+    await blurAll(page)
+    await optionAt()
+    await expect(focused(page)).toHaveText('@')
+    await expect(page.locator('.mention-autocomplete')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

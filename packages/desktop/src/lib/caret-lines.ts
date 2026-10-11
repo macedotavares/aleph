@@ -32,15 +32,25 @@ export function sideRect(node: Node, offset: number, side: 'before' | 'after'): 
     r.setEnd(node, side === 'after' ? offset + 1 : offset)
     return edge()
   }
-  const child = node.childNodes[side === 'after' ? offset : offset - 1]
-  if (!child) return null
-  r.selectNode(child)
-  const b = edge()
-  if (!b || !(child instanceof Element)) return b
-  const cs = getComputedStyle(child)
-  const top = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
-  const bottom = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom)
-  return new DOMRect(b.x, b.y + top, 0, Math.max(0, b.height - top - bottom))
+  // Between children: the nearest one on that side that has a box. One with
+  // none (an empty text node, which a link picked from the @ menu leaves
+  // after itself at a row's end) is passed over. Measured by it alone, the
+  // caret after such a link had no box either side and was drawn at the
+  // row's start (TASKS.md, CRITICAL, 2026-10-11).
+  const kids = node.childNodes
+  const step = side === 'after' ? 1 : -1
+  for (let i = side === 'after' ? offset : offset - 1; i >= 0 && i < kids.length; i += step) {
+    const child = kids[i]!
+    r.selectNode(child)
+    const b = edge()
+    if (!b) continue
+    if (!(child instanceof Element)) return b
+    const cs = getComputedStyle(child)
+    const top = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
+    const bottom = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom)
+    return new DOMRect(b.x, b.y + top, 0, Math.max(0, b.height - top - bottom))
+  }
+  return null
 }
 
 /** A zero-width box at the caret position (`node`, `offset`), or null. */

@@ -12,6 +12,8 @@
 // dropped: typing them anywhere else would edit a block the user did not
 // choose.
 
+import { typesCharacter } from './keys.js'
+
 const FOCUS_TIMEOUT_MS = 1000
 
 export async function typeHeldKeysInto(
@@ -21,7 +23,7 @@ export async function typeHeldKeysInto(
 ): Promise<void> {
   const held: string[] = first === '' ? [] : [first]
   const hold = (e: KeyboardEvent) => {
-    if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return
+    if (!typesCharacter(e)) return
     e.preventDefault()
     e.stopPropagation()
     held.push(e.key)

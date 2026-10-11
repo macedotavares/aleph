@@ -8,6 +8,17 @@ import type { Emphasis } from '@aleph/shared'
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 
+/**
+ * The press types a character: one character, with no Cmd or Ctrl. Option
+ * counts as typing on the Mac, where it makes characters: a Portuguese
+ * layout types `@`, `[` and `{` with it. Every place that starts a row or a
+ * value from a typed key asks this, so `@` on an empty day's + row opens the
+ * mention list on that layout too (TASKS.md, CRITICAL, 2026-10-11).
+ */
+export function typesCharacter(e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean }): boolean {
+  return e.key.length === 1 && !e.metaKey && !e.ctrlKey && (IS_MAC || !e.altKey)
+}
+
 /** The shortcut modifier is held: Cmd on the Mac, Ctrl elsewhere. */
 export function isModKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return IS_MAC ? e.metaKey : e.ctrlKey
