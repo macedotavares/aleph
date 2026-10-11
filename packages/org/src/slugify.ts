@@ -6,6 +6,11 @@
 //
 // See docs/plans/a1-org-spec/write-path.md and compat-and-edges.md.
 
+import { ORG_PROPERTY_KEYS, RESERVED_KEYS } from './types.js'
+
+/** Aleph's own drawer keys and the keys Org gives a meaning, upper-case. */
+const RESERVED_NAMES: ReadonlySet<string> = new Set([...RESERVED_KEYS, ...ORG_PROPERTY_KEYS])
+
 // Rust's `char::is_ascii_punctuation`: ASCII 0x21-0x2F, 0x3A-0x40, 0x5B-0x60,
 // 0x7B-0x7E. Enumerated rather than approximated with a regex class.
 function isAsciiPunctuation(c: string): boolean {
@@ -64,7 +69,14 @@ export function slugifyPropertyName(name: string): string | null {
  * The drawer key written for a property definition.
  *  - unique slug            -> the plain slug
  *  - slug shared by several -> `slug@<first 8 chars of the definition id>`
+ *  - slug that is a reserved name, in any case -> the same `slug@…` form:
+ *    Aleph's own keys and the keys Org gives a meaning (`ORG_PROPERTY_KEYS`),
+ *    which Org compares without case, so `:priority:` would read in Emacs as
+ *    Org's PRIORITY (emacs-org-file.md, change 7)
  *  - unslugifiable name     -> `prop@<full definition id>`
+ *
+ * A file written before change 7 keeps its plain key until the line is
+ * written again; `resolveDrawerKey` reads both.
  */
 export function propertyDrawerKey(
   defId: string,
@@ -74,7 +86,7 @@ export function propertyDrawerKey(
   const slug = slugifyPropertyName(name)
   if (slug === null) return `prop@${defId}`
   const holders = slugIndex.get(slug)
-  if (holders && holders.length > 1) return `${slug}@${defId.slice(0, 8)}`
+  if ((holders && holders.length > 1) || RESERVED_NAMES.has(slug.toUpperCase())) return `${slug}@${defId.slice(0, 8)}`
   return slug
 }
 

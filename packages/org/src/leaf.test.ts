@@ -90,6 +90,28 @@ describe('drawer keys', () => {
     expect(propertyDrawerKey('11111111-2222-3333-4444-555555555555', 'Role', idx)).toBe('role@11111111')
   })
 
+  // Change 7 (docs/plans/emacs-org-file.md): Org compares keys without
+  // case, so a slug that is Org's or Aleph's own key takes the id suffix.
+  it('reserved_name_in_any_case_gets_shortid_suffix', () => {
+    const defs = [
+      def('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'Priority'),
+      def('bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', 'type'),
+      def('cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee', 'Effort'),
+      def('dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee', 'Custom ID'),
+      def('eeeeeeee-bbbb-cccc-dddd-eeeeeeeeeeee', 'Status'),
+    ]
+    const idx = buildPropertySlugIndex(defs)
+    expect(propertyDrawerKey('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'Priority', idx)).toBe('priority@aaaaaaaa')
+    expect(propertyDrawerKey('bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', 'type', idx)).toBe('type@bbbbbbbb')
+    expect(propertyDrawerKey('cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee', 'Effort', idx)).toBe('effort@cccccccc')
+    expect(propertyDrawerKey('dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee', 'Custom ID', idx)).toBe('custom_id@dddddddd')
+    expect(propertyDrawerKey('eeeeeeee-bbbb-cccc-dddd-eeeeeeeeeeee', 'Status', idx)).toBe('status')
+    // Both forms read back: the new one, and a file's plain key from before.
+    const ids = new Set(defs.map(d => d.id))
+    expect(resolveDrawerKey('priority@aaaaaaaa', ids, idx)).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+    expect(resolveDrawerKey('priority', ids, idx)).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+  })
+
   it('unmappable_name_falls_back_to_legacy_form', () => {
     const defs = [def('aaaaaaaa-...', '日付')]
     const idx = buildPropertySlugIndex(defs)

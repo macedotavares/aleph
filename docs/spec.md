@@ -3485,8 +3485,10 @@ otherwise (§5.2).
 
 **Property values.** The key is the definition's drawer key: the slug of its
 name (lower case, separators collapsed to `_`); `slug@<first 8 characters of
-the id>` when two names share a slug; `prop@<uuid>` for a name that won't
-slug. Ad-hoc keys are written as found. A value line is a link (a reference
+the id>` when two names share a slug, and when the slug is a key Org gives a
+meaning or one of Aleph's own, in any case, since Org compares keys without
+case (`org-special-properties`, `org-default-properties`, Effort; 2026-10-11);
+`prop@<uuid>` for a name that won't slug. Ad-hoc keys are written as found. A value line is a link (a reference
 value), or text holding pills, written whole. A repeated key is a
 multi-valued field. Older files with several links space-joined on one line
 read back as several values.

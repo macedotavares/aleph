@@ -113,7 +113,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 | 4 | ✅ 2026-09-28. Read `@`, `#` and `%` in tags (`org/heading-tags.ts:17`). | One regex and a test. | Nothing. Stops a silent loss. |
 | 5 | ✅ 2026-09-28. Load a link-only heading with children as a wrapper. | A lookahead in `main/org-sync/load.ts:551-573`. | Those headings gain a drawer and keep their children. |
 | 6 | ✅ 2026-09-28. Insert calendar blocks in date order, and sort existing ones in a load pass. | Small. | Days reorder once. |
-| 7 | Give a user key that matches an Org or Aleph reserved name, ignoring case, the `slug@1a2b3c4d` form the reader already resolves (`org/slugify.ts:105-130`). | Small. | Those keys' lines, once. |
+| 7 | ✅ 2026-10-11 (autopilot). Give a user key that matches an Org or Aleph reserved name, ignoring case, the `slug@1a2b3c4d` form the reader already resolves (`org/slugify.ts`). The list, your answer of 2026-10-08 (the wider one), is Org 9.8.7's own: `org-special-properties`, `org-default-properties` and `org-effort-property` (`ORG_PROPERTY_KEYS`, `org/types.ts`), with Aleph's `RESERVED_KEYS`. A file from before keeps its plain key until the line is written again; both read. | Small. | Those keys' lines, once. None of `showoff.org`'s 24 fields match. |
 | 8 | ✅ 2026-09-28. Write `:REQUIRED:` as drawer keys, and read both forms. | Small. | `:REQUIRED:` lines, once. |
 
 ## Decisions for the user

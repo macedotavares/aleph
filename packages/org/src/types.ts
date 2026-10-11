@@ -194,6 +194,30 @@ export const RESERVED_KEYS: readonly string[] = [
 ]
 
 /**
+ * The property keys Org gives a meaning, as Org 9.8.7 lists them:
+ * `org-special-properties` (the keys Org computes, such as PRIORITY and
+ * DEADLINE), `org-default-properties` (the keys it knows, such as CATEGORY
+ * and VISIBILITY) and `org-effort-property`. Org compares keys without
+ * case, so a user property named "priority" read back in Emacs would give
+ * Org's value. Such a key, and one matching `RESERVED_KEYS` in any case, is
+ * written `slug@<id>` (`propertyDrawerKey`; `docs/plans/emacs-org-file.md`,
+ * change 7, your answer of 2026-10-08: the wider list).
+ */
+export const ORG_PROPERTY_KEYS: readonly string[] = [
+  // org-special-properties
+  'ALLTAGS', 'BLOCKED', 'CLOCKSUM', 'CLOCKSUM_T', 'CLOSED', 'DEADLINE', 'FILE', 'ITEM',
+  'PRIORITY', 'SCHEDULED', 'TAGS', 'TIMESTAMP', 'TIMESTAMP_IA', 'TODO',
+  // org-default-properties
+  'ARCHIVE', 'CATEGORY', 'SUMMARY', 'DESCRIPTION', 'CUSTOM_ID', 'LOCATION', 'LOGGING',
+  'COLUMNS', 'VISIBILITY', 'TABLE_EXPORT_FORMAT', 'TABLE_EXPORT_FILE', 'EXPORT_OPTIONS',
+  'EXPORT_TEXT', 'EXPORT_FILE_NAME', 'EXPORT_TITLE', 'EXPORT_AUTHOR', 'EXPORT_DATE',
+  'UNNUMBERED', 'ORDERED', 'NOBLOCKING', 'COOKIE_DATA', 'LOG_INTO_DRAWER', 'REPEAT_TO_STATE',
+  'CLOCK_MODELINE_TOTAL', 'STYLE', 'HTML_CONTAINER_CLASS', 'ORG-IMAGE-ACTUAL-WIDTH',
+  // org-effort-property
+  'EFFORT',
+]
+
+/**
  * The kind of a value's heading (FD5, docs/plans/fields.md): a property
  * value that keeps children is written as a heading of this kind under the
  * block holding it, its children under it; the value stays on the
