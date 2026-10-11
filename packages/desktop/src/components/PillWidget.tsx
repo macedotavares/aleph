@@ -390,6 +390,7 @@ export function PillWidget({
     [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onNextCell, onPrevCell, onMove, onAltEnter, onShiftEnter, onToggleTask, readOnly],
   )
 
+  const rightCaret = slot === 'caretRight' && !readOnly ? <span className="caret-slot" data-caret-slot="" aria-hidden /> : null
   return (
     <div
       ref={rootRef}
@@ -403,6 +404,7 @@ export function PillWidget({
       onFocus={handleFocus}
       onDoubleClick={handleDoubleClick}
       data-readonly={readOnly ? 'true' : undefined}
+      data-has-after={after !== undefined ? '' : undefined}
     >
       {slot === 'caretLeft' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
       <span
@@ -417,8 +419,11 @@ export function PillWidget({
         style={tint !== undefined ? ({ '--pill-tint': tint } as CSSProperties) : undefined}
         dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
       />
-      {slot === 'caretRight' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
+      {/* A control after the pill is attached to it, so the caret right of
+          the pill stands after the control and never between the two. */}
+      {after === undefined && rightCaret}
       {after !== undefined && <span className="pill-widget-after" data-pill-after="">{after}</span>}
+      {after !== undefined && rightCaret}
     </div>
   )
 }

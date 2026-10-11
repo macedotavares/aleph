@@ -80,6 +80,12 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
     await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
     await expect(widget).toBeFocused()
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
+    // The calendar icon is attached to the pill: the caret stands after it,
+    // never between the two (2026-10-11).
+    const order = await widget.evaluate((w) => Array.from(w.children).map((c) => c.className))
+    expect(order).toEqual(['clone-pill', 'pill-widget-after', 'caret-slot'])
+    const gap = await widget.evaluate((w) => w.querySelector('.pill-widget-after')!.getBoundingClientRect().left - w.querySelector('.clone-pill')!.getBoundingClientRect().right)
+    expect(Math.abs(gap)).toBeLessThan(1)
 
     // A key typed there does nothing.
     await page.keyboard.type('x')

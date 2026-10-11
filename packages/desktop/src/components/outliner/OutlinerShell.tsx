@@ -146,6 +146,24 @@ function ShellInner({
   )
 }
 
+/**
+ * A link to the page you are on, inside that page, is drawn in the muted ink
+ * whatever its target's colour, its label one of the node's other names or
+ * not: on Marcos Alves's page, the "Marcos Alves" links all through his
+ * References tell nothing new, and the links to everyone else should stand
+ * out from them (TASKS.md, 2026-10-11; design-system D52, revised). One rule
+ * per page, scoped to its own container, so a side pane showing another page
+ * keeps its own.
+ */
+function SelfLinkStyle({ pageId }: { pageId: string }) {
+  const id = CSS.escape(pageId)
+  const self = `[data-page-id="${id}"] .inline-link[data-link-id="${id}"]`
+  return (
+    <style>{`${self} { color: var(--ink-muted); border-bottom-color: var(--rule); }
+${self}:hover { border-bottom-color: var(--ink-faint); }`}</style>
+  )
+}
+
 function ShellCanvasWithDnD({
   containerRef,
   hoistedBlockId,
@@ -175,7 +193,8 @@ function ShellCanvasWithDnD({
   useEffect(() => { clear() }, [hoistedBlockId, clear])
 
   return (
-    <div ref={containerRef} className={className}>
+    <div ref={containerRef} className={className} data-page-id={hoistedBlockId}>
+      <SelfLinkStyle pageId={hoistedBlockId} />
       {children}
       {/* Transparent full-viewport shield. While active, it sits above all
           content and catches every mousemove, so contentEditable rows never

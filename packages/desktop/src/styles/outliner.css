@@ -2468,6 +2468,16 @@ code.inline-code {
 .pill-widget:focus[data-slot="caretRight"] .clone-pill {
   margin-right: 0.35em;
 }
+.pill-widget[data-has-after] .clone-pill,
+.pill-widget[data-has-after]:focus[data-slot="caretRight"] .clone-pill {
+  margin-right: 0;
+}
+.pill-widget[data-has-after]:focus[data-slot="caretRight"] .pill-widget-after {
+  margin-right: 0.35em;
+}
+.pill-widget-after .date-property-trigger {
+  padding-left: 0;
+}
 
 /* Virtual pill: a sole-link wrapper row that the data layer hasn't yet
    migrated to a real placement (the `convert_to_clone` runs on blur).
@@ -4372,11 +4382,12 @@ code.inline-code {
    and a double press on the row's diamond opens the day (the fifth look,
    docs/plans/datetime.md). With no date yet the trigger stands alone,
    carrying "Pick a date". */
+/* Attached to the pill: no room between them, so the caret right of the pill
+   stands after the control, its gap with it (2026-10-11). */
 .pill-widget-after {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
-  margin-left: var(--space-1);
 }
 
 .date-property-row {

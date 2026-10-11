@@ -464,3 +464,8 @@ Tests: `e2e/date-value-link.spec.ts` (the diamond, a press selects, the
 caret beside the date, inert typing, Enter and Escape, two Backspaces and
 the undo), the label checks moved to the pill in `natural-dates` and
 `undo-only-row`.
+
+Your look, the same night: the calendar icon stays out of the pill, attached
+to it with no room between, so the caret can't land there. The caret slot
+right of the pill now follows the control (`PillWidget`'s `after`), and the
+icon sits flush against the pill's edge.
