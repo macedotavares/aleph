@@ -180,6 +180,11 @@ const api = {
   /** Custom shortcuts (K2): the keys the person changed, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
+  onKeymapChanged(callback: (keymap: Record<string, string | null>) => void): () => void {
+    const listener = (_e: unknown, keymap: Record<string, string | null>) => callback(keymap)
+    ipcRenderer.on('aleph:keymap-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
+  },
 
   /** Web embeds (MD3): each site's answer, and a link's preview. */
   getPreviewSites: (): Promise<Record<string, boolean>> => ipcRenderer.invoke('aleph:get_preview_sites'),

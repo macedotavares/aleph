@@ -10,7 +10,7 @@
 
 import { useSyncExternalStore } from 'react'
 import type { Keymap } from '@aleph/shared'
-import { getKeymap, setKeymap } from './ipc.js'
+import { getKeymap, onKeymapChanged, setKeymap } from './ipc.js'
 import { IS_MAC, isModKey } from './keys.js'
 import { ACTION_CATALOG, catalogAction } from './action-catalog.js'
 
@@ -24,8 +24,18 @@ function changed(next: Keymap): void {
   for (const l of listeners) l()
 }
 
-/** Read the person's keys from app data, once at start. */
+let listening = false
+
+/**
+ * Read the person's keys from app data, once at start, and take the keys
+ * set in another window as they change (2026-10-11: quick capture kept the
+ * keys it opened with).
+ */
 export async function loadKeymap(): Promise<void> {
+  if (!listening) {
+    listening = true
+    onKeymapChanged(changed)
+  }
   changed(await getKeymap())
 }
 

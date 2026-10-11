@@ -308,3 +308,27 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
     await ws.close()
   }
 })
+
+test('a shortcut changed in the main window works in an open capture at once', async () => {
+  // Each window read the keys once, as it loaded: the capture kept the keys
+  // it opened with (2026-10-11).
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    const opened = app.waitForEvent('window')
+    await quickCaptureFromPalette(page)
+    const capture = await opened
+    await captureRow(capture, 'Tag me')
+    await capture.keyboard.press('Meta+t')
+    await expect(capture.locator('.block-tag-input')).toHaveCount(0)
+
+    // Settings › Shortcuts saves through the same call.
+    await page.evaluate(() => window.aleph.setKeymap({ 'row.add-tag': 'Mod+T' }))
+    await capture.locator('.capture-window .block-editor-input').click()
+    await capture.keyboard.press('Meta+t')
+    await expect(capture.locator('.block-tag-input')).toBeFocused()
+  } finally {
+    await ws.close()
+  }
+})

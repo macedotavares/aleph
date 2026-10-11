@@ -255,10 +255,15 @@ export function registerIpc(deps: IpcDeps): void {
   // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the person's, in
   // app data, read by every window.
   ipcMain.handle('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
-  ipcMain.handle('aleph:set_keymap', (_e, keymap: Keymap) => {
+  ipcMain.handle('aleph:set_keymap', (event, keymap: Keymap) => {
     const clean: Keymap = {}
     for (const [id, keys] of Object.entries(keymap ?? {})) if (typeof keys === 'string' || keys === null) clean[id] = keys
     deps.preferences?.set({ keymap: clean })
+    // Every other window keeps its own copy, read as it loaded: quick
+    // capture and a second window take the new keys at once (2026-10-11).
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.webContents !== event.sender) win.webContents.send('aleph:keymap-changed', clean)
+    }
     // Quick capture's key is a global one, which the main process holds (W2).
     refreshCaptureKey()
   })

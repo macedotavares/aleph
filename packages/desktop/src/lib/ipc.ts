@@ -138,6 +138,7 @@ declare global {
       onThemeChanged(callback: (preference: string) => void): () => void
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
+      onKeymapChanged(callback: (keymap: Keymap) => void): () => void
       getPreviewSites(): Promise<PreviewSites>
       setPreviewSite(site: string, answer: boolean | null): Promise<void>
       linkPreview(url: string): Promise<LinkPreview | null>
@@ -405,6 +406,13 @@ export async function linkPreview(url: string): Promise<LinkPreview | null> {
 }
 
 /** The keys the person changed (K2); none under test, with no bridge. */
+/** The keys, after a change made in another window (K2). Returns the unsubscribe; a no-op with no bridge. */
+export function onKeymapChanged(callback: (keymap: Keymap) => void): () => void {
+  return typeof window.aleph === 'undefined' || typeof window.aleph.onKeymapChanged !== 'function'
+    ? () => {}
+    : window.aleph.onKeymapChanged(callback)
+}
+
 export async function getKeymap(): Promise<Keymap> {
   try {
     return await window.aleph.getKeymap()
