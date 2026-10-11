@@ -33,6 +33,9 @@ export function useLinkClickHoist(
       if (!target) return
       const linkId = target.dataset.linkId
       if (!linkId) return
+      // A link to the page it sits on goes nowhere (design-system D52): the
+      // press is the text's, as its cursor says.
+      if (target.closest('[data-page-id]')?.getAttribute('data-page-id') === linkId) return
       e.preventDefault()
       e.stopPropagation()
 

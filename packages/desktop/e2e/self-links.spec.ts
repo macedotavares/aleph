@@ -1,7 +1,8 @@
 // A link to the page you are on, inside that page, is drawn in the muted ink
 // (TASKS.md, 2026-10-11): on Marcos Alves's page the "Marcos Alves" links all
 // through his References tell nothing new, and a link labelled with one of
-// his other names is the same link. Links to anyone else keep their colour.
+// his other names is the same link. It goes nowhere: no hover, no pointer,
+// a press stays on the page. Links to anyone else keep their colour.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -49,6 +50,22 @@ test("a page's own links are muted in it, others keep their colour", async () =>
     expect(await colour(/^Marcos Alves$/)).toBe(muted)
     expect(await colour(/^Marcos$/)).toBe(muted)
     expect(await colour(/^Marta Pereira$/)).toBe(accent)
+
+    // It goes nowhere: no hover, no pointer, and a press stays on the page.
+    const self = refs.locator('.inline-link', { hasText: /^Marcos Alves$/ }).first()
+    const line = await self.evaluate((l) => getComputedStyle(l).borderBottomColor)
+    await self.hover()
+    await page.waitForTimeout(200)
+    expect(await self.evaluate((l) => getComputedStyle(l).borderBottomColor)).toBe(line)
+    expect(await self.evaluate((l) => getComputedStyle(l).cursor)).not.toBe('pointer')
+    expect(await colour(/^Marcos Alves$/)).toBe(muted)
+    await self.click()
+    await page.waitForTimeout(400)
+    await expect(page.locator('.hoist-title')).toHaveText('Marcos Alves')
+    await expect(refs.locator('.inline-link')).toHaveCount(3)
+    // A link to someone else still goes there.
+    await refs.locator('.inline-link', { hasText: /^Marta Pereira$/ }).first().click()
+    await expect(page.locator('.hoist-title', { hasText: /^Marta Pereira$/ })).toHaveCount(1)
   } finally {
     await ws.close()
   }

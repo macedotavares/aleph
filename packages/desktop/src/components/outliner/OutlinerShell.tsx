@@ -151,16 +151,17 @@ function ShellInner({
  * whatever its target's colour, its label one of the node's other names or
  * not: on Marcos Alves's page, the "Marcos Alves" links all through his
  * References tell nothing new, and the links to everyone else should stand
- * out from them (TASKS.md, 2026-10-11; design-system D52, revised). One rule
- * per page, scoped to its own container, so a side pane showing another page
+ * out from them (TASKS.md, 2026-10-11; design-system D52, revised). It goes
+ * nowhere, so it has no hover and no pointer: the cursor is the text's, and
+ * a press on it is a press on the text (`useLinkClickHoist`). One rule per
+ * page, scoped to its own container, so a side pane showing another page
  * keeps its own.
  */
 function SelfLinkStyle({ pageId }: { pageId: string }) {
   const id = CSS.escape(pageId)
   const self = `[data-page-id="${id}"] .inline-link[data-link-id="${id}"]`
   return (
-    <style>{`${self} { color: var(--ink-muted); border-bottom-color: var(--rule); }
-${self}:hover { border-bottom-color: var(--ink-faint); }`}</style>
+    <style>{`${self} { color: var(--ink-muted); border-bottom-color: var(--rule); cursor: inherit !important; }`}</style>
   )
 }
 
