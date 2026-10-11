@@ -79,6 +79,19 @@ describe('theme tokens', () => {
     }
   })
 
+  it("gives the ink ladder's lightness the inks' own numbers", () => {
+    // A tinted bullet stands at its step's lightness (D30, 2026-10-11), so a
+    // tagged bullet can't drift from a plain one.
+    const light = declarationsAfter(ruleLine(':root {'))
+    for (const step of ['muted', 'faint', 'ghost']) {
+      const ink = light.get(`--ink-${step}`) ?? ''
+      const pair = /^light-dark\(oklch\((calc\(.+?\)\)|[\d.]+) [\d.]+ var\(--chrome-h\)\), oklch\(([\d.]+) /.exec(ink)
+      expect(pair, `--ink-${step} is an oklch pair`).not.toBeNull()
+      expect(light.get(`--ink-${step}-l`)).toBe(pair![1])
+      expect(explicit.get(`--ink-${step}-l`)).toBe(pair![2])
+    }
+  })
+
   it('keeps the system block behind a prefers-color-scheme query', () => {
     // Without the guard the system palette would win over `:root` outright and
     // the app would be dark for everyone, in every setting.

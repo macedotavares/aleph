@@ -66,7 +66,10 @@ async function resolve(page: Page, expr: string, root = 'body'): Promise<string>
   }, [expr, root] as const)
 }
 
-const soft = (tint: string) => `color-mix(in oklab, ${tint} var(--tint-soft), var(--surface))`
+// A solid bullet's steps (D30, revised 2026-10-11): a plain dot's lightness,
+// the tint's hue and chroma.
+const rest = (tint: string) => `oklch(from ${tint} var(--ink-ghost-l) c h)`
+const active = (tint: string) => `oklch(from ${tint} var(--ink-faint-l) c h)`
 
 async function colorOf(page: Page, blockId: string) {
   const r = row(page, blockId)
@@ -87,18 +90,18 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
     const purple = await resolve(page, 'var(--tag-purple)')
     expect(neutral).not.toBe(purple)
 
-    // The chip's name is the full tint; a solid bullet at rest is the soft
-    // step and lifts to the full tint under the pointer.
+    // The chip's name is the full tint; a solid bullet rests at a plain
+    // dot's lightness, in the tint, and lifts a step under the pointer.
     const alpha = await colorOf(page, ALPHA_ROW)
     expect(alpha.chip).toBe(neutral)
-    expect(alpha.bullet).toBe(await resolve(page, soft('var(--tag-neutral)')))
+    expect(alpha.bullet).toBe(await resolve(page, rest('var(--tag-neutral)')))
     const beta = await colorOf(page, BETA_ROW)
     expect(beta.chip).toBe(purple)
-    expect(beta.bullet).toBe(await resolve(page, soft('var(--tag-purple)')))
+    expect(beta.bullet).toBe(await resolve(page, rest('var(--tag-purple)')))
 
     const bullet = row(page, ALPHA_ROW).locator('.outline-item-bullet').first()
     await bullet.hover()
-    expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(neutral)
+    expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(await resolve(page, active('var(--tag-neutral)')))
     await page.mouse.move(0, 0)
 
     // Two tags blend into a colour that is neither.

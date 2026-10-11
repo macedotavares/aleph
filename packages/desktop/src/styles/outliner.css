@@ -263,26 +263,25 @@ body.outliner-dnd-active * {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-/* One ladder of state steps (D30 and D33, revised 2026-10-10 on Miguel's
-   answer of 2026-10-09): every bullet reads its rest and its active step
-   (the pointer over it, and the row holding focus, D32) through two
-   tokens, `--bullet-rest` and `--bullet-active`, so a state rule only picks
-   a step and no glyph rests brighter than it stands. A solid glyph (dot,
-   diamond) rests in `--ink-ghost` and stands in `--ink-faint`; a line
-   glyph (the tag, the magnifier, the field icons), 1px strokes beside
-   solid shapes, draws one ink step up: `--ink-faint`, `--ink-muted`.
-   Tinted (`--tag-tint`, the tag's colour or a blend of several in oklab,
-   which `BlockBullet` sets on the toggle from the row's tags or its
-   template's; unset, every rule falls back to the accent), every glyph
-   rests one step lighter, the tint mixed into the surface, and stands at
-   the full tint, the line glyphs with the solid ones: a tagged search
-   node's magnifier and its halo are the colour of a tagged row's dot
-   (Miguel's look of 2026-10-10; it rested at the full tint before, which
-   read far more vivid beside the dot, and stood pressed toward ink, duller
-   than its rest, filed 2026-10-07). */
+/* One ladder of state steps (D30 and D33, revised 2026-10-11 on Miguel's
+   Inbox of that day): every bullet reads its rest and its active step (the
+   pointer over it, and the row holding focus, D32) through two tokens,
+   `--bullet-rest` and `--bullet-active`, so a state rule only picks a step
+   and no glyph rests brighter than it stands. A solid glyph (dot, diamond)
+   rests in `--ink-ghost` and stands in `--ink-faint`; a line glyph (the
+   tag, the magnifier, the field icons), 1px strokes beside solid shapes,
+   draws one ink step up: `--ink-faint`, `--ink-muted`. Tinted
+   (`--tag-tint`, the tag's colour or a blend of several in oklab, which
+   `BlockBullet` sets on the toggle from the row's tags or its template's;
+   unset, every rule falls back to the accent), a glyph takes the same
+   steps: each step's lightness (`--ink-*-l`, the inks' own), the tint's
+   hue and chroma. So a tagged bullet stands as bright as a plain one, at
+   rest and active, in both themes. It rested one step lighter, the tint
+   mixed into the surface (2026-10-10), which read far fainter than a plain
+   dot. */
 .outline-item-toggle:is(.tag-tinted, .template-tinted) {
-  --bullet-rest: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
-  --bullet-active: var(--tag-tint, var(--accent));
+  --bullet-rest: oklch(from var(--tag-tint, var(--accent)) var(--ink-ghost-l) c h);
+  --bullet-active: oklch(from var(--tag-tint, var(--accent)) var(--ink-faint-l) c h);
 }
 
 .outline-item-bullet.is-line {
@@ -292,8 +291,8 @@ body.outliner-dnd-active * {
 }
 
 .outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
-  --bullet-rest: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
-  --bullet-active: var(--tag-tint, var(--accent));
+  --bullet-rest: oklch(from var(--tag-tint, var(--accent)) var(--ink-faint-l) c h);
+  --bullet-active: oklch(from var(--tag-tint, var(--accent)) var(--ink-muted-l) c h);
 }
 
 /* The active step: the pointer over the bullet, or the row holding focus,

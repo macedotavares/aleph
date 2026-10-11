@@ -1,8 +1,9 @@
-// A bullet's states are one ladder (D30 and D33, revised 2026-10-10 on
-// Miguel's answers of 2026-10-09 and 10): every tinted glyph rests one step
-// lighter and stands at the tint, a tagged search node's magnifier the same
-// colour as a tagged row's dot. Search nodes used to rest at the full tint,
-// far more vivid than the dot beside them, and stand duller than they rested.
+// A bullet's states are one ladder (D30 and D33, revised 2026-10-11 on
+// Miguel's Inbox of that day): every glyph, plain or tinted, rests and
+// stands at the same steps' lightness, a tinted one in the tint's hue and
+// chroma, and a line glyph (the magnifier) one step up from a solid one. A
+// tinted glyph used to rest one step lighter than a plain one, the tint
+// mixed into the surface, and read far fainter.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -13,12 +14,16 @@ const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: 
 const SEARCH = 'bs000000-0000-4000-a000-000000000001'
 const PLAIN = 'bs000000-0000-4000-a000-000000000002'
 const TAG = 'bs000000-0000-4000-a000-000000000010'
+const BARE_SEARCH = 'bs000000-0000-4000-a000-000000000003'
+const BARE = 'bs000000-0000-4000-a000-000000000004'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Shelf  :reading:
 ${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}*** Dune  :reading:
-${drawer(PLAIN)}** Library
+${drawer(PLAIN)}*** Plain list
+${drawer(BARE_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}*** Plain row
+${drawer(BARE)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** reading
 ${drawer(TAG, ':COLOR: green\n')}`
@@ -45,31 +50,42 @@ async function bulletLC(page: Page, id: string): Promise<{ l: number; c: number 
   }, id)
 }
 
-test('a tagged search node\'s magnifier rests and stands as a tagged dot does', async () => {
+/** A row's bullet's lightness, from its computed `oklch()`: exact, where a canvas clips a colour outside sRGB. */
+async function bulletL(page: Page, id: string): Promise<number> {
+  const color = await page.locator(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`).first().evaluate((el) => getComputedStyle(el).color)
+  const l = /^oklch\(([\d.]+) /.exec(color)
+  expect(l, `${color} is an oklch() colour`).not.toBeNull()
+  return Number(l![1])
+}
+
+test('a tagged bullet stands as bright as a plain one: dot and magnifier, at rest and active', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
     const search = page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"]`).first()
-    const plain = page.locator(`.outline-item-row[data-row-block-id="${PLAIN}"]`).first()
     await expect(search.locator('.outline-item-bullet')).toHaveAttribute('data-glyph', 'search')
+    await page.mouse.move(0, 0)
 
-    const lineRest = await bulletLC(page, SEARCH)
-    const dotRest = await bulletLC(page, PLAIN)
-    // Both rest in the same mixed step.
-    expect(Math.abs(lineRest.c - dotRest.c)).toBeLessThan(0.005)
-    expect(Math.abs(lineRest.l - dotRest.l)).toBeLessThan(0.01)
+    // At rest: the tagged dot at the plain dot's lightness, in the tint; the
+    // magnifiers one step up, tagged as plain.
+    const dotRest = await bulletL(page, PLAIN)
+    expect(dotRest).toBeCloseTo(await bulletL(page, BARE), 4)
+    expect((await bulletLC(page, PLAIN)).c).toBeGreaterThan((await bulletLC(page, BARE)).c + 0.05)
+    const lineRest = await bulletL(page, SEARCH)
+    expect(lineRest).toBeCloseTo(await bulletL(page, BARE_SEARCH), 4)
+    expect(Math.abs(lineRest - dotRest)).toBeGreaterThan(0.05)
 
+    // Active, the row holding focus: one step on, tagged as plain.
     await search.locator('.block-editor-input').first().click()
-    await expect(search).toHaveClass(/outline-item-row/)
-    const lineActive = await bulletLC(page, SEARCH)
-    // Standing, it takes the full tint, up from its rest.
-    expect(lineActive.c).toBeGreaterThan(lineRest.c + 0.02)
-
-    await plain.locator('.block-editor-input').first().click()
-    const dotActive = await bulletLC(page, PLAIN)
-    // The dot stands at the full tint, up from its rest.
-    expect(dotActive.c).toBeGreaterThan(dotRest.c)
+    const lineActive = await bulletL(page, SEARCH)
+    await page.locator(`.outline-item-row[data-row-block-id="${BARE_SEARCH}"] .block-editor-input`).first().click()
+    expect(lineActive).toBeCloseTo(await bulletL(page, BARE_SEARCH), 4)
+    await page.locator(`.outline-item-row[data-row-block-id="${PLAIN}"] .block-editor-input`).first().click()
+    const dotActive = await bulletL(page, PLAIN)
+    await page.locator(`.outline-item-row[data-row-block-id="${BARE}"] .block-editor-input`).first().click()
+    expect(dotActive).toBeCloseTo(await bulletL(page, BARE), 4)
+    expect(Math.abs(dotActive - dotRest)).toBeGreaterThan(0.05)
   } finally {
     await ws.close()
   }

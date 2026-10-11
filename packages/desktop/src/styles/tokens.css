@@ -129,6 +129,14 @@
      contrast on a tinted page; the ink and muted ink have it to spare. */
   --ink-faint: light-dark(oklch(calc(0.6488 - var(--light-drop)) 0.0312 var(--chrome-h)), oklch(0.5398 0.0296 var(--chrome-h)));
   --ink-ghost: light-dark(oklch(calc(0.7797 - var(--light-drop)) 0.0227 var(--chrome-h)), oklch(0.436 0.028 var(--chrome-h)));
+  /* The muted and faint inks' lightness, one number a step (D30, revised
+     2026-10-11): a tag-tinted bullet takes its step's lightness from here
+     and only its hue and chroma from the tag, so it stands as bright as a
+     plain one. The inks' own numbers; `tokens.test.ts` holds them equal,
+     and the dark blocks give the dark ones. */
+  --ink-muted-l: 0.4622;
+  --ink-faint-l: calc(0.6488 - var(--light-drop));
+  --ink-ghost-l: calc(0.7797 - var(--light-drop));
 
   /* ── Rules ─────────────────────────────────────────────────────────────
      Hairlines carry structure. They should be felt, not read. */
@@ -490,6 +498,10 @@
   --tint-press: 26%;
   --tag-wash-mix: 14%;
 
+  --ink-muted-l: 0.7106;
+  --ink-faint-l: 0.5398;
+  --ink-ghost-l: 0.436;
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
   --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -503,6 +515,10 @@
     --tint-soft: 42%;
     --tint-press: 26%;
     --tag-wash-mix: 14%;
+
+    --ink-muted-l: 0.7106;
+    --ink-faint-l: 0.5398;
+    --ink-ghost-l: 0.436;
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
     --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
