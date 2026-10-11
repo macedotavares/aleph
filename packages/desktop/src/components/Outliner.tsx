@@ -795,14 +795,6 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onCreate={createTagFromQuery}
         />
       )}
-      {block?.view !== undefined && (
-        // How the page's list shows (V1): the last line above the list, as
-        // on a row, under the title's tags and note (2026-10-11: above them,
-        // the tags' pull toward the title laid them over it).
-        <div className="hoist-title-view">
-          <ViewChip blockId={blockId} parentBlockId={parentId ?? null} view={block.view} />
-        </div>
-      )}
       {hasMenu && (
         <BlockMenu
           at={menuPos}
@@ -1175,17 +1167,27 @@ interface CalendarTitleProps {
 function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
   const { block } = useBlock(blockId)
   return (
-    <>
-      <div className="section-title-wrapper">
-        <div className="section-title">{title}</div>
-        <PageViewButton blockId={blockId} parentBlockId={null} view={block?.view} />
-      </div>
-      {block?.view !== undefined && (
-        <div className="hoist-title-view">
-          <ViewChip blockId={blockId} parentBlockId={null} view={block.view} />
-        </div>
-      )}
-    </>
+    <div className="section-title-wrapper">
+      <div className="section-title">{title}</div>
+      <PageViewButton blockId={blockId} parentBlockId={null} view={block?.view} />
+    </div>
+  )
+}
+
+/**
+ * How the page's list shows (V1): the view's chip on a line of its own right
+ * above the list, under the page's Properties or a search node's setup, as
+ * on a row. Under the title it read as the Properties' and met the title's
+ * tags (2026-10-11). Its own component, so a change to the block re-renders
+ * the line alone.
+ */
+function PageViewLine({ blockId, parentBlockId }: { blockId: string; parentBlockId: string | null }) {
+  const { block } = useBlock(blockId)
+  if (block?.view === undefined) return null
+  return (
+    <div className="hoist-title-view">
+      <ViewChip blockId={blockId} parentBlockId={parentBlockId} view={block.view} />
+    </div>
   )
 }
 
@@ -1294,9 +1296,9 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   return (
     <div>
       {/* A no-break space holds the line while the blocks load. A day's
-          page shows its list: the View button and the view's chip, as a
-          hoisted page has them (V1; TASKS.md, 2026-10-11), the chip the
-          last line above the list. */}
+          page shows its list: the View button, and the view's chip above
+          the list (PageViewLine), as a hoisted page has them (V1; TASKS.md,
+          2026-10-11). */}
       <div className="section-title-wrapper">
         <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
         {isDay && (
@@ -1358,11 +1360,6 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           >
             <Icon name="calendar_ltr" size={16} />
           </button>
-        </div>
-      )}
-      {isDay && hoistedBlock?.view !== undefined && (
-        <div className="hoist-title-view">
-          <ViewChip blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock.view} />
         </div>
       )}
       {pickerAnchor && (
@@ -1699,6 +1696,11 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             ancestorIds={[hoistedBlockId]}
           />
         )
+      )}
+      {/* On a page whose title offers View…: a section's, a hoisted node's,
+          a day's; a year and a month list the calendar. */}
+      {(title ? true : showCalendarTitle ? calendarDepth === 3 : showHoistTitle) && (
+        <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
       )}
       <OutlinerInner
         hoistedBlockId={hoistedBlockId}

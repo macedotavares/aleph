@@ -5538,8 +5538,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   pointer-events: none;
 }
 
-/* A list's view (V1, docs/plans/views.md). The chip on a row, and under a
-   page's title, names how its list shows; a click opens View…. */
+/* A list's view (V1, docs/plans/views.md). The chip names how a list shows,
+   on a line of its own right above the list; a click opens View…. */
 .view-chip {
   border: none;
   font: inherit;
@@ -5551,27 +5551,36 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--ink);
 }
 
-/* Under a page's title: the last line above the list, after the title's own
-   lines (tags, other names, a note), which keep close to the title. The
-   title's 12px end sets it apart from them; 8px below keeps it off the list
-   or the Properties under it (2026-10-11). */
-.hoist-title-view {
+/* On a page and under an open row: the line between the Properties (or a
+   search node's setup) and the list, at the list's left edge. Under the
+   title it read as the Properties' and met the title's tags (2026-10-11).
+   It belongs to the list: room above it, and close on the rows below, as
+   rows sit on each other. */
+.hoist-title-view,
+.row-view {
   display: flex;
   align-items: center;
-  margin: var(--space-2) 0 var(--space-4);
 }
 
-/* Under a row, while its list is open: a line of its own in the text column,
-   as a note's (20px toggle + 4px gap), clear of the row's tags and of the
-   page's View button (2026-10-11). Its space below reaches 1px into the
-   row's bottom margin, as a note's does, so the guide meets the children's. */
+.hoist-title-view {
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+/* Right under a hoisted title, which keeps its 12px inside its wrapper (the
+   title sits in an inline-block, so the two margins can't meet): the same
+   16px to the chip as under a section's title. */
+.hoist-title-wrapper + .hoist-title-view {
+  margin-top: 0;
+}
+
+/* Under a row's own text, it keeps the chip's 4px; under its Properties,
+   room to tell the two apart. */
 .row-view {
-  flex: 0 0 calc(100% - 24px);
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  margin: 0 0 -1px 24px;
-  padding-bottom: calc(var(--space-1) + 1px);
+  margin: 0 0 var(--space-1);
+}
+
+.row-view:not(:first-child) {
+  margin-top: var(--space-4);
 }
 
 /* "Clear" beside the chip: the word alone, in the faint ink, ink on hover.

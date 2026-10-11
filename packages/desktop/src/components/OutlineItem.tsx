@@ -2162,9 +2162,10 @@ function OutlineItemRow({
   // A row whose whole text is one web link: its player or card (MD3).
   const webEmbedSlot =
     decoration.contentCell === null && soleWebLink(liveBlockContent) !== null ? <WebEmbed content={liveBlockContent} /> : undefined
-  // How its list shows (V1), on a line of its own under the text, while the
-  // list is open under it: on the row's line, at the right, it read as the
-  // page's and pushed the row's tags down (2026-10-11).
+  // How its list shows (V1), on a line of its own right above the list, under
+  // the row's Properties, while the list is open: on the row's line, at the
+  // right, it read as the page's and pushed the row's tags down; above the
+  // Properties, it read as theirs (2026-10-11).
   const viewSlot =
     item.block.view !== undefined && !collapsed && decoration.belowSlots.includes('children') && decoration.header !== true ? (
       <div className="row-view">
@@ -2172,12 +2173,11 @@ function OutlineItemRow({
       </div>
     ) : undefined
   const underRowSlot =
-    attachmentSlot !== undefined || noteSlot !== undefined || webEmbedSlot !== undefined || viewSlot !== undefined ? (
+    attachmentSlot !== undefined || noteSlot !== undefined || webEmbedSlot !== undefined ? (
       <>
         {attachmentSlot}
         {webEmbedSlot}
         {noteSlot}
-        {viewSlot}
       </>
     ) : undefined
   rowContextRef.current = {
@@ -3145,6 +3145,7 @@ function OutlineItemRow({
             // The fields the tag inherits (T7), before its own.
             <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
           )}
+          {viewSlot}
           <RowList rank={[RANK.children]} keys={childKeys} />
           {hasChildren && !collapsed && entries.map((entry) => {
             // A list with a view shows in its order, a group's head before

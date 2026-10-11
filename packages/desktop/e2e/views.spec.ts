@@ -46,6 +46,10 @@ const drawerOf = (ws: Workspace, blockId: string) => {
   return at === -1 ? '' : text.slice(at, text.indexOf(':END:', at))
 }
 const row = (page: Page, blockId: string) => page.locator(`.outline-item-row[data-row-block-id="${blockId}"]`).first()
+/** A row's view line: under its Properties, right above its list (2026-10-11). */
+const chipLine = (blockId: string) =>
+  `.outline-item:has(> .outline-item-row[data-row-block-id="${blockId}"]) > .outline-item-children .row-view`
+const chipOf = (page: Page, blockId: string) => page.locator(chipLine(blockId)).first()
 const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
 
 /** What a list under a row shows, in order: heads, labels and rows' text. */
@@ -78,7 +82,7 @@ test('a grouped, sorted list shows each group under its value, and says so on it
     await gotoSection(page, 'Home')
     await open(page, FRUIT)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
-    await expect(row(page, FRUIT).locator('.view-chip')).toHaveText('Text ↑ · By status')
+    await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveText('Text ↑ · By status')
 
     // Tab indents under the row shown above, whatever your order says.
     await text(page, 'Pear').click()
@@ -93,22 +97,24 @@ test('a grouped, sorted list shows each group under its value, and says so on it
 // On the row's line, at the right, the chip read as the page's (Home's first
 // row) and pushed the row's tags onto a line of their own (2026-10-11). It
 // says how the list under the row shows, so it shows with that list.
-test("a row's view shows under its text, and only while the row is open", async () => {
+test("a row's view shows under its text, right above its list, and only while the row is open", async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    const chip = row(page, FRUIT).locator('.view-chip')
+    const chip = chipOf(page, FRUIT).locator('.view-chip')
     await expect(row(page, FRUIT)).toBeVisible()
     await expect(chip).toHaveCount(0)
     await open(page, FRUIT)
     await expect(chip).toHaveText('Text ↑ · By status')
-    const under = await page.evaluate((id) => {
+    const where = await page.evaluate(([id, line]) => {
       const r = document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`)!
       const text = r.querySelector('.block-editor-input')!.getBoundingClientRect()
-      return r.querySelector('.view-chip')!.getBoundingClientRect().top >= text.bottom
-    }, FRUIT)
-    expect(under).toBe(true)
+      const chip = document.querySelector(line)!.getBoundingClientRect()
+      const first = r.parentElement!.querySelector(':scope > .outline-item-children .outline-item')!.getBoundingClientRect()
+      return { underText: chip.top >= text.bottom, aboveList: chip.bottom <= first.top }
+    }, [FRUIT, chipLine(FRUIT)] as const)
+    expect(where).toEqual({ underText: true, aboveList: true })
     await open(page, FRUIT)
     await expect(chip).toHaveCount(0)
   } finally {
@@ -202,10 +208,10 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
     await open(page, FRUIT)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
     // "Clear" beside the chip.
-    await row(page, FRUIT).locator('.view-chip-clear').click()
+    await chipOf(page, FRUIT).locator('.view-chip-clear').click()
     await expect.poll(() => shown(page, FRUIT)).toEqual(['Pear', 'Apple', 'Date', 'Fig'])
     await expect.poll(() => drawerOf(ws, FRUIT)).not.toMatch(/:SORT:|:GROUP:/)
-    await expect(row(page, FRUIT).locator('.view-chip')).toHaveCount(0)
+    await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveCount(0)
     await text(page, 'Pear').click()
     await page.keyboard.press('Meta+z')
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
@@ -218,7 +224,7 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
     await panel.getByRole('button', { name: 'Clear' }).click()
     await expect(panel.getByRole('button', { name: 'Clear' })).toHaveCount(0)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['Pear', 'Apple', 'Date', 'Fig'])
-    await expect(row(page, FRUIT).locator('.view-chip')).toHaveCount(0)
+    await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveCount(0)
   } finally {
     await ws.close()
   }
@@ -240,8 +246,8 @@ test('Clear sits centred beside the chip, on the row and under the title', async
         return Math.abs(mid('.view-chip') - mid('.view-chip-clear'))
       }, scope)
     await open(page, FRUIT)
-    await expect(row(page, FRUIT).locator('.view-chip-clear')).toBeVisible()
-    expect(await apart(`.outline-item-row[data-row-block-id="${FRUIT}"]`)).toBeLessThanOrEqual(0.5)
+    await expect(chipOf(page, FRUIT).locator('.view-chip-clear')).toBeVisible()
+    expect(await apart(chipLine(FRUIT))).toBeLessThanOrEqual(0.5)
     await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title-view .view-chip-clear')).toBeVisible()
     expect(await apart('.hoist-title-view')).toBeLessThanOrEqual(0.5)
@@ -293,7 +299,7 @@ test('View… hides completed tasks, kept in the file, and undo shows them again
     await panel.getByRole('radio', { name: 'Hide' }).click()
     await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Laundry'])
     await expect.poll(() => drawerOf(ws, CHORES)).toContain(':FILTER: hide-done\n')
-    await expect(row(page, CHORES).locator('.view-chip')).toHaveText('Done hidden')
+    await expect(chipOf(page, CHORES).locator('.view-chip')).toHaveText('Done hidden')
 
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
@@ -373,33 +379,42 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
   }
 })
 
-test("a page's view chip sits under the title's tags, clear of them", async () => {
+test("a page's view chip sits under its Properties, right above the list", async () => {
   // The chip sat above the tags, which pull up toward the title, so the two
-  // overlapped (2026-10-11, with a screenshot).
+  // overlapped; then above the Properties, it read as theirs (2026-10-11).
   const PAGE = id(30)
+  const SUBJECT = id(34)
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Letter  :email:
-${drawer(PAGE, ':SORT: text\n')}**** b
+${drawer(PAGE, ':SORT: text\n:subject: Phase 2\n')}**** b
 ${drawer(id(31))}**** a
 ${drawer(id(32))}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** email
-${drawer(id(33))}`)
+${drawer(id(33))}**** Fields
+${drawer(id(35), ':KIND: fields\n')}***** [[ref:${SUBJECT}][subject]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** subject
+${drawer(SUBJECT, ':TYPE: text\n:MULTI: false\n')}`)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
     await row(page, PAGE).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title-view .view-chip')).toBeVisible()
+    await expect(page.locator('.property-table')).toBeVisible()
     const box = (sel: string) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)
     const title = await box('.hoist-title')
     const tags = await box('.hoist-title-tags')
+    const table = await box('.property-table')
     const chip = await box('.hoist-title-view .view-chip')
-    const first = await box('.outline-item-row[data-placement-id]')
-    // The tags close under the title; the chip below them with room between,
-    // and off the list's first row.
+    // "a", first in the sorted list.
+    const first = await box(`.outline-item-row[data-row-block-id="${id(32)}"]`)
+    // The tags close under the title; the chip below the Properties with
+    // room between, and close on the list's first row.
     expect(tags.top - title.bottom).toBeLessThanOrEqual(8)
-    expect(chip.top - tags.bottom).toBeGreaterThanOrEqual(12)
-    expect(first.top - chip.bottom).toBeGreaterThanOrEqual(4)
+    expect(chip.top - table.bottom).toBeGreaterThanOrEqual(12)
+    expect(first.top - chip.bottom).toBeGreaterThanOrEqual(0)
+    expect(first.top - chip.bottom).toBeLessThanOrEqual(8)
   } finally {
     await ws.close()
   }
