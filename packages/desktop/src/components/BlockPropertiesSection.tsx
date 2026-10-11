@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, displayTagName, isSystemFieldType } from '@aleph/shared'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -118,9 +118,19 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   }, [])
   // A chip: a field × took off shows again, and the field opens in the
   // table with the caret on its + row, where typing starts its value.
+  // A field the chip opens mounts with its + row focused, in the commit
+  // that takes the chip away: a request for focus lands only after paint,
+  // and a key typed sooner found nothing focused and started a row at the
+  // page's end (TASKS.md, Tests & tooling, 2026-10-11). The request stays
+  // for a field that shows only once the main process has it back.
+  const [chipOpened, setChipOpened] = useState<string | null>(null)
+  useEffect(() => {
+    if (chipOpened !== null) setChipOpened(null)
+  }, [chipOpened])
   const openFromTray = useCallback((p: BlockProperty) => {
     if (p.propertyId === null) return
     if (p.hidden === true) void addProperty(p.propertyId)
+    setChipOpened(p.id)
     open(p.id)
     ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
   }, [addProperty, open, ctx, placementId])
@@ -241,6 +251,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       onHoist={onHoist}
                       ancestorIds={ancestorIds}
                       onToName={defBlock ? () => toName(p) : undefined}
+                      focusAddRowOnMount={chipOpened === p.id}
                     />
                   </div>
                 </div>

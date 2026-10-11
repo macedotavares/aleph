@@ -26,6 +26,8 @@ interface PropertyFieldProps {
   ancestorIds: string[]
   /** Back along the table row to the field's name: ← at a value's start, Shift+Tab. */
   onToName?: (() => void) | undefined
+  /** The field mounts with the caret on its + row: a tray chip opened it. */
+  focusAddRowOnMount?: boolean | undefined
 }
 
 /** A note's first non-blank line, or nothing. */
@@ -71,6 +73,7 @@ function ValuesField({
   onHoist,
   ancestorIds,
   onToName,
+  focusAddRowOnMount = false,
 }: PropertyFieldProps) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -92,8 +95,9 @@ function ValuesField({
   // the replacement can be typed straight away. The row above would be the
   // key pill, where one more Backspace takes the property off the block.
   // Consumed by the + row's mount, then cleared: a field that empties any
-  // other way (an empty value blurred away) must not pull focus here.
-  const [focusAddRow, setFocusAddRow] = useState(false)
+  // other way (an empty value blurred away) must not pull focus here. A
+  // field a tray chip opened starts with it set.
+  const [focusAddRow, setFocusAddRow] = useState(focusAddRowOnMount)
   useEffect(() => {
     if (isEmpty && focusAddRow) setFocusAddRow(false)
   }, [isEmpty, focusAddRow])
