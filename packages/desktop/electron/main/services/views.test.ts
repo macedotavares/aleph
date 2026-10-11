@@ -155,3 +155,45 @@ describe("a list's view", () => {
     })
   })
 })
+
+describe('a tag, a field and their containers', () => {
+  const TAG = 'vw000000-0000-4000-a000-000000000050'
+  const FIELDS = 'vw000000-0000-4000-a000-000000000051'
+  const DEF = 'vw000000-0000-4000-a000-000000000052'
+  const OPTS = 'vw000000-0000-4000-a000-000000000053'
+  const source =
+    h(1, 'Root', ROOT) +
+    h(2, 'Tags', TAGS) +
+    h(3, 'recipe', TAG, ':SORT: text\n') +
+    h(4, 'Fields', FIELDS, ':KIND: fields\n:SORT: text\n') +
+    `***** [[ref:${DEF}][time]]\n` +
+    h(2, 'Properties', PROPS) +
+    h(3, 'time', DEF, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n:SORT: text desc\n') +
+    h(4, 'Options', OPTS, ':KIND: options\n:SORT: text\n') +
+    h(5, 'Slow', 'vw000000-0000-4000-a000-000000000054') +
+    h(5, 'Fast', 'vw000000-0000-4000-a000-000000000055')
+
+  it('take no view: one in the file is left out', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-views-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source)
+      const ctx = { db, requestOrgSync: () => {} } as Ctx
+      for (const id of [TAG, FIELDS, DEF, OPTS]) expect(getBlockView(db, id)).toBeNull()
+      // The schema's order, and no view on the rows for their chips.
+      const options = getChildren(ctx, OPTS)
+      expect(options.map(r => r.block.content)).toEqual(['Slow', 'Fast'])
+      expect(options.every(r => r.view === undefined)).toBe(true)
+      expect(getChildren(ctx, TAGS).find(r => r.block.id === TAG)?.block.view).toBeUndefined()
+      expect(() => setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false })).toThrow()
+      // A container's stays in the file as written; a tag's and a
+      // definition's drawers never carried one.
+      const out = serializeWorkspace(db)
+      expect(drawerOf(out, FIELDS)).toContain(':SORT: text\n')
+      expect(drawerOf(out, OPTS)).toContain(':SORT: text\n')
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

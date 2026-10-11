@@ -419,3 +419,50 @@ ${drawer(SUBJECT, ':TYPE: text\n:MULTI: false\n')}`)
     await ws.close()
   }
 })
+
+test("a tag's page, a field's page and their containers offer no view", async () => {
+  // They list in the schema's order (2026-10-11: "Property and Tag pages
+  // should not have view options").
+  const TAG = id(40)
+  const DEF = id(41)
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Pear
+${drawer(id(42))}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** recipe
+${drawer(TAG)}**** Fields
+${drawer(id(43), ':KIND: fields\n')}***** [[ref:${DEF}][time]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** time
+${drawer(DEF, ':TYPE: text\n:MULTI: false\n')}`)
+  try {
+    const { page } = ws
+    const viewItem = page.locator('.block-context-menu-item', { hasText: 'View…' })
+    const noViewIn = async (label: string) => {
+      await text(page, label).click({ button: 'right' })
+      await expect(page.locator('.block-context-menu-item').first()).toBeVisible()
+      await expect(viewItem).toHaveCount(0)
+      await page.keyboard.press('Escape')
+    }
+    // A plain row offers it, as the control.
+    await gotoSection(page, 'Home')
+    await text(page, 'Pear').click({ button: 'right' })
+    await expect(viewItem).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    await gotoSection(page, 'Tags')
+    await noViewIn('recipe')
+    await row(page, TAG).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('recipe')
+    await expect(page.locator('.page-view-button')).toHaveCount(0)
+    await noViewIn('Fields')
+
+    await gotoSection(page, 'Properties')
+    await noViewIn('time')
+    await row(page, DEF).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('time')
+    await expect(page.locator('.page-view-button')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

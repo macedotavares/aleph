@@ -396,6 +396,15 @@ export interface AdhocFieldCandidate {
 export type TagContainerKind = typeof FIELDS_KIND | typeof TEMPLATE_KIND
 
 /**
+ * A tag's containers and a field's Options: with the tag and the field
+ * themselves, they list in the schema's order and take no view (V1,
+ * 2026-10-11).
+ */
+export function isSchemaContainerKind(kind: string | null | undefined): boolean {
+  return kind === FIELDS_KIND || kind === TEMPLATE_KIND || kind === OPTIONS_KIND
+}
+
+/**
  * What `addTagSlotRow` made: an empty row inside a tag's `Fields` or
  * `Template` container, and the container too when the tag had none.
  *

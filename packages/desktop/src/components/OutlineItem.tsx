@@ -3,7 +3,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -2695,7 +2695,14 @@ function OutlineItemRow({
     blockKind: isCodeKind ? CODE_KIND : (item.block.kind ?? null),
     protectedBlock: PROTECTED_IDS.has(item.block.id),
     // Where the row shows its list, "View…" sets how (V1).
-    listView: decoration.belowSlots.includes('children') && decoration.header !== true,
+    // A tag, a field's definition and their containers list in the schema's
+    // order: no view (2026-10-11).
+    listView:
+      decoration.belowSlots.includes('children') &&
+      decoration.header !== true &&
+      !isTagBlock &&
+      !isPropertyDefinition &&
+      !isSchemaContainerKind(item.block.kind),
     onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
     onKindChanged: () => {
       ensureExpanded(rowKey)

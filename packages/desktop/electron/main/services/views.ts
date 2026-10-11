@@ -5,8 +5,11 @@
 
 import type { Database } from 'better-sqlite3'
 import {
+  FIELDS_KIND,
   FILTER_HIDE_DONE,
   OPTIONS_KIND,
+  TAGS_BLOCK_ID,
+  TEMPLATE_KIND,
   formatViewGroup,
   formatViewSort,
   isNoView,
@@ -46,10 +49,21 @@ function toView(r: ViewRow): BlockView | null {
 
 const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done'
 
+/**
+ * A tag, a field's definition, and the containers under them (Fields,
+ * Template, Options) list in the schema's order: they take no view, and one
+ * already in the file is left out (2026-10-11). True when the block `id`
+ * names is one.
+ */
+const schemaList = (id: string) => `EXISTS (SELECT 1 FROM blocks sb WHERE sb.id = ${id} AND (
+  sb.kind IN ('${FIELDS_KIND}', '${TEMPLATE_KIND}', '${OPTIONS_KIND}')
+  OR EXISTS (SELECT 1 FROM property_definitions sd WHERE sd.id = sb.id)
+  OR EXISTS (SELECT 1 FROM placements sp WHERE sp.block_id = sb.id AND sp.parent_id = '${TAGS_BLOCK_ID}')))`
+
 export function getBlockView(db: Database, blockId: string): BlockView | null {
-  const row = statement(db, `SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id = ?`).get(blockId) as
-    | ViewRow
-    | undefined
+  const row = statement(db, `SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id = ? AND NOT ${schemaList('block_id')}`).get(
+    blockId,
+  ) as ViewRow | undefined
   return row === undefined ? null : toView(row)
 }
 
@@ -58,7 +72,7 @@ export function attachViews(db: Database, blocks: Array<Pick<Block, 'id' | 'view
   if (blocks.length === 0) return
   const byId = new Map(blocks.map(b => [b.id, b]))
   const rows = db
-    .prepare(`SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id IN (SELECT value FROM json_each(?))`)
+    .prepare(`SELECT ${VIEW_COLUMNS} FROM block_views WHERE block_id IN (SELECT value FROM json_each(?)) AND NOT ${schemaList('block_id')}`)
     .all(JSON.stringify([...byId.keys()])) as ViewRow[]
   for (const r of rows) {
     const view = toView(r)
@@ -71,6 +85,9 @@ export function attachViews(db: Database, blocks: Array<Pick<Block, 'id' | 'view
 export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null): void {
   const db = ctx.db
   if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) throw AppError.notFound(blockId)
+  if (view !== null && !isNoView(view) && statement(db, `SELECT 1 WHERE ${schemaList('?')}`).get(blockId) !== undefined) {
+    throw AppError.invalidInput('a tag, a field and their containers take no view')
+  }
   const field = (id: string | null) =>
     id === null || statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
   if (view !== null && !field(view.sort?.propertyId ?? null)) throw AppError.invalidInput('no such field to sort by')
