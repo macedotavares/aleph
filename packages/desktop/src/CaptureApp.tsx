@@ -18,6 +18,7 @@ import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { useQuickCapture } from './hooks/useQuickCapture.js'
+import { onSelectAll } from './lib/ipc.js'
 import type { RowGestures } from './lib/row-gestures.js'
 
 // Quick capture's window (W2, docs/plans/tabs-and-windows.md): one row, a
@@ -33,6 +34,17 @@ export default function CaptureApp() {
   useDrawnCaret()
   useSelectionAtoms()
   useCustomShortcuts()
+  // The Edit menu's Select All, whose Cmd+A the menu takes: the focused
+  // field's text, the draft's or the tag picker's. The draft is one row, so
+  // a second press has nothing wider to take (2026-10-11).
+  useEffect(
+    () =>
+      onSelectAll(() => {
+        const active = document.activeElement as HTMLElement | null
+        if (active !== null && (active.isContentEditable || active.tagName === 'INPUT')) document.execCommand('selectAll')
+      }),
+    [],
+  )
   return (
     <NavigationProvider logViews={false}>
       <HistoryProvider>

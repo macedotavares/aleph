@@ -64,6 +64,15 @@ let returnTo: BrowserWindow | null = null
 let status: CaptureKeyStatus = { keys: QUICK_CAPTURE_KEYS, registered: false }
 let held: string | null = null
 
+/**
+ * The capture window while a capture is open. It puts itself away as it
+ * loses the keys, so open means in front: the Edit menu's Select All goes to
+ * it (2026-10-11: it went to the main window).
+ */
+export function captureInFront(): BrowserWindow | null {
+  return capturing && win !== null && !win.isDestroyed() ? win : null
+}
+
 /** Whether `w` is the capture window, which no app-wide lookup should pick. */
 export function isCaptureWindow(w: BrowserWindow | null | undefined): boolean {
   return w !== null && w !== undefined && w === win

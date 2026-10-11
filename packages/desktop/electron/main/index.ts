@@ -27,7 +27,7 @@ import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './walk-attention.js'
-import { installQuickCapture, isCaptureWindow } from './capture-window.js'
+import { captureInFront, installQuickCapture, isCaptureWindow } from './capture-window.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
 
@@ -407,8 +407,9 @@ void app.whenReady().then(() => {
     },
     // The Edit menu's own items (docs/plans/rows-on-the-clipboard.md). With
     // DevTools in front, they act there as the roles did.
+    // Quick capture, while open, takes its own: its draft's text.
     selectAll: () => {
-      const win = frontWindow()
+      const win = captureInFront() ?? frontWindow()
       if (win?.webContents.isDevToolsFocused()) win.webContents.devToolsWebContents?.selectAll()
       else win?.webContents.send('aleph:select-all')
     },

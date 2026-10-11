@@ -246,3 +246,33 @@ ${drawer('qc100000-0000-4000-a000-000000000002')}`)
     await ws.close()
   }
 })
+
+test("the Edit menu's Select All, with the capture open, selects the draft's text and leaves the main window be", async () => {
+  // The menu takes Cmd+A, and sent it to the main window, which selected
+  // its rows while the draft's text stayed as it was (2026-10-11).
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    const opened = app.waitForEvent('window')
+    await quickCaptureFromPalette(page)
+    const capture = await opened
+    await captureRow(capture, 'Hello world')
+    await app.evaluate(({ Menu }) => {
+      const find = (items: Electron.MenuItem[]): Electron.MenuItem | null => {
+        for (const item of items) {
+          if (item.label === 'Select All') return item
+          const inner = item.submenu ? find(item.submenu.items) : null
+          if (inner !== null) return inner
+        }
+        return null
+      }
+      find(Menu.getApplicationMenu()!.items)!.click()
+    })
+    await expect.poll(() => capture.evaluate(() => getSelection()?.toString())).toBe('Hello world')
+    await page.waitForTimeout(300)
+    await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
