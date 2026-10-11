@@ -23,8 +23,6 @@ import { historyStore } from '../services/history/index.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { chromeInset } from '../lib/chrome.js'
 import { tagTintVar } from '../lib/tag-tint.js'
-import { farPlace, centroidOf } from '../lib/graph-far-plane.js'
-import { reducesMotion } from '../lib/motion.js'
 import {
   GRAPH_ZOOM_MAX,
   GRAPH_ZOOM_MIN,
@@ -326,9 +324,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const zoomGroupRef = useRef<SVGGElement>(null)
-  // The far plane's two layers (lib/graph-far-plane.ts).
-  const farDotsRef = useRef<HTMLDivElement>(null)
-  const farGlowRef = useRef<HTMLDivElement>(null)
   const edgesGroupRef = useRef<SVGGElement>(null)
   const nodesGroupRef = useRef<SVGGElement>(null)
   // The hover highlight's veils and the groups its subgraph rises into
@@ -1170,21 +1165,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
     const svgEl = svgRef.current!
     const groupEl = zoomGroupRef.current!
-    // The far plane (lib/graph-far-plane.ts, design-system D84): placed by
-    // transform from the camera and the graph's centre of mass, on every
-    // camera frame, layout frame and resize.
-    let farCamera = { k: 1, x: 0, y: 0 }
-    let farCentroid: { x: number; y: number } | null = centroidOf(simNodes)
-    const paintFarPlane = () => {
-      const dots = farDotsRef.current
-      const glow = farGlowRef.current
-      const box = containerRef.current
-      if (!dots || !glow || !box) return
-      const place = farPlace(farCamera, farCentroid, { width: box.clientWidth, height: box.clientHeight }, reducesMotion())
-      dots.style.transform = `translate3d(${place.dots.x}px, ${place.dots.y}px, 0) scale(${place.dots.scale})`
-      glow.style.transform = `translate3d(${place.glow.x}px, ${place.glow.y}px, 0) scale(${place.glow.scale}) translate(-50%, -50%)`
-    }
-    window.addEventListener('resize', paintFarPlane)
     const svgSel = select<SVGSVGElement, unknown>(svgEl)
     const groupSel = select<SVGGElement, unknown>(groupEl)
     // A pan moves the graph as one picture: while the camera moves and its
@@ -1226,8 +1206,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         // A pan or a zoom of the user's ends a "Show in graph" follow.
         if (event.sourceEvent) followId = null
         groupSel.attr('transform', event.transform.toString())
-        farCamera = { k: event.transform.k, x: event.transform.x, y: event.transform.y }
-        paintFarPlane()
         // A moving camera under an active dim takes the veils with it.
         if (zoomGroup.classList.contains('graph-zoom-group--dimmed')) coverGraph()
         if (event.transform.k !== zoomScale) {
@@ -1557,9 +1535,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       for (let i = 0; i < simEdges.length; i++) paintEdge(i)
       for (const n of simNodes) paintNode(n)
       if (followId !== null) centerOn(followId)
-      // The glow follows the graph's centre of mass as the layout moves it.
-      farCentroid = centroidOf(simNodes)
-      paintFarPlane()
     }
     paint()
     sim.on('tick', () => {
@@ -1690,7 +1665,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     reflowRef.current = reflow
 
     return () => {
-      window.removeEventListener('resize', paintFarPlane)
       sim.stop()
       simRef.current = null
       fitToViewportRef.current = null
@@ -1919,11 +1893,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             </div>
           </div>
         )}
-      </div>
-      {/* Far behind the graph, moving with it in parallax (D84). */}
-      <div className="graph-far-plane" aria-hidden="true">
-        <div ref={farDotsRef} className="graph-far-dots" />
-        <div ref={farGlowRef} className="graph-far-glow" />
       </div>
       <svg ref={svgRef} className="graph-svg" width="100%" height="100%">
         <g ref={zoomGroupRef}>

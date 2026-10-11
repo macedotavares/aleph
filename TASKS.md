@@ -146,10 +146,6 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 ### Graph
 
 - [ ] [IMPROVEMENT] Render the graph on a canvas, for 60fps zoom at real size. The SVG view repaints ~2,800 elements a frame on `showoff.org`, so zoom runs near 30fps. Filed 2026-10-01, by Claude, from the hover fix above.
-- [x] [IMPROVEMENT] A backdrop behind the graph: something subtle and far away that moves with pan and zoom in parallax. Besides the eye-candy, it gives the graph a more material existence and somewhere to live, gives subtle context for the motion being made, and a notion of a "fixed" reference frame. A pattern of dots, a faint glow, or something else Claude suggests. Filed 2026-10-07, from the Inbox.
-  Claude, 2026-10-07, filing: pan and zoom are d3-zoom's transform on the SVG (`GraphView.tsx`). A backdrop painted as a CSS background on the graph's container, its offset a fraction of the pan and its scale a damped power of the zoom, adds no SVG elements, so it costs nothing against the ~30fps zoom the canvas item below is about. Suggested: a sparse dot grid with a faint glow at the graph's centre of mass, so the glow says where the graph is when you pan away. It's a visual token, so it starts as a `design-system.md` entry; with Reduce Motion on, the backdrop moves 1:1 with the graph.
-  Your answer, 2026-10-09: the suggestion, a sparse dot grid and a faint glow at the graph's centre of mass.
-  Status: done 2026-10-11 (autopilot), your answer as suggested. A sparse dot grid and a faint accent glow at the graph's centre of mass sit far behind it: a pan moves them a quarter as far, a zoom scales them by its fourth root, and the glow stands behind the graph at rest and drifts after it when you pan away. Both move by transform alone, so a camera frame repaints nothing; under Reduce Motion they hold still. The look is first guesses (design-system D84: dots in the ink at 11%, the glow in the accent at 9%, more in the dark theme), checked in both themes on a copy of your workspace; say if it should be fainter or louder. `graph-far-plane.test.ts`; the five graph suites pass.
 
 ### Calendar & dates
 
@@ -256,6 +252,11 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [IMPROVEMENT] A backdrop behind the graph: something subtle and far away that moves with pan and zoom in parallax. Besides the eye-candy, it gives the graph a more material existence and somewhere to live, gives subtle context for the motion being made, and a notion of a "fixed" reference frame. A pattern of dots, a faint glow, or something else Claude suggests. Filed 2026-10-07, from the Inbox.
+  Claude, 2026-10-07, filing: pan and zoom are d3-zoom's transform on the SVG (`GraphView.tsx`). A backdrop painted as a CSS background on the graph's container, its offset a fraction of the pan and its scale a damped power of the zoom, adds no SVG elements, so it costs nothing against the ~30fps zoom the canvas item below is about. Suggested: a sparse dot grid with a faint glow at the graph's centre of mass, so the glow says where the graph is when you pan away. It's a visual token, so it starts as a `design-system.md` entry; with Reduce Motion on, the backdrop moves 1:1 with the graph.
+  Your answer, 2026-10-09: the suggestion, a sparse dot grid and a faint glow at the graph's centre of mass.
+  Parked 2026-10-11, at your word ("not a fan of the calendar backdrop. can you stash it, so that it's out of the code, but still recoverable"; the graph's, since the calendar has none): built the night before as ea12af0, a dot grid and a faint glow at the graph's centre of mass, in parallax, by transform alone (design-system D84). Taken out by a revert commit. Brings it back: your call, with a look in mind; `git cherry-pick ea12af0` restores it whole, tests and docs included.
 
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
   Claude, 2026-09-28: no read-only view shows a number value today; every value cell is an editor. This needs a display form in cells that aren't focused, formatted for the OS locale, swapped for the raw form on focus, and the formatted text must never be saved. M. Worth it now?
