@@ -58,6 +58,56 @@
   opacity: 1;
 }
 
+/* The far plane (design-system D84; lib/graph-far-plane.ts): a sparse dot
+   grid and a faint glow at the graph's centre of mass, far behind it, moved
+   by transform alone, in parallax. Under the graph in the view's own
+   stacking context, over the page white `.graph-backdrop` paints, and never
+   in the way of a press. */
+.graph-view {
+  --graph-far-dot: light-dark(
+    color-mix(in oklab, var(--ink) 11%, transparent),
+    color-mix(in oklab, var(--ink) 13%, transparent)
+  );
+  --graph-far-glow: light-dark(
+    color-mix(in oklab, var(--accent) 9%, transparent),
+    color-mix(in oklab, var(--accent) 15%, transparent)
+  );
+}
+
+.graph-far-plane {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Three views wide and tall from its corner: enough for the farthest zoom
+   out (the plane at ×0.67) once the corner sits within a tile of the view. */
+.graph-far-dots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300%;
+  height: 300%;
+  transform-origin: 0 0;
+  background-image: radial-gradient(circle at center, var(--graph-far-dot) 0 1px, transparent 1.5px);
+  background-size: 32px 32px;
+  will-change: transform;
+}
+
+.graph-far-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 70vmin;
+  height: 70vmin;
+  transform-origin: 0 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--graph-far-glow), transparent);
+  will-change: transform;
+}
+
 .graph-svg {
   display: block;
   width: 100%;
