@@ -145,7 +145,22 @@ declare global {
   }
 }
 
+/**
+ * Calls answered in this window, before the main process: quick capture's
+ * draft (services/capture-draft.ts). Returns undefined for a call that isn't
+ * its own.
+ */
+type LocalAnswers = (channel: string, args: Record<string, unknown> | undefined) => Promise<unknown> | undefined
+let localAnswers: LocalAnswers | null = null
+
+/** Answer some calls in this window (quick capture's draft); set once, at start. */
+export function answerLocally(answers: LocalAnswers): void {
+  localAnswers = answers
+}
+
 function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
+  const local = localAnswers?.(channel, args)
+  if (local !== undefined) return local as Promise<T>
   // A past version in view: the call answers from it (H2).
   const atVersion = historyScope()
   return window.aleph.invoke<T>(channel, atVersion === null ? args : { ...(args ?? {}), atVersion })

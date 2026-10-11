@@ -84,13 +84,26 @@ test('a draft lands at the end of today on Enter, and nothing of it before', asy
     await expect(text(page, 'Second thought')).toBeVisible({ timeout: 10_000 })
     await expect.poll(() => readOrg(ws)).toMatch(/\* First thought\n[\s\S]*\* Second thought\n/)
 
+    // Cmd+Enter adds the box to the draft at once, then ticks it (it showed
+    // only after the window opened again, 2026-10-11); it lands done.
+    await quickCaptureFromPalette(page)
+    await captureRow(capture, 'Boxed')
+    const box = capture.locator('.capture-window .task-checkbox')
+    await capture.keyboard.press('Meta+Enter')
+    await expect(box).toHaveCount(1)
+    await expect(box).not.toHaveClass(/is-done/)
+    await capture.keyboard.press('Meta+Enter')
+    await expect(box).toHaveClass(/is-done/)
+    await capture.keyboard.press('Enter')
+    await expect.poll(() => readOrg(ws)).toMatch(/\* DONE Boxed\n/)
+
     // A blank draft lands nothing.
     await quickCaptureFromPalette(page)
     await captureRow(capture, '')
     await capture.keyboard.press('Enter')
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveCount(0)
     await page.waitForTimeout(1500)
-    const after = readOrg(ws).slice(readOrg(ws).indexOf('Second thought'))
+    const after = readOrg(ws).slice(readOrg(ws).indexOf('Boxed'))
     expect(after).not.toMatch(/\n\*+ \n/)
     await expect(page.locator('.block-editor-input', { hasText: /^$/ })).toHaveCount(0)
   } finally {

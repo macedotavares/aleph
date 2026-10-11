@@ -39,17 +39,23 @@ enter should it commit the new entry to the day node."
 - **Shared** (`types/capture.ts`): `CaptureDraft` (`id`, `content`, `note`,
   `tags`, `task`, `createdAt`), `newCaptureDraft`, `isBlankDraft`,
   `isCaptureDraft` (reading the saved file back). `CaptureRow` goes.
-- **The draft's data service** (`services/capture-draft.ts`, the capture
-  window only): the window's raw data service, under the recorded one, so
-  typing, history and every hook reach it. Calls that name the draft's id
-  are answered from the draft: its block, tags, note, checkbox, text, and
-  no fields, children or other places. Every other call goes to the main
-  process as before. The row primitive never knows it edits a draft (rule
-  §10 holds: `OutlineItem` draws it). The calls a capture row makes were
-  read from a probe of the live window (2026-10-11): `get_block`,
-  `update_block`, `settle_labels`, `get_block_tags`, `add_tag`,
-  `get_block_properties`, `get_missing_required_props`, `get_children`,
-  `get_children_of`, the three counts, `set_block_note`, `set_task_state`.
+- **The draft's answers** (`services/capture-draft.ts`, the capture window
+  only): the calls that name the draft's id are answered from the draft at
+  the IPC call (`answerLocally` in `lib/ipc.ts`), before the main process:
+  its block, tags, note, checkbox, text, and no fields, children or other
+  places. Every other call goes to the main process as before. The data
+  service, the history and every hook above the call run as for any row, so
+  the row primitive never knows it edits a draft (rule §10 holds:
+  `OutlineItem` draws it). The calls a capture row makes were read from a
+  probe of the live window (2026-10-11): `get_block`, `update_block`,
+  `settle_labels`, `get_block_tags`, `add_tag`, `get_block_properties`,
+  `get_missing_required_props`, `get_children`, `get_children_of`, the three
+  counts, `set_block_note`, `set_task_state`.
+  - First built one layer up, replacing the data service's methods for the
+    draft. That skipped what those methods do after a write: the topics
+    they bump (`block:`, `tags:`) and a tag's wave. Cmd+Enter set the
+    draft's checkbox and the row didn't redraw until the window opened
+    again (Miguel's report, 2026-10-11). Answering at the call keeps them.
 - **Landing** (`services/quick-capture.ts`, `fileCapture`, data channel
   `file_capture`, logged as a new row): in one transaction, a row at the
   end of today, then its text through `updateBlock` (links, labels and the

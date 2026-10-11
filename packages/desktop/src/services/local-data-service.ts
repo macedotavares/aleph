@@ -657,15 +657,8 @@ class ElectronLocalDataService implements LocalDataService {
 
 // Raw service: speaks directly to the main process. Used by the history
 // replay path, by the typing autosave (so each keystroke isn't recorded), and
-// by callers that need to bypass history. In quick capture's window it
-// answers for the draft itself (./capture-draft.ts), under typing and history
-// alike.
-import { IN_CAPTURE_WINDOW, withCaptureDraft } from './capture-draft.js'
-
-const electronLocalDataService = new ElectronLocalDataService()
-export const rawLocalDataService: LocalDataService = IN_CAPTURE_WINDOW
-  ? withCaptureDraft(electronLocalDataService)
-  : electronLocalDataService
+// by callers that need to bypass history.
+export const rawLocalDataService: LocalDataService = new ElectronLocalDataService()
 
 // Recorded service: every mutating call auto-records a typed history command
 // for the methods whose inverse is derivable from input + a single read. The

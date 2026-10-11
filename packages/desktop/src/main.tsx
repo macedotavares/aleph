@@ -10,7 +10,7 @@ import { applyStoredAppearanceEarly, followAppearanceAcrossWindows } from './hoo
 import { applyStoredTextSettingsEarly, followTextSettingsAcrossWindows } from './hooks/useTextSettings.js'
 import { followSpellcheckAcrossWindows } from './lib/spellcheck.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
-import { IN_CAPTURE_WINDOW } from './services/capture-draft.js'
+import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 // The code face, bundled (design-system D46): regular and medium, each in
 // subsets the browser loads only for the characters a page uses.
 import '@fontsource/ibm-plex-mono/400.css'
@@ -36,8 +36,13 @@ listenForGraphChanges()
 
 // Quick capture's window loads the same page at `#capture` (W2,
 // docs/plans/tabs-and-windows.md): one row, on a clear window.
+// Its draft is answered in the window, before the main process
+// (docs/plans/capture-draft.md).
 const capture = IN_CAPTURE_WINDOW
-if (capture) document.documentElement.classList.add('capture-mode')
+if (capture) {
+  document.documentElement.classList.add('capture-mode')
+  installCaptureDraft()
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

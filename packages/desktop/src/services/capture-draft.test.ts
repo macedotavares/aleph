@@ -1,64 +1,61 @@
-// Quick capture's draft (docs/plans/capture-draft.md): the window's data
-// service answers for the draft from the draft, and passes every other call
-// through to the main process.
+// Quick capture's draft (docs/plans/capture-draft.md): the window answers
+// the calls about the draft from the draft, before the main process, and the
+// data service above it runs as for any row: a checkbox or a tag set on the
+// draft refreshes the row's topics (the checkbox showed only after the
+// window opened again, 2026-10-11).
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { newCaptureDraft, type BlockWithPlacement } from '@aleph/shared'
-import type { LocalDataService } from './local-data-service.js'
-import { captureDraft, withCaptureDraft } from './capture-draft.js'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { newCaptureDraft, type BlockTag } from '@aleph/shared'
+import { answerForDraft, captureDraft, installCaptureDraft } from './capture-draft.js'
+import { setBumpBridge } from './data-version-bridge.js'
+import { rawLocalDataService } from './local-data-service.js'
 
-const other: BlockWithPlacement[] = []
-function service() {
-  const inner = {
-    getBlock: vi.fn(async (id: string) => ({ id, content: 'elsewhere' })),
-    updateBlock: vi.fn(async () => ({})),
-    addTag: vi.fn(async () => ({ tagBlockCreated: null, seeded: [] })),
-    getChildrenOf: vi.fn(async (ids: string[]) => ids.map(() => other)),
-    searchBlocks: vi.fn(async () => []),
-  }
-  return { inner, draft: withCaptureDraft(inner as unknown as LocalDataService) }
-}
+let bumped: string[] = []
+beforeAll(() => {
+  installCaptureDraft()
+  setBumpBridge((topics) => bumped.push(...(topics ?? ['*'])))
+})
+afterEach(() => {
+  captureDraft.set(null)
+  bumped = []
+})
 
-afterEach(() => captureDraft.set(null))
-
-describe("the capture window's data service", () => {
+describe("quick capture's draft", () => {
   it('answers for the draft from the draft', async () => {
-    const { inner, draft } = service()
     captureDraft.set(newCaptureDraft('d1', 0))
-    await draft.updateBlock('d1', 'almoço com', null)
-    await draft.addTag('d1', 'reunião')
-    await draft.setBlockNote('d1', 'at noon')
-    await draft.setTaskState('d1', 'todo')
+    await rawLocalDataService.updateBlock('d1', 'almoço com', null)
+    await rawLocalDataService.addTag('d1', 'reunião')
+    await rawLocalDataService.setBlockNote('d1', 'at noon')
+    await rawLocalDataService.setTaskState('d1', 'todo')
     expect(captureDraft.get()).toMatchObject({ content: 'almoço com', tags: ['reunião'], note: 'at noon', task: 'todo' })
-    expect((await draft.getBlock('d1')).content).toBe('almoço com')
-    expect((await draft.getBlockTags('d1')).map((t) => t.tag)).toEqual(['reunião'])
-    expect(await draft.getBlockProperties('d1')).toEqual([])
-    await draft.removeTag('d1', 'reunião')
+    const block = await rawLocalDataService.getBlock('d1')
+    expect(block).toMatchObject({ content: 'almoço com', task: 'todo' })
+    expect((await rawLocalDataService.getBlockTags('d1')).map((t: BlockTag) => t.tag)).toEqual(['reunião'])
+    expect(await rawLocalDataService.getBlockProperties('d1')).toEqual([])
+    await rawLocalDataService.removeTag('d1', 'reunião')
     expect(captureDraft.get()?.tags).toEqual([])
-    expect(inner.updateBlock).not.toHaveBeenCalled()
-    expect(inner.addTag).not.toHaveBeenCalled()
   })
 
-  it('passes every other call through', async () => {
-    const { inner, draft } = service()
+  it("refreshes the row's topics after a write, as for any row", async () => {
     captureDraft.set(newCaptureDraft('d1', 0))
-    expect((await draft.getBlock('b2')).content).toBe('elsewhere')
-    await draft.addTag('b2', 'idea')
-    expect(inner.addTag).toHaveBeenCalledWith('b2', 'idea')
-    await draft.searchBlocks('x')
-    expect(inner.searchBlocks).toHaveBeenCalledWith('x')
+    await rawLocalDataService.setTaskState('d1', 'todo')
+    expect(bumped).toContain('block:d1')
+    bumped = []
+    await rawLocalDataService.addTag('d1', 'idea')
+    expect(bumped).toEqual(expect.arrayContaining(['tags:d1', 'block:d1']))
   })
 
-  it("lists no children for the draft among others' children", async () => {
-    const { inner, draft } = service()
+  it("leaves another block's calls to the main process", () => {
     captureDraft.set(newCaptureDraft('d1', 0))
-    expect(await draft.getChildrenOf(['b2', 'd1', 'b3'])).toEqual([other, [], other])
-    expect(inner.getChildrenOf).toHaveBeenCalledWith(['b2', 'b3'])
+    expect(answerForDraft('get_block', { id: 'b2' })).toBeUndefined()
+    expect(answerForDraft('get_children_of', { parentIds: ['b2', 'd1'] })).toBeUndefined()
+    expect(answerForDraft('search_blocks', { query: 'x' })).toBeUndefined()
   })
 
-  it('passes everything through with no draft', async () => {
-    const { inner, draft } = service()
-    await draft.getBlock('d1')
-    expect(inner.getBlock).toHaveBeenCalledWith('d1')
+  it('refuses a call about the draft it has no answer for, and answers nothing with no draft', async () => {
+    captureDraft.set(newCaptureDraft('d1', 0))
+    await expect(answerForDraft('move_placement', { placementId: 'd1' })).rejects.toThrow(/NotFound/)
+    captureDraft.set(null)
+    expect(answerForDraft('get_block', { id: 'd1' })).toBeUndefined()
   })
 })
