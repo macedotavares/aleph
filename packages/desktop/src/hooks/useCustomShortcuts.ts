@@ -3,6 +3,7 @@ import { pressKeys, type PaletteAction } from '../lib/actions.js'
 import { readActions, useProvideActions } from '../lib/action-registry.js'
 import { catalogAction } from '../lib/action-catalog.js'
 import { currentOverrides, eventMatches, isRecordingKeys, loadKeymap } from '../lib/keymap.js'
+import { formattingEditor, hasTextSelection, runTextCommand, takesLinks, type TextCommand } from '../lib/text-commands.js'
 
 /**
  * Custom shortcuts (K2, docs/plans/custom-shortcuts.md), in every window
@@ -71,6 +72,31 @@ export function useCustomShortcuts(): void {
       key('text.underline', 'Underline', 'Text', 'Mod+U'),
       key('text.strike', 'Strikethrough', 'Text', 'Mod+Shift+X'),
       key('text.code', 'Inline code', 'Text', 'Mod+E'),
+      key('text.highlight', 'Highlight', 'Text', 'Mod+Shift+H'),
+      ...selectionActions(el),
     ]
   })
+}
+
+/**
+ * The text actions with no keys, on a selection in an editor that takes
+ * them (docs/plans/selection-toolbar.md): Link to a node in a row, and Clear
+ * formatting. They run on the editor holding the keys when they run, which
+ * the palette gives back before it runs one.
+ */
+function selectionActions(el: HTMLElement): PaletteAction[] {
+  if (!el.hasAttribute('data-formats') || !hasTextSelection(el)) return []
+  const command = (id: string, name: string, c: TextCommand): PaletteAction => ({
+    id,
+    name,
+    group: 'Text',
+    run: () => {
+      const now = formattingEditor()
+      if (now !== null) runTextCommand(now, c)
+    },
+  })
+  return [
+    ...(takesLinks(el) ? [command('text.link', 'Link to a node…', 'link')] : []),
+    command('text.clear', 'Clear formatting', 'clear'),
+  ]
 }

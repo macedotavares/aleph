@@ -16,6 +16,8 @@ interface GlobalSearchProps {
   onClose: () => void
   /** The row being edited when the box opened, for Cmd+Enter to link into. */
   insertTarget?: InsertTarget | null
+  /** What the box opens searching for: a selection's text (docs/plans/selection-toolbar.md). */
+  initialQuery?: string
 }
 
 const isTagBlock = (r: BlockWithPlacement) => r.placement.parentId === TAGS_BLOCK_ID
@@ -25,8 +27,8 @@ const isTagBlock = (r: BlockWithPlacement) => r.placement.parentId === TAGS_BLOC
  * what the text holds, as you type; By meaning is what the semantic index
  * finds that Matches doesn't list. One list for the arrow keys.
  */
-export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps) {
-  const [query, setQuery] = useState('')
+export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }: GlobalSearchProps) {
+  const [query, setQuery] = useState(initialQuery)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])

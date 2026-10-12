@@ -6,8 +6,9 @@ after DT3. It follows C2's pattern for markers
 ([`code-and-type.md`](./code-and-type.md), C2).
 
 **Status: planned 2026-10-09, overnight; bold, italic, underline and
-strikethrough shipped the same night** (As built, below). Highlight waits
-for you ([Highlight](#highlight-waits-for-you)).
+strikethrough shipped the same night** (As built, below). Highlight
+shipped 2026-10-12 with the selection toolbar, as `==text==`
+([`selection-toolbar.md`](./selection-toolbar.md)).
 
 ## Your answers (2026-10-08)
 
@@ -79,7 +80,11 @@ reads emphasis as its text.
 semibold title's bold still shows), italic, underline and line-through in
 the text's own colour; a pill or code inside takes the style too.
 
-## Highlight waits for you
+## Highlight (decided 2026-10-11, built 2026-10-12)
+
+Your answer: way 1, `==text==`, as Obsidian writes it. Its design and as
+built are in [`selection-toolbar.md`](./selection-toolbar.md). What
+follows is the question as it was put.
 
 `==text==` is not plain text to Emacs: Org reads it as verbatim, `=text=`
 in Org's code face, and so does Aleph's own reader today (C2 reads `=…=`

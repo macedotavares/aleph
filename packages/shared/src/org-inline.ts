@@ -1,7 +1,9 @@
 // A heading's inline markup (E1, docs/plans/inline-emphasis.md), on top of
 // C2's inline code (./org-code.ts): Org's emphasis, `*bold*`, `/italic/`,
 // `_underline_` and `+strike+`, nested as Org nests them, around links and
-// code as Org allows.
+// code as Org allows; and highlight, Obsidian's `==text==`
+// (docs/plans/selection-toolbar.md), by the same rule with a two-character
+// marker, read ahead of C2's `=code=`.
 //
 // Org's rule (checked in Org 9.8.7): a marker after whitespace, the start or
 // one of `-('"{`, no whitespace just inside either marker, a closing marker
@@ -31,9 +33,14 @@ import {
   type OrgCodeMark,
 } from './org-code.js'
 
-/** The styles, in the order the writer nests them, outermost first. */
-export const EMPHASES: readonly Emphasis[] = ['bold', 'italic', 'underline', 'strike']
-const MARK: Record<Emphasis, string> = { bold: '*', italic: '/', underline: '_', strike: '+' }
+/**
+ * The styles, in the order the writer nests them, outermost first. Org reads
+ * `==x==` as verbatim, which shows nothing inside it as markup, so highlight
+ * goes innermost: `*==x==*` is bold to Emacs.
+ */
+export const EMPHASES: readonly Emphasis[] = ['bold', 'italic', 'underline', 'strike', 'highlight']
+const MARK: Record<Emphasis, string> = { bold: '*', italic: '/', underline: '_', strike: '+', highlight: '==' }
+/** The one-character markers; `=` is code's, and `==` highlight's. */
 const BY_MARK: Record<string, Emphasis> = { '*': 'bold', '/': 'italic', _: 'underline', '+': 'strike' }
 
 /** `em` in the writer's order, each style once. */
@@ -101,6 +108,20 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
       }
       return null
     }
+    // Highlight, `==…==`: Org's rule with a two-character marker.
+    const highlightAt = (i: number): Span | null => {
+      if (s[i + 1] !== '=' || !preAt(i) || i + 2 >= b || isSpace(s[i + 2])) return null
+      for (let j = i + 3; j + 1 < b; j++) {
+        const over = atomOver(j)
+        if (over !== undefined) {
+          j = over.end - 1
+          continue
+        }
+        if (s[j] !== '=' || s[j + 1] !== '=' || isSpace(s[j - 1])) continue
+        if (postAt(j + 2)) return { start: i, end: j + 2, mark: '==' }
+      }
+      return null
+    }
     const emAt = (i: number): Span | null => {
       const c = s[i]!
       if (!preAt(i) || i + 1 >= b || isSpace(s[i + 1])) return null
@@ -126,6 +147,16 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
         continue
       }
       const c = s[i]!
+      if (c === '=' && s[i + 1] === '=') {
+        const span = highlightAt(i)
+        if (span !== null) {
+          flush()
+          spans.push(span)
+          parse(span.start + 2, span.end - 2, sortEmphasis([...em, 'highlight']), true)
+          i = span.end
+          continue
+        }
+      }
       if (c === '~' || c === '=' || c === '`') {
         const span = codeAt(i, Math.min(b, nextAtom(i + 1)))
         if (span !== null) {
@@ -171,7 +202,51 @@ export function readStyled(segments: readonly InlineSegment[]): StyledPiece[] {
     if (seg.kind === 'atom') atoms.push({ start: s.length, end: s.length + seg.text.length, index })
     s += seg.text
   })
-  return scan(s, atoms).pieces
+  const settled = settleHighlight(scan(s, atoms).pieces, p => p.kind === 'atom')
+  // Spaces the highlight came back to read as one with their neighbours.
+  const merged: StyledPiece[] = []
+  for (const p of settled) {
+    const last = merged[merged.length - 1]
+    if (p.kind === 'text' && last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(p.em)) last.text += p.text
+    else merged.push(p)
+  }
+  return merged
+}
+
+/**
+ * Highlight around links (docs/plans/selection-toolbar.md). Org reads
+ * `==…==` as verbatim, and a link inside it as text, so the writer leaves
+ * links out of a highlight: `==see== [[id:x][Ana]] ==now==`. This puts them
+ * back. A stretch of spaces and links, a link among them, between two
+ * highlighted pieces takes the highlight; anywhere else its links lose it,
+ * which the file couldn't hold. The reader and the editor both settle by it,
+ * so what the editor shows is what the file reads back.
+ */
+export function settleHighlight<T extends { kind: string; em?: readonly Emphasis[] }>(pieces: readonly T[], isLink: (p: T) => boolean): T[] {
+  const out = pieces.map(p => ({ ...p }))
+  const blank = (p: T) => p.kind === 'text' && (p as unknown as { text: string }).text.replace(ZWSP_RE, '').trim() === ''
+  const gap = (p: T | undefined) => p !== undefined && (isLink(p) || blank(p))
+  const lit = (p: T | undefined) => p?.em?.includes('highlight') === true
+  let k = 0
+  while (k < out.length) {
+    if (!isLink(out[k]!)) {
+      k++
+      continue
+    }
+    let a = k
+    while (gap(out[a - 1])) a--
+    let b = k
+    while (gap(out[b + 1])) b++
+    const join = lit(out[a - 1]) && lit(out[b + 1])
+    for (let x = a; x <= b; x++) {
+      const p = out[x]!
+      const em = p.em ?? []
+      if (join && !em.includes('highlight')) p.em = sortEmphasis([...em, 'highlight'])
+      else if (!join && isLink(p) && em.includes('highlight')) p.em = em.filter(e => e !== 'highlight')
+    }
+    k = b + 1
+  }
+  return out
 }
 
 /**
@@ -195,9 +270,52 @@ type Unit =
 const blank = (u: Unit) => u.kind === 'char' && isSpace(u.ch)
 
 /**
+ * The styles code can carry in Org. A style's marker in the code's text,
+ * after a non-space and before a closing character, closes the style there
+ * (`+~a+-~+` is strike holding `~a`). The writer escapes it with a zero-width
+ * space in front, which can make the character before it close a style, or
+ * the code, in turn, and so on back. Just inside the code's own marker no
+ * escape fits, since a space there ends the code: a style that would close
+ * there goes (`+~+-~+` can't be written, so `+-` is written as code alone).
+ */
+export function codeStyles(text: string, mark: OrgCodeMark, em: Iterable<Emphasis>): Emphasis[] {
+  let styles = sortEmphasis(em)
+  for (;;) {
+    let b = escapeCodeBody(text, mark)
+    let dropped: Emphasis | null = null
+    for (let guard = 2 * b.length + 2; guard > 0; guard--) {
+      const at = closingIn(b, mark, styles)
+      if (at === null) break
+      if (at.i === 0) {
+        dropped = at.e
+        break
+      }
+      b = b.slice(0, at.i) + ZWSP + b.slice(at.i)
+    }
+    if (dropped === null) return styles
+    styles = styles.filter(e => e !== dropped)
+  }
+}
+
+/** The first marker in a code body that would close a style around it, or the code. */
+function closingIn(b: string, mark: OrgCodeMark, styles: readonly Emphasis[]): { i: number; e: Emphasis | null } | null {
+  for (let i = 0; i < b.length; i++) {
+    // Before the body is the code's own marker, which is no space.
+    if (i > 0 && isSpace(b[i - 1])) continue
+    for (const e of styles) {
+      const m = MARK[e]
+      if (b.startsWith(m, i) && i + m.length < b.length && isPost(b[i + m.length])) return { i, e }
+    }
+    if (i > 0 && b[i] === mark && i + 1 < b.length && isPost(b[i + 1])) return { i, e: null }
+  }
+  return null
+}
+
+/**
  * The pieces as units, a character each, with Org's limits applied: a code
  * span's edge spaces go outside it, and so do an emphasis's (`* x*` isn't
- * bold), and a style on nothing but spaces goes.
+ * bold), a style on nothing but spaces goes, and so does a style the code
+ * under it can't carry (`codeStyles`).
  */
 function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
   const units: Unit[] = []
@@ -208,13 +326,16 @@ function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
     const em = new Set(p.em ?? [])
     if (p.kind === 'text') chars(p.text, em)
     else if (p.kind === 'raw') {
+      // Org's verbatim would take a link for text: highlight stops at it,
+      // and the reader joins the two sides again (`settleHighlight`).
+      em.delete('highlight')
       if (p.text !== '') units.push({ kind: 'raw', text: p.text, em })
     } else {
       const t = p.text.replace(ZWSP_RE, '')
       const lead = /^\s*/u.exec(t)![0]
       const body = t.slice(lead.length).replace(/\s+$/u, '')
       chars(lead, em)
-      if (body !== '') units.push({ kind: 'code', text: body, mark: p.mark, em: new Set(em) })
+      if (body !== '') units.push({ kind: 'code', text: body, mark: p.mark, em: new Set(codeStyles(body, p.mark, em)) })
       chars(t.slice(lead.length + body.length), em)
     }
   }
@@ -261,7 +382,7 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
     if (last === 'close' && !isPost(first)) out += ZWSP
   }
   const open = (e: Emphasis) => {
-    room(MARK[e])
+    room(MARK[e][0])
     if (!justOpened() && !isPre(out[out.length - 1])) out += ZWSP
     stack.push({ e, start: out.length })
     out += MARK[e]
@@ -299,19 +420,21 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
       out += u.text
       last = 'other'
     } else {
-      room(u.mark)
+      const mark = codeMarkFor(u.text, u.mark)
+      room(mark)
       // An opening marker just written is the contents' start, which counts.
       if (!justOpened() && !isPre(out[out.length - 1])) out += ZWSP
       const start = out.length
-      out += u.mark + escapeCodeBody(u.text, u.mark) + u.mark
-      intended.push({ start, end: out.length, mark: u.mark })
+      out += mark + escapeCodeBody(u.text, mark) + mark
+      intended.push({ start, end: out.length, mark })
       last = 'close'
     }
   }
   while (stack.length > 0) close()
 
   // Read it back. A span the writer didn't mean takes a zero-width space
-  // just inside its first marker; one that ends early, before its early end.
+  // just inside its first marker (between a highlight's two); one that ends
+  // early, before its early closing marker.
   const insert = (at: number) => {
     out = out.slice(0, at) + ZWSP + out.slice(at)
     for (const r of [...intended, ...raws]) {
@@ -325,9 +448,19 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
     const wrong = found.find(sp => !meant(sp))
     if (wrong === undefined) break
     const early = intended.find(m => m.start === wrong.start && m.mark === wrong.mark && wrong.end < m.end)
-    insert(early !== undefined ? wrong.end - 1 : wrong.start + 1)
+    insert(early !== undefined ? wrong.end - wrong.mark.length : wrong.start + 1)
   }
   return out
+}
+
+/**
+ * The marker code is written with: its own, but verbatim (`=…=`, from Emacs)
+ * whose text starts with `=` is written as code (`~…~`). Its marker and that
+ * `=` would open a highlight, which any later `==` could close, and no
+ * escape fits just inside a marker.
+ */
+export function codeMarkFor(text: string, mark: OrgCodeMark): OrgCodeMark {
+  return mark === '=' && text.startsWith('=') ? '~' : mark
 }
 
 /** `text` with its backtick pairs as code: the editor's rule for what is typed. */
@@ -345,15 +478,15 @@ export function emphasisOfMark(c: string): Emphasis | undefined {
 
 /**
  * Typed text that has just closed an emphasis at `caret`: Org's rule reads a
- * span whose closing marker is the character before the caret. The span's
- * start and end in `text`, or null.
+ * span whose closing marker ends just before the caret (`*`, or highlight's
+ * second `=`). The span's start and end in `text`, markers included, or null.
  */
 export function emphasisClosedAt(text: string, caret: number): { start: number; end: number; em: Emphasis } | null {
   const closing = text[caret - 1]
-  const em = closing === undefined ? undefined : BY_MARK[closing]
-  if (em === undefined || caret < 3) return null
+  const em = closing === undefined ? undefined : closing === '=' && text[caret - 2] === '=' ? 'highlight' : BY_MARK[closing]
+  if (em === undefined || caret < 2 * MARK[em].length + 1) return null
   for (const sp of scan(text, []).spans) {
-    if (sp.end === caret && sp.mark === closing) return { start: sp.start, end: sp.end, em }
+    if (sp.end === caret && sp.mark === MARK[em]) return { start: sp.start, end: sp.end, em }
   }
   return null
 }

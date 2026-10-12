@@ -55,7 +55,7 @@ import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { RowWindow } from './outliner/RowWindow.js'
-import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
+import { anchorComposition, caretInInlineCode, clearFormatting, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -67,6 +67,7 @@ import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { commitTagName } from '../services/tag-names.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
+import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
 import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
@@ -344,6 +345,37 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       el.removeEventListener('compositionend', onCompositionEnd)
     }
   }, [])
+
+  // Clear formatting from the selection toolbar or the palette
+  // (docs/plans/selection-toolbar.md), a step of its own, as the shortcuts
+  // are. A tag's name takes no styles, and a title no links.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || isTagTitle) return
+    el.setAttribute('data-formats', '')
+    const onCommand = (e: Event) => {
+      if ((e as CustomEvent<TextCommandDetail>).detail.command !== 'clear') {
+        ringRowBell(el)
+        return
+      }
+      // The typing before it is a step of its own.
+      settleTextEdit(blockId, serializeEditorDOM(el))
+      if (clearFormatting(el) === 'refused') {
+        ringRowBell(el)
+        return
+      }
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      settleTextEdit(blockId, content)
+      void saveContent(content)
+    }
+    el.addEventListener(TEXT_COMMAND_EVENT, onCommand)
+    return () => {
+      el.removeEventListener(TEXT_COMMAND_EVENT, onCommand)
+      el.removeAttribute('data-formats')
+    }
+  }, [blockId, isTagTitle, saveContent])
 
   const handleFocus = useCallback(() => {
     const el = ref.current

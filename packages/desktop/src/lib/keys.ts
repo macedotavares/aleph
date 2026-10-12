@@ -26,12 +26,13 @@ export function isModKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
 
 /**
  * The emphasis a key makes in text (E1, docs/plans/inline-emphasis.md):
- * Cmd+B bold, Cmd+I italic, Cmd+U underline, Cmd+Shift+X strikethrough.
+ * Cmd+B bold, Cmd+I italic, Cmd+U underline, Cmd+Shift+X strikethrough,
+ * Cmd+Shift+H highlight (docs/plans/selection-toolbar.md).
  */
 export function emphasisShortcut(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; key: string }): Emphasis | null {
   if (!isModKey(e) || e.altKey) return null
   const key = e.key.toLowerCase()
-  if (e.shiftKey) return key === 'x' ? 'strike' : null
+  if (e.shiftKey) return key === 'x' ? 'strike' : key === 'h' ? 'highlight' : null
   return key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null
 }
 

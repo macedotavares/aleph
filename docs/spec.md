@@ -726,23 +726,45 @@ A block's text is Org heading text: plain text, with links inside it.
 - **Inline code** is `~code~`, Org's own markup, drawn in the code face on a
   faint ground. Text typed between two backticks becomes code as the closing
   backtick is typed; Cmd+E toggles it on a selection. `=verbatim=` from
-  Emacs reads as code and keeps its marker. Where Org's rule would read the
-  text otherwise (code beside a letter, `~x~` typed as text), a zero-width
-  space goes in, Org's escape. Inside code, typing stays text: no link, no
-  menu. Plain-text surfaces (a pill's label, breadcrumbs, search) read code
-  as its text (C2, `docs/plans/code-and-type.md`).
+  Emacs reads as code and keeps its marker, unless its text starts with
+  `=`, which would read as a highlight: that is written `~code~`. Where
+  Org's rule would read the text otherwise (code beside a letter, `~x~`
+  typed as text), a zero-width space goes in, Org's escape. Inside code,
+  typing stays text: no link, no menu. Plain-text surfaces (a pill's
+  label, breadcrumbs, search) read code as its text (C2,
+  `docs/plans/code-and-type.md`).
 - **Emphasis** is Org's own markup: `*bold*`, `/italic/`, `_underline_`
   and `+strike+`, nested as Org nests them (`*/both/*`), and around pills
-  and code. A closing marker typed where Org's rule closes a span styles
-  it, and the markers go; Cmd+B, Cmd+I, Cmd+U and Cmd+Shift+X style a
+  and code; and highlight, Obsidian's `==text==`, which Org reads as
+  verbatim, so it nests innermost (`*==x==*` is bold to Emacs). A closing
+  marker typed where Org's rule closes a span styles it, and the markers
+  go; Cmd+B, Cmd+I, Cmd+U, Cmd+Shift+X and Cmd+Shift+H style a
   selection, or take the style off when all of it has it, and with no
   selection set the style for what is typed next. Text typed at a run's end
   takes its styles, as in Notes. No markers show: a run is drawn in its
-  styles, bold a step bolder than its line. Where Org's rule would read the
-  text otherwise, a zero-width space goes in, as for code. Plain-text
-  surfaces read emphasis as its text (E1,
-  `docs/plans/inline-emphasis.md`). Highlight is not built: its syntax
-  waits for a decision, since Org reads `==text==` as verbatim.
+  styles, bold a step bolder than its line, highlight on a yellow marker's
+  wash. Where Org's rule would read the text otherwise, a zero-width space
+  goes in, as for code. Code whose text starts with a style's marker and a
+  closing character can't carry that style in Org, and is written without
+  it. Org's verbatim would take a link for text, so the file closes a
+  highlight before a link and opens it after (`==see== [[id:…][Ana]]
+  ==now==`), and two highlights with only spaces and links between them
+  read back as one, the links included; a link at a highlight's very
+  start or end stays out of it. Plain-text surfaces read emphasis as its
+  text (E1, `docs/plans/inline-emphasis.md`; highlight,
+  `docs/plans/selection-toolbar.md`).
+- **The selection toolbar.** A mouse selection in a row or a page's title
+  (a drag, a double-click, a triple-click) brings a row of buttons over
+  it: bold, italic, underline, strikethrough, inline code, highlight; Link
+  to a node, in a row, which opens the picker `@` opens on a selection;
+  Clear formatting, which takes every style and code off the selection and
+  keeps its links; and Search, which opens Cmd+F's box searching for the
+  selected text. A button shows on while all of the selection has its
+  style. A selection made from the keyboard brings none. It goes on a key
+  without Cmd or Ctrl, a click elsewhere, or the selection going; Escape
+  takes it away and keeps the selection. Each button is the palette's
+  action of the same name, so Settings › Shortcuts can give Link, Clear
+  formatting and Search keys too (`docs/plans/selection-toolbar.md`).
 
 Heading text never holds a line break; a paste of several lines becomes
 several rows.

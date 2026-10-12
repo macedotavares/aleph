@@ -5,6 +5,8 @@ import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
 import { captureInsertTarget, type InsertTarget } from './lib/insert-link.js'
+import { formattingEditor, hasTextSelection } from './lib/text-commands.js'
+import { selectedText } from './lib/editor-dom.js'
 import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
@@ -47,6 +49,7 @@ import { SortOffDialog } from './components/SortOffDialog.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
+import { SelectionToolbar } from './components/SelectionToolbar.js'
 import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
@@ -431,6 +434,9 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   const [searchOpen, setSearchOpen] = useState(false)
   // The row being edited when Cmd+F opened, for its "insert a link" (S3).
   const [insertTarget, setInsertTarget] = useState<InsertTarget | null>(null)
+  // What the box opens searching for: a selection's, from "Search for the
+  // selection" (docs/plans/selection-toolbar.md), or nothing.
+  const [searchSeed, setSearchSeed] = useState('')
 
   // Today, from Cmd+Shift+2 and the palette.
   const goToday = useCallback(() => {
@@ -515,10 +521,31 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       keys: 'Mod+F',
       run: () => {
         setInsertTarget(null)
+        setSearchSeed('')
         setSearchOpen(true)
       },
     },
   ])
+
+  // Search for the selection (docs/plans/selection-toolbar.md): the box,
+  // holding no row, searching for the selected text.
+  useProvideActions('text-search', () => {
+    const el = formattingEditor()
+    if (el === null || !hasTextSelection(el)) return []
+    return [{
+      id: 'text.search',
+      name: 'Search for the selection',
+      group: 'Text',
+      run: () => {
+        const now = formattingEditor()
+        const query = now === null ? '' : selectedText(now).replace(/\s+/gu, ' ').trim()
+        if (query === '') return
+        setInsertTarget(null)
+        setSearchSeed(query)
+        setSearchOpen(true)
+      },
+    }]
+  })
 
   // Cmd/Ctrl+F opens global search. We intercept it before the WebView's
   // built-in find-in-page so the modal owns the shortcut.
@@ -529,6 +556,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         // Pressed again in the open box, it keeps the row the box holds.
         if (document.querySelector('.global-search-modal') !== null) return
         setInsertTarget(captureInsertTarget())
+        setSearchSeed('')
         setSearchOpen(true)
       }
     }
@@ -648,7 +676,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
           />
         </div>
       )}
-      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} />}
+      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} initialQuery={searchSeed} />}
+      <SelectionToolbar />
       <TooltipLayer />
     </>
   )

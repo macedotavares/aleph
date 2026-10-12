@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findCodeSpans, readInline, type InlinePiece } from './org-code.js'
+import { codeMarkFor } from './org-inline.js'
 import { plainInline, writeInline } from './org-inline.js'
 
 const Z = '​'
@@ -141,7 +142,7 @@ describe('writing inline code', () => {
         const lead = /^\s*/u.exec(t)![0]
         const body = t.slice(lead.length).replace(/\s+$/u, '')
         if (lead) intended.push({ kind: 'text', text: lead })
-        if (body) intended.push({ kind: 'code', text: body, mark: p.mark })
+        if (body) intended.push({ kind: 'code', text: body, mark: codeMarkFor(body, p.mark) })
         const trail = t.slice(lead.length + body.length)
         if (trail) intended.push({ kind: 'text', text: trail })
       }

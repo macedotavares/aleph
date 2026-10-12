@@ -27,8 +27,10 @@ import {
   EMPHASES,
   emphasisClosedAt,
   emphasisKey,
+  emphasisMark,
   formatOrgFileLink,
   formatOrgLink,
+  settleHighlight,
   sortEmphasis,
   writeInline,
   type Emphasis,
@@ -1102,9 +1104,10 @@ function closeTypedEmphasis(el: HTMLElement, read: EditorRead, event: Event | un
     if (p.kind === 'text' && start > base && start <= base + len) {
       const span = emphasisClosedAt(p.text, start - base)
       if (span === null) return false
+      const m = emphasisMark(span.em).length
       const parts: ReadPiece[] = [
         { kind: 'text', text: p.text.slice(0, span.start), em: p.em },
-        { kind: 'text', text: p.text.slice(span.start + 1, span.end - 1), em: sortEmphasis([...p.em, span.em]) },
+        { kind: 'text', text: p.text.slice(span.start + m, span.end - m), em: sortEmphasis([...p.em, span.em]) },
         { kind: 'text', text: '\u200B', em: p.em },
         { kind: 'text', text: p.text.slice(span.end), em: p.em },
       ]
@@ -1131,13 +1134,17 @@ function placeCaret(anchor: Text | null): void {
 }
 
 /**
- * Cmd+B, Cmd+I, Cmd+U and Cmd+Shift+X (E1). On a selection: `style` goes on
- * every character, pill and code span in it, or comes off when all of them
- * have it; the spaces at the selection's ends stay as they are. With the
+ * Cmd+B, Cmd+I, Cmd+U, Cmd+Shift+X (E1) and Cmd+Shift+H (highlight,
+ * docs/plans/selection-toolbar.md). On a selection: `style` goes on every
+ * character, pill and code span in it, or comes off when all of them have
+ * it; the spaces at the selection's ends stay as they are. A pill takes
+ * highlight only between highlighted text, as the file can hold it
+ * (`settleHighlight`), so it doesn't count toward "all of them". With the
  * caret alone it sets the style for what is typed next, from the styles
  * before the caret: an anchor holds the caret, and the text typed into it
  * takes them. Refused (the caller rings the bell) inside code, which takes
- * no emphasis of its own, or on a selection of nothing but spaces.
+ * no emphasis of its own, or on a selection of nothing but spaces (or of
+ * pills alone, for highlight).
  */
 export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'refused' {
   const read = readEditor(el, selectionPoints(el))
@@ -1188,8 +1195,9 @@ export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'r
   const picked = units.filter((u) => u.at < e && u.at + u.len > s)
   while (picked.length > 0 && picked[0]!.ch !== null && /\s/u.test(picked[0]!.ch!)) picked.shift()
   while (picked.length > 0 && picked[picked.length - 1]!.ch !== null && /\s/u.test(picked[picked.length - 1]!.ch!)) picked.pop()
-  if (picked.length === 0) return 'refused'
-  const on = !picked.every((u) => u.em.includes(style))
+  const judged = style === 'highlight' ? picked.filter((u) => !isAtom(u.piece)) : picked
+  if (judged.length === 0) return 'refused'
+  const on = !judged.every((u) => u.em.includes(style))
   for (const u of picked) u.em = on ? sortEmphasis([...u.em, style]) : u.em.filter((x) => x !== style)
 
   const pieces: ReadPiece[] = []
@@ -1199,7 +1207,7 @@ export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'r
     else if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(u.em)) last.text += u.ch
     else pieces.push({ kind: 'text', text: u.ch, em: u.em })
   }
-  rebuildEditor(el, pieces)
+  rebuildEditor(el, style === 'highlight' ? settleHighlight(pieces, isAtom) : pieces)
   syncAutoLinks(el, null)
   // Emphasis adds no characters: the selection stays where it was.
   selectOffsets(el, s, e)
@@ -1344,28 +1352,10 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
   const read = readEditor(el, selectionPoints(el))
   const [s, e] = read.offsets
   if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+  const units = charUnits(read.pieces)
+  const chars = units.filter((u): u is CharUnit => u.kind === 'char')
 
-  // The text as units: each character with its offset, links and chips whole.
-  type Unit =
-    | { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
-    | { kind: 'island'; piece: ReadPiece; at: number; len: number }
-  const units: Unit[] = []
-  let at = 0
-  for (const p of read.pieces) {
-    if (p.kind === 'link' || p.kind === 'file') {
-      units.push({ kind: 'island', piece: p, at, len: p.label.length })
-      at += p.label.length
-    } else if (p.kind === 'code') {
-      at += 1
-      for (const ch of p.text) units.push({ kind: 'char', ch, code: true, mark: p.mark, at: at++, em: p.em })
-      at += 1
-    } else {
-      for (const ch of p.text) units.push({ kind: 'char', ch, code: false, mark: '~', at: at++, em: p.em })
-    }
-  }
-  const chars = units.filter((u): u is Extract<Unit, { kind: 'char' }> => u.kind === 'char')
-
-  let picked: Array<Extract<Unit, { kind: 'char' }>>
+  let picked: CharUnit[]
   if (s === e) {
     // The caret: the code span it is inside, whole.
     let first = -1
@@ -1393,8 +1383,117 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
   const chosen = new Set(picked)
   for (const c of picked) c.code = makeCode
 
-  // Back to pieces: neighbouring code characters with the same emphasis
-  // make one span.
+  const { pieces, newAt } = piecesOfUnits(units, (u) => (chosen.has(u) && makeCode ? '~' : u.mark))
+  rebuildEditor(el, pieces)
+  syncAutoLinks(el, null)
+  if (s === e) {
+    selectOffsets(el, s - 1, s - 1)
+  } else {
+    selectOffsets(el, newAt.get(picked[0]!)!, newAt.get(picked[picked.length - 1]!)! + 1)
+  }
+  return 'changed'
+}
+
+/**
+ * Clear formatting (docs/plans/selection-toolbar.md): every style and code
+ * off the selected text, a pill's styles too; the pills and their links
+ * stay. Refused (the bell) with no selection, or one with nothing to clear.
+ */
+export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0 || s === e) return 'refused'
+  const units = charUnits(read.pieces)
+  const picked = units.filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
+  if (!picked.some((u) => (u.kind === 'char' ? u.code || u.em.length > 0 : u.piece.em.length > 0))) return 'refused'
+  for (const u of picked) {
+    if (u.kind === 'char') {
+      u.code = false
+      u.em = []
+    } else {
+      u.piece = { ...u.piece, em: [] }
+    }
+  }
+  const { pieces, newAt } = piecesOfUnits(units, (u) => u.mark)
+  rebuildEditor(el, settleHighlight(pieces, isAtom))
+  syncAutoLinks(el, null)
+  const first = picked[0]!
+  const last = picked[picked.length - 1]!
+  selectOffsets(el, newAt.get(first)!, newAt.get(last)! + (last.kind === 'island' ? last.len : 1))
+  return 'changed'
+}
+
+/**
+ * What the selection in `el` has, for the selection toolbar: the styles on
+ * all of it (its end spaces aside, and pills aside for highlight, as the
+ * shortcuts judge), and whether all of it is code. Null with no selection.
+ */
+export function selectionStyles(el: HTMLElement): { em: Emphasis[]; code: boolean } | null {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0 || s === e) return null
+  const picked = charUnits(read.pieces).filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
+  const blank = (u: Unit) => u.kind === 'char' && /\s/u.test(u.ch)
+  while (picked.length > 0 && blank(picked[0]!)) picked.shift()
+  while (picked.length > 0 && blank(picked[picked.length - 1]!)) picked.pop()
+  if (picked.length === 0) return { em: [], code: false }
+  const emOf = (u: Unit) => (u.kind === 'char' ? u.em : u.piece.em)
+  const em = EMPHASES.filter((style) => {
+    const judged = style === 'highlight' ? picked.filter((u) => u.kind === 'char') : picked
+    return judged.length > 0 && judged.every((u) => emOf(u).includes(style))
+  })
+  const code = picked.every((u) => u.kind === 'char' && u.code)
+  return { em, code }
+}
+
+/** The selected text in `el` as it reads: code without its marks, a pill as its label. */
+export function selectedText(el: HTMLElement): string {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0) return ''
+  return charUnits(read.pieces)
+    .filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
+    .map((u) => (u.kind === 'char' ? u.ch : u.piece.kind === 'text' || u.piece.kind === 'code' ? u.piece.text : u.piece.label))
+    .join('')
+    .replace(ZWSP_RE, '')
+}
+
+/** A pill or a chip: a link in the file. */
+function isAtom(p: ReadPiece): boolean {
+  return p.kind === 'link' || p.kind === 'file'
+}
+
+type CharUnit = { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
+type Unit = CharUnit | { kind: 'island'; piece: ReadPiece; at: number; len: number }
+
+/**
+ * The editor's text as units, each character with its offset (a code span's
+ * marks counted, as the selection's offsets are), links and chips whole.
+ */
+function charUnits(pieces: readonly ReadPiece[]): Unit[] {
+  const units: Unit[] = []
+  let at = 0
+  for (const p of pieces) {
+    if (p.kind === 'link' || p.kind === 'file') {
+      units.push({ kind: 'island', piece: p, at, len: p.label.length })
+      at += p.label.length
+    } else if (p.kind === 'code') {
+      at += 1
+      for (const ch of p.text) units.push({ kind: 'char', ch, code: true, mark: p.mark, at: at++, em: p.em })
+      at += 1
+    } else {
+      for (const ch of p.text) units.push({ kind: 'char', ch, code: false, mark: '~', at: at++, em: p.em })
+    }
+  }
+  return units
+}
+
+/**
+ * Units back to pieces: neighbouring code characters with the same emphasis
+ * make one span, marked by `markOf` (`~` unless every character's mark is
+ * `=`), and each unit's new offset.
+ */
+function piecesOfUnits(units: readonly Unit[], markOf: (u: CharUnit) => OrgCodeMark): { pieces: ReadPiece[]; newAt: Map<Unit, number> } {
   const pieces: ReadPiece[] = []
   const newAt = new Map<Unit, number>()
   let o = 0
@@ -1420,7 +1519,7 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
         o += 1
       }
       run.text += u.ch
-      run.marks.add(chosen.has(u) && makeCode ? '~' : u.mark)
+      run.marks.add(markOf(u))
     } else {
       endRun()
       const last = pieces[pieces.length - 1]
@@ -1431,15 +1530,7 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
     o += 1
   }
   endRun()
-
-  rebuildEditor(el, pieces)
-  syncAutoLinks(el, null)
-  if (s === e) {
-    selectOffsets(el, s - 1, s - 1)
-  } else {
-    selectOffsets(el, newAt.get(picked[0]!)!, newAt.get(picked[picked.length - 1]!)! + 1)
-  }
-  return 'changed'
+  return { pieces, newAt }
 }
 
 // ---------------------------------------------------------------------------

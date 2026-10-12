@@ -162,6 +162,12 @@
      its own inks — a link stays a link — and the band reads on the page,
      in an input and over a chip alike. */
   --selection: light-dark(color-mix(in oklab, var(--accent) 22%, transparent), color-mix(in oklab, var(--accent) 38%, transparent));
+  /* Highlighted text (`==text==`, design-system D86): a yellow marker under
+     the text, translucent so it reads on any ground and the selection band
+     lays over it; the text keeps its ink, at 4.5:1 and up in both themes.
+     Yellow, so it is never taken for a selection or the undo mark, which
+     are the accent's. */
+  --highlight: light-dark(oklch(0.92 0.15 100 / 0.8), oklch(0.8 0.15 95 / 0.32));
 
   /* ── Status ────────────────────────────────────────────────────────────
      Muted enough to sit in a dense list without shouting. */

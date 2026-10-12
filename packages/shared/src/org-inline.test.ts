@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Emphasis, InlinePiece } from './org-code.js'
-import { emphasisClosedAt, emphasisKey, plainInline, readStyled, writeInline, type InlineSegment } from './org-inline.js'
+import { codeStyles, emphasisClosedAt, emphasisKey, plainInline, readStyled, settleHighlight, writeInline, type InlineSegment } from './org-inline.js'
 
 const ZWSP = '​'
 
@@ -37,8 +37,6 @@ describe('reading emphasis as Org 9.8.7 reads it', () => {
     ['+*x*+', ['x{bold strike}']],
     ['*a*/b/', ['*a*/b/']],
     ['*a* */b/*', ['a{bold}', ' ', 'b{bold italic}']],
-    // C2's code, unchanged: `==h==` is verbatim.
-    ['a ==h== b', ['a ', '~=h=~', ' b']],
     ['2*3*4', ['2*3*4']],
   ])('%s', (s, pieces) => {
     expect(read(s)).toEqual(pieces)
@@ -47,6 +45,43 @@ describe('reading emphasis as Org 9.8.7 reads it', () => {
   it('reads as plain text without markers', () => {
     expect(plainInline('*bold* and /italic/ with ~code~')).toBe('bold and italic with code')
     expect(plainInline('2*3*4')).toBe('2*3*4')
+    expect(plainInline('a ==marked== b')).toBe('a marked b')
+  })
+})
+
+describe('reading highlight, `==text==`', () => {
+  // Org reads each as verbatim (batch Emacs, docs/plans/selection-toolbar.md);
+  // Aleph reads highlight ahead of C2's `=code=`.
+  it.each<[string, string[]]>([
+    ['==hi==', ['hi{highlight}']],
+    ['a ==hi there== b', ['a ', 'hi there{highlight}', ' b']],
+    ['*==x==*', ['x{bold highlight}']],
+    ['==*x*==', ['x{bold highlight}']],
+    ['==~c~ x==', ['~c~{highlight}', ' x{highlight}']],
+    ['==x==, y', ['x{highlight}', ', y']],
+    // Where no closing `==` fits, `=` is C2's code as before.
+    ['=a==b=', ['~a==b~']],
+    ['a =b= c', ['a ', '~b~', ' c']],
+    ['==x=', ['~=x~']],
+    ['un==x==s', ['un==x==s']],
+    ['== x==', ['~= x=~']],
+  ])('%s', (s, pieces) => {
+    expect(read(s)).toEqual(pieces)
+  })
+
+  it('joins a highlight split around a link', () => {
+    expect(read('==see== [[id:x][Ana]] ==now==')).toEqual(['see {highlight}', '<[[id:x][Ana]]>{highlight}', ' now{highlight}'])
+    expect(read('==a==[[id:x][A]]\u200b==b==')).toEqual(['a{highlight}', '<[[id:x][A]]>{highlight}', 'b{highlight}'])
+    // Two links side by side, and the other styles kept.
+    expect(read('*==a== [[id:x][A]] [[id:y][B]] ==b==*')).toEqual([
+      'a {bold highlight}', '<[[id:x][A]]>{bold highlight}', ' {bold highlight}', '<[[id:y][B]]>{bold highlight}', ' b{bold highlight}',
+    ])
+    // A link with highlight on one side only stays out of it.
+    expect(read('==a== [[id:x][A]] b')).toEqual(['a{highlight}', ' ', '<[[id:x][A]]>', ' b'])
+    // Spaces alone between two highlights keep them two.
+    expect(read('==a== ==b==')).toEqual(['a{highlight}', ' ', 'b{highlight}'])
+    // A link inside a highlight, as an Obsidian file or a hand edit has it.
+    expect(read('==see [[id:x][Ana]] now==')).toEqual(['see {highlight}', '<[[id:x][Ana]]>{highlight}', ' now{highlight}'])
   })
 })
 
@@ -70,6 +105,17 @@ describe('writing emphasis', () => {
     [[P('see ', 'bold'), { kind: 'raw', text: '[[id:x][Ana]]', em: ['bold'] }], '*see [[id:x][Ana]]*'],
     // Code inside bold.
     [[{ kind: 'code', text: 'npm', mark: '~', em: ['bold'] }], '*~npm~*'],
+    // Code Org would read as closing the style around it goes without it.
+    [[{ kind: 'code', text: '+-', mark: '~', em: ['strike'] }], '~+-~'],
+    // Highlight, innermost.
+    [[P('x', 'bold', 'highlight')], '*==x==*'],
+    [[P('a '), P('b', 'highlight'), P(' c')], 'a ==b== c'],
+    // A link leaves the highlight; the spaces beside it go with it.
+    [[P('see ', 'highlight'), { kind: 'raw', text: '[[id:x][Ana]]', em: ['highlight'] }, P(' now', 'highlight')], '==see== [[id:x][Ana]] ==now=='],
+    // Verbatim starting with `=` is written as code.
+    [[{ kind: 'code', text: '=x=', mark: '=' }], '~=x=~'],
+    [[{ kind: 'code', text: 'x=', mark: '=' }], '=x=='],
+    [[{ kind: 'code', text: 'x', mark: '=' }], '=x='],
   ])('%j', (pieces, out) => {
     expect(writeInline(pieces)).toBe(out)
   })
@@ -77,6 +123,11 @@ describe('writing emphasis', () => {
   it('escapes text that would read as emphasis', () => {
     expect(read(writeInline([P('a *b* c')]))).toEqual(['a *b* c'])
     expect(read(writeInline([P('*x* and /y/ and _z_')]))).toEqual(['*x* and /y/ and _z_'])
+  })
+
+  it('escapes text that would read as highlight', () => {
+    expect(read(writeInline([P('a ==b== c')]))).toEqual(['a ==b== c'])
+    expect(read(writeInline([P('x', 'highlight'), P('==y==')]))).toEqual(['x{highlight}', '==y=='])
   })
 
   it('escapes a closing marker inside the text it closes', () => {
@@ -91,8 +142,8 @@ describe('writing emphasis', () => {
       seed = (seed * 1103515245 + 12345) % 2147483648
       return seed % n
     }
-    const ALPHABET = ['a', 'b', ' ', '*', '/', '_', '+', '~', '=', '-', '(', ')', '.', ',']
-    const STYLES: Emphasis[] = ['bold', 'italic', 'underline', 'strike']
+    const ALPHABET = ['a', 'b', ' ', '*', '/', '_', '+', '~', '=', '=', '-', '(', ')', '.', ',']
+    const STYLES: Emphasis[] = ['bold', 'italic', 'underline', 'strike', 'highlight']
     for (let n = 0; n < 3000; n++) {
       const pieces: InlinePiece[] = []
       const count = 1 + rand(5)
@@ -109,8 +160,11 @@ describe('writing emphasis', () => {
       // was read, it is the same text.
       const again = readStyled(segmentsOf(written)).map(toPiece(written))
       expect(writeInline(again), JSON.stringify(pieces)).toBe(written)
-      // And every character keeps its styles, but a space at a style's edge.
-      const want = styledChars(pieces)
+      // And every character keeps its styles, but a space at a style's edge,
+      // links taking highlight by the settling rule.
+      const want = styledChars(settleHighlight(pieces, p => p.kind === 'raw').map(p =>
+        p.kind === 'code' ? { ...p, em: codeStyles(p.text.trim(), p.mark, p.em ?? []) } : p,
+      ))
       const got = styledChars(again)
       expect(got.map(c => c.ch).join(''), JSON.stringify(pieces)).toBe(want.map(c => c.ch).join(''))
       want.forEach((c, i) => {
@@ -156,5 +210,11 @@ describe('a closing marker typed at the caret', () => {
     expect(emphasisClosedAt('2*3*', 4)).toBeNull()
     expect(emphasisClosedAt('see *bold *', 11)).toBeNull()
     expect(emphasisClosedAt('see *bold*x', 10)).toBeNull()
+  })
+
+  it('closes a highlight on its second `=`', () => {
+    expect(emphasisClosedAt('see ==this==', 12)).toEqual({ start: 4, end: 12, em: 'highlight' })
+    expect(emphasisClosedAt('see ==this=', 11)).toBeNull()
+    expect(emphasisClosedAt('====', 4)).toBeNull()
   })
 })

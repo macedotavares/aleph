@@ -81,6 +81,11 @@
         "regular"
       ]
     },
+    "code": {
+      "16": [
+        "regular"
+      ]
+    },
     "copy": {
       "16": [
         "regular"
@@ -144,6 +149,11 @@
         "regular"
       ]
     },
+    "highlight": {
+      "16": [
+        "regular"
+      ]
+    },
     "home": {
       "16": [
         "regular",
@@ -159,6 +169,11 @@
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "link": {
+      "16": [
+        "regular"
       ]
     },
     "molecule": {
@@ -198,6 +213,9 @@
       ]
     },
     "search": {
+      "16": [
+        "regular"
+      ],
       "20": [
         "regular"
       ]
@@ -208,6 +226,31 @@
       ]
     },
     "subtract": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_bold": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_clear_formatting": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_italic": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_strikethrough": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_underline": {
       "16": [
         "regular"
       ]

@@ -28,9 +28,11 @@ export type InlinePiece =
 
 /**
  * Org's emphasis (E1, docs/plans/inline-emphasis.md), in the order the
- * writer nests it: `*bold*`, `/italic/`, `_underline_`, `+strike+`.
+ * writer nests it: `*bold*`, `/italic/`, `_underline_`, `+strike+`, and
+ * Obsidian's `==highlight==` (docs/plans/selection-toolbar.md), which Org
+ * reads as verbatim and so nests innermost.
  */
-export type Emphasis = 'bold' | 'italic' | 'underline' | 'strike'
+export type Emphasis = 'bold' | 'italic' | 'underline' | 'strike' | 'highlight'
 
 /** A span the scanner found; `start` and `end` take in both markers. */
 export interface CodeSpan {

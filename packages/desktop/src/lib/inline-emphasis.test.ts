@@ -4,14 +4,17 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  clearFormatting,
   renderEditorHtml,
+  selectedText,
+  selectionStyles,
   repairInlineCode,
   serializeEditorDOM,
   setCursorAt,
   setEditorContent,
   toggleEmphasis,
 } from './editor-dom.js'
-import { contentToPlainText, contentToVisibleText, joinContent } from './render-links.js'
+import { contentToPlainText, contentToVisibleText, joinContent, textToContent } from './render-links.js'
 
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
 
@@ -167,5 +170,101 @@ describe('the shortcuts', () => {
     const el = editor('a   b')
     select(el, 1, 4)
     expect(toggleEmphasis(el, 'bold')).toBe('refused')
+  })
+})
+
+// Highlight, `==text==`, and the selection toolbar's helpers
+// (docs/plans/selection-toolbar.md).
+describe('highlight', () => {
+  it('draws `==text==` as a run and writes it back', () => {
+    const el = editor('a ==marked== b')
+    expect(el.querySelector('.em-highlight')!.textContent).toBe('marked')
+    expect(serializeEditorDOM(el)).toBe('a ==marked== b')
+    expect(contentToPlainText('a ==marked== b')).toBe('a marked b')
+  })
+
+  it('styles a span when its second closing `=` is typed', () => {
+    // Typed, so text: read from the file, `==this=` would be verbatim.
+    const el = editor(textToContent('see ==this='))
+    setCursorAt(el, 11)
+    type(el, '=')
+    expect(serializeEditorDOM(el)).toBe('see ==this==')
+    expect(el.querySelector('.em-highlight')!.textContent).toBe('this')
+  })
+
+  it('takes Cmd+Shift+H on a selection, and splits around a pill in the file', () => {
+    const el = editor(`ask ${PILL} now`)
+    select(el, 0, 11)
+    expect(toggleEmphasis(el, 'highlight')).toBe('changed')
+    // The pill sits between highlighted text: it shows highlighted, and the
+    // file leaves it out so Emacs still opens it.
+    expect(el.querySelector('.em-highlight .inline-link')).not.toBeNull()
+    expect(serializeEditorDOM(el)).toBe(`==ask== ${PILL} ==now==`)
+    expect(selectionStyles(el)!.em).toEqual(['highlight'])
+    expect(toggleEmphasis(el, 'highlight')).toBe('changed')
+    expect(serializeEditorDOM(el)).toBe(`ask ${PILL} now`)
+  })
+
+  it('leaves out a pill at a highlight’s edge, and judges by the text', () => {
+    const el = editor(`${PILL} now`)
+    select(el, 0, 7)
+    expect(toggleEmphasis(el, 'highlight')).toBe('changed')
+    expect(el.querySelector('.em-highlight .inline-link')).toBeNull()
+    expect(serializeEditorDOM(el)).toBe(`${PILL} ==now==`)
+    // The text is all highlighted, so the same key takes it off.
+    select(el, 0, 7)
+    expect(selectionStyles(el)!.em).toEqual(['highlight'])
+    expect(toggleEmphasis(el, 'highlight')).toBe('changed')
+    expect(serializeEditorDOM(el)).toBe(`${PILL} now`)
+  })
+
+  it('refuses a pill alone', () => {
+    const el = editor(`a ${PILL} b`)
+    select(el, 2, 5)
+    expect(toggleEmphasis(el, 'highlight')).toBe('refused')
+  })
+})
+
+describe('clear formatting', () => {
+  it('takes every style and code off the selection, and keeps the pills', () => {
+    const el = editor(`*bold* /it/ ~code~ ==hi== ${PILL} plain`)
+    select(el, 0, contentToVisibleText(`*bold* /it/ ~code~ ==hi== ${PILL}`).length)
+    expect(clearFormatting(el)).toBe('changed')
+    expect(serializeEditorDOM(el)).toBe(`bold it code hi ${PILL} plain`)
+  })
+
+  it('clears only what is selected', () => {
+    const el = editor('*bold words*')
+    select(el, 5, 10)
+    expect(clearFormatting(el)).toBe('changed')
+    expect(serializeEditorDOM(el)).toBe('*bold* words')
+  })
+
+  it('refuses where there is nothing to clear, or no selection', () => {
+    const el = editor('plain *b*')
+    select(el, 0, 5)
+    expect(clearFormatting(el)).toBe('refused')
+    setCursorAt(el, 7)
+    expect(clearFormatting(el)).toBe('refused')
+  })
+})
+
+describe('the selection’s styles', () => {
+  it('names the styles on all of it, its edge spaces aside, and code', () => {
+    const el = editor('a *bold /both/* ~x~')
+    select(el, 2, 11)
+    expect(selectionStyles(el)).toEqual({ em: ['bold'], code: false })
+    select(el, 7, 11)
+    expect(selectionStyles(el)).toEqual({ em: ['bold', 'italic'], code: false })
+    select(el, 13, 14)
+    expect(selectionStyles(el)).toEqual({ em: [], code: true })
+    setCursorAt(el, 3)
+    expect(selectionStyles(el)).toBeNull()
+  })
+
+  it('reads the selected text as it shows', () => {
+    const el = editor(`run ~npm i~ for ${PILL}`)
+    select(el, 0, contentToVisibleText(`run ~npm i~ for ${PILL}`).length)
+    expect(selectedText(el)).toBe('run npm i for Ana')
   })
 })

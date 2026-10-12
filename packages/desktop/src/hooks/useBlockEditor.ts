@@ -32,6 +32,7 @@ import {
   syncAutoLinks,
   toggleEmphasis,
   toggleInlineCode,
+  clearFormatting,
 } from '../lib/editor-dom.js'
 import { joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
@@ -44,6 +45,7 @@ import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
+import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
@@ -646,6 +648,43 @@ export function useBlockEditor({
     el.addEventListener(FLUSH_EDIT_EVENT, onFlush)
     return () => el.removeEventListener(FLUSH_EDIT_EVENT, onFlush)
   }, [divRef, closeTypingRun])
+
+  // The text actions with no keys (docs/plans/selection-toolbar.md), from
+  // the selection toolbar or the palette: Clear formatting, a step of its
+  // own as the shortcuts are, and Link, the picker `@` opens on a
+  // selection. A code block takes neither.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el || code) return
+    el.setAttribute('data-formats', mentions ? 'links' : '')
+    const onCommand = (e: Event) => {
+      const { command } = (e as CustomEvent<TextCommandDetail>).detail
+      if (command === 'link') {
+        const range = getSelectionRange(el)
+        if (!mentions || range === null || range.start === range.end || range.label.length === 0) {
+          ringRowBell(el)
+          return
+        }
+        isSelectionMentionOpenRef.current = true
+        setSelectionMention({ start: range.start, end: range.end, label: range.label })
+        return
+      }
+      closeTypingRun()
+      if (clearFormatting(el) === 'refused') {
+        ringRowBell(el)
+        return
+      }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      settleTextEdit(blockId, content)
+      void saveContent(content)
+    }
+    el.addEventListener(TEXT_COMMAND_EVENT, onCommand)
+    return () => {
+      el.removeEventListener(TEXT_COMMAND_EVENT, onCommand)
+      el.removeAttribute('data-formats')
+    }
+  }, [divRef, blockId, code, mentions, closeTypingRun, saveContent])
 
   // A composition (an accent's dead key, an input method) beside a code
   // span's hidden mark starts on an anchor of its own, so what is being
