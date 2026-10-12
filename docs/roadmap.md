@@ -22,7 +22,10 @@ Set 2026-09-29. Five phases, in this order:
 Decided with the plan (2026-09-29):
 
 - Phase 1 ends when the app meets the bar in the author's own daily use.
-  Nothing ships to anyone else in it.
+  Nothing ships to anyone else in it. Amended 2026-10-12, at the author's
+  word: a friend tests a private build, to suggest features and catch bugs.
+  It is ad-hoc signed and sent by hand as a disk image; Developer ID,
+  notarization and auto-update stay in R1.
 - The first public release comes with publishing, in phase 3, so the first
   build other people see already has the network half. Signing,
   notarization, auto-update and onboarding move there.

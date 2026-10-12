@@ -1,7 +1,8 @@
 # electron-builder configuration.
 #
-# Unsigned by decision D6: macOS auto-update is hard-gated on a $99/yr Apple
-# identity and there is no second user yet. See docs/plans/electron-port.md.
+# No Developer ID by decision D6: macOS auto-update is hard-gated on a $99/yr
+# Apple identity, which R1 takes on (docs/roadmap.md, phase 3). Until then the
+# build is ad-hoc signed, for testers (`mac.identity` below).
 
 appId: com.aleph.desktop
 productName: Aleph
@@ -58,10 +59,16 @@ mac:
       arch: [arm64]
     - target: zip
       arch: [arm64]
-  # No signing identity configured — see D6. An unsigned build reports as
-  # "damaged" on current macOS, and the override lives in System Settings ›
-  # Privacy & Security › Open Anyway.
-  identity: null
+  # Ad-hoc signed, the whole bundle. With no signature at all only the
+  # linker's covers the main executable, `syspolicy_check distribution` fails
+  # it as a broken signature, and a downloaded copy reports as "damaged".
+  # Ad-hoc signed, macOS says it
+  # "could not verify" the app, and System Settings › Privacy & Security ›
+  # Open Anyway lets it run. An ad-hoc signature can't take the hardened
+  # runtime without library-validation entitlements, so it stays off until a
+  # Developer ID (D6).
+  identity: '-'
+  hardenedRuntime: false
 
 win:
   target: nsis
