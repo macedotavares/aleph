@@ -2606,35 +2606,21 @@ code.inline-code {
   gap: 14px;
   width: 100%;
   padding: 14px 16px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-soft);
+  background: var(--surface);
+  border: 1px solid var(--rule);
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
   font: inherit;
   color: var(--ink);
-  transition: background var(--motion-quick) var(--ease-out), border-color var(--motion-quick) var(--ease-out);
-}
-
-.workspace-setup-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--rule-strong);
-}
-
-.workspace-setup-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.workspace-setup-btn--primary {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--color-bg);
-}
-
-.workspace-setup-btn--primary:hover:not(:disabled) {
-  background: var(--color-text);
-  border-color: var(--color-text);
+  user-select: none;
+  /* Hover, press, disabled and primary are the button primitive's
+     (primitives.css). */
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
 }
 
 .workspace-setup-btn .icon {

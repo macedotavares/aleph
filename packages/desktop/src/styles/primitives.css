@@ -21,9 +21,11 @@
    Button
    ────────────────────────────────────────────────────────────────────────── */
 
+/* The setup screen's buttons take the states below (hover, press, disabled,
+   primary) and keep their own shape in outliner.css: an icon, a title and a
+   line under it, which the one-line 28px control here would crush. */
 .btn,
 .calendar-nav-btn,
-.workspace-setup-btn,
 .references-entry-link-button,
 .titlebar-btn {
   display: inline-flex;
