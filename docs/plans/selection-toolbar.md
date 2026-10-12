@@ -62,8 +62,10 @@ other markers do.
 
 **Look**: a new token, `--highlight`, a yellow wash as a `light-dark()`
 pair, under the text with its ink unchanged, `--ink` on it at 4.5:1 or
-more in both themes. Each line of a wrapped highlight gets its own ends
-(`box-decoration-break: clone`). The selection band (D39) lays over it.
+more in both themes. Square, and as tall as the selection band and the
+caret (your look of 2026-10-12): the glyph box grown by half the leading
+either side, as the caret grows (D47). The selection band (D39) lays over
+it.
 
 **Shortcut**: Cmd+Shift+H, `text.highlight` in the catalog, so Settings ›
 Shortcuts can change it.
@@ -156,6 +158,13 @@ already moved on.
   is App's, which seeds `GlobalSearch`'s query.
 - **The toolbar**: `useSelectionToolbar` (when) and `SelectionToolbar`
   (what), mounted once in the main window; not in quick capture.
+- **Your look, 2026-10-12**: the highlight lost its round ends and grew to
+  the line (`--font-text-box`, each face's glyph box in ems, measured);
+  the icons draw at `--icon-md`, which `.btn`'s caption size had overruled
+  (12px); the bar's padding measured even, 5px from every button box to
+  the edge, and stays; and the link picker closes on a press outside, by
+  the popover rule (`useDismiss`, D49), where it closed only on its
+  field's blur, which a press on a row never caused.
 - Tests: `org-inline.test.ts`, `org-code.test.ts`,
   `inline-emphasis.test.ts`, `e2e/selection-toolbar.spec.ts`.
 

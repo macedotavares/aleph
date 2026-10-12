@@ -1841,7 +1841,8 @@ code.inline-code {
    over a mouse selection. A button is the ghost button, square; one that
    shows on (the whole selection has its style) is tinted as an open chip is
    (D40): the accent's ink on its wash. Rules part the styles, Link, and the
-   tools. */
+   tools. The button's size takes two classes: primitives.css loads after
+   this file, and `.btn`'s caption size and padding won over one. */
 .selection-toolbar {
   display: flex;
   align-items: center;
@@ -1849,7 +1850,7 @@ code.inline-code {
   padding: var(--space-2);
 }
 
-.selection-toolbar-btn {
+.selection-toolbar > .selection-toolbar-btn {
   width: 28px;
   padding: 0;
   font-size: var(--icon-md);
@@ -1873,13 +1874,12 @@ code.inline-code {
 }
 
 /* Highlight (`==text==`, docs/plans/selection-toolbar.md): a marker's wash
-   under the run, each line of a wrapped run with its own rounded ends. No
-   padding, so turning it on moves no text. */
+   under the run, square, as tall as the selection band and the caret: the
+   glyph box grown by half the leading either side, to its line (D47). The
+   padding is an inline box's, which moves no text. */
 .em-highlight {
   background-color: var(--highlight);
-  border-radius: var(--radius-xs);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  padding-block: max(0px, calc((1lh - 1em * var(--font-text-box)) / 2));
 }
 
 /* A code block (C3, docs/plans/code-and-type.md): a row whose text is code,

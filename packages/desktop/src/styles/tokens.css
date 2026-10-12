@@ -297,6 +297,11 @@
      Appearance. Rows, titles and notes; the chrome keeps the UI's. */
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   --font-text: var(--font-ui);
+  /* The face's glyph box, in ems: the height the browser gives a run of its
+     text, measured in the packaged app (SF 1.178, New York 1.358, Plex Mono
+     1.17). A highlight grows from it to its line, as the selection band and
+     the caret do (D47, D86). */
+  --font-text-box: 1.178;
   /* The page's width (E2): Standard, Wide or Full. */
   --page-width: 720px;
 
@@ -559,9 +564,11 @@
    body at 14px, Large at 17px. */
 :root[data-text-face='serif'] {
   --font-text: var(--font-serif);
+  --font-text-box: 1.358;
 }
 :root[data-text-face='mono'] {
   --font-text: var(--font-code);
+  --font-text-box: 1.17;
 }
 :root[data-text-size='small'] {
   --type-scale: calc(14 / 15);

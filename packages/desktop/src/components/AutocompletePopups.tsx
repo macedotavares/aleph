@@ -7,6 +7,7 @@ import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { popFrom } from '../lib/overlay-motion.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
+import { useDismiss } from '../hooks/useDismiss.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { formatKeys, type PaletteAction } from '../lib/actions.js'
 import { chromeInset } from '../lib/chrome.js'
@@ -278,6 +279,10 @@ export function SelectionMentionAutocomplete({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const createRef = useRef<HTMLButtonElement | null>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // The popover rule (D49): a press anywhere outside closes it, a row that
+  // keeps the focus from a press included, and so does Escape.
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  useDismiss(surfaceRef, onClose)
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -321,6 +326,7 @@ export function SelectionMentionAutocomplete({
   return (
     <PortaledAutocomplete
       className="mention-autocomplete mention-autocomplete--with-search"
+      surfaceRef={surfaceRef}
       onBlur={(e) => {
         // Close when focus leaves the popup entirely.
         if (!e.currentTarget.contains(e.relatedTarget as Node)) onClose()

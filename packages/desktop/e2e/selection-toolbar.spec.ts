@@ -69,10 +69,17 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     const row = page.locator('.block-editor-input', { hasText: /^ask/ }).first()
     await row.click()
 
-    // A double-click on a word: the toolbar, over it.
+    // A double-click on a word: the toolbar, over it, its icons at their size.
     await doubleClick(page, row, 'review')
     await expect(toolbar(page)).toBeVisible()
     await expect(button(page, 'text.link')).toBeVisible()
+    // Untransformed sizes: the toolbar scales in as it appears.
+    const icon = await button(page, 'text.bold').evaluate((b) => ({
+      svg: parseFloat(getComputedStyle(b.querySelector('svg')!).width),
+      box: (b as HTMLElement).offsetWidth,
+    }))
+    expect(icon.box).toBe(28)
+    expect(icon.svg).toBeGreaterThanOrEqual(16)
     const bar = await toolbar(page).boundingBox()
     const word = (await textBox(row, 'review')).mid
     expect(bar!.y + bar!.height).toBeLessThan(word.y)
@@ -103,6 +110,17 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     await button(page, 'text.highlight').click()
     await expect(row.locator('.em-highlight .inline-link')).toHaveCount(1)
     await expect(button(page, 'text.highlight')).toHaveAttribute('aria-pressed', 'true')
+    // As tall as the line, the selection band's height, in every face.
+    for (const face of ['', 'serif', 'mono']) {
+      const { band, line } = await row.evaluate((el, f) => {
+        if (f) document.documentElement.setAttribute('data-text-face', f)
+        else document.documentElement.removeAttribute('data-text-face')
+        const hl = el.querySelector('.em-highlight') as HTMLElement
+        return { band: hl.getClientRects()[0]!.height, line: parseFloat(getComputedStyle(hl).lineHeight) }
+      }, face)
+      expect(Math.abs(band - line), face || 'default').toBeLessThanOrEqual(0.5)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-text-face'))
     await expect.poll(() => readOrg(ws)).toContain(`*** ==ask== ${PILL} ==about== the *review*\n`)
 
     // Typing takes the toolbar away.
@@ -142,6 +160,13 @@ test('Link opens the picker on the selection, and Search opens the box with it',
     await expect(toolbar(page)).toHaveCount(0)
     await expect(page.locator('.mention-autocomplete')).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(page.locator('.mention-autocomplete')).toHaveCount(0)
+
+    // A press outside closes it too, on another row as on the page.
+    await doubleClick(page, row, 'week')
+    await button(page, 'text.link').click()
+    await expect(page.locator('.mention-autocomplete')).toBeVisible()
+    await page.locator('.block-editor-input', { hasText: /^Ana$/ }).click()
     await expect(page.locator('.mention-autocomplete')).toHaveCount(0)
 
     await doubleClick(page, row, 'week')
