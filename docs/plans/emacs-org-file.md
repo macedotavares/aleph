@@ -31,7 +31,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 ### Tags
 
 - **Writes:** `*** Pancakes  :recipe_book:`, two spaces, tags sorted (`org/serialize.ts:132`, `main/org-sync/serialize-data.ts:127`). A typed name is lowercased with `_` for spaces and punctuation, and shown with spaces (`shared/tag-name.ts:12-29`). Older `-` names are renamed on load (`main/org-sync/load.ts:896`).
-- **Org:** `_` is legal **(Org)**. Three gaps. Org also allows `@`, `#` and `%` **(Org)**; Aleph drops those tokens (`org/heading-tags.ts:17,26-28`), so `:work:@home:` loses `@home` on the next save. Org accepts one space before the tags, and `org-set-tags` leaves one on a long heading **(Org)**; Aleph needs two (`org/heading-tags.ts:21`) and keeps the run as title text. Org tags inherit by default **(Org)**.
+- **Org:** `_` is legal **(Org)**. Three gaps. Org also allows `@`, `#` and `%` **(Org)**; Aleph drops those tokens (`org/heading-tags.ts:17,26-28`), so `:work:@home:` loses `@home` on the next save. Org accepts one space before the tags, and `org-set-tags` leaves one on a long heading **(Org)**; Aleph needs two (`org/heading-tags.ts:21`) and keeps the run as title text (read after one since 2026-10-12, as Org reads it). Org tags inherit by default **(Org)**.
 - **Verdict:** `@#%` is a gap to close. The one-space rule is adaptable with some risk: a title ending in ` :word:` would become a tag. Inheritance is an Emacs setting.
 
 ### Property drawers and keys

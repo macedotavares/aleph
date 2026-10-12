@@ -108,8 +108,8 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
   const updatedAt = entry?.[2] ?? createdAt
 
   const tags = data.tags.get(blockId)
-  // EXACTLY two spaces. The reader locates the tag run with a two-space
-  // search, so one space would turn the tags back into content.
+  // EXACTLY two spaces. The reader takes one too, as Org does, but consumes
+  // exactly two when it finds them, so content ending in a space comes back.
   const tagSuffix = tags && tags.length > 0 ? `  :${tags.join(':')}:` : ''
   // Note the unconditional single space: empty content emits a trailing
   // space. Stripping it breaks byte identity on every empty block, and Aleph

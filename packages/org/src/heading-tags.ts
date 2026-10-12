@@ -1,10 +1,11 @@
 // `parse_heading_tags` — split supertags off the end of a heading.
 //
-// Two spaces before the colon run is the ONLY delimiter. One space means the
-// colon run is ordinary content, so a heading like "Note  :see this:" must not
-// be mangled. A regex such as /\s+:(...):$/ gets this wrong.
-//
-// See docs/plans/a1-org-spec/read-path.md R6.
+// The tags are the heading's last word when it is a colon run (`:a:b:`)
+// after whitespace, as Org reads them: one space is enough, which is what
+// `org-set-tags` leaves on a long heading (docs/plans/emacs-org-file.md,
+// decided 2026-10-08). A run with a space inside ("Note  :see this:") is
+// content. Aleph writes two spaces, and a run after two is read as it always
+// was (docs/plans/a1-org-spec/read-path.md R6).
 
 // Rust's `char::is_alphanumeric` is Unicode-aware (`is_alphabetic ||
 // is_numeric`), so `:reunião:` is a valid tag — three live headings in
@@ -20,23 +21,28 @@ const TAG_CHAR = /^[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}_@#%-]+$/u
 
 export function parseHeadingTags(text: string): { content: string; tags: string[] } {
   const trimmed = text.replace(/\s+$/u, '')
-  const idx = trimmed.lastIndexOf('  :')
-  if (idx !== -1) {
-    const candidate = trimmed.slice(idx + 2)
-    if (candidate.startsWith(':') && candidate.endsWith(':') && candidate.length > 2) {
-      const inner = candidate.slice(1, candidate.length - 1)
-      // Tokens failing the char filter are silently dropped while the rest are
-      // kept, and the whole "  :…:" run is still stripped from the content.
-      const tags = inner.split(':').filter(t => t.length > 0 && TAG_CHAR.test(t))
+  const run = /[ \t](:[^\s]+:)$/u.exec(trimmed)
+  if (run !== null) {
+    const at = run.index
+    const tokens = run[1]!.slice(1, -1).split(':').filter(t => t.length > 0)
+    if (trimmed.slice(at - 1, at + 1) === '  ') {
+      // The writer's two spaces. Tokens failing the char filter are silently
+      // dropped while the rest are kept, and the whole "  :…:" run is still
+      // stripped from the content.
+      const tags = tokens.filter(t => TAG_CHAR.test(t))
       if (tags.length > 0) {
         // EXACTLY the two-space delimiter is consumed. Spaces before it are
         // content, and the writer re-emits them: stripping them here rewrote
         // the user's heading on the first load after they saved it, because
         // SQLite still held "Ethan Sorel " while the file came back
-        // "Ethan Sorel". `lastIndexOf` already anchors on the LAST "  :", so
-        // content that itself ends in spaces keeps every one of them.
-        return { content: trimmed.slice(0, idx), tags }
+        // "Ethan Sorel". The run is anchored at the end, so content that
+        // itself ends in spaces keeps every one of them.
+        return { content: trimmed.slice(0, at - 1), tags }
       }
+    } else if (tokens.length > 0 && tokens.every(t => TAG_CHAR.test(t))) {
+      // One space (or a tab): Org's own rule, which takes a run only when
+      // every tag in it is one, so "ratio :1.5:" stays text.
+      return { content: trimmed.slice(0, at), tags: tokens }
     }
   }
   return { content: trimmed, tags: [] }

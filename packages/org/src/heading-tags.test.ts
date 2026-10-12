@@ -36,11 +36,19 @@ describe('parseHeadingTags', () => {
     })
   })
 
-  it('still needs two spaces — one leaves the colon run as content', () => {
-    expect(parseHeadingTags('Note :see this:')).toEqual({
-      content: 'Note :see this:',
-      tags: [],
-    })
+  it('reads tags after one space, as Org does', () => {
+    expect(parseHeadingTags('Note :work:')).toEqual({ content: 'Note', tags: ['work'] })
+    expect(parseHeadingTags('Call Ana :work:@home:')).toEqual({ content: 'Call Ana', tags: ['work', '@home'] })
+    expect(parseHeadingTags('Note\t:work:')).toEqual({ content: 'Note', tags: ['work'] })
+    // A heading with no text: the space after the stars is the one.
+    expect(parseHeadingTags(' :work:')).toEqual({ content: '', tags: ['work'] })
+  })
+
+  it('after one space, takes a run only when every tag in it is one', () => {
+    expect(parseHeadingTags('ratio :1.5:')).toEqual({ content: 'ratio :1.5:', tags: [] })
+    expect(parseHeadingTags('see :a:b.c:')).toEqual({ content: 'see :a:b.c:', tags: [] })
+    expect(parseHeadingTags('Note :see this:')).toEqual({ content: 'Note :see this:', tags: [] })
+    expect(parseHeadingTags('time 10:30:')).toEqual({ content: 'time 10:30:', tags: [] })
   })
 
   it('leaves a colon run with a space inside it as content', () => {

@@ -3463,7 +3463,8 @@ newline; blank lines appear only inside notes.
 **A heading** is `{stars} {TODO |DONE }{text}{  :tag1:tag2:}`: one space after
 the stars (an empty row is `*** ` with its trailing space), an optional task
 keyword, the text, then tags after exactly two spaces, sorted. Tag names
-allow letters, digits, `_`, `@`, `#` and `%`.
+allow letters, digits, `_`, `@`, `#` and `%`. The reader takes tags after one
+space too, as Org does, when every name in the run is a tag name.
 
 **The planning line** sits directly under the heading: `CLOSED: [YYYY-MM-DD
 Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
