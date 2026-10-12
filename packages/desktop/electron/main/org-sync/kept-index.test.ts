@@ -287,7 +287,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.file).toContain(':hora: <2026-09-24 Thu 14:00-15:30>\n:hora: <2026-10-01 Thu>--<2026-10-03 Sat>\n')
+    expect(kept.file).toContain(':hora: <2026-09-24 Thu 14:00-15:30>\n:hora+: <2026-10-01 Thu>--<2026-10-03 Sat>\n')
   })
 
   it('after edits: text, a new row, a tag, a value, a task ticked', () => {

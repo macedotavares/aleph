@@ -87,6 +87,9 @@ const CITIES = [
   `:city: [[id:${SF}][San Francisco]]`,
   `:city: [[id:${LISBON}][Lisbon Portugal]]`,
 ].join('\n')
+// As Aleph writes them: a later value as `:city+:`, which Org adds to the
+// key (docs/plans/emacs-org-file.md); the plain repeat above still reads.
+const CITIES_WRITTEN = CITIES.split('\n').map((l, i) => (i === 0 ? l : l.replace(':city:', ':city+:')))
 
 async function withCtx<T>(source: string, fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-values-'))
@@ -108,7 +111,7 @@ const valuesOf = (ctx: Ctx, blockId: string, key: string) =>
   getBlockProperties(ctx, blockId).find(p => p.key === key)?.values ?? []
 
 const drawerLines = (text: string, key: string) =>
-  text.split('\n').filter(l => l.startsWith(`:${key}: `))
+  text.split('\n').filter(l => l.startsWith(`:${key}: `) || l.startsWith(`:${key}+: `))
 
 const parentsOf = (ctx: Ctx, blockId: string) =>
   ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(blockId) as string[]
@@ -131,7 +134,7 @@ describe('values through the org file', () => {
   it('one line per value, labels with spaces, in order, byte-stable', async () => {
     await withCtx(workspace(CITIES), async ctx => {
       const first = serializeWorkspace(ctx.db)
-      expect(drawerLines(first, 'city')).toEqual(CITIES.split('\n'))
+      expect(drawerLines(first, 'city')).toEqual(CITIES_WRITTEN)
       loadWorkspace(ctx.db, first)
       expect(valuesOf(ctx, TRIP, 'city').map(v => v.value)).toEqual(['New York', 'San Francisco', 'Lisbon Portugal'])
       expect(serializeWorkspace(ctx.db)).toBe(first)

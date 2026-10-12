@@ -149,8 +149,8 @@ function fileHome(ws: Workspace): string[] {
 function fileValues(ws: Workspace, id: string, key: string): string[] {
   const h = allHeadings(parseOrg(readOrg(ws))).find((x) => x.id === id)
   return (h?.drawer ?? [])
-    .filter((l) => l.startsWith(`:${key}:`))
-    .map((l) => l.slice(key.length + 2).trim().replace(/^\[\[id:[^\]]+\]\[(.*)\]\]$/, '$1'))
+    .filter((l) => l.startsWith(`:${key}:`) || l.startsWith(`:${key}+:`))
+    .map((l) => l.slice(l.indexOf(':', 1) + 1).trim().replace(/^\[\[id:[^\]]+\]\[(.*)\]\]$/, '$1'))
 }
 
 /** The names bound in a tag's Fields, in order. */

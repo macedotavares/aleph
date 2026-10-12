@@ -436,7 +436,11 @@ export function parse(content: string): OrgBlock[] {
         const rest = t.slice(1)
         const colon = rest.indexOf(':')
         if (colon !== -1) {
-          const key = rest.slice(0, colon)
+          // `:key+:` adds a value to `key`, as in Org: Aleph writes a
+          // field's later values that way, and reads the plain repeat
+          // older files hold.
+          const written = rest.slice(0, colon)
+          const key = written.endsWith('+') ? written.slice(0, -1) : written
           const value = rest.slice(colon + 1).trim()
           if (key.length > 0 && !RESERVED_KEYS.includes(key)) {
             cur.properties.push([key, value])

@@ -191,9 +191,14 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
   // values (docs/plans/p3-tag-changes-without-a-row-per-block.md).
   const hidden = data.hiddenFields.get(blockId)
   if (hidden !== undefined && hidden.length > 0) out.push(`:HIDDEN: ${hidden.join(' ')}\n`)
-  // One line per VALUE: a multi-value property repeats its key. Joining
-  // them onto one line is lossy for free text containing whitespace.
-  for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
+  // One line per VALUE: joining them onto one line is lossy for free text
+  // containing whitespace. A later value of a key is `:key+:`, as Org adds to
+  // a property; Emacs reads only the last of a repeated plain key.
+  const written = new Set<string>()
+  for (const [key, value] of props ?? []) {
+    out.push(`:${key}${written.has(key) ? '+' : ''}: ${value}\n`)
+    written.add(key)
+  }
   // Last, where Emacs appends it (DT3).
   const lastRepeat = data.lastRepeat.get(blockId)
   if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat)}\n`)
