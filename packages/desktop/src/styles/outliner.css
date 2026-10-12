@@ -4831,11 +4831,16 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* As tall as the selects beside it, as `.search-clause-values` is, so its
+   chip, pill, picker and quick picks centre on them: the clause's body
+   aligns to the top, for a value list that wraps, and a date's row sat 3px
+   high (2026-10-11). */
 .search-clause-single-value {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+  min-height: 28px;
 }
 
 .search-clause-input-number {
