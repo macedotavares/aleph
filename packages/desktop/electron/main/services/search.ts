@@ -11,7 +11,7 @@ import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
 import { notCode } from './code-blocks.js'
-import { DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL } from './date-values.js'
+import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
 
 // ---------------------------------------------------------------------------
@@ -22,6 +22,12 @@ import { attachViews, getBlockView, placeInView } from './views.js'
 function formatLocalDate(d: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** Local-timezone `YYYY-MM-DDTHH:MM`, a Date value's moment. */
+function formatLocalMoment(d: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${formatLocalDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 /**
@@ -495,9 +501,16 @@ function localDayStart(date: string | undefined): number | null {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   }
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2})?$/.exec(date ?? '')
   if (!m) return null
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime()
+}
+
+/** The local moment a clause's `YYYY-MM-DDTHH:MM` names; null for a day with no time. */
+function localMoment(date: string | undefined): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(date ?? '')
+  if (!m) return null
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime()
 }
 
 function timeSql(node: Extract<FilterNode, { kind: 'time' }>, params: string[]): string {
@@ -517,6 +530,13 @@ function timeComparisonSql(column: string, node: Extract<FilterNode, { kind: 'ti
     if (!(days > 0)) return '1=0'
     params.push(String(Date.now() - days * DAY_MS))
     return `${column} >= CAST(? AS INTEGER)`
+  }
+  // Before or after a moment (a time picked, 2026-10-12): to the minute.
+  // "On" is the whole day, its time, if one came, set aside.
+  const moment = node.op === 'on' ? null : localMoment(node.date)
+  if (moment !== null) {
+    params.push(String(moment))
+    return `${column} ${node.op === 'before' ? '<' : '>='} CAST(? AS INTEGER)`
   }
   const start = localDayStart(node.date)
   if (start === null) return '1=0'
@@ -583,14 +603,32 @@ function valueMatchSql(v: TypedValue, params: string[]): string {
 }
 
 /**
- * A Date value against a clause's day (docs/plans/datetime.md, DT1), by the
- * value's days: "is" matches a value the day falls in, "before" one that
- * starts before it, "after" one that ends after it. The value string is
- * `bpv.value`; its block holds the Org stamp. Today and Now are today's
- * date on the user's clock.
+ * A Date value against a clause's day or moment (docs/plans/datetime.md,
+ * DT1 and the clause's picker): "is" matches a value the day or the moment
+ * falls in, "before" one that starts before it, "after" one that ends after
+ * it. Against a moment (a time picked, or Now), a value's start and end are
+ * moments too, a day with no time running from its start to its end. The
+ * value string is `bpv.value`; its block holds the Org stamp. Today is
+ * today's date on the user's clock, Now its moment.
  */
 function dateComparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
-  const day = v.dateConstant === 'today' || v.dateConstant === 'now' ? formatLocalDate(new Date()) : v.raw.slice(0, 10)
+  const moment =
+    v.dateConstant === 'now' ? formatLocalMoment(new Date()) : v.dateConstant === undefined && v.raw.length > 10 ? v.raw.slice(0, 16) : null
+  if (moment !== null) {
+    switch (sqlOp) {
+      case '=':
+        params.push(moment, moment)
+        return `(${DATE_START_MOMENT_SQL} <= ? AND ${DATE_END_MOMENT_SQL} >= ?)`
+      case '<':
+      case '<=':
+        params.push(moment)
+        return `${DATE_START_MOMENT_SQL} ${sqlOp} ?`
+      default:
+        params.push(moment)
+        return `${DATE_END_MOMENT_SQL} ${sqlOp} ?`
+    }
+  }
+  const day = v.dateConstant === 'today' ? formatLocalDate(new Date()) : v.raw.slice(0, 10)
   switch (sqlOp) {
     case '=':
       params.push(day, day)

@@ -183,4 +183,31 @@ describe('the Date criterion', () => {
     expect(await dated('gte', '2026-10-02')).toEqual(['Call', 'Trip'])
     expect(await dated('neq', '2026-10-02')).toEqual(['Meeting'])
   })
+
+  // A moment (a time picked in the clause, 2026-10-12): a value's start and
+  // end are moments too, a day with none running from its start to its end.
+  it('compares a value with a moment, to the minute', async () => {
+    expect(await dated('eq', '2026-10-02T15:00')).toEqual(['Call', 'Trip'])
+    expect(await dated('eq', '2026-10-02T16:00')).toEqual(['Trip'])
+    expect(await dated('lt', '2026-10-02T14:00')).toEqual(['Meeting', 'Trip'])
+    expect(await dated('lte', '2026-10-02T14:00')).toEqual(['Call', 'Meeting', 'Trip'])
+    expect(await dated('gt', '2026-10-02T15:00')).toEqual(['Call', 'Trip'])
+    expect(await dated('gt', '2026-10-02T16:00')).toEqual(['Trip'])
+    expect(await dated('gt', '2026-10-03T23:59')).toEqual(['Trip'])
+    expect(await dated('gt', '2026-10-04T00:00')).toEqual([])
+  })
+
+  it('reads Now as this moment, Today as this day', async () => {
+    const live = (op: PropertyOp, dateConstant: 'now' | 'today'): Promise<string[]> => {
+      const values: TypedValue[] = [{ type: 'date', raw: '', refBlockId: null, dateConstant }]
+      const filter: FilterNode = { kind: 'property', key: 'hora', op, values }
+      return withDbAsync(SOURCE, async ctx =>
+        (await executeSearchQuery(ctx, SEARCH, { filter })).map(r => r.block.content).sort(),
+      )
+    }
+    // Every value here is in the past.
+    expect(await live('lt', 'now')).toEqual(['Call', 'Meeting', 'Trip'])
+    expect(await live('gt', 'now')).toEqual([])
+    expect(await live('lt', 'today')).toEqual(['Call', 'Meeting', 'Trip'])
+  })
 })

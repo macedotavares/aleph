@@ -1,10 +1,10 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, displayTagName, isSystemFieldType, isThisNode } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, displayTagName, formatDateValue, isSystemFieldType, isThisNode, parseDateValue } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { DateValuePicker, type LiveDate } from './DateValuePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 import { ChipPicker } from './picker/ChipPicker.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
@@ -17,7 +17,7 @@ import { searchBlockItems } from './picker/blockItems.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { loadPropertyValueEntries } from '../lib/property-value-entries.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
-import { dayContextFromAncestors, formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
+import { dayContextFromAncestors } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -751,6 +751,8 @@ function TimeClauseEditor({
           // nothing and "before today" all but today, so today goes with
           // "on" alone; before and after ask for a day (2026-10-11).
           if (op === 'on' && clause.date === '') onChange({ op, date: 'today' })
+          // "On" is a whole day: a time picked for before or after goes.
+          else if (op === 'on' && clause.date.includes('T')) onChange({ op, date: clause.date.slice(0, 10) })
           else if ((op === 'before' || op === 'after') && clause.date === 'today') onChange({ op, date: '' })
           else onChange({ op })
         }}
@@ -775,6 +777,7 @@ function TimeClauseEditor({
         <DateClauseValue
           value={value}
           constants={clause.op === 'on' ? ['today'] : []}
+          withTime={clause.op !== 'on'}
           onChange={(v) => onChange({ date: v?.dateConstant === 'today' ? 'today' : v?.raw ?? '' })}
           onSetConstant={() => onChange({ date: 'today' })}
         />
@@ -1069,26 +1072,31 @@ function SingleValueEditor({
   )
 }
 
-// Date clause editor: pill-style trigger + the same calendar picker used
-// in the daily nav and in date property cells. The clause's `raw` field
-// stores ISO `YYYY-MM-DD` so the SQL compiler's string compare against
-// `bpv.value` keeps working as-is. The visible label uses
-// `formatIsoDateLabel`, matching how dates render everywhere else.
+// A clause's date (2026-10-12): the Date value's picker (`DateValuePicker`),
+// one point, the time beside the day where the clause compares with a
+// moment, and the live Today and Now it can take, which used to be pills
+// beside it. `raw` is a Date value's point, `YYYY-MM-DD` or
+// `YYYY-MM-DDTHH:MM`, so it compares with `bpv.value` as text; the chip
+// names it as a cell does.
 function DateClauseValue({
   value,
   onChange,
   onSetConstant,
   constants = ['today', 'now'],
+  withTime = true,
 }: {
   value: TypedValue | null
   onChange: (v: TypedValue | null) => void
-  onSetConstant: (c: 'today' | 'now') => void
-  // The quick picks offered. A date clause has no use for "now".
-  constants?: Array<'today' | 'now'>
+  onSetConstant: (c: LiveDate) => void
+  // The live values offered in the picker.
+  constants?: LiveDate[]
+  // A time beside the day: off for a whole day ("on").
+  withTime?: boolean
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const isConstant = value?.dateConstant != null
+  const point = value?.raw ? parseDateValue(value.raw) : null
 
   const openPicker = (e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -1096,24 +1104,17 @@ function DateClauseValue({
   }
   const closePicker = () => setPickerAnchor(null)
 
-  const handlePick = (year: number, month: number, day: number) => {
-    closePicker()
-    onChange({ type: 'date', raw: isoDateString(year, month, day) })
-  }
-
   const triggerLabel = isConstant
     ? value?.dateConstant
-    : value?.raw
-      ? formatIsoDateLabel(value.raw)
-      : 'Pick a date'
+    : point !== null
+      ? dateValueLabel(point)
+      : value?.raw || 'Pick a date'
 
   return (
     <div className="search-clause-single-value date-property-row">
       {isConstant || value?.raw ? (
-        // A chosen value, a day or the live "today", is the clause's one
-        // value chip, as a value list's are (2026-10-11): "today" was the
-        // warning's yellow, and a day a date pill, though it is a threshold
-        // to compare with, no day to open.
+        // A chosen value, a day, a moment or the live "today", is the
+        // clause's one value chip, as a value list's are (2026-10-11).
         <span className="search-clause-chip">
           {triggerLabel}
           <button
@@ -1131,23 +1132,18 @@ function DateClauseValue({
         emptyLabel={isConstant || value?.raw ? null : 'Pick a date'}
         title="Pick a date"
       />
-      {/* A quick pick goes once its value is the chip: two "today"s said
-          one thing (2026-10-11). */}
-      {constants.filter((c) => value?.dateConstant !== c).map((c) => (
-        <button
-          key={c}
-          type="button"
-          className="search-clause-quick-chip"
-          onClick={() => onSetConstant(c)}
-        >
-          {c}
-        </button>
-      ))}
       {pickerAnchor && (
-        <CalendarDatePicker
+        <DateValuePicker
           anchorRect={pickerAnchor}
-          selected={value?.raw ? parseIsoDate(value.raw) : null}
-          onPick={handlePick}
+          value={point !== null ? { start: withTime ? point.start : { ...point.start, time: null }, end: null } : null}
+          single
+          withTime={withTime}
+          live={constants}
+          onLive={onSetConstant}
+          onWrite={(v) => {
+            const start = withTime ? v.start : { ...v.start, time: null }
+            onChange({ type: 'date', raw: formatDateValue({ start, end: null }) })
+          }}
           onClose={closePicker}
           triggerRef={triggerRef}
         />

@@ -30,6 +30,8 @@ export type DateConstant = 'now' | 'today'
 
 export interface TypedValue {
   type: PrimitiveType
+  // A date's is a Date value's point: `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM`
+  // for a moment (2026-10-12).
   raw: string
   refBlockId?: string | null
   dateConstant?: DateConstant
@@ -116,7 +118,8 @@ export type FilterNode =
       kind: 'time'
       field: TimeField
       // `before` / `after` / `on` a local day (`date`, `YYYY-MM-DD` or
-      // `today`), or `within` the last `days` × 24 hours. These times are
+      // `today`), `before` / `after` a moment on it (`YYYY-MM-DDTHH:MM`,
+      // 2026-10-12), or `within` the last `days` × 24 hours. These times are
       // never in the future, so the clause offers `today` with `on` alone
       // (2026-10-11); one written before is still read.
       op: 'before' | 'after' | 'on' | 'within'

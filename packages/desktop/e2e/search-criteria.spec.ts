@@ -229,14 +229,11 @@ test('Created, Edited and Done take today with "on" alone; before and after ask 
 
     await op.selectOption('on')
     await expect(clause.locator('.search-clause-chip')).toHaveText('today')
-    // The quick pick goes once "today" is the chip.
-    await expect(clause.locator('.search-clause-quick-chip')).toHaveCount(0)
     expect(await results(page)).toEqual(['Fresh'])
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"time","field":"created","op":"on","date":"today"}')
 
     await op.selectOption('after')
     await expect(clause.locator('.search-clause-chip')).toHaveCount(0)
-    await expect(clause.locator('.search-clause-quick-chip')).toHaveCount(0)
     await expect(clause.getByText('Pick a date')).toBeVisible()
 
     await op.selectOption('on')

@@ -469,3 +469,38 @@ Your look, the same night: the calendar icon stays out of the pill, attached
 to it with no room between, so the caret can't land there. The caret slot
 right of the pill now follows the control (`PillWidget`'s `after`), and the
 icon sits flush against the pill's edge.
+
+## The clause's picker (2026-10-12)
+
+Your look: a search clause's date opened the calendar's month grid alone,
+where a Date value opens this plan's picker; and the "today" pill beside it
+was one more control for a day the grid preselects. Your go-ahead, the same
+day, on the proposal below.
+
+- A clause's date opens `DateValuePicker` in a clause's mode: one point
+  (`single`, no "+ End", the row labelled "Date"), the time beside the day
+  where the clause compares with a moment (`withTime`), and the live
+  values it can take (`live`) as buttons beside Done: Today and Now on a
+  Date field's clause, Today on Created, Edited and Done with "on", none
+  with before and after. The bare words typed ("today", "hoje", "now",
+  "agora") give the live value too, the guess line saying so ("Today,
+  whichever day it is"); anything else typed reads as before, to a fixed
+  date. A day picked on the grid stays put. The quick picks beside the chip
+  are gone.
+- A clause's `raw` is a Date value's point, `YYYY-MM-DD` or
+  `YYYY-MM-DDTHH:MM`, and a time clause's `date` the same. "On" keeps the
+  day alone: switching to it drops a time.
+- The queries compare moments as text. A Date value's start moment is its
+  first point's time, or its day's `T00:00`; its end its last point's time,
+  or `T24:00`, which sorts after every time of the day
+  (`DATE_START_MOMENT_SQL`, `DATE_END_MOMENT_SQL`). Against a moment, "is"
+  matches a value that covers it, "<" one that starts before it, ">" one
+  that ends after it; Now is the search's moment, where it was read as
+  today's date. Created, Edited and Done compare their timestamps with the
+  moment, to the minute; "on" stays the whole day.
+
+Tests: `datetime.test.ts` (a value against a moment; Now as a moment),
+`search-criteria.test.ts` (before and after a moment), and
+`e2e/search-clause-dates.spec.ts` (the time written, Now, "hoje", a day
+picked; "on" drops the time and offers no time field, Today alone).
+

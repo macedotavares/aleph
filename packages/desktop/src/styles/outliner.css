@@ -4128,7 +4128,8 @@ code.inline-code {
 }
 
 .date-value-picker-remove,
-.date-value-picker-add-end {
+.date-value-picker-add-end,
+.date-value-picker-live {
   background: none;
   border: none;
   border-radius: var(--radius-md);
@@ -4145,11 +4146,13 @@ code.inline-code {
   padding: 0;
 }
 
-.date-value-picker-add-end {
+.date-value-picker-add-end,
+.date-value-picker-live {
   padding: var(--space-2) var(--space-3);
 }
 
-/* Under the rows: "+ End" at the left while there is no end, Done at the right. */
+/* Under the rows: "+ End" at the left while there is no end, or a search
+   clause's live values (Today, Now), Done at the right. */
 .date-value-picker-actions {
   display: flex;
   align-items: center;
@@ -4162,7 +4165,8 @@ code.inline-code {
 }
 
 .date-value-picker-remove:hover,
-.date-value-picker-add-end:hover {
+.date-value-picker-add-end:hover,
+.date-value-picker-live:hover {
   background: var(--surface-hover);
   color: var(--color-text);
 }
@@ -4848,22 +4852,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   width: 80px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.search-clause-quick-chip {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  border-radius: var(--radius-pill);
-  padding: 1px 8px;
-  font-size: var(--type-caption-size);
-  cursor: pointer;
-  text-transform: lowercase;
-}
-
-.search-clause-quick-chip:hover {
-  border-color: var(--color-accent-border-focus);
-  color: var(--color-accent);
 }
 
 .search-clause-values {

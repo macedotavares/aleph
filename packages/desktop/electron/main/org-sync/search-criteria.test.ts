@@ -149,6 +149,20 @@ describe('time', () => {
     expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(new Date(Date.now() - 3 * DAY)) })).toEqual([])
   })
 
+  it('before or after a moment: to the minute', async () => {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const momentOf = (ms: number) => {
+      const d = new Date(ms)
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+    // Dune was made two days ago, to the millisecond; the rest a month ago.
+    const dune = Date.now() - 2 * DAY
+    expect(await run({ kind: 'time', field: 'created', op: 'after', date: momentOf(dune - 60 * 60 * 1000) })).toEqual(['Dune'])
+    expect(await run({ kind: 'time', field: 'created', op: 'after', date: momentOf(dune + 60 * 60 * 1000) })).toEqual([])
+    expect(await run({ kind: 'time', field: 'created', op: 'before', date: momentOf(dune - 60 * 60 * 1000) })).not.toContain('Dune')
+    expect(await run({ kind: 'time', field: 'created', op: 'before', date: momentOf(dune + 60 * 60 * 1000) })).toContain('Dune')
+  })
+
   it('an unreadable date matches nothing', async () => {
     expect(await run({ kind: 'time', field: 'created', op: 'before', date: 'soon' })).toEqual([])
   })

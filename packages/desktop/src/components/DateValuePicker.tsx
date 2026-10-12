@@ -31,8 +31,19 @@ import { parseNaturalDate } from '../lib/natural-dates.js'
 // Above the month, a field takes a date in words, in English or Portuguese
 // ("amanhã 15h", "next friday 2pm-3pm", DT2): what it reads shows under it
 // and becomes the draft, and Enter writes it.
+//
+// A search clause's date opens it too (2026-10-12), one point and no end
+// (`single`), a time only where the clause compares with one (`withTime`),
+// and the live values it can take (`live`): "Today" and "Now" buttons, and
+// the bare words typed ("today", "hoje", "now", "agora"), give the day or
+// the moment that moves with the clock; a day picked on the grid stays put.
 
 type End = 'start' | 'end'
+export type LiveDate = 'today' | 'now'
+
+const LIVE_WORDS: Record<LiveDate, RegExp> = { today: /^(today|hoje)$/i, now: /^(now|agora)$/i }
+const LIVE_LABELS: Record<LiveDate, string> = { today: 'Today', now: 'Now' }
+const LIVE_GUESSES: Record<LiveDate, string> = { today: 'Today, whichever day it is', now: 'Now, whenever the search runs' }
 
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -52,6 +63,10 @@ export function DateValuePicker({
   onClose,
   triggerRef,
   initialText = '',
+  single = false,
+  withTime = true,
+  live = [],
+  onLive,
 }: {
   anchorRect: DOMRect
   /** The value the cell holds, or null when it holds none. */
@@ -62,6 +77,14 @@ export function DateValuePicker({
   triggerRef?: React.RefObject<HTMLElement | null>
   /** What "Type a date" starts with: the key that made the value (an empty field typed into). */
   initialText?: string | undefined
+  /** One point, no end: a search clause's date. */
+  single?: boolean
+  /** The time beside the day; off where only a day means something (a clause's "on"). */
+  withTime?: boolean
+  /** The live values offered, a button each. */
+  live?: readonly LiveDate[]
+  /** Take a live value; the picker has closed. */
+  onLive?: (which: LiveDate) => void
 }) {
   const [draft, setDraftState] = useState<DateValue | null>(value)
   const [active, setActive] = useState<End>('start')
@@ -72,11 +95,20 @@ export function DateValuePicker({
     draftRef.current = next
     setDraftState(next)
   }
+  // A live word typed ("today", "now"), which Done and Enter take as the
+  // live value.
+  const liveTypedRef = useRef<LiveDate | null>(null)
   const finish = useCallback(() => {
     const d = draftRef.current
+    const typedLive = liveTypedRef.current
     onClose()
-    if (d !== null) onWrite(normalizeDateValue(d))
-  }, [onClose, onWrite])
+    if (typedLive !== null && onLive) onLive(typedLive)
+    else if (d !== null) onWrite(normalizeDateValue(single ? { start: d.start, end: null } : d))
+  }, [onClose, onWrite, onLive, single])
+  const takeLive = (which: LiveDate) => {
+    onClose()
+    onLive?.(which)
+  }
 
   // The end whose time field takes the caret once the render that shows
   // it has committed: after a day's click, and after "+ End".
@@ -98,7 +130,7 @@ export function DateValuePicker({
     const at = (old: DateTime | null): DateTime => ({ y, m, d, time: old?.time ?? null })
     if (cur === null || active === 'start') {
       setDraft({ start: at(cur?.start ?? null), end: cur?.end ?? null })
-      focusTime.current = 'start'
+      if (withTime) focusTime.current = 'start'
       return
     }
     const end = at(cur.end)
@@ -131,7 +163,9 @@ export function DateValuePicker({
   }
 
   const [typed, setTyped] = useState(initialText)
-  const guess = typed.trim() === '' ? null : parseNaturalDate(typed)
+  const liveTyped = live.find((which) => LIVE_WORDS[which].test(typed.trim())) ?? null
+  liveTypedRef.current = liveTyped
+  const guess = typed.trim() === '' || liveTyped !== null ? null : parseNaturalDate(typed)
   const header = (
     <div className="date-value-picker-typed">
       <input
@@ -152,8 +186,8 @@ export function DateValuePicker({
         }}
       />
       {typed.trim() !== '' && (
-        <div className={`date-value-picker-guess${guess === null ? ' is-none' : ''}`}>
-          {guess === null ? 'No date in that' : dateValueLabel(guess)}
+        <div className={`date-value-picker-guess${guess === null && liveTyped === null ? ' is-none' : ''}`}>
+          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that' : dateValueLabel(guess)}
         </div>
       )}
     </div>
@@ -162,20 +196,22 @@ export function DateValuePicker({
   const footer = (
     <div className="date-value-picker-footer">
       <EndRow
-        label="Start"
+        label={single ? 'Date' : 'Start'}
         point={draft?.start ?? null}
         active={active === 'start'}
         timeRef={startTimeRef}
+        withTime={withTime}
         onActivate={() => setActive('start')}
         onTime={(t) => setTime('start', t)}
         onEnter={finish}
       />
-      {draft?.end && (
+      {draft?.end && !single && (
         <EndRow
           label="End"
           point={draft.end}
           active={active === 'end'}
           timeRef={endTimeRef}
+          withTime={withTime}
           onActivate={() => setActive('end')}
           onTime={(t) => setTime('end', t)}
           onEnter={finish}
@@ -183,11 +219,16 @@ export function DateValuePicker({
         />
       )}
       <div className="date-value-picker-actions">
-        {!draft?.end && (
+        {!draft?.end && !single && (
           <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
             + End
           </button>
         )}
+        {live.map((which) => (
+          <button key={which} type="button" className="date-value-picker-live" onClick={() => takeLive(which)}>
+            {LIVE_LABELS[which]}
+          </button>
+        ))}
         <button type="button" className="btn btn--primary date-value-picker-done" onClick={finish}>
           Done
         </button>
@@ -216,6 +257,7 @@ function EndRow({
   point,
   active,
   timeRef,
+  withTime,
   onActivate,
   onTime,
   onEnter,
@@ -225,6 +267,7 @@ function EndRow({
   point: DateTime | null
   active: boolean
   timeRef: React.RefObject<HTMLInputElement>
+  withTime: boolean
   onActivate: () => void
   onTime: (t: DateTime['time']) => void
   onEnter: () => void
@@ -255,7 +298,7 @@ function EndRow({
         <span className="date-value-picker-label">{label}</span>
         <span className="date-value-picker-day">{point ? shortDay(point) : 'Pick a day'}</span>
       </button>
-      {point ? (
+      {point && withTime ? (
         <input
           ref={timeRef}
           className="input date-value-picker-time"

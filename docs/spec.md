@@ -1304,9 +1304,15 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   matches the blocks of every tag that extends it (§5.4).
 - **Property**: by the field's type. Text and Search result take is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
-  >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, with Today and
-  Now, by the value's days: "is" matches a value the day falls in, "<" one
-  that starts before it, ">" one that ends after it; Boolean takes is, is set, is empty. The value picker lists the
+  >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, against a day,
+  a moment (a day and a time), the live Today or the live Now: "is" matches
+  a value the day or the moment falls in, "<" one that starts before it,
+  ">" one that ends after it; against a moment, a value with no time runs
+  from its day's start to its end, and Now is the moment the search runs.
+  The date comes from the Date value's picker (§5.5), one point: a day and
+  a time, "Type a date", and Today and Now buttons, which the bare words
+  ("today", "hoje", "now", "agora") also give; a day picked on the grid
+  stays put (2026-10-12). Boolean takes is, is set, is empty. The value picker lists the
   options, then the values in use with a count; an unused option is dimmed,
   and a value nothing holds any more is muted. A range takes free entry,
   offered as `Use "42"`. Under "Match all" with a tag clause, the property
@@ -1335,10 +1341,12 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   panel shows how far it has got and the list completes itself once a pass
   settles; without a worker the clause matches nothing and the panel says
   why.
-- **Date**: Created, Edited or Done; on, before or after a day, or in the
-  last N days. Today goes with "on" alone, since these times are never in
-  the future: "after today" would find nothing, and "before today" all but
-  today (2026-10-11).
+- **Date**: Created, Edited or Done; on a day, before or after a day or a
+  moment, or in the last N days. Today goes with "on" alone, since these
+  times are never in the future: "after today" would find nothing, and
+  "before today" all but today (2026-10-11). The date comes from the same
+  picker as a Date field's clause, a time beside the day for before and
+  after, none for "on", and Today offered with "on" (2026-10-12).
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.

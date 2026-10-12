@@ -347,15 +347,13 @@
 }
 
 /* Outline tone: for a chip that adds something rather than describing it. */
-.chip--outline,
-.search-clause-quick-chip {
+.chip--outline {
   background: transparent;
   border: 1px solid var(--rule-strong);
   color: var(--ink-muted);
 }
 
-.chip--outline:hover,
-.search-clause-quick-chip:hover {
+.chip--outline:hover {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-wash);
