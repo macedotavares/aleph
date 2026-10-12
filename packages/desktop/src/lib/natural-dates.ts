@@ -10,6 +10,8 @@
 // the parsers below add: an hour written `15h` or `15h30`, with a span
 // (`14h-15h30`) and an optional "às"; "depois de amanhã"; "próxima sexta"
 // and "sexta que vem"; "daqui a 3 dias", "em 2 semanas"; "semana que vem".
+// "next friday" is the coming Friday in both, never today: chrono's English
+// read it as next week's from Monday on, which a refiner corrects.
 //
 // The text has to be a date and nothing else: "next friday" is one, "march
 // planning" is not, so a date row in the @ menu never stands in for a name.
@@ -25,6 +27,16 @@ const PT_WEEKDAYS: Record<string, number> = {
 }
 
 const UNIT_DAYS: Record<string, number> = { dia: 1, dias: 1, semana: 7, semanas: 7 }
+
+const EN_WEEKDAYS: Record<string, number> = {
+  sunday: 0, sun: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, tues: 2, wednesday: 3, wed: 3,
+  thursday: 4, thu: 4, thur: 4, thurs: 4, friday: 5, fri: 5, saturday: 6, sat: 6,
+}
+
+/** Days from `ref` to the coming `weekday`, never 0: on the day itself, a week on. */
+function daysToComing(ref: Date, weekday: number): number {
+  return ((weekday - ref.getDay() + 7) % 7) || 7
+}
 
 /** `context.refDate` moved by `days`, as day components. */
 function daysOn(context: Context, days: number): { year: number; month: number; day: number } {
@@ -59,8 +71,7 @@ const PT_EXTRA: chrono.Parser[] = [
     pattern: () => /(?:pr[óo]xim[ao]\s+(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?|(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?\s+que\s+vem)/i,
     extract: (context, m) => {
       const want = PT_WEEKDAYS[(m[1] ?? m[2])!.toLowerCase()]!
-      const now = context.refDate.getDay()
-      return daysOn(context, ((want - now + 7) % 7) || 7)
+      return daysOn(context, daysToComing(context.refDate, want))
     },
   },
   {
@@ -73,17 +84,48 @@ const PT_EXTRA: chrono.Parser[] = [
   },
 ]
 
-function extended(base: chrono.Chrono, extra: chrono.Parser[]): chrono.Chrono {
+/**
+ * "next friday", the coming Friday, never today, as "próxima sexta" is
+ * (2026-10-12: chrono's English said next week's from Monday on, the 23rd on
+ * Monday 12 October). After chrono's own refiners, so a time or a span read
+ * with it ("next friday 2pm-3pm") moves with the day.
+ */
+const NEXT_WEEKDAY: chrono.Refiner = {
+  refine: (context, results) => {
+    for (const r of results) {
+      const m = /^next\s+([a-z]+)\b/i.exec(r.text)
+      const want = m ? EN_WEEKDAYS[m[1]!.toLowerCase()] : undefined
+      if (want === undefined) continue
+      const ref = context.refDate
+      const target = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + daysToComing(ref, want))
+      const read = new Date(r.start.get('year')!, r.start.get('month')! - 1, r.start.get('day')!)
+      // Whole days, so a DST change's 23 or 25 hours round to one.
+      const shift = Math.round((target.getTime() - read.getTime()) / 86_400_000)
+      if (shift === 0) continue
+      for (const c of [r.start, r.end]) {
+        if (!c) continue
+        const d = new Date(c.get('year')!, c.get('month')! - 1, c.get('day')! + shift)
+        c.assign('year', d.getFullYear())
+        c.assign('month', d.getMonth() + 1)
+        c.assign('day', d.getDate())
+      }
+    }
+    return results
+  },
+}
+
+function extended(base: chrono.Chrono, extra: chrono.Parser[], refiners: chrono.Refiner[] = []): chrono.Chrono {
   const c = base.clone()
   ;(c.parsers as Parsers).push(...extra)
+  c.refiners.push(...refiners)
   return c
 }
 
 const PARSERS = [
-  extended(chrono.en.GB, [HOURS]),
+  extended(chrono.en.GB, [HOURS], [NEXT_WEEKDAY]),
   extended(chrono.pt.casual, [HOURS, ...PT_EXTRA]),
   // Month first, as English writes it; after the day-first readings.
-  extended(chrono.en.casual, [HOURS]),
+  extended(chrono.en.casual, [HOURS], [NEXT_WEEKDAY]),
 ]
 
 function point(c: chrono.ParsedComponents): DateTime {

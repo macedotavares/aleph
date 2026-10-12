@@ -27,6 +27,27 @@ describe('a date typed in words (DT2)', () => {
     expect(read('october 12, 2027')).toBe('2027-10-12')
   })
 
+  // "next friday" is the coming Friday, never today, as "próxima sexta" is:
+  // chrono's English said next week's from Monday on (2026-10-12).
+  it('reads "next" with a weekday as the coming one, a week on from the day itself', () => {
+    const monday = new Date(2026, 9, 12, 9, 0)
+    const on = (text: string, ref: Date) => {
+      const v = parseNaturalDate(text, ref)
+      return v === null ? null : formatDateValue(v)
+    }
+    expect(on('next friday', monday)).toBe('2026-10-16')
+    expect(on('next fri', monday)).toBe('2026-10-16')
+    expect(on('next tuesday', monday)).toBe('2026-10-13')
+    expect(on('next monday', monday)).toBe('2026-10-19')
+    expect(on('next sunday', monday)).toBe('2026-10-18')
+    expect(on('next friday 2pm', monday)).toBe('2026-10-16T14:00')
+    expect(on('next friday 2pm-3pm', monday)).toBe('2026-10-16T14:00/2026-10-16T15:00')
+    expect(on('Next Friday', monday)).toBe('2026-10-16')
+    // From the day itself, a week on.
+    expect(on('next friday', REF)).toBe('2026-10-16')
+    expect(on('próxima sexta', monday)).toBe('2026-10-16')
+  })
+
   it('reads Portuguese', () => {
     expect(read('hoje')).toBe('2026-10-09')
     expect(read('amanhã')).toBe('2026-10-10')
