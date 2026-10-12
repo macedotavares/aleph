@@ -480,7 +480,11 @@ app data.
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
   dialog naming a new folder, which gets `<Name>.org` inside), "Open
-  existing workspace" (a folder picker), and recent workspaces. A
+  existing workspace" (a folder picker), and recent workspaces. The
+  workspace made there, the first on the Mac, starts with tips: a row per
+  feature under Home, each showing it in place (a tagged row, a field, a
+  link, a task, a search node), and today's day node pointing to them
+  (`docs/plans/first-run-tips.md`). Any later workspace starts empty. A
   configured folder that has moved or gone, or whose file is gone, shows
   "Workspace not found" with the same choices; one that grew a second root
   `.org` file stops at setup and names the model, one file per workspace.
@@ -645,11 +649,12 @@ verifies publishes by public key regardless of where the handle resolves.
 ### 4.7 Packaging and Distribution
 
 `pnpm package` builds `Aleph.app` for the local machine; `pnpm dist` builds
-the dmg and zip. Builds are unsigned today, so macOS reports a downloaded
-copy as damaged, and nothing auto-updates. The zip target is kept because it
-carries auto-update's metadata. The first public release (phase 3, R1) adds
-Developer ID signing and notarisation, notify-only updates, onboarding, and a
-direct download outside the App Store.
+the dmg and zip. Builds are ad-hoc signed today, for testers: macOS says it
+can't verify a downloaded copy, and Privacy & Security › Open Anyway lets it
+run. Nothing auto-updates. The zip target is kept because it carries
+auto-update's metadata. The first public release (phase 3, R1) adds
+Developer ID signing and notarisation, notify-only updates, the rest of
+onboarding, and a direct download outside the App Store.
 
 ### 4.8 Tests
 

@@ -23,6 +23,7 @@ import {
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
 import { legacyWorkspaceFile, loadConfig, saveConfig } from './config.js'
+import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 import { migrateIndexDir, pruneWorkspaceIndexes } from './workspace-index.js'
@@ -84,6 +85,19 @@ export function resolveWorkspace(appDataDir: string): WorkspaceStatus {
   if (existsSync(inAppData)) return { path: inAppData, dir: null, status: 'needs_adoption' }
 
   return { path: null, dir: null, status: 'not_configured' }
+}
+
+/**
+ * No workspace has been set up on this Mac: no config, and no file from
+ * before workspaces were folders. `resolveWorkspace` says `not_configured`,
+ * and the setup screen is the Welcome screen.
+ */
+function isFirstRun(appDataDir: string): boolean {
+  return (
+    loadConfig(appDataDir) === null &&
+    legacyWorkspaceFile(appDataDir) === null &&
+    !existsSync(join(appDataDir, 'workspace.org'))
+  )
 }
 
 /**
@@ -166,9 +180,12 @@ export function createWorkspace(appDataDir: string, target: string, switchTo: (d
   // what keeps "Replace" from emptying someone's notes.
   if (existsSync(target)) throw AppError.invalidInput(`Already exists: ${target}`)
 
+  // The first workspace on this Mac, the one the Welcome screen makes, starts
+  // with tips (`first-run.ts`). Any other starts empty. Either way the open
+  // seeds the anchors and writes the file whole.
+  const content = isFirstRun(appDataDir) ? firstRunOrg() : ''
   mkdirSync(target)
-  // Empty file: the open seeds the anchors and writes a fresh org.
-  writeFileSync(join(target, `${workspaceName(name)}.org`), '', 'utf8')
+  writeFileSync(join(target, `${workspaceName(name)}.org`), content, 'utf8')
   recordWorkspace(appDataDir, target)
   switchTo(target)
 }

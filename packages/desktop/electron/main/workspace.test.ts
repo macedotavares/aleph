@@ -115,9 +115,30 @@ describe('createWorkspace', () => {
       const target = join(root, 'My Notes')
       const switched: string[] = []
       createWorkspace(data, target, d => switched.push(d))
-      expect(readFileSync(join(target, 'My Notes.org'), 'utf8')).toBe('')
+      expect(existsSync(join(target, 'My Notes.org'))).toBe(true)
       expect(loadConfig(data)?.workspaceDir).toBe(target)
       expect(switched).toEqual([target])
+    })
+  })
+
+  it('gives the first workspace on the Mac the tips, and any later one an empty file', () => {
+    withRoot((root, data) => {
+      const first = join(root, 'First')
+      createWorkspace(data, first, () => {})
+      expect(readFileSync(join(first, 'First.org'), 'utf8')).toMatch(/^\* Root\n/)
+
+      const second = join(root, 'Second')
+      createWorkspace(data, second, () => {})
+      expect(readFileSync(join(second, 'Second.org'), 'utf8')).toBe('')
+    })
+  })
+
+  it('starts empty beside a file from before workspaces were folders', () => {
+    withRoot((root, data) => {
+      writeFileSync(join(data, 'workspace.org'), '', 'utf8')
+      const target = join(root, 'Notes')
+      createWorkspace(data, target, () => {})
+      expect(readFileSync(join(target, 'Notes.org'), 'utf8')).toBe('')
     })
   })
 
