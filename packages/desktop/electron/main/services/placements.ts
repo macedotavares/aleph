@@ -1269,6 +1269,20 @@ const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = 
 const LOCATION_ORDER = `(parent_id = '${FAVORITES_BLOCK_ID}') ASC, (parent_id = '${LIBRARY_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
 
 /**
+ * The placements a mentions list shows of a block `b`, placed at `p`: none
+ * in Favorites, a pin being a sidebar affordance, and its Library entry only
+ * when the block lives nowhere else (docs/plans/library-home-clones.md, D3).
+ * "Mentioned in" and "Unlinked mentions" share it, so a filed row is listed
+ * once in either: the unlinked list once showed it twice, at its Library
+ * entry and at its place, both under the place's path.
+ */
+const LISTED_MENTION_SQL =
+  `(p.parent_id IS NULL OR p.parent_id != '${FAVORITES_BLOCK_ID}')
+   AND (p.parent_id IS NOT '${LIBRARY_BLOCK_ID}' OR NOT EXISTS (
+     SELECT 1 FROM placements o WHERE o.block_id = b.id
+       AND o.parent_id IS NOT '${LIBRARY_BLOCK_ID}' AND o.parent_id IS NOT '${FAVORITES_BLOCK_ID}'))`
+
+/**
  * Every placed block's canonical parent, in one query: what
  * `pickCanonicalPlacement` answers for one block, for all of them. A root
  * placement's parent is null.
@@ -1521,16 +1535,10 @@ export function getBlockReferences(
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND ${notCode('b')}
-         AND (p.parent_id IS NULL OR p.parent_id != ?)
-         AND (p.parent_id IS NOT ? OR NOT EXISTS (
-           SELECT 1 FROM placements o WHERE o.block_id = b.id AND o.parent_id IS NOT ? AND o.parent_id IS NOT ?))
+         AND ${LISTED_MENTION_SQL}
          ORDER BY b.updated_at DESC`,
     ftsQuery,
     blockId,
-    FAVORITES_BLOCK_ID,
-    LIBRARY_BLOCK_ID,
-    LIBRARY_BLOCK_ID,
-    FAVORITES_BLOCK_ID,
   ) as JoinedRow[]
 
   const mentions: FtsRow[] = mentionsRows.map((row) => {
@@ -1953,6 +1961,7 @@ export function getUnlinkedMentions(
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND b.id NOT IN (SELECT id FROM property_definitions)
          AND ${notCode('b')}
+         AND ${LISTED_MENTION_SQL}
          ORDER BY b.updated_at DESC`,
     ftsQuery,
     blockId,
@@ -1961,15 +1970,8 @@ export function getUnlinkedMentions(
   // named "pessoas" came in once per place it has (under Properties, and
   // its binding in each tag's Fields) as an unlinked mention of "Pessoas".
 
-  interface Candidate {
-    block: Block
-    placement: Placement
-    placementCount: number
-    referenceCount: number
-  }
-
   // 3. Post-filter: exclude already-linked blocks, verify whole-word match
-  const filtered: Candidate[] = []
+  const filtered: FtsRow[] = []
   for (const row of rows) {
     const placementCount = row[10]
     const propValueRefs = row[11]
@@ -2018,25 +2020,17 @@ export function getUnlinkedMentions(
     page.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
   )
 
-  // One FTS query for the whole page instead of one per entry.
-  const pageMentionCounts = batchCountBlockMentions(
-    ctx,
-    page.map((r) => r.block.id),
-  )
-  const pageUnlisted = batchUnlistedPlacements(ctx, page.map((r) => r.block.id))
+  // Counted as "Mentioned in" counts its rows, in one batch for the page.
+  finishRows(ctx, page)
 
   const entries: ReferenceEntry[] = page.map((candidate) => {
-    const referenceCount =
-      candidate.referenceCount +
-      (pageMentionCounts.get(candidate.block.id) ?? 0) -
-      (pageUnlisted.get(candidate.block.id) ?? 0)
     const pid = pathParentId(ctx, candidate.block.id, candidate.placement.parentId)
     const anc = (pid !== null ? ancestorMap.get(pid) : undefined) ?? []
     return {
       block: candidate.block,
       placement: candidate.placement,
       placementCount: candidate.placementCount,
-      referenceCount,
+      referenceCount: candidate.referenceCount,
       ancestors: anc,
     }
   })
