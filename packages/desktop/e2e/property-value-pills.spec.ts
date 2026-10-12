@@ -260,8 +260,9 @@ test.describe('other keys beside a pill value', () => {
         await expect(row.locator('.block-editor-input .inline-link')).toHaveText('Anchor target')
         await expect(valuesOf(page, 'status')).toHaveCount(3)
         await page.locator('.hoist-title, .section-title').first().click()
-        // The text and the pill are the value's own content, on its drawer line.
-        await expect.poll(() => orgFile(ws)).toMatch(/^:status: \[\[id:[^\]]+\]\[Anchor target\]\] zzz$/m)
+        // The text and the pill are the value's own content, on its drawer
+        // line: the field's second value, so `:status+:`.
+        await expect.poll(() => orgFile(ws)).toMatch(/^:status\+: \[\[id:[^\]]+\]\[Anchor target\]\] zzz$/m)
         // No wrapper heading in Library, and the shared block keeps its text.
         expect(orgFile(ws)).not.toMatch(/^\*+ \[\[id:[^\]]+\]\[Anchor target\]\]/m)
         expect(orgFile(ws)).toMatch(/^\*+ Anchor target$/m)
