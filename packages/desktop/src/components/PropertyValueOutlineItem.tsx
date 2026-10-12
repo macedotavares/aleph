@@ -465,6 +465,29 @@ function PropertyValueRow({
   const [isFocused, setIsFocused] = useState(false)
   const [currentText, setCurrentText] = useState(block.content)
 
+  // The list is open while the editor holds the caret, and the row's blur is
+  // not enough to say when it stops. A pick mounts this row with the caret in
+  // its editor, which then gives way to the picked node's pill inside a React
+  // commit, where React drops the blur: the list stayed open on the typed
+  // name, offering the other nodes it finds, and no click elsewhere closed
+  // it. So after any focus change the row asks where the caret went.
+  const focusedEditor = useRef<Element | null>(null)
+  useEffect(() => {
+    if (!isFocused) return
+    let frame = 0
+    const check = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== focusedEditor.current) setIsFocused(false)
+      })
+    }
+    document.addEventListener('focusout', check, true)
+    return () => {
+      document.removeEventListener('focusout', check, true)
+      cancelAnimationFrame(frame)
+    }
+  }, [isFocused])
+
   const wantSuggestions = isFocused && parseSoleLink(currentText) === null
   const { options: resolvedOptions } = useResolvedOptions(
     wantSuggestions && optionsConstrained && !anyNode ? propertyDefId : null,
@@ -558,7 +581,10 @@ function PropertyValueRow({
     setSuggestNavigated(false)
   }, [suggestResults, outsideResults])
 
+  // A pick ends the edit, and closes the list at once: while the pick saved,
+  // it offered the typed name as a new node.
   const applySuggestion = useCallback(async (b: Block) => {
+    setIsFocused(false)
     isProcessing.current = true
     try {
       // Undo goes back to the pick this replaced. With none, a freeform
@@ -579,6 +605,7 @@ function PropertyValueRow({
 
   const pickOutside = useCallback(async (b: Block) => {
     if (propertySourceTag === null) return
+    setIsFocused(false)
     isProcessing.current = true
     try {
       await tagAndPick(value.id, propertySourceTag, b, replacing.get(value.id))
@@ -593,6 +620,7 @@ function PropertyValueRow({
 
   const addOption = useCallback(async (name: string) => {
     if (propertyDefId === null) return
+    setIsFocused(false)
     isProcessing.current = true
     try {
       const prior = replacing.get(value.id)
@@ -704,6 +732,7 @@ function PropertyValueRow({
     // OutlineItem dropped this, so the list kept filtering on the text the
     // value had when the row mounted.
     onEditorFocus: (content) => {
+      focusedEditor.current = document.activeElement
       setIsFocused(true)
       setCurrentText(content)
       edited.current = false
@@ -711,7 +740,12 @@ function PropertyValueRow({
       // edit ends; the pick that ends it is the undo step.
       if (optionsConstrained) untrackTextEdits(blockId)
     },
-    onEditorInput: (content) => { setIsFocused(true); setCurrentText(content); edited.current = true },
+    onEditorInput: (content) => {
+      focusedEditor.current = document.activeElement
+      setIsFocused(true)
+      setCurrentText(content)
+      edited.current = true
+    },
     // A value is one cell: strip formatting AND collapse newlines so a
     // multi-line paste lands as a single value. Canonical link syntax —
     // what a copy of a pill or a chip holds — lands live (A3), persisted
