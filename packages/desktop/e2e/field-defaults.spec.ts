@@ -19,6 +19,7 @@ const DOING = id(12)
 const WHEN = id(13)
 const NOTE = id(14)
 const MADE = id(15)
+const AGE = id(17)
 
 const SOURCE =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
@@ -32,6 +33,7 @@ const SOURCE =
   `***** [[ref:${WHEN}][quando]]\n` +
   `***** [[ref:${NOTE}][nota]]\n` +
   `***** [[ref:${MADE}][criado]]\n` +
+  `***** [[ref:${AGE}][idade]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'estado', STAGE, `:TYPE: text\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
   h(4, 'Options', id(16), ':KIND: options\n') +
@@ -39,7 +41,8 @@ const SOURCE =
   h(5, 'doing', DOING) +
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
   h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
-  h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n')
+  h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n') +
+  h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n')
 
 const drawerOf = (ws: Workspace, blockId: string) => {
   const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
@@ -72,6 +75,56 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     // Undo takes the tag and the values its defaults wrote.
     await page.keyboard.press('Meta+z')
     await expect.poll(() => drawerOf(ws, ROW)).not.toContain(':estado:')
+  } finally {
+    await ws.close()
+  }
+})
+
+test("a number field's Default is typed in place, drawn as the other settings' values, and reaches a block tagged after", async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Properties')
+    const idade = page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^idade$/ }) })
+      .first()
+    await idade.locator('.outline-item-bullet').first().click()
+    const input = page.locator('.settings-row-input[aria-label="Default"]')
+    await expect(input).toBeVisible()
+
+    // Drawn as the Type row's word: no border or ground, the row's face and
+    // the value's ink, as wide as what it holds.
+    const look = await input.evaluate((el) => {
+      const value = el.closest('.settings-rows')!.querySelector('.settings-row-value')!
+      const a = getComputedStyle(el)
+      const b = getComputedStyle(value)
+      return {
+        border: a.borderTopWidth,
+        ground: a.backgroundColor,
+        same: ['fontFamily', 'fontSize', 'color', 'lineHeight'].filter(
+          (k) => a[k as 'color'] !== b[k as 'color'],
+        ),
+        width: el.getBoundingClientRect().width,
+      }
+    })
+    expect(look.border).toBe('0px')
+    expect(look.ground).toBe('rgba(0, 0, 0, 0)')
+    expect(look.same).toEqual([])
+    expect(look.width).toBeLessThan(80)
+
+    await input.click()
+    await page.keyboard.type('13')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
+
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' #tare', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => drawerOf(ws, ROW)).toMatch(/:idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/)
   } finally {
     await ws.close()
   }

@@ -24,6 +24,7 @@ const DOING = id(12)
 const WHEN = id(13)
 const NOTE = id(14)
 const MADE = id(15)
+const AGE = id(17)
 
 const SOURCE =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
@@ -37,6 +38,7 @@ const SOURCE =
   `***** [[ref:${WHEN}][quando]]\n` +
   `***** [[ref:${NOTE}][nota]]\n` +
   `***** [[ref:${MADE}][criado]]\n` +
+  `***** [[ref:${AGE}][idade]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'estado', STAGE, `:TYPE: text\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
   h(4, 'Options', id(16), ':KIND: options\n') +
@@ -44,7 +46,8 @@ const SOURCE =
   h(5, 'doing', DOING) +
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
   h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
-  h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n')
+  h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n') +
+  h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n:DEFAULT: 13\n')
 
 function withWorkspace(fn: (ctx: Ctx) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-field-defaults-'))
@@ -81,16 +84,18 @@ describe("a field's default", () => {
   it('fills the fields a tag brings, when the block has no value', () =>
     withWorkspace((ctx) => {
       const added = addTag(ctx, ROW, 'tarefa')
-      expect(added.defaulted).toHaveLength(3)
+      expect(added.defaulted).toHaveLength(4)
       const values = valuesOf(ctx, ROW)
       expect(values['estado']).toEqual(['to do'])
       expect(values['quando']).toEqual([today()])
       expect(values['nota']).toEqual(['por ver'])
+      expect(values['idade']).toEqual(['13'])
       // A system field holds no value: the block's time is read.
       expect(values['criado']).toEqual([])
       const file = serializeWorkspace(ctx.db)
       expect(file).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3}>/)
       expect(file).not.toMatch(/:criado:/)
+      expect(file).toMatch(/:idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/)
     }))
 
   it("leaves a field the block already holds", () =>

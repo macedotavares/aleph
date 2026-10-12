@@ -1029,6 +1029,45 @@
   transform: translateY(0.5px);
 }
 
+/* A value typed in place (a text or number field's Default): the word
+   above, drawn as text in the row, its box as wide as what it holds. The
+   wash stays while it holds the caret, so the eye finds the field. */
+.settings-row-input {
+  appearance: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 1px var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  color: var(--ink);
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 100%;
+  transition: background var(--motion-quick) var(--ease-out);
+}
+
+.settings-row-input::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.settings-row-input:hover,
+.settings-row-input:focus {
+  background: var(--accent-wash);
+}
+
+/* The caret says where focus went, as in a row (global.css). */
+.settings-row-input:focus-visible {
+  box-shadow: none;
+  border-radius: var(--radius-xs);
+}
+
+.settings-row-input:focus::placeholder {
+  color: var(--ink-faint);
+}
+
 /* Paint, stacking and the pop come from `.overlay-surface`. This says only
    what makes it a settings popover rather than any other overlay. */
 .settings-popover {
