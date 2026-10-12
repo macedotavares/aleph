@@ -289,6 +289,7 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 
 ### Tests & tooling
 
+- [ ] [CHORE] `e2e/sidebar-return.spec.ts`, "Home returns to its own view of a node a link opened from the Library", failed once in the full suite (566 of 569 passed, the other two a spec the `:key+:` change had left behind, fixed) and passed 4 of 4 alone. Filed 2026-10-13 by Claude, from the autopilot's suite run. If it shows again, take its failure output first.
 - [ ] [CHORE] `e2e/value-pick-focus.spec.ts`, "a pick keeps the caret in its cell, right of the new pill, and Enter adds the next value": the pill reads `data-slot="selected"` where `caretRight` is expected, about one run in two. Filed 2026-10-10 by Claude, from the autopilot's suite runs.
   Claude, 2026-10-10, autopilot: not a regression of the day's work: on the session's starting build 1 of 1 passed, on a build from mid-session 2 of 3 failed, on the day's last build 2 of 2 failed and then 3 of 3 passed; the same race the fix of 2026-10-09 named, where the keeper's 60 ms restore lands after `onPicked` placed the caret, and the widget, focused a second time with no slot hint, reads `selected`. Stopped there: the fix is in the keeper or the widget's focus, a choice for a session with you, and the spec passes often enough that the suite's full run is still the check.
   Claude, 2026-10-11, autopilot: the same on tonight's build: once in the whole suite (546 of 547 passed), 2 of 4 alone.
