@@ -115,9 +115,11 @@ export type FilterNode =
   | {
       kind: 'time'
       field: TimeField
-      // `before` / `after` a local day (`date`, `YYYY-MM-DD` or `today`),
-      // or `within` the last `days` × 24 hours.
-      op: 'before' | 'after' | 'within'
+      // `before` / `after` / `on` a local day (`date`, `YYYY-MM-DD` or
+      // `today`), or `within` the last `days` × 24 hours. These times are
+      // never in the future, so the clause offers `today` with `on` alone
+      // (2026-10-11); one written before is still read.
+      op: 'before' | 'after' | 'on' | 'within'
       date?: string
       days?: number
     }

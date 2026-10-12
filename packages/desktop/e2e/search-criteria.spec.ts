@@ -215,3 +215,32 @@ test('a Shape clause finds the blocks with children, and Not the ones without', 
     await ws.close()
   }
 })
+
+test('Created, Edited and Done take today with "on" alone; before and after ask for a day', async () => {
+  // Their times are never in the future: "after today" found nothing and
+  // "before today" all but today (2026-10-11).
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await openShelf(page)
+    await addButton(page, '+ Date').click()
+    const clause = page.locator('.search-clause-row').last()
+    const op = clause.locator('.search-clause-op-select').nth(1)
+
+    await op.selectOption('on')
+    await expect(clause.locator('.search-clause-chip')).toHaveText('today')
+    await expect(clause.locator('.search-clause-quick-chip')).toHaveText(['today'])
+    expect(await results(page)).toEqual(['Fresh'])
+    await expect.poll(() => org(ws.dir)).toContain('{"kind":"time","field":"created","op":"on","date":"today"}')
+
+    await op.selectOption('after')
+    await expect(clause.locator('.search-clause-chip')).toHaveCount(0)
+    await expect(clause.locator('.search-clause-quick-chip')).toHaveCount(0)
+    await expect(clause.getByText('Pick a date')).toBeVisible()
+
+    await op.selectOption('on')
+    await expect(clause.locator('.search-clause-chip')).toHaveText('today')
+  } finally {
+    await ws.close()
+  }
+})

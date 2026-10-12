@@ -4873,15 +4873,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   cursor: default;
 }
 
-.search-clause-chip-constant {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-}
-
-.search-clause-chip-constant .search-clause-chip-remove {
-  color: var(--color-warning-text);
-}
-
 .search-clause-values {
   display: flex;
   gap: 4px;
@@ -5020,12 +5011,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .picker-item-meta {
   flex-shrink: 0;
-}
-
-/* A date threshold in a clause is drawn as a date pill, at the control
-   row's size. */
-.search-clause-single-value .inline-link {
-  font-size: var(--type-caption-size);
 }
 
 /* A count or other note on the right of an entry, in words, never a chip. */

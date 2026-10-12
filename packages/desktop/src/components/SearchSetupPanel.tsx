@@ -50,7 +50,7 @@ export type ClauseDraft =
       id: string
       kind: 'time'
       field: TimeField
-      op: 'before' | 'after' | 'within'
+      op: 'before' | 'after' | 'on' | 'within'
       date: string
       days: number
       not: boolean

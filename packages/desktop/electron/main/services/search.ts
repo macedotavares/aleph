@@ -524,10 +524,17 @@ function timeComparisonSql(column: string, node: Extract<FilterNode, { kind: 'ti
     params.push(String(start))
     return `${column} < CAST(? AS INTEGER)`
   }
-  // After the day: from the start of the next one. Local midnights, so a
-  // DST change can make the day 23 or 25 hours; step by calendar date.
+  // The next day's start. Local midnights, so a DST change can make the day
+  // 23 or 25 hours; step by calendar date.
   const d = new Date(start)
-  params.push(String(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()))
+  const next = String(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime())
+  // On the day: from its start to the next one's.
+  if (node.op === 'on') {
+    params.push(String(start), next)
+    return `(${column} >= CAST(? AS INTEGER) AND ${column} < CAST(? AS INTEGER))`
+  }
+  // After the day: from the start of the next one.
+  params.push(next)
   return `${column} >= CAST(? AS INTEGER)`
 }
 

@@ -341,8 +341,7 @@
   background: var(--tag-wash);
 }
 
-.chip--warning,
-.search-clause-chip-constant {
+.chip--warning {
   background: var(--warn-wash);
   color: var(--warn);
 }

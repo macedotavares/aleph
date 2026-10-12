@@ -142,6 +142,13 @@ describe('time', () => {
     expect(await run({ kind: 'time', field: 'edited', op: 'before', date: 'today' })).toContain('Dune')
   })
 
+  it('on a day: from its start to the next', async () => {
+    const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    expect(await run({ kind: 'time', field: 'edited', op: 'on', date: 'today' })).toEqual(['Film'])
+    expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(new Date(Date.now() - 2 * DAY)) })).toEqual(['Dune'])
+    expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(new Date(Date.now() - 3 * DAY)) })).toEqual([])
+  })
+
   it('an unreadable date matches nothing', async () => {
     expect(await run({ kind: 'time', field: 'created', op: 'before', date: 'soon' })).toEqual([])
   })

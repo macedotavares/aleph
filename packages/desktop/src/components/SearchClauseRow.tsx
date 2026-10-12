@@ -750,8 +750,17 @@ function TimeClauseEditor({
       <Select
         className="search-clause-op-select"
         value={clause.op}
-        onChange={(e) => onChange({ op: e.target.value as 'before' | 'after' | 'within' })}
+        onChange={(e) => {
+          const op = e.target.value as 'before' | 'after' | 'on' | 'within'
+          // These times are never in the future: "after today" finds
+          // nothing and "before today" all but today, so today goes with
+          // "on" alone; before and after ask for a day (2026-10-11).
+          if (op === 'on' && clause.date === '') onChange({ op, date: 'today' })
+          else if ((op === 'before' || op === 'after') && clause.date === 'today') onChange({ op, date: '' })
+          else onChange({ op })
+        }}
       >
+        <option value="on">on</option>
         <option value="before">before</option>
         <option value="after">after</option>
         <option value="within">in the last</option>
@@ -770,7 +779,7 @@ function TimeClauseEditor({
       ) : (
         <DateClauseValue
           value={value}
-          constants={['today']}
+          constants={clause.op === 'on' ? ['today'] : []}
           onChange={(v) => onChange({ date: v?.dateConstant === 'today' ? 'today' : v?.raw ?? '' })}
           onSetConstant={() => onChange({ date: 'today' })}
         />
@@ -1105,8 +1114,12 @@ function DateClauseValue({
 
   return (
     <div className="search-clause-single-value date-property-row">
-      {isConstant ? (
-        <span className="search-clause-chip search-clause-chip-constant">
+      {isConstant || value?.raw ? (
+        // A chosen value, a day or the live "today", is the clause's one
+        // value chip, as a value list's are (2026-10-11): "today" was the
+        // warning's yellow, and a day a date pill, though it is a threshold
+        // to compare with, no day to open.
+        <span className="search-clause-chip">
           {triggerLabel}
           <button
             className="search-clause-chip-remove"
@@ -1115,14 +1128,6 @@ function DateClauseValue({
           >
             <Icon name="dismiss" size={12} />
           </button>
-        </span>
-      ) : value?.raw ? (
-        // Search-clause date values don't reference a real day block
-        // (they're a comparison threshold, not a clone), so no
-        // navigate-on-click. Visually still the inline-link pill so
-        // dates look the same here as in property cells.
-        <span className="inline-link" aria-readonly="true">
-          {triggerLabel}
         </span>
       ) : null}
       <DatePickerTrigger

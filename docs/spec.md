@@ -1335,8 +1335,10 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   panel shows how far it has got and the list completes itself once a pass
   settles; without a worker the clause matches nothing and the panel says
   why.
-- **Date**: Created, Edited or Done; before, after, or in the last N days;
-  a day or today.
+- **Date**: Created, Edited or Done; on, before or after a day, or in the
+  last N days. Today goes with "on" alone, since these times are never in
+  the future: "after today" would find nothing, and "before today" all but
+  today (2026-10-11).
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.
