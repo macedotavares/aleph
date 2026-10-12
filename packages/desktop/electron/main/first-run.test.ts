@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, HOME_BLOCK_ID } from '@aleph/shared'
+import { DAYS_BLOCK_ID, HOME_BLOCK_ID, ZWSP, findCodeSpans } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { syncWorkspace } from './org-sync/sync.js'
@@ -57,6 +57,17 @@ describe('firstRunOrg', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
+  it('marks keys and labels as inline code that Aleph and Emacs read as code', () => {
+    const headings = firstRunOrg(TODAY).split('\n').filter(line => /^\*+ /.test(line))
+    const marked = headings.filter(line => line.includes('~'))
+    expect(marked.length).toBeGreaterThan(15)
+    for (const line of marked) {
+      // Every tilde opens or closes a span, so none is left as text.
+      const spans = findCodeSpans(line).filter(s => s.mark === '~')
+      expect(spans.length * 2, line).toBe([...line].filter(c => c === '~').length)
+    }
+  })
+
   it('loads the tips under Home and a day under Calendar, with every link resolved', () => {
     withDir(dir => {
       const text = firstRunOrg(TODAY)
@@ -93,6 +104,9 @@ describe('firstRunOrg', () => {
     withDir(dir => {
       const first = loadAndWrite(dir, 'first', firstRunOrg(TODAY))
       first.db.close()
+      // The code spans needed no escape: the writer read them as written.
+      expect(first.written).not.toContain(ZWSP)
+      expect(first.written).toContain('press ~⌘.~, to open')
       const second = loadAndWrite(dir, 'second', first.written)
       second.db.close()
       expect(second.written).toBe(first.written)

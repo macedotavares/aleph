@@ -13,41 +13,41 @@ the defaults in src/lib/action-catalog.ts.
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000008
 :END:
-*** Every line is a node. Enter starts a new one, Tab nests it under the line above, and ⇧Tab brings it back out.
+*** Every line is a node. ~Enter~ starts a new one, ~Tab~ nests it under the line above, and ~⇧Tab~ brings it back out.
 *** A bullet with a ring has lines folded under it, like this one: click the bullet to unfold them.
-**** Like this line. Double-click a bullet, or press ⌘., to open its node on a page of its own, and ⌘[ to come back.
-**** ⌘⇧↑ and ⌘⇧↓ move a line up and down.
-*** Type # to tag a node, then pick a tag or create one. The next line is tagged idea.
+**** Like this line. Double-click a bullet, or press ~⌘.~, to open its node on a page of its own, and ~⌘[~ to come back.
+**** ~⌘⇧↑~ and ~⌘⇧↓~ move a line up and down.
+*** Type ~#~ to tag a node, then pick a tag or create one. The next line is tagged ~idea~.
 *** This line is tagged idea  :idea:
-*** A tag can give its nodes fields. Click Dune's bullet to see its author, and open Schema › Tags › book to add another field with Add field.
+*** A tag can give its nodes fields. Click Dune's bullet to see its ~author~, and open ~Schema › Tags › book~ to add another field with ~Add field~.
 *** Dune  :book:
 :PROPERTIES:
 :ID: {{id:dune}}
 :author: Frank Herbert
 :END:
-*** Type @ and a name to link a node, as this line links to [[id:{{id:dune}}][Dune]]. A name no node has yet makes a new one.
-*** Type @ and a date to link a day: @today, @tomorrow, @next friday. This one links to today, [[id:{{id:today}}][{{today}}]].
-*** Start a line with [] or TODO to make it a task, and press ⌘Enter to tick it.
+*** Type ~@~ and a name to link a node, as this line links to [[id:{{id:dune}}][Dune]]. A name no node has yet makes a new one.
+*** Type ~@~ and a date to link a day: ~@today~, ~@tomorrow~, ~@next friday~. This one links to today, [[id:{{id:today}}][{{today}}]].
+*** Start a line with ~[]~ or ~TODO~ to make it a task, and press ~⌘Enter~ to tick it.
 *** TODO Tick this one
-*** A search node lists every node that matches its query, and keeps the list current. Type ? on an empty line to make one. The next line is one: click its bullet to see what it finds.
+*** A search node lists every node that matches its query, and keeps the list current. Type ~?~ on an empty line to make one. The next line is one: click its bullet to see what it finds.
 *** Lines tagged idea
 :PROPERTIES:
 :ID: {{id:ideas}}
 :KIND: search
 :QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["idea"]}}
 :END:
-*** ⌥Enter adds a note under a line, for detail that belongs to it without being a node of its own.
+*** ~⌥Enter~ adds a note under a line, for detail that belongs to it without being a node of its own.
 Like this note. ⌥Enter or Esc goes back to the line.
-*** Every day has a page in the Calendar, and ⌘⇧2 opens today's.
-*** Quick capture: ⌃⌥Space, from any app, opens a one-line box. Enter files the line on today's page.
-*** ⌘F searches every node, and ⌘K runs any action by name. Type / in a line, or right-click it, for its actions.
-*** Right-click a node and choose Pin to sidebar to keep it one click away.
-*** Aleph keeps earlier versions of your notes. Right-click a node and choose History to see its own.
-*** Write in Home. The Library (⌘4) files every tagged node by itself, wherever you wrote it, and Schema (⌘5) holds your tags and fields.
-*** ⌘3 shows your nodes as a graph.
-*** Turn into trail, in a node's right-click menu, makes its children a path you step through with ⌘⌥↓ and ⌘⌥↑.
-*** Your notes are one plain-text .org file in the folder you chose. Any text editor opens it, and Emacs reads it as Org.
-*** Done with the tips? Press ⌘A twice to select every line here, then Delete. Deleted lines wait in the Trash, under the arrow at the foot of the sidebar.
+*** Every day has a page in the Calendar, and ~⌘⇧2~ opens today's.
+*** Quick capture: ~⌃⌥Space~, from any app, opens a one-line box. ~Enter~ files the line on today's page.
+*** ~⌘F~ searches every node, and ~⌘K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
+*** Right-click a node and choose ~Pin to sidebar~ to keep it one click away.
+*** Aleph keeps earlier versions of your notes. Right-click a node and choose ~History~ to see its own.
+*** Write in Home. The Library (~⌘4~) files every tagged node by itself, wherever you wrote it, and Schema (~⌘5~) holds your tags and fields.
+*** ~⌘3~ shows your nodes as a graph.
+*** ~Turn into trail~, in a node's right-click menu, makes its children a path you step through with ~⌘⌥↓~ and ~⌘⌥↑~.
+*** Your notes are one plain-text ~.org~ file in the folder you chose. Any text editor opens it, and Emacs reads it as Org.
+*** Done with the tips? Press ~⌘A~ twice to select every line here, then ~Delete~. Deleted lines wait in the Trash, under the arrow at the foot of the sidebar.
 ** Calendar
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000003
@@ -58,9 +58,9 @@ Like this note. ⌥Enter or Esc goes back to the line.
 :PROPERTIES:
 :ID: {{id:today}}
 :END:
-****** Welcome to Aleph. The tips are in Home: press ⌘1, or click Home in the sidebar.
+****** Welcome to Aleph. The tips are in Home: press ~⌘1~, or click Home in the sidebar.
 ****** This is today's page. What you write here belongs to the day.
-****** TODO Press ⌃⌥Space in another app, type a line and press Enter: it lands here.
+****** TODO Press ~⌃⌥Space~ in another app, type a line and press ~Enter~: it lands here.
 ** Schema
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000007
