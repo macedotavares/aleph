@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
 import { Icon } from '../Icon.js'
 
@@ -14,9 +14,7 @@ import { Icon } from '../Icon.js'
 // `single` holds at most one item (a node clause's X, a property's "is"
 // value): a pick replaces it and closes, and the chip itself reopens the
 // picker. A `muted` chip is one the caller marks as stale — a value no block
-// has now, a node that no longer exists — and `title` says why. `renderChip`
-// draws a chosen item as the caller's own primitive: the tag clause's tags
-// are the rows' `TagChip`s (2026-10-11).
+// has now, a node that no longer exists — and `title` says why.
 export function ChipPicker({
   selected,
   load,
@@ -26,7 +24,6 @@ export function ChipPicker({
   placeholder,
   emptyText,
   single = false,
-  renderChip,
 }: {
   selected: PickerItem[]
   load: (query: string) => Promise<PickerItem[]>
@@ -36,7 +33,6 @@ export function ChipPicker({
   placeholder?: string
   emptyText?: string
   single?: boolean
-  renderChip?: (item: PickerItem, remove: () => void) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -47,9 +43,7 @@ export function ChipPicker({
 
   return (
     <div className="search-clause-values" ref={wrapRef}>
-      {selected.map((item) => renderChip !== undefined ? (
-        <Fragment key={item.id}>{renderChip(item, () => onRemove(item))}</Fragment>
-      ) : (
+      {selected.map((item) => (
         <span
           key={item.id}
           className={`search-clause-chip${item.muted ? ' chip--muted' : ''}`}

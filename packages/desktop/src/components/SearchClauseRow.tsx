@@ -12,7 +12,6 @@ import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { listingRow } from '../lib/decoration.js'
 import type { RowGestures } from '../lib/row-gestures.js'
-import { TagChip } from './TagChip.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { searchBlockItems } from './picker/blockItems.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -296,7 +295,6 @@ function TagClauseEditor({
   onValidate?: ((op: TagOp, tags: string[]) => Promise<string | null>) | undefined
 }) {
   const [error, setError] = useState<string | null>(null)
-  const { navigateToTag } = useNavigationContext()
   const { choices, current } = tagChoicesFor(clause.op, clause.not)
   const takesTags = clause.op === 'has-any' || clause.op === 'has-all'
 
@@ -353,9 +351,6 @@ function TagClauseEditor({
             setError(null)
             onChange({ tags: clause.tags.filter((t) => t !== item.id) })
           }}
-          // A tag here is the tag on a row: its icon, its colour, the cross
-          // on hover, and a click opens its page (2026-10-11).
-          renderChip={(item, remove) => <TagChip tag={item.id} onOpen={() => navigateToTag(item.id)} onRemove={remove} />}
         />
       )}
       {error && <div className="search-clause-error">{error}</div>}
@@ -1136,13 +1131,14 @@ function DateClauseValue({
         emptyLabel={isConstant || value?.raw ? null : 'Pick a date'}
         title="Pick a date"
       />
-      {constants.map((c) => (
+      {/* A quick pick goes once its value is the chip: two "today"s said
+          one thing (2026-10-11). */}
+      {constants.filter((c) => value?.dateConstant !== c).map((c) => (
         <button
           key={c}
           type="button"
           className="search-clause-quick-chip"
           onClick={() => onSetConstant(c)}
-          disabled={value?.dateConstant === c}
         >
           {c}
         </button>

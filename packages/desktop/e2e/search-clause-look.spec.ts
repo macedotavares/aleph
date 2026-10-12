@@ -1,7 +1,7 @@
-// A search clause's parts (2026-10-11): a date's chip, pill, picker and
-// quick picks centre on the selects beside them, as every other clause's
-// values do (they sat 3px high); and a tag clause's tags are the rows' tag
-// chips, with the tag's icon and colour.
+// A search clause's parts (2026-10-11): a date's chip, picker and quick
+// picks centre on the selects beside them, as every other clause's values do
+// (they sat 3px high); a tag is a value chip, its label alone; and each
+// chip's cross centres on its label's lowercase (it sat 2px high).
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -30,7 +30,7 @@ ${drawer('sl000000-0000-4000-a000-000000000010', ':COLOR: red\n')}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** due
 ${drawer('sl000000-0000-4000-a000-000000000020', ':TYPE: date\n:MULTI: false\n')}`
 
-test("a clause's parts centre on its selects, and its tags are the rows' tag chips", async () => {
+test("a clause's parts centre on its selects, a tag is a value chip, and a chip's cross centres on its label", async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
@@ -51,19 +51,35 @@ test("a clause's parts centre on its selects, and its tags are the rows' tag chi
     expect(offsets).toHaveLength(3)
     for (const off of offsets) expect(off).toBeLessThanOrEqual(0.5)
 
-    // The tag is a tag chip: its icon, its name, the tag's colour.
-    const tag = page.locator('.search-clause-values .block-tag').first()
-    await expect(tag.locator('.block-tag-icon')).toHaveCount(1)
-    await expect(tag.locator('.block-tag-name')).toHaveText('red')
-    const tint = await page.evaluate(() => {
-      const probe = document.createElement('span')
-      probe.style.color = 'var(--tag-red)'
-      document.body.appendChild(probe)
-      const out = getComputedStyle(probe).color
-      probe.remove()
-      return out
-    })
-    await expect(tag.locator('.block-tag-name')).toHaveCSS('color', tint)
+    // A tag is a chosen value like any: the label alone, in the value chip
+    // (2026-10-11: the rows' tag chip, for a day, until your look).
+    const tag = page.locator('.search-clause-values .search-clause-chip').first()
+    await expect(tag).toHaveText('red')
+    await expect(tag.locator('.block-tag-icon')).toHaveCount(0)
+
+    // Each chip's cross centres on its label's x-height, as the letters do.
+    const misses = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.search-clause-chip')].map((chip) => {
+        const text = [...chip.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '')!
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const line = range.getBoundingClientRect()
+        const cs = getComputedStyle(chip)
+        const ctx = document.createElement('canvas').getContext('2d')!
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+        const m = ctx.measureText('x')
+        const baseline = line.top + (line.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent
+        const xMid = baseline - m.actualBoundingBoxAscent / 2
+        const svg = chip.querySelector('.search-clause-chip-remove svg') as SVGSVGElement
+        const box = svg.getBoundingClientRect()
+        const ink = (svg.querySelector('path') as SVGGraphicsElement).getBBox()
+        const vb = svg.viewBox.baseVal
+        const scale = box.height / (vb && vb.height ? vb.height : box.height)
+        return Math.abs(box.top + (ink.y - (vb ? vb.y : 0) + ink.height / 2) * scale - xMid)
+      }),
+    )
+    expect(misses.length).toBeGreaterThan(3)
+    for (const miss of misses) expect(miss).toBeLessThanOrEqual(0.5)
   } finally {
     await ws.close()
   }

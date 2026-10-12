@@ -4861,16 +4861,9 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   text-transform: lowercase;
 }
 
-.search-clause-quick-chip:hover:not(:disabled) {
+.search-clause-quick-chip:hover {
   border-color: var(--color-accent-border-focus);
   color: var(--color-accent);
-}
-
-.search-clause-quick-chip:disabled {
-  background: var(--color-accent-bg);
-  border-color: var(--color-accent-border-focus);
-  color: var(--color-accent-deep);
-  cursor: default;
 }
 
 .search-clause-values {
@@ -4908,7 +4901,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-size: var(--type-caption-size);
 }
 
+/* The cross centres on the label's lowercase, the middle of its x-height,
+   which sits about a tenth of an em below the line's middle: an inline
+   icon rode the baseline, 2px above it (2026-10-11). */
 .search-clause-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: none;
   color: var(--color-accent-deep);
@@ -4916,6 +4915,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-size: var(--icon-xs);
   line-height: var(--leading-none);
   padding: 0;
+  translate: 0 0.1em;
 }
 
 .search-clause-add-value {
