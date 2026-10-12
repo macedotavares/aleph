@@ -173,7 +173,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
 
 ### Calendar & dates
 
-- [ ] [BUG] "@next friday" on a Monday offers the Friday after next (23 October on Monday 12 October), where `e2e/natural-dates.spec.ts` holds the coming Friday (16 October), "a week on when today is one". Filed 2026-10-12 by Claude, from the search picker's run: the spec failed on a Monday and passed in the full run of the night before, a Sunday.
+- [ ] [BUG] "@next friday" on a Monday offers next week's Friday (23 October on Monday 12 October), where `e2e/natural-dates.spec.ts` holds the coming Friday (16 October), "a week on when today is one". Filed 2026-10-12 by Claude, from the search picker's run: the spec failed on a Monday and passed in the full run of the night before, a Sunday.
   Claude, filing: chrono's English reads "next friday" as next week's from Monday on; the DT2 design, as the spec records it, is the coming one. Which reading is right is the design's: the fix is a parser rule (`lib/natural-dates.ts`) or the spec's expectation.
 - [ ] [FEATURE] DT3: setting up a recurring task in Aleph: "there's no point in serving emacs users better than Aleph's." Filed 2026-10-09, from your review of the night's stages.
   Claude, filing: DT3 honours Org's repeaters written in the file; setting one from Aleph was left "a later step, unscheduled" (`docs/plans/datetime.md`). This brings it into phase 1. Plan it first: where the repeat is set (the date picker), which forms it offers (`+1w`, `++1w`, `.+1w`), and how it reads in the cell.
