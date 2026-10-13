@@ -1,10 +1,9 @@
 // A property whose values are the nodes a search finds
 // (docs/plans/property-types.md): Type · Search result writes an empty
 // search under the definition with its panel open, where any search is
-// built; the cell lists what it finds; a
-// new name becomes a node with the search's tag, a plain node when there is
-// no search, and nothing for a search that asks for no tag. A file written
-// with the old Values · Nodes tagged loads as a search result.
+// built; the cell lists what it finds; a new name becomes a node with the
+// search's tag, a plain node when there is no search, and nothing for a
+// search that asks for no tag.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,17 +18,13 @@ const TAG_PROJECT = '{"kind":"tag","op":"has-any","tags":["project"]}'
 const OPEN_TASKS = '{"kind":"task","state":"todo"}'
 
 /**
- * `project` on `#task`, declared five ways: plain text; the old Values ·
- * Nodes tagged #project, as a file written before search results holds it;
- * a search result with no search; a search result whose search asks for no
- * tag; a search result whose search asks for #project.
+ * `project` on `#task`, declared four ways: plain text; a search result with
+ * no search; a search result whose search asks for no tag; a search result
+ * whose search asks for #project.
  */
-type Declared = 'text' | 'old-tagged' | 'any-node' | 'untagged-search' | 'tagged-search'
+type Declared = 'text' | 'any-node' | 'untagged-search' | 'tagged-search'
 const declaration: Record<Declared, string> = {
   text: d(PROJECT, ':TYPE: text\n:MULTI: false\n'),
-  'old-tagged': d(PROJECT, ':TYPE: text\n:MULTI: false\n:VALUES: tagged\n') +
-    `**** Options\n${d('tv000000-0000-4000-a000-000000000040', ':KIND: options\n')}` +
-    `***** Nodes tagged project\n${d('tv000000-0000-4000-a000-000000000041', query(TAG_PROJECT))}`,
   'any-node': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n'),
   'untagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
     `**** Open tasks\n${d('tv000000-0000-4000-a000-000000000042', query(OPEN_TASKS))}`,
@@ -57,8 +52,6 @@ const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8
 const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':END:')[0] ?? ''
 /** The Library's rows, as headings. */
 const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').split(/^\*\* /m)[0] ?? ''
-/** The search, one level under the definition. */
-const SEARCH_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* Nodes tagged project\n/m
 /** A search one level under the definition, asking for #project. */
 const TAGGED_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* *\n:PROPERTIES:\n(?:.*\n)*?:KIND: search\n:QUERY: .*"tags":\["project"\]/m
 /** The `project` definition and what is under it, in the file. */
@@ -142,15 +135,10 @@ test('Type · Search result opens its search to build, lists what it finds, and 
   }
 })
 
-test('a file with Values · Nodes tagged loads as a search result, and a new name becomes a node with the tag', async () => {
-  const ws = await launchWith(workspace('old-tagged'))
+test('a new name becomes a node with the search\'s tag, and undo takes it back', async () => {
+  const ws = await launchWith(workspace('tagged-search'))
   const { page } = ws
   try {
-    // The next save writes the new shape: the search under the definition.
-    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: search-result\n/)
-    expect(projectDef(ws)).not.toMatch(/:VALUES:|:KIND: options/)
-    expect(projectDef(ws)).toMatch(SEARCH_UNDER_DEF)
-
     await startProjectValue(page)
     await page.keyboard.type('Mercury')
     await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-label')).toHaveText('+ New "Mercury"')

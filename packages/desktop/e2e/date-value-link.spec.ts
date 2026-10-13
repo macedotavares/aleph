@@ -17,7 +17,7 @@ const DAY = 'dv000000-0000-4000-a000-000000000003'
 const source = (definition: string) => `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting
-${drawer(MEETING, `:when: [[id:${DAY}][2026-09-24]]\n`)}** Calendar
+${drawer(MEETING, ':when: <2026-09-24 Thu>\n')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 **** September
 ***** 24
@@ -36,12 +36,10 @@ async function openMeeting(ws: Workspace) {
   return meeting.locator('.outline-item-row[data-property-value-id]').first()
 }
 
-test('a day link from before DT1 is the day: a pill, and its diamond opens it', async () => {
+test('a Date value is its day: a pill, and its diamond opens it', async () => {
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
-    // The load wrote the stamp.
-    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu>')
     const value = await openMeeting(ws)
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September')
     // The value stands for its day: the diamond (the fifth look, 2026-10-11).

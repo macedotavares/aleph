@@ -17,7 +17,7 @@ const WITH_ROWS = ONE_PROPERTY_ONE_TAG.replace(
 /** `status` required on #task. */
 const REQUIRED = WITH_ROWS.replace(
   ':KIND: fields\n:END:',
-  `:KIND: fields\n:REQUIRED: ${IDS.STATUS}\n:END:`,
+  `:KIND: fields\n:REQUIRED: status\n:END:`,
 )
 
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')

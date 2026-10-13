@@ -10,15 +10,22 @@ the file. Reading what *Emacs* writes stays: that is product.
 The test: would a brand-new user, with a brand-new workspace, ever reach
 this path, by using Aleph or by editing the file in Emacs?
 
-## What the live file still holds (scan of 2026-10-13, 21,033 lines)
+**Shipped 2026-10-13**, in five commits and a sweep (9cd0773e … 3767840e),
+and the live file converted the same day.
 
-Nothing for almost every reader below. Four things to convert:
+## What the live file held (scan of 2026-10-13, 21,033 lines)
+
+Nothing for almost every reader below. Three things, converted by a script
+run once on the file (a backup kept), checked first by loading the
+converted copy with the new build: every count matched the live index
+(3,551 blocks + 9 Fields − 2 dead values, 823 − 2 values, 29 bindings, 24
+definitions), and a second load wrote the file unchanged.
 
 | What | Count | Conversion |
 |---|---|---|
-| Tags with no Fields | 9 | an empty `Fields` heading with its drawer, first under the tag |
+| Tags with no Fields | 9 | none needed: the load gives any tag its Fields, as it does one typed in Emacs |
 | Date values linking to a block that doesn't exist (`[[id:X][]]`) | 2 | the drawer line goes (`hora` on "comi noodles", `prazo` on "New task") |
-| A clause saved as "Edited after today" | 1 | `"op":"on","date":"today"`, what it reads as today |
+| A clause saved as "Edited after today" | 1 | `"op":"on","date":"today"`, what it read as |
 
 ## Goes (only an old Aleph file reaches it)
 
@@ -62,6 +69,10 @@ Nothing for almost every reader below. Four things to convert:
 - A pre-V1 config (`workspacePath`), a `workspace.org` in the app data
   folder, and the shared `aleph.db` before P1 (`adoptLegacyIndex`), with
   the adoption flow they feed.
+
+**Found in the sweep**
+- The tree loader dropping a sole-link heading directly under a tag (the
+  pre-Stage-2 binding form).
 
 ## Stays (product: a new user reaches it, or Emacs writes it)
 

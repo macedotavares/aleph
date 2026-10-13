@@ -37,7 +37,7 @@ ${drawer(TASK, ':COLOR: teal\n')}**** Fields
 ${drawer('ec000000-0000-4000-a000-0000000000c1', ':KIND: fields\n')}***** [[ref:${PRIORITY}][priority]]
 ***** [[ref:${DUE}][due-date]]
 *** engineering_task
-${drawer(ENG, `:COLOR: indigo\n${engExtra}`)}**** Fields
+${drawer(ENG, `:COLOR: neutral\n${engExtra}`)}**** Fields
 ${drawer(ENG_FIELDS, ':KIND: fields\n')}***** [[ref:${REPO}][repo]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** priority
@@ -95,9 +95,6 @@ test('extending #task gives a child tag\'s blocks its fields, in the file, after
     await expect(inherited).toHaveCount(2)
     await expect(inherited.locator('.clone-pill')).toHaveText(['priority', 'due-date'])
     await expect(inherited.first().locator('.inherited-field-source .block-tag-name')).toHaveText('task')
-    // The fixture's `indigo` is a name the palette retired; a load writes its
-    // current one: navy from 2026-10-01, the neutral since navy's own
-    // retirement (2026-10-11).
     await expect.poll(() => org(ws)).toContain(':COLOR: neutral\n:EXTENDS: task\n')
 
     // A block tagged #engineering_task has all three.
