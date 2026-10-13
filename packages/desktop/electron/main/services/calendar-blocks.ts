@@ -51,9 +51,9 @@ export function isCalendarBlock(db: Database, blockId: string): boolean {
 }
 
 /**
- * Drop the Library placement of every calendar block. Idempotent, and run as
- * a repair pass on every load so a workspace written by an older build heals
- * on the next save.
+ * Drop the Library placement of every calendar block: a day lives under
+ * Calendar, whatever the file places in the Library. Idempotent, run on
+ * every load.
  *
  * Safe to run blind: a calendar block is one by virtue of its placement under
  * Calendar, so it always keeps that one.
@@ -64,10 +64,9 @@ export function dropCalendarBlocksFromLibrary(db: Database): void {
   ).run(DAYS_BLOCK_ID, LIBRARY_BLOCK_ID)
 }
 
-// Date order (docs/plans/emacs-org-file.md, change 6). A new year, month or
-// day used to go after the last one, so the calendar ran in the order days
-// were first visited, in the file and on screen. It now keeps date order, and
-// every load puts an older file in order.
+// Date order (docs/plans/emacs-org-file.md, change 6): a new year, month or
+// day goes in date order, and every load puts in order what the file holds
+// out of it (a day typed in Emacs).
 
 /**
  * Where a calendar row sorts among its siblings, at `depth` 1 (years), 2

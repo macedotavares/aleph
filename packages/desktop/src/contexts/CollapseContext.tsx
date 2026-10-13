@@ -3,15 +3,13 @@ import type { ReactNode } from 'react'
 
 const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
 
-// One-time cleanup of pre-per-view storage keys. Older builds wrote a single
-// `aleph:collapsed-blocks` entry for the whole outliner and a single
-// `aleph:tag-view-expanded` for all tags. Both are now superseded by per-view
-// keys (`aleph:outliner-expanded:${rootId}`, `aleph:tag-view-expanded:${tag}`),
-// so the legacy entries are dead weight.
+// A provider with no key of its own stores under the default key, which is
+// cleared as the renderer starts: what it holds lasts one session. Views that
+// keep their state across launches pass their own key
+// (`aleph:outliner-expanded:${rootId}`).
 if (typeof localStorage !== 'undefined') {
   try {
-    localStorage.removeItem('aleph:collapsed-blocks')
-    localStorage.removeItem('aleph:tag-view-expanded')
+    localStorage.removeItem(DEFAULT_STORAGE_KEY)
   } catch { /* ignore storage errors */ }
 }
 

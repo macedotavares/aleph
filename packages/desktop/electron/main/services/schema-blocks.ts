@@ -41,9 +41,9 @@ export function isSchemaBlock(db: Database, blockId: string): boolean {
 }
 
 /**
- * Drop the Library placement of every schema block. Idempotent, and run as a
- * repair pass on every load so a workspace written by an older build heals
- * itself on the next save.
+ * Drop the Library placement of every schema block: configuration has no
+ * Library entry, whatever the file places there. Idempotent, run on every
+ * load.
  *
  * The `HAVING COUNT(*) > 1` guard is what makes this safe to run blind: a
  * block is only unfiled when it has somewhere else to be. A definition whose

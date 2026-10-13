@@ -49,10 +49,6 @@ export { ANCHOR_LABELS }
  * there.
  *
  * Order matters — Schema is created before the two anchors parented to it.
- *
- * Tags and Properties sat under Root until the Schema anchor existed, so for
- * any workspace written before it they are found in the wrong place and moved
- * (see {@link ensureSeedPlacements}). That move is the whole migration.
  */
 const CHILD_ANCHORS: ReadonlyArray<readonly [string, string, string]> = [
   // Home is Root's first child, the first thing in the file (O7). 'Zz' sorts
@@ -94,9 +90,9 @@ export function seedIfNeeded(db: Database): void {
  * Guarantee every child anchor exists as a block and sits at its one legal
  * parent.
  *
- * Runs after the org load, which rebuilds `placements` from the file — so for
- * a file that still carries the old shape this is where Tags and Properties
- * are moved under Schema. The placement is UPDATED in place: `placements`
+ * Runs after the org load, which rebuilds `placements` from the file, so an
+ * anchor moved or deleted in Emacs goes back. The placement is UPDATED in
+ * place: `placements`
  * children reference the parent BLOCK, so the subtree rides along untouched. A
  * delete-and-insert would have taken it with them.
  */

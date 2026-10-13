@@ -53,11 +53,10 @@ Nothing for almost every reader below. Four things to convert:
   "before / after today" on Created, Edited and Done, in the reader, the
   rename rewrite and the panel.
 
-**Outline and calendar**
-- Pass 12, schema blocks out of the Library; pass 13, calendar blocks out
-  of the Library; 13b, sorting a calendar older builds left unsorted.
-- `ensureSeedPlacements` moving anchors a workspace before Schema had.
-- `CollapseContext`'s cleanup of pre-per-view storage keys.
+**Outline**
+- A level-1 `* Tags` or `* Properties` heading with no `:ID:` read as the
+  anchor.
+- `CollapseContext`'s cleanup of the old per-tag storage key.
 
 **App data**
 - A pre-V1 config (`workspacePath`), a `workspace.org` in the app data
@@ -73,7 +72,16 @@ Nothing for almost every reader below. Four things to convert:
   outside its month becoming a link (`clone-repairs.ts`): the same rule the
   app applies to what is typed, and Emacs can write either.
 - Template self-heal when a source heading was deleted in Emacs (pass 2).
-- Reading Org timestamps, keywords and drawers as Emacs writes them.
+- Reading Org timestamps, keywords and drawers as Emacs writes them, and a
+  drawer line holding several links.
+- Passes 12 and 13 (no Library entry for a schema or calendar block) and
+  13b (the calendar in date order), the seed putting every anchor at its
+  place, and an anchor recreated when the file lacks it: rules held against
+  any file, a placement line, a day or an anchor moved in Emacs included.
+  Their comments said "an older file"; they now say what they hold.
+- `prop@<uuid>`, still the key written for a name with no slug.
+- The default collapse key cleared as the renderer starts: live behaviour,
+  so state with no key of its own lasts one session.
 
 ## For Miguel to decide
 

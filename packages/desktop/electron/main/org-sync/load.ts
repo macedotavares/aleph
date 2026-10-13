@@ -151,8 +151,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
         parsedAnchorCreated.set(b.id, b.createdAt)
       }
     }
-    // An anchor the file never mentions — Favorites, in a workspace written
-    // before it existed — has no timestamp to recover. Falling back to the
+    // An anchor the file doesn't hold (one deleted in Emacs) has no
+    // timestamp to recover. Falling back to the
     // clock would restamp it on every launch, which is the same churn this
     // whole change removes, just narrowed to one block. Inherit Root's
     // instead: the workspace's own creation moment is both meaningful and
@@ -160,9 +160,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // there is no Root either.
     const anchorFallback = parsedAnchorCreated.get(ROOT_BLOCK_ID) ?? now
     // Created with its label, which only matters for an anchor the file does
-    // not carry — a workspace written before Schema existed. One that IS in
-    // the file has its content overwritten by the main tree pass below, so
-    // whatever the user's file says still wins.
+    // not carry. One that IS in the file has its content overwritten by the
+    // main tree pass below, so whatever the user's file says still wins.
     const insertAnchor = db.prepare(
       'INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
     )
@@ -277,9 +276,7 @@ function loadPropertyDefinitions(
   let positionCounter = 0
 
   for (const block of blocks) {
-    const opensSection =
-      block.id === PROPERTIES_BLOCK_ID ||
-      (block.level === 1 && block.content === 'Properties' && block.id === null)
+    const opensSection = block.id === PROPERTIES_BLOCK_ID
 
     if (opensSection) {
       propertiesLevel = block.level
@@ -337,9 +334,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
   let inFields = false
 
   for (const block of blocks) {
-    const opensSection =
-      block.id === TAGS_BLOCK_ID ||
-      (block.level === 1 && block.content === 'Tags' && block.id === null)
+    const opensSection = block.id === TAGS_BLOCK_ID
 
     if (opensSection) {
       tagsLevel = block.level
@@ -539,18 +534,6 @@ function loadBlockTree(
     }
     if (propertiesSubtreeLevel !== null && block.level <= propertiesSubtreeLevel) {
       propertiesSubtreeLevel = null
-    }
-
-    // Legacy top-level `* Tags` / `* Properties` sections have dedicated
-    // loaders; skip them and their children here.
-    if (
-      block.level === 1 &&
-      (block.content === 'Tags' || block.content === 'Properties') &&
-      block.id === null
-    ) {
-      if (block.content === 'Properties') propertiesSubtreeLevel = block.level
-      else skipChildrenLevel = block.level
-      continue
     }
 
     // A definition heading: pass 1 already inserted the block, its placement
@@ -1092,20 +1075,15 @@ function runRepairPasses(
   // 11. The FTS rebuild happens after COMMIT, in the caller.
 
   // 12. Schema blocks are configuration, so they get no entry of their own in
-  //     the Library. Binding a property into a tag's `Fields` container used
-  //     to file the definition there, which is how `difficulty` and `company`
-  //     ended up listed between `Varatojo` and `Ethan Sorel`.
+  //     the Library, whatever the file places there.
   dropSchemaBlocksFromLibrary(db)
 
-  // 13. Calendar years, months and days have one home, under Calendar. An
-  //     @-mention of a day used to clone it and file it in the Library, and
-  //     step 9 files a tagged day there too. The Library placement then
-  //     counted as canonical, so the next save moved the day's body under the
-  //     Library.
+  // 13. Calendar years, months and days have one home, under Calendar, and
+  //     no entry in the Library, whatever the file places there.
   dropCalendarBlocksFromLibrary(db)
 
-  // 13b. The calendar in date order. Days used to go in the order they were
-  //      first visited; an older file is put in order here, once.
+  // 13b. The calendar in date order, a day typed in Emacs out of place
+  //      included.
   sortCalendar(db)
 
   // 13c. The clone surface's two repairs (./clone-repairs.ts): a day placed
@@ -1121,8 +1099,5 @@ function runRepairPasses(
   // 15. The Library files itself (O7, ../services/library-filing.ts): tagged
   //     nodes, clones in two or more places, link targets with no place, and
   //     orphans. Last, so it sees every placement the passes above settled.
-  //     A file written before O7 changes once here: an untagged node with one
-  //     place outside the Library loses its Library entry, and the next save
-  //     writes its body at that place.
   reconcileAllLibraryFiling(db)
 }
