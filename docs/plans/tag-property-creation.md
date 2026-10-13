@@ -291,6 +291,12 @@ it its first UI caller.
 
 ### F7 — A block typed "Fields" or "Template" under a tag, or any other loose child
 
+**Revised 2026-10-13** (Miguel's answer): a tag has its Fields from the
+start, and a row typed "Fields" goes into Template like any other row.
+Only "Template" still makes its container by name; "Turn into Fields" on
+the row's menu stays for a tag made before then.
+
+
 1. On a tag with no `Fields`, typing `Fields` in a direct child and
    leaving the row converts it into the real container (C3). Its children
    bind one by one. Children that are not definition-shaped (they have

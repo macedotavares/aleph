@@ -7,11 +7,12 @@
 // block — swept into Template on the next load and copied onto every block
 // carrying the tag. docs/plans/tag-property-creation.md, stage S3, decisions
 // C1 (labelled add rows), C2 (a plain row under a tag goes into Template)
-// and C3 (typing "Fields" or "Template" makes the container).
+// and C3 (typing "Template" makes the container; typing "Fields" did too
+// until 2026-10-13, when a tag came to have its Fields from the start).
 //
 // C3 is the one place the app acts on a typed NAME. It does so once, when
 // the user leaves the row; the loader still identifies containers by
-// `:KIND:` alone, so a heading typed "Fields" in Emacs is never promoted.
+// `:KIND:` alone, so a heading typed "Template" in Emacs is never promoted.
 
 import type {
   AddedTagSlotRow,
@@ -188,10 +189,13 @@ export function promoteTagChild(ctx: Ctx, blockId: string, kind: TagContainerKin
 /**
  * Settle a row the user typed directly under a tag and has just left.
  *
- * Named "Fields" or "Template" (any case) where the tag lacks that
- * container: it becomes the container. Anything else goes into Template,
- * which is where the next load would put it. Returns null for a row that is
- * not a plain, named, direct child of a tag.
+ * Named "Template" (any case) where the tag lacks one: it becomes the
+ * container. Anything else goes into Template, which is where the next load
+ * would put it, "Fields" included: a tag has its Fields from the start, and
+ * a row typed "Fields" is template content like any other (Miguel's answer
+ * of 2026-10-13; "Turn into Fields" on the row's menu is the way to make
+ * one). Returns null for a row that is not a plain, named, direct child of
+ * a tag.
  */
 export function settleTagChild(ctx: Ctx, blockId: string): SettledTagChild | null {
   const home = promotableHome(ctx, blockId)
@@ -200,9 +204,8 @@ export function settleTagChild(ctx: Ctx, blockId: string): SettledTagChild | nul
   if (content === '') return null
 
   const folded = content.toLowerCase()
-  const named = folded === 'fields' ? FIELDS_KIND : folded === 'template' ? TEMPLATE_KIND : null
-  if (named !== null && tagChildPromotions(ctx, blockId).includes(named)) {
-    return promoteTagChild(ctx, blockId, named)
+  if (folded === 'template' && tagChildPromotions(ctx, blockId).includes(TEMPLATE_KIND)) {
+    return promoteTagChild(ctx, blockId, TEMPLATE_KIND)
   }
 
   const { db } = ctx

@@ -903,12 +903,13 @@ identified by `:KIND:`:
   while nobody edits it (FD2), so "this node" in it finds each block's
   own.
 
-A bare tag has neither container until asked for. The page offers "+ Add
-field" (after Fields, or first when there is none) and "+ Add template
-content" (until a Template exists), and the row menu offers "Turn into
-Fields" and "Turn into Template". A new row typed directly on the tag waits
-for its name: "Fields" or "Template" makes that container, and anything else
-moves into the Template. Named rows, drags and pastes go into the Template at
+A new tag has its Fields from the start, empty (2026-10-13); a tag made
+before then has none until asked for. The page offers "+ Add field" (after
+Fields, or first when there is none) and "+ Add template content" (until a
+Template exists), and the row menu offers "Turn into Fields" and "Turn into
+Template". A new row typed directly on the tag waits for its name:
+"Template" makes that container, and anything else moves into the
+Template, "Fields" included. Named rows, drags and pastes go into the Template at
 once. Nothing is promoted to a container by its name on load.
 
 **Inheritance.** A tag extends other tags, set on a `◦ Extends` settings row

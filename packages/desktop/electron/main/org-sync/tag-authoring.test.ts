@@ -5,7 +5,7 @@
 // block typed and named "Fields" was an ordinary block that the next load
 // swept into Template and copied onto every tagged block. Decisions C1
 // (labelled add rows), C2 (a plain row under a tag goes into Template), C3
-// (typing "Fields" / "Template" makes the container) and C4 (tag names are
+// (typing "Template" makes the container; "Fields" did until 2026-10-13) and C4 (tag names are
 // canonical, and a rename is a rename).
 
 import { describe, expect, it } from 'vitest'
@@ -194,27 +194,25 @@ describe('+ Add field / + Add template content (C1)', () => {
 })
 
 describe('a row typed directly on a tag (C2, C3)', () => {
-  it('named "Fields" on a tag without one, it becomes Fields and binds its rows', () => {
-    const [receipt, kinds, bound, left] = withCtx((ctx) => {
+  it('named "Fields" goes into Template like any other row, with or without the tag’s Fields', () => {
+    // Miguel's answer of 2026-10-13: a tag has its Fields from the start,
+    // and a typed name doesn't make one ("Turn into Fields" does).
+    const [without, kinds, bound, template, withFields] = withCtx((ctx) => {
       const row = typeOn(ctx, RECIPE, 'Fields', ['servings', 'cuisine'])
       const r = settleTagChild(ctx, row.block.id)!
-      return [r, kindOf(ctx, row.block.id), bindings(ctx, 'recipe'), names(ctx, RECIPE)] as const
+      return [
+        r.kind,
+        kindOf(ctx, row.block.id),
+        bindings(ctx, 'recipe'),
+        names(ctx, getTagContainer(ctx, RECIPE, 'template')!),
+        settleTagChild(ctx, typeOn(ctx, BOOK, 'Fields').block.id)?.kind,
+      ] as const
     })
-    expect(receipt.kind).toBe('promoted')
-    expect(kinds).toBe('fields')
-    expect(bound).toEqual(['servings', 'cuisine'])
-    expect(left).toEqual(['Fields'])
-  })
-
-  it('leaves a row with its own subtree unbound', () => {
-    const bound = withCtx((ctx) => {
-      const row = typeOn(ctx, RECIPE, 'fields', ['servings', 'a note'])
-      const note = getChildren(ctx, row.block.id).find(c => c.block.content === 'a note')!
-      createBlock(ctx, 'detail', null, note.block.id, 'a0')
-      settleTagChild(ctx, row.block.id)
-      return bindings(ctx, 'recipe')
-    })
-    expect(bound).toEqual(['servings'])
+    expect(without).toBe('moved')
+    expect(kinds).toBeNull()
+    expect(bound).toEqual([])
+    expect(template).toEqual(['Fields'])
+    expect(withFields).toBe('moved')
   })
 
   it('any other name goes into Template, seeding the tagged blocks; undo puts it back', () => {
@@ -231,11 +229,6 @@ describe('a row typed directly on a tag (C2, C3)', () => {
       expect(getTagContainer(ctx, RECIPE, 'template')).toBeNull()
       expect(names(ctx, PASTA)).toEqual([])
     })
-  })
-
-  it('"Fields" on a tag that has Fields is ordinary template content', () => {
-    const receipt = withCtx(ctx => settleTagChild(ctx, typeOn(ctx, BOOK, 'Fields').block.id))
-    expect(receipt?.kind).toBe('moved')
   })
 
   it('a named row created on a tag goes straight into Template; an empty one waits', () => {
@@ -282,18 +275,18 @@ describe('Turn into Fields for a block already swept into Template', () => {
 })
 
 describe('moves onto a tag', () => {
-  it('a "Fields" row Tabbed under a tag without Fields stays on it, and leaving it makes it Fields', () => {
+  it('a "Template" row Tabbed under a tag without one stays on it, and leaving it makes it Template', () => {
     withCtx((ctx) => {
       // Typed at tag level, beside the tags, then moved under `recipe`.
-      const row = typeOn(ctx, TAGS, 'Fields')
+      const row = typeOn(ctx, TAGS, 'Template')
       movePlacement(ctx, row.placement!.id, RECIPE, 'a5')
       // A row at tag level is a tag, so its name is stored lowercase.
-      expect(names(ctx, RECIPE)).toEqual(['fields'])
+      expect(names(ctx, RECIPE)).toEqual(['template'])
       expect(getTagContainer(ctx, RECIPE, 'template')).toBeNull()
 
       expect(settleTagChild(ctx, row.block.id)?.kind).toBe('promoted')
-      expect(getTagContainer(ctx, RECIPE, 'fields')).toBe(row.block.id)
-      expect(names(ctx, RECIPE)).toEqual(['Fields'])
+      expect(getTagContainer(ctx, RECIPE, 'template')).toBe(row.block.id)
+      expect(names(ctx, RECIPE)).toEqual(['Template'])
     })
   })
 

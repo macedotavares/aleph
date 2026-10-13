@@ -72,27 +72,29 @@ test.describe('a new tag, given fields from its page', () => {
   })
 })
 
-test.describe('typing "Fields" under a tag', () => {
-  test('makes the tag’s Fields, and rows typed in it bind', async () => {
+test.describe('a new tag, and "Fields" typed under it', () => {
+  test('the tag has its Fields at once; a row typed "Fields" is template content; rows typed in Fields bind', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       await gotoTagsRoot(page)
-      // A new tag, then a child row under it: Enter, Tab, type.
+      // A new tag: its Fields comes with it (Miguel's answer of 2026-10-13).
       await page.locator('.outline-item-add-row').first().click()
       await page.waitForTimeout(400)
       await page.keyboard.type('film')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
+      await expect.poll(() => orgText(ws.dir)).toMatch(/\*\*\*\* film\n(?:.*\n)*?\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
+
+      // A row typed "Fields" under it goes into Template, as any other.
       await page.keyboard.press('Tab')
       await page.waitForTimeout(400)
       await page.keyboard.type('Fields')
       await blurEditor(page)
+      await expect.poll(() => withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\*\*\*\*\* Template\n\*\*\*\*\*\* Fields\n/)
+      expect(orgText(ws.dir).match(/:KIND: fields/g)?.length).toBe(2)
 
-      expect(withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\*\*\*\* film\n\*\*\*\*\* Fields\n/)
-      expect(orgText(ws.dir)).toMatch(/\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
-
-      // A row under it is a field: Enter after "Fields", Tab in, type.
+      // The tag's own Fields, first under it: a row typed in it is a field.
       const fieldsEditor = row(page, 'Fields').locator('.block-editor-input').first()
       await fieldsEditor.click()
       await page.keyboard.press('End')
@@ -102,7 +104,7 @@ test.describe('typing "Fields" under a tag', () => {
       await page.waitForTimeout(400)
       await page.keyboard.type('director')
       await blurEditor(page)
-      expect(orgText(ws.dir)).toMatch(/:KIND: fields\n:END:\n\*+ \[\[ref:[0-9a-f-]+\]\[director\]\]/)
+      await expect.poll(() => orgText(ws.dir)).toMatch(/:KIND: fields\n:END:\n\*+ \[\[ref:[0-9a-f-]+\]\[director\]\]/)
     } finally {
       await ws.close()
     }
