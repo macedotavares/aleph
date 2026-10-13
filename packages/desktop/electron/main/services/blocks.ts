@@ -173,8 +173,10 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, TAGS_BLOCK_ID, pos, now)
-  // A tag takes its colour when it comes to exist (docs/plans/tag-colours.md).
+  // A tag takes its colour when it comes to exist (docs/plans/tag-colours.md),
+  // and its Fields, shown from the start, empty until a field is added.
   ensureTagColors(db)
+  ensureTagContainer(ctx, blockId, FIELDS_KIND, now)
   return blockId
 }
 
@@ -1566,8 +1568,13 @@ export function updateBlock(
   }
 
   // A blank Tags row just named is a tag that came to exist, and takes its
-  // colour here (docs/plans/tag-colours.md).
-  if (isTagRow > 0 && (priorContent ?? '').trim() === '' && content.trim() !== '') ensureTagColors(db)
+  // colour here (docs/plans/tag-colours.md), and its Fields: a tag
+  // has its Fields row from the start (Miguel's answer of 2026-10-08, asked
+  // again 2026-10-13), empty until a field is added.
+  if (isTagRow > 0 && (priorContent ?? '').trim() === '' && content.trim() !== '') {
+    ensureTagColors(db)
+    ensureTagContainer(ctx, id, FIELDS_KIND, now)
+  }
 
   // If this block is a template source (has copies elsewhere via
   // `template_source_id`), propagate the content change to copies

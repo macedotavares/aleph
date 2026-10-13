@@ -4,7 +4,14 @@ import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
 
 interface BlockBulletProps {
+  /** The row has something to open: a click on the bullet folds it. */
   hasHiddenContent: boolean
+  /**
+   * What it opens onto is content (children, filled fields), so a folded
+   * row draws the disc. Defaults to `hasHiddenContent`. A tagged row whose
+   * fields are all empty opens onto their tray, which is no content.
+   */
+  hasContent?: boolean | undefined
   // What the bullet's tooltip says: the block's times (lib/block-times.ts).
   title?: string | undefined
   collapsed: boolean
@@ -37,6 +44,7 @@ const DOUBLE_CLICK = 250
 
 export function BlockBullet({
   hasHiddenContent,
+  hasContent,
   title,
   collapsed,
   glyph,
@@ -130,7 +138,7 @@ export function BlockBullet({
   // A disc behind the glyph says the row hides content. `data-glyph` and
   // `data-collapsed` name the drawing for the drag layer and the specs, so
   // neither reads it off the SVG's geometry.
-  const halo = hasHiddenContent && collapsed
+  const halo = (hasContent ?? hasHiddenContent) && collapsed
   const bulletClasses = ['outline-item-bullet']
   if (isLineGlyph(glyph)) bulletClasses.push('is-line')
   if (passive) bulletClasses.push('is-passive')

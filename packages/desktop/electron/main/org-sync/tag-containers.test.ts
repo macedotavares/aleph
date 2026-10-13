@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import { addTagProperty, removeTagProperty, syncTagTemplate } from '../services/blocks.js'
+import { addTag, addTagProperty, createBlock, removeTagProperty, syncTagTemplate, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
@@ -352,6 +352,45 @@ describe('a tag with NO Template container', () => {
       ).n
     })
     expect(remaining).toBe(0)
+  })
+})
+
+describe('a new tag (Miguel\'s answer of 2026-10-08, asked again 2026-10-13)', () => {
+  /** The tag's Fields containers, by its name. */
+  const fieldsOf = (ctx: Ctx, tag: string) =>
+    ctx.db
+      .prepare(
+        "SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE b.kind = 'fields' " +
+          'AND p.parent_id = (SELECT t.id FROM blocks t JOIN placements tp ON tp.block_id = t.id ' +
+          "WHERE tp.parent_id = '00000000-0000-0000-0000-000000000004' AND t.content = ?)",
+      )
+      .pluck()
+      .all(tag) as string[]
+
+  it('typed as #tag starts with its Fields, empty, written and read back', () => {
+    const { before, after, out } = withCtx((ctx) => {
+      loadWorkspace(ctx.db, `${HEAD}${TAIL}`)
+      addTag(ctx, 'aa000000-0000-4000-a000-000100000001', 'review')
+      const before = fieldsOf(ctx, 'review')
+      const out = serializeWorkspace(ctx.db)
+      loadWorkspace(ctx.db, out)
+      return { before, after: fieldsOf(ctx, 'review'), out }
+    })
+    expect(before).toHaveLength(1)
+    expect(out).toMatch(/^(\*+) review\n(?:.*\n)*?\1\* Fields\n:PROPERTIES:\n(?:.*\n)*?:KIND: fields\n/m)
+    expect(after).toEqual(before)
+  })
+
+  it('named in the Tags list starts with its Fields', () => {
+    const fields = withCtx((ctx) => {
+      loadWorkspace(ctx.db, `${HEAD}${TAIL}`)
+      const row = createBlock(ctx, '', null, '00000000-0000-0000-0000-000000000004', 'a5')
+      updateBlock(ctx, row.block.id, 'poem', null)
+      // A rename isn't a new tag: still one.
+      updateBlock(ctx, row.block.id, 'poems', null)
+      return fieldsOf(ctx, 'poems')
+    })
+    expect(fields).toHaveLength(1)
   })
 })
 

@@ -1014,6 +1014,11 @@ the next save. A value can point at any node, a search node or a day. Value
 cells render through the same row as any block: Enter adds a value
 (Multiple only), Backspace removes one, and moving a row reorders values.
 
+**A value opens onto its node's fields** (2026-10-13), as the node does
+anywhere, and a filled one gives its folded bullet the disc. A node already
+up the chain opens no second table, so two values naming each other never
+nest for ever.
+
 **A value keeps children** (FD5, 2026-10-09, `docs/plans/fields.md`):
 Shift+Enter on a value makes its first child, its bullet opens them, and
 they are rows like any other. In the file, a value that keeps children is
@@ -2117,8 +2122,11 @@ There is no chevron. Collapse and hoist both live on the bullet:
 - **A press and drag** moves it (§11.9).
 
 The bullet shows the state: its glyph alone for a row with nothing hidden,
-the same glyph on a faint disc when collapsed with hidden content. An
-expanded parent draws a vertical guide line down its children.
+the same glyph on a faint disc when collapsed with hidden content. Content
+is children, a field holding a value, a search, a definition's settings; a
+tag's empty fields are not, so a row with only those folds and opens their
+tray with no disc (2026-10-13). An expanded parent draws a vertical guide
+line down its children.
 
 Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
 Cmd+Opt+← expand or collapse one level at a time across the view; Cmd+.

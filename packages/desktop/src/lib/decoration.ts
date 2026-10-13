@@ -226,7 +226,8 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
  * - `mentions` in a field that keeps only a pick: the field's own list is
  *   the picker, and it offers only what the field keeps.
  *
- * `editors` stays TRUE. A value row shows its subtree — children and the
+ * `editors` stays TRUE. A value row shows its subtree — children, its own
+ * fields (2026-10-13; filled ones give its bullet the disc) and the
  * references panel — so by `listingRow`'s own rule it is a place where the
  * block is configured, and a definition that turns up as a value should show
  * what it shows everywhere else.
@@ -238,7 +239,7 @@ export function propertyValueRow(opts: { pillable: boolean; mentions: boolean })
     draggable: false,
     pillable: opts.pillable,
     editors: true,
-    belowSlots: ['children', 'references'],
+    belowSlots: ['children', 'properties', 'references'],
     notes: false,
     task: false,
     mentions: opts.mentions,

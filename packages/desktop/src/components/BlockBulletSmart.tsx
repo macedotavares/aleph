@@ -8,6 +8,8 @@ interface BlockBulletSmartProps {
   title?: string | undefined
   ancestorIds: string[]
   hasHiddenContent: boolean
+  // Whether what it opens onto is content. Forwarded to BlockBullet.
+  hasContent?: boolean | undefined
   glyph: BulletGlyph
   onHoist: (blockId: string, ancestorIds: string[]) => void | Promise<void>
   tinted?: boolean
@@ -34,6 +36,7 @@ export function BlockBulletSmart({
   title,
   ancestorIds,
   hasHiddenContent,
+  hasContent,
   glyph,
   onHoist,
   tinted,
@@ -47,6 +50,7 @@ export function BlockBulletSmart({
     <BlockBullet
       title={title}
       hasHiddenContent={hasHiddenContent}
+      hasContent={hasContent}
       collapsed={collapsed}
       glyph={glyph}
       onToggleCollapse={toggle}

@@ -551,9 +551,9 @@ function OutlineItemRow({
   const expansionAllowed = expansionDepth < MAX_EXPANSION_DEPTH
   // `belowSlots` is read here and for the children below — it shipped with
   // R0 declared and ignored. Every role names every slot, so this changes
-  // nothing for a tree row; a property value asks for `['children',
-  // 'references']` and so does not open into a property table nested inside
-  // a property table, and a date value for `['references']` alone.
+  // nothing for a tree row; a property value asks for its children, its
+  // fields and its references (fields since 2026-10-13), and a date value
+  // for `['references']` alone.
   const portalLinkId =
     expansionAllowed && decoration.belowSlots.includes('portal')
       ? portalLinkIdFor(rowKey)
@@ -595,14 +595,25 @@ function OutlineItemRow({
   const hasInheritedFields = inheritedFields.length > 0
   const { properties } = useBlockProperties(item.block.id)
   // A search node's too: its tags bind fields as any node's do (2026-10-11).
+  // A value row's too (2026-10-13): the same node shows the same fields
+  // wherever it is. A node already up the chain (a value whose fields name
+  // the holder back) opens no second table, or the two would nest for ever,
+  // as the children's cycle guard below stops a clone of an ancestor.
   const hasProperties =
     decoration.belowSlots.includes('properties') &&
-    properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
+    !ancestorIds.includes(item.block.id) &&
+    properties.some(p => p.source === 'tag' || p.values.length > 0)
+  // Fields count as content once one holds a value (2026-10-13). A tag's
+  // empty fields open onto their tray, which is something to open and no
+  // content; a field set by a system variable is no one's writing either.
+  const hasFilledProperties = hasProperties && properties.some(p => p.values.length > 0)
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
   // A definition earns a disclosure triangle from its settings rows even
   // with no children of its own.
   const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || isSearchKind || hasSettingsRows
+  // What the folded bullet's disc says: the same, with only filled fields.
+  const hasContent = hasChildren || hasInheritedFields || hasFilledProperties || isSearchKind || hasSettingsRows
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -2782,6 +2793,7 @@ function OutlineItemRow({
               title={blockTimesTitle(item.block.createdAt, item.block.updatedAt)}
               ancestorIds={ancestorIds}
               hasHiddenContent={bulletHasHiddenContent}
+              hasContent={bulletHasHiddenContent && hasContent}
               glyph="dot"
               onHoist={onHoist}
               tinted={tags.length > 0}
@@ -2878,6 +2890,7 @@ function OutlineItemRow({
           title={blockTimesTitle(item.block.createdAt, item.block.updatedAt)}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
+          hasContent={bulletHasHiddenContent && hasContent}
           glyph={bulletGlyph}
           onHoist={hoistFromBullet}
           tinted={tags.length > 0 || isLiveTag}
