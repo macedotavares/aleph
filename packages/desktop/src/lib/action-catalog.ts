@@ -47,8 +47,6 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.turn-into-text', name: 'Turn into text', group: 'Row' },
   { id: 'row.turn-into-plain', name: 'Turn into plain block', group: 'Row' },
   { id: 'row.language', name: 'Language…', group: 'Row' },
-  { id: 'row.turn-into-fields', name: 'Turn into Fields', group: 'Row' },
-  { id: 'row.turn-into-template', name: 'Turn into Template', group: 'Row' },
   { id: 'row.show-in-graph', name: 'Show in graph', group: 'Row' },
   { id: 'row.history', name: 'History', group: 'Row' },
   { id: 'row.copy-link', name: 'Copy link', group: 'Row' },

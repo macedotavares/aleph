@@ -104,17 +104,6 @@ describe('the loader', () => {
     expect(text).not.toContain('salmon')
     expect(text).not.toContain(':COLOR: Teal')
   })
-
-  it("reads the first palette's retired names as their Carbon replacement", () => {
-    const [list, text] = withCtx(workspace([['a', 'rose'], ['b', 'violet']]), ctx => [colours(ctx), serializeWorkspace(ctx.db)])
-    expect(list).toEqual(['pink', 'purple'])
-    // The next save writes the current names; the retired ones are gone.
-    expect(text).toContain(':COLOR: pink\n')
-    expect(text).toContain(':COLOR: purple\n')
-    expect(text).not.toContain('rose')
-    expect(text).not.toContain('violet')
-  })
-
   it('writes the assigned names on the first save, and a reload assigns nothing', () => {
     const [first, assignedAgain, second] = withCtx(workspace([['a'], ['b', 'teal'], ['c']]), (ctx) => {
       const text = serializeWorkspace(ctx.db)

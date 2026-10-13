@@ -440,32 +440,16 @@ export interface HiddenBlockField {
   hidden: boolean
 }
 
-export type SettledTagChild =
-  | {
-      kind: 'moved'
-      blockId: string
-      placementId: string
-      fromParentId: string
-      fromPosition: string
-      containerId: string
-      containerPlacementId: string
-      containerCreated: boolean
-    }
-  | {
-      kind: 'promoted'
-      blockId: string
-      /** The row's own placement, which is now the container's. */
-      placementId: string
-      /**
-       * Where the row was. The tag itself, or — for a "Fields" block that
-       * had already been swept into the tag's Template — that Template.
-       */
-      fromParentId: string
-      fromPosition: string
-      containerKind: TagContainerKind
-      /** For `fields`: the rows under it that bound, in order. */
-      bound: BoundFieldRow[]
-    }
+/** A row typed on a tag, moved into its Template: what undo puts back. */
+export interface SettledTagChild {
+  blockId: string
+  placementId: string
+  fromParentId: string
+  fromPosition: string
+  containerId: string
+  containerPlacementId: string
+  containerCreated: boolean
+}
 
 // What deleting a tag would cost, for the confirmation that precedes it.
 //

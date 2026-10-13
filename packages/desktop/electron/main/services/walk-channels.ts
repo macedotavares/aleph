@@ -214,8 +214,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   add_tag_slot_row: {
     target: (x, r) => ({ ...madeRow(field(r, 'row')), detail: { tag: x['tagBlockId'], slot: x['kind'] } }),
   },
-  tag_child_promotions: READ,
-  promote_tag_child: on('blockId', x => ({ slot: x['kind'] })),
   settle_tag_child: UPKEEP,
   unsettle_tag_child: RECEIPT,
   get_property_definitions: READ,

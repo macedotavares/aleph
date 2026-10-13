@@ -789,11 +789,7 @@ async function applyCommand(
       if (dir === 'undo') {
         await svc.unsettleTagChild(cmd.receipt)
       } else {
-        const r = cmd.receipt
-        const again =
-          r.kind === 'promoted'
-            ? await svc.promoteTagChild(r.blockId, r.containerKind)
-            : await svc.settleTagChild(r.blockId)
+        const again = await svc.settleTagChild(cmd.receipt.blockId)
         if (again !== null) cmd.receipt = again
       }
       return

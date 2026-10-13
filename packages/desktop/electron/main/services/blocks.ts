@@ -379,21 +379,6 @@ export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now
 }
 
 /**
- * Give `tag`, and every tag below it, a `Fields` container when it inherits
- * fields and has none (T7): its page lists the inherited fields there, at the
- * top. A container is made when there is something to put in it, and an
- * inherited field is something. The loader's pass 3b follows the same rule.
- */
-export function ensureInheritedFieldsContainers(ctx: Ctx, tag: string, now: number): void {
-  const { db } = ctx
-  for (const t of tagsAtOrBelow(db, tag)) {
-    const tagBlockId = findTagBlock(ctx, t)
-    if (tagBlockId === null || getTagContainer(ctx, tagBlockId, FIELDS_KIND) !== null) continue
-    if (inheritedTagFields(db, t).length > 0) ensureTagContainer(ctx, tagBlockId, FIELDS_KIND, now)
-  }
-}
-
-/**
  * Wrapper around `findOrCreateTagBlock`. Used by TagView to know which block
  * to render the template-authoring outliner against. Idempotent — callers
  * can mount/unmount freely.
@@ -3003,9 +2988,6 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   ).map(r => r[0] as string)
 
   const now = nowMs()
-  const wasBound = new Set(
-    rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ?', [tag]).map(r => r[0] as string),
-  )
   const wasRequired = new Set(
     rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1', [
       tag,
@@ -3016,15 +2998,11 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
     'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, required, created_at) ' +
       'VALUES (?, ?, ?, ?, ?)',
   )
+  // The blocks carrying the tag, or a tag that extends it, read the new
+  // schema (./tag-fields.ts).
   bound.forEach((propertyId, i) => {
     insert.run(tag, propertyId, i, wasRequired.has(propertyId) ? 1 : 0, now)
   })
-  // The blocks carrying the tag, or a tag that extends it, read the new
-  // schema (./tag-fields.ts). The tags below it list what they inherit in
-  // their own `Fields`, so one that inherits a field now gets a container.
-  const isBound = new Set(bound)
-  const changed = isBound.size !== wasBound.size || [...isBound].some(p => !wasBound.has(p))
-  if (changed) ensureInheritedFieldsContainers(ctx, tag, now)
 }
 
 /**

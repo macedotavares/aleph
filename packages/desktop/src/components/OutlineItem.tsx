@@ -3,7 +3,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -2453,14 +2453,13 @@ function OutlineItemRow({
       bump()
       return
     }
-    // A plain row left directly on a tag page (C2, C3): named "Fields" or
-    // "Template" it becomes that container, otherwise it goes into Template.
-    // The main process decides and answers null for any other row.
+    // A plain row left directly on a tag page goes into its Template (C2),
+    // whatever its name. The main process answers null for any other row.
     if (tagContext && parentKind == null && item.block.kind == null && content.trim().length > 0) {
       const settled = await localDataService.settleTagChild(item.block.id)
       if (settled !== null) {
         historyStore.run({ kind: 'settleTagChild', receipt: settled }, item.block.id)
-        ensureExpanded(settled.kind === 'moved' ? settled.containerPlacementId : settled.placementId)
+        ensureExpanded(settled.containerPlacementId)
         bump()
         return
       }
@@ -2714,7 +2713,6 @@ function OutlineItemRow({
       !isTagBlock &&
       !isPropertyDefinition &&
       !isSchemaContainerKind(item.block.kind),
-    onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
     onKindChanged: () => {
       ensureExpanded(rowKey)
       // The row reads its kind from the parent's list.

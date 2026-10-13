@@ -45,7 +45,7 @@ const SOURCE = `* Root
 :ID: ${FIELDS}
 :CREATED: ${STAMP}
 :KIND: fields
-:REQUIRED: ${RATING}
+:REQUIRED: rating
 :END:
 ***** [[ref:${AUTHOR}][author]]
 ***** [[ref:${RATING}][Rating]]

@@ -345,8 +345,6 @@ export interface LocalDataService {
   promoteAdhocKey(key: string): Promise<PromotedAdhocKey>
   unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void>
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
-  tagChildPromotions(blockId: string): Promise<TagContainerKind[]>
-  promoteTagChild(blockId: string, kind: TagContainerKind): Promise<SettledTagChild>
   settleTagChild(blockId: string): Promise<SettledTagChild | null>
   unsettleTagChild(receipt: SettledTagChild): Promise<void>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
@@ -616,9 +614,7 @@ class ElectronLocalDataService implements LocalDataService {
   promoteAdhocKey(key: string) { return touchesDefinitions(ipc.promoteAdhocKey(key)) }
   unpromoteAdhocKey(receipt: PromotedAdhocKey) { return touchesDefinitions(ipc.unpromoteAdhocKey(receipt)) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
-  tagChildPromotions(blockId: string) { return ipc.tagChildPromotions(blockId) }
   // Promoting a row to Fields binds its children, which can mint definitions.
-  promoteTagChild(blockId: string, kind: TagContainerKind) { return touchesDefinitions(ipc.promoteTagChild(blockId, kind)) }
   settleTagChild(blockId: string) { return touchesDefinitions(ipc.settleTagChild(blockId)) }
   unsettleTagChild(receipt: SettledTagChild) { return touchesDefinitions(ipc.unsettleTagChild(receipt)) }
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }

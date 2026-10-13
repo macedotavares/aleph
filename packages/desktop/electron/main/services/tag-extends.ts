@@ -11,7 +11,7 @@
 import type { InheritedTagField, SetTagExtendsResult, TagExtends } from '@aleph/shared'
 import { TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { ensureInheritedFieldsContainers, getTagContainer, seedLineageTemplates } from './blocks.js'
+import { getTagContainer, seedLineageTemplates } from './blocks.js'
 import {
   blocksAtOrBelow,
   inheritedTagFields,
@@ -114,9 +114,6 @@ export function setTagExtends(ctx: Ctx, tagId: string, parents: string[]): SetTa
     }
     // A parent that makes tasks gives its boxes; one taken away takes them (T9).
     tasks = { before: null, after: null, ...reconcileBoxes(db, was, now) }
-    // The inherited fields show in the tag's Fields, so a tag that has
-    // some now has one (and so does every tag below it).
-    ensureInheritedFieldsContainers(ctx, tag, now)
   })()
   seeded = [...new Set(seeded)]
 

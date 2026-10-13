@@ -122,8 +122,6 @@ interface Accum {
   updatedAt: number | null
   aliases: string[]
   properties: Array<[string, string]>
-  schemaKeys: string[]
-  schemaIds: string[]
   propType: string | null
   propMulti: boolean | null
   propValuesMode: string | null
@@ -173,8 +171,6 @@ function emptyAccum(): Accum {
     updatedAt: null,
     aliases: [],
     properties: [],
-    schemaKeys: [],
-    schemaIds: [],
     propType: null,
     propMulti: null,
     propValuesMode: null,
@@ -236,8 +232,6 @@ export function parse(content: string): OrgBlock[] {
       updatedAt: cur.updatedAt,
       aliases: cur.aliases,
       properties: cur.properties,
-      schemaKeys: cur.schemaKeys,
-      schemaIds: cur.schemaIds,
       propType: cur.propType,
       propMulti: cur.propMulti,
       propValuesMode: cur.propValuesMode,
@@ -350,19 +344,6 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':ALIASES:')) {
         // The node's other names (docs/plans/other-names.md).
         cur.aliases = parseAliases(t.slice(':ALIASES:'.length))
-      } else if (t.startsWith(':SCHEMA_KEYS:')) {
-        cur.schemaKeys = t
-          .slice(':SCHEMA_KEYS:'.length)
-          .trim()
-          .split(',')
-          .map(k => k.trim())
-          .filter(k => k.length > 0)
-      } else if (t.startsWith(':SCHEMA:')) {
-        cur.schemaIds = t
-          .slice(':SCHEMA:'.length)
-          .trim()
-          .split(/\s+/u)
-          .filter(s => s.length > 0)
       } else if (t.startsWith(':TYPE:')) {
         cur.propType = t.slice(':TYPE:'.length).trim()
       } else if (t.startsWith(':MULTI:')) {
@@ -384,8 +365,7 @@ export function parse(content: string): OrgBlock[] {
         // A definition's default (FD4), as written.
         cur.propDefault = emptyToNull(t.slice(':DEFAULT:'.length))
       } else if (t.startsWith(':REQUIRED:')) {
-        // Whitespace-separated drawer keys (or, in older files, definition
-        // ids), on the Fields container. `required` is per-TAG, so the
+        // Whitespace-separated drawer keys, on the Fields container. `required` is per-TAG, so the
         // container is its natural scope.
         cur.requiredIds = t
           .slice(':REQUIRED:'.length)
@@ -444,8 +424,8 @@ export function parse(content: string): OrgBlock[] {
         const colon = rest.indexOf(':')
         if (colon !== -1) {
           // `:key+:` adds a value to `key`, as in Org: Aleph writes a
-          // field's later values that way, and reads the plain repeat
-          // older files hold.
+          // field's later values that way. A plain repeat, as typed in
+          // Emacs, is another value too.
           const written = rest.slice(0, colon)
           const key = written.endsWith('+') ? written.slice(0, -1) : written
           const value = rest.slice(colon + 1).trim()

@@ -856,9 +856,6 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           protectedBlock={false}
           // The page shows the title's list: "View…" sets how (V1).
           listView={takesView}
-          // The main process answers whether it can become Fields or
-          // Template; asking is only worth it somewhere under a tag.
-          onTagPage={ancestorIds.includes(TAGS_BLOCK_ID)}
           onKindChanged={() => bump([`children:${parentId ?? 'null'}`])}
           onAddTag={() => setTagInputOpen(true)}
           onEditNote={openNote}

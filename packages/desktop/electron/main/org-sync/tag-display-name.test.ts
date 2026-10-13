@@ -80,25 +80,4 @@ describe('a tag block keeps its Org name', () => {
       expect(tagBlocks(ctx)).toEqual([{ id: TWIN, content: '!!!' }])
     })
   })
-
-  it('repairs a workspace already hit: one tag, with its fields, bound where the carriers are', () => {
-    withCtx((ctx) => {
-      loadWorkspace(ctx.db, HIT)
-      expect(tagBlocks(ctx)).toEqual([{ id: SPACED, content: 'recipe_book' }])
-      const bound = ctx.db.prepare('SELECT tag, property_id FROM tag_properties').all()
-      expect(bound).toEqual([{ tag: 'recipe_book', property_id: SERVINGS }])
-
-      const out = serializeWorkspace(ctx.db)
-      expect(out).not.toContain('recipe book')
-      expect(out.match(/^\*+ recipe_book$/gm)).toHaveLength(1)
-    })
-  })
-
-  it('leaves both alone when the twin holds something of its own', () => {
-    const twinWithRow = HIT.replace(`*** recipe_book\n${drawer(TWIN)}`, `*** recipe_book\n${drawer(TWIN)}**** a note row\n`)
-    withCtx((ctx) => {
-      loadWorkspace(ctx.db, twinWithRow)
-      expect(tagBlocks(ctx).map(t => t.content)).toEqual(['recipe book', 'recipe_book'])
-    })
-  })
 })

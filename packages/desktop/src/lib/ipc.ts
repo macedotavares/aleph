@@ -1072,14 +1072,6 @@ export async function addTagSlotRow(tagBlockId: string, kind: TagContainerKind):
 }
 
 /** Which containers a row on a tag page could become. */
-export async function tagChildPromotions(blockId: string): Promise<TagContainerKind[]> {
-  return invoke<TagContainerKind[]>('tag_child_promotions', { blockId })
-}
-
-export async function promoteTagChild(blockId: string, kind: TagContainerKind): Promise<SettledTagChild> {
-  return invoke<SettledTagChild>('promote_tag_child', { blockId, kind })
-}
-
 /** A plain row just left on a tag page: becomes a container, or goes into Template. */
 export async function settleTagChild(blockId: string): Promise<SettledTagChild | null> {
   return invoke<SettledTagChild | null>('settle_tag_child', { blockId })

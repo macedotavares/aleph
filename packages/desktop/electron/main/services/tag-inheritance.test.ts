@@ -70,7 +70,7 @@ const SOURCE =
   heading(3, 'shelf', SEARCH, ':KIND: search\n') +
   heading(2, 'Tags', TAGS) +
   heading(3, 'task', TASK, ':COLOR: teal\n') +
-  heading(4, 'Fields', TASK_FIELDS, `:KIND: fields\n:REQUIRED: ${PRIORITY}\n`) +
+  heading(4, 'Fields', TASK_FIELDS, `:KIND: fields\n:REQUIRED: priority\n`) +
   `***** [[ref:${PRIORITY}][priority]]\n` +
   `***** [[ref:${DUE}][due]]\n` +
   heading(4, 'Template', TASK_TEMPLATE, ':KIND: template\n') +

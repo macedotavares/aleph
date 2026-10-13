@@ -41,8 +41,6 @@ interface BlockMenuProps {
   protectedBlock: boolean
   /** The block's kind is not the user's to change here (a calendar day). */
   kindFixed?: boolean | undefined
-  /** The rendering sits on a tag page: it may become the tag's Fields or Template. */
-  onTagPage?: boolean | undefined
   /** After a kind change, so the surface can reveal what appeared. */
   onKindChanged?: (() => void) | undefined
   onAddTag?: (() => void) | undefined
@@ -100,7 +98,6 @@ export function BlockMenu({
   onMoved,
   protectedBlock,
   kindFixed,
-  onTagPage,
   onKindChanged,
   onAddTag,
   addTagMultiCount,
@@ -129,7 +126,6 @@ export function BlockMenu({
   const { otherNamesAllowed, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
     protectedBlock,
     kindFixed: kindFixed ?? false,
-    onTagPage: onTagPage ?? false,
     onKindChanged,
     editorRef,
     placement: movablePlacement,

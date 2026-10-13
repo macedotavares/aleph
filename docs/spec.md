@@ -903,14 +903,13 @@ identified by `:KIND:`:
   while nobody edits it (FD2), so "this node" in it finds each block's
   own.
 
-A new tag has its Fields from the start, empty (2026-10-13); a tag made
-before then has none until asked for. The page offers "+ Add field" (after
-Fields, or first when there is none) and "+ Add template content" (until a
-Template exists), and the row menu offers "Turn into Fields" and "Turn into
-Template". A new row typed directly on the tag waits for its name:
-"Template" makes that container, and anything else moves into the
-Template, "Fields" included. Named rows, drags and pastes go into the Template at
-once. Nothing is promoted to a container by its name on load.
+A tag has its Fields from the start, empty (2026-10-13), whether it is
+typed as `#tag`, named in the Tags list, or typed under Tags in Emacs (the
+load gives it one). The page offers "+ Add field" after Fields and "+ Add
+template content" until a Template exists. A new row typed directly on the
+tag waits for its name, then moves into the Template, whatever the name
+("Fields" and "Template" included); named rows, drags and pastes go into
+the Template at once. No row becomes a container by its name or a menu.
 
 **Inheritance.** A tag extends other tags, set on a `◦ Extends` settings row
 under its Colour row, and kept on the tag block as `:EXTENDS: task`, by name,
@@ -2751,7 +2750,7 @@ Right-click on a row (Ctrl+click on the Mac), with the entries its role
 allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
 Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · View… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
-block · Turn into Fields / Turn into Template · Show in graph · Duplicate /
+block · Show in graph · Duplicate /
 Duplicate N blocks · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
@@ -3512,7 +3511,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 `:TYPE:`, `:MULTI:`, and `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
 and `:DEFAULT:` only when they differ from the defaults. The
-reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
+reserved keys are `ID CREATED UPDATED ALIASES TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
 QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
@@ -3581,16 +3580,16 @@ read back as several values.
   index, with its note, its `Options` container and any other content.
 - **Favorites**: pins, as placement lines.
 
-**Read from older files, and no longer written**: `:SCHEMA:` and `:SCHEMA_KEYS:` on tag
-blocks, bindings as link lines directly under a tag, level-1 `* Tags` and
-`* Properties`, bare epoch `:CREATED:`, space-joined values, `-` in tag
-names, `:REQUIRED:` holding definition IDs, and anchors in the wrong place
-(moved to their parent with their subtrees).
+**Read from older files, and no longer written**: level-1 `* Tags` and
+`* Properties`, bare epoch `:CREATED:`, space-joined values, and anchors in
+the wrong place (moved to their parent with their subtrees). These go as
+`docs/plans/no-legacy-paths.md` is worked through: Aleph keeps no reader
+for what an older build wrote.
 
 **Repairs at load.** Loading runs a fixed sequence of repair passes: blocks
-present in the file come out of the trash; tags with spaces or `-` are
-folded into their canonical names; each tag gets its containers and copies of
-system containers are removed; templates reach every tagged block; link
+present in the file come out of the trash; each tag gets its Fields, and
+a heading typed under a tag goes into its Template; templates reach every
+tagged block; link
 targets with no heading are rebuilt; duplicate placements collapse; schema
 and calendar blocks leave the Library; the calendar is sorted; and the
 Library's filing is reconciled. Each one is idempotent. They run on a

@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react'
+import { useCallback, type RefObject } from 'react'
 import {
   ANCHOR_BLOCK_IDS,
   CODE_KIND,
   CONTAINER_KINDS,
-  FIELDS_KIND,
   PROPERTIES_BLOCK_ID,
-  TEMPLATE_KIND,
   TRAIL_KIND,
   blockUrl,
   type BlockKind,
   type Placement,
-  type TagContainerKind,
 } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -52,8 +49,6 @@ export interface BlockMenuActions {
   onTurnIntoSearch?: (() => void) | undefined
   onTurnIntoPlain?: (() => void) | undefined
   onTurnIntoTrail?: (() => void) | undefined
-  onTurnIntoFields?: (() => void) | undefined
-  onTurnIntoTemplate?: (() => void) | undefined
   // Code blocks (C3): a plain row into one, one back into rows, and its
   // language picker.
   onTurnIntoCode?: (() => void) | undefined
@@ -78,12 +73,6 @@ export interface BlockMenuOptions {
   /** Called after a kind change, so the surface can reveal what appeared. */
   onKindChanged?: (() => void) | undefined
   /**
-   * The row sits on a tag page, where it may be able to become the tag's
-   * Fields or Template. Only then is the main process asked — the answer
-   * depends on which containers the tag already has.
-   */
-  onTagPage?: boolean
-  /**
    * The editor holding the block's text, when the surface has one: a kind
    * change that rewrites the text saves what it holds first, and reads it.
    */
@@ -105,7 +94,7 @@ export function useBlockMenuActions(
   const { navigateToGraphFocused } = useNavigationContext()
   const history = useHistory()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false, editorRef, placement, onPickLanguage, namesFixed = false } = opts
+  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, editorRef, placement, onPickLanguage, namesFixed = false } = opts
   const isSearchKind = blockKind === 'search'
   const isCodeKind = blockKind === CODE_KIND
   const isTrailKind = blockKind === TRAIL_KIND
@@ -139,30 +128,6 @@ export function useBlockMenuActions(
     await materializeSearchAsPlain(blockId)
     onKindChanged?.()
     bump([`block:${blockId}`, `children:${blockId}`, `search:${blockId}`])
-  }, [blockId, bump, onKindChanged])
-
-  // "Turn into Fields / Template" (decision C3's menu half). Asked again on
-  // every global bump, which is what adding or removing a container sends.
-  const { version } = useDataVersion()
-  const [promotions, setPromotions] = useState<TagContainerKind[]>([])
-  useEffect(() => {
-    if (!onTagPage || blockKind !== null) {
-      setPromotions([])
-      return
-    }
-    let cancelled = false
-    localDataService
-      .tagChildPromotions(blockId)
-      .then((kinds) => { if (!cancelled) setPromotions(kinds) })
-      .catch(() => { if (!cancelled) setPromotions([]) })
-    return () => { cancelled = true }
-  }, [blockId, blockKind, onTagPage, version])
-
-  const turnIntoContainer = useCallback(async (kind: TagContainerKind) => {
-    const receipt = await localDataService.promoteTagChild(blockId, kind)
-    historyStore.run({ kind: 'settleTagChild', receipt }, blockId)
-    onKindChanged?.()
-    bump()
   }, [blockId, bump, onKindChanged])
 
   // The text as the row holds it now: its pending save goes first, so the
@@ -225,8 +190,6 @@ export function useBlockMenuActions(
     onTurnIntoSearch: !isSearchKind && !isCodeKind && !isTrailKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : isTrailKind ? () => void trailToPlain() : undefined,
     onTurnIntoTrail: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeTrail() : undefined,
-    onTurnIntoFields: promotions.includes(FIELDS_KIND) ? () => turnIntoContainer(FIELDS_KIND) : undefined,
-    onTurnIntoTemplate: promotions.includes(TEMPLATE_KIND) ? () => turnIntoContainer(TEMPLATE_KIND) : undefined,
     onTurnIntoCode: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeCode() : undefined,
     onTurnIntoText: isCodeKind && !surfaceKindFixed && placement ? () => void makeText() : undefined,
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,

@@ -45,8 +45,6 @@ interface BlockContextMenuProps {
   // A plain row into a trail (TR1): its children become its stops.
   onTurnIntoTrail?: (() => void) | undefined
   // A row on a tag page that can become the tag's Fields or Template.
-  onTurnIntoFields?: (() => void) | undefined
-  onTurnIntoTemplate?: (() => void) | undefined
   // Code blocks (C3): a plain row into one; a code block's language, and
   // the block back into rows.
   onTurnIntoCode?: (() => void) | undefined
@@ -148,8 +146,6 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
     add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
     add('turn-into-text', 'Turn into text', p.onTurnIntoText)
     add('language', 'Language…', p.onPickLanguage)
-    add('turn-into-fields', 'Turn into Fields', p.onTurnIntoFields)
-    add('turn-into-template', 'Turn into Template', p.onTurnIntoTemplate)
   })
   // Where it sits.
   group(() => {

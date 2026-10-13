@@ -84,6 +84,12 @@ only a note on this day
 :END:
 **** task
 what a task is for
+***** Fields
+:PROPERTIES:
+:ID: 0e000000-0000-4000-a000-0000000000f1
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
 *** Properties
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000005

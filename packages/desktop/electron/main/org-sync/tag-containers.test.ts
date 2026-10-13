@@ -1,9 +1,8 @@
-// A tag's bindings are real clones under a `Fields` container.
+// A tag's bindings are real clones under its `Fields` container.
 //
-// Stage 5 of docs/plans/tag-property-outline.md (decisions #1, #7, #8).
-// The `:SCHEMA:` drawer this replaces held a bare uuid list: invisible to a
-// human reading the org file, unverifiable by the parser, and silent when it
-// lost entries — which is how all 17 tags lost their bindings, twice.
+// Stage 5 of docs/plans/tag-property-outline.md (decisions #1, #7, #8): a
+// binding is a `[[ref:…]]` line inside Fields, readable in Emacs, and every
+// tag has its Fields (2026-10-13).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -61,23 +60,14 @@ const TAIL = `** Properties
 :END:
 `
 
-/** Encoding A — the `:SCHEMA:` drawer, plus loose template children. */
-const SCHEMA_DRAWER = `${HEAD}*** album
-:PROPERTIES:
-:SCHEMA: ${AUTHOR} ${RATING}
-:END:
-**** Tracklist
-**** Notes
-${TAIL}`
-
-/** Encoding D — what this stage writes. */
+/** A tag with its Fields and Template. */
 const CONTAINERS = `${HEAD}*** album
 **** Fields
 :PROPERTIES:
 :ID: cc000000-0000-4000-a000-000000000001
 :CREATED: ${STAMP}
 :KIND: fields
-:REQUIRED: ${RATING}
+:REQUIRED: rating
 :END:
 ***** [[ref:${AUTHOR}][author]]
 ***** [[ref:${RATING}][Rating]]
@@ -123,34 +113,19 @@ function containerChildren(ctx: Ctx, kind: string): string[] {
   ).map(r => r.content)
 }
 
-describe('migrating a tag off the :SCHEMA: drawer', () => {
-  it('turns the drawer into Fields clones and the loose children into Template', () => {
+describe('a tag typed in Emacs', () => {
+  it('takes its Fields, and a heading under it goes into Template', () => {
     const out = withCtx((ctx) => {
-      loadWorkspace(ctx.db, SCHEMA_DRAWER)
+      loadWorkspace(ctx.db, `${HEAD}*** lonely\n**** Tracklist\n${TAIL}`)
       return serializeWorkspace(ctx.db)
     })
-    expect(out).toContain(':KIND: fields')
-    expect(out).toContain(`***** [[ref:${AUTHOR}][author]]`)
-    expect(out).toContain(`***** [[ref:${RATING}][Rating]]`)
-    expect(out).toContain(':KIND: template')
-    expect(out).toContain('***** Tracklist')
-    expect(out).toContain('***** Notes')
-    // The drawer it replaces is gone.
-    expect(out).not.toContain(':SCHEMA:')
+    expect(out).toMatch(/^(\*+) lonely\n(?:.*\n)*?\1\* Fields\n:PROPERTIES:\n(?:.*\n)*?:KIND: fields\n/m)
+    expect(out).toMatch(/^(\*+) Template\n:PROPERTIES:\n(?:.*\n)*?:KIND: template\n:END:\n\1\* Tracklist\n/m)
   })
 
-  it('keeps the bindings, in order, through the migration', () => {
-    const got = withCtx((ctx) => {
-      loadWorkspace(ctx.db, SCHEMA_DRAWER)
-      loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
-      return bindings(ctx)
-    })
-    expect(got).toEqual([AUTHOR, RATING])
-  })
-
-  it('is idempotent — a second migration adds no second container', () => {
+  it('is stable: a second load adds no second container', () => {
     const counts = withCtx((ctx) => {
-      loadWorkspace(ctx.db, SCHEMA_DRAWER)
+      loadWorkspace(ctx.db, `${HEAD}*** lonely\n**** Tracklist\n${TAIL}`)
       loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
       loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
       return ctx.db
@@ -161,30 +136,6 @@ describe('migrating a tag off the :SCHEMA: drawer', () => {
       { kind: 'fields', n: 1 },
       { kind: 'template', n: 1 },
     ])
-  })
-
-  it('settles byte-stably after the one-way transition', () => {
-    const [once, twice] = withCtx((ctx) => {
-      loadWorkspace(ctx.db, SCHEMA_DRAWER)
-      const first = serializeWorkspace(ctx.db)
-      loadWorkspace(ctx.db, first)
-      const second = serializeWorkspace(ctx.db)
-      loadWorkspace(ctx.db, second)
-      return [second, serializeWorkspace(ctx.db)] as const
-    })
-    expect(twice).toBe(once)
-  })
-
-  it('gives a bare tag no containers at all', () => {
-    // Thirty-four empty containers across seventeen tags would be exactly the
-    // drawer noise this shape exists to remove.
-    const out = withCtx((ctx) => {
-      loadWorkspace(ctx.db, `${HEAD}*** lonely\n${TAIL}`)
-      return serializeWorkspace(ctx.db)
-    })
-    expect(out).toContain('*** lonely')
-    expect(out).not.toContain(':KIND: fields')
-    expect(out).not.toContain(':KIND: template')
   })
 })
 
@@ -212,9 +163,9 @@ describe('reading the container encoding', () => {
     expect(out).toContain(':REQUIRED: rating\n')
   })
 
-  it('reads :REQUIRED: by drawer key as well as by id', () => {
+  it('reads :REQUIRED: by drawer key', () => {
     const required = withCtx((ctx) => {
-      loadWorkspace(ctx.db, CONTAINERS.replace(`:REQUIRED: ${RATING}`, ':REQUIRED: rating author'))
+      loadWorkspace(ctx.db, CONTAINERS.replace(':REQUIRED: rating', ':REQUIRED: rating author'))
       return (
         ctx.db
           .prepare('SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1 ORDER BY position')
@@ -282,7 +233,7 @@ describe('a tag with NO Template container', () => {
   // blocks in the real workspace. `CONTAINERS` has a Template container, so
   // the fixture never took `syncTagTemplate`'s fallback to the tag block —
   // and that fallback cloned `Fields` onto every block carrying the tag.
-  const NO_TEMPLATE = SCHEMA_DRAWER.replace('**** Tracklist\n**** Notes\n', '')
+  const NO_TEMPLATE = CONTAINERS.replace(/\*\*\*\* Template\n(?:.*\n)*?\*\*\*\*\* Tracklist\n/, '')
 
   it('broadcasts nothing at all', () => {
     const seeded = withCtx((ctx) => {
@@ -310,48 +261,8 @@ describe('a tag with NO Template container', () => {
           .get() as { n: number }
       ).n
     })
-    // Only the tag's own `Fields`, created by the migration.
+    // Only the tag's own `Fields`.
     expect(containers).toBe(1)
-  })
-
-  it('sweeps copies an older build already made', () => {
-    // The repair for the damage that shipped. A copy whose
-    // `template_source_id` points at a container should never have existed,
-    // so it is trashed on the next load — along with its children, which are
-    // as meaningless as the container.
-    const remaining = withCtx((ctx) => {
-      loadWorkspace(ctx.db, CONTAINERS)
-      const fieldsId = ctx.db
-        .prepare("SELECT id FROM blocks WHERE kind = 'fields'")
-        .get() as { id: string }
-      const copyId = 'dd000000-0000-4000-a000-000000000001'
-      const now = Date.now()
-      ctx.db
-        .prepare(
-          'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
-            "VALUES (?, 'Fields', NULL, 'album', ?, ?, ?)",
-        )
-        .run(copyId, fieldsId.id, now, now)
-      ctx.db
-        .prepare(
-          'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-        )
-        .run('dd000000-0000-4000-a000-0000000000p1', copyId, 'aa000000-0000-4000-a000-000100000001', 'a0', now)
-
-      loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
-      return (
-        ctx.db
-          .prepare(
-            "SELECT COUNT(*) AS n FROM blocks WHERE content = 'Fields' " +
-              'AND template_source_id IS NOT NULL ' +
-              // Trashing leaves the row in `blocks`; the org writer is what
-              // drops it, so "gone" means "no longer reachable".
-              'AND id NOT IN (SELECT block_id FROM trash)',
-          )
-          .get() as { n: number }
-      ).n
-    })
-    expect(remaining).toBe(0)
   })
 })
 
@@ -395,7 +306,7 @@ describe('a new tag (Miguel\'s answer of 2026-10-08, asked again 2026-10-13)', (
 })
 
 describe('binding a property through the service', () => {
-  it('creates the container on first use and places a ref clone', () => {
+  it('places a ref clone in the tag\'s Fields', () => {
     const out = withCtx((ctx) => {
       loadWorkspace(ctx.db, `${HEAD}*** album\n${TAIL}`)
       addTagProperty(ctx, 'album', AUTHOR)
@@ -418,36 +329,3 @@ describe('binding a property through the service', () => {
   })
 })
 
-describe('the legacy encodings still load', () => {
-  it('reads the pre-Stage-2 child-link form', () => {
-    const src = `${HEAD}*** album\n**** [[id:${AUTHOR}][author]]\n**** [[id:${RATING}][Rating]]\n${TAIL}`
-    const got = withCtx((ctx) => {
-      loadWorkspace(ctx.db, src)
-      return bindings(ctx)
-    })
-    expect(got).toEqual([AUTHOR, RATING])
-  })
-
-  it('reads :SCHEMA_KEYS:, the name-based form', () => {
-    const src = `${HEAD}*** album\n:PROPERTIES:\n:SCHEMA_KEYS: author,Rating\n:END:\n${TAIL}`
-    const got = withCtx((ctx) => {
-      loadWorkspace(ctx.db, src)
-      return bindings(ctx)
-    })
-    expect(got).toEqual([AUTHOR, RATING])
-  })
-
-  it('migrates the child-link form to containers on the next save', () => {
-    const src = `${HEAD}*** album\n**** [[id:${AUTHOR}][author]]\n**** Tracklist\n${TAIL}`
-    const { out, tmpl } = withCtx((ctx) => {
-      loadWorkspace(ctx.db, src)
-      const out = serializeWorkspace(ctx.db)
-      loadWorkspace(ctx.db, out)
-      return { out, tmpl: containerChildren(ctx, 'template') }
-    })
-    expect(out).toContain(':KIND: fields')
-    expect(out).toContain(`***** [[ref:${AUTHOR}][author]]`)
-    // The loose child was template content and stays template content.
-    expect(tmpl).toEqual(['Tracklist'])
-  })
-})

@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { MONTH_NAMES, canonicalTagName, generateKeyBetween, normalizeTagColorName } from '@aleph/shared'
+import { MONTH_NAMES, generateKeyBetween, isTagColorName } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -26,7 +26,6 @@ import {
   DAYS_BLOCK_ID,
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
-  OPTIONS_KIND,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   SCHEMA_BLOCK_ID,
@@ -47,9 +46,8 @@ import { stripOrgLinks } from '../services/placements.js'
 import { readDrawerView } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { namesColumn, normalizeNames } from '../services/names.js'
-import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
-import { inheritedTagFields, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
+import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -172,8 +170,6 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     for (const id of ANCHOR_IDS) {
       insertAnchor.run(id, ANCHOR_LABELS[id] ?? '', parsedAnchorCreated.get(id) ?? anchorFallback, now)
     }
-
-    if (tableExists(db, 'tag_schemas')) db.prepare('DELETE FROM tag_schemas').run()
 
     const propDefIdByBlock = loadPropertyDefinitions(db, blocks, now)
     loadTagProperties(db, blocks, now)
@@ -344,28 +340,11 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
   const insertTagProp = db.prepare(
     'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
   )
-  const findDefByName = db.prepare(
-    'SELECT pd.id AS id FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?',
-  )
-  const insertBlock = db.prepare(
-    'INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-  )
-  const insertPlacement = db.prepare(
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  const insertDef = db.prepare(
-    "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'text', 1, ?, ?)",
-  )
   const requiredByTag: Array<[string, string]> = []
-  const hasTagSchemas = tableExists(db, 'tag_schemas')
-  const insertTagSchema = hasTagSchemas
-    ? db.prepare('INSERT OR IGNORE INTO tag_schemas (tag, key, created_at) VALUES (?, ?, ?)')
-    : null
-
   let tagsLevel: number | null = null
   let currentTag: string | null = null
   let position = 0
-  // Whether the walk is inside a `:KIND: fields` container (encoding D).
+  // Whether the walk is inside a tag's `:KIND: fields` container.
   let inFields = false
 
   for (const block of blocks) {
@@ -390,40 +369,10 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
       currentTag = block.content
       position = 0
       inFields = false
-
-      // (A) legacy :SCHEMA: — a drawer listing definition ids. Nothing
-      // writes it now; the current encoding is (D) below.
-      if (block.schemaIds.length > 0) {
-        block.schemaIds.forEach((id, i) => insertTagProp.run(currentTag, id, i, now))
-        continue
-      }
-
-      // (B) legacy :SCHEMA_KEYS: — property NAMES, minted if unknown. This is
-      // the only path that can create a definition without it appearing under
-      // the Properties anchor.
-      if (block.schemaKeys.length > 0) {
-        for (const key of block.schemaKeys) {
-          const found = findDefByName.get(key) as { id: string } | undefined
-          let defId = found?.id
-          if (defId === undefined) {
-            defId = randomUUID()
-            insertBlock.run(defId, key, now, now)
-            // After the Properties anchor's last row, as a valid key. The port
-            // wrote `a${position}`, which is invalid from 10 on and sorts
-            // `a10` before `a2`.
-            insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, positionAfterLast(db, PROPERTIES_BLOCK_ID), now)
-            insertDef.run(defId, now, now)
-          }
-          insertTagProp.run(currentTag, defId, position, now)
-          insertTagSchema?.run(currentTag, key, now)
-          position += 1
-        }
-      }
       continue
     }
 
-    // A tag's containers. Entering `Fields` resets the binding counter so
-    // encoding D numbers from zero even when a legacy encoding already ran.
+    // A tag's containers: its bindings are the sole links in its Fields.
     if (block.level === tagsLevel + 2 && currentTag !== null) {
       if (block.kind === FIELDS_KIND) {
         inFields = true
@@ -434,18 +383,10 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
         continue
       }
       inFields = false
-      // (C) pre-Stage-2 encoding — a grandchild whose whole content is a
-      // sole id-link. Live in workspace.org and both backups. Note this uses
-      // the id-only form, never `ref:`.
-      const link = parseOrgLink(block.content)
-      if (link !== null) {
-        insertTagProp.run(currentTag, link.uuid, position, now)
-        position += 1
-      }
       continue
     }
 
-    // (D) current encoding — a sole link inside the tag's Fields container.
+    // A binding: a sole link inside the tag's Fields container.
     if (inFields && block.level === tagsLevel + 3 && currentTag !== null) {
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null) {
@@ -458,8 +399,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
 
   // Applied after the walk: the rows have to exist before they can be
   // flagged, and a `:REQUIRED:` entry naming a binding the tag does not hold
-  // is simply dropped by the WHERE clause. An entry is a field's drawer key,
-  // or its definition id in a file written before 2026-09-28.
+  // is simply dropped by the WHERE clause. An entry is a field's drawer key.
   const defs = db
     .prepare('SELECT pd.id AS id, b.content AS name FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
     .all() as Array<{ id: string; name: string }>
@@ -469,7 +409,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
     'UPDATE tag_properties SET required = 1 WHERE tag = ? AND property_id = ?',
   )
   for (const [tag, entry] of requiredByTag) {
-    const id = defIds.has(entry) ? entry : resolveDrawerKey(entry, defIds, slugToIds)
+    const id = resolveDrawerKey(entry, defIds, slugToIds)
     if (id !== null) setRequired.run(tag, id)
   }
 }
@@ -748,13 +688,10 @@ function loadBlockTree(
     if (parentId !== null && !isValueHeading) {
       insertPlacement.run(randomUUID(), blockId, parentId, nextPosition(parentId), now)
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
-      // under Tags when it is one of the twelve names, or one of the first
-      // palette's retired names, which read as their Carbon replacement and
-      // hold it from the next save. Anything else reads as unset, and the
-      // repair pass assigns one the next save writes.
-      if (parentId === TAGS_BLOCK_ID) {
-        const color = normalizeTagColorName(block.color)
-        if (color !== null) insertTagColor.run(blockId, color)
+      // under Tags when it is one of the twelve names. Anything else reads as
+      // unset, and the repair pass assigns one the next save writes.
+      if (parentId === TAGS_BLOCK_ID && isTagColorName(block.color)) {
+        insertTagColor.run(blockId, block.color)
       }
       // The tags it extends (docs/plans/t7-tag-inheritance.md), kept on a
       // block directly under Tags and resolved once every tag is read.
@@ -880,14 +817,10 @@ function loadBlockTree(
 // ---------------------------------------------------------------------------
 
 /**
- * Create each tag's `Fields` / `Template` containers and move its existing
- * content into them.
- *
- * A tag block's children used to mean two different things at once: sole-link
- * headings were schema bindings and everything else was the template. The two
- * containers separate them, and `:KIND:` identifies each one — by name would
- * mean a typo in Emacs destroys a tag's schema, by position would mean a
- * reorder does.
+ * Each tag's `Fields`, which every tag has, and its loose children (headings
+ * typed under the tag in Emacs) moved into its `Template`. `:KIND:`
+ * identifies each container: by name would mean a typo in Emacs destroys a
+ * tag's schema, by position would mean a reorder does.
  */
 function ensureTagContainers(db: Database, now: number): void {
   const tagBlocks = db
@@ -932,8 +865,9 @@ function ensureTagContainers(db: Database, now: number): void {
       r => r.property_id,
     )
     let fieldsId = (findContainer.get(tag.id, FIELDS_KIND) as { id: string } | undefined)?.id
-    // A tag that inherits fields (T7) lists them in its Fields, so it has one.
-    if (fieldsId === undefined && (bindings.length > 0 || inheritedTagFields(db, tag.name).length > 0)) {
+    // A tag has its Fields from the start (2026-10-13); one typed in Emacs
+    // has none yet, and takes it here, first under the tag.
+    if (fieldsId === undefined) {
       fieldsId = randomUUID()
       insertContainer.run(fieldsId, 'Fields', FIELDS_KIND, now, now)
       insertPlacement.run(randomUUID(), fieldsId, tag.id, indexToKey(0), now, 0)
@@ -972,91 +906,6 @@ function ensureTagContainers(db: Database, now: number): void {
         reparent.run(templateId, key, row.placement_id)
       })
     }
-  }
-}
-
-/**
- * Tag blocks saved under their display name. From 2026-09-27 the Tags outline
- * showed a tag's `_` as a space, and Enter at the end of a tag's row stored
- * the spaced form in the tag block: its carriers kept `recipe_book`, the
- * block said `recipe book`, fields added then bound to the spaced name, and
- * the next load made a second, empty `recipe_book` block for the carriers.
- * `updateBlock` now stores a tag block's name in Org form; this repairs a
- * workspace already hit. The spaced block takes its Org name back, with its
- * bindings, template marks and saved queries, and the empty twin goes: the
- * loader made it, and nothing was ever written in it. A twin that holds
- * anything is a merge, for the user, and both stay as they are.
- */
-function foldSpacedTagBlocks(db: Database, now: number): void {
-  const spaced = db
-    .prepare(
-      'SELECT b.id AS id, b.content AS name FROM blocks b JOIN placements p ON p.block_id = b.id ' +
-        "WHERE p.parent_id = ? AND b.content LIKE '% %' AND b.id NOT IN (SELECT block_id FROM trash)",
-    )
-    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
-  for (const { id, name } of spaced) {
-    const next = canonicalTagName(name)
-    if (next === '' || next === name) continue
-    const twins = db
-      .prepare(
-        'SELECT b.id AS id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
-          'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash)',
-      )
-      .all(TAGS_BLOCK_ID, next, id) as Array<{ id: string }>
-    if (twins.some(t => !isEmptyTagTwin(db, t.id, next))) {
-      console.warn(`[org] tag block "${name}" keeps its name: "${next}" is a tag with content of its own`)
-      continue
-    }
-    const trash = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
-    for (const t of twins) trash.run(t.id, now)
-    db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(next, now, id)
-    db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(next, name)
-    db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(next, name)
-    db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(next, name)
-    rewriteSavedQueries(db, 'tag', 'tag', name, next, now)
-    rewriteSavedQueries(db, 'tag', 'tags', name, next, now)
-  }
-}
-
-/** A tag block nobody wrote in: no rows, no note, no fields, nothing pointing at it. */
-function isEmptyTagTwin(db: Database, id: string, name: string): boolean {
-  const holds = db
-    .prepare(
-      'SELECT ' +
-        "((SELECT note FROM blocks WHERE id = ?) != '') " +
-        '+ EXISTS(SELECT 1 FROM placements p WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash)) ' +
-        '+ EXISTS(SELECT 1 FROM tag_properties WHERE tag = ?) ' +
-        '+ EXISTS(SELECT 1 FROM block_property_values WHERE ref_block_id = ?) ' +
-        "+ EXISTS(SELECT 1 FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 OR instr(content, '[[ref:' || ? || ']') > 0) " +
-        'AS n',
-    )
-    .get(id, id, name, id, id, id) as { n: number }
-  return holds.n === 0
-}
-
-function renameTagsOrgCannotRead(db: Database): void {
-  const names = (
-    db
-      .prepare(
-        'SELECT tag AS name FROM block_tags UNION SELECT tag FROM tag_properties ' +
-          'UNION SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id ' +
-          'WHERE p.parent_id = ?',
-      )
-      .all(TAGS_BLOCK_ID) as Array<{ name: string }>
-  ).map(r => r.name)
-  const taken = new Set(names)
-  // The load flushes the file itself once it is done.
-  const ctx = { db, requestOrgSync: () => {} }
-  for (const name of names) {
-    if (!name.includes('-')) continue
-    const next = name.replace(/-/g, '_')
-    if (taken.has(next)) {
-      console.warn(`[org] tag "${name}" keeps its "-": "${next}" is already a tag`)
-      continue
-    }
-    renameTag(ctx, name, next)
-    taken.delete(name)
-    taken.add(next)
   }
 }
 
@@ -1195,35 +1044,11 @@ function runRepairPasses(
       '  AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)',
   ).run(now)
 
-  // 3a. Tag names Org can read. Until 2026-09-27 a typed name had its spaces
-  //     and punctuation turned into `-`, which Org's tag grammar does not
-  //     allow: Emacs and uniorg read `:nova-etiqueta:` as part of the
-  //     heading's title. Every such tag takes `_` in place of `-`, once,
-  //     through the rename the Tags outline uses, so its carriers, its tag
-  //     block, template copies, `Fields` bindings and saved queries follow.
-  //     A name whose `_` form is already taken stays as it is: two tags
-  //     becoming one is a merge, and a merge is not a repair's to make.
-  //
-  //     Before 3b and 4, so the containers and the broadcast see the new
-  //     names.
-  foldSpacedTagBlocks(db, now)
-  renameTagsOrgCannotRead(db)
-
-  // 3b. Give every tag its `Fields` and `Template` containers.
-  //
-  //     This IS the migration off the `:SCHEMA:` drawer (decisions #1/#8).
-  //     The loader accepts all four binding encodings and fills
-  //     `tag_properties`; here the bindings it found become real `ref:`
-  //     clones under a container, and the serializer then only ever writes
-  //     the new shape. Idempotent, so it is a no-op from the second launch.
-  //
-  //     Containers are created only when there is something to put in them.
-  //     Thirty-four empty containers across seventeen tags would be exactly
-  //     the drawer noise this shape exists to remove.
-  //
-  //     MUST run before the template broadcast below: once `Fields` is a
-  //     child of the tag block, a broadcast sourced from the tag block would
-  //     clone the container itself onto every tagged block in the workspace.
+  // 3b. Every tag's `Fields`, and a heading typed under a tag in Emacs into
+  //     its `Template` (`ensureTagContainers`). MUST run before the template
+  //     broadcast below: once `Fields` is a child of the tag block, a
+  //     broadcast sourced from the tag block would clone the container onto
+  //     every tagged block in the workspace.
   ensureTagContainers(db, now)
 
   // 3b'. Give every tag a colour (docs/plans/tag-colours.md). A tag typed in
@@ -1232,40 +1057,6 @@ function runRepairPasses(
   //      sync after this load writes it to the file. Idempotent: a tag with
   //      a colour keeps it.
   ensureTagColors(db)
-
-  // 3c. Remove template copies that were cloned from a system container.
-  //
-  //     A `Fields` / `Template` / `Options` block is structure, never
-  //     content, so a copy of one should never have existed. A `syncTagTemplate`
-  //     that fell back to the tag block when a tag had no `Template`
-  //     container put one on every block carrying that tag — about 180 of
-  //     them in the author's workspace before it was caught.
-  //
-  //     Matched by `template_source_id` pointing at a container, so it only
-  //     ever removes blocks this bug created. Their children go with them:
-  //     a cloned container's contents are as meaningless as the container.
-  {
-    const bad = db
-      .prepare(
-        'SELECT b.id AS id FROM blocks b JOIN blocks src ON src.id = b.template_source_id ' +
-          'WHERE src.kind IN (?, ?, ?)',
-      )
-      .all(FIELDS_KIND, TEMPLATE_KIND, OPTIONS_KIND) as Array<{ id: string }>
-    if (bad.length > 0) {
-      const trash = db.prepare(
-        'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)',
-      )
-      const kids = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?')
-      const seen = new Set<string>()
-      const sweep = (id: string): void => {
-        if (seen.has(id)) return
-        seen.add(id)
-        trash.run(id, now)
-        for (const k of kids.all(id) as Array<{ block_id: string }>) sweep(k.block_id)
-      }
-      for (const row of bad) sweep(row.id)
-    }
-  }
 
   // 4. Broadcast each tag's template. Catches drift from direct org edits and
   //    brings blocks tagged before the template existed up to date.

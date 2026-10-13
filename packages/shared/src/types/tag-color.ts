@@ -45,33 +45,6 @@ export function isTagColorName(value: unknown): value is TagColorName {
 }
 
 /**
- * Retired names, each mapped to the entry that replaced it. The first
- * palette's six (before 2026-10-01) went to the Carbon entry nearest each
- * old hue, a bijection onto the names that palette didn't have; navy
- * (Carbon 12, retired 2026-10-11) is read as the neutral that took its
- * place, and so is indigo, which was read as navy. The loader reads them
- * through `normalizeTagColorName`, and the session's first save, which
- * renders the whole file, writes the current name.
- */
-export const LEGACY_TAG_COLOR_NAMES: Readonly<Record<string, TagColorName>> = {
-  orange: 'maroon',
-  amber: 'yellow',
-  lime: 'aqua',
-  indigo: 'neutral',
-  violet: 'purple',
-  rose: 'pink',
-  navy: 'neutral',
-}
-
-/** A drawer value as a current name: the name itself, a retired name's
- *  replacement, or null for anything else. */
-export function normalizeTagColorName(value: unknown): TagColorName | null {
-  if (isTagColorName(value)) return value
-  if (typeof value === 'string' && value in LEGACY_TAG_COLOR_NAMES) return LEGACY_TAG_COLOR_NAMES[value]!
-  return null
-}
-
-/**
  * A live block's tags, as `list_tagged_blocks` returns them: what a link to
  * the block is tinted by (docs/plans/clones-pills-links.md).
  */

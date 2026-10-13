@@ -73,8 +73,6 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     createdAt: null,
     updatedAt: null,
     properties: [],
-    schemaKeys: [],
-    schemaIds: [],
     propType: null,
     propMulti: null,
     propValuesMode: null,

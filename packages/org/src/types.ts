@@ -48,10 +48,6 @@ export interface OrgBlock {
    * last value of each key.
    */
   properties: Array<[string, string]>
-  /** `:SCHEMA_KEYS:` — legacy, comma-separated property NAMES. */
-  schemaKeys: string[]
-  /** `:SCHEMA:` — whitespace-separated property-definition UUIDs. */
-  schemaIds: string[]
   /** `:TYPE:`, property definitions only. */
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */
@@ -69,8 +65,7 @@ export interface OrgBlock {
   propSetBy: string | null
   /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
-   * of the required fields (`rating`), or their definition ids, as files
-   * written before 2026-09-28 hold them. The loader resolves both.
+   * of the required fields (`rating`).
    */
   requiredIds: string[]
   /**
@@ -169,8 +164,6 @@ export const RESERVED_KEYS: readonly string[] = [
   'CREATED',
   'UPDATED',
   'ALIASES',
-  'SCHEMA_KEYS',
-  'SCHEMA',
   'TYPE',
   'MULTI',
   'REQUIRED',
