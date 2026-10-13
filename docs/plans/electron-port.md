@@ -937,6 +937,12 @@ behaviour is no longer forcing it. Evaluate, do not reflexively revert.
 **Exit**: dead workarounds removed; each removal verified by hand
 against the behaviour it was guarding.
 
+Your answer, 2026-10-13: Claude verifies each gesture in the hidden
+packaged app, driven through Chromium's input pipeline (CDP), with no OS
+mouse events. The defects were WebKit's, so Chromium's own input path is
+the test. `PillWidget` stays, a design on its merits now (the ↑/↓ column
+fix of 2026-10-13 builds on it); the other five are checked and removed.
+
 ---
 
 ## 6. Verification — how parity gets proven
