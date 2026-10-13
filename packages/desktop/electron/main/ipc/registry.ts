@@ -14,6 +14,7 @@ import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
 import * as search from '../services/search.js'
+import * as searchResultSources from '../services/search-result-sources.js'
 import * as graph from '../services/graph.js'
 import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
@@ -186,6 +187,7 @@ export const HANDLERS: Record<string, Handler> = {
   duplicate_rows: (c, x) => pasteRows.duplicateRows(c, a(x, 'request')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
   create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
+  create_source_search: (c, x) => searchResultSources.createSourceSearch(c, a(x, 'defId')),
   get_block_references: (c, x) =>
     placements.getBlockReferences(
       c,

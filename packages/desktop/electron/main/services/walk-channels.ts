@@ -242,6 +242,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   duplicate_rows: { target: (_x, r) => madeRows(r) },
   library_node_usage: READ,
   create_link_target: { target: (_x, r) => madeRow(r) },
+  create_source_search: { target: (_x, r) => madeRow(r) },
   get_block_references: READ,
   get_unlinked_mentions: READ,
   convert_to_clone: placed('containerPlacementId', x => ({ to: x['referencedBlockId'] })),

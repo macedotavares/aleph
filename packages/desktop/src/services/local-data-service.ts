@@ -272,6 +272,8 @@ export interface LocalDataService {
   duplicateRows(request: DuplicateRowsRequest): Promise<PastedRows>
   /** A node made from an @-mention: filed in the Library as a link target. */
   createLinkTarget(content: string): Promise<BlockWithPlacement>
+  /** A search result's empty source search, under its definition; null when it has one. */
+  createSourceSearch(defId: string): Promise<BlockWithPlacement | null>
   pinBlock(blockId: string): Promise<Placement>
   unpinBlock(blockId: string): Promise<void>
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
@@ -418,6 +420,7 @@ class ElectronLocalDataService implements LocalDataService {
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
   createLinkTarget(content: string) { return touchesLibrary(ipc.createLinkTarget(content)) }
+  createSourceSearch(defId: string) { return ipc.createSourceSearch(defId) }
   updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }) {
     return ipc.updateBlock(id, content, blockType, opts)
   }

@@ -459,6 +459,56 @@
    top-right origin) lives in its own rule below. */
 
 /* ──────────────────────────────────────────────────────────────────────────
+   A menu's list  (design-system D87)
+
+   `ContextMenu` puts its children in `.overlay-scroll`, inside the surface.
+   `float` (lib/floating.ts) holds the surface to the room it has; the list
+   takes what's left after the surface's padding and scrolls. The list,
+   and not the surface, scrolls, so its fade masks the items alone: a mask
+   on the surface would cut its glass, its border and its blur.
+
+   The fade shows there's more: macOS hides scrollbars until a scroll, so a
+   list held to the window read as cut off (the Source list, 2026-10-13).
+   Each edge fades while there is more past it, driven by the list's own
+   scroll position; a list that doesn't scroll has no timeline, the
+   animation doesn't run, and both edges stay sharp.
+   ────────────────────────────────────────────────────────────────────────── */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+:where(.overlay-menu) {
+  display: flex;
+  flex-direction: column;
+}
+.overlay-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  --fade: var(--space-6);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+  animation: overlay-scroll-fade linear both;
+  animation-timeline: scroll(self);
+}
+@keyframes overlay-scroll-fade {
+  from { --fade-top: 0px; --fade-bottom: var(--fade); }
+  8% { --fade-top: var(--fade); }
+  92% { --fade-bottom: var(--fade); }
+  to { --fade-top: var(--fade); --fade-bottom: 0px; }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
    Overlay floor  (design-system D15)
 
    Every overlay rendered through the `ContextMenu` primitive gets this,

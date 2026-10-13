@@ -53,6 +53,12 @@ empresa
   apply and don't show; the list of choices is the search's results. A
   setting stored from an earlier type is kept and comes back with that
   type, the existing rule (`property-capabilities.ts`).
+- **Revised 2026-10-13** (your answer): choosing the type writes an empty
+  search under the definition and opens its panel, where any search is
+  built, about tags or anything else (`createSourceSearch`, one undo step
+  with the type). A search with no clause narrows nothing, so any node is
+  a value; "Any node" and the tag list are gone, and so is the definition
+  patch's `sourceTag`. The paragraph below is the first design.
 - **Choosing the type** opens the workspace's tags at once, the one-step
   path Nodes tagged had. A tag writes the search "Nodes tagged X" under the
   definition; closing the list leaves no search, so any node. While there

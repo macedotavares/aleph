@@ -27,6 +27,8 @@ export interface PropertyDef {
   suggestSaved: boolean
   /** Its default (FD4), as the drawer holds it. Written only when set. */
   defaultValue?: string | null
+  /** The system variable it shows live. Written only when set. */
+  setBy?: string | null
   createdAt: number
   /** The last edit; the created time when absent. */
   updatedAt?: number

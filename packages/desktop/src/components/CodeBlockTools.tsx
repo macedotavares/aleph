@@ -30,7 +30,6 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
   const { bump } = useDataVersion()
   const [copied, setCopied] = useState(false)
   const languageRef = useRef<HTMLButtonElement>(null)
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     if (!copied) return
@@ -38,15 +37,6 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
     return () => clearTimeout(timer)
   }, [copied])
 
-  // The picker opens under the language, wherever it was asked from.
-  useEffect(() => {
-    if (!pickerOpen) {
-      setAt(null)
-      return
-    }
-    const r = languageRef.current?.getBoundingClientRect()
-    setAt(r ? { x: r.left, y: r.bottom + 4 } : null)
-  }, [pickerOpen])
 
   const copy = () => {
     const el = editorRef.current
@@ -86,8 +76,9 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
       >
         <Icon name={copied ? 'checkmark' : 'copy'} size={16} />
       </button>
-      {at && (
-        <ContextMenu x={at.x} y={at.y} onClose={() => onPickerOpenChange(false)} anchorRef={languageRef} className="app-menu code-language-menu">
+      {/* It opens under the language, wherever it was asked from. */}
+      {pickerOpen && (
+        <ContextMenu onClose={() => onPickerOpenChange(false)} anchorRef={languageRef} className="app-menu code-language-menu">
           <div role="menu" aria-label="Language">
             <button
               type="button"

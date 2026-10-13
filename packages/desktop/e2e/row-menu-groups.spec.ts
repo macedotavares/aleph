@@ -30,7 +30,7 @@ const GROUPS: string[][] = [
 
 /** The menu as drawn: labels, with '—' for each divider. */
 const drawn = (page: Page) =>
-  page.locator('.block-context-menu > *').evaluateAll((els) =>
+  page.locator('.block-context-menu > .overlay-scroll > *').evaluateAll((els) =>
     els.map((el) => (el.classList.contains('block-context-menu-divider') ? '—' : (el.textContent ?? '').trim())),
   )
 

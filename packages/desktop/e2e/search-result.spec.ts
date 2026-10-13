@@ -1,6 +1,7 @@
 // A property whose values are the nodes a search finds
-// (docs/plans/property-types.md): Type · Search result asks for a tag and
-// writes the search under the definition; the cell lists what it finds; a
+// (docs/plans/property-types.md): Type · Search result writes an empty
+// search under the definition with its panel open, where any search is
+// built; the cell lists what it finds; a
 // new name becomes a node with the search's tag, a plain node when there is
 // no search, and nothing for a search that asks for no tag. A file written
 // with the old Values · Nodes tagged loads as a search result.
@@ -58,6 +59,8 @@ const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':
 const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').split(/^\*\* /m)[0] ?? ''
 /** The search, one level under the definition. */
 const SEARCH_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* Nodes tagged project\n/m
+/** A search one level under the definition, asking for #project. */
+const TAGGED_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* *\n:PROPERTIES:\n(?:.*\n)*?:KIND: search\n:QUERY: .*"tags":\["project"\]/m
 /** The `project` definition and what is under it, in the file. */
 const projectDef = (ws: Workspace) => (org(ws).split('** Properties')[1] ?? '').split(/^\*\*\* (?!project)/m)[0] ?? ''
 
@@ -94,22 +97,28 @@ async function startProjectValue(page: Page) {
 
 const popup = (page: Page) => page.locator('.mention-autocomplete').first()
 
-test('Type · Search result asks for the tag, lists its nodes, and survives a restart', async () => {
+test('Type · Search result opens its search to build, lists what it finds, and survives a restart', async () => {
   const ws = await launchWith(workspace('text'))
   let page = ws.page
   try {
     await openDefinition(page)
     await typeRow(page).locator('.settings-row-value').first().click()
     await page.locator('.settings-popover').getByText('Search result', { exact: true }).click()
-    // The tag is asked for at once; until one is picked, any node.
-    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result', 'Any node'])
-    await page.locator('.settings-popover').getByText('#project', { exact: true }).click()
-    // The search is the source now, under the definition, and the word goes.
+    // An empty search under the definition, its panel open: no tag asked
+    // for, and until it has a clause any node is a value.
+    await expect(page.locator('.search-setup-actions')).toBeVisible()
     await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
-    await expect(row(page, 'Nodes tagged project')).toBeVisible()
     await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi'])
     await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: search-result\n/)
-    await expect.poll(() => projectDef(ws)).toMatch(SEARCH_UNDER_DEF)
+    await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+
+    // A tag clause, built in the panel as in any search.
+    await page.locator('.search-setup-actions button', { hasText: '+ Tag' }).click()
+    const clause = page.locator('.search-clause-tag').last()
+    await clause.locator('.search-clause-add-value').click()
+    await page.locator('.picker-popover .picker-item', { hasText: /^project$/ }).click()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
 
     // The cell lists the #project nodes only.
     await startProjectValue(page)
@@ -126,7 +135,8 @@ test('Type · Search result asks for the tag, lists its nodes, and survives a re
     page = await ws.reopen()
     await openDefinition(page)
     await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
-    await expect(row(page, 'Nodes tagged project')).toBeVisible()
+    // The search came back with its clause, under the definition.
+    await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
   } finally {
     await ws.close()
   }

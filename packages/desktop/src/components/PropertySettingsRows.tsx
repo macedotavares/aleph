@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
-import { DEFAULT_TODAY, capabilitiesFor, displayTagName, isSystemFieldType } from '@aleph/shared'
+import { capabilitiesFor, defaultVariablesFor, liveVariablesFor, type SystemVariableId } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
-import { useSearchTags } from '../hooks/useSearchTags.js'
 import { ContextMenu } from './ContextMenu.js'
+import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { rowKeyFor } from '../lib/row-key.js'
+import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 
 // A property definition's settings, as rows inside the outline.
 //
@@ -75,10 +77,16 @@ export function SettingsBullet() {
   )
 }
 
+/** Lower case, accents dropped: "reuniao" finds "reunião". */
+function folded(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 /**
- * A setting's value: the word, and the popover it opens. `autoOpen` opens
- * it as it appears, for a choice that asks a question of its own (Search
- * result asks which tag).
+ * A setting's value: the word, and the popover it opens. `searchable` opens the searchable picker in its place, for a list that
+ * grows with the workspace (a field's options, a tag's fields): one that
+ * long can't be read as a menu, and the search box and arrow keys come
+ * with the picker.
  */
 export function ChoiceButton<T>({
   label,
@@ -86,36 +94,34 @@ export function ChoiceButton<T>({
   choices,
   onPick,
   emptyLabel = '—',
-  autoOpen = false,
+  searchable = false,
 }: {
   label: string
   value: T
   choices: Choice<T>[]
   onPick: (next: T) => void | Promise<void>
   emptyLabel?: string
-  autoOpen?: boolean
+  searchable?: boolean
 }) {
-  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  const [open, setOpen] = useState(false)
   const current = choices.find(c => c.value === value)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  // Anchored under the word rather than at the pointer: the word is what
-  // the user aimed at, and the list should line up with it.
-  const anchorAt = (el: HTMLElement) => {
-    const rect = el.getBoundingClientRect()
-    return { x: rect.left, y: rect.bottom + 4 }
+  const pick = async (choice: Choice<T>) => {
+    setOpen(false)
+    if (choice.value !== value) await onPick(choice.value)
   }
 
-  // A second press on the word closes the list.
-  const toggle = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation()
-    const pos = anchorAt(e.currentTarget)
-    setMenuPos(prev => (prev ? null : pos))
-  }, [])
-
-  useEffect(() => {
-    if (autoOpen && triggerRef.current) setMenuPos(anchorAt(triggerRef.current))
-  }, [autoOpen])
+  // A choice's place in the list is its id in the picker: values can be
+  // null, booleans or links.
+  const load = async (query: string): Promise<PickerItem[]> => {
+    const q = folded(query.trim())
+    return choices.flatMap((choice, i) =>
+      q === '' || folded(choiceText(choice)).includes(q)
+        ? [{ id: String(i), label: choiceText(choice), content: choice.label }]
+        : [],
+    )
+  }
 
   return (
     <>
@@ -123,30 +129,37 @@ export function ChoiceButton<T>({
         type="button"
         ref={triggerRef}
         className="settings-row-value"
-        onClick={toggle}
+        // A second press on the word closes the list.
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
         onMouseDown={(e) => e.stopPropagation()}
         aria-haspopup="listbox"
         aria-label={`${label}: ${choiceText(current)}`}
       >
         {current?.label ?? emptyLabel}
       </button>
-      {menuPos && (
-        <ContextMenu
-          x={menuPos.x}
-          y={menuPos.y}
-          onClose={() => setMenuPos(null)}
-          anchorRef={triggerRef}
-          className="settings-popover"
-        >
+      {open && searchable && (
+        <PickerPopover
+          anchorEl={triggerRef.current}
+          trigger={triggerRef.current}
+          load={load}
+          isSelected={(item) => choices[Number(item.id)]?.value === value}
+          onPick={(item) => {
+            const choice = choices[Number(item.id)]
+            if (choice) void pick(choice)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+      {open && !searchable && (
+        // Anchored under the word: the word is what the user aimed at, and
+        // the list lines up with it.
+        <ContextMenu onClose={() => setOpen(false)} anchorRef={triggerRef} className="settings-popover">
           {choices.map(choice => (
             <button
               key={String(choice.value)}
               type="button"
               className={`settings-popover-item${choice.value === value ? ' is-current' : ''}`}
-              onClick={async () => {
-                setMenuPos(null)
-                if (choice.value !== value) await onPick(choice.value)
-              }}
+              onClick={() => void pick(choice)}
             >
               {choice.label}
             </button>
@@ -159,36 +172,43 @@ export function ChoiceButton<T>({
 
 /**
  * One setting. The VALUE is the affordance — click the word, pick from the
- * popover. Nothing is right-aligned, which is the whole point. `after`
- * follows the value on the same line (a search result's "Any node").
+ * popover. Nothing is right-aligned, which is the whole point.
  */
 export function SettingRow<T>({
   label,
   value,
   choices,
   onPick,
-  after,
+  searchable = false,
 }: {
   label: string
   value: T
   choices: Choice<T>[]
   onPick: (next: T) => void | Promise<void>
-  after?: ReactNode
+  /** A list that grows with the workspace (`ChoiceButton`). */
+  searchable?: boolean
 }) {
   return (
     <div className="settings-row">
       <SettingsBullet />
       <span className="settings-row-label">{label}</span>
       <span className="settings-row-separator" aria-hidden="true">·</span>
-      <ChoiceButton label={label} value={value} choices={choices} onPick={onPick} />
-      {after}
+      <ChoiceButton label={label} value={value} choices={choices} onPick={onPick} searchable={searchable} />
     </div>
   )
 }
 
+// A Date's default is a system variable, copied when the tag goes on
+// (docs/plans/system-variables.md): Today, Now, Block created.
 const DATE_DEFAULTS: Choice<string | null>[] = [
   { value: null, label: 'None' },
-  { value: DEFAULT_TODAY, label: 'Today' },
+  ...defaultVariablesFor('date').map(v => ({ value: v.id as string | null, label: v.label })),
+]
+
+// Who sets a Date: the user, or a system variable shown live.
+const SET_BY_CHOICES: Choice<SystemVariableId | null>[] = [
+  { value: null, label: 'You' },
+  ...liveVariablesFor('date').map(v => ({ value: v.id as SystemVariableId | null, label: v.label })),
 ]
 
 const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
@@ -199,8 +219,8 @@ const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
 
 /**
  * A field's default (FD4, docs/plans/fields.md): what a block takes when a
- * tag binding the field is added and it has no value. Today for a Date, Yes
- * or No for a checkbox, one of the options for fixed options, a typed value
+ * tag binding the field is added and it has no value. A system variable for
+ * a Date, Yes or No for a checkbox, one of the options for fixed options, a typed value
  * for text and numbers.
  */
 function DefaultRow({
@@ -240,7 +260,7 @@ function DefaultRow({
     // An option renamed since is still the one its link names.
     const id = value === null ? null : /^\[\[id:([^\]]+)\]/.exec(value)?.[1] ?? null
     const current = choices.find((c) => c.value !== null && id !== null && c.value.startsWith(`[[id:${id}]`))?.value ?? value
-    return row(<ChoiceButton label="Default" value={current} choices={choices} onPick={onSet} emptyLabel="None" />)
+    return row(<ChoiceButton label="Default" value={current} choices={choices} onPick={onSet} emptyLabel="None" searchable />)
   }
   const commit = () => {
     const next = draft.trim() === '' ? null : draft.trim()
@@ -267,7 +287,8 @@ function DefaultRow({
 }
 
 export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
-  const { definitions, update } = usePropertyDefinitions()
+  const { definitions, update, setType } = usePropertyDefinitions()
+  const { ensureExpanded } = useCollapseContext()
   const def = definitions.find(d => d.id === propertyId)
 
   const patch = useCallback(
@@ -276,12 +297,6 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
     },
     [update, propertyId],
   )
-
-  // The workspace's tags, for a search result's source.
-  const { tags } = useSearchTags(def?.type === 'search-result' ? '' : null)
-  // Choosing Search result asks for a tag at once, the one-step path; after
-  // that, the word stays until a source exists and opens only when pressed.
-  const [askTag, setAskTag] = useState(false)
 
   if (!def) return null
   // `Values` and `Suggest saved` only where they bind. A boolean already
@@ -296,29 +311,25 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
         label="Type"
         value={def.type}
         choices={TYPE_CHOICES}
-        onPick={(type) => {
-          if (type === 'search-result' && !def.hasSource) setAskTag(true)
-          return patch({ type })
+        // Search result writes its source search under the definition, the
+        // search's panel open to build it: tags or anything else
+        // (docs/plans/property-types.md).
+        onPick={async (type) => {
+          const made = await setType(propertyId, type)
+          // A new row starts folded; open it, and its panel shows.
+          if (made !== null) ensureExpanded(rowKeyFor({ placementId: made.placement.id })!)
         }}
-        // With no source search any node is a value; picking a tag writes
-        // the search under the definition, and the word goes. The search
-        // node is the source from then on (docs/plans/property-types.md).
-        after={def.type === 'search-result' && !def.hasSource && (
-          <ChoiceButton
-            label="Source"
-            value={null as string | null}
-            choices={tags.map(tag => ({ value: tag as string | null, label: `#${displayTagName(tag)}` }))}
-            onPick={(tag) => {
-              setAskTag(false)
-              return tag === null ? undefined : patch({ sourceTag: tag })
-            }}
-            emptyLabel="Any node"
-            autoOpen={askTag && tags.length > 0}
-          />
-        )}
       />
-      {/* A system field is the block's own time (FD4): one value, read only. */}
-      {!isSystemFieldType(def.type) && (
+      {liveVariablesFor(def.type).length > 0 && (
+        <SettingRow
+          label="Set by"
+          value={def.setBy}
+          choices={SET_BY_CHOICES}
+          onPick={(setBy) => patch({ setBy })}
+        />
+      )}
+      {/* Set by a system variable, the field shows its one value, read only. */}
+      {def.setBy === null && (
         <SettingRow
           label="Multi"
           value={def.multi}
@@ -342,7 +353,7 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           onPick={(suggestSaved) => patch({ suggestSaved })}
         />
       )}
-      {def.type !== 'search-result' && !isSystemFieldType(def.type) && (
+      {def.type !== 'search-result' && def.setBy === null && (
         <DefaultRow
           propertyId={propertyId}
           type={def.type}

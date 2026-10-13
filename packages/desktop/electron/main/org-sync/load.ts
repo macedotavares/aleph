@@ -275,7 +275,7 @@ function loadPropertyDefinitions(
   )
   const insertDef = db.prepare(
     'INSERT OR REPLACE INTO property_definitions ' +
-      '(id, type, multi, values_mode, suggest_saved, default_value, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
 
   const defIdByBlock = new Map<OrgBlock, string>()
@@ -307,7 +307,13 @@ function loadPropertyDefinitions(
     // a present :MULTI: is true only for the literal string "true". The four
     // types that were formats load as text (docs/plans/property-types.md);
     // a type this build doesn't know is kept as written, for a newer one.
-    const ptype = block.propType === null || RETIRED_TYPES.has(block.propType) ? 'text' : block.propType
+    // A file written before system variables types a field showing the
+    // block's time `created` or `edited`: a Date set by that variable now
+    // (docs/plans/system-variables.md).
+    const systemType = block.propType === 'created' || block.propType === 'edited' ? block.propType : null
+    const ptype =
+      block.propType === null || RETIRED_TYPES.has(block.propType) ? 'text' : systemType !== null ? 'date' : block.propType
+    const setBy = systemType ?? block.propSetBy
     const multi = block.propMulti ?? true
     // Absent :VALUES: means freeform and absent :SUGGEST: means true — the
     // pair that reproduces what every property did before the flags existed.
@@ -322,7 +328,7 @@ function loadPropertyDefinitions(
     insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
     // Its default (FD4), as the drawer holds it.
-    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, createdAt, updatedAt)
+    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, createdAt, updatedAt)
     defIdByBlock.set(block, defId)
     positionCounter += 1
   }

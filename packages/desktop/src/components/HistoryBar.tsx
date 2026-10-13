@@ -34,7 +34,7 @@ const writerOf = (v: NodeVersion) => (v.writer === 'outside' ? 'outside Aleph' :
 export function HistoryBar() {
   const { state, show, restore, close } = useHistory()
   const whenRef = useRef<HTMLButtonElement>(null)
-  const [list, setList] = useState<{ x: number; y: number } | null>(null)
+  const [list, setList] = useState(false)
   const [busy, setBusy] = useState(false)
   if (state === null) return null
   const { versions, index, opened } = state
@@ -72,10 +72,7 @@ export function HistoryBar() {
           type="button"
           className="history-bar-when"
           title="Every version"
-          onClick={() => {
-            const r = whenRef.current?.getBoundingClientRect()
-            if (r) setList({ x: r.left, y: r.bottom + 4 })
-          }}
+          onClick={() => setList(true)}
         >
           <span className="history-bar-date">
             {dayOf(version.at)}, {timeOf(version.at)}
@@ -102,8 +99,8 @@ export function HistoryBar() {
       <button type="button" className="btn" disabled={busy} onClick={() => run(close)}>
         Close
       </button>
-      {list !== null && (
-        <ContextMenu x={list.x} y={list.y} onClose={() => setList(null)} anchorRef={whenRef} className="app-menu history-menu">
+      {list && (
+        <ContextMenu onClose={() => setList(false)} anchorRef={whenRef} className="app-menu history-menu">
           <div role="menu">
             {days.map(({ day, entries }) => (
               <div key={day} role="group" aria-label={day}>
@@ -115,7 +112,7 @@ export function HistoryBar() {
                     role="menuitem"
                     className={`app-menu-item${i === index ? ' is-selected' : ''}`}
                     onClick={() => {
-                      setList(null)
+                      setList(false)
                       run(() => show(i))
                     }}
                   >

@@ -65,6 +65,8 @@ export interface OrgBlock {
    * an option's link, or text, as written. Absent means none.
    */
   propDefault: string | null
+  /** From `:SET_BY:`: the system variable a definition shows live. */
+  propSetBy: string | null
   /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
    * of the required fields (`rating`), or their definition ids, as files
@@ -176,6 +178,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'VALUES',
   'SUGGEST',
   'DEFAULT',
+  'SET_BY',
   'KIND',
   'QUERY',
   'SORT',

@@ -16,26 +16,24 @@ const ITEM = '[role="menuitem"]'
  * here. See that file for why each of those is needed.
  */
 export function WorkspaceMenu({ path }: { path: string | null }) {
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
+  const [isOpen, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal } =
     useWorkspaceSwitcher()
 
   const open = useCallback(() => {
-    const rect = buttonRef.current?.getBoundingClientRect()
-    if (!rect) return
     reload()
-    setAnchor({ x: rect.left, y: rect.bottom + 4 })
+    setOpen(true)
   }, [reload])
 
-  const close = useCallback(() => setAnchor(null), [])
+  const close = useCallback(() => setOpen(false), [])
 
   // A failed switch happens after the menu has closed. Reopening it is what
   // puts the error in front of the user.
   useEffect(() => {
-    if (error !== null && anchor === null) open()
-    // Only a new error should reopen; `anchor` changing must not.
+    if (error !== null && !isOpen) open()
+    // Only a new error should reopen; the menu closing must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error])
 
@@ -43,9 +41,9 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
   // menu's `anchorRef`, so `ContextMenu` leaves that press alone and the
   // click decides.
   const onTriggerClick = useCallback(() => {
-    if (anchor !== null) close()
+    if (isOpen) close()
     else open()
-  }, [anchor, open, close])
+  }, [isOpen, open, close])
 
   const items = (): HTMLButtonElement[] => [
     ...(menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEM) ?? []),
@@ -53,13 +51,13 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
 
   const wasOpen = useRef(false)
   useEffect(() => {
-    if (anchor !== null && !wasOpen.current) {
+    if (isOpen && !wasOpen.current) {
       items()[0]?.focus()
-    } else if (anchor === null && wasOpen.current) {
+    } else if (!isOpen && wasOpen.current) {
       buttonRef.current?.focus()
     }
-    wasOpen.current = anchor !== null
-  }, [anchor])
+    wasOpen.current = isOpen
+  }, [isOpen])
 
   // Removing the focused row would drop focus onto <body>. Hand it to the row
   // that slid into its place instead.
@@ -107,11 +105,11 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
       <button
         ref={buttonRef}
         type="button"
-        className={anchor ? 'sidebar-workspace-trigger is-open' : 'sidebar-workspace-trigger'}
+        className={isOpen ? 'sidebar-workspace-trigger is-open' : 'sidebar-workspace-trigger'}
         onClick={onTriggerClick}
         disabled={busy}
         aria-haspopup="menu"
-        aria-expanded={anchor !== null}
+        aria-expanded={isOpen}
         title={path ? undefined : 'Pick a workspace'}
       >
         <span className="sidebar-workspace-trigger-name">
@@ -120,8 +118,8 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
         <Icon name="chevron_up_down" size={16} className="sidebar-workspace-trigger-icon" />
       </button>
 
-      {anchor && (
-        <ContextMenu x={anchor.x} y={anchor.y} onClose={close} anchorRef={buttonRef} className="app-menu workspace-menu">
+      {isOpen && (
+        <ContextMenu onClose={close} anchorRef={buttonRef} className="app-menu workspace-menu">
           <div ref={menuRef} role="menu" aria-label="Workspaces" onKeyDown={onMenuKeyDown}>
             <div className="app-menu-label" aria-hidden="true">
               Workspaces

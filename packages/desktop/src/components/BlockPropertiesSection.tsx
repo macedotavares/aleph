@@ -2,7 +2,7 @@ import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockProperty } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID, displayTagName, isSystemFieldType } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -63,10 +63,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   }, [])
   const newlyFilled = properties.filter(p => p.values.length > 0 && !opened.has(p.id))
   if (newlyFilled.length > 0) setOpened(new Set([...opened, ...newlyFilled.map(p => p.id)]))
-  // A system field is never empty (FD4): it shows the block's own time.
+  // A field set by a system variable is never empty: it shows the variable
+  // (docs/plans/system-variables.md).
   const waitsInTray = useCallback((p: BlockProperty) => (
     p.source === 'tag' && p.values.length === 0 && p.isRequired !== true && !opened.has(p.id) &&
-      !isSystemFieldType(p.propertyType)
+      p.propertySetBy === null
   ), [opened])
 
   // The tray also holds the tag fields × took off this block (P3). The read
@@ -87,10 +88,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
 
   // The table's rows for the visible-rows model (`lib/visible-rows.ts`):
   // each field's key cell (a hidden row), its values, and its add row while
-  // it is empty. A system field draws its time, no rows.
+  // it is empty. A field set by a variable draws its value, no rows.
   useRowList([RANK.properties], visible.flatMap(p => {
     const def = p.propertyId === null ? undefined : defBlocksById.get(p.propertyId)
-    const system = isSystemFieldType(p.propertyType)
+    const system = p.propertySetBy !== null
     return [
       ...(def ? [def.placement.id] : []),
       ...(system ? [] : p.values.map(v => `value:${v.id}`)),

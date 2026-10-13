@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockProperty, PropertyValue, SavedAsset } from '@aleph/shared'
-import { dateValueLabel, formatOrgFileLink, generateKeyBetween, isSystemFieldType, hasFigure } from '@aleph/shared'
+import { dateValueLabel, formatOrgFileLink, generateKeyBetween, hasFigure, resolveSystemVariable } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -37,30 +37,32 @@ function firstLine(note: string | undefined): string | undefined {
 }
 
 /** A time as a Date value with its hour, for its label. */
-function timeLabel(at: number): string {
-  const d = new Date(at)
-  return dateValueLabel({
-    start: { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), time: { h: d.getHours(), min: d.getMinutes() } },
-    end: null,
-  })
-}
-
 /**
- * A system field (FD4, docs/plans/fields.md): the block's own time, from
- * its drawer's `:CREATED:` or `:UPDATED:`, read only. No value is written.
+ * A field set by a system variable (docs/plans/system-variables.md): the
+ * variable's value for this block, read only, from its drawer's times. No
+ * value is written.
  */
 function SystemFieldValue({ property }: { property: BlockProperty }) {
   const { block } = useBlock(property.blockId)
-  const at = block === null || block === undefined ? null : property.propertyType === 'created' ? block.createdAt : block.updatedAt
+  const label =
+    block === null || block === undefined || property.propertySetBy === null
+      ? ''
+      : dateValueLabel(
+          resolveSystemVariable(property.propertySetBy, {
+            createdAt: block.createdAt,
+            updatedAt: block.updatedAt,
+            now: new Date(),
+          }),
+        )
   return (
     <div className="property-field-values property-field-system" data-field-property-id={property.propertyId ?? undefined}>
-      <span className="property-field-system-time">{at === null ? '' : timeLabel(at)}</span>
+      <span className="property-field-system-time">{label}</span>
     </div>
   )
 }
 
 export function PropertyField(props: PropertyFieldProps) {
-  return isSystemFieldType(props.property.propertyType) ? <SystemFieldValue property={props.property} /> : <ValuesField {...props} />
+  return props.property.propertySetBy !== null ? <SystemFieldValue property={props.property} /> : <ValuesField {...props} />
 }
 
 function ValuesField({

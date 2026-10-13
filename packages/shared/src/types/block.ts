@@ -1,3 +1,4 @@
+import type { SystemVariableId } from '../system-variables.js'
 import type { BlockView, ViewPlace } from './view.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
@@ -12,22 +13,14 @@ export type PrimitiveType =
   | 'date'
   | 'boolean'
   | 'search-result'
-  // System fields (FD4, docs/plans/fields.md): the block's own times, read
-  // from `:CREATED:` and `:UPDATED:`, never written as values.
-  | 'created'
-  | 'edited'
-
-/** A system field's type: its value is the block's own time (FD4). */
-export function isSystemFieldType(type: PrimitiveType): type is 'created' | 'edited' {
-  return type === 'created' || type === 'edited'
-}
 
 /**
  * A field's default (FD4): written as its value when a tag that binds it is
- * added to a block that has none. `today` for a Date; an option's id for
- * fixed options; the text otherwise. Kept as `:DEFAULT:` on the definition.
+ * added to a block that has none. A system variable's id for a Date
+ * (`today`, `now`, `created`, docs/plans/system-variables.md); an option's
+ * link for fixed options; the text otherwise. Kept as `:DEFAULT:` on the
+ * definition.
  */
-export const DEFAULT_TODAY = 'today'
 
 /**
  * Data-layer kind, from the `:KIND:` drawer key.
@@ -266,6 +259,12 @@ export interface PropertyDefinition {
    */
   defaultValue: string | null
   /**
+   * From `:SET_BY:`: the system variable the field shows live, read only,
+   * writing no value (docs/plans/system-variables.md). Null when the user
+   * sets it.
+   */
+  setBy: SystemVariableId | null
+  /**
    * For `search-result`: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.
@@ -286,11 +285,8 @@ export interface PropertyDefinitionPatch {
   suggestSaved?: boolean
   /** The field's default (FD4); null clears it. */
   defaultValue?: string | null
-  /**
-   * Point the source search of a `search-result` property at this tag,
-   * writing the search under the definition when there is none.
-   */
-  sourceTag?: string
+  /** The system variable the field shows live; null for the user. */
+  setBy?: SystemVariableId | null
 }
 
 export interface TagSchemaProperty {
@@ -747,6 +743,8 @@ export interface BlockProperty {
   propertySourceTag: string | null
   /** The definition's `hasSource`: with none, any node is a value. */
   propertyHasSource: boolean
+  /** The definition's `setBy`: the variable the cell shows, read only. */
+  propertySetBy: SystemVariableId | null
   // True when this property is marked required on at least one of the
   // block's tags (Stage 6). Empty value cells render with a "required"
   // affordance to surface the constraint in-place.

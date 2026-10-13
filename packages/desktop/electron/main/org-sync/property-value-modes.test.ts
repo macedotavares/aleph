@@ -16,8 +16,10 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/blocks.js'
 import { getSearchQuery, setSearchQuery } from '../services/search.js'
+import { createSourceSearch } from '../services/search-result-sources.js'
 import { PROPERTY_TYPE_CAPABILITIES, optionsApply, suggestionsApply } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
+import type { FilterNode } from '@aleph/shared'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
@@ -310,32 +312,62 @@ describe('a search result (docs/plans/property-types.md)', () => {
       .all(defId) as Array<{ id: string; title: string }>
   }
 
-  it('writes the tag as a search under the definition, and reports it', () => {
-    const { def, found, container } = withDb((db) => {
+  /** The type, then its source search, as choosing Search result writes them. */
+  function chooseSearchResult(ctx: ReturnType<typeof ctxFor>, defId: string, filter: FilterNode | null = null) {
+    updatePropertyDefinition(ctx, defId, { type: 'search-result' })
+    const made = createSourceSearch(ctx, defId)
+    if (made && filter) setSearchQuery(ctx, made.block.id, { filter })
+    return made
+  }
+  const TAGGED_PROJECT: FilterNode = { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }] }
+
+  it('writes an empty search under the definition, which narrows nothing', () => {
+    const { made, found, def, container } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      const def = updatePropertyDefinition(ctx, NOTES, { type: 'search-result', sourceTag: 'project' })
+      const made = chooseSearchResult(ctx, NOTES)
       return {
-        def,
+        made,
         found: sources(db, NOTES).map((s) => ({ ...s, query: getSearchQuery(ctx, s.id) })),
+        def: getPropertyDefinition(ctx, NOTES),
         container: getOptionsContainer(ctx, NOTES),
       }
     })
-    expect(def).toMatchObject({ type: 'search-result', sourceTag: 'project', hasSource: true })
-    expect(found).toEqual([
-      {
-        id: expect.any(String),
-        title: 'Nodes tagged project',
-        query: { filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }] } },
-      },
-    ])
+    expect(made).toMatchObject({ block: { kind: 'search', content: '' }, placement: { parentId: NOTES } })
+    expect(found).toEqual([{ id: made!.block.id, title: '', query: { filter: null } }])
+    // No clause yet: any node is a value.
+    expect(def).toMatchObject({ type: 'search-result', hasSource: false, sourceTag: null })
     expect(container).toBeNull()
+  })
+
+  it('a search with clauses is the source, and its first tag what a new value is tagged', () => {
+    const { tagged, untagged } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      const made = chooseSearchResult(ctx, NOTES, TAGGED_PROJECT)
+      const tagged = getPropertyDefinition(ctx, NOTES)
+      setSearchQuery(ctx, made!.block.id, { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } })
+      return { tagged, untagged: getPropertyDefinition(ctx, NOTES) }
+    })
+    expect(tagged).toMatchObject({ hasSource: true, sourceTag: 'project' })
+    expect(untagged).toMatchObject({ hasSource: true, sourceTag: null })
+  })
+
+  it('writes no second search when the definition has one', () => {
+    const { second, count } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      chooseSearchResult(ctx, NOTES)
+      return { second: createSourceSearch(ctx, NOTES), count: sources(db, NOTES).length }
+    })
+    expect(second).toBeNull()
+    expect(count).toBe(1)
   })
 
   it('survives the org file', () => {
     const { def, text } = withDb((db) => {
       loadWorkspace(db, SOURCE)
-      updatePropertyDefinition(ctxFor(db), NOTES, { type: 'search-result', sourceTag: 'project' })
+      chooseSearchResult(ctxFor(db), NOTES, TAGGED_PROJECT)
       const text = serializeWorkspace(db)
       loadWorkspace(db, text)
       return { def: getPropertyDefinition(ctxFor(db), NOTES), text }
@@ -345,56 +377,18 @@ describe('a search result (docs/plans/property-types.md)', () => {
     expect(def).toMatchObject({ type: 'search-result', sourceTag: 'project', hasSource: true })
   })
 
-  it('a new tag rewrites the tag clause and keeps the rest of the search', () => {
-    const { query, titles } = withDb((db) => {
-      loadWorkspace(db, SOURCE)
-      const ctx = ctxFor(db)
-      updatePropertyDefinition(ctx, NOTES, { type: 'search-result', sourceTag: 'project' })
-      const [source] = sources(db, NOTES)
-      // The user narrows the choices with a clause of their own.
-      setSearchQuery(ctx, source!.id, {
-        filter: {
-          kind: 'all',
-          children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }, { kind: 'task', state: 'todo' }],
-        },
-      })
-      updatePropertyDefinition(ctx, NOTES, { sourceTag: 'client' })
-      return { query: getSearchQuery(ctx, source!.id), titles: sources(db, NOTES).map((s) => s.title) }
-    })
-    expect(query).toEqual({
-      filter: {
-        kind: 'all',
-        children: [{ kind: 'tag', op: 'has-any', tags: ['client'] }, { kind: 'task', state: 'todo' }],
-      },
-    })
-    expect(titles).toEqual(['Nodes tagged client'])
-  })
-
-  it('has no source before a tag is chosen, and a source with no tag for a search that asks for none', () => {
-    const { anyNode, untagged } = withDb((db) => {
-      loadWorkspace(db, SOURCE)
-      const ctx = ctxFor(db)
-      const anyNode = updatePropertyDefinition(ctx, NOTES, { type: 'search-result' })
-      updatePropertyDefinition(ctx, NOTES, { sourceTag: 'project' })
-      const [source] = sources(db, NOTES)
-      setSearchQuery(ctx, source!.id, { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } })
-      return { anyNode, untagged: getPropertyDefinition(ctx, NOTES) }
-    })
-    expect(anyNode).toMatchObject({ hasSource: false, sourceTag: null })
-    expect(untagged).toMatchObject({ hasSource: true, sourceTag: null })
-  })
-
   it('reads the searches only while the type is search result, and keeps them across a retype', () => {
-    const { asText, back, fixed } = withDb((db) => {
+    const { asText, back, again, fixed } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      updatePropertyDefinition(ctx, NOTES, { type: 'search-result', sourceTag: 'project' })
+      chooseSearchResult(ctx, NOTES, TAGGED_PROJECT)
       const asText = updatePropertyDefinition(ctx, NOTES, { type: 'text' })
       const back = updatePropertyDefinition(ctx, NOTES, { type: 'search-result' })
-      return { asText, back, fixed: getPropertyDefinition(ctx, STATUS) }
+      return { asText, back, again: createSourceSearch(ctx, NOTES), fixed: getPropertyDefinition(ctx, STATUS) }
     })
     expect(asText).toMatchObject({ hasSource: false, sourceTag: null })
     expect(back).toMatchObject({ hasSource: true, sourceTag: 'project' })
+    expect(again).toBeNull()
     expect(fixed).toMatchObject({ hasSource: false, sourceTag: null })
   })
 })
@@ -520,8 +514,7 @@ describe('which types the declarations bind on', () => {
     // A new type added to PrimitiveType has to make this choice explicitly
     // rather than inheriting whatever the lookup happens to return.
     expect(Object.keys(PROPERTY_TYPE_CAPABILITIES).sort()).toEqual(
-      // created and edited: the system fields (FD4), the block's own times.
-      ['boolean', 'created', 'date', 'edited', 'number', 'search-result', 'text'],
+      ['boolean', 'date', 'number', 'search-result', 'text'],
     )
   })
 

@@ -625,6 +625,10 @@ export async function createLinkTarget(content: string): Promise<BlockWithPlacem
   return invoke<BlockWithPlacement>('create_link_target', { content })
 }
 
+export async function createSourceSearch(defId: string): Promise<BlockWithPlacement | null> {
+  return invoke<BlockWithPlacement | null>('create_source_search', { defId })
+}
+
 
 export async function getBlockReferences(
   blockId: string,

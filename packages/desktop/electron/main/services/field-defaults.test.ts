@@ -1,6 +1,8 @@
-// A field's default and the system fields (FD4, docs/plans/fields.md): a
-// tag added to a block writes its fields' defaults where the block has no
-// value; `:DEFAULT:` reads and writes back; a system field holds no value.
+// A field's default and the system variables (FD4, docs/plans/fields.md;
+// docs/plans/system-variables.md): a tag added to a block writes its fields'
+// defaults where the block has no value, a Date's copying a variable;
+// `:DEFAULT:` reads and writes back; a field set by a variable holds no
+// value, and a file that typed it `created` loads as a Date set by it.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -10,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag, getBlockProperties, getPropertyDefinition } from './blocks.js'
+import { addTag, getBlockProperties, getPropertyDefinition, updatePropertyDefinition } from './blocks.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -25,6 +27,8 @@ const WHEN = id(13)
 const NOTE = id(14)
 const MADE = id(15)
 const AGE = id(17)
+const AT = id(18)
+const BORN = id(19)
 
 const SOURCE =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
@@ -39,6 +43,8 @@ const SOURCE =
   `***** [[ref:${NOTE}][nota]]\n` +
   `***** [[ref:${MADE}][criado]]\n` +
   `***** [[ref:${AGE}][idade]]\n` +
+  `***** [[ref:${AT}][hora]]\n` +
+  `***** [[ref:${BORN}][nascido]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'estado', STAGE, `:TYPE: text\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
   h(4, 'Options', id(16), ':KIND: options\n') +
@@ -47,7 +53,9 @@ const SOURCE =
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
   h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
   h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n') +
-  h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n:DEFAULT: 13\n')
+  h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n:DEFAULT: 13\n') +
+  h(3, 'hora', AT, ':TYPE: date\n:MULTI: false\n:DEFAULT: now\n') +
+  h(3, 'nascido', BORN, ':TYPE: date\n:MULTI: false\n:DEFAULT: created\n')
 
 function withWorkspace(fn: (ctx: Ctx) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-field-defaults-'))
@@ -84,13 +92,16 @@ describe("a field's default", () => {
   it('fills the fields a tag brings, when the block has no value', () =>
     withWorkspace((ctx) => {
       const added = addTag(ctx, ROW, 'tarefa')
-      expect(added.defaulted).toHaveLength(4)
+      expect(added.defaulted).toHaveLength(6)
       const values = valuesOf(ctx, ROW)
       expect(values['estado']).toEqual(['to do'])
       expect(values['quando']).toEqual([today()])
       expect(values['nota']).toEqual(['por ver'])
       expect(values['idade']).toEqual(['13'])
-      // A system field holds no value: the block's time is read.
+      // Now copies the moment, Block created the block's own.
+      expect(values['hora']).toEqual([expect.stringMatching(new RegExp(`^${today()}T\\d{2}:\\d{2}$`))])
+      expect(values['nascido']).toEqual(['2026-10-09T09:00'])
+      // A field set by a variable holds no value: the block's time is read.
       expect(values['criado']).toEqual([])
       const file = serializeWorkspace(ctx.db)
       expect(file).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3}>/)
@@ -102,5 +113,29 @@ describe("a field's default", () => {
     withWorkspace((ctx) => {
       addTag(ctx, OTHER, 'tarefa')
       expect(valuesOf(ctx, OTHER)['estado']).toEqual(['doing'])
+    }))
+})
+
+describe('a field set by a system variable', () => {
+  it('loads from :TYPE: created as a Date set by it, and saves as :SET_BY:', () =>
+    withWorkspace((ctx) => {
+      expect(getPropertyDefinition(ctx, MADE)).toMatchObject({ type: 'date', setBy: 'created' })
+      const fields = getBlockProperties(ctx, ROW)
+      expect(fields.find((f) => f.propertyId === MADE)).toBeUndefined()
+      addTag(ctx, ROW, 'tarefa')
+      expect(getBlockProperties(ctx, ROW).find((f) => f.propertyId === MADE)?.propertySetBy).toBe('created')
+      const file = serializeWorkspace(ctx.db)
+      expect(file).toContain(`:ID: ${MADE}\n`)
+      expect(file).toMatch(/\* criado\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: created\n/)
+      expect(file).not.toMatch(/:TYPE: created/)
+    }))
+
+  it('takes no default, and goes with a type it cannot fill', () =>
+    withWorkspace((ctx) => {
+      updatePropertyDefinition(ctx, WHEN, { setBy: 'edited' })
+      addTag(ctx, ROW, 'tarefa')
+      expect(valuesOf(ctx, ROW)['quando']).toEqual([])
+      expect(updatePropertyDefinition(ctx, WHEN, { type: 'text' })).toMatchObject({ setBy: null })
+      expect(updatePropertyDefinition(ctx, WHEN, { type: 'date' })).toMatchObject({ setBy: null })
     }))
 })

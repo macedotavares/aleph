@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { MONTH_NAMES } from '../lib/calendar.js'
-import { popFrom } from '../lib/overlay-motion.js'
+import { POPUP_GAP, float } from '../lib/floating.js'
 import { localDataService } from '../services/local-data-service.js'
 import { Icon } from './Icon.js'
 
 interface CalendarDatePickerProps {
-  // Anchor rectangle in viewport coords; the popover positions itself just
-  // below the anchor's left edge (and reflows up if it would clip).
+  // Anchor rectangle in viewport coords; the popover opens under its left
+  // edge, above it when there's no room below.
   anchorRect: DOMRect
   // Date to land on / highlight as "viewing now". Defaults to today.
   selected?: Date | null
@@ -65,36 +65,17 @@ export function CalendarDatePicker({
 
   const ref = useRef<HTMLDivElement>(null)
   useOverlayLeave(ref)
-  const [pos, setPos] = useState<{ left: number; top: number; origin: string; popDy: string }>({
-    left: anchorRect.left,
-    top: anchorRect.bottom + 4,
-    origin: '0px 0px',
-    popDy: '-2px',
-  })
-
-  // Clamp into the viewport once we know our size. Same pattern as ContextMenu.
+  // Placed by `float`, the one placement every overlay takes: under the
+  // anchor, above it when there's no room below, and scrolling when it
+  // fits neither (a Date value's picker with a time and an end is tall).
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const rect = el.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
-    const margin = 8
-    let left = anchorRect.left
-    let top = anchorRect.bottom + 4
-    let flipped = false
-    if (left + rect.width + margin > vw) {
-      left = Math.max(margin, vw - rect.width - margin)
-    }
-    if (top + rect.height + margin > vh) {
-      // Flip above the anchor when there's no room below.
-      top = Math.max(margin, anchorRect.top - rect.height - 4)
-      flipped = true
-    }
-    // It grows from the trigger's edge it opened at.
-    const anchor = { x: anchorRect.left, y: flipped ? anchorRect.top : anchorRect.bottom }
-    const { transformOrigin, popDy } = popFrom(anchor, { left, top, height: rect.height })
-    setPos({ left, top, origin: transformOrigin, popDy })
+    // Under the anchor until placed. It never starts hidden: its field
+    // takes the keys typed as it opens, which a hidden field can't.
+    el.style.left = `${anchorRect.left}px`
+    el.style.top = `${anchorRect.bottom + POPUP_GAP}px`
+    return float({ getBoundingClientRect: () => anchorRect }, el).stop
   }, [anchorRect])
 
   useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: true, ...(onEscape ? { onEscape } : {}) })
@@ -173,13 +154,7 @@ export function CalendarDatePicker({
     <div
       ref={ref}
       className="overlay-surface calendar-date-picker"
-      style={{
-        position: 'fixed',
-        left: pos.left,
-        top: pos.top,
-        transformOrigin: pos.origin,
-        '--pop-dy': pos.popDy,
-      } as CSSProperties}
+      style={{ position: 'fixed' }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {header}

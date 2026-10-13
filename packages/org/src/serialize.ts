@@ -223,6 +223,8 @@ function renderDefinition(def: PropertyDef, data: SerializeData): string {
   out.push(`:UPDATED: ${formatOrgTimestamp(def.updatedAt ?? def.createdAt)}\n`)
   out.push(`:TYPE: ${def.type}\n`)
   out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
+  // The system variable it shows live (docs/plans/system-variables.md).
+  if (def.setBy != null && def.setBy !== '') out.push(`:SET_BY: ${def.setBy}\n`)
   // Unlike :TYPE: and :MULTI:, these two are written only when they
   // differ from the default the reader applies. Writing them always
   // would add two lines to every definition in the file for no gain,

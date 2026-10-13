@@ -129,6 +129,7 @@ interface Accum {
   propValuesMode: string | null
   propSuggest: boolean | null
   propDefault: string | null
+  propSetBy: string | null
   requiredIds: string[]
   hiddenKeys: string[]
   kind: string | null
@@ -179,6 +180,7 @@ function emptyAccum(): Accum {
     propValuesMode: null,
     propSuggest: null,
     propDefault: null,
+    propSetBy: null,
     requiredIds: [],
     hiddenKeys: [],
     kind: null,
@@ -241,6 +243,7 @@ export function parse(content: string): OrgBlock[] {
       propValuesMode: cur.propValuesMode,
       propSuggest: cur.propSuggest,
       propDefault: cur.propDefault,
+      propSetBy: cur.propSetBy,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
@@ -373,6 +376,10 @@ export function parse(content: string): OrgBlock[] {
         // (applied by the caller); anything that is not the literal "false"
         // is true, so a typo leaves the suggestions on.
         cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
+      } else if (t.startsWith(':SET_BY:')) {
+        // The system variable a definition shows live
+        // (docs/plans/system-variables.md).
+        cur.propSetBy = emptyToNull(t.slice(':SET_BY:'.length))
       } else if (t.startsWith(':DEFAULT:')) {
         // A definition's default (FD4), as written.
         cur.propDefault = emptyToNull(t.slice(':DEFAULT:'.length))

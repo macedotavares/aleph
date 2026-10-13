@@ -334,6 +334,23 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
 
+  /** Undo trashes the new search and redo restores it, as for `createBlock`. */
+  async createSourceSearch(defId: string): Promise<BlockWithPlacement | null> {
+    const result = await this.raw.createSourceSearch(defId)
+    if (result !== null) {
+      push({
+        kind: 'createBlock',
+        blockId: result.block.id,
+        placementId: result.placement.id,
+        parentId: result.placement.parentId,
+        position: result.placement.position,
+        content: '',
+        blockType: null,
+      }, result.block.id)
+    }
+    return result
+  }
+
   /** Undo trashes the new node and redo restores it, as for `createBlock`. */
   async createLinkTarget(content: string): Promise<BlockWithPlacement> {
     const result = await this.raw.createLinkTarget(content)

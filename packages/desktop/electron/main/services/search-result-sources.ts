@@ -8,12 +8,18 @@
 //
 // The tag a new value is given is the first source's first tag clause: one
 // source of truth, the query, visible and editable under the definition.
+//
+// Choosing the type writes an empty search under the definition and opens
+// its panel, where any search can be built, about tags or not (Miguel's
+// answer of 2026-10-13; it used to ask for a tag and write "Nodes tagged X").
+// A search with no clauses yet narrows nothing, so any node is a value, as
+// with no search at all.
 
 import type { Database } from 'better-sqlite3'
-import type { FilterNode, PrimitiveType, SearchQuery } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PrimitiveType, SearchQuery } from '@aleph/shared'
 import { OPTIONS_KIND, tagFilterParts } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
-import type { Ctx } from './context.js'
+import { nowMs, type Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
 import { getSearchQuery, setSearchQuery } from './search.js'
 
@@ -55,43 +61,53 @@ function taggedSource(ctx: Ctx, defId: string): { id: string; query: SearchQuery
   return null
 }
 
-/** What a definition reports about its source; nothing unless it is a search result. */
+/** Whether a query asks for anything: an empty group asks for nothing. */
+function hasClauses(filter: FilterNode | null | undefined): boolean {
+  if (!filter) return false
+  if (filter.kind === 'all' || filter.kind === 'any') return filter.children.some(hasClauses)
+  return true
+}
+
+/**
+ * What a definition reports about its source; nothing unless it is a search
+ * result. A source is a search under it that asks for something.
+ */
 export function sourceOf(ctx: Ctx, defId: string, type: PrimitiveType): { hasSource: boolean; sourceTag: string | null } {
   if (type !== 'search-result') return { hasSource: false, sourceTag: null }
-  const hasSource = searchChildren(ctx.db, defId).length > 0
+  const hasSource = searchChildren(ctx.db, defId).some(id => hasClauses(getSearchQuery(ctx, id)?.filter))
   const source = hasSource ? taggedSource(ctx, defId) : null
   return { hasSource, sourceTag: source ? (tagFilterParts(source.clause).tags[0] ?? null) : null }
 }
 
-const titleFor = (tag: string) => `Nodes tagged ${tag}`
-
 /**
- * Point the definition's source at `tag`: the first tag clause of its
- * searches is rewritten, and a search is written under the definition when
- * none asks for a tag.
+ * The search a definition's values come from, written empty under it for its
+ * panel to fill. Null when it has a search already: the type was chosen
+ * before, and coming back finds its searches intact.
  */
-export function setSourceTag(ctx: Ctx, defId: string, tag: string, now: number): void {
+export function createSourceSearch(ctx: Ctx, defId: string): BlockWithPlacement | null {
   const { db } = ctx
-  const source = taggedSource(ctx, defId)
-  if (source) {
-    const before = tagFilterParts(source.clause).tags[0] ?? ''
-    source.clause.op = 'has-any'
-    source.clause.tags = [tag]
-    delete source.clause.tag
-    setSearchQuery(ctx, source.id, source.query)
-    // A title the setting wrote follows the tag; one the user wrote stays.
-    db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = ?')
-      .run(titleFor(tag), now, source.id, titleFor(before))
-    return
-  }
+  if (searchChildren(db, defId).length > 0) return null
+  const now = nowMs()
   const id = randomUUID()
+  const placementId = randomUUID()
+  const position = positionAfterLast(db, defId)
   db.prepare(
-    "INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, 'search', ?, ?)",
-  ).run(id, titleFor(tag), now, now)
+    "INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, '', NULL, 'search', ?, ?)",
+  ).run(id, now, now)
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(randomUUID(), id, defId, positionAfterLast(db, defId), now)
-  setSearchQuery(ctx, id, { filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: [tag] }] } })
+  ).run(placementId, id, defId, position, now)
+  setSearchQuery(ctx, id, { filter: null })
+  ctx.requestOrgSync()
+  return {
+    block: { id, content: '', type: null, kind: 'search', createdAt: now, updatedAt: now },
+    placement: { id: placementId, blockId: id, parentId: defId, position, createdAt: now },
+    placementCount: 1,
+    propValueRefCount: 0,
+    referenceCount: 1,
+    tags: [],
+    ancestors: [],
+  }
 }
 
 /**

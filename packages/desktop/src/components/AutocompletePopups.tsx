@@ -1,54 +1,20 @@
 import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
-import { popFrom } from '../lib/overlay-motion.js'
+import { float } from '../lib/floating.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { formatKeys, type PaletteAction } from '../lib/actions.js'
-import { chromeInset } from '../lib/chrome.js'
 import { isModKey } from '../lib/keys.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import type { MentionRow } from '../lib/mention-rows.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
-
-// Gap between the anchor and the popup, and the minimum breathing room kept
-// between the popup and the window edges.
-const POPUP_GAP = 4
-const VIEWPORT_MARGIN = 8
-
-// The scroll container reaches the top of the window and the titlebar floats
-// over it, so floating-ui's idea of the available space includes the strip
-// behind the chrome. A popup that flips above a row near the top of the list
-// would otherwise open underneath the frosted bar, and size() would report
-// room that isn't there. All three middleware need it — padding only flip()
-// leaves size() over-reporting by the height of the bar.
-function edgePadding() {
-  return { top: chromeInset(), right: VIEWPORT_MARGIN, bottom: VIEWPORT_MARGIN, left: VIEWPORT_MARGIN }
-}
-// Never clamp a popup below this — a 20px sliver is worse than one that
-// slightly overhangs, and floating-ui's shift() will have done its best.
-const MIN_POPUP_HEIGHT = 80
-
-// The design cap comes from the popup's own class (`.mention-autocomplete`
-// is 200px, `.picker-popover` 240px). size() reports how much
-// room is actually available, which is often far more — so read the class's
-// cap once, before anything inline is written, and clamp to the smaller of
-// the two. Cached per element: after the first write, computed style would
-// report our own inline value back at us.
-function cssMaxHeight(el: HTMLElement, cache: { current: number | null }): number {
-  if (cache.current === null) {
-    const declared = parseFloat(getComputedStyle(el).maxHeight)
-    cache.current = Number.isNaN(declared) ? Infinity : declared
-  }
-  return cache.current
-}
 
 // Anchor to the trigger character (the `@` or `#` that opened the popup)
 // rather than to the editor's left edge. floating-ui accepts a "virtual
@@ -140,7 +106,6 @@ export function PortaledAutocomplete({
   const ownRef = useRef<HTMLDivElement>(null)
   const popupRef = surfaceRef ?? ownRef
   useOverlayLeave(popupRef)
-  const capRef = useRef<number | null>(null)
   const updateRef = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
@@ -167,46 +132,11 @@ export function PortaledAutocomplete({
     // surfaces position against the caret inside them.
     const reference = anchorEl ? anchorEl : editorReference(target, anchorOffset)
 
-    const update = () => {
-      void computePosition(reference, popup, {
-        strategy: 'fixed',
-        placement: 'bottom-start',
-        middleware: [
-          offset(POPUP_GAP),
-          flip({ padding: edgePadding() }),
-          shift({ padding: edgePadding() }),
-          size({
-            padding: edgePadding(),
-            apply({ availableHeight, elements }) {
-              const cap = cssMaxHeight(elements.floating as HTMLElement, capRef)
-              const height = Math.max(
-                Math.min(availableHeight, cap),
-                MIN_POPUP_HEIGHT,
-              )
-              elements.floating.style.maxHeight = `${height}px`
-            },
-          }),
-        ],
-      }).then(({ x, y, placement }) => {
-        popup.style.left = `${x}px`
-        popup.style.top = `${y}px`
-        // It grows from the anchor's edge it opened at: the bottom, or the
-        // top once flip() put it above.
-        const at = reference.getBoundingClientRect()
-        const anchor = { x: at.left, y: placement.startsWith('top') ? at.top : at.bottom }
-        const { transformOrigin, popDy } = popFrom(anchor, { left: x, top: y, height: popup.offsetHeight })
-        popup.style.transformOrigin = transformOrigin
-        popup.style.setProperty('--pop-dy', popDy)
-        // Revealed only once positioned, so it never paints at 0,0 first.
-        popup.style.visibility = 'visible'
-      })
-    }
-
-    updateRef.current = update
     // Watches scroll ancestors, resizes of *both* elements, and layout
     // shifts — which is what makes the async-results case correct without
     // any measurement of our own.
-    const stop = autoUpdate(reference, popup, update)
+    const { update, stop } = float(reference, popup)
+    updateRef.current = update
     return () => {
       updateRef.current = null
       stop()

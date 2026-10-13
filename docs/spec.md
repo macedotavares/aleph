@@ -824,8 +824,6 @@ shows them:
 | Date | a calendar picker ("Pick a date"): a day, a time of day beside it (digits, the colon placed as you type), and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
 | Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
-| Created | none: the block's `:CREATED:` time, read only (FD4) | none | no |
-| Last edited | none: the block's `:UPDATED:` time, read only (FD4) | none | no |
 
 A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
@@ -838,10 +836,17 @@ its draft until Done, Enter or a press outside writes it
 (`docs/plans/datetime.md`, DT1; the "with time" setting of 2026-10-09 went
 on 2026-10-11). Not built: number display in the system's locale.
 
-Created and Last edited are system fields (FD4, 2026-10-09,
-`docs/plans/fields.md`): a field of either shows the block's own time and
-writes no value, since the drawer already holds it; the property clause
-leaves them out, as the Date clause reads those times.
+**System variables** (`docs/plans/system-variables.md`, 2026-10-13) are
+values Aleph knows without the user typing them: Block created, Last
+edited, Today and Now, one table in `shared/src/system-variables.ts`. A
+Date field's **Set by** row is You, Block created or Last edited: set by a
+variable, the field shows its value for the block, read only, and writes
+no value, since the drawer already holds `:CREATED:` and `:UPDATED:`; it
+has no Multi or Default, and the property clause leaves it out, as the
+Created and Edited clauses read those times. A Date's Default copies a
+variable. Created and Last edited were types of their own from FD4
+(2026-10-09) until then; a file that types a field `created` or `edited`
+loads as a Date set by it.
 
 Blocks themselves have no type. What a block's text holds (a date, a link,
 a number) is read for search, in `blocks.type` (FD3, §6.7).
@@ -985,14 +990,17 @@ its settings, rows with a hollow `◦` bullet:
 - **Values**: Freeform or Fixed options (default Freeform).
 - **Suggest saved**: On or Off (default On).
 - **Default** (FD4): what a block takes when a tag binding the field is
-  added and it has no value: None or Today for a Date, None or one of the
-  options for fixed options, None, Yes or No for a Boolean, a typed value
-  for Text and Number. Kept as `:DEFAULT:` on the definition (`today`, an
-  option's link, or the text), written only when set. The value is an
+  added and it has no value: None or a system variable for a Date (Block
+  created, Today, Now), None or one of the options for fixed options, None,
+  Yes or No for a Boolean, a typed value for Text and Number; a list that
+  grows with the workspace (the options) opens as the searchable picker.
+  Kept as `:DEFAULT:` on the definition (the variable's id, an option's
+  link, or the text), written only when set. The value is an
   ordinary one from then on; undoing the tag takes it too.
 
-Values and Suggest saved show for Text and Number only; Multi and Default
-not for a system field, and Default not for a Search result. A row
+Values and Suggest saved show for Text and Number only; Set by for a Date;
+Multi and Default not for a field set by a variable, and Default not for a
+Search result. A row
 under Properties is always a definition and can't be moved out; a duplicate
 name says "name taken", and a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
@@ -1026,11 +1034,11 @@ pick comes back if the edit ends without one.
 
 **Search result** (`:TYPE: search-result`) makes each value a node that the
 definition's search finds: its search-node children, read only under this
-type. Choosing the type asks for a tag at once and writes the search
-"Nodes tagged <tag>" under the definition, so a node tagged later joins the
-choices and a clause added to that search narrows them. With no search, any
-node is a value, found as you type, and the Type row reads "Search result ·
-Any node" until a search exists. The cell keeps only a pick. When the search
+type. Choosing the type writes an empty search under the definition with
+its panel open, where any search is built, about tags or anything else
+(2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>"). A
+search with no clause, like no search at all, narrows nothing: any node is
+a value, found as you type. The cell keeps only a pick. When the search
 asks for a tag, the other nodes the typed name finds follow its own, each
 marked `+ #project`: a pick gives the node the tag and picks it, as one undo
 step (a node made inline and never tagged). The block that holds the field
@@ -3493,10 +3501,10 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:VALUES: fixed`, `:SUGGEST: false` and
-`:DEFAULT:` only when they differ from the defaults. The
+`:TYPE:`, `:MULTI:`, and `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
+and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI
-REQUIRED HIDDEN VALUES SUGGEST DEFAULT LAST_REPEAT KIND
+REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
 QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
 TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those

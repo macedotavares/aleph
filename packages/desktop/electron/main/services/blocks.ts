@@ -57,7 +57,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, TRAIL_KIND, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, TRAIL_KIND, canonicalTagName, formatOrgLink, liveVariablesFor, optionsApply, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
@@ -96,7 +96,7 @@ import {
   syncBoxesFromValueBlock,
   writeBox,
 } from './tag-tasks.js'
-import { setSourceTag, sourceOf } from './search-result-sources.js'
+import { sourceOf } from './search-result-sources.js'
 
 // --- binding helpers --------------------------------------------------------
 //
@@ -2797,14 +2797,19 @@ function readDeclaration(
   }
 }
 
-/** A value row's copy of its definition's source (`search-result` only). */
+/**
+ * A value row's copy of its definition's source (`search-result` only) and
+ * of the system variable it shows live.
+ */
 function valueRowSource(
   ctx: Ctx,
   defId: string | null,
   type: PrimitiveType,
-): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource'> {
-  const { hasSource, sourceTag } = defId === null ? { hasSource: false, sourceTag: null } : sourceOf(ctx, defId, type)
-  return { propertySourceTag: sourceTag, propertyHasSource: hasSource }
+): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource' | 'propertySetBy'> {
+  if (defId === null) return { propertySourceTag: null, propertyHasSource: false, propertySetBy: null }
+  const { hasSource, sourceTag } = sourceOf(ctx, defId, type)
+  const setBy = statement(ctx.db, 'SELECT set_by FROM property_definitions WHERE id = ?', { pluck: true }).get(defId)
+  return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: liveVariable(setBy, type) }
 }
 
 export function createPropertyDefinition(
@@ -2838,11 +2843,20 @@ export function createPropertyDefinition(
     valuesMode: 'freeform',
     suggestSaved: true,
     defaultValue: null,
+    setBy: null,
     sourceTag: null,
     hasSource: false,
     createdAt: now,
     updatedAt: now,
   }
+}
+
+/**
+ * The system variable a definition shows live, when it is one a field of
+ * its type can show (docs/plans/system-variables.md); null otherwise.
+ */
+function liveVariable(raw: unknown, type: PrimitiveType): SystemVariableId | null {
+  return liveVariablesFor(type).find(v => v.id === raw)?.id ?? null
 }
 
 /**
@@ -2867,6 +2881,9 @@ export function updatePropertyDefinition(
   const valuesMode = patch.valuesMode ?? before.valuesMode
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved
   const defaultValue = patch.defaultValue !== undefined ? patch.defaultValue : before.defaultValue
+  // A variable that can't fill the type goes with the type: a Text field
+  // isn't set by Block created.
+  const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType as PrimitiveType)
 
   // Capture the old key before overwriting it — saved searches name
   // properties by key, so a rename has to carry them along.
@@ -2874,8 +2891,8 @@ export function updatePropertyDefinition(
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
     'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, ' +
-      'default_value = ?, updated_at = ? WHERE id = ?',
-  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, now, id)
+      'default_value = ?, set_by = ?, updated_at = ? WHERE id = ?',
+  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
   // anything. `boolean` already defines its two values, a `date` is picked
@@ -2887,10 +2904,6 @@ export function updatePropertyDefinition(
   // enforced. Coming back finds the list intact.
   if (valuesMode === 'fixed' && optionsApply(propType as PrimitiveType)) {
     ensureOptionsContainer(ctx, id, now)
-  }
-  // A search result's tag is its source search's (`search-result-sources.ts`).
-  if (patch.sourceTag !== undefined && propType === 'search-result') {
-    setSourceTag(ctx, id, patch.sourceTag, now)
   }
   // Update block_properties.key for all properties referencing this definition
   db.prepare(
@@ -2913,6 +2926,7 @@ export function updatePropertyDefinition(
     valuesMode,
     suggestSaved,
     defaultValue: defaultValue === '' ? null : defaultValue,
+    setBy,
     ...sourceOf(ctx, id, propType as PrimitiveType),
     createdAt: before.createdAt,
     updatedAt: now,
@@ -3298,7 +3312,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const rows = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
-      'pd.created_at, pd.updated_at, pd.default_value ' +
+      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -3315,6 +3329,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       ...declaration,
       ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType),
       defaultValue: (row[8] as string | null) ?? null,
+      setBy: liveVariable(row[9], row[2] as PrimitiveType),
       createdAt: row[6] as number,
       updatedAt: row[7] as number,
     }
@@ -3325,7 +3340,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
   const row = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
-      'pd.created_at, pd.updated_at, pd.default_value ' +
+      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',
@@ -3343,6 +3358,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     ...declaration,
     ...sourceOf(ctx, id, row[2] as PrimitiveType),
     defaultValue: (row[8] as string | null) ?? null,
+    setBy: liveVariable(row[9], row[2] as PrimitiveType),
     createdAt: row[6] as number,
     updatedAt: row[7] as number,
   }

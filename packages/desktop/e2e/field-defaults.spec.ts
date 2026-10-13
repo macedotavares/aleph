@@ -1,6 +1,7 @@
-// A field's default and a system field (FD4, docs/plans/fields.md): a tag
-// typed on a row writes its fields' defaults; a Created field shows the
-// block's own time and writes nothing.
+// A field's default and the system variables (FD4, docs/plans/fields.md;
+// docs/plans/system-variables.md): a tag typed on a row writes its fields'
+// defaults; a Date set by Block created shows the block's own time and
+// writes nothing.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -125,6 +126,61 @@ test("a number field's Default is typed in place, drawn as the other settings' v
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
     await expect.poll(() => drawerOf(ws, ROW)).toMatch(/:idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/)
+  } finally {
+    await ws.close()
+  }
+})
+
+const settingRow = (page: import('@playwright/test').Page, label: string) =>
+  page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: new RegExp(`^${label}$`) }) }).first()
+
+test('a Date set by a system variable shows it live and writes nothing; a Date default copies one (docs/plans/system-variables.md)', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Properties')
+    const open = async (name: string) => {
+      await gotoSection(page, 'Properties')
+      await page
+        .locator('.outline-item-row')
+        .filter({ has: page.locator('.block-editor-input', { hasText: new RegExp(`^${name}$`) }) })
+        .first()
+        .locator('.outline-item-bullet')
+        .first()
+        .click()
+      await expect(settingRow(page, 'Type')).toBeVisible()
+    }
+
+    // A file's `:TYPE: created` is a Date set by Block created, read only:
+    // no Multi, no Default. The Type list has no system types.
+    await open('criado')
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by'])
+    await expect(settingRow(page, 'Type').locator('.settings-row-value')).toHaveText('Date')
+    await expect(settingRow(page, 'Set by').locator('.settings-row-value')).toHaveText('Block created')
+    await settingRow(page, 'Type').locator('.settings-row-value').click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Text', 'Number', 'Date', 'Boolean', 'Search result'])
+    await page.keyboard.press('Escape')
+    await expect.poll(() => drawerOf(ws, MADE)).toContain(':TYPE: date\n:MULTI: false\n:SET_BY: created\n')
+
+    // A Date the user sets: Set by · You, with Multi and a Default that
+    // copies a variable. The list opens rows in place: criado folds first.
+    await open('criado')
+    await open('quando')
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Multi', 'Default'])
+    await settingRow(page, 'Default').locator('.settings-row-value').click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['None', 'Block created', 'Today', 'Now'])
+    await page.locator('.settings-popover .settings-popover-item', { hasText: /^Now$/ }).click()
+    await expect.poll(() => drawerOf(ws, WHEN)).toContain(':DEFAULT: now')
+
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' #tare', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
+    await page.keyboard.press('Enter')
+    // Now copies the moment: a stamp with its time.
+    await expect.poll(() => drawerOf(ws, ROW)).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}>/)
+    expect(drawerOf(ws, ROW)).not.toContain(':criado:')
   } finally {
     await ws.close()
   }

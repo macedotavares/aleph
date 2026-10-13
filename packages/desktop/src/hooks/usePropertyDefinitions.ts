@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PropertyDefinition, PropertyDefinitionPatch } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyDefinitionPatch } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -44,15 +44,25 @@ export function usePropertyDefinitions() {
       if (patch.valuesMode !== undefined) before.valuesMode = prior.valuesMode
       if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
       if (patch.defaultValue !== undefined) before.defaultValue = prior.defaultValue
-      // A first tag has none to go back to: undo leaves the search, as it
-      // leaves the Options container.
-      if (patch.sourceTag !== undefined && prior.sourceTag !== null) before.sourceTag = prior.sourceTag
       historyStore.run({ kind: 'updatePropertyDefinition', id, before, after: patch }, id)
     }
     setDefinitions(prev => prev.map(d => d.id === id ? updated : d))
     bump()
     return updated
   }, [definitions, bump])
+
+  // The type, and for Search result its source: an empty search written
+  // under the definition, whose panel opens to be filled. One undo step
+  // takes both back (docs/plans/property-types.md, revised 2026-10-13).
+  // Returns the search it wrote, for the caller to open its row.
+  const setType = useCallback(async (id: string, type: PrimitiveType): Promise<BlockWithPlacement | null> => {
+    return historyStore.batch(`property-type-${id}`, async () => {
+      await update(id, { type })
+      const made = type === 'search-result' ? await localDataService.createSourceSearch(id) : null
+      if (made !== null) bump()
+      return made
+    }, id)
+  }, [update, bump])
 
   const remove = useCallback(async (id: string) => {
     // Deleting a definition is one row in `trash`, so `trashBlock` is the
@@ -63,5 +73,5 @@ export function usePropertyDefinitions() {
     bump()
   }, [bump])
 
-  return { definitions, create, update, remove, refresh }
+  return { definitions, create, update, setType, remove, refresh }
 }

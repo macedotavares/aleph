@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, displayTagName, formatDateValue, isSystemFieldType, isThisNode, parseDateValue } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, displayTagName, formatDateValue, isThisNode, parseDateValue } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -857,8 +857,9 @@ function PropertyClauseEditor({
             no properties yet
           </option>
         )}
-        {/* A system field holds no values: the Date clause reads its time (FD4). */}
-        {definitions.filter((d) => !isSystemFieldType(d.type)).map((d) => (
+        {/* A field set by a system variable holds no values: the Created and
+            Edited clauses read the block's times. */}
+        {definitions.filter((d) => d.setBy === null).map((d) => (
           <option key={d.id} value={d.id}>
             {formatPropertyName(d.name)}
           </option>

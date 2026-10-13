@@ -29,7 +29,7 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   const navRef = useRef<HTMLElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const [folded, setFolded] = useState(0)
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState(false)
 
   const fit = () => {
     const nav = navRef.current
@@ -65,10 +65,6 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   useLayoutEffect(() => () => observer.current?.disconnect(), [])
 
   const hidden = (i: number) => i >= 1 && i <= folded
-  const openMenu = () => {
-    const r = moreRef.current?.getBoundingClientRect()
-    if (r) setMenu({ x: r.left, y: r.bottom + 4 })
-  }
 
   // The `…` sits after the first crumb, measured even while nothing folds.
   const more = (
@@ -79,9 +75,9 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
           type="button"
           className="crumb-more"
           aria-haspopup="menu"
-          aria-expanded={menu !== null}
+          aria-expanded={menu}
           aria-label={`${folded} more`}
-          onClick={() => (menu ? setMenu(null) : openMenu())}
+          onClick={() => setMenu(m => !m)}
         >
           <Icon name="more_horizontal" size={16} />
         </button>
@@ -107,11 +103,11 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
     <nav ref={navRef} className={compact ? 'crumbs crumbs--compact' : 'crumbs breadcrumb-bar'}>
       {row}
       {menu && folded > 0 && (
-        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} anchorRef={moreRef} className="app-menu crumb-menu">
+        <ContextMenu onClose={() => setMenu(false)} anchorRef={moreRef} className="app-menu crumb-menu">
           {/* A pick closes the list once it has opened the place: on the way
               up, since a close on the way down unmounts the crumb before its
               own click runs. */}
-          <div role="menu" onClick={() => setMenu(null)}>
+          <div role="menu" onClick={() => setMenu(false)}>
             {items.slice(1, folded + 1)}
           </div>
         </ContextMenu>

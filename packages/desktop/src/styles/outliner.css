@@ -803,7 +803,6 @@ body.outliner-dnd-active * {
 
 .history-menu {
   max-height: min(420px, 70vh);
-  overflow-y: auto;
 }
 
 .history-menu .app-menu-item {
@@ -1988,7 +1987,6 @@ code.inline-code {
 /* Sixteen languages and Auto: the picker scrolls in a short window. */
 .code-language-menu {
   max-height: min(420px, calc(100vh - var(--space-8)));
-  overflow-y: auto;
 }
 
 /* Attachment chips (A1, docs/plans/attachments.md) — a `[[file:…]]` link
@@ -3960,6 +3958,8 @@ code.inline-code {
   z-index: 1000;
   font-size: var(--type-caption-size);
   user-select: none;
+  /* `float` holds it to the room it has; past that it scrolls. */
+  overflow-y: auto;
 }
 
 /* Buttons inside the picker reset to the system UI font by default;

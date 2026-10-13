@@ -39,8 +39,6 @@ const GLYPHS: Record<BulletGlyph, ReactElement> = {
   // after number-symbol-16-regular
   'field-number': <path fill="none" stroke="currentColor" strokeLinecap="round" d="M6.75 3.5L5 12.5M11 3.5l-1.75 9M4.25 6h8.25M3.5 10h8.25" />,
   // filter-12-regular
-  'field-created': DATE_GLYPH,
-  'field-edited': DATE_GLYPH,
   'field-search-result': <path transform="translate(2 2.5)" d="M1 2.5c0-.28.22-.5.5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5m2 3c0-.28.22-.5.5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5M5 8a.5.5 0 0 0 0 1h2a.5.5 0 0 0 0-1z" />,
 }
 

@@ -102,6 +102,12 @@ the tag is added, and editable.
   template) writes each of the tag's fields' defaults the block has no
   value for. The value is an ordinary value from then on.
 
+**Revised 2026-10-13** ([`system-variables.md`](./system-variables.md)):
+Created and Last edited are no longer types. A Date field is set by You or
+by a system variable (`:SET_BY: created`), and a Date's default copies one
+(Today, Now, Block created). A file's `:TYPE: created` loads as the new
+shape.
+
 **FD4 shipped 2026-10-09.** Types `created` and `edited` (shared
 `isSystemFieldType`): a read-only cell (`PropertyField`), no Multi or
 Default row, left out of the property clause. Migration v43:

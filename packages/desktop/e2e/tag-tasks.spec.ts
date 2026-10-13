@@ -56,7 +56,11 @@ const setting = (page: Page, label: string) =>
 
 async function pick(page: Page, label: string, choice: string) {
   await setting(page, label).locator('.settings-row-value').click()
-  await page.locator('.settings-popover .settings-popover-item', { hasText: new RegExp(`^${choice}$`) }).click()
+  // A short list opens as a menu, one that grows with the workspace as the
+  // searchable picker (Checkbox sets, Done, Not done).
+  await page
+    .locator('.settings-popover .settings-popover-item, .picker-popover .picker-item', { hasText: new RegExp(`^${choice}$`) })
+    .click()
 }
 
 const statusRow = (page: Page) =>

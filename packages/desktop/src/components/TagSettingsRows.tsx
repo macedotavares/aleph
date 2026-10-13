@@ -166,6 +166,7 @@ function TaskRows({ tagId }: { tagId: string }) {
           label="Checkbox sets"
           value={eff.fieldId ?? ''}
           choices={fieldChoices}
+          searchable
           onPick={(id) => set({ ...baseOf(info), mode: 'on', fieldId: id === '' ? null : id, doneId: null, todoId: null })}
         />
       )}
@@ -175,12 +176,14 @@ function TaskRows({ tagId }: { tagId: string }) {
             label="Done"
             value={done}
             choices={optionChoices}
+            searchable
             onPick={(id) => set({ ...baseOf(info), mode: 'on', doneId: id })}
           />
           <SettingRow
             label="Not done"
             value={todo}
             choices={optionChoices}
+            searchable
             onPick={(id) => set({ ...baseOf(info), mode: 'on', todoId: id })}
           />
         </>

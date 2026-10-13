@@ -5,7 +5,6 @@ import { Icon } from './Icon.js'
 // Keep in step with `.app-menu`'s min-width in primitives.css. The menu is
 // anchored by its top-left corner, so lining its right edge up with the
 // button's means subtracting its own width.
-const MENU_WIDTH = 188
 
 /** Every entry the arrow keys walk. */
 const ITEM = '[role="menuitem"], [role="menuitemradio"]'
@@ -26,26 +25,21 @@ const ITEM = '[role="menuitem"], [role="menuitemradio"]'
  * document to reach what they just opened.
  */
 export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
+  const [isOpen, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  const open = useCallback(() => {
-    const rect = buttonRef.current?.getBoundingClientRect()
-    if (!rect) return
-    // ContextMenu reflows this back inside the window if it would overflow.
-    setAnchor({ x: rect.right - MENU_WIDTH, y: rect.bottom + 6 })
-  }, [])
+  const open = useCallback(() => setOpen(true), [])
 
-  const close = useCallback(() => setAnchor(null), [])
+  const close = useCallback(() => setOpen(false), [])
 
   // Pressing the button while the menu is open shuts it. The button is the
   // menu's `anchorRef`, so `ContextMenu` leaves that press alone and the
   // click decides.
   const onTriggerClick = useCallback(() => {
-    if (anchor !== null) close()
+    if (isOpen) close()
     else open()
-  }, [anchor, open, close])
+  }, [isOpen, open, close])
 
   // Send focus into the menu on open and hand it back on close. Without the
   // second half, dismissing with Escape drops focus onto <body> and the next
@@ -53,13 +47,13 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
   // arrow key still resumes the outline (`useFocusKeeper`).
   const wasOpen = useRef(false)
   useEffect(() => {
-    if (anchor !== null) {
+    if (isOpen) {
       menuRef.current?.querySelector<HTMLButtonElement>(ITEM)?.focus()
     } else if (wasOpen.current) {
       buttonRef.current?.focus()
     }
-    wasOpen.current = anchor !== null
-  }, [anchor])
+    wasOpen.current = isOpen
+  }, [isOpen])
 
   /** Roving focus. Escape and outside clicks are already ContextMenu's job. */
   const onMenuKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -86,19 +80,19 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
         ref={buttonRef}
         type="button"
         className={
-          anchor ? 'titlebar-btn titlebar-profile is-open' : 'titlebar-btn titlebar-profile'
+          isOpen ? 'titlebar-btn titlebar-profile is-open' : 'titlebar-btn titlebar-profile'
         }
         onClick={onTriggerClick}
         aria-label="Profile and settings"
         aria-haspopup="menu"
-        aria-expanded={anchor !== null}
+        aria-expanded={isOpen}
         title="Profile and settings"
       >
         <Icon name="person_circle" size={20} />
       </button>
 
-      {anchor && (
-        <ContextMenu x={anchor.x} y={anchor.y} onClose={close} anchorRef={buttonRef} className="app-menu">
+      {isOpen && (
+        <ContextMenu onClose={close} anchorRef={buttonRef} placement="bottom-end" gap={6} className="app-menu">
           <div ref={menuRef} role="menu" aria-label="Profile and settings" onKeyDown={onMenuKeyDown}>
             {/* The theme switch lived here until the Settings pane took it
                 in, with the chrome tint and the accent beside it
