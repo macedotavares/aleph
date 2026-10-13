@@ -13,10 +13,6 @@ export type WorkspaceStatusKind =
   | 'not_configured'
   | 'in_use'
   | 'unreadable'
-  /** The config names a bare `.org` file from before workspaces were
-   *  folders (`docs/plans/workspace-vault.md`). Setup offers the one-time
-   *  move into a folder. */
-  | 'needs_adoption'
   /** The workspace folder holds several root `.org` files, which only a
    *  change made outside Aleph produces. Setup names them; one file per
    *  workspace is the model. */

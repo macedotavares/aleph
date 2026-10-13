@@ -134,8 +134,6 @@ const api = {
     ipcRenderer.invoke('aleph:open_workspace_dir', dir),
   createWorkspace: (dir: string): Promise<void> =>
     ipcRenderer.invoke('aleph:create_workspace', dir),
-  adoptWorkspace: (file: string, destParent: string | null): Promise<string> =>
-    ipcRenderer.invoke('aleph:adopt_workspace', file, destParent),
   listRecentWorkspaces: (): Promise<unknown[]> => ipcRenderer.invoke('aleph:list_recent_workspaces'),
   forgetRecentWorkspace: (path: string): Promise<void> =>
     ipcRenderer.invoke('aleph:forget_recent_workspace', path),
@@ -159,8 +157,6 @@ const api = {
     ipcRenderer.invoke('aleph:pick_existing_workspace'),
   pickNewWorkspaceFolder: (): Promise<string | null> =>
     ipcRenderer.invoke('aleph:pick_new_workspace_folder'),
-  pickAdoptionParent: (): Promise<string | null> =>
-    ipcRenderer.invoke('aleph:pick_adoption_parent'),
 
   /**
    * Hand the appearance choice to Electron, so the surfaces it draws natively

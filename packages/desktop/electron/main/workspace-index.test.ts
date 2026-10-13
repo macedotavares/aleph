@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DB_FILENAME, LEGACY_DB_FILENAME } from './db/index.js'
-import { adoptLegacyIndex, migrateIndexDir, pruneWorkspaceIndexes, workspaceIndexDir, workspaceKey } from './workspace-index.js'
+import { pruneWorkspaceIndexes, workspaceIndexDir, workspaceKey } from './workspace-index.js'
 
 function withRoot<T>(fn: (root: string) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-workspace-index-'))
@@ -36,53 +35,6 @@ describe('a workspace’s index folder', () => {
       const note = JSON.parse(readFileSync(join(dir, 'workspace.json'), 'utf8'))
       expect(note.dir).toContain('Notes')
       expect(note.path).toContain('Notes.org')
-    })
-  })
-
-  it('carries a bare file’s index over to its adopted folder’s key', () => {
-    withRoot(root => {
-      const data = join(root, 'data')
-      const file = join(root, 'notes.org')
-      // The index the file-keyed era left behind.
-      const old = join(data, 'workspaces', workspaceKey(file))
-      mkdirSync(old, { recursive: true })
-      writeFileSync(join(old, DB_FILENAME), 'kept index')
-      writeFileSync(join(old, 'vectors.db'), 'kept vectors')
-
-      const ws = join(root, 'notes')
-      mkdirSync(ws)
-      migrateIndexDir(data, file, ws, join(ws, 'notes.org'))
-
-      const now = join(data, 'workspaces', workspaceKey(ws))
-      expect(readFileSync(join(now, DB_FILENAME), 'utf8')).toBe('kept index')
-      expect(readFileSync(join(now, 'vectors.db'), 'utf8')).toBe('kept vectors')
-      expect(existsSync(old)).toBe(false)
-      expect(JSON.parse(readFileSync(join(now, 'workspace.json'), 'utf8')).path).toContain('notes.org')
-    })
-  })
-
-  it('takes over the index every workspace shared, once', () => {
-    withRoot(root => {
-      const data = join(root, 'data')
-      mkdirSync(data)
-      writeFileSync(join(data, LEGACY_DB_FILENAME), 'old index')
-      writeFileSync(join(data, `${LEGACY_DB_FILENAME}-wal`), 'old wal')
-      const dir = workspaceIndexDir(data, join(root, 'notes'), join(root, 'notes', 'notes.org'))
-      adoptLegacyIndex(data, dir)
-      expect(readFileSync(join(dir, DB_FILENAME), 'utf8')).toBe('old index')
-      expect(readFileSync(join(dir, `${DB_FILENAME}-wal`), 'utf8')).toBe('old wal')
-      expect(existsSync(join(data, LEGACY_DB_FILENAME))).toBe(false)
-    })
-  })
-
-  it('leaves an index in place when the folder has one', () => {
-    withRoot(root => {
-      const data = join(root, 'data')
-      const dir = workspaceIndexDir(data, join(root, 'notes'), join(root, 'notes', 'notes.org'))
-      writeFileSync(join(dir, DB_FILENAME), 'kept index')
-      writeFileSync(join(data, LEGACY_DB_FILENAME), 'old index')
-      adoptLegacyIndex(data, dir)
-      expect(readFileSync(join(dir, DB_FILENAME), 'utf8')).toBe('kept index')
     })
   })
 

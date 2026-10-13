@@ -8,14 +8,13 @@ interface WorkspaceSetupProps {
 }
 
 export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
-  const { recents, busy, error, switchTo, openExisting, createNew, adopt, forget, reveal } =
+  const { recents, busy, error, switchTo, openExisting, createNew, forget, reveal } =
     useWorkspaceSwitcher()
 
   const isMissing = status.status === 'missing'
   const isInUse = status.status === 'in_use'
   const isUnreadable = status.status === 'unreadable'
   const isAmbiguous = status.status === 'ambiguous'
-  const needsAdoption = status.status === 'needs_adoption'
   const canRetry = (isInUse || isUnreadable) && status.dir !== null
   // The missing workspace is already named in the text above the list.
   const others = recents.filter(r => !r.current)
@@ -33,9 +32,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 ? 'Couldn’t read the workspace'
                 : isAmbiguous
                   ? 'Several .org files in one workspace'
-                  : needsAdoption
-                    ? 'Your workspace becomes a folder'
-                    : 'Welcome to Aleph'}
+                  : 'Welcome to Aleph'}
         </h1>
         <p className="workspace-setup-sub">
           {isMissing ? (
@@ -60,14 +57,6 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
               <code>.org</code> files, and a workspace holds one. Move the
               others out, or give each file its own folder, then open it
               again.
-            </>
-          ) : needsAdoption ? (
-            <>
-              Aleph now keeps each workspace in a folder of its own: your
-              notes file, its attachments, and whatever comes next, in one
-              place you can move, sync and back up whole. Your file at{' '}
-              <code>{status.path}</code> will move into a new folder named
-              after it.
             </>
           ) : (
             <>
@@ -108,34 +97,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
               </span>
             </button>
           )}
-          {needsAdoption && status.path !== null && (
-            <>
-              <button
-                className="workspace-setup-btn workspace-setup-btn--primary"
-                onClick={() => void adopt(status.path!, false)}
-                disabled={busy}
-              >
-                <Icon name="folder_arrow_right" size={24} />
-                <span>
-                  <span className="workspace-setup-btn-title">Move it into a folder</span>
-                  <span className="workspace-setup-btn-sub">Beside where the file is now</span>
-                </span>
-              </button>
-              <button
-                className="workspace-setup-btn"
-                onClick={() => void adopt(status.path!, true)}
-                disabled={busy}
-              >
-                <Icon name="folder_open" size={24} />
-                <span>
-                  <span className="workspace-setup-btn-title">Choose where…</span>
-                  <span className="workspace-setup-btn-sub">Pick the folder's place yourself</span>
-                </span>
-              </button>
-            </>
-          )}
-          {!needsAdoption && (
-            <>
+          <>
               <button
                 className={
                   canRetry || isAmbiguous
@@ -159,8 +121,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                   <span className="workspace-setup-btn-sub">Select a workspace folder you already have</span>
                 </span>
               </button>
-            </>
-          )}
+          </>
         </div>
 
         {others.length > 0 && (

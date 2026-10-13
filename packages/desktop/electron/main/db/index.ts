@@ -14,8 +14,6 @@ import { seedIfNeeded } from './seed.js'
 
 export const DB_FILENAME = 'index.db'
 
-/** The one index every workspace shared until P1, in the app data folder. */
-export const LEGACY_DB_FILENAME = 'aleph.db'
 
 /** Every file SQLite creates for an index named `name`. */
 export function indexFiles(name: string = DB_FILENAME): string[] {

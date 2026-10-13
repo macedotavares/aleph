@@ -119,7 +119,6 @@ declare global {
       getWorkspaceStatus(): Promise<{ path: string | null; dir: string | null; status: string }>
       openWorkspaceDir(dir: string): Promise<void>
       createWorkspace(dir: string): Promise<void>
-      adoptWorkspace(file: string, destParent: string | null): Promise<string>
       listRecentWorkspaces(): Promise<RecentWorkspace[]>
       forgetRecentWorkspace(path: string): Promise<void>
       revealWorkspace(path: string): Promise<void>
@@ -133,7 +132,6 @@ declare global {
       revealAsset(relPath: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
       pickNewWorkspaceFolder(): Promise<string | null>
-      pickAdoptionParent(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
       onThemeChanged(callback: (preference: string) => void): () => void
       getKeymap(): Promise<Keymap>
@@ -349,9 +347,6 @@ export async function createWorkspace(dir: string): Promise<void> {
   await window.aleph.createWorkspace(dir)
 }
 
-export async function adoptWorkspace(file: string, destParent: string | null): Promise<string> {
-  return window.aleph.adoptWorkspace(file, destParent)
-}
 
 export async function listRecentWorkspaces(): Promise<RecentWorkspace[]> {
   return window.aleph.listRecentWorkspaces()

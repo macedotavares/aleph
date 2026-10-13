@@ -24,13 +24,11 @@ import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import type { PreferenceStore } from '../preferences.js'
 import {
-  adoptWorkspace,
   createWorkspace,
   forgetRecentWorkspace,
   listRecentWorkspaces,
   openUrl,
   openWorkspaceDir,
-  pickAdoptionParent,
   pickExistingWorkspace,
   pickNewWorkspaceFolder,
   revealWorkspace,
@@ -165,9 +163,6 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:create_workspace', (_e, dir: string) =>
     createWorkspace(deps.appDataDir, dir, deps.switchWorkspace),
   )
-  ipcMain.handle('aleph:adopt_workspace', (_e, file: string, destParent: string | null) =>
-    adoptWorkspace(deps.appDataDir, file, destParent, deps.switchWorkspace),
-  )
   ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
     forgetRecentWorkspace(deps.appDataDir, path),
@@ -233,7 +228,6 @@ export function registerIpc(deps: IpcDeps): void {
   })
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
-  ipcMain.handle('aleph:pick_adoption_parent', () => pickAdoptionParent())
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium draws natively — scrollbars, and the popup a native

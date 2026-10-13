@@ -35,7 +35,7 @@ import {
   type OutsideEditAnswer,
   type OutsideEditQuestion,
 } from './outside-edit.js'
-import { adoptLegacyIndex, workspaceIndexDir, workspaceKey } from './workspace-index.js'
+import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
 import { openWalkLog, type WalkLog } from './services/walk-log.js'
 import type { PreferenceStore } from './preferences.js'
@@ -56,8 +56,6 @@ const IDLE_CHECK_MS = 30_000
 const HISTORY_MAX_WAIT_MS = 10 * 60_000
 
 export interface OpenRequest {
-  /** Move the index every workspace shared before P1 into this one's folder. */
-  adoptLegacy?: boolean
   /** Build the index again from the file, whatever its record says. */
   rebuild?: boolean
 }
@@ -152,7 +150,6 @@ export function createWorkspaceSession(
     // `dir` here is the workspace's INDEX folder in app data; the
     // workspace folder itself is `next.dir` (docs/plans/workspace-vault.md).
     const dir = workspaceIndexDir(appDataDir, next.dir ?? orgPath, orgPath)
-    if (request.adoptLegacy === true) adoptLegacyIndex(appDataDir, dir)
     // Every version of the file, in a repo beside the index (H1,
     // docs/plans/history.md). A workspace whose folder moved finds its
     // history by the file's content.

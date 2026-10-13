@@ -4,29 +4,25 @@
 // one `.org` file at its root — the source of truth — plus whatever Aleph
 // puts beside it (`assets/`, and more as features need them). The folder is
 // the unit the user places, moves, backs up and syncs; every path here
-// speaks folders, and a bare `.org` file from before this model gets a
-// one-time move in (`adoptWorkspace`).
+// speaks folders.
 
 import { dialog, shell } from 'electron'
 import type { WorkspaceStatus, RecentWorkspace } from '@aleph/shared'
 import { workspaceName } from '@aleph/shared'
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
-  renameSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, extname, join } from 'node:path'
-import { legacyWorkspaceFile, loadConfig, saveConfig } from './config.js'
+import { basename, dirname, join } from 'node:path'
+import { loadConfig, saveConfig } from './config.js'
 import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
-import { migrateIndexDir, pruneWorkspaceIndexes } from './workspace-index.js'
+import { pruneWorkspaceIndexes } from './workspace-index.js'
 
 export type { WorkspaceStatus, WorkspaceStatusKind } from '@aleph/shared'
 
@@ -52,10 +48,7 @@ export function statusForDir(dir: string): WorkspaceStatus {
 }
 
 /**
- * Decide which workspace to open. A config from before workspaces were
- * folders names a bare `.org` file; it resolves to `needs_adoption`, and the
- * setup screen offers the move (`adoptWorkspace`). The same goes for the
- * legacy `workspace.org` the app data directory itself used to hold.
+ * Decide which workspace to open.
  *
  * `missing` is distinct from `not_configured` on purpose: a configured
  * folder that has been moved or is on an unmounted volume should say so,
@@ -66,38 +59,18 @@ export function resolveWorkspace(appDataDir: string): WorkspaceStatus {
   const cfg = loadConfig(appDataDir)
   if (cfg !== null) {
     const status = statusForDir(cfg.workspaceDir)
-    if (status.status === 'ready') {
-      // Also back-fills the recent list for a config written before it
-      // existed, so the switcher never opens empty.
-      recordWorkspace(appDataDir, cfg.workspaceDir)
-    }
+    if (status.status === 'ready') recordWorkspace(appDataDir, cfg.workspaceDir)
     return status
   }
-
-  const legacyFile = legacyWorkspaceFile(appDataDir)
-  if (legacyFile !== null) {
-    if (!existsSync(legacyFile)) return { path: legacyFile, dir: null, status: 'missing' }
-    return { path: legacyFile, dir: null, status: 'needs_adoption' }
-  }
-
-  // Legacy: a workspace.org sitting in the app data directory itself.
-  const inAppData = join(appDataDir, 'workspace.org')
-  if (existsSync(inAppData)) return { path: inAppData, dir: null, status: 'needs_adoption' }
-
   return { path: null, dir: null, status: 'not_configured' }
 }
 
 /**
- * No workspace has been set up on this Mac: no config, and no file from
- * before workspaces were folders. `resolveWorkspace` says `not_configured`,
- * and the setup screen is the Welcome screen.
+ * No workspace has been set up on this Mac: `resolveWorkspace` says
+ * `not_configured`, and the setup screen is the Welcome screen.
  */
 function isFirstRun(appDataDir: string): boolean {
-  return (
-    loadConfig(appDataDir) === null &&
-    legacyWorkspaceFile(appDataDir) === null &&
-    !existsSync(join(appDataDir, 'workspace.org'))
-  )
+  return loadConfig(appDataDir) === null
 }
 
 /**
@@ -190,59 +163,6 @@ export function createWorkspace(appDataDir: string, target: string, switchTo: (d
   switchTo(target)
 }
 
-/** Move `file` into `dest`, falling back to copy + delete across volumes. */
-function moveFile(file: string, dest: string): void {
-  try {
-    renameSync(file, dest)
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err
-    copyFileSync(file, dest)
-    rmSync(file)
-  }
-}
-
-/**
- * The one-time move of a bare `.org` file into a workspace folder
- * (docs/plans/workspace-vault.md): create `<name>/` — beside the file, or
- * in `destParent` when the user points somewhere — move the file in, and
- * carry the file's kept index and semantic vectors over to the folder's key
- * so nothing rebuilds.
- */
-export function adoptWorkspace(
-  appDataDir: string,
-  file: string,
-  destParent: string | null,
-  switchTo: (dir: string) => void,
-): string {
-  if (!existsSync(file) || !statSync(file).isFile()) throw AppError.invalidInput(`Not a file: ${file}`)
-  if (extname(file) !== '.org') throw AppError.invalidInput('A workspace file ends in .org')
-  const parent = destParent ?? dirname(file)
-  if (!existsSync(parent) || !statSync(parent).isDirectory()) {
-    throw AppError.invalidInput(`Not a directory: ${parent}`)
-  }
-  const dir = join(parent, workspaceName(basename(file)))
-  if (existsSync(dir)) throw AppError.invalidInput(`Already exists: ${dir}`)
-
-  // The file's canonical path is its index's key, and canonicalising
-  // resolves symlinks only while the file exists — so capture it before the
-  // move (macOS's /var is a symlink to /private/var).
-  const oldCanonical = canonicalPath(file)
-  mkdirSync(dir)
-  moveFile(file, join(dir, basename(file)))
-  migrateIndexDir(appDataDir, oldCanonical, dir, join(dir, basename(file)))
-
-  // The old file path may sit in the recents of a config that predates the
-  // move; the folder replaces it.
-  const cfg = loadConfig(appDataDir)
-  if (cfg !== null) {
-    const recents = forgetRecent(cfg.recentWorkspaces, file)
-    saveConfig(appDataDir, { ...cfg, recentWorkspaces: recents })
-  }
-  recordWorkspace(appDataDir, dir)
-  switchTo(dir)
-  return dir
-}
-
 /**
  * Open an http(s) URL in the OS browser.
  *
@@ -280,15 +200,4 @@ export async function pickNewWorkspaceFolder(): Promise<string | null> {
   })
   if (result.canceled || !result.filePath) return null
   return result.filePath
-}
-
-/** Native folder picker for where an adopted workspace's folder goes. */
-export async function pickAdoptionParent(): Promise<string | null> {
-  const result = await dialog.showOpenDialog({
-    title: 'Choose where the workspace folder goes',
-    buttonLabel: 'Choose',
-    properties: ['openDirectory', 'createDirectory'],
-  })
-  if (result.canceled || result.filePaths.length === 0) return null
-  return result.filePaths[0] ?? null
 }

@@ -34,7 +34,6 @@ function readRaw(appDataDir: string): Record<string, unknown> | null {
 }
 
 function readRecents(raw: Record<string, unknown>): string[] {
-  // Absent on every config written before the switcher existed.
   return Array.isArray(raw['recentWorkspaces'])
     ? raw['recentWorkspaces'].filter((p): p is string => typeof p === 'string' && p !== '')
     : []
@@ -47,20 +46,6 @@ export function loadConfig(appDataDir: string): WorkspaceConfig | null {
   const dir = raw['workspaceDir']
   if (typeof dir !== 'string' || dir === '') return null
   return { workspaceDir: dir, recentWorkspaces: readRecents(raw) }
-}
-
-/**
- * The `.org` file a config from before workspaces were folders names
- * (`workspacePath` here, `workspace_path` in the Tauri build's). The launch
- * offers it the one-time move into a folder; `loadConfig` no longer reads
- * it, so until the move the app stays at setup.
- */
-export function legacyWorkspaceFile(appDataDir: string): string | null {
-  const raw = readRaw(appDataDir)
-  if (raw === null) return null
-  if (typeof raw['workspaceDir'] === 'string' && raw['workspaceDir'] !== '') return null
-  const value = raw['workspacePath'] ?? raw['workspace_path']
-  return typeof value === 'string' && value !== '' ? value : null
 }
 
 export function saveConfig(appDataDir: string, cfg: WorkspaceConfig): void {

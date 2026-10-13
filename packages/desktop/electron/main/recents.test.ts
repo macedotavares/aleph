@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_RECENTS, canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
-import { legacyWorkspaceFile, loadConfig, saveConfig } from './config.js'
+import { loadConfig, saveConfig } from './config.js'
 
 let dir: string
 
@@ -80,22 +80,6 @@ describe('config', () => {
   it('reads no workspace from a config written before folders', () => {
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ workspacePath: '/x/a.org' }))
     expect(loadConfig(dir)).toBeNull()
-  })
-
-  it('offers the pre-folder file for adoption, camelCase or the Tauri snake_case', () => {
-    writeFileSync(join(dir, 'config.json'), JSON.stringify({ workspacePath: '/x/a.org' }))
-    expect(legacyWorkspaceFile(dir)).toBe('/x/a.org')
-    writeFileSync(join(dir, 'config.json'), JSON.stringify({ workspace_path: '/x/a.org' }))
-    expect(legacyWorkspaceFile(dir)).toBe('/x/a.org')
-  })
-
-  it('offers no adoption once a folder is configured', () => {
-    writeFileSync(
-      join(dir, 'config.json'),
-      JSON.stringify({ workspaceDir: '/x/a', workspacePath: '/x/a.org' }),
-    )
-    expect(legacyWorkspaceFile(dir)).toBeNull()
-    expect(loadConfig(dir)?.workspaceDir).toBe('/x/a')
   })
 
   it('round-trips the recent list', () => {

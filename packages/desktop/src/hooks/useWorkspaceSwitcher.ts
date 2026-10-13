@@ -56,25 +56,6 @@ export function useWorkspaceSwitcher() {
     () => run(() => workspaceService.pickNewFolder(), d => workspaceService.create(d)),
     [run],
   )
-  // The one-time move of a bare `.org` file into a workspace folder
-  // (docs/plans/workspace-vault.md). Beside the file by default; `pick`
-  // asks where the folder goes first.
-  const adopt = useCallback(async (file: string, pick: boolean) => {
-    setError(null)
-    try {
-      let parent: string | null = null
-      if (pick) {
-        parent = await workspaceService.pickAdoptionParent()
-        if (parent === null) return
-      }
-      setBusy(true)
-      await workspaceService.adopt(file, parent)
-    } catch (e) {
-      setBusy(false)
-      setError(message(e))
-    }
-  }, [])
-
   const forget = useCallback(async (path: string) => {
     setError(null)
     try {
@@ -94,5 +75,5 @@ export function useWorkspaceSwitcher() {
     }
   }, [])
 
-  return { recents, busy, error, reload, switchTo, openExisting, createNew, adopt, forget, reveal }
+  return { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal }
 }

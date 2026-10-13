@@ -16,9 +16,8 @@
 // workspace folder: that folder syncs and backs up whole.
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DB_FILENAME, LEGACY_DB_FILENAME, indexFiles } from './db/index.js'
 import { canonicalPath } from './recents.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 
@@ -41,47 +40,6 @@ export function workspaceIndexDir(appDataDir: string, workspaceDir: string, orgP
     )
   }
   return dir
-}
-
-/**
- * Carry a bare file's index over to its adopted folder's key
- * (docs/plans/workspace-vault.md). The move leaves the file's bytes as they
- * were, so the kept index, the semantic vectors and last-open.json all stay
- * good; only the key they sit under changes. Before this model the key was
- * the file's own canonical path, which is what `workspaceKey(oldOrgPath)`
- * still computes.
- */
-export function migrateIndexDir(
-  appDataDir: string,
-  oldOrgPath: string,
-  workspaceDir: string,
-  newOrgPath: string,
-): void {
-  const from = join(appDataDir, WORKSPACES_DIR, workspaceKey(oldOrgPath))
-  const to = join(appDataDir, WORKSPACES_DIR, workspaceKey(workspaceDir))
-  if (!existsSync(from) || existsSync(to)) return
-  renameSync(from, to)
-  writeFileSync(
-    join(to, 'workspace.json'),
-    `${JSON.stringify({ dir: canonicalPath(workspaceDir), path: canonicalPath(newOrgPath) }, null, 2)}\n`,
-    'utf8',
-  )
-}
-
-/**
- * Move the index every workspace shared before P1 into `dir`, once, so the
- * workspace it belonged to keeps its trash list and its graph's node
- * positions. It holds no record of the file, so the open rebuilds it.
- */
-export function adoptLegacyIndex(appDataDir: string, dir: string): void {
-  if (!existsSync(join(appDataDir, LEGACY_DB_FILENAME))) return
-  if (existsSync(join(dir, DB_FILENAME))) return
-  const from = indexFiles(LEGACY_DB_FILENAME)
-  const to = indexFiles(DB_FILENAME)
-  for (let i = 0; i < from.length; i++) {
-    const src = join(appDataDir, from[i]!)
-    if (existsSync(src)) renameSync(src, join(dir, to[i]!))
-  }
 }
 
 /**

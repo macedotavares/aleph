@@ -438,7 +438,7 @@ void app.whenReady().then(() => {
   // P1 hands the index every workspace shared to the configured one
   // (./workspace-index.ts).
   try {
-    session?.open(resolveWorkspace(app.getPath('userData')), { adoptLegacy: true })
+    session?.open(resolveWorkspace(app.getPath('userData')))
   } catch (err) {
     const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
     console.error('[bootstrap] the workspace failed to open:', detail)

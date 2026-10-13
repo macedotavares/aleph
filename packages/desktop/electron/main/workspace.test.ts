@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
-const { adoptWorkspace, createWorkspace, openWorkspaceDir, resolveWorkspace, statusForDir } =
+const { createWorkspace, openWorkspaceDir, resolveWorkspace, statusForDir } =
   await import('./workspace.js')
 const { loadConfig, saveConfig } = await import('./config.js')
 const { workspaceKey } = await import('./workspace-index.js')
@@ -78,30 +78,6 @@ describe('resolveWorkspace', () => {
     })
   })
 
-  it('offers a pre-folder config’s file for adoption', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'notes.org')
-      writeFileSync(file, '', 'utf8')
-      writeFileSync(join(data, 'config.json'), JSON.stringify({ workspacePath: file }), 'utf8')
-      expect(resolveWorkspace(data)).toEqual({ path: file, dir: null, status: 'needs_adoption' })
-    })
-  })
-
-  it('says a pre-folder file that is gone is missing, never first-run', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'gone.org')
-      writeFileSync(join(data, 'config.json'), JSON.stringify({ workspacePath: file }), 'utf8')
-      expect(resolveWorkspace(data).status).toBe('missing')
-    })
-  })
-
-  it('offers the legacy in-app-data workspace.org for adoption', () => {
-    withRoot((_root, data) => {
-      writeFileSync(join(data, 'workspace.org'), '', 'utf8')
-      expect(resolveWorkspace(data).status).toBe('needs_adoption')
-    })
-  })
-
   it('is not_configured on a first run', () => {
     withRoot((_root, data) => {
       expect(resolveWorkspace(data)).toEqual({ path: null, dir: null, status: 'not_configured' })
@@ -130,15 +106,6 @@ describe('createWorkspace', () => {
       const second = join(root, 'Second')
       createWorkspace(data, second, () => {})
       expect(readFileSync(join(second, 'Second.org'), 'utf8')).toBe('')
-    })
-  })
-
-  it('starts empty beside a file from before workspaces were folders', () => {
-    withRoot((root, data) => {
-      writeFileSync(join(data, 'workspace.org'), '', 'utf8')
-      const target = join(root, 'Notes')
-      createWorkspace(data, target, () => {})
-      expect(readFileSync(join(target, 'Notes.org'), 'utf8')).toBe('')
     })
   })
 
@@ -172,67 +139,3 @@ describe('openWorkspaceDir', () => {
   })
 })
 
-describe('adoptWorkspace', () => {
-  it('moves the file into a folder named after it and switches there', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'notes.org')
-      writeFileSync(file, '* Root\n', 'utf8')
-      const switched: string[] = []
-      const dir = adoptWorkspace(data, file, null, d => switched.push(d))
-      expect(dir).toBe(join(root, 'notes'))
-      expect(existsSync(file)).toBe(false)
-      expect(readFileSync(join(dir, 'notes.org'), 'utf8')).toBe('* Root\n')
-      expect(loadConfig(data)?.workspaceDir).toBe(dir)
-      expect(switched).toEqual([dir])
-    })
-  })
-
-  it('puts the folder where the user points', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'notes.org')
-      writeFileSync(file, '', 'utf8')
-      const elsewhere = join(root, 'elsewhere')
-      mkdirSync(elsewhere)
-      const dir = adoptWorkspace(data, file, elsewhere, () => {})
-      expect(dir).toBe(join(elsewhere, 'notes'))
-      expect(existsSync(join(dir, 'notes.org'))).toBe(true)
-    })
-  })
-
-  it('carries the file’s kept index over to the folder’s key', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'notes.org')
-      writeFileSync(file, '', 'utf8')
-      const old = join(data, 'workspaces', workspaceKey(file))
-      mkdirSync(old, { recursive: true })
-      writeFileSync(join(old, DB_FILENAME), 'kept index', 'utf8')
-
-      const dir = adoptWorkspace(data, file, null, () => {})
-      const now = join(data, 'workspaces', workspaceKey(dir))
-      expect(readFileSync(join(now, DB_FILENAME), 'utf8')).toBe('kept index')
-      expect(existsSync(old)).toBe(false)
-    })
-  })
-
-  it('replaces the file in the recents with the folder', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'notes.org')
-      writeFileSync(file, '', 'utf8')
-      saveConfig(data, { workspaceDir: join(root, 'other'), recentWorkspaces: [file] })
-      const dir = adoptWorkspace(data, file, null, () => {})
-      const recents = loadConfig(data)?.recentWorkspaces ?? []
-      expect(recents).toContain(dir)
-      expect(recents).not.toContain(file)
-    })
-  })
-
-  it('refuses when the folder already exists', () => {
-    withRoot((root, data) => {
-      const file = join(root, 'notes.org')
-      writeFileSync(file, '', 'utf8')
-      mkdirSync(join(root, 'notes'))
-      expect(() => adoptWorkspace(data, file, null, () => {})).toThrow(/Already exists/)
-      expect(existsSync(file)).toBe(true)
-    })
-  })
-})

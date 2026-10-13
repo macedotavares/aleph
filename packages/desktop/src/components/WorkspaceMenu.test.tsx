@@ -8,13 +8,11 @@ const service = vi.hoisted(() => ({
   getStatus: vi.fn(),
   open: vi.fn(),
   create: vi.fn(),
-  adopt: vi.fn(),
   listRecent: vi.fn(),
   forgetRecent: vi.fn(),
   reveal: vi.fn(),
   pickExisting: vi.fn(),
   pickNewFolder: vi.fn(),
-  pickAdoptionParent: vi.fn(),
 }))
 vi.mock('../services/workspace-service.js', () => ({ workspaceService: service }))
 
