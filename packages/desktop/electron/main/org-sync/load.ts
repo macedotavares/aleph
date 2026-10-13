@@ -83,8 +83,7 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
 /**
  * Wipe and rebuild every org-derived table from `content`.
  *
- * `trash`, `graph_node_positions`, `asset_widths` and `schema_version`
- * deliberately survive.
+ * `trash`, `graph_node_positions` and `asset_widths` deliberately survive.
  * Wiping trash would un-delete every soft-deleted block on each reload, which
  * is the historic pill-resurrection bug.
  */

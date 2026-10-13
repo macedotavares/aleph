@@ -244,9 +244,10 @@ The instance must verify the signature before storing any block.
 The signature is the access-control mechanism — only the key holder can publish or update their blocks.
 
 ### 6. Migrations are forward-only
-Every schema change is a new migration file. Never edit existing migrations.
-Never modify the database directly. If something needs to be undone, write a
-new migration.
+The index's schema starts from one baseline (`db/schema.ts`, 2026-10-13).
+Every schema change after it is a new migration at the end of the list in
+`db/migrations/index.ts`. Never edit an existing migration. Never modify the
+database directly. If something needs to be undone, write a new migration.
 
 ### 7. Rendering decoupled from querying
 Search node results are fetched by a query layer independent of how they are

@@ -12,10 +12,11 @@
 // not hold the file would replace the user's notes. The old index stays as it
 // was, too.
 
+import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { DB_FILENAME, indexFiles, openDatabase, removeIndex } from './db/index.js'
+import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { compactUnwritten, needsRebuild, settleFieldSources } from './org-sync/compact.js'
 import { serializeWorkspace, syncWorkspace } from './org-sync/sync.js'
 import { hashText, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
@@ -83,11 +84,19 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   }
 
   let kept: Database | null = null
+  // An index at a version this build doesn't read is rebuilt, with what
+  // lives only in it read straight off its tables.
+  let stale: LocalState | null = null
   if (existsSync(join(dir, DB_FILENAME))) {
     try {
       kept = openDatabase(dir)
     } catch (err) {
-      console.error('[startup] the index failed to open; building it again:', err)
+      if (err instanceof IndexVersionMismatch) {
+        console.info(`[startup] ${err.message}; building it again from the file`)
+        stale = readStaleLocalState(join(dir, DB_FILENAME))
+      } else {
+        console.error('[startup] the index failed to open; building it again:', err)
+      }
       removeIndex(dir)
     }
   }
@@ -143,7 +152,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   }
 
   recordFound('aleph')
-  const local = kept === null ? null : readLocalState(kept)
+  const local = kept === null ? stale : readLocalState(kept)
   try {
     kept?.close()
   } catch {
@@ -187,11 +196,9 @@ function readLocalState(db: Database): LocalState | null {
       positions: db
         .prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions')
         .all() as LocalState['positions'],
-      // An index from before V32 has no table; its widths are none.
-      // An index from before V33 keyed widths by block alone; those go.
-      assetWidths: columnHas(db, 'asset_widths', 'path')
-        ? (db.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths'])
-        : [],
+      assetWidths: db
+        .prepare('SELECT block_id, path, width, updated_at FROM asset_widths')
+        .all() as LocalState['assetWidths'],
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its trash list and graph positions go:', err)
@@ -199,12 +206,17 @@ function readLocalState(db: Database): LocalState | null {
   }
 }
 
-function columnHas(db: Database, table: string, column: string): boolean {
+/** The local state of an index at another version, opened read-only as it is. */
+function readStaleLocalState(path: string): LocalState | null {
+  let db: Database | null = null
   try {
-    const cols = db.prepare(`PRAGMA table_info('${table}')`).all() as Array<{ name: string }>
-    return cols.some(c => c.name === column)
-  } catch {
-    return false
+    db = new Sqlite(path, { readonly: true })
+    return readLocalState(db)
+  } catch (err) {
+    console.error('[startup] the old index could not be read; its trash list and graph positions go:', err)
+    return null
+  } finally {
+    db?.close()
   }
 }
 

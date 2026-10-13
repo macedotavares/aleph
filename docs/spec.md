@@ -3614,17 +3614,18 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `org_preamble` | the lines before the first heading |
 | `trash` | trashed block IDs and when; survives the rebuild, and the Trash reads each block back from history (§8.1) |
 | `graph_node_positions` | graph layout; survives the rebuild |
-| `schema_version` | the migration counter; survives the rebuild |
 | `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |
 | `org_unwritten` | the blocks that write left out of the file, dropped at the next open (P1) |
-| `tag_schemas` | from before the Fields container; nothing reads or writes it (the migration chain is an open question, `docs/plans/no-legacy-paths.md`) |
 
-**Migrations** are forward-only, one file each in
-`electron/main/db/migrations/` (`vNN.ts`, split by T7 on 2026-09-30), called
-in order from its `index.ts`. The stored version counter stopped at 16 while
-the migrations went on to V30 as idempotent probes, so it no longer
-identifies the schema. A kept index is rebuilt by any new build, so a
-migration never has to carry the index's derived rows forward.
+**The schema** starts from one baseline (`electron/main/db/schema.ts`,
+2026-10-13), which replaced the 47 development migrations: an empty index
+is made from it whole. Its version is SQLite's `user_version`, the baseline
+1. A schema change from there is a migration at the end of the list in
+`electron/main/db/migrations/index.ts`, forward-only. An index at a version
+the build can't upgrade (one from before the baseline, or from a newer
+build) is rebuilt from the file, keeping the trash list, graph positions and
+image widths. A kept index is rebuilt by any new build, so a migration never
+has to carry the index's derived rows forward.
 
 ### 18.3 Special Block IDs
 

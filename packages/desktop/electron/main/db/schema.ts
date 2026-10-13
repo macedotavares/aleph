@@ -1,86 +1,79 @@
-// Schema constants — a verbatim port of src-tauri/src/db/schema.rs.
+// The index's schema (docs/plans/no-legacy-paths.md).
 //
-// Rule §6: migrations are forward-only. Never edit one of these; add a new
-// one. The SQL is reproduced character for character so a database built by
-// this code is indistinguishable from one built by the Rust.
+// The baseline of 2026-10-13: the schema the 47 development migrations had
+// built, written out whole. No index made before it is upgraded: an index at
+// another version is rebuilt from the org file, keeping what lives only in
+// the index (the trash list, graph positions, image widths;
+// `../open-workspace.ts`). A schema change from here on is a migration in
+// `./migrations/`, forward-only, after this baseline.
+//
+// The version is SQLite's `user_version`: the baseline is 1, and each
+// migration after it adds one.
 
-// The last version-gated migration is V13. From V14 on, each is an
-// unconditional, idempotent statement in `runMigrations` (a column probe or a
-// `CREATE TABLE IF NOT EXISTS`) that every index runs at every open, so this
-// number stopped here while the migrations went on (V26 at 2026-09-30). A new
-// migration follows that convention and leaves it alone.
-export const SCHEMA_VERSION = 16
+export const BASELINE_VERSION = 1
 
-export const CREATE_SCHEMA_VERSION = `
-CREATE TABLE IF NOT EXISTS schema_version (
-    version INTEGER NOT NULL
-);
-`
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-export const V1_MIGRATION = `
-CREATE TABLE IF NOT EXISTS blocks (
+/** The kind, as SQL over the row `r` (`NEW`, or the table in the backfill). */
+/**
+ * What a block's text holds (FD3, docs/plans/fields.md), as SQL over the
+ * row `r`: `date`, `link`, `number`, or nothing. A code block holds none.
+ * The content-kind triggers below run it on every write, the load included.
+ */
+export function contentKindSql(r: string): string {
+  const c = `${r}.content`
+  const t = `trim(${c})`
+  const dayLinks = DAYS.map(d => `${c} GLOB '*][[]${d}, *'`).join(' OR ')
+  return `CASE
+    WHEN ${r}.kind = 'code' THEN NULL
+    WHEN ${c} GLOB '*<[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+      OR ${c} GLOB '*[[][0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+      OR ${dayLinks} THEN 'date'
+    WHEN instr(${c}, '[[') > 0 OR instr(${c}, '://') > 0 THEN 'link'
+    WHEN ${t} <> '' AND ${t} NOT GLOB '*[^0-9.,+-]*' AND ${t} GLOB '*[0-9]*' THEN 'number'
+    ELSE NULL
+  END`
+}
+
+/** Every table, index, view and trigger, in the order they are made. */
+export const BASELINE_SCHEMA = `
+CREATE TABLE blocks (
     id          TEXT PRIMARY KEY,
     content     TEXT NOT NULL DEFAULT '',
     type        TEXT,
     created_at  INTEGER NOT NULL,
-    updated_at  INTEGER NOT NULL
+    updated_at  INTEGER NOT NULL,
+    kind TEXT,
+    template_tag TEXT,
+    template_source_id TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    task_state TEXT,
+    closed_at INTEGER,
+    planning TEXT,
+    code_header TEXT,
+    aliases TEXT,
+    last_repeat INTEGER
 );
 
-CREATE TABLE IF NOT EXISTS placements (
-    id          TEXT PRIMARY KEY,
-    block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
-    parent_id   TEXT REFERENCES blocks(id) ON DELETE CASCADE,
-    position    REAL NOT NULL,
-    created_at  INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS block_tags (
+CREATE TABLE block_tags (
     block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
     tag         TEXT NOT NULL,
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (block_id, tag)
 );
 
-CREATE TABLE IF NOT EXISTS block_properties (
+CREATE INDEX idx_block_tags_block_id ON block_tags(block_id);
+
+CREATE TABLE placements (
     id          TEXT PRIMARY KEY,
     block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
-    key         TEXT NOT NULL,
-    value       TEXT NOT NULL DEFAULT '',
-    source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc', 'trashed')),
+    parent_id   TEXT REFERENCES blocks(id) ON DELETE CASCADE,
+    position    TEXT NOT NULL,
     created_at  INTEGER NOT NULL,
-    updated_at  INTEGER NOT NULL
+    is_reference INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS trash (
-    block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
-    trashed_at  INTEGER NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_placements_block_id ON placements(block_id);
-CREATE INDEX IF NOT EXISTS idx_placements_parent_id ON placements(parent_id);
-CREATE INDEX IF NOT EXISTS idx_block_tags_block_id ON block_tags(block_id);
-CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
-CREATE INDEX IF NOT EXISTS idx_trash_trashed_at ON trash(trashed_at);
-`
-
-/**
- * V3: tag schemas, the property names a tag declared (later folded into
- * `property_definitions` and `tag_properties`). The REAL-to-TEXT change of
- * `placements.position` that this comment used to describe is V2's.
- */
-export const V3_MIGRATION = `
-CREATE TABLE IF NOT EXISTS tag_schemas (
-    tag         TEXT NOT NULL,
-    key         TEXT NOT NULL,
-    created_at  INTEGER NOT NULL,
-    PRIMARY KEY (tag, key)
-);
-
-CREATE INDEX IF NOT EXISTS idx_tag_schemas_tag ON tag_schemas(tag);
-`
-
-export const V4_MIGRATION = `
-CREATE TABLE IF NOT EXISTS block_property_values (
+CREATE TABLE block_property_values (
   id           TEXT PRIMARY KEY,
   property_id  TEXT NOT NULL REFERENCES block_properties(id) ON DELETE CASCADE,
   value        TEXT NOT NULL DEFAULT '',
@@ -89,126 +82,50 @@ CREATE TABLE IF NOT EXISTS block_property_values (
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_block_property_values_property_id ON block_property_values(property_id);
-CREATE INDEX IF NOT EXISTS idx_block_property_values_ref_block_id ON block_property_values(ref_block_id);
-`
 
-export const V5_MIGRATION = `
-CREATE TABLE IF NOT EXISTS property_definitions (
+CREATE INDEX idx_block_property_values_property_id ON block_property_values(property_id);
+
+CREATE INDEX idx_block_property_values_ref_block_id ON block_property_values(ref_block_id);
+
+CREATE TABLE property_definitions (
   id         TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
   type       TEXT NOT NULL DEFAULT 'text',
   multi      INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  values_mode TEXT NOT NULL DEFAULT 'freeform',
+  suggest_saved INTEGER NOT NULL DEFAULT 1,
+  default_value TEXT,
+  set_by TEXT
 );
 
-CREATE TABLE IF NOT EXISTS tag_properties (
+CREATE TABLE tag_properties (
   tag         TEXT NOT NULL,
   property_id TEXT NOT NULL REFERENCES property_definitions(id) ON DELETE CASCADE,
   position    INTEGER NOT NULL DEFAULT 0,
-  created_at  INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL, required INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (tag, property_id)
 );
-CREATE INDEX IF NOT EXISTS idx_tag_properties_tag ON tag_properties(tag);
-`
 
-/**
- * V2: convert placements.position from REAL to TEXT for fractional-indexing
- * keys. All existing placement rows are dropped (early dev — no real user
- * data).
- */
-export const V2_MIGRATION = `
-ALTER TABLE placements RENAME TO _placements_old;
+CREATE INDEX idx_tag_properties_tag ON tag_properties(tag);
 
-CREATE TABLE placements (
-    id          TEXT PRIMARY KEY,
-    block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
-    parent_id   TEXT REFERENCES blocks(id) ON DELETE CASCADE,
-    position    TEXT NOT NULL,
-    created_at  INTEGER NOT NULL
-);
+CREATE INDEX idx_block_tags_tag ON block_tags(tag);
 
-CREATE INDEX IF NOT EXISTS idx_placements_block_id ON placements(block_id);
-CREATE INDEX IF NOT EXISTS idx_placements_parent_id ON placements(parent_id);
+CREATE INDEX idx_blocks_updated_at ON blocks(updated_at);
 
-DROP TABLE _placements_old;
-`
-
-export const V7_MIGRATION = `
-CREATE INDEX IF NOT EXISTS idx_block_tags_tag ON block_tags(tag);
-CREATE INDEX IF NOT EXISTS idx_blocks_updated_at ON blocks(updated_at);
-CREATE INDEX IF NOT EXISTS idx_block_properties_property_id ON block_properties(property_id);
-`
-
-export const V8_MIGRATION = `
-CREATE VIRTUAL TABLE IF NOT EXISTS blocks_fts USING fts5(
+CREATE VIRTUAL TABLE blocks_fts USING fts5(
     content,
     content='blocks',
     content_rowid='rowid'
 );
 
-CREATE TRIGGER IF NOT EXISTS blocks_fts_insert AFTER INSERT ON blocks BEGIN
-    INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
-END;
-
-CREATE TRIGGER IF NOT EXISTS blocks_fts_delete AFTER DELETE ON blocks BEGIN
-    INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
-END;
-
-CREATE TRIGGER IF NOT EXISTS blocks_fts_update AFTER UPDATE ON blocks BEGIN
-    INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
-    INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
-END;
-`
-
-/**
- * UNIQUE indexes that prevent the round-trip duplication classes. Pre-existing
- * duplicates are removed by the V9 body before these are created, or the
- * CREATE would fail.
- */
-export const V9_MIGRATION_INDEXES = `
-CREATE UNIQUE INDEX IF NOT EXISTS uq_placements_block_parent
+CREATE UNIQUE INDEX uq_placements_block_parent
   ON placements(block_id, parent_id);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key
-  ON block_properties(block_id, key);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_block_property_values_property_position
+
+CREATE UNIQUE INDEX uq_block_property_values_property_position
   ON block_property_values(property_id, position);
-`
 
-/**
- * V12: per-node positions for the graph view. `node_id` holds either a block
- * UUID or the literal `tag:<tagname>`; no FK, so a rename or delete leaves
- * orphans, which are trimmed lazily when the graph loads.
- */
-export const V12_MIGRATION = `
-CREATE TABLE IF NOT EXISTS graph_node_positions (
-    node_id    TEXT PRIMARY KEY,
-    x          REAL NOT NULL,
-    y          REAL NOT NULL,
-    updated_at INTEGER NOT NULL
-);
-`
-
-/**
- * V13: the per-block `kind` discriminator (first value: 'search') and the
- * table holding the JSON query AST, kept out of the hot blocks table.
- */
-export const V13_MIGRATION = `
-CREATE TABLE IF NOT EXISTS block_search_queries (
-    block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
-    query_json  TEXT NOT NULL,
-    updated_at  INTEGER NOT NULL
-);
-`
-
-/**
- * The `block_properties` table rebuilt with 'trashed' in its CHECK constraint.
- * SQLite cannot ALTER a CHECK, so the table is recreated. Used by V10, V11 and
- * the unconditional post-migration repair.
- */
-export const REBUILD_BLOCK_PROPERTIES = `
-BEGIN;
-CREATE TABLE block_properties_new (
+CREATE TABLE "block_properties" (
     id          TEXT PRIMARY KEY,
     block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
     key         TEXT NOT NULL,
@@ -218,19 +135,180 @@ CREATE TABLE block_properties_new (
     created_at  INTEGER NOT NULL,
     updated_at  INTEGER NOT NULL
 );
-INSERT INTO block_properties_new (id, block_id, key, value, source, property_id, created_at, updated_at)
-    SELECT id, block_id, key, value, source, property_id, created_at, updated_at FROM block_properties;
-DROP TABLE block_properties;
-ALTER TABLE block_properties_new RENAME TO block_properties;
-CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
-CREATE INDEX IF NOT EXISTS idx_block_properties_property_id ON block_properties(property_id);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key ON block_properties(block_id, key);
-COMMIT;
-`
 
-// V14 placements.is_reference, V15 blocks.template_tag,
-// V16 blocks.template_source_id, V17 property_definitions.options (unused;
-// kept as a no-op to avoid re-migration churn), V18 tag_properties.required,
-// V19/V20 property_definitions.values_mode / suggest_saved and V21 blocks.note
-// are applied by column probes rather than SQL constants, because SQLite has
-// no IF NOT EXISTS for ALTER TABLE. See migrations.ts.
+CREATE INDEX idx_block_properties_block_id ON block_properties(block_id);
+
+CREATE INDEX idx_block_properties_property_id ON block_properties(property_id);
+
+CREATE UNIQUE INDEX uq_block_properties_block_key ON block_properties(block_id, key);
+
+CREATE TABLE graph_node_positions (
+    node_id    TEXT PRIMARY KEY,
+    x          REAL NOT NULL,
+    y          REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE block_search_queries (
+    block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
+    query_json  TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+
+CREATE TABLE org_preamble (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL);
+
+CREATE TABLE tag_colors (tag_id TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE, color TEXT NOT NULL);
+
+CREATE TABLE tag_extends (tag_id TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE, parent_id TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE, position INTEGER NOT NULL, PRIMARY KEY (tag_id, parent_id));
+
+CREATE VIEW tag_lineage AS
+WITH RECURSIVE
+  live(id, name) AS (
+    SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
+    WHERE p.parent_id = '00000000-0000-0000-0000-000000000004'
+      AND b.content != ''
+      AND b.id NOT IN (SELECT block_id FROM trash)
+  ),
+  walk(tag_id, ancestor_id, depth, path) AS (
+    SELECT id, id, 0, '/' || id || '/' FROM live
+    UNION ALL
+    SELECT w.tag_id, e.parent_id, w.depth + 1, w.path || e.parent_id || '/'
+    FROM walk w
+    JOIN tag_extends e ON e.tag_id = w.ancestor_id
+    JOIN live l ON l.id = e.parent_id
+    WHERE instr(w.path, '/' || e.parent_id || '/') = 0
+  )
+SELECT t.name AS tag, a.name AS ancestor, MIN(w.depth) AS depth
+FROM walk w
+JOIN live t ON t.id = w.tag_id
+JOIN live a ON a.id = w.ancestor_id
+GROUP BY w.tag_id, w.ancestor_id;
+
+CREATE VIEW effective_tag_properties AS
+SELECT tag, property_id, MAX(required) AS required, depth
+FROM (
+  SELECT l.tag AS tag, tp.property_id AS property_id, tp.required AS required, l.depth AS depth,
+         MIN(l.depth) OVER (PARTITION BY l.tag, tp.property_id) AS nearest
+  FROM tag_lineage l
+  JOIN tag_properties tp ON tp.tag = l.ancestor
+)
+WHERE depth = nearest
+GROUP BY tag, property_id;
+
+CREATE INDEX idx_placements_parent_position ON placements(parent_id, position);
+
+CREATE INDEX idx_block_properties_block_property ON block_properties(block_id, property_id);
+
+CREATE TABLE tag_tasks (tag_id TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE, mode TEXT NOT NULL CHECK (mode IN ('on', 'off')), field_id TEXT, done_id TEXT, todo_id TEXT);
+
+CREATE TABLE org_file_state (id INTEGER PRIMARY KEY CHECK (id = 1), sha256 TEXT NOT NULL, size INTEGER NOT NULL, written_at INTEGER NOT NULL, dirty INTEGER NOT NULL DEFAULT 0, build TEXT NOT NULL);
+
+CREATE TABLE org_unwritten (block_id TEXT PRIMARY KEY);
+
+CREATE TABLE search_fts_paused (id INTEGER PRIMARY KEY CHECK (id = 1));
+
+CREATE VIRTUAL TABLE search_fts USING fts5(
+      content, note,
+      content = 'blocks', content_rowid = 'rowid',
+      tokenize = 'trigram remove_diacritics 1'
+    );
+
+CREATE TRIGGER search_fts_insert AFTER INSERT ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO search_fts(rowid, content, note) VALUES (new.rowid, new.content, new.note);
+    END;
+
+CREATE TRIGGER search_fts_delete AFTER DELETE ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO search_fts(search_fts, rowid, content, note) VALUES ('delete', old.rowid, old.content, old.note);
+    END;
+
+CREATE TRIGGER search_fts_update AFTER UPDATE OF content, note ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO search_fts(search_fts, rowid, content, note) VALUES ('delete', old.rowid, old.content, old.note);
+      INSERT INTO search_fts(rowid, content, note) VALUES (new.rowid, new.content, new.note);
+    END;
+
+CREATE TABLE asset_widths (
+      block_id TEXT NOT NULL,
+      path TEXT NOT NULL,
+      width INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (block_id, path)
+    );
+
+CREATE TABLE block_hidden_fields (
+      block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+      property_id TEXT NOT NULL REFERENCES property_definitions(id) ON DELETE CASCADE,
+      created_at  INTEGER NOT NULL,
+      PRIMARY KEY (block_id, property_id)
+    );
+
+CREATE TRIGGER blocks_fts_insert AFTER INSERT ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
+    END;
+
+CREATE TRIGGER blocks_fts_delete AFTER DELETE ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
+    END;
+
+CREATE TRIGGER blocks_fts_update AFTER UPDATE OF content ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
+      INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
+    END;
+
+CREATE INDEX idx_blocks_aliases ON blocks(id) WHERE aliases IS NOT NULL;
+
+CREATE TABLE tag_trails (tag_id TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE);
+
+CREATE TABLE block_views (
+      block_id          TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
+      sort_by           TEXT,
+      sort_property_id  TEXT REFERENCES property_definitions(id) ON DELETE SET NULL,
+      sort_desc         INTEGER NOT NULL DEFAULT 0,
+      group_property_id TEXT REFERENCES property_definitions(id) ON DELETE SET NULL,
+      hide_done         INTEGER NOT NULL DEFAULT 0,
+      updated_at        INTEGER NOT NULL
+    );
+
+CREATE TRIGGER blocks_content_kind_insert AFTER INSERT ON blocks BEGIN
+  UPDATE blocks SET type = ${contentKindSql('NEW')} WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER blocks_content_kind_update AFTER UPDATE OF content, kind ON blocks BEGIN
+  UPDATE blocks SET type = ${contentKindSql('NEW')} WHERE id = NEW.id;
+END;
+
+CREATE INDEX idx_blocks_type ON blocks(type) WHERE type IS NOT NULL;
+
+CREATE TABLE "trash" (
+          block_id   TEXT PRIMARY KEY,
+          trashed_at INTEGER NOT NULL
+        );
+
+CREATE INDEX idx_trash_trashed_at ON trash(trashed_at);
+
+CREATE VIRTUAL TABLE notes_fts USING fts5(
+      note,
+      content = 'blocks', content_rowid = 'rowid'
+    );
+
+CREATE TRIGGER notes_fts_insert AFTER INSERT ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO notes_fts(rowid, note) VALUES (new.rowid, new.note);
+    END;
+
+CREATE TRIGGER notes_fts_delete AFTER DELETE ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO notes_fts(notes_fts, rowid, note) VALUES ('delete', old.rowid, old.note);
+    END;
+
+CREATE TRIGGER notes_fts_update AFTER UPDATE OF note ON blocks
+    WHEN NOT EXISTS (SELECT 1 FROM search_fts_paused) BEGIN
+      INSERT INTO notes_fts(notes_fts, rowid, note) VALUES ('delete', old.rowid, old.note);
+      INSERT INTO notes_fts(rowid, note) VALUES (new.rowid, new.note);
+    END;
+`

@@ -96,11 +96,10 @@ definitions), and a second load wrote the file unchanged.
 
 ## For Miguel to decide
 
-- **The index's migration chain** (`db/migrations`, v1–v47). The index is
-  derived and rebuilt from the file at will; the chain exists so a kept
-  index survives an update. With no users it could become one schema and
-  a rebuild whenever the schema changes. CLAUDE.md rule 6 says migrations
-  are forward-only and never edited, so this is your call.
+- **The index's migration chain** (`db/migrations`, v1–v47). *Answered:
+  collapsed into one baseline (`db/schema.ts`), 2026-10-13.* An index at
+  another version is rebuilt from the file, keeping its local state; new
+  migrations go after the baseline.
 - **Old versions in history.** H2 opens past versions of the file through
   today's loader. Versions from before a removed format will read without
   it (a `:SCHEMA:` tag with no fields, say). All of them are development

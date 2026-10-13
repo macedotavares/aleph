@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DB_FILENAME, openDatabase } from './db/index.js'
+import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { syncWorkspace } from './org-sync/sync.js'
 import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
@@ -245,6 +245,25 @@ describe('opening a workspace', () => {
       first.close()
       const { db } = open(dir, org, options({ rebuild: true }))
       expect(db.prepare('SELECT x FROM graph_node_positions WHERE node_id = ?').pluck().get(NOTE)).toBe(1.5)
+      db.close()
+    })
+  })
+
+  it('rebuilds an index at another version, keeping its trash list and graph positions', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      first.prepare("INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 1.5, 2.5, 0)").run(NOTE)
+      first.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 7)').run('gone-0000')
+      // As an index from before the baseline reads: its tables, version 0.
+      first.pragma('user_version = 0')
+      first.close()
+      const opts = options()
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('rebuilt')
+      expect(opts.loads()).toBe(1)
+      expect(db.pragma('user_version', { simple: true })).toBe(INDEX_VERSION)
+      expect(db.prepare('SELECT x FROM graph_node_positions WHERE node_id = ?').pluck().get(NOTE)).toBe(1.5)
+      expect(db.prepare('SELECT trashed_at FROM trash WHERE block_id = ?').pluck().get('gone-0000')).toBe(7)
       db.close()
     })
   })

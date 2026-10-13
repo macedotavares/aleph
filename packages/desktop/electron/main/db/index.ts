@@ -1,7 +1,5 @@
 // Database open + migrate + seed.
 //
-// Port of src-tauri/src/db/mod.rs `init_db` / `open_readonly_connection`.
-//
 // Each workspace keeps its index in a folder of its own
 // (`../workspace-index.ts`); every function here takes that folder.
 
@@ -37,8 +35,9 @@ export function removeIndex(dir: string, name: string = DB_FILENAME): void {
 }
 
 /**
- * Open (creating if needed) the derived SQLite index, run every migration, and
- * seed the anchors.
+ * Open (creating if needed) the derived SQLite index, bring its schema up to
+ * date, and seed the anchors. An index at a version this build can't upgrade
+ * throws `IndexVersionMismatch`, and the open rebuilds it.
  *
  * WAL is enabled so the background org flusher can read on a second
  * connection without blocking writes from IPC handlers.
@@ -56,7 +55,7 @@ export function openDatabase(dir: string, name: string = DB_FILENAME): Db {
   return db
 }
 
-export { runMigrations } from './migrations/index.js'
+export { INDEX_VERSION, IndexVersionMismatch, runMigrations } from './migrations/index.js'
 export {
   seedIfNeeded,
   ROOT_BLOCK_ID,
@@ -67,4 +66,3 @@ export {
   FAVORITES_BLOCK_ID,
   SCHEMA_BLOCK_ID,
 } from './seed.js'
-export { SCHEMA_VERSION } from './schema.js'
