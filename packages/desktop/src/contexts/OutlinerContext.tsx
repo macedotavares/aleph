@@ -298,7 +298,8 @@ export function OutlinerProvider({
   // Focus a navigation target. Editors get the caret placed once focus has
   // scrolled them into view; pill widgets get a `data-enter-slot` hint (set
   // BEFORE focus so their onFocus reads it) telling them which side we
-  // arrived from, then land in the matching caret slot.
+  // arrived from, then land in the matching caret slot. A landing with an x
+  // also sends `data-enter-x`, and the widget takes the side nearer it.
   const focusTarget = (target: HTMLDivElement, at: RowLanding | undefined, from: 'above' | 'below') => {
     const entry = from === 'below' ? 'right' : 'left'
     if (target.isContentEditable) {
@@ -320,6 +321,7 @@ export function OutlinerProvider({
       })
     } else {
       target.dataset.enterSlot = at === 'start' ? 'left' : at === 'end' ? 'right' : entry
+      if (typeof at === 'object') target.dataset.enterX = String(at.x)
       target.focus()
     }
   }

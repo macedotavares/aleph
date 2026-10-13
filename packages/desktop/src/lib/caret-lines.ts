@@ -102,16 +102,32 @@ export function caretAtTextEdge(el: HTMLElement, edge: 'start' | 'end'): boolean
   return r.toString().replaceAll(ZWSP, '') === ''
 }
 
+/**
+ * Where a caret stands: a position in an editor's text, or a pill row's
+ * slot (the widget, 0 left of its pill, 1 right of it).
+ */
+export interface CaretSpot { node: Node; offset: number }
+
 // The x a run of ↑/↓ presses aims for. A short row pulls the caret left; the
 // next press still aims for where the run started, as in any text view. It
-// holds only while the caret stays where the last landing put it.
-let goal: { node: Node; offset: number; x: number } | null = null
+// holds only while the caret stays where the last landing put it, and runs
+// through pill rows, which keep it as text rows do.
+let goal: (CaretSpot & { x: number }) | null = null
 
-/** The x to aim for from the caret now at `x`. */
-export function verticalGoalX(x: number): number {
+function selectionSpot(): CaretSpot | null {
   const sel = window.getSelection()
-  if (goal && sel?.isCollapsed && sel.focusNode === goal.node && sel.focusOffset === goal.offset) return goal.x
+  return sel?.isCollapsed && sel.focusNode ? { node: sel.focusNode, offset: sel.focusOffset } : null
+}
+
+/** The x to aim for from the caret now at `x`, standing at `at` (the selection's, by default). */
+export function verticalGoalX(x: number, at: CaretSpot | null = selectionSpot()): number {
+  if (goal && at && at.node === goal.node && at.offset === goal.offset) return goal.x
   return x
+}
+
+/** A landing at `at` that aimed for `x`: the next ↑/↓ from there aims for it too. */
+export function keepVerticalGoal(at: CaretSpot, x: number): void {
+  goal = { ...at, x }
 }
 
 function isLowSurrogate(code: number): boolean {
@@ -159,6 +175,6 @@ export function placeCaretOnLine(el: HTMLElement, x: number, line: 'first' | 'la
   r.collapse(true)
   sel.removeAllRanges()
   sel.addRange(r)
-  goal = { node: found.node, offset: found.offset, x }
+  keepVerticalGoal({ node: found.node, offset: found.offset }, x)
   return true
 }

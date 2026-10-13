@@ -4,6 +4,7 @@ import { parseSoleFileLink, renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
 import { isModKey, typesCharacter } from '../lib/keys.js'
+import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
@@ -134,10 +135,23 @@ export function PillWidget({
   // When focused programmatically by row navigation, OutlinerContext stamps
   // `data-enter-slot` on the root before calling focus() to say which side we
   // entered from (ArrowDown from above → left; ArrowUp from below → right).
+  // ↑/↓ also stamp `data-enter-x`, the x the caret aims for: the caret takes
+  // the side of the pill nearer it, as it keeps its column between text rows,
+  // and the next ↑/↓ from there aims for the same x.
   const handleFocus = useCallback(() => {
     const el = rootRef.current
     if (!el) return
-    const enter = el.dataset.enterSlot
+    let enter = el.dataset.enterSlot
+    const enterX = el.dataset.enterX
+    delete el.dataset.enterX
+    const pill = pillRef.current?.getBoundingClientRect()
+    if (!readOnly && enterX !== undefined && pill && (enter === 'left' || enter === 'right')) {
+      const x = Number(enterX)
+      // A control after the pill is attached to it: the right caret stands after both.
+      const right = (el.querySelector('[data-pill-after]') ?? pillRef.current)!.getBoundingClientRect().right
+      enter = Math.abs(x - pill.left) <= Math.abs(x - right) ? 'left' : 'right'
+      keepVerticalGoal({ node: el, offset: enter === 'left' ? 0 : 1 }, x)
+    }
     if (readOnly) setSlot('selected')
     else if (enter === 'left') setSlot('caretLeft')
     else if (enter === 'right') setSlot('caretRight')
@@ -316,8 +330,21 @@ export function PillWidget({
         }
         // Opt moves by paragraph: to the start of the row above, the end of
         // the row below.
-        if (up) ctx.focusPrev(e.altKey ? 'start' : undefined)
-        else ctx.focusNext(e.altKey ? 'end' : undefined)
+        if (e.altKey) {
+          if (up) ctx.focusPrev('start')
+          else ctx.focusNext('end')
+          return
+        }
+        // Plain ↑/↓ keep the caret's x, as they do from a text row: the
+        // drawn caret's, or the pill's middle while it is selected.
+        const root = rootRef.current
+        const mark = root?.querySelector<HTMLElement>('[data-caret-slot]')
+        const pill = pillRef.current?.getBoundingClientRect()
+        const x = mark ? mark.getBoundingClientRect().left : pill ? pill.left + pill.width / 2 : null
+        const spot = root && slot !== 'selected' ? { node: root, offset: slot === 'caretLeft' ? 0 : 1 } : null
+        const landing = x === null ? undefined : { x: verticalGoalX(x, spot) }
+        if (up) ctx.focusPrev(landing)
+        else ctx.focusNext(landing)
         return
       }
       // Cmd or Opt+←/→ go to that side of the pill in one press, the ends of
