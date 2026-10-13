@@ -41,6 +41,12 @@ deadlock. The local conveniences SQLite alone holds (the trash list,
 graph positions, resized image widths) are the "almost" in "restorable
 almost whole".
 
+Revised 2026-10-14 (user): the folder becomes whole. Everything the user
+made or chose moves into a hidden `.aleph/` in it, Settings and History
+(as one bundle file) included; only what rebuilds and what belongs to the
+machine stays in app data. That is phase 2's first stage, V2, in
+`docs/roadmap.md`.
+
 ## Flows
 
 - **Create** ("New Workspace…"): a name and a place; Aleph creates

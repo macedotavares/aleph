@@ -47,7 +47,7 @@ Decided with the plan (2026-09-29):
 | Phase | State |
 |---|---|
 | **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. |
-| **2 — Mobile companion** | Not started. Six decisions taken (two in the round of 2026-10-08 and 09); five questions before M1. |
+| **2 — Mobile companion** | Not started. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, joined as its first stage, before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
 | **5 — Federation** | Not planned. Decide-first list only. |
@@ -550,14 +550,16 @@ nothing else.
 - **The inbox is today's day node.** A capture lands under the day it was
   made, the way Tana and Logseq capture. Sorting captures means moving rows
   off the day node, on the desktop.
-- **The phone never writes the org file.** It reads the file from the
-  synced folder. Captures go to a separate, append-only file in the same
-  folder, and the desktop files each one under its day. The org file keeps a
-  single writer, the sync service has no conflict to resolve, and nothing
-  here is thrown away when phase 4 brings its own sync.
-- **Native SwiftUI**, with the JS parser running in JavaScriptCore. A
-  read-only SwiftUI outline is a second renderer of blocks: a documented
-  exception to CLAUDE.md rule §10, kept small because it never edits.
+- **The phone never writes the org file.** It reads the desktop's snapshot
+  of the graph from the synced folder (revised 2026-10-14, question 8).
+  Captures go to files of their own in the same folder, one per capture
+  (question 1), and the desktop files each one under its day. The org file
+  keeps a single writer, the sync service has no conflict to resolve, and
+  nothing here is thrown away when phase 4 brings its own sync.
+- **Native SwiftUI.** A read-only SwiftUI outline is a second renderer of
+  blocks: a documented exception to CLAUDE.md rule §10, kept small because
+  it never edits. The JS parser in JavaScriptCore, decided with it, gave way
+  to the snapshot on 2026-10-14 (question 8).
 
 ### Notes from the codebase (Claude, 2026-09-29)
 
@@ -570,9 +572,10 @@ nothing else.
   phone needs that step too. Three ways: extract it into a portable module
   that both sides run (recommended: one set of rules), run SQLite on iOS
   behind the same schema, or port it to Swift (a second copy of the rules,
-  the data-layer twin of a parallel renderer).
-- **A new package.** `packages/mobile` holds the Xcode project and bundles
-  the parser (and the graph module, if extracted) as one JS file.
+  the data-layer twin of a parallel renderer). Answered 2026-10-14 by a
+  fourth way, the desktop's snapshot (question 8).
+- **A new package.** `packages/mobile` holds the Xcode project. With the
+  snapshot it bundles no JavaScript.
 - **The desktop files captures in a main-process service**
   (`electron/main/services/`), through the same write path as any edit, so
   the org file stays the source of truth. The index rebuild and the undo
@@ -593,11 +596,11 @@ nothing else.
 
 ### Decide first
 
-1. **The capture file's shape.** One append-only file, as decided, leaves
-   the desktop to remember what it has filed without writing that file,
-   because a desktop write makes it a second writer. One file per capture,
-   which the desktop deletes once filed, keeps every file to one writer.
-   Recommended: one file per capture, confirmed by M1.
+1. **The capture file's shape**: answered 2026-10-14, one file per capture,
+   `captures/<id>.json` in the workspace folder, holding a `CaptureDraft`
+   and the day it was made. The desktop deletes it once filed, so each file
+   has one writer at a time. One append-only file would have left the
+   desktop to remember what it had filed without writing to it.
 2. **When the desktop files captures**: answered 2026-10-08, as they
    arrive, through the live-reload watcher, which waits for this phase to
    serve both (`TASKS.md`, "Live reload").
@@ -605,17 +608,37 @@ nothing else.
    Mac (W2, phase 1): one real row, with `#tags`, mentions, a note and a
    task box. The phone's capture holds the same, in text the desktop
    parses.
-4. **Which folders**: iCloud Drive only, or any folder the Files app
-   reaches (Dropbox and others through their File Provider)?
-5. **Which devices**: iPhone only, or iPad too? Android is not planned.
-6. **Distribution in this phase**: the author's phone, through Xcode or
-   TestFlight (both need the Apple Developer Program, which phase 3's
-   Developer ID needs too). When the app reaches the App Store is phase 3's
-   question.
-7. **Editing on the phone.** Flagged 2026-10-07 by the comparison with
-   other tools: all four tools compared edit on the phone, so a switcher
-   will miss it here. The read-only decision above stands until you reopen
-   it.
+4. **Which folders**: answered 2026-10-14, iCloud Drive only. iOS tells the
+   app when a file changes and downloads it on demand. The workspace moves
+   into iCloud Drive once V2 makes the folder carry everything; today it
+   sits in `~/Documents`, which doesn't sync.
+5. **Which devices**: answered 2026-10-14, iPhone only. An iPad runs the
+   iPhone app at phone size. Android is not planned.
+6. **Distribution in this phase**: answered 2026-10-14, the Apple Developer
+   Program, with TestFlight, which also reaches the friend who tests the
+   Mac build. Phase 3's Developer ID needs the same membership. When the
+   app reaches the App Store stays phase 3's question.
+7. **Editing on the phone**: answered 2026-10-14, read-only apart from
+   capture. Flagged 2026-10-07 by the comparison with other tools, where
+   all four edit on the phone. The desktop stays the org file's one
+   writer; editing on the phone comes back with phase 4's sync.
+8. **How the graph reaches the phone** (raised 2026-10-14, from the notes'
+   three ways): answered 2026-10-14, a fourth way. After each save the
+   desktop writes a snapshot of the graph into the synced folder: JSON,
+   written whole, holding each node's outline with its placements
+   resolved, its labels, tags, fields and notes. The phone renders it and
+   builds its keyword index from it. The load path stays untouched, the
+   phone never reads the file format (so phase 1's format changes cost it
+   nothing), and the snapshot's types in `packages/shared` are the
+   contract between the two apps. The cost: the phone sees the graph as of
+   the desktop's last save, so an edit made in Emacs while Aleph is closed
+   reaches it once Aleph opens. The snapshot holds no lock and is no live
+   database, so CLAUDE.md's rule for the folder holds.
+9. **What the workspace folder carries** (raised 2026-10-14: a move into
+   iCloud gives the folder a new path, and its app data is keyed by the
+   path, `workspace-index.ts`): answered 2026-10-14, everything the user
+   made or chose, Settings included, as an Obsidian vault does. A stage of
+   its own, V2, before M1 (below).
 
 **Waiting for this phase** (from the decision round of 2026-10-08 and 09,
 each with its answers in `TASKS.md`):
@@ -624,20 +647,60 @@ each with its answers in `TASKS.md`):
 - **Where a block came from** (`:ORIGIN:`, F6), with the phone's captures,
   the first origin worth marking.
 
-### Proposed stages
+### V2 — The self-contained workspace
 
-1. **M1 — Spike** (S–M). The parser in JavaScriptCore on a device, against
-   the real workspace: parse time and memory. A capture file written on the
-   phone reaching the Mac through iCloud. Decides the capture file's shape
-   and how the graph step travels.
-2. **M2 — Capture, desktop half** (S–M). The service that files captures
-   under their day, with no-data-loss tests. Buildable and testable before
-   the phone exists.
-3. **M3 — Read** (M–L). The SwiftUI app: Home, Calendar, Library, a node's
-   outline, links, tags, fields and notes, read-only. The row checklist.
-4. **M4 — Capture, phone half** (S–M). The capture sheet, and today's day
+Decided 2026-10-14 (author): the workspace folder holds everything the
+user made or chose, so moving it, syncing it or zipping it loses nothing.
+It extends V1's boundary (`docs/plans/workspace-vault.md`), which kept the
+trash list, graph positions and image widths machine-local and called the
+folder "restorable almost whole".
+
+- **In the folder**, in a hidden `.aleph/` beside the org file, as files
+  written whole: Settings (the theme, appearance and text settings the
+  renderer keeps in localStorage today; Record walks, the shortcuts and
+  the preview answers in `app-preferences.json`), the trash, graph
+  positions, image widths, and the walk log.
+- **History as one bundle file.** The working repo stays in app data, and
+  Aleph rewrites `.aleph/history.bundle`, every version in one file, at
+  quit and every half hour. An open whose app data has no history (a new
+  Mac, a moved folder) rebuilds the repo from the bundle. A git repo in
+  the synced folder stays banned (CLAUDE.md): iCloud syncs its many small
+  files one at a time and can evict them to free space. The bundle
+  replaces History's adoption of a moved folder by its file's content
+  (`docs/plans/history.md`, Survival), which goes.
+- **Settings belong to the workspace.** A new workspace starts with the
+  open one's settings, then keeps its own.
+- **In app data still**: what rebuilds (the index, under a second on
+  `showoff.org`; the vectors, about 20 s) and what belongs to the machine
+  (recents, window state, recovery files, the lock).
+- **Today's state moves by a one-off script**, dry-run on a copy first:
+  `showoff`'s settings, History and the SQLite-only conveniences, under
+  the standing rule against product code for dev-stage state. How the
+  friend's build moves is the plan's question.
+- CLAUDE.md's "only local conveniences (the trash list, graph positions)
+  live in SQLite alone" changes in V2's commit, with spec §3.2 and §4.2.
+
+### Stages
+
+1. **V2 — The self-contained workspace** (M). As above. It ends with the
+   workspace moved into iCloud Drive.
+2. **M1 — Spike** (S). The snapshot of `showoff.org` (its size, the time to
+   write it), read on the phone from iCloud Drive, and a capture file
+   written on the phone reaching the Mac. Needs Xcode and the Developer
+   Program.
+3. **M2 — The desktop half** (S–M). The snapshot writer, after each save;
+   the service that files captures under their day, with no-data-loss
+   tests; and live reload, on the same watcher. At `showoff.org`'s size a
+   full reload in one transaction is enough; the per-heading catch-up P1
+   described waits for workspaces near 100,000 blocks. Buildable and
+   testable before the phone exists.
+4. **M3 — Read** (M–L). The SwiftUI app over the snapshot: Home, Calendar,
+   Library, a node's outline, links, tags, fields and notes, read-only.
+   The row checklist.
+5. **M4 — Capture, phone half** (S). The capture sheet, and today's day
    with its pending captures.
-5. **M5 — Search** (M). Keyword search.
+6. **M5 — Search** (S–M). Keyword search: an FTS5 index the phone builds
+   from the snapshot, with the desktop's accent fold.
 
 ---
 

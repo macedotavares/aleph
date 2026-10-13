@@ -63,7 +63,7 @@ The exit stays your call on feel, after the queue.
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R4, R6, R12; [`design-system.md`](docs/design-system.md): D8, and D10, decided 2026-10-09), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it, and each one the round placed says where. An item tagged `[ASK FIRST]` waits for your go-ahead.
 
-After phase 1: the mobile companion (phase 2, five questions before M1), publishing and the first public release (phase 3), multiplayer (4) and the federation network (5), all in [`docs/roadmap.md`](docs/roadmap.md).
+After phase 1: the mobile companion (phase 2, every question answered 2026-10-14; it opens with V2, the self-contained workspace, then M1 to M5), publishing and the first public release (phase 3), multiplayer (4) and the federation network (5), all in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Open
 

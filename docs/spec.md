@@ -439,7 +439,7 @@ The private graph runs on the user's machine alone. The published graph
 | Icons | Fluent UI System Icons, a committed set of path data (about 12 KB) | built |
 | Monorepo | pnpm workspaces, Turborepo, strict `tsconfig.base.json` | built |
 | Embeddings | `onnxruntime-node` and granite-embedding-97m-multilingual-r2 (int8 ONNX), in a utility process | built (S2, S3); search nodes S4 |
-| Mobile | SwiftUI, with the org parser in JavaScriptCore | phase 2 |
+| Mobile | SwiftUI, over a snapshot of the graph the desktop writes | phase 2 |
 | Identity | ed25519 key pair, local and encrypted | phase 3 |
 | Handle resolution | Well-known HTTPS endpoint (NIP-05 style) | phase 3 |
 | Instance server | Node.js (TypeScript), Express, tRPC | skeleton; phase 3 |
@@ -476,7 +476,9 @@ at its root plus whatever Aleph writes beside it (since 2026-10-02, V1,
 `docs/plans/workspace-vault.md`); the folder is the unit to move, sync and
 back up, and one is open at a time. What lives in the folder is what should
 survive sync, backup and restore; derived and machine-local state stays in
-app data.
+app data. Phase 2 opens with V2, which moves everything the user made or
+chose into the folder: Settings, History as one bundle file, the trash,
+graph positions, image widths and walks (roadmap, phase 2).
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
   dialog naming a new folder, which gets `<Name>.org` inside), "Open
@@ -618,8 +620,9 @@ Bring your own sync. The org file can sit in any folder that iCloud, Dropbox,
 Syncthing or git keeps in step, and each device builds its own index from it.
 It is safe while one machine runs Aleph at a time: Aleph neither watches the
 file nor checks it before writing. On one machine the workspace lock keeps a
-second copy off it (§4.2); across machines, nothing does. The phone reads the synced file and sends its
-captures in files of their own (phase 2, §9.7). Aleph-managed sync, once
+second copy off it (§4.2); across machines, nothing does. The phone reads a snapshot the desktop writes
+into the synced folder and sends its captures in files of their own (phase
+2, §9.7). Aleph-managed sync, once
 named as a possible source of revenue, is in no phase; phase 4 asks whether
 its collaboration machinery becomes sync between one author's devices.
 
@@ -2040,23 +2043,24 @@ it.
 
 - **It reads the whole graph, read-only**: Home, the Calendar and the
   Library, any node's outline, its links and mentions, tags, fields and
-  notes. The org file comes from the synced folder, parsed on the phone by
-  the same `packages/org` code, running in JavaScriptCore.
+  notes. It reads them from a snapshot of the graph the desktop writes into
+  the synced folder after each save, so it never parses the org file. An
+  edit made outside Aleph reaches the phone once Aleph has opened it.
 - **It captures into today's day node.** A capture lands under the day it was
   made. Sorting captures means moving rows off the day node, on the desktop.
-- **It never writes the org file.** Captures go to files of their own in the
-  same synced folder, and the desktop files each one under its day, making
-  the day's node if needed. The org file keeps one writer. Until a capture is
-  filed, the phone shows it as pending under its day.
-- **Search** starts as keyword search. The embedding model stays possible on
-  iOS through ONNX.
+- **It never writes the org file.** Each capture is a file of its own in the
+  same synced folder, and the desktop files each one under its day as it
+  arrives, making the day's node if needed, then deletes it. The org file
+  keeps one writer. Until a capture is filed, the phone shows it as pending
+  under its day.
+- **Search** starts as keyword search, over an index the phone builds from
+  the snapshot. The embedding model stays possible on iOS through ONNX.
 - **Its outline is a second renderer**, the one documented exception to
   §3.11, kept small because it never edits.
+- **iPhone only, through iCloud Drive**, installed by TestFlight in this
+  phase.
 
-The capture file's shape, when the desktop files captures, what a capture can
-hold, which sync folders and devices are supported, and how the graph step
-(placements, clones, filing) reaches the phone are decided before its first
-stage (roadmap, phase 2).
+The decisions behind it are in the roadmap, phase 2 (answered 2026-10-14).
 
 ---
 ## 10. Editor & Interaction Model
@@ -3720,7 +3724,6 @@ FTS5 table with its three triggers.
 
 | Topic | Where it gets decided |
 |---|---|
-| The phone's capture file, sync folders, devices | Phase 2, before M1 |
 | Key storage (passphrase or Keychain) | Phase 3, N1 |
 | Instance DB split, migration tool, file storage | Phase 3, N3 |
 | Key backup and recovery; keys across devices | Phase 3 and later |
