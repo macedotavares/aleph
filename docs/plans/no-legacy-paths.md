@@ -104,6 +104,7 @@ definitions), and a second load wrote the file unchanged.
 - **Old versions in history.** H2 opens past versions of the file through
   today's loader. Versions from before a removed format will read without
   it (a `:SCHEMA:` tag with no fields, say). All of them are development
-  versions.
-- **Pass 3**, trashing empty template copies: a fixed bug's cleanup, or
-  still reachable when a template row is emptied? Kept until checked.
+  versions. *Answered: as is.*
+- **Pass 3**, trashing empty template copies. *Checked: it stays.* A row
+  added to a Template is copied to every tagged node as it is created,
+  still empty, and emptying a template row empties its unedited copies.
