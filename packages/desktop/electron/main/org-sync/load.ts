@@ -71,9 +71,8 @@ export interface LoadOptions {
  * use.
  *
  * The order is load-then-seed, and it is not interchangeable: the fold wipes
- * `placements`, so an anchor the org file does not mention (Favorites, in a
- * file written before it existed) loses its placement and disappears from the
- * outline. Seeding afterwards puts it back. Callers should use this rather
+ * `placements`, so an anchor the org file does not mention (one deleted in
+ * Emacs) loses its placement and disappears from the outline. Seeding afterwards puts it back. Callers should use this rather
  * than calling the two directly.
  */
 export function loadWorkspace(db: Database, content: string, opts: LoadOptions = {}): void {
@@ -564,23 +563,6 @@ function loadBlockTree(
     const parentId: string | null =
       block.level === 1 ? null : (parentStack[parentStack.length - 1]?.[1] ?? null)
 
-    // A sole-link heading DIRECTLY under a tag block is the pre-Stage-2
-    // schema encoding, already folded into tag_properties by pass 2.
-    // Dropping it keeps the tag's loose children to actual template content.
-    //
-    // Depth matters now: the same heading one level deeper is a binding
-    // inside the tag's `Fields` container, and that one has to become a real
-    // clone placement — the container's children ARE the bindings, which is
-    // the whole point of the shape.
-    if (
-      tagsSubtreeLevel !== null &&
-      block.level === tagsSubtreeLevel + 2 &&
-      block.id === null &&
-      parseSolePlacementHeading(block.content) !== null
-    ) {
-      continue
-    }
-
     // A heading with no drawer whose whole content is a sole link is a
     // PLACEMENT of an existing block, not a block of its own. `ref:` persists
     // is_reference across reloads; without it the categorization-vs-reference
@@ -614,8 +596,8 @@ function loadBlockTree(
       }
     }
 
-    // A heading with no :ID: (typed in Emacs, or written before every row
-    // kept one) gets a fresh one, which the next save writes.
+    // A heading with no :ID: (typed in Emacs) gets a fresh one, which the
+    // next save writes.
     const blockId = block.id !== null && !seenIds.has(block.id) ? block.id : randomUUID()
     seenIds.add(blockId)
     const ownDate = calendarDateOf(blockId, parentId, block.content)
@@ -680,10 +662,10 @@ function loadBlockTree(
       if (parentId === TAGS_BLOCK_ID && block.tagTrails) insertTagTrails.run(blockId)
     }
 
-    // Group drawer values by key. Two shapes feed in: the legacy one line
-    // holding every value space-joined, and the current one line per value.
-    // Merging across lines is what stops a UNIQUE(property_id, position)
-    // violation from silently dropping everything after the first.
+    // Group drawer values by key: Aleph writes one line per value, and a
+    // line typed in Emacs may hold several links. Merging across lines is
+    // what stops a UNIQUE(property_id, position) violation from silently
+    // dropping everything after the first.
     const grouped: Array<[string, Array<[string, string | null]>]> = []
     const keyIndex = new Map<string, number>()
     for (const [key, rawValue] of block.properties) {
@@ -704,9 +686,8 @@ function loadBlockTree(
           ? 'tag'
           : 'adhoc'
 
-      // Collapse identical (label, ref) pairs. Older builds could write
-      // `:prop@X: [[id:Y][L]] [[id:Y][L]]`, and listing one value twice for a
-      // property is meaningless anyway.
+      // Collapse identical (label, ref) pairs: listing one value twice for a
+      // property is meaningless.
       const seen = new Set<string>()
       const parsedValues = parsedRaw.filter(([v, r]) => {
         const k = `${v}\u0000${r ?? ''}`

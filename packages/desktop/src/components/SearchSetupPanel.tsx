@@ -314,8 +314,8 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
   // id → key for the save path. Saving resolves against this rather than
   // `propertyById`, for the same reason hydration fetches its own
   // definitions: the hook's list starts empty and fills asynchronously, and
-  // a save that loses the race writes every clause back in the legacy UUID
-  // shape. Seeded by the hydrate fetch and kept current by the effect below.
+  // a save that loses the race would drop every property clause. Seeded by
+  // the hydrate fetch and kept current by the effect below.
   const keyById = useRef(new Map<string, string>())
   const [combinatorError, setCombinatorError] = useState<string | null>(null)
 

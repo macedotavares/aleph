@@ -2192,9 +2192,8 @@ export function searchTags(ctx: Ctx, query: string): string[] {
   // and template content live there). The canonical roster is that
   // set of children, not `block_tags` — which only records *usage*
   // and would erase a tag the moment the user removes it from every
-  // block. Union with `block_tags` covers any legacy tags that never
-  // got a tag block (pre-Stage 2 data) and won't be re-created until
-  // someone re-applies them.
+  // block. Union with `block_tags` covers a tag typed on a heading in Emacs,
+  // which has no tag block until it is opened or applied in Aleph.
   const rows = rawRows(
     ctx.db,
     'SELECT DISTINCT tag FROM ( ' +

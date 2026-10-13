@@ -10,9 +10,9 @@ import { AppError, nowMs, type Ctx } from './context.js'
 
 /**
  * Set a Date value to `value`, a value string, or '' for none. A repeater or
- * a warning the old stamp carried stays on the new one. A value still
- * pointing at a node of its own (a day, by a link written before DT1) gets
- * a block of its own.
+ * a warning the old stamp carried stays on the new one. A value pointing at
+ * a node that lives elsewhere (a field retyped to Date while it held a node)
+ * gets a block of its own.
  */
 export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string): void {
   const { db } = ctx
