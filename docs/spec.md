@@ -3617,7 +3617,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `schema_version` | the migration counter; survives the rebuild |
 | `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |
 | `org_unwritten` | the blocks that write left out of the file, dropped at the next open (P1) |
-| `tag_schemas` | legacy, emptied at every load |
+| `tag_schemas` | from before the Fields container; nothing reads or writes it (the migration chain is an open question, `docs/plans/no-legacy-paths.md`) |
 
 **Migrations** are forward-only, one file each in
 `electron/main/db/migrations/` (`vNN.ts`, split by T7 on 2026-09-30), called

@@ -965,7 +965,7 @@ function ValuePicker({
     return propType === 'search-result' ? [...thisNodeItems(q), ...items] : items
   }
 
-  // A legacy value names its block; the rest are matched by text.
+  // A value naming a block ("this node") is keyed by it; the rest by text.
   const chipId = (v: TypedValue) => (v.refBlockId ? v.refBlockId : valueId(v.raw))
   const selected: PickerItem[] = values.map((v) => {
     const stale = known !== null && !v.refBlockId && !known.has(v.raw)

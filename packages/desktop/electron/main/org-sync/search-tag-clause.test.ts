@@ -1,5 +1,4 @@
-// A tag clause takes an op and a list of tags (O2, [190]), and the legacy
-// single-tag shape keeps meaning what it meant.
+// A tag clause takes an op and a list of tags (O2, [190]).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -78,10 +77,6 @@ describe('a tag clause', () => {
     expect(await run(tag('has-any'))).toEqual([])
     expect(await run(tag('has-all'))).toEqual(['Album', 'Book', 'Both', 'Plain'])
   })
-
-  it('the legacy single-tag shape still reads as "is one of"', async () => {
-    expect(await run({ kind: 'tag', tag: 'book' })).toEqual(['Book', 'Both'])
-  })
 })
 
 // The workspace's own structure is never a result (decided 2026-09-25).
@@ -123,14 +118,14 @@ describe('the workspace\'s own structure', () => {
 })
 
 describe('renaming or deleting a tag named in a list', () => {
-  it('rewrites every query naming it, in either shape', async () => {
-    const [listed, legacy] = await withCtx((ctx) => {
+  it('rewrites every query naming it', async () => {
+    const [listed, single] = await withCtx((ctx) => {
       setSearchQuery(ctx, SEARCH, {
         filter: { kind: 'all', children: [tag('has-all', ['album', 'book'])] },
       })
       renameTag(ctx, 'album', 'record')
       const listed = getSearchQuery(ctx, SEARCH)
-      setSearchQuery(ctx, SEARCH, { filter: { kind: 'tag', tag: 'book' } })
+      setSearchQuery(ctx, SEARCH, { filter: { kind: 'tag', op: 'has-any', tags: ['book'] } })
       renameTag(ctx, 'book', 'novel')
       return [listed, getSearchQuery(ctx, SEARCH)]
     })
@@ -138,7 +133,7 @@ describe('renaming or deleting a tag named in a list', () => {
       kind: 'all',
       children: [{ kind: 'tag', op: 'has-all', tags: ['record', 'book'] }],
     })
-    expect(legacy?.filter).toEqual({ kind: 'tag', tag: 'novel' })
+    expect(single?.filter).toEqual({ kind: 'tag', op: 'has-any', tags: ['novel'] })
   })
 
   it('counts a query naming it in a list', async () => {

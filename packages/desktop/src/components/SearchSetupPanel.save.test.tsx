@@ -8,13 +8,12 @@
 //    definitions hook happened to have loaded by then.
 // 2. That save resolved property ids to keys through `usePropertyDefinitions`,
 //    whose list starts empty and fills asynchronously. Losing the race meant
-//    every clause was written back in the legacy UUID shape — which is why,
-//    months after the key migration shipped, not one saved query in the real
-//    workspace had ever been written key-shaped.
+//    every clause was written back with the definition's id in place of its
+//    key.
 //
 // The mock below reproduces the race deliberately: the hook's fetch never
-// resolves, the hydrate fetch does. Under the old code the panel saved UUIDs
-// here. The fix is that hydration and saving read the same map.
+// resolves, the hydrate fetch does. The fix is that hydration and saving
+// read the same map.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
@@ -47,10 +46,10 @@ const storedQuery: SearchQuery = {
   filter: {
     kind: 'all',
     children: [
-      { kind: 'tag', tag: 'album' },
+      { kind: 'tag', op: 'has-any', tags: ['album'] },
       {
         kind: 'property',
-        propertyId: RATING_ID,
+        key: 'Rating',
         op: 'gte',
         values: [{ type: 'number', raw: '4' }],
       },
@@ -186,7 +185,7 @@ describe('SearchSetupPanel — the save path', () => {
       filter: {
         kind: 'all',
         children: [
-          { kind: 'tag', tag: 'album' },
+          { kind: 'tag', op: 'has-any', tags: ['album'] },
           { kind: 'property', key: 'Score', op: 'gte', values: [{ type: 'number', raw: '4' }] },
         ],
       },

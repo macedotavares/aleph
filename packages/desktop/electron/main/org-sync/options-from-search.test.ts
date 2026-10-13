@@ -133,7 +133,7 @@ async function resolveOptionNames(ctx: Ctx, defId: string): Promise<string[]> {
 function genreSearchUnder(ctx: Ctx, parentId: string): void {
   const row = createBlock(ctx, 'All genres', null, parentId, 'a0')
   setBlockKind(ctx, row.block.id, 'search')
-  setSearchQuery(ctx, row.block.id, { filter: { kind: 'tag', tag: 'genre' } } as never)
+  setSearchQuery(ctx, row.block.id, { filter: { kind: 'tag', op: 'has-any', tags: ['genre'] } })
 }
 
 describe('a search query supplies a property’s values', () => {
@@ -147,7 +147,7 @@ describe('a search query supplies a property’s values', () => {
       const row = createBlock(ctx, 'All genres', null, GENRE, 'a0')
       setBlockKind(ctx, row.block.id, 'search')
       setSearchQuery(ctx, row.block.id, {
-        filter: { kind: 'tag', tag: 'genre' },
+        filter: { kind: 'tag', op: 'has-any', tags: ['genre'] },
       } as never)
       return await resolveOptionNames(ctx, GENRE)
     })

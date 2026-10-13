@@ -88,21 +88,18 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
     case 'block-kind':
       break
     case 'property': {
-      if (node.propertyId === undefined || node.propertyId === null) {
-        const key = node.key
-        if (key !== undefined && key !== null) {
-          const id = db
-            .prepare(
-              'SELECT pd.id FROM property_definitions pd ' +
-                'JOIN blocks b ON b.id = pd.id ' +
-                'WHERE b.content = ?',
-            )
-            .pluck()
-            .get(key) as string | undefined
-          if (id !== undefined) {
-            node.propertyId = id
-          }
-        }
+      delete node.propertyId
+      const key = node.key
+      if (key !== undefined && key !== null) {
+        const id = db
+          .prepare(
+            'SELECT pd.id FROM property_definitions pd ' +
+              'JOIN blocks b ON b.id = pd.id ' +
+              'WHERE b.content = ?',
+          )
+          .pluck()
+          .get(key) as string | undefined
+        if (id !== undefined) node.propertyId = id
       }
       break
     }

@@ -223,10 +223,10 @@ describe('getTagUsage', () => {
     const q = db.prepare(
       'INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, 0)',
     )
-    q.run('s1', '{"kind":"tag","tag":"album"}')
+    q.run('s1', '{"kind":"tag","op":"has-any","tags":["album"]}')
     // Nested inside a boolean group — the walk has to reach it.
-    q.run('s2', '{"kind":"and","clauses":[{"kind":"tag","tag":"album"},{"kind":"tag","tag":"jazz"}]}')
-    q.run('s3', '{"kind":"tag","tag":"jazz"}')
+    q.run('s2', '{"kind":"and","clauses":[{"kind":"tag","op":"has-any","tags":["album"]},{"kind":"tag","op":"has-any","tags":["jazz"]}]}')
+    q.run('s3', '{"kind":"tag","op":"has-any","tags":["jazz"]}')
 
     expect(getTagUsage(ctx, 'album')).toEqual({ blockCount: 2, searchNodeCount: 2, extendedByCount: 0 })
   })

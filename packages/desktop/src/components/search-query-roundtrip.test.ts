@@ -4,8 +4,7 @@ import { allowedPropertiesFor, draftToQuery, queryToDraft } from './SearchSetupP
 
 // Property clauses are the part of a saved search a user can't retype from
 // memory, and a dropped clause is silent — the search just quietly returns
-// more rows. These cover the hydrate → edit → save round-trip across both
-// identity shapes (legacy `propertyId`, current `key`).
+// more rows. These cover the hydrate → edit → save round-trip.
 
 const RATING_ID = 'a1000000-0000-4000-a000-000000000005'
 const RATING_KEY = 'Rating'
@@ -15,14 +14,14 @@ const keyById = (id: string) => defs.get(id)
 const idByKey = (key: string) =>
   [...defs.entries()].find(([, k]) => k === key)?.[0]
 
-const legacyQuery: SearchQuery = {
+const storedQuery: SearchQuery = {
   filter: {
     kind: 'all',
     children: [
-      { kind: 'tag', tag: 'album' },
+      { kind: 'tag', op: 'has-any', tags: ['album'] },
       {
         kind: 'property',
-        propertyId: RATING_ID,
+        key: RATING_KEY,
         op: 'gte',
         values: [{ type: 'number', raw: '4' }],
       },
@@ -31,21 +30,10 @@ const legacyQuery: SearchQuery = {
 }
 
 describe('search query round-trip', () => {
-  it('keeps a legacy property clause through hydrate → save', () => {
-    const draft = queryToDraft(legacyQuery, idByKey)
+  it('keeps a tag and a property clause through hydrate → save', () => {
+    const draft = queryToDraft(storedQuery, idByKey)
     expect(draft.clauses).toHaveLength(2)
-    const saved = draftToQuery(draft, keyById)
-    const children = (saved.filter as { children: unknown[] }).children
-    expect(children).toHaveLength(2)
-  })
-
-  it('migrates a legacy propertyId to a key on re-save', () => {
-    const draft = queryToDraft(legacyQuery, idByKey)
-    const saved = draftToQuery(draft, keyById)
-    const prop = (saved.filter as { children: Array<Record<string, unknown>> })
-      .children[1]!
-    expect(prop.key).toBe(RATING_KEY)
-    expect(prop.propertyId).toBeUndefined()
+    expect(draftToQuery(draft, keyById)).toEqual(storedQuery)
   })
 
   it('round-trips a key-shaped clause unchanged', () => {
@@ -85,32 +73,21 @@ describe('search query round-trip', () => {
     expect(children).toHaveLength(1)
     expect(children[0]!.key).toBe('Score')
   })
-
-  it('keeps the clause when the definition cannot be resolved', () => {
-    // A trashed or not-yet-loaded definition must not silently delete the
-    // user's clause — fall back to the UUID rather than dropping it.
-    const draft = queryToDraft(legacyQuery, () => undefined)
-    const saved = draftToQuery(draft, () => undefined)
-    const children = (saved.filter as { children: unknown[] }).children
-    expect(children).toHaveLength(2)
-  })
 })
 
-// A tag clause takes an op and a list (O2, [190]). The legacy single-tag
-// shape hydrates as "is one of" and saves in the new shape; an `is not`
-// clause becomes "is none of".
+// A tag clause takes an op and a list (O2, [190]).
 describe('tag clause round-trip', () => {
-  it('reads a legacy tag as "is one of" and writes the list shape', () => {
-    const draft = queryToDraft(legacyQuery, idByKey)
+  it('reads a tag list as "is one of" and writes it back', () => {
+    const draft = queryToDraft(storedQuery, idByKey)
     expect(draft.clauses[0]).toMatchObject({ kind: 'tag', op: 'has-any', tags: ['album'], not: false })
     const saved = draftToQuery(draft, keyById)
     const tag = (saved.filter as { children: unknown[] }).children[0]
     expect(tag).toEqual({ kind: 'tag', op: 'has-any', tags: ['album'] })
   })
 
-  it('keeps a negated legacy tag as a negated list', () => {
+  it('keeps a negated tag clause as a negated list', () => {
     const draft = queryToDraft(
-      { filter: { kind: 'all', children: [{ kind: 'not', child: { kind: 'tag', tag: 'album' } }] } },
+      { filter: { kind: 'all', children: [{ kind: 'not', child: { kind: 'tag', op: 'has-any', tags: ['album'] } }] } },
       idByKey,
     )
     expect(draft.clauses[0]).toMatchObject({ op: 'has-any', tags: ['album'], not: true })
@@ -179,7 +156,7 @@ describe('node, text and date clauses', () => {
         { kind: 'text', text: 'dune sea' },
         { kind: 'text', text: 'the sea', exact: true },
         { kind: 'time', field: 'created', op: 'within', days: 7 },
-        { kind: 'time', field: 'edited', op: 'before', date: 'today' },
+        { kind: 'time', field: 'edited', op: 'on', date: 'today' },
         { kind: 'time', field: 'done', op: 'within', days: 7 },
         { kind: 'task', state: 'todo' },
         { kind: 'not', child: { kind: 'task', state: 'done' } },

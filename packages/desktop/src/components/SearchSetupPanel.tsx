@@ -121,16 +121,11 @@ function clauseToFilter(
       if (!c.unresolvedKey) return null
       inner = { kind: 'property', key: c.unresolvedKey, op: c.op, values: c.values }
     } else {
-      const key = keyById(c.propertyId)
-      inner = {
-        kind: 'property',
-        // Fall back to the UUID when the definition can't be resolved (a
-        // trashed property, say) rather than dropping the clause: the legacy
-        // shape still parses, so the filter survives.
-        ...(key ? { key } : { propertyId: c.propertyId }),
-        op: c.op,
-        values: c.values,
-      }
+      // A definition trashed while the panel was open keeps the key the
+      // clause was read with, so the filter survives and matches nothing.
+      const key = keyById(c.propertyId) ?? c.unresolvedKey
+      if (!key) return null
+      inner = { kind: 'property', key, op: c.op, values: c.values }
     }
   }
   return c.not ? { kind: 'not', child: inner } : inner
@@ -218,14 +213,11 @@ function filterToClause(
     }
   }
   if (inner.kind === 'property') {
-    // `key` for queries written since the migration, `propertyId` for
-    // those written before it. Unresolvable keys yield an empty id, which
-    // renders as an unset property picker rather than a silently wrong one —
-    // but the key itself is kept so the next save can hand it back intact.
+    // An unresolvable key yields an empty id, which renders as an unset
+    // property picker rather than a silently wrong one, but the key itself
+    // is kept so the next save can hand it back intact.
     const resolved = inner.key !== undefined ? idByKey(inner.key) : undefined
-    const propertyId = inner.key !== undefined
-      ? resolved ?? ''
-      : inner.propertyId ?? ''
+    const propertyId = resolved ?? ''
     return {
       id: nextDraftId(),
       kind: 'property',

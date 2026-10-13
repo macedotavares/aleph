@@ -498,9 +498,7 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   // Schema binding.
   db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
 
-  // Search-node queries: rewrite tag-kind filter nodes naming the old tag,
-  // in the legacy single `tag` and in the `tags` list.
-  rewriteSavedQueries(db, 'tag', 'tag', oldName, newName, now)
+  // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
   rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)
 
   // Bump every block now carrying the renamed tag so the org rewriter
@@ -546,7 +544,7 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
       // A query we cannot parse is a query we cannot claim names this tag.
       continue
     }
-    if (filterNamesField(parsed, 'tag', 'tag', tag) || filterNamesField(parsed, 'tag', 'tags', tag)) {
+    if (filterNamesField(parsed, 'tag', 'tags', tag)) {
       searchNodeCount += 1
     }
   }
@@ -661,7 +659,7 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
  *
  * Used for both identities a query can name by string:
  *   - `{"kind":"tag","tags":["<name>",…]}` — tag rename; a list field is
- *     rewritten entry by entry, and the legacy `"tag":"<name>"` too
+ *     rewritten entry by entry
  *   - `{"kind":"property","key":"<name>"}` — property rename, since stored
  *     queries name properties by key rather than UUID (decision [130])
  *

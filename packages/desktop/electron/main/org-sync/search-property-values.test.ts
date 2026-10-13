@@ -77,7 +77,7 @@ function people(key: string, op: PropertyOp, values: TypedValue[] = []): Promise
   const filter: FilterNode = {
     kind: 'all',
     children: [
-      { kind: 'tag', tag: 'pessoa' },
+      { kind: 'tag', op: 'has-any', tags: ['pessoa'] },
       { kind: 'property', key, op, values },
     ],
   }

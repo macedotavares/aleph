@@ -14,11 +14,11 @@ const SEARCH = 'aa000000-0000-4000-a000-000500000099'
 const drawer = (id: string, extra = '') =>
   `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
-// A search node whose stored query is in the legacy single-tag shape.
+// A search node asking for #album.
 const SHELF = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Shelf
-${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","tag":"album"}]}}\n')}*** Kind of Blue  :album:
+${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["album"]}]}}\n')}*** Kind of Blue  :album:
 ${drawer('aa000000-0000-4000-a000-000500000001')}*** Dune  :book:
 ${drawer('aa000000-0000-4000-a000-000500000002')}*** Songbook  :album:book:
 ${drawer('aa000000-0000-4000-a000-000500000003')}** Tags
@@ -55,7 +55,7 @@ async function results(page: Page): Promise<string[]> {
   })
 }
 
-test('a legacy tag clause opens as "is one of" and widens with the picker', async () => {
+test('a tag clause opens as "is one of" and widens with the picker', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {

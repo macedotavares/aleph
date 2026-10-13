@@ -49,10 +49,6 @@ export type FilterNode =
       // the property ops', so a tag clause reads like a property clause.
       op?: TagOp
       tags?: string[]
-      // Legacy shape: queries written before the op existed named a single
-      // tag, meaning `has-any [tag]`. Still parsed (CLAUDE §6), never
-      // written for new queries. See `tagFilterParts`.
-      tag?: string
     }
   | {
       kind: 'property'
@@ -65,10 +61,8 @@ export type FilterNode =
       // Keys are unique in practice — property definitions are looked up by
       // content when created (`find_or_create_property_definition`).
       key?: string
-      // Legacy identity: queries written before the key migration named the
-      // definition by UUID. Still parsed so existing org files keep working
-      // (CLAUDE §6, forward-only), never written for new queries. Exactly
-      // one of `key` / `propertyId` is present.
+      // The definition `key` names, filled in when the query is compiled
+      // (`resolvePropertyKeys`); never stored.
       propertyId?: string
       op: PropertyOp
       values: TypedValue[]
@@ -121,7 +115,7 @@ export type FilterNode =
       // `today`), `before` / `after` a moment on it (`YYYY-MM-DDTHH:MM`,
       // 2026-10-12), or `within` the last `days` × 24 hours. These times are
       // never in the future, so the clause offers `today` with `on` alone
-      // (2026-10-11); one written before is still read.
+      // (2026-10-11).
       op: 'before' | 'after' | 'on' | 'within'
       date?: string
       days?: number
@@ -246,16 +240,11 @@ export function meaningUnderNot(node: FilterNode): boolean {
   }
 }
 
-/**
- * A tag filter's op and tags, whichever shape it was stored in. The legacy
- * `{ kind: 'tag', tag }` reads as `has-any [tag]`; a node with neither
- * field reads as an empty `has-any`, which matches nothing.
- */
+/** A tag filter's op and tags; absent, an empty `has-any`, which matches nothing. */
 export function tagFilterParts(
   node: Extract<FilterNode, { kind: 'tag' }>,
 ): { op: TagOp; tags: string[] } {
-  const tags = node.tags ?? (node.tag !== undefined && node.tag !== '' ? [node.tag] : [])
-  return { op: node.op ?? 'has-any', tags }
+  return { op: node.op ?? 'has-any', tags: node.tags ?? [] }
 }
 
 export function emptySearchQuery(): SearchQuery {
