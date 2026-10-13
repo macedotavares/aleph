@@ -220,6 +220,7 @@ After phase 1: the mobile companion (phase 2, five questions before M1), publish
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
   Your answer, 2026-10-08: joins phase 1, after virtualizing the outliner (Outliner), its foundation. Its sticky day controls are designed with the sticky breadcrumbs, which claim the same top of the view.
   Claude, 2026-10-09, autopilot: waits on VZ1's two questions; its stage is the last in `docs/plans/virtualization.md`.
+  Your answers, 2026-10-13, for VZ2's plan: every day shows, an empty one as a heading you can type under (which makes it, as a day is made today); newest first, today at the top and the past below, future days above it; the mode is a setting in Settings › Calendar, with no toggle in the day controls; each day shows everything its page shows (its rows, Walks, references).
 
 ### Sidebar
 
