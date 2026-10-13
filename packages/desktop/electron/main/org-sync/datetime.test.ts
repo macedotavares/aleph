@@ -48,7 +48,7 @@ const h = (lvl: number, title: string, id: string, extra = '') =>
 const SOURCE =
   h(1, 'Root', ROOT) +
   h(2, 'Home', HOME) +
-  h(3, 'Meeting', MEETING, `:hora: [[id:${DAY_30}][2026-09-30]]\n`) +
+  h(3, 'Meeting', MEETING, ':hora: <2026-09-30 Wed>\n') +
   h(3, 'Trip', TRIP, ':hora: <2026-10-01 Thu>--<2026-10-03 Sat>\n') +
   h(3, 'Call', CALL, ':hora: <2026-10-02 Fri 14:00-15:30 +1w>\n:note: <2026-10-02 Fri>\n') +
   h(3, 'Later', LATER, `:hora: [[id:${EMPTY}][]]\n`) +
@@ -93,7 +93,7 @@ const valueOf = (ctx: Ctx, holder: string, propertyId = HORA) =>
   getBlockProperties(ctx, holder).find(p => p.propertyId === propertyId)!.values[0]!
 
 describe('a Date value in the file', () => {
-  it('is an Org timestamp, a day link from before DT1 rewritten once', () => {
+  it('is an Org timestamp, written back as read', () => {
     const once = withDb(SOURCE, ctx => {
       expect(valueOf(ctx, MEETING).value).toBe('2026-09-30')
       return serializeWorkspace(ctx.db)
@@ -104,10 +104,7 @@ describe('a Date value in the file', () => {
       ':hora: <2026-10-02 Fri 14:00-15:30 +1w>',
       `:hora: [[id:${EMPTY}][]]`,
     ])
-    // 30 September held nothing but the link, and goes as an empty day does.
-    expect(once).not.toContain(`:ID: ${DAY_30}`)
-    expect(once).toContain(`:ID: ${DAY_2}`)
-    // A second load writes the same text: the transition happens once.
+    // A second load writes the same text.
     expect(withDb(once, ctx => serializeWorkspace(ctx.db))).toBe(once)
   })
 

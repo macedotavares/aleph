@@ -827,8 +827,8 @@ shows them:
 
 A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
-(`docs/plans/property-types.md`, 2026-09-29). URL, Image, File and Location
-were retired then: they load as Text. A URL in any text is a link, and a
+(`docs/plans/property-types.md`, 2026-09-29). A type Aleph doesn't know is
+kept as written and treated as Text. A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
 doesn't apply to a type is kept and not enforced. A Date has no setting of
 its own: every Date value's picker offers a time beside the day, and holds
@@ -844,9 +844,7 @@ variable, the field shows its value for the block, read only, and writes
 no value, since the drawer already holds `:CREATED:` and `:UPDATED:`; it
 has no Multi or Default, and the property clause leaves it out, as the
 Created and Edited clauses read those times. A Date's Default copies a
-variable. Created and Last edited were types of their own from FD4
-(2026-10-09) until then; a file that types a field `created` or `edited`
-loads as a Date set by it.
+variable.
 
 Blocks themselves have no type. What a block's text holds (a date, a link,
 a number) is read for search, in `blocks.type` (FD3, §6.7).
@@ -1050,9 +1048,7 @@ step (a node made inline and never tagged). The block that holds the field
 is not offered. A name that matches no node is offered last:
 `New #project "Mercury"` when the search asks for a tag, which creates the
 node with it; `New "Mercury"` with no search, a plain node filed in the
-Library as a link target; nothing when the search asks for no tag. A file
-written with the old Values · Nodes tagged loads as a search result, its
-search moved under the definition.
+Library as a link target; nothing when the search asks for no tag.
 
 In a cell that keeps only a pick (Fixed options, Search result) the field's
 list is the one picker: `@` opens no mention list, and a leading `@` is no
@@ -3581,8 +3577,8 @@ read back as several values.
 - **Favorites**: pins, as placement lines.
 
 **Read from older files, and no longer written**: level-1 `* Tags` and
-`* Properties`, bare epoch `:CREATED:`, space-joined values, and anchors in
-the wrong place (moved to their parent with their subtrees). These go as
+`* Properties`, and anchors in the wrong place (moved to their parent with
+their subtrees). These go as
 `docs/plans/no-legacy-paths.md` is worked through: Aleph keeps no reader
 for what an older build wrote.
 

@@ -37,27 +37,6 @@ describe('parser formats (ported from Rust)', () => {
     expect(marta!.createdAt).toBe(new Date(2025, 5, 1, 12, 0).getTime())
   })
 
-  it('parses_legacy_v3_format', () => {
-    const content =
-      '* Root\n' +
-      ':PROPERTIES:\n' +
-      ':ID: 00000000-0000-0000-0000-000000000001\n' +
-      ':CREATED: 1748736000000\n' +
-      ':END:\n' +
-      '*** Old block\n' +
-      ':PROPERTIES:\n' +
-      ':ID: deadbeef-dead-beef-dead-beefdeadbeef\n' +
-      ':CREATED: 1748736000000\n' +
-      ':prop@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee: [[id:9a000000-0000-4000-a000-100000000101][Old Value]]\n' +
-      ':END:\n'
-
-    const blocks = parse(content)
-    const old = blocks.find(b => b.content === 'Old block')
-    expect(old).toBeDefined()
-    expect(old!.createdAt).toBe(1748736000000)
-    expect(old!.properties.map(([k]) => k)).toEqual(['prop@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'])
-  })
-
   it('ignores_reserved_keys_in_user_properties', () => {
     const content =
       '* X\n:PROPERTIES:\n:ID: aaa\n:CREATED: 1\n:TYPE: text\n:MULTI: true\n:role: bar\n:END:\n'

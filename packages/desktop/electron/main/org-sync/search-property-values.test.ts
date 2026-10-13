@@ -41,7 +41,7 @@ const SOURCE =
   heading(3, 'Bea  :pessoa:', 'aa000000-0000-4000-a000-000200000002',
     `:idade: [[id:${v(2)}][]]\n:nacionalidade: [[id:${v(11)}][Portuguesa]]\n`) +
   heading(3, 'Caio  :pessoa:', CAIO) +
-  heading(3, 'Duda  :pessoa:', 'aa000000-0000-4000-a000-000200000004', `:idade: [[id:${v(3)}][]]\n`) +
+  heading(3, 'Duda  :pessoa:', 'aa000000-0000-4000-a000-000200000004', `:idade: [[id:${v(3)}][45]]\n`) +
   heading(3, 'Eva  :pessoa:', 'aa000000-0000-4000-a000-000200000005', ':idade: 52\n') +
   heading(3, '30', v(1)) +
   heading(3, '', v(2)) +
@@ -122,13 +122,6 @@ describe('a value typed into after it was made', () => {
       return serializeWorkspace(ctx.db)
     })
     expect(drawer).toContain(`:idade: [[id:${v(2)}][28]]`)
-  })
-
-  it('an empty label already in the file is repaired on load', async () => {
-    const drawer = await withCtx((ctx) => serializeWorkspace(ctx.db))
-    expect(drawer).toContain(`:idade: [[id:${v(3)}][45]]`)
-    // A value whose block is empty too has nothing to take.
-    expect(drawer).toContain(`:idade: [[id:${v(2)}][]]`)
   })
 })
 

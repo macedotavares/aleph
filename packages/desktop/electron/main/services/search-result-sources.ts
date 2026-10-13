@@ -17,7 +17,7 @@
 
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, FilterNode, PrimitiveType, SearchQuery } from '@aleph/shared'
-import { OPTIONS_KIND, tagFilterParts } from '@aleph/shared'
+import { tagFilterParts } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { nowMs, type Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
@@ -107,46 +107,5 @@ export function createSourceSearch(ctx: Ctx, defId: string): BlockWithPlacement 
     referenceCount: 1,
     tags: [],
     ancestors: [],
-  }
-}
-
-/**
- * At load: the Values mode `tagged`, and a Fixed property whose Options hold
- * only searches, become `search-result`. Their searches move from the
- * `Options` container to directly under the definition, and the container
- * goes when that empties it. A container that mixes searches and values
- * stays Fixed; its searches stop contributing (Options hold values).
- */
-export function migrateToSearchResult(db: Database, now: number): void {
-  const defs = db
-    .prepare("SELECT id, values_mode FROM property_definitions WHERE values_mode IN ('tagged', 'fixed')")
-    .all() as Array<{ id: string; values_mode: string }>
-  const children = db.prepare(
-    'SELECT p.id AS placementId, b.kind AS kind FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-      `WHERE p.parent_id = ? ${LIVE} ORDER BY p.position ASC`,
-  )
-  const containerOf = db.prepare(
-    'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-      `WHERE p.parent_id = ? AND b.kind = ? ${LIVE} ORDER BY p.position ASC`,
-  ).pluck()
-  const retype = db.prepare(
-    "UPDATE property_definitions SET type = 'search-result', values_mode = 'freeform', updated_at = ? WHERE id = ?",
-  )
-  const move = db.prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
-  for (const def of defs) {
-    const containerId = (containerOf.get(def.id, OPTIONS_KIND) as string | undefined) ?? null
-    const inside = containerId === null
-      ? []
-      : (children.all(containerId) as Array<{ placementId: string; kind: string | null }>)
-    const searches = inside.filter((c) => c.kind === 'search')
-    const onlySearches = searches.length > 0 && searches.length === inside.length
-    if (def.values_mode !== 'tagged' && !onlySearches) continue
-    retype.run(now, def.id)
-    // A tagged container that also holds values keeps them, inert.
-    for (const s of searches) move.run(def.id, positionAfterLast(db, def.id), s.placementId)
-    if (containerId !== null && searches.length === inside.length) {
-      db.prepare('DELETE FROM placements WHERE block_id = ?').run(containerId)
-      db.prepare('DELETE FROM blocks WHERE id = ?').run(containerId)
-    }
   }
 }

@@ -42,7 +42,7 @@ const SOURCE =
   h(5, 'doing', DOING) +
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
   h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
-  h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n') +
+  h(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
   h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n')
 
 const drawerOf = (ws: Workspace, blockId: string) => {
@@ -151,8 +151,8 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
       await expect(settingRow(page, 'Type')).toBeVisible()
     }
 
-    // A file's `:TYPE: created` is a Date set by Block created, read only:
-    // no Multi, no Default. The Type list has no system types.
+    // A Date set by Block created, read only: no Multi, no Default. The
+    // Type list has no system types.
     await open('criado')
     await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by'])
     await expect(settingRow(page, 'Type').locator('.settings-row-value')).toHaveText('Date')
@@ -160,7 +160,6 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await settingRow(page, 'Type').locator('.settings-row-value').click()
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Text', 'Number', 'Date', 'Boolean', 'Search result'])
     await page.keyboard.press('Escape')
-    await expect.poll(() => drawerOf(ws, MADE)).toContain(':TYPE: date\n:MULTI: false\n:SET_BY: created\n')
 
     // A Date the user sets: Set by · You, with Multi and a Default that
     // copies a variable. The list opens rows in place: criado folds first.

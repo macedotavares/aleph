@@ -41,7 +41,6 @@ import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calenda
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
-import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { readDrawerView } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -242,9 +241,6 @@ function tableExists(db: Database, name: string): boolean {
   return row.n > 0
 }
 
-/** Property types that were formats of text, retired 2026-09-29. */
-const RETIRED_TYPES: ReadonlySet<string> = new Set(['url', 'image', 'file', 'location'])
-
 // ---------------------------------------------------------------------------
 // Pass 1 — property definitions, from the Properties anchor's direct children
 // ---------------------------------------------------------------------------
@@ -300,24 +296,17 @@ function loadPropertyDefinitions(
     const defId = block.id ?? randomUUID()
     const createdAt = block.createdAt ?? now
     // Absent :TYPE: means text; absent :MULTI: means TRUE. Note the asymmetry:
-    // a present :MULTI: is true only for the literal string "true". The four
-    // types that were formats load as text (docs/plans/property-types.md);
-    // a type this build doesn't know is kept as written, for a newer one.
-    // A file written before system variables types a field showing the
-    // block's time `created` or `edited`: a Date set by that variable now
-    // (docs/plans/system-variables.md).
-    const systemType = block.propType === 'created' || block.propType === 'edited' ? block.propType : null
-    const ptype =
-      block.propType === null || RETIRED_TYPES.has(block.propType) ? 'text' : systemType !== null ? 'date' : block.propType
-    const setBy = systemType ?? block.propSetBy
+    // a present :MULTI: is true only for the literal string "true". A type
+    // this build doesn't know (a typo in Emacs) is kept as written, and the
+    // app treats it as text's capabilities do.
+    const ptype = block.propType ?? 'text'
+    const setBy = block.propSetBy
     const multi = block.propMulti ?? true
     // Absent :VALUES: means freeform and absent :SUGGEST: means true — the
     // pair that reproduces what every property did before the flags existed.
     // An unrecognised :VALUES: falls back to freeform: the safe direction is
-    // the one that accepts what the user types. `tagged` is read so that
-    // step 14b can turn it into a search result.
-    const valuesMode =
-      block.propValuesMode === 'fixed' || block.propValuesMode === 'tagged' ? block.propValuesMode : 'freeform'
+    // the one that accepts what the user types.
+    const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
     const suggestSaved = block.propSuggest ?? true
 
     const updatedAt = block.updatedAt ?? createdAt
@@ -1126,30 +1115,8 @@ function runRepairPasses(
   convertDayClonesToLinks(db)
   convertSoleLinkWrappers(db)
 
-  // 14. Relabel values saved with an empty label. A value typed into after
-  //     `+` made it kept the empty label it was created with, so the drawer
-  //     read `[[id:X][]]` while X held the text. X is what the cell shows,
-  //     so X's text becomes the label, and the next save writes it out.
-  const unlabelled = db
-    .prepare(
-      'SELECT bpv.id AS id, b.content AS content FROM block_property_values bpv ' +
-        'JOIN blocks b ON b.id = bpv.ref_block_id ' +
-        "WHERE bpv.value = '' AND TRIM(b.content) != ''",
-    )
-    .all() as Array<{ id: string; content: string }>
-  const relabel = db.prepare('UPDATE block_property_values SET value = ? WHERE id = ?')
-  for (const { id, content } of unlabelled) relabel.run(stripOrgLinks(content), id)
-
-  // 14a. Date values (./date-stamps.ts): a stamp line takes its value
-  //      string, and a link to a calendar day, the form before DT1, becomes
-  //      the day's stamp in a block of its own. The next save writes it.
-  settleDateValues(db, now)
-
-  // 14b. Search result (docs/plans/property-types.md): the Values mode
-  //      `tagged`, and a Fixed property whose Options hold only searches,
-  //      become the type, their searches moved under the definition. The
-  //      next save writes the new shape.
-  migrateToSearchResult(db, now)
+  // 14a. Date values (./date-stamps.ts): a stamp line takes its value string.
+  settleDateValues(db)
 
   // 15. The Library files itself (O7, ../services/library-filing.ts): tagged
   //     nodes, clones in two or more places, link targets with no place, and

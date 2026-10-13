@@ -95,7 +95,7 @@ text: the safe direction.
 
 ### Migration, at load
 
-- `:VALUES: tagged` becomes `:TYPE: search-result`. Its searches move from
+- (Gone 2026-10-13, `no-legacy-paths.md`: Aleph keeps no reader for what an older build wrote.) `:VALUES: tagged` became `:TYPE: search-result`. Its searches move from
   the `Options` container to directly under the definition, and the
   container goes when that empties it. `:VALUES:` is dropped.
 - A Fixed property whose Options hold only searches migrates the same way.

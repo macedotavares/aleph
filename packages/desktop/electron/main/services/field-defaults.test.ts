@@ -2,7 +2,7 @@
 // docs/plans/system-variables.md): a tag added to a block writes its fields'
 // defaults where the block has no value, a Date's copying a variable;
 // `:DEFAULT:` reads and writes back; a field set by a variable holds no
-// value, and a file that typed it `created` loads as a Date set by it.
+// value.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -52,7 +52,7 @@ const SOURCE =
   h(5, 'doing', DOING) +
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
   h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
-  h(3, 'criado', MADE, ':TYPE: created\n:MULTI: false\n') +
+  h(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
   h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n:DEFAULT: 13\n') +
   h(3, 'hora', AT, ':TYPE: date\n:MULTI: false\n:DEFAULT: now\n') +
   h(3, 'nascido', BORN, ':TYPE: date\n:MULTI: false\n:DEFAULT: created\n')
@@ -117,7 +117,7 @@ describe("a field's default", () => {
 })
 
 describe('a field set by a system variable', () => {
-  it('loads from :TYPE: created as a Date set by it, and saves as :SET_BY:', () =>
+  it('reads and writes :SET_BY:', () =>
     withWorkspace((ctx) => {
       expect(getPropertyDefinition(ctx, MADE)).toMatchObject({ type: 'date', setBy: 'created' })
       const fields = getBlockProperties(ctx, ROW)
@@ -127,7 +127,6 @@ describe('a field set by a system variable', () => {
       const file = serializeWorkspace(ctx.db)
       expect(file).toContain(`:ID: ${MADE}\n`)
       expect(file).toMatch(/\* criado\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: created\n/)
-      expect(file).not.toMatch(/:TYPE: created/)
     }))
 
   it('takes no default, and goes with a type it cannot fill', () =>

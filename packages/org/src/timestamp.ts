@@ -1,16 +1,7 @@
 // Drawer timestamps, `:CREATED:` and `:UPDATED:`, and the `CLOSED:` stamp:
 // all in LOCAL time, as Emacs writes them, so a line written by either one
-// reads the same in the other. `:CREATED:` was UTC until 2026-09-29
-// (docs/plans/row-ids-and-times.md); a stamp written then reads as local,
-// shifted once by the UTC offset.
-//
-// Three input forms are accepted on read. Bare epoch-milliseconds is NOT
-// merely defensive: 64 lines in workspace.org and 236 in ACME.org.bak.org use
-// it. Missing that branch silently re-dates every block in those files to the
-// load time, which also reshuffles the Properties anchor (ordered by
-// created_at).
-//
-// See docs/plans/a1-org-spec/read-path.md R7.
+// reads the same in the other (docs/plans/row-ids-and-times.md). RFC 3339,
+// as other Org tools write it, reads too.
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -51,7 +42,6 @@ function parseHm(s: string): { h: number; min: number } | null {
  * Accepts, in order:
  *   1. `[YYYY-MM-DD Dow HH:MM]` or `[YYYY-MM-DD Dow]`  (day-of-week unvalidated)
  *   2. RFC 3339 / ISO 8601
- *   3. bare epoch milliseconds (legacy)
  * Returns epoch milliseconds, or null when none apply.
  */
 export function parseCreatedValue(raw: string): number | null {
@@ -76,11 +66,6 @@ export function parseCreatedValue(raw: string): number | null {
   if (/^\d{4}-\d{2}-\d{2}[Tt].+/.test(s)) {
     const t = Date.parse(s)
     if (!Number.isNaN(t)) return t
-  }
-
-  if (/^[+-]?\d+$/.test(s)) {
-    const n = Number(s)
-    if (Number.isSafeInteger(n)) return n
   }
 
   return null

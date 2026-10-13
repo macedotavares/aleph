@@ -148,7 +148,7 @@ describe('values through the org file', () => {
   })
 
   it('keeps a label ending in ] one value across restarts', async () => {
-    await withCtx(workspace(`:note: [[id:${DRAFT}][Q1 [draft]]]`), ctx => {
+    await withCtx(workspace(`:note: [[id:${DRAFT}][Q1 [draft]\u200b]]`), ctx => {
       for (let restart = 0; restart < 3; restart += 1) {
         expect(valuesOf(ctx, TRIP, 'note').map(v => v.value)).toEqual(['Q1 [draft]'])
         loadWorkspace(ctx.db, serializeWorkspace(ctx.db))

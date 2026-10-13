@@ -50,9 +50,9 @@ reason to keep a shape):
   `:SET_BY:` written only when set, after `:MULTI:`.
 - `:DEFAULT:` holds a variable's id for a date (`today`, `now`, `created`),
   as it held `today`.
-- A file with `:TYPE: created` or `:TYPE: edited` loads as the pair above,
-  and the next save writes the new shape. The index's rows move the same
-  way (migration v47, `property_definitions.set_by`).
+- The index keeps it in `property_definitions.set_by` (migration v47). No
+  reader for `:TYPE: created` or `edited`: the working file is converted
+  once (`docs/plans/no-legacy-paths.md`).
 
 ## Later uses, on the same table
 
@@ -66,8 +66,7 @@ reason to keep a shape):
 
 ## Checks
 
-- Unit: the registry's resolver; `:TYPE: created` loads as Date set by
-  created and saves as `:SET_BY:`; a default of `now` and of `created` writes
+- Unit: the registry's resolver; `:SET_BY:` reads and writes; a default of `now` and of `created` writes
   the time, `today` the day; a field set by a variable takes no default.
 - E2E: Set by · Block created shows the block's time read only and writes
   nothing to the block; Default · Now writes a stamp with a time.

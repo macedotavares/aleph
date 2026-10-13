@@ -26,11 +26,6 @@ describe('timestamp', () => {
     expect(parseCreatedValue(formatted)).toBe(ms)
   })
 
-  it('parses_legacy_epoch_ms', () => {
-    expect(parseCreatedValue('1748736000000')).toBe(1748736000000)
-    expect(parseCreatedValue('  1748736000000 ')).toBe(1748736000000)
-  })
-
   it('parses_iso_8601', () => {
     expect(parseCreatedValue('2025-06-01T00:00:00Z')).toBe(1748736000000)
   })
@@ -305,9 +300,8 @@ describe('drawer-value scanners', () => {
     ])
   })
 
-  it('a label ending in ] survives, escaped or as an older build wrote it', () => {
+  it('a label ending in ] survives, escaped as Org escapes it', () => {
     expect(parsePropertyValues(`[[id:w][${escapeOrgLabel('Q1 [draft]')}]]`)).toEqual([['Q1 [draft]', 'w']])
-    expect(parsePropertyValues('[[id:w][Q1 [draft]]]')).toEqual([['Q1 [draft]', 'w']])
     expect(extractInlineLinks(`see [[id:w][${escapeOrgLabel('a]]b')}]] ok`)).toEqual([['w', 'a]]b']])
   })
 })

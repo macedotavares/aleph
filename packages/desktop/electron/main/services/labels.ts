@@ -33,10 +33,6 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
-  // A link written before labels were escaped reads the same unless its
-  // label ends in `]` or holds `]]`; that form is renamed too, and comes
-  // out escaped.
-  const legacyPattern = `[[id:${id}][${from}]]`
   // The full-text index narrows to the blocks holding the id; the `includes`
   // below to the ones holding the label.
   const candidates = statement(
@@ -50,8 +46,8 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
   const update = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?')
   const touched: Change[] = []
   for (const candidate of candidates) {
-    if (!candidate.content.includes(oldPattern) && !candidate.content.includes(legacyPattern)) continue
-    const updated = candidate.content.split(oldPattern).join(newPattern).split(legacyPattern).join(newPattern)
+    if (!candidate.content.includes(oldPattern)) continue
+    const updated = candidate.content.split(oldPattern).join(newPattern)
     update.run(updated, now, candidate.id)
     touched.push({ id: candidate.id, before: candidate.content, after: updated })
   }

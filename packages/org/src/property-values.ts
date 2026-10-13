@@ -44,10 +44,9 @@ export function extractInlineLinks(s: string): Array<[string, string]> {
  * Split a drawer value into (displayText, refBlockId) pairs.
  *
  * A line that is nothing but links, separated by spaces, is a list of
- * references: one per line today, several on one line in the legacy
- * space-joined form (32 such lines in one backup file alone; parsing only the
- * first link would drop the rest, and the next save would make that
- * permanent). Anything else on the line makes it one value, whole: free text,
+ * references: Aleph writes one per line (`:key+:` for the later ones), and
+ * one typed in Emacs may hold several. Anything else on the line makes it one
+ * value, whole: free text,
  * or text holding pills ("Directed by [[id:X][Chen Ka-wing]]"), the same rule
  * that tells a clone heading from a heading that mentions a block. The line
  * is returned as written; the caller strips the links for its label.
@@ -79,16 +78,7 @@ function linkList(s: string): Array<[string, string]> | null {
   return out
 }
 
-/**
- * Where a link's label ends: at its closing `]]`, the way Org and `walkLink`
- * read it. A run of further `]` belongs to the label: an older build wrote a
- * label ending in `]` without `escapeOrgLabel`, and reading it the Org way
- * split `Q1 [draft]` into `Q1 [draft` and a stray value `]`, one more on every
- * restart. -1 when the label never closes.
- */
+/** Where a link's label ends: at its closing `]]`, the way Org and `walkLink` read it. -1 when it never closes. */
 function closingOf(labelPart: string): number {
-  let end = labelPart.indexOf(']]')
-  if (end === -1) return -1
-  while (labelPart[end + 2] === ']') end += 1
-  return end
+  return labelPart.indexOf(']]')
 }

@@ -36,7 +36,7 @@ function isAscii(c: string): boolean {
  * Lowercase, collapse separator runs to ONE underscore, drop trailing
  * underscores, and never emit a leading one. Returns null when nothing
  * survives (e.g. a name that is purely non-ASCII), in which case the caller
- * falls back to the legacy `prop@<uuid>` drawer key.
+ * falls back to the `prop@<uuid>` drawer key.
  *
  * "Label A" -> label_a   "foo / bar" -> foo_bar   "Phone #" -> phone
  * Per-character replacement instead of run-collapsing gives foo___bar and
@@ -74,9 +74,6 @@ export function slugifyPropertyName(name: string): string | null {
  *    which Org compares without case, so `:priority:` would read in Emacs as
  *    Org's PRIORITY (emacs-org-file.md, change 7)
  *  - unslugifiable name     -> `prop@<full definition id>`
- *
- * A file written before change 7 keeps its plain key until the line is
- * written again; `resolveDrawerKey` reads both.
  */
 export function propertyDrawerKey(
   defId: string,
@@ -110,9 +107,7 @@ export function buildPropertySlugIndex(
  * property-definition id.
  *
  * The `prop@` branch returns immediately and NEVER falls through to slug
- * matching. That legacy form is live — 51 keys in workspace.org and 433 in
- * ACME.org.bak.org — and missing it turns those values into ad-hoc properties
- * whose visible name is a raw UUID.
+ * matching: a name with no slug is keyed by its definition's id.
  */
 export function resolveDrawerKey(
   key: string,
