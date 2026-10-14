@@ -36,10 +36,10 @@ test('a setting changed in one window shows in the other at once', async () => {
     // The text size and the spellcheck switch, from the first window's Settings.
     await page.keyboard.press('Meta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
-    const field = (label: string) => page.locator('.settings-field', { has: page.locator('.settings-field-label', { hasText: label }) })
+    const field = (label: string) => page.locator('.settings-item', { has: page.locator('.settings-item-label', { hasText: label }) })
     await field('Text size').locator('.segmented-option', { hasText: 'Large' }).click()
     await expect(root).toHaveAttribute('data-text-size', 'large', { timeout: 5000 })
-    await field('Spellcheck').locator('.segmented-option', { hasText: 'On' }).click()
+    await page.getByRole('switch', { name: 'Spellcheck' }).click()
     await expect(editor).toHaveAttribute('spellcheck', 'true', { timeout: 5000 })
 
     // The appearance, as Save writes it.

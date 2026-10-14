@@ -1,0 +1,96 @@
+import type { ReactNode } from 'react'
+
+/*
+ * The Settings pane's layout (design-system D92). Every section is built
+ * from these four, and no section draws a row, a label or a note of its own:
+ *
+ *   <SettingsPage title lead?>
+ *     <SettingsGroup title? note? actions?>
+ *       <SettingsRow label description? stacked?>{control}</SettingsRow>
+ *       <SettingsEmpty>…</SettingsEmpty>          (a list with nothing in it)
+ *     </SettingsGroup>
+ *   </SettingsPage>
+ *
+ * A row is a line of the form: its label, with what it does under it, on the
+ * left; its control on the right, centred on the line. A control too wide
+ * for the right (a colour pad) stacks under its label. Which control: a
+ * yes-or-no is a `Switch`; two to four choices a `SegmentedControl`; more, a
+ * picker; an action a `.btn`; removing the row's own thing an icon button
+ * with a tooltip that names it. `settings-layout.test.ts` holds every
+ * section to it.
+ */
+
+export function SettingsPage({
+  title,
+  lead,
+  children,
+}: {
+  title: string
+  /** A sentence or two on what the section holds, under its title. */
+  lead?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="settings-page">
+      <header className="settings-page-header">
+        <h2 className="settings-page-title">{title}</h2>
+        {lead !== undefined && <p className="settings-page-lead">{lead}</p>}
+      </header>
+      {children}
+    </div>
+  )
+}
+
+export function SettingsGroup({
+  title,
+  note,
+  actions,
+  children,
+}: {
+  /** Named when the page has more than one kind of thing. */
+  title?: string | undefined
+  /** What holds for the whole group, under its rows. */
+  note?: ReactNode
+  /** Buttons that act on the group as a whole, right-aligned under it. */
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="settings-group" aria-label={title}>
+      {title !== undefined && <h3 className="settings-group-title">{title}</h3>}
+      <div className="settings-group-rows">{children}</div>
+      {note !== undefined && <p className="settings-group-note">{note}</p>}
+      {actions !== undefined && <div className="settings-group-actions">{actions}</div>}
+    </section>
+  )
+}
+
+export function SettingsRow({
+  label,
+  description,
+  stacked = false,
+  children,
+}: {
+  label: ReactNode
+  /** What the setting does, under its label. */
+  description?: ReactNode
+  /** The control on a line of its own under the label, full width. */
+  stacked?: boolean
+  /** The control, or controls, on the right. */
+  children?: ReactNode
+}) {
+  return (
+    <div className={stacked ? 'settings-item is-stacked' : 'settings-item'}>
+      <div className="settings-item-text">
+        <div className="settings-item-label">{label}</div>
+        {description !== undefined && <div className="settings-item-description">{description}</div>}
+      </div>
+      {children !== undefined && <div className="settings-item-control">{children}</div>}
+    </div>
+  )
+}
+
+/** A list with nothing in it yet, in place of its rows. */
+export function SettingsEmpty({ children }: { children: ReactNode }) {
+  return <div className="settings-empty">{children}</div>
+}

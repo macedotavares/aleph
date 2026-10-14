@@ -4,6 +4,7 @@ import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
+import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
 // folder's assets/ holds, and the one deleter — "Clean up unused
@@ -16,6 +17,8 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+
+const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 
 export function StorageSection() {
   const [stats, setStats] = useState<AssetStorageStats | null>(null)
@@ -45,42 +48,35 @@ export function StorageSection() {
 
   const unusedBytes = stats?.unused.reduce((sum, u) => sum + u.bytes, 0) ?? 0
 
-  return (
-    <>
-      <div className="settings-pane-section-title">Storage</div>
+  const unused =
+    stats === null
+      ? 'Counting…'
+      : stats.unused.length === 0
+        ? cleaned !== null && cleaned > 0
+          ? `${files(cleaned)} moved to the Trash.`
+          : 'Every file is named by a block.'
+        : stats.unused.length === 1
+          ? `1 file (${formatBytes(unusedBytes)}) is named by no block.`
+          : `${stats.unused.length} files (${formatBytes(unusedBytes)}) are named by no block.`
 
-      <div className="settings-field">
-        <div className="settings-field-label">
-          Attachments
+  return (
+    <SettingsPage title="Storage">
+      <SettingsGroup title="Attachments">
+        <SettingsRow label="In the workspace folder">
           {stats !== null && (
-            <span className="settings-field-value">
-              {stats.files === 1 ? '1 file' : `${stats.files} files`} · {formatBytes(stats.bytes)}
+            <span className="settings-item-value">
+              {files(stats.files)} · {formatBytes(stats.bytes)}
             </span>
           )}
-        </div>
-        <div className="settings-storage-row">
-          {stats === null ? (
-            <span className="settings-storage-note">Counting…</span>
-          ) : stats.unused.length === 0 ? (
-            <span className="settings-storage-note">
-              {cleaned !== null && cleaned > 0
-                ? `${cleaned === 1 ? '1 file' : `${cleaned} files`} moved to the Trash.`
-                : 'Every file is named by a block.'}
-            </span>
-          ) : (
-            <>
-              <span className="settings-storage-note">
-                {stats.unused.length === 1
-                  ? `1 file (${formatBytes(unusedBytes)}) is named by no block.`
-                  : `${stats.unused.length} files (${formatBytes(unusedBytes)}) are named by no block.`}
-              </span>
-              <button type="button" className="btn" onClick={() => setConfirming(true)}>
-                Clean up…
-              </button>
-            </>
+        </SettingsRow>
+        <SettingsRow label="Unused" description={unused}>
+          {stats !== null && stats.unused.length > 0 && (
+            <button type="button" className="btn" onClick={() => setConfirming(true)}>
+              Clean up…
+            </button>
           )}
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsGroup>
 
       {confirming && stats !== null && (
         <ConfirmDialog
@@ -88,7 +84,7 @@ export function StorageSection() {
           body={
             <>
               <p>
-                Move <strong>{stats.unused.length === 1 ? '1 file' : `${stats.unused.length} files`}</strong>{' '}
+                Move <strong>{files(stats.unused.length)}</strong>{' '}
                 ({formatBytes(unusedBytes)}) to the Trash? No block names them, and they stay
                 recoverable there.
               </p>
@@ -100,6 +96,6 @@ export function StorageSection() {
           onCancel={() => setConfirming(false)}
         />
       )}
-    </>
+    </SettingsPage>
   )
 }

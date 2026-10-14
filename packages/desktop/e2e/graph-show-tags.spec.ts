@@ -58,7 +58,7 @@ test('tags are hidden as the graph opens, come back with the switch, and stay fo
     await switchRow(page, 'Show untagged').click()
 
     const toggle = switchRow(page, 'Show tags')
-    await expect(toggle.locator('.graph-toggle')).toHaveAttribute('aria-checked', 'false')
+    await expect(toggle.locator('.switch')).toHaveAttribute('aria-checked', 'false')
     await toggle.click()
     await expect(ring).toBeVisible()
     await expect(dashed.first()).toBeVisible()
@@ -78,7 +78,7 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
     await gotoSection(page, 'Graph')
     const untagged = switchRow(page, 'Show untagged')
     await untagged.click()
-    await expect(untagged.locator('.graph-toggle')).toHaveAttribute('aria-checked', 'false')
+    await expect(untagged.locator('.switch')).toHaveAttribute('aria-checked', 'false')
 
     await gotoSection(page, 'Home')
     await page
@@ -91,7 +91,7 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
     await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
 
     await expect(page.locator(`[data-graph-node="${RUI}"]`)).toBeVisible()
-    await expect(untagged.locator('.graph-toggle')).toHaveAttribute('aria-checked', 'true')
+    await expect(untagged.locator('.switch')).toHaveAttribute('aria-checked', 'true')
   } finally {
     await ws.close()
   }

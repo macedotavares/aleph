@@ -74,8 +74,8 @@ ${drawer('md300000-0000-4000-a000-000000000002')}`
     // Kept, and listed in Settings › Previews.
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Previews' }).click()
-    await expect(page.locator('.preview-site-row .settings-field-label')).toHaveText(['127.0.0.1'])
-    await page.locator('.preview-site-row').getByRole('radio', { name: 'Don’t show' }).click()
+    await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['127.0.0.1'])
+    await page.getByRole('switch', { name: 'Show previews from 127.0.0.1' }).click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.web-embed')).toHaveCount(0)
   } finally {

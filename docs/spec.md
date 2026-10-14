@@ -593,7 +593,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   image on the right, a click opening the page. Nothing is fetched from a
   site before a yes: its first link asks "Show previews from youtube.com?"
   (Show, Don't show), once, and the answer is kept in app data and listed
-  in Settings › Previews, where it changes or is forgotten. The main
+  in Settings › Previews, a switch per site, where it changes or is
+  forgotten (the trash beside it). The main
   process fetches a card's page and image (6 s, 1 MB and 2 MB at most) and
   hands the image over as data, so the window reaches no site but a
   player's; the file keeps the link alone.
@@ -3183,7 +3184,12 @@ opens the Settings pane: a floating window with a section rail, Appearance
 (§11.15), Shortcuts (§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
 changes, and it behaves as a window: a click outside does nothing, its
 header drags it, its corner resizes it, and only Esc or its close button
-dismiss it. The popovers it opens draw above it.
+dismiss it. The popovers it opens draw above it. Every section reads as
+one form (2026-10-14, design-system D92): its title and a line on what it
+holds, then groups of rows, each row its label (with what it does under
+it) on the left and its control on the right; a yes-or-no is a switch,
+two to four choices a segmented control, and a row's own remove a trash
+icon.
 
 **Popovers** (the menus, the pickers, the calendar, the label and names
 editors) close by one rule: a press anywhere outside one, the title bar

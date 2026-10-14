@@ -6,7 +6,8 @@ import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
 import { PickerPopover, type PickerItem } from '../picker/PickerPopover.js'
 import { TagChip } from '../TagChip.js'
-import { SegmentedControl } from '../buttons/SegmentedControl.js'
+import { Switch } from '../buttons/Switch.js'
+import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Trails (TR1, docs/plans/trails.md): the workspace's trail tag,
 // one tag or none, which every trail takes. Your word, 2026-10-07: a
@@ -20,31 +21,24 @@ import { SegmentedControl } from '../buttons/SegmentedControl.js'
 
 const NONE = 'none'
 
-type Recording = 'on' | 'off'
-
-const RECORDING_SEGMENTS = [
-  { id: 'on', label: 'On' },
-  { id: 'off', label: 'Off' },
-] as const
-
 export function TrailsSection() {
   const [tag, setTag] = useState<TrailTag | null | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const [recording, setRecording] = useState<Recording | null>(null)
+  const [recording, setRecording] = useState<boolean | null>(null)
 
   useEffect(() => {
     let cancelled = false
     localDataService
       .getRecordWalks()
-      .then((on) => { if (!cancelled) setRecording(on ? 'on' : 'off') })
+      .then((on) => { if (!cancelled) setRecording(on) })
       .catch(() => {})
     return () => { cancelled = true }
   }, [])
 
-  const record = (next: Recording) => {
-    setRecording(next)
-    void localDataService.setRecordWalks(next === 'on').catch(() => {})
+  const record = (on: boolean) => {
+    setRecording(on)
+    void localDataService.setRecordWalks(on).catch(() => {})
   }
 
   // Read again after every main-process write: an undo in the outline, or a
@@ -84,12 +78,12 @@ export function TrailsSection() {
   }
 
   return (
-    <>
-      <div className="settings-pane-section-title">Trails</div>
-
-      <div className="settings-field">
-        <div className="settings-field-label">Default tag</div>
-        <div className="settings-control-row">
+    <SettingsPage title="Trails">
+      <SettingsGroup>
+        <SettingsRow
+          label="Default tag"
+          description="Every trail takes this tag: the trails you have when you choose it, and each one you make after."
+        >
           <button
             ref={buttonRef}
             type="button"
@@ -102,26 +96,16 @@ export function TrailsSection() {
           >
             {tag ? <TagChip tag={tag.name} readOnly /> : 'None'}
           </button>
-        </div>
-        <span className="settings-storage-note">
-          Every trail takes this tag: the trails you have when you choose it, and each one you make after.
-        </span>
-      </div>
-
-      {recording !== null && (
-        <div className="settings-field">
-          <div className="settings-field-label">Record walks</div>
-          <SegmentedControl
-            segments={RECORDING_SEGMENTS}
-            value={recording}
-            onChange={record}
+        </SettingsRow>
+        {recording !== null && (
+          <SettingsRow
             label="Record walks"
-          />
-          <span className="settings-storage-note">
-            Aleph keeps where you go and what you do there for 14 days, on this computer only. Nothing reaches the workspace file.
-          </span>
-        </div>
-      )}
+            description="Aleph keeps where you go and what you do there for 14 days, on this computer only. Nothing reaches the workspace file."
+          >
+            <Switch checked={recording} onChange={record} label="Record walks" />
+          </SettingsRow>
+        )}
+      </SettingsGroup>
 
       {open && (
         <PickerPopover
@@ -135,6 +119,6 @@ export function TrailsSection() {
           emptyText="No tags yet. Type a name to create one."
         />
       )}
-    </>
+    </SettingsPage>
   )
 }

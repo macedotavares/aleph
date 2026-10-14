@@ -1395,64 +1395,155 @@
 
 .settings-pane-content {
   position: relative;
-  padding: var(--space-6) var(--space-7) var(--space-6);
+  padding: var(--space-6) var(--space-7) var(--space-7);
   overflow-y: auto;
+}
+
+/* ── Settings layout (design-system D92) ──────────────────────────────────
+   Every section is SettingsLayout's page › groups › rows, and nothing else
+   lays out a setting. A row is a line of a form: the label, with what it
+   does under it, on the left; the control on the right, centred on the
+   line; rows of a group parted by a hairline. A control too wide for the
+   right stacks under its label. */
+.settings-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-7);
 }
 
-.settings-pane-section-title {
-  font-size: var(--type-heading-size);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--type-heading-tracking);
-  color: var(--ink);
-}
-
-.settings-field {
+.settings-page-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-/* A settings control on its own row: Storage's count and deleter (A3),
-   Trails' tag (TR1). */
-.settings-storage-row,
-.settings-control-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.settings-storage-note {
-  color: var(--ink-faint);
-  font-size: var(--type-caption-size);
-}
-
-/* Settings › Shortcuts (K2): an action a row, its keys a button on the
-   right that records new ones, Reset beside it once they're changed. */
-.shortcut-row {
-  min-height: var(--control-height);
-  flex-wrap: wrap;
-}
-
-/* Quick capture's keys, when macOS or another app holds them (W2): a line
-   of its own under the row. */
-.shortcut-unheld {
-  flex-basis: 100%;
-}
-
-.shortcut-name {
+.settings-page-title {
+  margin: 0;
+  font-size: var(--type-heading-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--type-heading-tracking);
+  line-height: var(--type-heading-leading);
   color: var(--ink);
 }
 
-.shortcut-controls {
+.settings-page-lead,
+.settings-group-note {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink-faint);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-group-title {
+  margin: 0;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--type-caption-tracking);
+  color: var(--ink-muted);
+}
+
+.settings-group-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-7);
+  row-gap: var(--space-3);
+  min-height: calc(var(--control-height) + 2 * var(--space-4));
+  padding-block: var(--space-4);
+}
+
+.settings-item + .settings-item {
+  border-top: 1px solid var(--rule);
+}
+
+.settings-item-text {
+  /* Takes the line, and gives way to the control: a narrow window wraps the
+     control under the text, still on the right. */
+  flex: 1 1 14em;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-item-label {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.settings-item-description {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink-faint);
+}
+
+.settings-item-control {
+  flex: none;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
+.settings-item.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* In a column the text's basis would be a height. */
+.settings-item.is-stacked .settings-item-text {
+  flex: none;
+}
+
+.settings-item.is-stacked .settings-item-control {
+  margin-left: 0;
+  display: block;
+}
+
+/* A readout in place of a control: a count, a size. */
+.settings-item-value {
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-empty {
+  padding-block: var(--space-4);
+  font-size: var(--type-body-size);
+  color: var(--ink-faint);
+}
+
+.settings-group-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+/* Use defaults sits apart from the Revert/Save pair: it stages a different
+   choice, where the pair answers "keep what I see?". */
+.settings-group-actions-gap {
+  flex: 1;
+}
+
+/* Settings › Shortcuts (K2): an action's keys are a button that records new
+   ones, Reset beside it once they're changed. */
 .btn.shortcut-keys {
   min-width: 72px;
   justify-content: center;
@@ -1466,36 +1557,14 @@
   color: var(--accent);
 }
 
-.settings-field-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: var(--type-caption-size);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--type-caption-tracking);
-  color: var(--ink-muted);
+/* Which action lost its keys, in the page's lead, read as news. */
+.shortcut-notice {
+  color: var(--ink);
 }
 
-/* The current pick, as a quiet readout beside the label: degrees and
-   percent, a word the pad's thumb cannot say precisely. */
-.settings-field-value {
-  font-size: var(--type-caption-size);
-  font-weight: var(--weight-regular);
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-pane-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-}
-
-/* Use defaults sits apart from the Revert/Save pair: it stages a different
-   choice, where the pair answers "keep what I see?". */
-.settings-pane-actions-gap {
-  flex: 1;
+/* Quick capture's keys, when macOS or another app holds them (W2). */
+.shortcut-unheld {
+  color: var(--warn);
 }
 
 /* --- Colour pad ------------------------------------------------------------
@@ -1584,6 +1653,56 @@
 .segmented-option:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Switch  (design-system D92)
+   A yes-or-no: the track in the strong rule off, the accent on, the knob
+   sliding across on the travel spring. The graph's options and Settings.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-round);
+  background: var(--rule-strong);
+  cursor: pointer;
+  transition: background var(--motion-quick) var(--ease-out);
+}
+
+.switch.is-on {
+  background: var(--color-accent);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.switch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-travel) var(--ease-spring);
+  pointer-events: none;
+}
+
+.switch.is-on .switch-knob {
+  transform: translateX(12px);
 }
 
 /* Settings › Trails (TR1): the tag button holds the tag's own chip. */

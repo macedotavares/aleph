@@ -12,6 +12,7 @@ import {
   useKeymapVersion,
 } from '../../lib/keymap.js'
 import { captureKeyStatus } from '../../lib/ipc.js'
+import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Shortcuts (K2, docs/plans/custom-shortcuts.md): every action
 // the palette offers, by group, with its keys. A press on the keys records
@@ -82,54 +83,60 @@ export function ShortcutsSection() {
   }, [recordingId])
 
   return (
-    <>
-      <div className="settings-pane-section-title">Shortcuts</div>
-      {notice !== null && <div className="settings-storage-note shortcut-notice">{notice}</div>}
-      {ACTION_GROUPS.map((group) => (
-        <div key={group} className="settings-field">
-          <div className="settings-field-label">{group}</div>
+    <SettingsPage
+      title="Shortcuts"
+      lead={
+        notice !== null ? (
+          <span className="shortcut-notice">{notice}</span>
+        ) : (
+          'Click an action’s keys, then type new ones. Backspace leaves it with none; Escape keeps what it had.'
+        )
+      }
+    >
+      {ACTION_GROUPS.map((group, i) => (
+        <SettingsGroup
+          key={group}
+          title={group}
+          actions={
+            changed && i === ACTION_GROUPS.length - 1 ? (
+              <button type="button" className="btn" onClick={() => { resetKeymap(); setNotice(null) }}>
+                Reset all
+              </button>
+            ) : undefined
+          }
+        >
           {ACTION_CATALOG.filter((a) => a.group === group).map((a) => {
             const keys = effectiveKeys(a.id)
             const own = Object.hasOwn(currentOverrides(), a.id)
             const recording = recordingId === a.id
             const unheld = a.global === true && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered
             return (
-              <div key={a.id} className="settings-control-row shortcut-row">
-                <span className="shortcut-name">{a.name}</span>
-                <span className="shortcut-controls">
-                  {own && (
-                    <button type="button" className="btn btn--ghost" onClick={() => bindKeys(a.id, undefined)}>
-                      Reset
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`btn shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
-                    aria-pressed={recording}
-                    aria-label={`${a.name} keys`}
-                    disabled={a.fixed === true}
-                    title={a.fixed === true ? 'Set by the app menu' : 'Record keys'}
-                    onClick={() => setRecordingId(recording ? null : a.id)}
-                  >
-                    {recording ? 'Type the keys' : keys !== undefined ? formatKeys(keys) : 'None'}
+              <SettingsRow
+                key={a.id}
+                label={a.name}
+                description={unheld ? <span className="shortcut-unheld">macOS or another app has these keys: give it others.</span> : undefined}
+              >
+                {own && (
+                  <button type="button" className="btn btn--ghost" onClick={() => bindKeys(a.id, undefined)}>
+                    Reset
                   </button>
-                </span>
-                {unheld && (
-                  <span className="settings-storage-note shortcut-unheld">macOS or another app has these keys: give it others.</span>
                 )}
-              </div>
+                <button
+                  type="button"
+                  className={`btn shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
+                  aria-pressed={recording}
+                  aria-label={`${a.name} keys`}
+                  disabled={a.fixed === true}
+                  title={a.fixed === true ? 'Set by the app menu' : 'Record keys'}
+                  onClick={() => setRecordingId(recording ? null : a.id)}
+                >
+                  {recording ? 'Type the keys' : keys !== undefined ? formatKeys(keys) : 'None'}
+                </button>
+              </SettingsRow>
             )
           })}
-        </div>
+        </SettingsGroup>
       ))}
-      {changed && (
-        <div className="settings-control-row">
-          <span />
-          <button type="button" className="btn" onClick={() => { resetKeymap(); setNotice(null) }}>
-            Reset all
-          </button>
-        </div>
-      )}
-    </>
+    </SettingsPage>
   )
 }

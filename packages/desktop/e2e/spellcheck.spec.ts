@@ -33,8 +33,7 @@ test('the editors check spelling only once the switch is on, and keep it across 
 
     await page.keyboard.press('Meta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
-    const field = page.locator('.settings-field', { has: page.locator('.settings-field-label', { hasText: 'Spellcheck' }) })
-    await field.locator('.segmented-option', { hasText: 'On' }).click()
+    await page.getByRole('switch', { name: 'Spellcheck' }).click()
     await page.keyboard.press('Escape')
     await expect(editor(page, PLAN)).toHaveAttribute('spellcheck', 'true')
     await expect(page.locator('textarea').first()).toHaveAttribute('spellcheck', 'true')

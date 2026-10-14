@@ -85,7 +85,7 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     // Off: nothing more is written.
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Trails' }).click()
-    await page.getByRole('radio', { name: 'Off' }).click()
+    await page.getByRole('switch', { name: 'Record walks' }).click()
     await expect.poll(() => log(ws.dir).at(-1)?.detail).toEqual({ what: 'recording-off' })
     const before = log(ws.dir).length
     await page.keyboard.press('Meta+,')
@@ -102,8 +102,8 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     expect(log(ws.dir)).toHaveLength(before)
     await again.keyboard.press('Meta+,')
     await again.locator('.settings-pane-nav .app-menu-item', { hasText: 'Trails' }).click()
-    await expect(again.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true')
-    await again.getByRole('radio', { name: 'On' }).click()
+    await expect(again.getByRole('switch', { name: 'Record walks' })).toHaveAttribute('aria-checked', 'false')
+    await again.getByRole('switch', { name: 'Record walks' }).click()
     await expect.poll(() => log(ws.dir).at(-1)?.detail).toEqual({ what: 'recording-on' })
   } finally {
     await ws.close()

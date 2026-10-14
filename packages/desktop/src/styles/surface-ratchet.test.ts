@@ -83,8 +83,8 @@ const ALLOWED = new Set([
   // A drop indicator is a line.
   '.outliner-dnd-indicator',
   '.outliner-dnd-indicator.is-invalid',
-  // A toggle knob: the shadow is the knob's lift.
-  '.graph-toggle-knob',
+  // A switch's knob: the shadow is the knob's lift.
+  '.switch-knob',
 ])
 /** Rules declaring BOTH a background and a box-shadow — i.e. painting a surface. */
 function paintedSurfaces(): Array<{ file: string; selector: string }> {

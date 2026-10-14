@@ -42,6 +42,7 @@ import {
 import { GraphNodePreview } from './GraphNodePreview.js'
 import '../styles/graph.css'
 import { Icon } from './Icon.js'
+import { Switch } from './buttons/Switch.js'
 import { TagIcon } from './BulletShape.js'
 
 type SimNode = SimulationNodeDatum & GraphNode & {
@@ -1790,57 +1791,21 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             </div>
             <label className="graph-control-row">
               <span className="graph-control-label">Show tags</span>
-              <span
-                className={`graph-toggle ${showTags ? 'graph-toggle--on' : ''}`}
-                role="switch"
-                aria-checked={showTags}
-              >
-                <input
-                  type="checkbox"
-                  className="graph-toggle-input"
-                  checked={showTags}
-                  onChange={(e) => {
-                    reflowOnToggle.current = true
-                    setShowTags(e.target.checked)
-                  }}
-                />
-                <span className="graph-toggle-knob" />
-              </span>
+              <Switch checked={showTags} onChange={(on) => {
+                reflowOnToggle.current = true
+                setShowTags(on)
+              }} />
             </label>
             <label className="graph-control-row">
               <span className="graph-control-label">Show untagged</span>
-              <span
-                className={`graph-toggle ${showUntagged ? 'graph-toggle--on' : ''}`}
-                role="switch"
-                aria-checked={showUntagged}
-              >
-                <input
-                  type="checkbox"
-                  className="graph-toggle-input"
-                  checked={showUntagged}
-                  onChange={(e) => {
-                    reflowOnToggle.current = true
-                    setShowUntagged(e.target.checked)
-                  }}
-                />
-                <span className="graph-toggle-knob" />
-              </span>
+              <Switch checked={showUntagged} onChange={(on) => {
+                reflowOnToggle.current = true
+                setShowUntagged(on)
+              }} />
             </label>
             <label className="graph-control-row">
               <span className="graph-control-label">Always show labels</span>
-              <span
-                className={`graph-toggle ${alwaysShowLabels ? 'graph-toggle--on' : ''}`}
-                role="switch"
-                aria-checked={alwaysShowLabels}
-              >
-                <input
-                  type="checkbox"
-                  className="graph-toggle-input"
-                  checked={alwaysShowLabels}
-                  onChange={(e) => setAlwaysShowLabels(e.target.checked)}
-                />
-                <span className="graph-toggle-knob" />
-              </span>
+              <Switch checked={alwaysShowLabels} onChange={setAlwaysShowLabels} />
             </label>
             <details className="graph-tuning">
               <summary className="graph-tuning-summary">

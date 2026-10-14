@@ -21,7 +21,7 @@ const style = (page: Page, sel: string, prop: string) =>
 
 async function choose(page: Page, label: string, option: string) {
   await page
-    .locator('.settings-field', { has: page.locator('.settings-field-label', { hasText: new RegExp(`^${label}$`) }) })
+    .locator('.settings-item', { has: page.locator('.settings-item-label', { hasText: new RegExp(`^${label}$`) }) })
     .getByRole('radio', { name: option, exact: true })
     .click()
 }
