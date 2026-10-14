@@ -152,8 +152,10 @@ are its tags' effective settings, one per field.
   other value or none unticks, on a block that has a box.
 - **`addTag`** gives the box (Model, Given); **`removeTag`** takes it away
   by Q5.
-- **The loader** gives no box (the file's keywords are the truth), and
-  reconciles a disagreement by Q7.
+- **The loader** gives and takes no box (the file's keywords are the
+  truth), and reconciles a disagreement by Q7. Until 2026-10-14 it took the
+  box off a tagged block no tag made a task, dropping a `DONE` typed in
+  Emacs (TASKS.md, your answer of 2026-10-13: keep it).
 - **Undo**: `setTagTask` as one step with its receipt; a tick that sets the
   field is one step (O8's `setTaskState` command, with the values it
   replaced).

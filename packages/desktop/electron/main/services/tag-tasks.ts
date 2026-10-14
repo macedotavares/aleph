@@ -424,7 +424,9 @@ export function anyTagTask(db: Database): boolean {
 
 /**
  * The load's pass: every task a mapped field disagrees with takes the
- * keyword's word (Q7). Gives and takes no box.
+ * keyword's word (Q7). Gives and takes no box: a keyword on a block no tag
+ * makes a task (#colega alone, or a tag whose tasks are off) is kept, the
+ * file's keywords being the truth (your answer, 2026-10-13).
  */
 export function reconcileTaskFieldsAtLoad(db: Database, now: number): void {
   if (db.prepare('SELECT 1 FROM tag_tasks LIMIT 1').get() === undefined) return
@@ -432,8 +434,8 @@ export function reconcileTaskFieldsAtLoad(db: Database, now: number): void {
     .prepare('SELECT DISTINCT b.id FROM blocks b JOIN block_tags bt ON bt.block_id = b.id WHERE b.task_state IS NOT NULL')
     .pluck()
     .all() as string[]
-  const all = new Map(tasks.map(id => [id, true]))
-  reconcileBoxes(db, all, now)
+  const made = tasks.filter(id => blockTaskRule(db, id).makesTask)
+  reconcileBoxes(db, new Map(made.map(id => [id, true])), now)
 }
 
 // ---------------------------------------------------------------------------

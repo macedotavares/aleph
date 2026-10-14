@@ -255,6 +255,29 @@ describe('the keyword wins over the field after an edit outside Aleph', () => {
   })
 })
 
+describe('a keyword on a block no tag makes a task', () => {
+  // Your answer, 2026-10-13: a DONE on a block tagged #colega alone, which
+  // every load dropped, is kept: the block loads as a done task, as an
+  // untagged row with DONE does, and nothing typed in Emacs is lost.
+  const withColega = (keyword: string, extra = '') =>
+    source().replace('*** Plain\n', `*** ${keyword} Plain  :colega:\n${extra}`)
+
+  it('keeps a DONE and its done time, across a load and a save', () => {
+    withCtx((ctx) => {
+      expect(stateOf(ctx, PLAIN)).toBe('done')
+      const saved = serializeWorkspace(ctx.db)
+      expect(saved).toContain('*** DONE Plain  :colega:\nCLOSED: [2026-09-29 Tue 21:40]\n')
+      withCtx((again) => expect(stateOf(again, PLAIN)).toBe('done'), saved)
+    }, withColega('DONE', 'CLOSED: [2026-09-29 Tue 21:40]\n'))
+  })
+
+  it('keeps a TODO under a tag whose tasks are off', () => {
+    withCtx((ctx) => {
+      expect(stateOf(ctx, FIX)).toBe('todo')
+    }, source().replace(':COLOR: red\n:EXTENDS: task\n', ':COLOR: red\n:EXTENDS: task\n:TASK: off\n'))
+  })
+})
+
 describe('a Boolean field', () => {
   it('a tick sets it true, and its text set to false unticks the box', () => {
     withCtx((ctx) => {

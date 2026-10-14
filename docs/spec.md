@@ -1168,7 +1168,10 @@ three links.
   box goes when no tag of the block makes it a task any more; the field keeps
   its value.
 - **After an edit outside Aleph** that leaves the keyword and the field
-  disagreeing, the keyword wins and the field follows at the next load.
+  disagreeing, the keyword wins and the field follows at the next load. A
+  load gives and takes no box: a keyword on a block none of whose tags makes
+  it a task (a #colega alone, a tag whose tasks are off) loads as a task, as
+  on an untagged row.
 
 ### 5.7 Notes
 
