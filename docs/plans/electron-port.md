@@ -943,6 +943,30 @@ mouse events. The defects were WebKit's, so Chromium's own input path is
 the test. `PillWidget` stays, a design on its merits now (the ↑/↓ column
 fix of 2026-10-13 builds on it); the other five are checked and removed.
 
+Claude, 2026-10-14, autopilot: checked in the hidden packaged app over
+CDP, nothing removed, since each removal turned out to be a behaviour
+choice. (1) Right-click word select (`App.tsx`): Chromium selects no
+word, with the app's mousedown handler or without it, so the snapshot and
+restore are dead for that defect; but the mousedown `preventDefault` also
+keeps focus and the caret in the row being edited when another row is
+right-clicked, and the restore clears a caret, so removing them moves the
+caret on a right-click. Your call: keep the caret where it was (keep the
+`preventDefault`, drop the restore) or let the click place it. (2) The
+`beforeinput` Enter net (`useBlockEditor.ts`): an Enter after an IME
+composition reached no `insertParagraph` past the keydown, nor did
+Ctrl+O; the WebKit defect is gone. It is still the one guard that keeps a
+newline out of a block from any other source (dictation's "new line",
+Writing Tools), so recommended: keep it, its comment rewritten to that
+reason. (3) `setDragImage` and (4) `opacity: 0` (`SearchClauseRow`): both
+concern a native HTML5 drag's image and its cancel, which CDP's
+intercepted drags bypass and a real one is an OS drag session (no real
+mouse events), so they wait for a drag by hand. (5) The marquee shield
+(`OutlinerShell.tsx`): with it hidden, a sweep from text down three rows
+selected the rows and no text, so the WebKit defect is gone; the shield
+also sets the default cursor and keeps hover and link previews off rows
+during a sweep, which would show without it. Your call: drop it, or keep
+it for those.
+
 ---
 
 ## 6. Verification — how parity gets proven
