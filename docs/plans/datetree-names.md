@@ -109,6 +109,11 @@ every `:ID:`, every drawer and every row under a day stay as they are.
    of its own (171 in `showoff.org`), matched by its weekday and digits, as
    before this stage. Your answer: leave the Date and Number fields' values
    out too; a Text field's value stays findable.
+   **Your look, 2026-10-15, again:** "@13" listed three "13"s, a Text
+   field `idade` on three people, with nothing to tell them apart. Your
+   answer: paths. A field's value with no place of its own carries
+   `heldIn` (its node's path, the node, the field's name), and the pickers
+   draw it as its path: "13 · Ximena › idade".
 
 ## Tests
 

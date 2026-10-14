@@ -28,7 +28,7 @@ export async function searchBlockItems(
       return {
         id: h.block.id,
         label: title,
-        content: <SuggestionRow title={title} tags={h.tags} ancestors={h.ancestors} />,
+        content: <SuggestionRow title={title} tags={h.tags} ancestors={h.ancestors} heldIn={h.heldIn} />,
       }
     })
 }

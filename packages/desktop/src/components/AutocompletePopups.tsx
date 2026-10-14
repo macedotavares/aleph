@@ -371,7 +371,7 @@ export function SelectionMentionAutocomplete({
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => { e.preventDefault(); onSelect(r.block.id) }}
           >
-            <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} />
+            <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
           </button>
         )
       })}
@@ -450,7 +450,7 @@ export function MentionAutocomplete({
               onPick(row)
             }}
           >
-            <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} />
+            <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
           </button>
         )
       })}

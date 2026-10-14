@@ -3,7 +3,9 @@
 // carry weekday and month names (docs/plans/datetree-names.md), and the Date
 // and Number fields' values, a `<2026-09-21 Mon>` or a `12` with no place of
 // its own (Miguel's answer of 2026-10-15). A date comes in through the @
-// menu's date row; a Text field's value stays findable.
+// menu's date row; a Text field's value stays findable, with the node and the
+// field that hold it as its path, so three people aged "13" can be told
+// apart (Miguel's answer of 2026-10-15).
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,12 +21,18 @@ const h = (lvl: number, title: string, id: string, extra = '') =>
 const STANDUP = 'pm000000-0000-4000-a000-000000000001'
 const MEETING = 'pm000000-0000-4000-a000-000000000002'
 const DAY = 'pm000000-0000-4000-a000-000000000003'
+const XIMENA = 'pm000000-0000-4000-a000-000000000004'
+const SERGIO = 'pm000000-0000-4000-a000-000000000005'
+const PEOPLE = 'pm000000-0000-4000-a000-000000000006'
 
 const ORG =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
   h(3, 'Monday standup', STANDUP) +
   h(3, 'Planning', MEETING, ':when: <2026-09-21 Mon>\n:hours: 12\n:summary: Monday plans\n') +
+  h(3, 'People', PEOPLE) +
+  h(4, 'Ximena', XIMENA, ':idade: 13\n') +
+  h(4, 'Murilo', SERGIO, ':idade: 13\n') +
   h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
   h(3, '2026', 'pm000000-0000-4000-a000-000000000010') +
   h(4, '2026-09 September', 'pm000000-0000-4000-a000-000000000011') +
@@ -33,7 +41,8 @@ const ORG =
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'when', 'pm000000-0000-4000-a000-000000000020', ':TYPE: date\n:MULTI: false\n') +
   h(3, 'hours', 'pm000000-0000-4000-a000-000000000021', ':TYPE: number\n:MULTI: false\n') +
-  h(3, 'summary', 'pm000000-0000-4000-a000-000000000022', ':TYPE: text\n:MULTI: false\n')
+  h(3, 'summary', 'pm000000-0000-4000-a000-000000000022', ':TYPE: text\n:MULTI: false\n') +
+  h(3, 'idade', 'pm000000-0000-4000-a000-000000000023', ':TYPE: text\n:MULTI: false\n')
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-picker-matches-'))
@@ -68,8 +77,27 @@ describe('the pickers\' matches', () => {
         .prepare("SELECT b.content FROM blocks b JOIN block_property_values v ON v.ref_block_id = b.id ORDER BY b.content")
         .pluck()
         .all()
-      expect(values).toEqual(['12', '<2026-09-21 Mon>', 'Monday plans'])
+      expect(values).toEqual(['12', '13', '13', '<2026-09-21 Mon>', 'Monday plans'])
       expect(texts(ctx, '12')).toEqual([])
       expect(texts(ctx, '21')).toEqual([])
+    }))
+
+  it('name a Text value by the node and the field that hold it', () =>
+    withCtx((ctx) => {
+      const held = searchBlocks(ctx, '13').map((r) => ({
+        text: r.block.content,
+        path: r.heldIn?.path.map((a) => a.content).slice(-2),
+        field: r.heldIn?.field,
+      }))
+      expect(held).toEqual(
+        expect.arrayContaining([
+          { text: '13', path: ['People', 'Ximena'], field: 'idade' },
+          { text: '13', path: ['People', 'Murilo'], field: 'idade' },
+        ]),
+      )
+      expect(held).toHaveLength(2)
+      // A row with a place of its own keeps its own path.
+      const standup = searchBlocks(ctx, 'Monday standup').find((r) => r.block.id === STANDUP)
+      expect(standup?.heldIn).toBeUndefined()
     }))
 })

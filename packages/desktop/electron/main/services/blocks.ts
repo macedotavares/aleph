@@ -22,6 +22,7 @@ import type {
   BlockTag,
   BlockWithPlacement,
   CalendarPath,
+  ValueHolder,
   MissingRequiredProp,
   Placement,
   PrimitiveType,
@@ -1106,6 +1107,7 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
   // (docs/plans/library-out-of-paths.md, §3).
   const parentIds = items.map((i) => pathParentId(ctx, i.block.id, i.placement.parentId))
   const ancestorMap = buildAncestorPaths(ctx, parentIds)
+  const holders = valueHolders(ctx, items.filter((i) => i.placementCount === 0).map((i) => i.block.id))
 
   for (const item of items) {
     const c = mentionCounts.get(item.block.id)
@@ -1125,8 +1127,48 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
         item.ancestors = [...entries]
       }
     }
+    const heldIn = holders.get(item.block.id)
+    if (heldIn !== undefined) item.heldIn = heldIn
   }
   return items
+}
+
+/**
+ * Where each field value among `valueIds` is held: its node's path, the node
+ * last, and the field's name, the definition's title. A value held twice
+ * names its first holder.
+ */
+function valueHolders(ctx: Ctx, valueIds: string[]): Map<string, ValueHolder> {
+  const out = new Map<string, ValueHolder>()
+  if (valueIds.length === 0) return out
+  const rows = rawRows(
+    ctx.db,
+    `SELECT v.ref_block_id, bp.block_id, hb.content, COALESCE(db.content, bp.key)
+       FROM block_property_values v
+       JOIN block_properties bp ON bp.id = v.property_id
+       JOIN blocks hb ON hb.id = bp.block_id
+       LEFT JOIN blocks db ON db.id = bp.property_id
+      WHERE v.ref_block_id IN (${valueIds.map(() => '?').join(', ')})
+        AND hb.id NOT IN (SELECT block_id FROM trash)
+      ORDER BY v.created_at ASC, v.position ASC`,
+    valueIds,
+  )
+  const first = new Map<string, { holder: string; content: string; field: string }>()
+  for (const row of rows) {
+    const value = row[0] as string
+    if (!first.has(value)) first.set(value, { holder: row[1] as string, content: row[2] as string, field: row[3] as string })
+  }
+  const holderParents = [...first.values()].map(({ holder }) => {
+    const parent = scalar<string>(ctx.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY created_at ASC LIMIT 1', [holder])
+    return pathParentId(ctx, holder, parent ?? null)
+  })
+  const paths = buildAncestorPaths(ctx, holderParents)
+  ;[...first.entries()].forEach(([value, { holder, content, field }], i) => {
+    const parent = holderParents[i]
+    const above = parent === null || parent === undefined ? [] : (paths.get(parent) ?? [])
+    out.set(value, { path: [...above, { blockId: holder, content }], field })
+  })
+  return out
 }
 
 /**

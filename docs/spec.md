@@ -2671,7 +2671,9 @@ the text after that `@`.
   Number fields' values (2026-10-14 and 15: a weekday or a digit matched
   them). It waits 150 ms after a key. Each result shows its title, tags
   and a breadcrumb to where it lives, never through the Library or Pinned
-  (§11.12). An empty query shows none.
+  (§11.12). A field's value with no place of its own lives in its field:
+  its breadcrumb names the node and the field that hold it ("Ximena ›
+  idade"), in the node picker and Cmd+F too (2026-10-15). An empty query shows none.
 - **The list** starts with "+ Create "<query>"" ("+ Create new block" when
   nothing is typed, named "Untitled"), then the results, or "No results". A
   node an other name matched lists its own row, then a row per such name,

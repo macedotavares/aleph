@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react'
-import type { AncestorEntry } from '@aleph/shared'
+import type { AncestorEntry, ValueHolder } from '@aleph/shared'
 import { sharedWordRanges } from '@aleph/shared'
 import { pathCrumbs } from '../lib/paths.js'
 import { TagChip } from './TagChip.js'
 
-function buildBreadcrumb(ancestors: AncestorEntry[]): string {
-  // The rule every path follows (`lib/paths.ts`): no Library, no Pinned.
-  const labels = pathCrumbs(ancestors).map((c) => c.label)
+function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undefined): string {
+  // The rule every path follows (`lib/paths.ts`): no Library, no Pinned. A
+  // field's value with no place of its own names its node and its field.
+  const labels =
+    heldIn === undefined
+      ? pathCrumbs(ancestors).map((c) => c.label)
+      : [...pathCrumbs(heldIn.path).map((c) => c.label), heldIn.field]
   if (labels.length === 0) return ''
   const joined = labels.join(' › ')
   if (joined.length <= 60) return joined
@@ -25,6 +29,8 @@ interface SuggestionRowProps {
   aside?: string | undefined
   tags?: string[] | undefined
   ancestors?: AncestorEntry[] | undefined
+  /** A field's value with no place of its own: the node and the field that hold it, its path. */
+  heldIn?: ValueHolder | undefined
   /**
    * What was searched for: the title's words it shares, accents, case and a
    * plural aside, are marked (Cmd+F; TASKS.md, Search, your answer of
@@ -48,8 +54,8 @@ function marked(title: string, query: string): ReactNode {
   return out
 }
 
-export function SuggestionRow({ title, aside, tags = [], ancestors = [], highlight }: SuggestionRowProps) {
-  const breadcrumb = buildBreadcrumb(ancestors)
+export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight }: SuggestionRowProps) {
+  const breadcrumb = buildBreadcrumb(ancestors, heldIn)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
 
   return (

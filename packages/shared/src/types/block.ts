@@ -203,6 +203,21 @@ export interface BlockWithPlacement {
   // (e.g. searchBlocks); omitted elsewhere to avoid the breadcrumb
   // walk on hot paths like getRoots/getChildren.
   ancestors?: AncestorEntry[]
+  // For a field's value with no place of its own: the node and the field
+  // that hold it, which the pickers show as its path. Set where `ancestors`
+  // is.
+  heldIn?: ValueHolder
+}
+
+/**
+ * Where a field's value with no place of its own is held: the node's path,
+ * the node last, and the field's name. The pickers show it as the value's
+ * path ("Ximena › idade"), so three values reading "13" can be told apart
+ * (Miguel's answer of 2026-10-15).
+ */
+export interface ValueHolder {
+  path: AncestorEntry[]
+  field: string
 }
 
 /**
