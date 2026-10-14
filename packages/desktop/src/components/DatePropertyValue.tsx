@@ -35,7 +35,7 @@ interface DatePropertyValueProps {
   seed?: string
   /** The pill's Backspace on the selected pill, and Cmd+Backspace: the value goes. */
   onRemove: () => void
-  /** ← from the pill's left, and Shift+Tab: the field's name. */
+  /** ← from the pill's left: the field's name. */
   onPrevCell?: (() => void) | undefined
   /** Cmd+Shift+↑/↓: the value among the field's others. */
   onMove: (direction: 'up' | 'down') => void
@@ -47,8 +47,10 @@ interface DatePropertyValueProps {
 const typingIsInert = () => {}
 
 // A Date value keeps no children: Shift+Enter, which makes one on a value
-// row, rings the bell.
+// row, rings the bell. Tab and Shift+Tab ring too, as on every value: a
+// field's values are a set, not an outline (your answers, 2026-10-09 and 13).
 const ringOnShiftEnter = () => ringRowBell(document.activeElement)
+const ringOnIndent = () => ringRowBell(document.activeElement)
 
 export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -140,6 +142,7 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
         onEnterSibling={openFromPill}
         onDetach={onRemove}
         onPrevCell={onPrevCell}
+        onIndent={ringOnIndent}
         onMove={onMove}
         onShiftEnter={ringOnShiftEnter}
         after={trigger}

@@ -93,9 +93,8 @@ export interface RowGestures {
    */
   onNextCell?: () => void
   /**
-   * ← at the start of the row, and Shift+Tab: go back to the previous cell
-   * of the table row. A properties table's value goes back to its field's
-   * name.
+   * ← at the start of the row: go back to the previous cell of the table
+   * row. A properties table's value goes back to its field's name.
    */
   onPrevCell?: () => void
   /** Replaces the editor's paste handling. A single-cell surface collapses newlines. */

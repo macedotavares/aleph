@@ -113,7 +113,9 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     if (target) focusRowEdge(target, 'left')
     else if (p.propertyId !== null) ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
   }, [ctx, placementId])
-  // And back: ← at the start of a value, or Shift+Tab, selects the name.
+  // And back: ← at the start of a value, or ← and Shift+Tab on the field's
+  // + row, selects the name. Shift+Tab on a value rings (your answer,
+  // 2026-10-13).
   const toName = useCallback((p: BlockProperty) => {
     nameCells.current.get(p.id)?.querySelector<HTMLDivElement>('[data-pill-widget]')?.focus()
   }, [])

@@ -104,6 +104,34 @@ test("Tab on a value, a move past its field's ends and Shift+Tab on its first ro
   }
 })
 
+test("Shift+Tab on a value in the Properties table rings and stays; ← at its start goes to the field's name", async () => {
+  // Your answer, 2026-10-13: always the bell, in the Properties table too,
+  // where Shift+Tab used to go back to the field's name.
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${OTHER}"] .outline-item-bullet`).first().click()
+    const value = page.locator(`.property-table-values .outline-item-row[data-row-block-id="${PLAIN}"]`).first()
+    await expect(value).toBeVisible()
+    const editor = value.locator('.block-editor-input').first()
+    await editor.click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Tab')
+    await expect(value).toHaveAttribute('data-bell', '')
+    await expect(editor).toBeFocused()
+    await expect(value).not.toHaveAttribute('data-bell', '')
+    // ← at the very start still walks back along the table row to the name.
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    const name = page.locator('.property-table-row', { has: value }).locator('.property-table-key [data-pill-widget]')
+    await expect(name).toBeFocused()
+    expect(org(ws)).toMatch(/\*\*\* Other\n(?:.*\n)*?:resumo: \[\[id:[^\]]+\]\[A plain one\]\]\n/)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Shift+Enter on a value with no children yet opens the row on its new child', async () => {
   const ws = await launchWith(SOURCE)
   try {

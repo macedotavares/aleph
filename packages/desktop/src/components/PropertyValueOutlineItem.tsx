@@ -115,7 +115,7 @@ interface PropertyValueOutlineItemProps {
   openPickerOnMount?: boolean
   /** What was typed on the empty row, for that picker's "Type a date". */
   pickerSeed?: string
-  /** Back along the table row to the field's name: ← at the start, Shift+Tab. */
+  /** Back along the table row to the field's name: ← at the start. */
   onToName?: (() => void) | undefined
 }
 
@@ -658,13 +658,11 @@ function PropertyValueRow({
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
-      // Back along the table row to the field's name, the way → and Tab came
-      // here: ← with the caret at the very start, or Shift+Tab from anywhere.
+      // Back along the table row to the field's name, the way → came here:
+      // ← with the caret at the very start. Shift+Tab is the outline's
+      // outdent, which rings on a value (your answer, 2026-10-13).
       if (onToName && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const back = e.key === 'Tab'
-          ? e.shiftKey
-          : e.key === 'ArrowLeft' && !e.shiftKey && caretAtStart(e.currentTarget)
-        if (back) {
+        if (e.key === 'ArrowLeft' && !e.shiftKey && caretAtStart(e.currentTarget)) {
           e.preventDefault()
           onToName()
           return true

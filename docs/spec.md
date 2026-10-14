@@ -2255,7 +2255,7 @@ Ctrl+click is a right-click.
 | Cmd+Backspace / Cmd+Delete | in text | Delete to the start / end of the line; at the row's edge, merge. |
 | Cmd+Shift+Backspace / Delete | row or pill | Delete the row (§8.1). |
 | Tab | row | Make it the last child of the sibling above, which opens. Under a clone, a wrapper first. The bell on a first sibling, on a value, and on a listing row. |
-| Shift+Tab | row | Move it to just after its parent. The bell at the view's top level, in a day, across the Library's top level, on a value's first row, on a value (in the Properties table it goes back to the field's name), on a listing row, and where the move is refused (out of a tag's Template). |
+| Shift+Tab | row | Move it to just after its parent. The bell at the view's top level, in a day, across the Library's top level, on a value's first row, on a value (in the Properties table too), on a listing row, and where the move is refused (out of a tag's Template). |
 | Cmd+Shift+↑ / ↓ | row or pill | Move it among its siblings, or a value among its field's; the bell at either end, and on a listing row. |
 
 #### Collapse, hoist, navigation
@@ -2333,7 +2333,8 @@ A field's name in a properties table is a read-only pill: it has one stop,
 and typing does nothing. → and Tab move along the table row to the field's
 value, the caret at the start of its first value, or on the + row of an
 empty field, where typing starts one. ← at the start of any of its values
-(from the left of a value's pill), or Shift+Tab, goes back to the name.
+(from the left of a value's pill), or ← and Shift+Tab on the + row, goes
+back to the name. Shift+Tab on a value rings, as Tab does.
 
 A row holding only a link (a lone link that isn't yet a clone) behaves as
 text with a pill in it: Backspace right after the pill, or Delete right

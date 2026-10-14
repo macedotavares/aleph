@@ -117,6 +117,33 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
   }
 })
 
+test("Tab and Shift+Tab on a Date value's pill ring; ← from its left goes to the field's name", async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const { page } = ws
+  try {
+    const value = await openMeeting(ws)
+    const widget = value.locator('.pill-widget')
+    const box = (await widget.boundingBox())!
+    await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
+    await expect(widget).toBeFocused()
+    for (const key of ['Shift+Tab', 'Tab']) {
+      await page.keyboard.press(key)
+      await expect(value).toHaveAttribute('data-bell', '')
+      await expect(widget).toBeFocused()
+      await expect(value).not.toHaveAttribute('data-bell', '')
+    }
+    await page.keyboard.press('ArrowLeft')
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
+    await page.keyboard.press('ArrowLeft')
+    await expect(widget).toHaveAttribute('data-slot', 'caretLeft')
+    await page.keyboard.press('ArrowLeft')
+    const name = page.locator('.property-table-key [data-pill-widget]').first()
+    await expect(name).toBeFocused()
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a day click holds the picker, the caret in its time field; a start, an end and their times make one stamp', async () => {
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
