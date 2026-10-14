@@ -101,6 +101,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [IMPROVEMENT] Filtering and sorting: allow the user to choose what contributing details to show for each row, e.g. show time in recipes sorted by time. Filed 2026-10-09, from your Inbox.
   Claude, filing: a list sorted by a field shows nothing of that field on its rows today; V1 ([`docs/plans/views.md`](docs/plans/views.md)) draws the sort, filter and group as chips in the View panel, and a group's head names its value. What a row shows is a setting of the view the user makes, so it is written with the view (`:SORT:`, `:GROUP:` and `:FILTER:` have drawer keys; this would be one more), and the value is drawn as a decoration on the row (rule §10), as a group head draws its value. Plan it with the V1 third-look items above.
   Your answer, 2026-10-13: the field the list sorts by shows on each row by itself, muted at the row's end; a "Show" row in the View panel adds other fields or hides that one, saved with the view in the drawer.
+  Claude, 2026-10-14, autopilot: not built, waiting on the drawer key's form, proposed under Search ("An option to show breadcrumbs on a search node's results"): `:SHOW: field tempo, field pessoas`, or `:SHOW: none` to hide the sort's own field.
 
 ### Properties & tags
 
@@ -148,6 +149,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.
   Your answer, 2026-10-09: answered already, by question 2 of [`docs/plans/library-out-of-paths.md`](docs/plans/library-out-of-paths.md) (2026-10-06): a result's path names its place outside the Library, the oldest if it has several, as a list's path does. The option is a view you configure, so it rides the search node's drawer.
   Your answer, 2026-10-13: a "Show paths" switch in the search node's View panel, off by default, written to its drawer only when on.
+  Claude, 2026-10-14, autopilot: not built, one choice first. The switch is a new drawer key (with an index column, the writer's trigger, the reader), and its form is a file-format choice your answer leaves open. Proposed, shared with "row details in a sorted list" (Outliner): one key for what a list's rows show, `:SHOW:`, after `:FILTER:`, written only when it differs from the default: `:SHOW: path` here; `:SHOW: field tempo, field pessoas` there, fields by drawer key as `:GROUP: field status` names one, and `:SHOW: none` for a sorted list that hides its sort's field. Say yes or another form, and both are one build.
 
 ### Graph
 
