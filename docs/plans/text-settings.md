@@ -18,7 +18,9 @@ and a page width" (filed 2026-10-07), with your answers of 2026-10-08.
   Kept in localStorage (`aleph.textSettings`), view state on this machine,
   applied before the first paint.
 - **Font** is what you write: rows, titles and notes (`--font-text`). The
-  chrome keeps the UI's face.
+  chrome keeps the UI's face. A row resting as a pill (`.pill-widget`: a
+  clone, a value's node, a date value) is a row too; it kept the UI's face
+  until 2026-10-14 (Miguel's Inbox).
 - **Text size** moves `--type-scale`, which every size and icon already
   follows (C1): the body at 14, 15 or 17px.
 - **Page width** is `--page-width`, the page column's: 720px, 960px, or the

@@ -5921,8 +5921,10 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 /* What you write takes the face chosen in Settings › Appearance (E2):
-   rows, titles and notes. */
+   rows, titles and notes. A row resting as a pill (`PillWidget`: a clone,
+   a value's node, a date value) is a row too. */
 .block-editor-input,
+.pill-widget,
 .hoist-title,
 .section-title,
 .block-note {

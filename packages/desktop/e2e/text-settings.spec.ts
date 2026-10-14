@@ -11,7 +11,9 @@ const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:E
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** A row to read
-${drawer('e2000000-0000-4000-a000-000000000001')}`
+${drawer('e2000000-0000-4000-a000-000000000001')}**** [[id:e2000000-0000-4000-a000-000000000002][Lara]]
+*** Lara
+${drawer('e2000000-0000-4000-a000-000000000002')}`
 
 const row = (page: Page) => page.locator('.block-editor-input', { hasText: /^A row to read$/ }).first()
 const style = (page: Page, sel: string, prop: string) =>
@@ -40,6 +42,8 @@ test('the face, the text size and the page width change at once, and stay', asyn
     await page.keyboard.press('Escape')
 
     expect(await style(page, '.block-editor-input', 'font-family')).toMatch(/ui-serif/)
+    // A row resting as a pill, here Lara placed twice, is a row too.
+    expect(await style(page, '.pill-widget .clone-pill', 'font-family')).toMatch(/ui-serif/)
     expect(await style(page, '.block-editor-input', 'font-size')).toBe('17px')
     expect(await style(page, '.app-main-inner', 'max-width')).toBe('960px')
     // The chrome keeps the UI's face.
