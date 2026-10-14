@@ -12,7 +12,9 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag, getBlockProperties, getPropertyDefinition, updatePropertyDefinition } from './blocks.js'
+import { addTag, getBlockProperties, getPropertyDefinition, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { countFieldDefaultFill, fillFieldDefault } from './field-defaults.js'
+import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -57,11 +59,11 @@ const SOURCE =
   h(3, 'hora', AT, ':TYPE: date\n:MULTI: false\n:DEFAULT: now\n') +
   h(3, 'nascido', BORN, ':TYPE: date\n:MULTI: false\n:DEFAULT: created\n')
 
-function withWorkspace(fn: (ctx: Ctx) => void): void {
+function withWorkspace(fn: (ctx: Ctx) => void, source = SOURCE): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-field-defaults-'))
   const db = openDatabase(dir)
   try {
-    loadWorkspace(db, SOURCE)
+    loadWorkspace(db, source)
     fn({ db, requestOrgSync: () => {} } as Ctx)
   } finally {
     db.close()
@@ -137,4 +139,56 @@ describe('a field set by a system variable', () => {
       expect(updatePropertyDefinition(ctx, WHEN, { type: 'text' })).toMatchObject({ setBy: null })
       expect(updatePropertyDefinition(ctx, WHEN, { type: 'date' })).toMatchObject({ setBy: null })
     }))
+})
+
+// Your answer, 2026-10-13: setting a default offers to fill the empty fields
+// of the blocks already tagged, one undo step; Today and Now offer none, and
+// Block created fills each block's own date.
+describe('a default filled into the blocks already tagged', () => {
+  const SUB = id(30)
+  const LATER = id(31)
+  const GONE = id(32)
+  // Both rows tagged at load, which writes no default; a #subtarefa, which
+  // extends #tarefa, and a tagged row in the trash.
+  const TAGGED = SOURCE
+    .replace('*** Write the report\n', '*** Write the report  :tarefa:\n')
+    .replace('*** Already doing\n', '*** Already doing  :tarefa:\n')
+    .replace('** Tags\n', `*** Later  :subtarefa:\n:PROPERTIES:\n:ID: ${LATER}\n:CREATED: ${STAMP}\n:END:\n*** Gone  :tarefa:\n:PROPERTIES:\n:ID: ${GONE}\n:CREATED: ${STAMP}\n:END:\n** Tags\n`)
+    .replace('** Properties\n', `*** subtarefa\n:PROPERTIES:\n:ID: ${SUB}\n:CREATED: ${STAMP}\n:EXTENDS: tarefa\n:END:\n** Properties\n`)
+
+  it('counts the empty fields, a tag extending the field\'s tag included, and none in the trash', () =>
+    withWorkspace((ctx) => {
+      trashBlock(ctx, GONE)
+      expect(countFieldDefaultFill(ctx, AGE)).toBe(3)
+      // "Already doing" holds a stage.
+      expect(countFieldDefaultFill(ctx, STAGE)).toBe(2)
+      expect(countFieldDefaultFill(ctx, BORN)).toBe(3)
+    }, TAGGED))
+
+  it('offers nothing for Today, Now, a field set by a variable, or no default', () =>
+    withWorkspace((ctx) => {
+      expect(countFieldDefaultFill(ctx, WHEN)).toBe(0)
+      expect(countFieldDefaultFill(ctx, AT)).toBe(0)
+      expect(countFieldDefaultFill(ctx, MADE)).toBe(0)
+      updatePropertyDefinition(ctx, AGE, { defaultValue: null })
+      expect(countFieldDefaultFill(ctx, AGE)).toBe(0)
+    }, TAGGED))
+
+  it('fills them, which the file keeps, and the values written are what an undo takes', () =>
+    withWorkspace((ctx) => {
+      trashBlock(ctx, GONE)
+      const written = fillFieldDefault(ctx, AGE)
+      expect(written).toHaveLength(3)
+      for (const row of [ROW, OTHER, LATER]) expect(valuesOf(ctx, row)['idade']).toEqual(['13'])
+      expect(countFieldDefaultFill(ctx, AGE)).toBe(0)
+      expect(serializeWorkspace(ctx.db).match(/:idade: \[\[id:[^\]]+\]\[13\]\]\n/g)).toHaveLength(3)
+      for (const v of written) removePropertyValue(ctx, v)
+      expect(countFieldDefaultFill(ctx, AGE)).toBe(3)
+      // An option by its link; each block's own date for Block created.
+      fillFieldDefault(ctx, STAGE)
+      expect(valuesOf(ctx, ROW)['estado']).toEqual(['to do'])
+      expect(valuesOf(ctx, OTHER)['estado']).toEqual(['doing'])
+      fillFieldDefault(ctx, BORN)
+      expect(valuesOf(ctx, ROW)['nascido']).toEqual(['2026-10-09T09:00'])
+    }, TAGGED))
 })

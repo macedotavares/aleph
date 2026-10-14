@@ -159,6 +159,10 @@ export type Command =
   // or took, and every field it set; redo sets it again, keeping the fresh
   // receipt.
   | { kind: 'setTagTask'; tagId: string; receipt: SetTagTaskResult }
+  // A field's default filled into the empty fields of the blocks already
+  // tagged. Undo takes the values written away; redo fills again, keeping
+  // the fresh ids.
+  | { kind: 'fillFieldDefault'; propertyId: string; written: string[] }
   // The boxes a tag's delete took (T9). Undone last in the delete's batch,
   // after the tag and its carriers are back; redo has nothing to do, since
   // redoing the delete takes them again.

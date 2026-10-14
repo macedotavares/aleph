@@ -9,6 +9,9 @@ import { ContextMenu } from './ContextMenu.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
+import { ConfirmDialog } from './ConfirmDialog.js'
+import { localDataService } from '../services/local-data-service.js'
+import { recordFillFieldDefault } from '../services/history/index.js'
 
 // A property definition's settings, as rows inside the outline.
 //
@@ -217,6 +220,14 @@ const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
   { value: 'false', label: 'No' },
 ]
 
+/** A default as its row shows it: the variable's name, Yes or No, an option's label, the text. */
+function defaultLabel(type: PrimitiveType, value: string): string {
+  const choices = type === 'date' ? DATE_DEFAULTS : type === 'boolean' ? BOOLEAN_DEFAULTS : []
+  const named = choices.find(c => c.value === value)
+  if (named) return String(named.label)
+  return /^\[\[id:[^\]]+\]\[([^\]]*)\]\]$/.exec(value)?.[1] ?? value
+}
+
 /**
  * A field's default (FD4, docs/plans/fields.md): what a block takes when a
  * tag binding the field is added and it has no value. A system variable for
@@ -298,6 +309,18 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
     [update, propertyId],
   )
 
+  // A default set on a field in use offers to fill the empty fields of the
+  // blocks already tagged ("Fill 30 empty idade fields with 13?", your
+  // answer of 2026-10-13), one undo step of its own. A Today or Now default
+  // offers none; the main process counts only what a fill would write.
+  const [fillOffer, setFillOffer] = useState<{ count: number; value: string } | null>(null)
+  const setDefault = useCallback(async (defaultValue: string | null): Promise<void> => {
+    await patch({ defaultValue })
+    if (defaultValue === null) return
+    const count = await localDataService.countFieldDefaultFill(propertyId)
+    if (count > 0) setFillOffer({ count, value: defaultValue })
+  }, [patch, propertyId])
+
   if (!def) return null
   // `Values` and `Suggest saved` only where they bind. A boolean already
   // defines its two values, a date comes from the calendar, and a search
@@ -359,7 +382,24 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           type={def.type}
           fixed={caps.options && def.valuesMode === 'fixed'}
           value={def.defaultValue}
-          onSet={(defaultValue) => patch({ defaultValue })}
+          onSet={setDefault}
+        />
+      )}
+      {fillOffer && (
+        <ConfirmDialog
+          title="Fill empty fields"
+          body={
+            <p>
+              Fill <strong>{fillOffer.count}</strong> empty {def.name}{' '}
+              {fillOffer.count === 1 ? 'field' : 'fields'} with <strong>{defaultLabel(def.type, fillOffer.value)}</strong>?
+            </p>
+          }
+          confirmLabel="Fill"
+          onConfirm={() => {
+            setFillOffer(null)
+            void recordFillFieldDefault(propertyId)
+          }}
+          onCancel={() => setFillOffer(null)}
         />
       )}
     </div>

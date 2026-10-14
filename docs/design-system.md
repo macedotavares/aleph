@@ -451,7 +451,11 @@ twelve blocks elsewhere). The second caller (O7, 2026-09-26) is deleting a
 top-level Library row that something uses: its places, mentions and values
 turn to plain text elsewhere. Same shape — a title, the counts in
 sentences, one destructive button — so it stayed a component and did not
-grow into a modal system.
+grow into a modal system. **Revised 2026-10-14**: a default set on a field
+in use asks "Fill 2 empty idade fields with 13?" (TASKS.md, Properties &
+tags), the first caller that writes rather than deletes, so its button is
+`.btn--primary` (`destructive` off); still a title, counts in a sentence
+and one button.
 
 Paints through `.overlay-surface`, so it is not an eleventh hand-painted
 panel; its own CSS says only what makes it a dialog rather than a popover —

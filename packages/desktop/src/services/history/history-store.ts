@@ -556,6 +556,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'setTagExtends':
     case 'setTagTask':
     case 'restoreTaskBoxes':
+    case 'fillFieldDefault':
       return null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
@@ -744,6 +745,14 @@ async function applyCommand(
     }
     case 'restoreTaskBoxes': {
       if (dir === 'undo') await svc.undoTagTask(null, cmd.receipt)
+      return
+    }
+    case 'fillFieldDefault': {
+      if (dir === 'undo') {
+        for (const id of cmd.written) await svc.removePropertyValue(id).catch(() => {})
+      } else {
+        cmd.written = await svc.fillFieldDefault(cmd.propertyId)
+      }
       return
     }
     case 'setTagColor': {

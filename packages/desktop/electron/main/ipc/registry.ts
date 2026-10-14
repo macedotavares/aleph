@@ -42,6 +42,7 @@ import * as walks from '../services/walks.js'
 import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
 import * as fieldMentions from '../services/field-mentions.js'
+import * as fieldDefaults from '../services/field-defaults.js'
 import * as quickCapture from '../services/quick-capture.js'
 import * as nodeHistory from '../history/restore.js'
 
@@ -139,6 +140,10 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
   update_property_definition: (c, x) =>
     blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
+  // A default set on a field in use offers to fill the empty fields of the
+  // blocks already tagged (TASKS.md, your answer of 2026-10-13).
+  count_field_default_fill: (c, x) => fieldDefaults.countFieldDefaultFill(c, a(x, 'propertyId')),
+  fill_field_default: (c, x) => fieldDefaults.fillFieldDefault(c, a(x, 'propertyId')),
   delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
   get_options_container: (c, x) => blocks.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),

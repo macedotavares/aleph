@@ -205,6 +205,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
     },
   },
   update_property_definition: on('id'),
+  count_field_default_fill: READ,
+  fill_field_default: on('propertyId'),
   delete_property_definition: on('id'),
   get_options_container: READ,
   bind_typed_field_row: on('blockId'),

@@ -338,6 +338,8 @@ export interface LocalDataService {
   ): Promise<Block[]>
   createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
+  countFieldDefaultFill(propertyId: string): Promise<number>
+  fillFieldDefault(propertyId: string): Promise<string[]>
   deletePropertyDefinition(id: string): Promise<void>
   getOptionsContainer(defId: string): Promise<string | null>
   bindTypedFieldRow(blockId: string, defId?: string | null): Promise<BoundFieldRow | null>
@@ -607,6 +609,8 @@ class ElectronLocalDataService implements LocalDataService {
     // The type rides in `PropertyDefinitionsContext`, for the field's bullet.
     return touchesDefinitions(ipc.updatePropertyDefinition(id, patch))
   }
+  countFieldDefaultFill(propertyId: string) { return ipc.countFieldDefaultFill(propertyId) }
+  fillFieldDefault(propertyId: string) { return ipc.fillFieldDefault(propertyId) }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
   bindTypedFieldRow(blockId: string, defId?: string | null) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId, defId)) }

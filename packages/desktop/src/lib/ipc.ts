@@ -1035,6 +1035,16 @@ export async function updatePropertyDefinition(
   return invoke<PropertyDefinition>('update_property_definition', { id, patch })
 }
 
+/** How many empty fields of the blocks already tagged the field's default would fill. */
+export async function countFieldDefaultFill(propertyId: string): Promise<number> {
+  return invoke<number>('count_field_default_fill', { propertyId })
+}
+
+/** Fill the field's default into them; the ids of the values written. */
+export async function fillFieldDefault(propertyId: string): Promise<string[]> {
+  return invoke<string[]>('fill_field_default', { propertyId })
+}
+
 export async function deletePropertyDefinition(id: string): Promise<void> {
   return invoke<void>('delete_property_definition', { id })
 }

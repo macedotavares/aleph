@@ -21,6 +21,7 @@ export {
   recordDeleteTag,
   recordPromoteAdhocKey,
   recordAddToTagFields,
+  recordFillFieldDefault,
   recordRemovePropertyValue,
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,

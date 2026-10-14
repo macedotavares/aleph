@@ -165,6 +165,17 @@ export async function recordSetTagExtends(tagId: string, parents: string[]): Pro
 }
 
 /**
+ * Fill a field's default into the empty fields of the blocks already tagged:
+ * one undo step, which takes every value it wrote away.
+ */
+export async function recordFillFieldDefault(propertyId: string): Promise<void> {
+  const written = await svc().fillFieldDefault(propertyId)
+  if (written.length === 0) return
+  historyStore.run({ kind: 'fillFieldDefault', propertyId, written })
+  bridgeBump()
+}
+
+/**
  * Set a tag's task setting (T9), or clear it to follow the nearest tag up its
  * lineage. One undo step, with every box and field it changed.
  */

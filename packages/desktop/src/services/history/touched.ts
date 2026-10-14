@@ -51,6 +51,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'updatePropertyDefinition':
         blocks.add(c.id)
         break
+      case 'fillFieldDefault':
+        blocks.add(c.propertyId)
+        break
       case 'setTagPropertyRequired':
       case 'addTagProperty':
       case 'removeTagProperty':

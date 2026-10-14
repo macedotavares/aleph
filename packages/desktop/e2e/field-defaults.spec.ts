@@ -184,3 +184,50 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await ws.close()
   }
 })
+
+// Your answer, 2026-10-13: a default set on a field in use offers to fill
+// the empty fields of the blocks already tagged, in one undo step.
+test('a default set on a field in use offers to fill its empty fields, and one undo takes them back', async () => {
+  const tagged = SOURCE
+    .replace('*** Write the report\n', '*** Write the report  :tarefa:\n')
+    .replace('*** Already doing\n', '*** Already doing  :tarefa:\n')
+  const ws = await launchWith(tagged)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Properties')
+    const idade = page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^idade$/ }) })
+      .first()
+    await idade.locator('.outline-item-bullet').first().click()
+    const input = page.locator('.settings-row-input[aria-label="Default"]')
+    await input.click()
+    await page.keyboard.type('13')
+    await page.keyboard.press('Enter')
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog).toContainText('Fill 2 empty idade fields with 13?')
+    // Asked after the default is set: the file holds it either way.
+    await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
+    expect(drawerOf(ws, ROW)).not.toContain(':idade:')
+    await dialog.getByRole('button', { name: 'Fill' }).click()
+    await expect(dialog).toHaveCount(0)
+    for (const row of [ROW, OTHER]) await expect.poll(() => drawerOf(ws, row)).toMatch(/:idade: \[\[id:[^\]]+\]\[13\]\]/)
+
+    // One undo takes both values; the default stays.
+    await page.keyboard.press('Meta+z')
+    for (const row of [ROW, OTHER]) await expect.poll(() => drawerOf(ws, row)).not.toContain(':idade:')
+    expect(drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
+
+    // Not now: Cancel fills nothing.
+    await input.fill('')
+    await input.click()
+    await page.keyboard.type('14')
+    await page.keyboard.press('Enter')
+    await expect(dialog).toContainText('Fill 2 empty idade fields with 14?')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 14')
+    expect(drawerOf(ws, ROW)).not.toContain(':idade:')
+  } finally {
+    await ws.close()
+  }
+})

@@ -206,6 +206,9 @@ export class RecordedLocalDataService implements LocalDataService {
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
     return this.raw.updatePropertyDefinition(id, patch)
   }
+  countFieldDefaultFill(propertyId: string) { return this.raw.countFieldDefaultFill(propertyId) }
+  // Recorded by `recordFillFieldDefault`, which keeps the values written.
+  fillFieldDefault(propertyId: string) { return this.raw.fillFieldDefault(propertyId) }
   deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return this.raw.getOptionsContainer(defId) }
   bindTypedFieldRow(blockId: string, defId?: string | null) { return this.raw.bindTypedFieldRow(blockId, defId) }

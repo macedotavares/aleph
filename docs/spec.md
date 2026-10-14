@@ -997,7 +997,12 @@ its settings, rows with a hollow `◦` bullet:
   grows with the workspace (the options) opens as the searchable picker.
   Kept as `:DEFAULT:` on the definition (the variable's id, an option's
   link, or the text), written only when set. The value is an
-  ordinary one from then on; undoing the tag takes it too.
+  ordinary one from then on; undoing the tag takes it too. Setting a
+  default on a field in use asks "Fill 2 empty idade fields with 13?":
+  Fill writes it into the empty fields of the blocks already tagged (a tag
+  extending the field's tag included, a field × took off left alone), one
+  undo step. Today and Now ask nothing; Block created fills each block's
+  own date.
 
 Values and Suggest saved show for Text and Number only; Set by for a Date;
 Multi and Default not for a field set by a variable, and Default not for a

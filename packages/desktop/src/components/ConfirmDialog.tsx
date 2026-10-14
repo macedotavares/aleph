@@ -10,7 +10,8 @@ import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 // something uses is the second (O7): its places, mentions and values turn
 // to plain text elsewhere. Everything else destructive in Aleph is either
 // local and visible (a row you are looking at) or undoable without
-// explanation.
+// explanation. A write that reaches what the user can't see asks here too:
+// a default set on a field in use offers to fill its empty fields.
 //
 // It paints through `.overlay-surface`, like every other floating panel —
 // see `docs/plans/surface-consolidation.md`. The only thing this file's own
