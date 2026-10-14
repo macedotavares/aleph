@@ -30,6 +30,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { useOpenElsewhere } from '../hooks/useOpenElsewhere.js'
 import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
 import { useMentionTagPopups } from '../hooks/useMentionTagPopups.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
@@ -2550,6 +2551,13 @@ function OutlineItemRow({
     ),
   )
   const handleAutoLinkClick = useAutoLinkClick()
+  // Cmd or Shift on a pill, or on a bullet's double click, opens the node in
+  // a new tab or the side pane, as on a link (W1, W3).
+  const openElsewhere = useOpenElsewhere()
+  const openPillElsewhere = useCallback(
+    (e: ReactMouseEvent) => openElsewhere(item.block.id, e),
+    [openElsewhere, item.block.id],
+  )
   // Combined mouseDown: auto-link Cmd-click wins first (it only fires with
   // the modifier and won't be confused with inline-link hoist). Falls
   // through to the inline-link handler otherwise.
@@ -2617,10 +2625,24 @@ function OutlineItemRow({
       // this guard the row looks like a styled pill but clicking its text
       // silently hoists, which surprises users who don't realize the row
       // is a sole-link wrapper.
-      if (isVirtualPill) return
+      // The modified press is the one way a pill row opens from its pill,
+      // as a link in text does: Cmd a new tab, Shift the side pane.
+      if (isVirtualPill) {
+        if (
+          e.button === 0 &&
+          soleLinkTarget !== null &&
+          e.target instanceof Element &&
+          e.target.closest('.inline-link') !== null &&
+          openElsewhere(soleLinkTarget, e)
+        ) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+        return
+      }
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, soleLinkTarget, openElsewhere, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled
@@ -2797,6 +2819,7 @@ function OutlineItemRow({
               hasContent={bulletHasHiddenContent && hasContent}
               glyph="dot"
               onHoist={onHoist}
+              onOpenElsewhere={openElsewhere}
               tinted={tags.length > 0}
               templated={!!item.block.templateTag}
               tint={bulletTint}
@@ -2894,6 +2917,7 @@ function OutlineItemRow({
           hasContent={bulletHasHiddenContent && hasContent}
           glyph={bulletGlyph}
           onHoist={hoistFromBullet}
+          onOpenElsewhere={openElsewhere}
           tinted={tags.length > 0 || isLiveTag || decoration.bulletTint !== undefined}
           templated={!!item.block.templateTag}
           tint={bulletTint}
@@ -2933,6 +2957,7 @@ function OutlineItemRow({
                 onDetach={onDetachOverride ?? onDeleteRow}
                 onNextCell={rowGestures?.onNextCell}
                 onLinkMouseDown={handleLinkHoist}
+                onOpenElsewhere={openPillElsewhere}
                 tint={ownTint}
                 onChipClick={clickCloneChip}
                 onChipRename={renameChip}
@@ -2959,6 +2984,7 @@ function OutlineItemRow({
                   onShiftEnter={onShiftEnterRow}
                   onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
+                  onOpenElsewhere={openPillElsewhere}
                   tint={ownTint}
                   onChipClick={clickCloneChip}
                   onChipRename={renameChip}

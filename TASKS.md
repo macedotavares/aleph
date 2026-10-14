@@ -60,11 +60,13 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 ### Outliner
 
-- [ ] [BUG] Cmd+click and Shift+click on a pill open nothing. A new tab (W1) and the side pane (W3) should open. Filed 2026-10-14, from your answer on the entry below: "None of those work. I just tested."
+- [x] [BUG] Cmd+click and Shift+click on a pill open nothing. A new tab (W1) and the side pane (W3) should open. Filed 2026-10-14, from your answer on the entry below: "None of those work. I just tested."
   Claude, filing: the press goes through `useLinkClickHoist` (`metaKey` a new tab, `shiftKey` the side pane), after `useAutoLinkClick`; `e2e/split-view.spec.ts` covers Shift+click.
-- [ ] [FEATURE] "Cmd+Double-click opens rows in side panel; Shift+double click opens in new tab." Filed 2026-10-14, from your Inbox.
+  Status: fixed 2026-10-14. Measured first: a link inside a row's text opened both ways already; a row resting as a pill (a row that is one link, a clone, a value's node) took the press as its caret's and opened nothing. Every pill now opens its node, Cmd in a new tab, Shift in the side pane, with one rule behind all of them (`useOpenElsewhere`). On a clone's pill, Cmd and Shift no longer add the row to a selection, as on a link; the rest of the row still does. `e2e/open-elsewhere.spec.ts`.
+- [x] [FEATURE] "Cmd+Double-click opens rows in side panel; Shift+double click opens in new tab." Filed 2026-10-14, from your Inbox.
   Claude, filing: read as a double-click on the bullet, which opens the row in place today (`BlockBullet`). The mapping inverts the pills' (W3: Cmd+click a new tab, Shift+click the side pane).
   Your answer, 2026-10-14: the pills' mapping, everywhere: Cmd+double-click on a bullet opens a new tab, Shift+double-click the side pane, once the pills' bug above is fixed.
+  Status: done 2026-10-14. Cmd+double-click on a bullet opens its row in a new tab, Shift+double-click in the side pane; the page stays where it was, the row folded or open as you left it. With either key held, a single click on a bullet still folds, a little later (250 ms, the double click's window), so a double click never folds the row behind the new tab. `e2e/open-elsewhere.spec.ts`.
 - [ ] [FEATURE] A web link with a label: a selection becomes `[[https://…][text]]`, Org's own form, which Emacs opens. Filed 2026-10-12 from the selection toolbar's extras, your answer: on its own.
   Claude, filing: Aleph reads bare web addresses today (`lib/render-links.ts`), and links with a label only to nodes (`id:`) and files (`file:`), so this is a link form in the reader, the writer, the renderer and the editor: drawn as the label, opened with Cmd+click as a bare address is, its address edited where a pill's label is. Then a Link button choice in the toolbar, node or address.
   Your answer, 2026-10-13: a URL pasted over selected text makes it the label of a link to that address, as in Notion and Obsidian, and the toolbar's Link picker takes a typed or pasted address beside its node search. Cmd+click opens it; Link on a selection inside it edits the address.

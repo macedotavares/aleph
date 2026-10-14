@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
+import type { OpenKeys } from '../hooks/useOpenElsewhere.js'
 
 interface BlockBulletProps {
   /** The row has something to open: a click on the bullet folds it. */
@@ -21,6 +22,10 @@ interface BlockBulletProps {
   // May return the navigation's promise: the bullet waits for it before it
   // puts back a collapse the double click's first click made.
   onHoist: () => void | Promise<void>
+  // A double click with Cmd or Shift opens the row elsewhere, a new tab or
+  // the side pane (`useOpenElsewhere`), and leaves this view as it is; true
+  // when it did.
+  onOpenElsewhere?: ((keys: OpenKeys) => boolean) | undefined
   // When true, the bullet takes on the tag colour so tagged rows are
   // scannable at a glance.
   tinted?: boolean | undefined
@@ -50,6 +55,7 @@ export function BlockBullet({
   glyph,
   onToggleCollapse,
   onHoist,
+  onOpenElsewhere,
   tinted = false,
   templated = false,
   tint,
@@ -88,6 +94,10 @@ export function BlockBullet({
         }
         const toggled = toggledRef.current
         toggledRef.current = false
+        if (onOpenElsewhere?.(e)) {
+          if (toggled) onToggleCollapse()
+          return
+        }
         void Promise.resolve(onHoist()).finally(() => {
           if (toggled) onToggleCollapse()
         })
@@ -116,11 +126,16 @@ export function BlockBullet({
         // The toggle waits for a possible second press; the window for one
         // outlasts the wait (the branch above).
         toggledRef.current = false
+        // With Cmd or Shift held the press may be the first of a double
+        // click that opens the row elsewhere, where this view stays: the
+        // toggle waits out the whole window, so the row never folds and
+        // opens again under the new tab or pane.
+        const wait = onOpenElsewhere && (e.metaKey || e.shiftKey) && !e.altKey ? DOUBLE_CLICK : CLICK_WAIT
         toggleTimerRef.current = setTimeout(() => {
           toggleTimerRef.current = null
           toggledRef.current = hasHiddenContent
           if (hasHiddenContent) onToggleCollapse()
-        }, CLICK_WAIT)
+        }, wait)
         windowTimerRef.current = setTimeout(() => {
           windowTimerRef.current = null
           toggledRef.current = false
@@ -129,7 +144,7 @@ export function BlockBullet({
       window.addEventListener('mousemove', handleMove, true)
       window.addEventListener('mouseup', handleUp, true)
     },
-    [hasHiddenContent, onHoist, onToggleCollapse],
+    [hasHiddenContent, onHoist, onOpenElsewhere, onToggleCollapse],
   )
 
   const wrapperClasses = ['outline-item-toggle']

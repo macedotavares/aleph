@@ -1,6 +1,7 @@
 import { BlockBullet } from './BlockBullet.js'
 import type { BulletGlyph } from '../lib/bullet-glyph.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
+import type { OpenKeys } from '../hooks/useOpenElsewhere.js'
 
 interface BlockBulletSmartProps {
   blockId: string
@@ -12,6 +13,8 @@ interface BlockBulletSmartProps {
   hasContent?: boolean | undefined
   glyph: BulletGlyph
   onHoist: (blockId: string, ancestorIds: string[]) => void | Promise<void>
+  // A double click with Cmd or Shift opens the block elsewhere. Forwarded to BlockBullet.
+  onOpenElsewhere?: ((blockId: string, keys: OpenKeys) => boolean) | undefined
   tinted?: boolean
   // True when the block was seeded by a tag template — bullet is rendered
   // in the template's tag colour so the user can spot template content at
@@ -39,6 +42,7 @@ export function BlockBulletSmart({
   hasContent,
   glyph,
   onHoist,
+  onOpenElsewhere,
   tinted,
   templated,
   tint,
@@ -55,6 +59,7 @@ export function BlockBulletSmart({
       glyph={glyph}
       onToggleCollapse={toggle}
       onHoist={() => onHoist(blockId, ancestorIds)}
+      onOpenElsewhere={onOpenElsewhere && ((keys) => onOpenElsewhere(blockId, keys))}
       tinted={tinted}
       templated={templated}
       tint={tint}

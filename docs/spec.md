@@ -2134,6 +2134,8 @@ There is no chevron. Collapse and hoist both live on the bullet:
   snaps taller at the end.
 - **A double-click** hoists the row. Its first click folded or unfolded the
   row; the hoist puts that back, so the row is as it was when you return.
+  With Cmd it opens the row in a new tab, with Shift in the side pane
+  (§11, tabs and split view), and the page stays as it was (2026-10-14).
 - **A press and drag** moves it (§11.9).
 
 The bullet shows the state: its glyph alone for a row with nothing hidden,
@@ -2285,6 +2287,7 @@ Ctrl+click is a right-click.
 | Cmd+Opt+↑ / ↓ | On a trail's stop, the previous / next stop; on a trail's page, ↓ opens its first stop (§11.15). |
 | Bullet: click, double-click, drag | Fold / hoist / move (§10.3). |
 | Click a pill | Go to its target. |
+| Cmd+click / Shift+click a pill | Open its node in a new tab / the side pane: a link in text, a row resting as a pill, a clone's or a value's pill. Cmd / Shift+double-click on a bullet does the same for its row. |
 | Alt+click a link | Peek at the node in place, under the row; Escape closes. |
 | Cmd+click a web address | Open it in the browser. |
 | Right-click (Ctrl+click) | The row menu (§11.13). |
@@ -3082,7 +3085,8 @@ remembers in each section (§11.12).
   9 October", "Today"), the one showing filled; a tab's × shows under the
   pointer and on the active one; + opens a tab on today's page.
 - **Opening**: File › New Tab (Cmd+T) opens one on today's page; a row's
-  menu "Open in new tab", or Cmd+click on a pill, opens that node there.
+  menu "Open in new tab", Cmd+click on a pill, or Cmd+double-click on a
+  bullet, opens that node there.
   File › Close Tab (Cmd+W) closes the tab, and the window with its last;
   Ctrl+Tab and Ctrl+Shift+Tab step to the next tab and the one before.
   Switching tabs cross-fades, as a section switch does.
@@ -3094,8 +3098,8 @@ remembers in each section (§11.12).
   both take it at once, sidebar and page (2026-10-09).
 - Tabs last the session: each launch opens on Today, in one tab.
 
-**Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, or a
-Shift+click on a pill, opens a side pane on the right of the window: a view
+**Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, a
+Shift+click on a pill, or a Shift+double-click on a bullet, opens a side pane on the right of the window: a view
 of its own, with Back, Forward, its page's name and × on the titlebar's
 line, as a tab has its own Back and Forward. A bullet, a crumb, a pill or a
 reference inside the pane walks the pane, and "Open to the side" there too;

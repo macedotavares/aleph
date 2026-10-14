@@ -225,4 +225,18 @@ Back and Forward, as a tab has.
   band's stuck-trail rule scoped to the page column.
 - Tests: `e2e/split-view.spec.ts`.
 
+**Cmd and Shift on every pill, and on a bullet's double click**
+(2026-10-14, from Miguel's Inbox and his test that "none of those work"):
+Cmd+click and Shift+click opened a link in a row's text only; a row resting
+as a pill (a sole link, a clone, a value's node) took the press as its
+caret's, and the bullet's double click ignored the keys. One hook,
+`useOpenElsewhere`, holds the rule (Cmd a new tab, Shift the side pane, Alt
+the portal's), read by `useLinkClickHoist`, `PillWidget`
+(`onOpenElsewhere`), a pill row's press in `OutlineItem` and `BlockBullet`'s
+double click. A clone's pill no longer takes Cmd or Shift for the row
+selection (`keepsModifiedClick`), as a link already didn't; with either key
+held, a bullet's single click waits out the double-click window before it
+folds, so a double click opening elsewhere never folds the row behind it.
+`e2e/open-elsewhere.spec.ts`.
+
 **The settings across windows** (2026-10-10, autopilot, from Miguel's third look): the theme rides the main process's broadcast; the appearance, the text settings and the spellcheck switch, kept in `localStorage`, reach the other windows through the `storage` event, which fires in every other window of the same origin when one writes the store (`followAppearanceAcrossWindows`, `followTextSettingsAcrossWindows`, `followSpellcheckAcrossWindows`, installed at boot in `main.tsx`). Checked in the packaged app: the event crosses Aleph's windows. `e2e/settings-across-windows.spec.ts`.

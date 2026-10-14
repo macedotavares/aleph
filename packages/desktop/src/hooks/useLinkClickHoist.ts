@@ -1,8 +1,7 @@
 import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { localDataService } from '../services/local-data-service.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useSidePane } from '../contexts/SidePaneContext.js'
+import { useOpenElsewhere } from './useOpenElsewhere.js'
 
 // Returns a mouseDown handler that, when the event target is inside an
 // `.inline-link` span, opens the linked block. A link is a jump: the page
@@ -16,13 +15,12 @@ import { useSidePane } from '../contexts/SidePaneContext.js'
 // If `onAltClick` is supplied and the event has the Alt modifier, it is
 // invoked with the link block id instead of `onNavigate`. Used to open an
 // in-place portal view rather than hoist into the linked node. With Cmd, it
-// opens in a new tab (W1, docs/plans/tabs-and-windows.md).
+// opens in a new tab, with Shift in the side pane (`useOpenElsewhere`).
 export function useLinkClickHoist(
   onNavigate: (blockId: string) => void,
   onAltClick?: (linkBlockId: string) => void,
 ) {
-  const { openInNewTab } = useNavigationContext()
-  const sidePane = useSidePane()
+  const openElsewhere = useOpenElsewhere()
   return useCallback(
     async (e: ReactMouseEvent<HTMLElement>) => {
       // Primary button only. A right-click is the row menu's, which offers
@@ -50,15 +48,7 @@ export function useLinkClickHoist(
           onAltClick(linkId)
           return
         }
-        if (e.metaKey) {
-          void openInNewTab(linkId)
-          return
-        }
-        // Shift-click: the split's side pane (W3).
-        if (e.shiftKey && sidePane.available) {
-          void sidePane.openToSide(linkId)
-          return
-        }
+        if (openElsewhere(linkId, e)) return
         onNavigate(linkId)
       } catch {
         // Target block was trashed (or otherwise unreachable). Mark the
@@ -66,6 +56,6 @@ export function useLinkClickHoist(
         target.dataset.trashed = 'true'
       }
     },
-    [onNavigate, onAltClick, openInNewTab, sidePane],
+    [onNavigate, onAltClick, openElsewhere],
   )
 }

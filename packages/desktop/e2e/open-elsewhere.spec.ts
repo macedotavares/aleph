@@ -1,0 +1,109 @@
+// Cmd and Shift open a node elsewhere (W1, W3, docs/plans/tabs-and-windows.md):
+// Cmd+click a new tab, Shift+click the side pane, on every pill: a link in a
+// row's text, a row resting as its one link, a clone's pill. A bullet's
+// double click with the same keys opens its row the same way, and the page
+// stays where it was, the row folded or open as it was left.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-10-14 Wed 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const PROJECT = 'oe000000-0000-4000-a000-000000000001'
+const MEETING = 'oe000000-0000-4000-a000-000000000002'
+// Meeting is placed twice in Home, under Project too, so its row rests as a
+// clone's pill.
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Project
+${drawer(PROJECT)}**** A step
+${drawer('oe000000-0000-4000-a000-000000000003')}**** [[id:${MEETING}][Meeting]]
+*** Notes on [[id:${PROJECT}][Project]] today
+${drawer('oe000000-0000-4000-a000-000000000004')}*** [[id:${PROJECT}][Project]]
+${drawer('oe000000-0000-4000-a000-000000000005')}*** Meeting
+${drawer(MEETING)}`
+
+const linkInText = (page: Page) =>
+  page.locator('.block-editor-input', { hasText: 'Notes on' }).locator(`.inline-link[data-link-id="${PROJECT}"]`)
+const pillRow = (page: Page) => page.locator('.outline-item-row.is-virtual-pill .inline-link').first()
+const clonePill = (page: Page) => page.locator('.pill-widget .clone-pill', { hasText: /^Meeting$/ }).first()
+const projectBullet = (page: Page) =>
+  page.locator(`.app-main:not(.app-main--side) .outline-item-row[data-row-block-id="${PROJECT}"]`).first().locator('.outline-item-bullet')
+const tabs = (page: Page) => page.locator('.titlebar-tab .titlebar-tab-title')
+const activeTab = (page: Page) => page.locator('.titlebar-tab.is-active .titlebar-tab-title')
+const sideTitle = (page: Page) => page.locator('.side-pane .side-pane-title')
+const folded = (page: Page) => projectBullet(page).getAttribute('data-collapsed')
+
+async function backHome(page: Page) {
+  await page.locator('.titlebar-tab', { hasText: 'Home' }).locator('.titlebar-tab-title').click()
+  await expect(activeTab(page)).toHaveText('Home')
+}
+
+test('Cmd opens a new tab from a link, a pill row, a clone pill and a bullet’s double click', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(clonePill(page)).toBeVisible()
+    const was = await folded(page)
+
+    await linkInText(page).click({ modifiers: ['Meta'] })
+    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(activeTab(page)).toHaveText('Project')
+    await backHome(page)
+
+    await pillRow(page).click({ modifiers: ['Meta'] })
+    await expect(tabs(page)).toHaveCount(3)
+    await expect(activeTab(page)).toHaveText('Project')
+    await backHome(page)
+
+    await clonePill(page).click({ modifiers: ['Meta'] })
+    await expect(tabs(page)).toHaveCount(4)
+    await expect(activeTab(page)).toHaveText('Meeting')
+    await backHome(page)
+    // The press opened the pill's node and selected no row.
+    await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(0)
+
+    await projectBullet(page).dblclick({ modifiers: ['Meta'] })
+    await expect(tabs(page)).toHaveCount(5)
+    await expect(activeTab(page)).toHaveText('Project')
+    await backHome(page)
+    // The double click's first press folded and opened nothing.
+    expect(await folded(page)).toBe(was)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Shift opens the side pane from a link, a pill row, a clone pill and a bullet’s double click', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(clonePill(page)).toBeVisible()
+    const was = await folded(page)
+
+    await clonePill(page).click({ modifiers: ['Shift'] })
+    await expect(sideTitle(page)).toHaveText('Meeting')
+    await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(0)
+
+    await linkInText(page).click({ modifiers: ['Shift'] })
+    await expect(sideTitle(page)).toHaveText('Project')
+
+    await page.locator('.side-pane').getByLabel('Close the side pane').click()
+    await expect(page.locator('.side-pane')).toHaveCount(0)
+    await pillRow(page).click({ modifiers: ['Shift'] })
+    await expect(sideTitle(page)).toHaveText('Project')
+
+    await page.locator('.side-pane').getByLabel('Close the side pane').click()
+    await projectBullet(page).dblclick({ modifiers: ['Shift'] })
+    await expect(sideTitle(page)).toHaveText('Project')
+    // The page stayed on Home, the row folded or open as it was.
+    await expect(page.locator('.app-main:not(.app-main--side) .hoist-title')).toHaveCount(0)
+    await page.waitForTimeout(400)
+    expect(await folded(page)).toBe(was)
+  } finally {
+    await ws.close()
+  }
+})

@@ -69,6 +69,10 @@ export interface PillWidgetProps {
   // content: without this the pill treated a click on one as a click on
   // itself, filled solid with the accent, and went nowhere.
   onLinkMouseDown?: (e: ReactMouseEvent<HTMLElement>) => void
+  // A press with Cmd or Shift on the pill opens the node it stands for
+  // elsewhere, a new tab or the side pane (`useOpenElsewhere`); true when
+  // it did. A link inside the pill opens its own target instead.
+  onOpenElsewhere?: ((e: ReactMouseEvent) => boolean) | undefined
   // The node's tag colour, as its bullet takes it (the blend for several
   // tags): the fill the pill takes while selected. Unset, the accent.
   tint?: string | undefined
@@ -114,6 +118,7 @@ export function PillWidget({
   onShiftEnter,
   onToggleTask,
   onLinkMouseDown,
+  onOpenElsewhere,
   tint,
   onChipClick,
   onChipRename,
@@ -224,6 +229,15 @@ export function PillWidget({
         return
       }
     }
+    if (
+      onOpenElsewhere &&
+      e.button === 0 &&
+      pillRef.current?.contains(e.target as Node) &&
+      onOpenElsewhere(e)
+    ) {
+      e.preventDefault()
+      return
+    }
     if (readOnly) { setSlot('selected'); return }
     const pill = pillRef.current
     if (!pill) return
@@ -231,7 +245,7 @@ export function PillWidget({
     if (e.clientX < rect.left) setSlot('caretLeft')
     else if (e.clientX > rect.right) setSlot('caretRight')
     else setSlot('selected')
-  }, [readOnly, onLinkMouseDown, onEditCanonical, cancelPendingLink, onChipClick])
+  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick])
 
   // The chip is drawn from the content's HTML, so its open mark is set on it
   // after each draw, as a row's editor marks its own chips.
