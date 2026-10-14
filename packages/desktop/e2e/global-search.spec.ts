@@ -108,6 +108,18 @@ test('Matches answers a prefix as you type, and a typo, and a word in a note', a
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
 })
 
+// Your answer, 2026-10-13: a result marks the words it shares with what was
+// typed, accents, case and a plural aside; one found by meaning alone, none.
+test('a result marks the words it shares with the query, and a result by meaning alone marks none', async () => {
+  const marks = (page: Page) => page.locator('.global-search-item .suggestion-row-hit').allInnerTexts()
+  await openSearch(ws.page, 'reunioes EQUIPA')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
+  expect(await ws.page.locator('.global-search-item').first().locator('.suggestion-row-hit').allInnerTexts()).toEqual(['Reunião', 'equipa'])
+  await ws.page.locator('.global-search-input').fill('tired')
+  await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['By meaning'])
+  expect(await marks(ws.page)).toEqual([])
+})
+
 test('the arrow keys run from Matches into By meaning, and Enter opens the result', async () => {
   await openSearch(ws.page, 'loja')
   await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['Matches', 'By meaning'])

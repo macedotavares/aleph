@@ -2965,6 +2965,14 @@ code.inline-code {
   color: var(--color-text);
 }
 
+/* A word the title shares with what Cmd+F searched for (design-system
+   D-entry "Cmd+F marks the shared words"): the title's ink, a step heavier. */
+.suggestion-row-hit {
+  background: none;
+  color: inherit;
+  font-weight: var(--weight-semibold);
+}
+
 /* An other name's row (docs/plans/other-names.md): the node's main name
    after the name typed toward, in the faint ink. */
 .suggestion-row-aside {

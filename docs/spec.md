@@ -3250,7 +3250,10 @@ it hoists to its block, or opens a tag's page. Opened while a row is being
 edited, the box offers Cmd+Enter (or Cmd+click), which inserts a link to the
 result at the caret, as an @-mention does; undo takes it out. Results leave
 out the trash, each shows its tags and path, and clones fold into their
-node. The @-mention, node and value pickers keep the prefix search.
+node. A result's title marks the words it shares with the query, accents,
+case and a plural aside ("reuniões" marks for "reunião"); one found by
+meaning alone marks none. The @-mention, node and value pickers keep the
+prefix search.
 
 ### 13.6 Semantic Search (phase 1, S1–S4)
 

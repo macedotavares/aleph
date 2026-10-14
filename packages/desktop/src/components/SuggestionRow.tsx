@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import type { AncestorEntry } from '@aleph/shared'
+import { sharedWordRanges } from '@aleph/shared'
 import { pathCrumbs } from '../lib/paths.js'
 import { TagChip } from './TagChip.js'
 
@@ -23,16 +25,37 @@ interface SuggestionRowProps {
   aside?: string | undefined
   tags?: string[] | undefined
   ancestors?: AncestorEntry[] | undefined
+  /**
+   * What was searched for: the title's words it shares, accents, case and a
+   * plural aside, are marked (Cmd+F; TASKS.md, Search, your answer of
+   * 2026-10-13). A result found by meaning alone holds none.
+   */
+  highlight?: string | undefined
 }
 
-export function SuggestionRow({ title, aside, tags = [], ancestors = [] }: SuggestionRowProps) {
+/** `title` with the words it shares with `query` marked. */
+function marked(title: string, query: string): ReactNode {
+  const ranges = sharedWordRanges(title, query)
+  if (ranges.length === 0) return title
+  const out: ReactNode[] = []
+  let at = 0
+  for (const [start, end] of ranges) {
+    if (start > at) out.push(title.slice(at, start))
+    out.push(<mark key={start} className="suggestion-row-hit">{title.slice(start, end)}</mark>)
+    at = end
+  }
+  if (at < title.length) out.push(title.slice(at))
+  return out
+}
+
+export function SuggestionRow({ title, aside, tags = [], ancestors = [], highlight }: SuggestionRowProps) {
   const breadcrumb = buildBreadcrumb(ancestors)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
 
   return (
     <span className="suggestion-row">
       <span className="suggestion-row-title">
-        {title || <em>(empty)</em>}
+        {title ? (highlight ? marked(title, highlight) : title) : <em>(empty)</em>}
         {aside !== undefined && <span className="suggestion-row-aside">{aside}</span>}
       </span>
       {hasMeta && (

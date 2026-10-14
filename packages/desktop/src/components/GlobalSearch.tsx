@@ -160,7 +160,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
           else void openResult(r)
         }}
       >
-        <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} />
+        <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} highlight={query} />
       </button>
     )
   }
