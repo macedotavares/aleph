@@ -1,0 +1,75 @@
+// What the pickers (the @ menu, the node picker, a value's suggestions) leave
+// out of their matches: the calendar's years, months and days, whose headings
+// carry weekday and month names (docs/plans/datetree-names.md), and the Date
+// and Number fields' values, a `<2026-09-21 Mon>` or a `12` with no place of
+// its own (Miguel's answer of 2026-10-15). A date comes in through the @
+// menu's date row; a Text field's value stays findable.
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import type { Ctx } from './context.js'
+import { searchBlocks } from './blocks.js'
+
+const STAMP = '[2026-10-14 Wed 09:00]'
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const STANDUP = 'pm000000-0000-4000-a000-000000000001'
+const MEETING = 'pm000000-0000-4000-a000-000000000002'
+const DAY = 'pm000000-0000-4000-a000-000000000003'
+
+const ORG =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  h(3, 'Monday standup', STANDUP) +
+  h(3, 'Planning', MEETING, ':when: <2026-09-21 Mon>\n:hours: 12\n:summary: Monday plans\n') +
+  h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
+  h(3, '2026', 'pm000000-0000-4000-a000-000000000010') +
+  h(4, '2026-09 September', 'pm000000-0000-4000-a000-000000000011') +
+  h(5, '2026-09-21 Monday', DAY) +
+  '****** Written on a Monday\n' +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'when', 'pm000000-0000-4000-a000-000000000020', ':TYPE: date\n:MULTI: false\n') +
+  h(3, 'hours', 'pm000000-0000-4000-a000-000000000021', ':TYPE: number\n:MULTI: false\n') +
+  h(3, 'summary', 'pm000000-0000-4000-a000-000000000022', ':TYPE: text\n:MULTI: false\n')
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-picker-matches-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, ORG)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const texts = (ctx: Ctx, query: string) => searchBlocks(ctx, query).map((r) => r.block.content)
+
+describe('the pickers\' matches', () => {
+  it('leave out the calendar and the Date values, and keep the rows and Text values', () =>
+    withCtx((ctx) => {
+      const found = texts(ctx, 'mon')
+      expect(found).toEqual(expect.arrayContaining(['Monday standup', 'Monday plans', 'Written on a Monday']))
+      expect(found).not.toContain('2026-09-21 Monday')
+      expect(found.some((t) => t.startsWith('<2026-'))).toBe(false)
+    }))
+
+  it('leave out the Number values and the dates a digit matches', () =>
+    withCtx((ctx) => {
+      // The value blocks exist: only the pickers leave them out.
+      const values = ctx.db
+        .prepare("SELECT b.content FROM blocks b JOIN block_property_values v ON v.ref_block_id = b.id ORDER BY b.content")
+        .pluck()
+        .all()
+      expect(values).toEqual(['12', '<2026-09-21 Mon>', 'Monday plans'])
+      expect(texts(ctx, '12')).toEqual([])
+      expect(texts(ctx, '21')).toEqual([])
+    }))
+})

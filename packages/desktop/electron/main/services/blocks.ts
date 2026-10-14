@@ -935,13 +935,26 @@ function canonicalizeSearchHits(
   return out
 }
 
+/**
+ * The blocks that are a Date or a Number field's value and nothing else, with
+ * no place in the outline: a value, never a node to link. The pickers leave
+ * them out (Miguel's answer of 2026-10-15).
+ */
+const DATE_AND_NUMBER_VALUES_SQL = `
+             SELECT v.ref_block_id FROM block_property_values v
+               JOIN block_properties bp ON bp.id = v.property_id
+               JOIN property_definitions pd ON pd.id = bp.property_id
+              WHERE v.ref_block_id IS NOT NULL AND pd.type IN ('date', 'number')
+                AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id)`
+
 export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const { db } = ctx
 
   // The calendar's years, months and days are left out: their headings
   // carry weekday and month names ("@mon" would list every Monday), and a
   // date comes in through the @ menu's date row, which finds its day
-  // (docs/plans/datetree-names.md).
+  // (docs/plans/datetree-names.md). So are the Date and Number fields'
+  // values (`<2026-09-21 Mon>`, `12`), for the same words and digits.
 
   // Escape FTS5 special characters and add prefix matching
   const ftsQuery = `"${query.replace(/"/g, '""')}"*`
@@ -958,6 +971,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
          )
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
+         AND b.id NOT IN (${DATE_AND_NUMBER_VALUES_SQL})
          ORDER BY b.updated_at DESC
          LIMIT 40`,
     // The Rust bound ?1 = fts, ?2 = tag pattern, ?3 = Library; the ordering

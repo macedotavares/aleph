@@ -104,6 +104,11 @@ every `:ID:`, every drawer and every row under a day stay as they are.
    **Your answer, 2026-10-14:** leave the calendar's years, months and days
    out of those matches, as search nodes do since 2026-09-25. A date comes in
    through the date row, which finds the existing day.
+   **Your look, 2026-10-15:** "@mon" and "@12" still listed
+   `<2026-09-21 Mon>` rows: a Date field's value is a block with no place
+   of its own (171 in `showoff.org`), matched by its weekday and digits, as
+   before this stage. Your answer: leave the Date and Number fields' values
+   out too; a Text field's value stays findable.
 
 ## Tests
 

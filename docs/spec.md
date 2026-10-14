@@ -1326,8 +1326,9 @@ tags, values, or a link to it.
 - Calendar levels take no checkbox and appear in no search results. Their
   titles take the row's menu with pin, History and Show in graph, and no
   move, kind or delete (2026-10-08). The @ menu, the node picker and a
-  value's suggestions leave them out too (2026-10-14): a date comes in
-  through the @ menu's date row, which finds its day.
+  value's suggestions leave them out too (2026-10-14), with the Date and
+  Number fields' values (2026-10-15): a date comes in through the @ menu's
+  date row, which finds its day.
 
 Dates typed in words are read in the @ menu (§11, "The @ menu") and in a Date value's
 picker, which takes "amanhã 15h" or "next friday 2pm-3pm" in a field above
@@ -2666,7 +2667,9 @@ the text after that `@`.
 - **Search**: a prefix match on block text, or on a word of one of a node's
   other names (case and accents aside), or a substring of a tag name; newest
   edit first, 20 results, clones folded into their node, the trashed left
-  out. It waits 150 ms after a key. Each result shows its title, tags
+  out, and so are the calendar's years, months and days and the Date and
+  Number fields' values (2026-10-14 and 15: a weekday or a digit matched
+  them). It waits 150 ms after a key. Each result shows its title, tags
   and a breadcrumb to where it lives, never through the Library or Pinned
   (§11.12). An empty query shows none.
 - **The list** starts with "+ Create "<query>"" ("+ Create new block" when
@@ -2677,7 +2680,8 @@ the text after that `@`.
 - **A date in words**: a query that is a date and nothing else, in English
   or Portuguese ("next friday", "tomorrow", "amanhã", "próxima sexta", "25
   dez"), puts that day first, labelled as a date mention is; picking it
-  makes the day if it doesn't exist (`docs/plans/datetime.md`, DT2).
+  links the day, made if it doesn't exist (`docs/plans/datetime.md`, DT2).
+  It is the one way a day reaches the menu.
 - **Keys**: ↑/↓ move, ↑ from the first result reaches Create; Enter picks,
   or creates when nothing is highlighted; Cmd+Enter always creates; Escape
   closes.
