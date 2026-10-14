@@ -69,7 +69,8 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 ### Outliner
 
-- [ ] [IMPROVEMENT] "Library: move the All/Orphans(N) control to its View menu." Filed 2026-10-14, from your Inbox.
+- [x] [IMPROVEMENT] "Library: move the All/Orphans(N) control to its View menu." Filed 2026-10-14, from your Inbox.
+  Status: done 2026-10-14. The Library's View… panel starts with a Show row, All or Orphans (N). While Orphans is on, the View button carries its dot and the chip under the title reads "Orphans"; Clear, on the panel or beside the chip, lists all of it again. As before, the choice lasts while you stay in the Library and is not written to the file. `e2e/home-and-library.spec.ts`.
 - [ ] [FEATURE] A web link with a label: a selection becomes `[[https://…][text]]`, Org's own form, which Emacs opens. Filed 2026-10-12 from the selection toolbar's extras, your answer: on its own.
   Claude, filing: Aleph reads bare web addresses today (`lib/render-links.ts`), and links with a label only to nodes (`id:`) and files (`file:`), so this is a link form in the reader, the writer, the renderer and the editor: drawn as the label, opened with Cmd+click as a bare address is, its address edited where a pill's label is. Then a Link button choice in the toolbar, node or address.
   Your answer, 2026-10-13: a URL pasted over selected text makes it the label of a link to that address, as in Notion and Obsidian, and the toolbar's Link picker takes a typed or pasted address beside its node search. Cmd+click opens it; Link on a selection inside it edits the address.

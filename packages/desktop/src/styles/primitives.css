@@ -1604,14 +1604,6 @@
   margin-bottom: 0;
 }
 
-/* --- Library filter (O7) -------------------------------------------------
-   "All · Orphans (N)" under the Library title, on the Schema switcher's
-   control. It scrolls with the list: the Library is one level deep, so
-   there is no depth at which the answer has to stay in view. */
-.library-filter {
-  padding-block: var(--space-2) var(--space-3);
-}
-
 /* Settings › Trails (TR1): the tag button holds the tag's own chip. */
 .settings-trail-tag {
   padding: 0 var(--space-3);

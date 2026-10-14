@@ -2,11 +2,13 @@ import { useRef, useState } from 'react'
 import { isNoView, type BlockView } from '@aleph/shared'
 import { Icon } from './Icon.js'
 import { ViewPanel } from './ViewPanel.js'
+import { useOrphansOnly } from './LibraryFilter.js'
 
 // The page title's View button (V1 review, docs/plans/views.md): View…
 // one click away, at the title's top right, shown while the pointer is over
 // the title, and all the time while the list has a view (review,
-// 2026-10-09). A dot on it says so: a sort, a group, or done tasks hidden.
+// 2026-10-09). A dot on it says so: a sort, a group, done tasks hidden, or
+// the Library's orphans alone.
 
 export function PageViewButton({
   blockId,
@@ -19,7 +21,8 @@ export function PageViewButton({
 }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const on = !isNoView(view)
+  const orphansOnly = useOrphansOnly(blockId)
+  const on = !isNoView(view) || orphansOnly
   return (
     <>
       <button

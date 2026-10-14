@@ -1238,8 +1238,11 @@ nothing into it directly: no new rows, and nothing moved, dragged, pasted or
 indented in as a direct child ("The Library files itself: new rows go to
 Home."). Moving a row out, to Home with "Move to…", is allowed, and inside a
 Library node everything works as anywhere else. It holds tagged nodes,
-clones, link targets with no place, and orphans. Its filter reads "All ·
-Orphans (N)", and an empty filter says "No orphans.".
+clones, link targets with no place, and orphans. Its View… panel starts
+with a Show row, "All · Orphans (N)" (since 2026-10-14); while Orphans is on
+the View button carries its dot, the chip under the title reads "Orphans",
+and Clear lists all of it again. The choice lasts while you stay in the
+Library and is not written to the file. An empty list says "No orphans.".
 
 Never filed: anchors, calendar years, months and days, tag blocks,
 property definitions, and `Fields` and `Template` containers. An `Options`
@@ -1712,7 +1715,7 @@ A node with no place stays filed while something references it: a link in
 content, a property value, or a saved search's target. With nothing
 referencing it either, it is an **orphan**. Orphans are computed, never
 stored: the row carries an "Orphan" chip ("Nothing links here, and it has no
-place outside the Library."), and the Library's filter reads
+place outside the Library."), and the Library's View… panel offers
 "All · Orphans (N)".
 
 Nothing moves into or out of the Library by hand, except "Move to…" Home,

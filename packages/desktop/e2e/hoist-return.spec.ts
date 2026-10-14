@@ -42,7 +42,7 @@ async function hoistAndReturn(page: Page, id: string, name: string, by: 'bullet'
   await page.locator('.breadcrumb-bar .crumb').last().click()
   await expect(page.locator('.hoist-title')).toHaveCount(0)
   await expect(row(page, id)).toBeVisible()
-  await expect(page.locator('.library-filter')).toHaveCount(0)
+  await expect(page.locator('.section-title', { hasText: 'Library' })).toHaveCount(0)
 }
 
 test.describe('unhoisting returns where the hoist came from', () => {
@@ -93,7 +93,7 @@ test.describe('unhoisting returns where the hoist came from', () => {
       await page.keyboard.press('Meta+BracketLeft')
       await expect(page.locator('.hoist-title')).toHaveCount(0)
       await expect(row(page, ANA)).toBeVisible()
-      await expect(page.locator('.library-filter')).toHaveCount(0)
+      await expect(page.locator('.section-title', { hasText: 'Library' })).toHaveCount(0)
     } finally {
       await ws.close()
     }

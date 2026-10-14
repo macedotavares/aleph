@@ -4,7 +4,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, NO_VIEW, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -31,7 +31,7 @@ import { useInheritedTagFields } from '../hooks/useTagExtends.js'
 import { useIsTagBlock } from '../hooks/useTagColors.js'
 import type { SavedAsset } from '@aleph/shared'
 import { AddBlockRow } from './AddBlockRow.js'
-import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
+import { LibraryFilterContext, useOrphansOnly, type LibraryFilterState, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
@@ -924,11 +924,10 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
   const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
   // The Library root (O7) can list only its orphans.
   const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
-  const [libraryFilter, setLibraryFilter] = useState<LibraryFilterValue>('all')
-  const orphanCount = isLibraryRoot ? storedItems.filter((i) => i.orphan === true).length : 0
+  const orphansOnly = useOrphansOnly(hoistedBlockId)
   const items = isSearchKind
     ? searchItems
-    : isLibraryRoot && libraryFilter === 'orphans'
+    : orphansOnly
       ? storedItems.filter((i) => i.orphan === true)
       : storedItems
   const loading = isSearchKind ? false : storedLoading
@@ -1100,10 +1099,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
 
   return (
     <>
-      {isLibraryRoot && (
-        <LibraryFilter value={libraryFilter} onChange={setLibraryFilter} orphanCount={orphanCount} />
-      )}
-      {isLibraryRoot && libraryFilter === 'orphans' && items.length === 0 && (
+      {orphansOnly && items.length === 0 && (
         <div className="outliner-empty">No orphans.</div>
       )}
       {fieldsIndex === -1 && hasTemplate && addFieldRow}
@@ -1229,10 +1225,11 @@ function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
  */
 function PageViewLine({ blockId, parentBlockId }: { blockId: string; parentBlockId: string | null }) {
   const { block } = useBlock(blockId)
-  if (block?.view === undefined) return null
+  const orphansOnly = useOrphansOnly(blockId)
+  if (block?.view === undefined && !orphansOnly) return null
   return (
     <div className="hoist-title-view">
-      <ViewChip blockId={blockId} parentBlockId={parentBlockId} view={block.view} />
+      <ViewChip blockId={blockId} parentBlockId={parentBlockId} view={block?.view ?? NO_VIEW} />
     </div>
   )
 }
@@ -1437,6 +1434,12 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // Where the way you came starts in the stack: the breadcrumbs draw from
   // here (docs/plans/library-out-of-paths.md, §1).
   const [pathFrom, setPathFrom] = useState<number>(initialPathFrom ?? 0)
+  // The Library's filter (O7), All or Orphans, set on its View… panel.
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilterValue>('all')
+  const libraryFilterState = useMemo<LibraryFilterState | null>(
+    () => (rootId === LIBRARY_BLOCK_ID ? { value: libraryFilter, set: setLibraryFilter } : null),
+    [rootId, libraryFilter],
+  )
 
   const isCalendar = rootId === DAYS_BLOCK_ID
   const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
@@ -1700,74 +1703,76 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const storageKey = `aleph:outliner-expanded:${rootId}`
 
   return (
-    <OutlinerShell
-      collapseStorageKey={storageKey}
-      defaultCollapsed
-      hoistedBlockId={hoistedBlockId}
-      onHoistFocused={hoistFocusedBlock}
-      onUnhoist={unhoistOneLevel}
-    >
-      <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} hoistedBlockId={hoistedBlockId} onNavigate={navigateTo} />
-      {historyOpen && <HistoryBar />}
-      {trailWalk.walk !== null && (
-        <TrailBar
-          walk={trailWalk.walk}
-          onOpenStop={(stopId, stack) => { void openStop(stopId, stack) }}
-          onOpenTrail={() => { void navigateTo(hoistStack.length - 1) }}
-        />
-      )}
-      {title && hoistedBlockId === rootId ? (
-        <SectionTitle title={title} blockId={rootId} />
-      ) : title && hoistedBlockId !== rootId ? (
-        <AnimatePresence mode="popLayout" initial={false}>
-          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
-        </AnimatePresence>
-      ) : showCalendarTitle ? (
-        <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
-      ) : showHoistTitle ? (
-        <AnimatePresence mode="popLayout" initial={false}>
-          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
-        </AnimatePresence>
-      ) : null}
-      {hoistedBlockId !== rootId && (
-        <BlockPropertiesSection
-          blockId={hoistedBlockId}
-          onHoist={hoist}
-          ancestorIds={[hoistedBlockId]}
-        />
-      )}
-      {hoistedBlockId !== rootId && isSearchKindHoisted && (
-        // A search node's setup, under its Properties (its tags bind fields
-        // as any node's do, 2026-10-11) and above its results.
-        <SearchSetupPanel blockId={hoistedBlockId} />
-      )}
-      {/* On a page whose title offers View…: a section's, a hoisted node's,
-          a day's; a year and a month list the calendar. */}
-      {(title ? true : showCalendarTitle ? calendarDepth === 3 : showHoistTitle) && (
-        <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
-      )}
-      <OutlinerInner
+    <LibraryFilterContext.Provider value={libraryFilterState}>
+      <OutlinerShell
+        collapseStorageKey={storageKey}
+        defaultCollapsed
         hoistedBlockId={hoistedBlockId}
-        hoistStack={hoistStack}
-        onHoist={hoist}
-        calendarMeta={calendarMeta}
-      />
-      {dayDate !== null && (
-        // The day's walks (TR3), between its outline and References.
-        <DayWalks key={`walks-${hoistedBlockId}`} date={dayDate} onHoist={hoist} />
-      )}
-      {hoistedBlockId !== rootId && (
-        <ReferencesSection
-          key={`refs-${hoistedBlockId}`}
-          blockId={hoistedBlockId}
-          rank={RANK.referencesAtRoot}
-          // The place you came through, which the page already shows; a jump
-          // came through none, so References lists every place.
-          currentParentId={hoistStack.length > pathFrom ? hoistStack[hoistStack.length - 1] ?? null : null}
+        onHoistFocused={hoistFocusedBlock}
+        onUnhoist={unhoistOneLevel}
+      >
+        <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} hoistedBlockId={hoistedBlockId} onNavigate={navigateTo} />
+        {historyOpen && <HistoryBar />}
+        {trailWalk.walk !== null && (
+          <TrailBar
+            walk={trailWalk.walk}
+            onOpenStop={(stopId, stack) => { void openStop(stopId, stack) }}
+            onOpenTrail={() => { void navigateTo(hoistStack.length - 1) }}
+          />
+        )}
+        {title && hoistedBlockId === rootId ? (
+          <SectionTitle title={title} blockId={rootId} />
+        ) : title && hoistedBlockId !== rootId ? (
+          <AnimatePresence mode="popLayout" initial={false}>
+            <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
+          </AnimatePresence>
+        ) : showCalendarTitle ? (
+          <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
+        ) : showHoistTitle ? (
+          <AnimatePresence mode="popLayout" initial={false}>
+            <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
+          </AnimatePresence>
+        ) : null}
+        {hoistedBlockId !== rootId && (
+          <BlockPropertiesSection
+            blockId={hoistedBlockId}
+            onHoist={hoist}
+            ancestorIds={[hoistedBlockId]}
+          />
+        )}
+        {hoistedBlockId !== rootId && isSearchKindHoisted && (
+          // A search node's setup, under its Properties (its tags bind fields
+          // as any node's do, 2026-10-11) and above its results.
+          <SearchSetupPanel blockId={hoistedBlockId} />
+        )}
+        {/* On a page whose title offers View…: a section's, a hoisted node's,
+            a day's; a year and a month list the calendar. */}
+        {(title ? true : showCalendarTitle ? calendarDepth === 3 : showHoistTitle) && (
+          <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
+        )}
+        <OutlinerInner
+          hoistedBlockId={hoistedBlockId}
+          hoistStack={hoistStack}
           onHoist={hoist}
-          onNavigateAbsolute={navigateAbsolute}
+          calendarMeta={calendarMeta}
         />
-      )}
-    </OutlinerShell>
+        {dayDate !== null && (
+          // The day's walks (TR3), between its outline and References.
+          <DayWalks key={`walks-${hoistedBlockId}`} date={dayDate} onHoist={hoist} />
+        )}
+        {hoistedBlockId !== rootId && (
+          <ReferencesSection
+            key={`refs-${hoistedBlockId}`}
+            blockId={hoistedBlockId}
+            rank={RANK.referencesAtRoot}
+            // The place you came through, which the page already shows; a jump
+            // came through none, so References lists every place.
+            currentParentId={hoistStack.length > pathFrom ? hoistStack[hoistStack.length - 1] ?? null : null}
+            onHoist={hoist}
+            onNavigateAbsolute={navigateAbsolute}
+          />
+        )}
+      </OutlinerShell>
+    </LibraryFilterContext.Provider>
   )
 }

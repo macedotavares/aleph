@@ -9,6 +9,7 @@ import { useFieldName } from '../hooks/useFieldName.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.
 // Sort by its text, its times or a field, either way; group by a field;
@@ -18,7 +19,9 @@ import { contentToPlainText } from '../lib/render-links.js'
 // name even once it has left the Properties anchor (a field in the trash,
 // until the next open settles it). Clear takes the whole view off at once,
 // one undo step. The panel reads the view again on each change to the block
-// or its list, so an undo while it is open shows here (2026-10-11).
+// or its list, so an undo while it is open shows here (2026-10-11). The
+// Library's panel starts with its filter, All or Orphans (2026-10-14), which
+// Clear takes off too.
 
 const NONE = ''
 
@@ -66,6 +69,7 @@ export function ViewPanel({
   const sortFieldId = view?.sort?.by === 'field' ? view.sort.propertyId : null
   const sortFieldName = useFieldName(sortFieldId)
   const groupFieldName = useFieldName(view?.groupPropertyId ?? null)
+  const libraryFilter = useLibraryFilter(blockId)
 
   useEffect(() => {
     let cancelled = false
@@ -103,6 +107,7 @@ export function ViewPanel({
   return (
     <PortaledAutocomplete className="view-panel" anchorEl={anchorEl} surfaceRef={surfaceRef}>
       <div className="view-panel-body" role="group" aria-label="View">
+        {libraryFilter !== null && <LibraryFilterRow filter={libraryFilter} />}
         <label className="view-panel-row">
           <span className="view-panel-label">Sort</span>
           <Select className="select" aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
@@ -153,9 +158,17 @@ export function ViewPanel({
             label="Completed tasks"
           />
         </div>
-        {!isNoView(view) && (
+        {(!isNoView(view) || libraryFilter?.value === 'orphans') && (
           <div className="view-panel-footer">
-            <button type="button" className="btn btn--ghost" onMouseDown={(e) => e.preventDefault()} onClick={() => void save(NO_VIEW)}>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                libraryFilter?.set('all')
+                if (!isNoView(view)) void save(NO_VIEW)
+              }}
+            >
               Clear
             </button>
           </div>
