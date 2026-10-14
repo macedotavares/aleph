@@ -6,9 +6,8 @@
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
-import type { BlockWithPlacement, SemanticHit, SemanticStatus } from '@aleph/shared'
+import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { searchRowsFor } from './blocks.js'
 import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 
 export interface SemanticIndex {
@@ -122,38 +121,6 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       worker = null
     },
   }
-}
-
-/**
- * How far below the best score a By meaning result may fall. granite-97m's
- * scores sit close (top scores 0.80 to 0.93 on S1's queries), and a right
- * answer in the top 10 scored within 0.044 of the top (0.032 at the 90th
- * percentile), so a cosine threshold says little and a margin says enough.
- */
-const MEANING_MARGIN = 0.05
-
-/**
- * The blocks closest in meaning to `query`, among those indexed so far,
- * closest first, drawn as search rows: Cmd+F's By meaning group
- * (docs/plans/s3-search-box.md). `exclude` is what Matches already lists; a
- * block trashed since the last pass is left out.
- */
-export async function semanticSearch(
-  ctx: Ctx,
-  query: string,
-  limit: number,
-  exclude: readonly string[] = [],
-): Promise<BlockWithPlacement[]> {
-  if (ctx.semantic === undefined) return []
-  const skip = new Set(exclude)
-  // Over-asked: some are listed already, and clones fold into their node.
-  const hits: SemanticHit[] = await ctx.semantic.search(query, 2 * limit + skip.size)
-  // Close enough to the best, over every block, Matches' included: a result
-  // far below it is noise, however many slots are left.
-  const floor = (hits[0]?.score ?? 0) - MEANING_MARGIN
-  const close = hits.filter((h) => h.score >= floor)
-  const rows = searchRowsFor(ctx, close.map((h) => h.blockId).filter((id) => !skip.has(id)))
-  return rows.filter((r) => !skip.has(r.block.id)).slice(0, limit)
 }
 
 /** How far the index has got; `model` is null when there is no index (no model). */

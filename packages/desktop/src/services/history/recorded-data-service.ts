@@ -110,8 +110,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   getBlockTags(blockId: string): Promise<BlockTag[]> { return this.raw.getBlockTags(blockId) }
   searchBlocks(query: string) { return this.raw.searchBlocks(query) }
-  searchMatches(query: string, limit: number) { return this.raw.searchMatches(query, limit) }
-  semanticSearch(query: string, limit: number, exclude: string[]) { return this.raw.semanticSearch(query, limit, exclude) }
+  searchAll(query: string, limit: number) { return this.raw.searchAll(query, limit) }
   semanticStatus() { return this.raw.semanticStatus() }
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }

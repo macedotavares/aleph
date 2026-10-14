@@ -244,10 +244,8 @@ export interface LocalDataService {
   getTagUsage(tag: string): Promise<TagUsage>
   getOrCreateTagBlock(tag: string): Promise<string>
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
-  /** Cmd+F's Matches (S3): what is typed, in a heading or a note, then a typo's closest. */
-  searchMatches(query: string, limit: number): Promise<BlockWithPlacement[]>
-  /** Cmd+F's By meaning (S3), leaving out what Matches lists. */
-  semanticSearch(query: string, limit: number, exclude: string[]): Promise<BlockWithPlacement[]>
+  /** Cmd+F's one list (S3, revised 2026-10-14): the text search and the meaning index, merged. */
+  searchAll(query: string, limit: number): Promise<BlockWithPlacement[]>
   semanticStatus(): Promise<SemanticStatus>
   /** The blocks edited most recently: a node picker's list before anything is typed. */
   recentBlocks(): Promise<BlockWithPlacement[]>
@@ -503,8 +501,7 @@ class ElectronLocalDataService implements LocalDataService {
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
-  searchMatches(query: string, limit: number) { return ipc.searchMatches(query, limit) }
-  semanticSearch(query: string, limit: number, exclude: string[]) { return ipc.semanticSearch(query, limit, exclude) }
+  searchAll(query: string, limit: number) { return ipc.searchAll(query, limit) }
   semanticStatus() { return ipc.semanticStatus() }
   recentBlocks() { return ipc.recentBlocks() }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }

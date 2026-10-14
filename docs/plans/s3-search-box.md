@@ -205,3 +205,62 @@ pause, a stale answer), and `e2e/global-search.spec.ts` (meaning with no word
 in common, a prefix, a typo, a note, the arrows across groups, Cmd+Enter and
 its undo).
 
+## One list (2026-10-14)
+
+TASKS.md, Search: "Cmd+F's By meaning returns results unrelated to the
+query", and your word the same day: Matches and By meaning become one
+list.
+
+**The graded set.** 21 searches on `showoff.org`'s own topics, Portuguese
+and English, several across a language, a short note, slang. Under each,
+what both halves found (each one's top 6), each result once, in no
+particular order, marked by you: 109 wrong, 110 right. Kept out of the
+repo, as S1's queries are: `showoff.meaning-queries.json` and the marked
+page `showoff.meaning-graded.md` at the root, both gitignored.
+
+**What it showed.** The noise was mostly the text half: of its results,
+42 of 109 right, its first right in 10 searches of 21; its typo tier lets
+a long note through that shares a few letter trios with any multi-word
+query ("A ximena contou quarenta e três cascatas…" topped "a Ximena está
+doente"). By meaning, 76 of 118 right, its first right in 17.
+
+**The rule** (`services/search-rank.ts`, `searchAll` in
+`services/global-search.ts`): the text search's blocks (its first 24) and
+the meaning index's closest 40, merged. A block named exactly what was
+typed, as its text or one of its other names, first. The rest by cosine
+lifted by 0.1 times the share of the query's words (three letters or more)
+it holds, a plural aside (`sharedWordShare`); a block the index has no
+vector for scores as the lowest that has one. Left out: anything 0.07 or
+more below the best; at most 10. Under three letters, or with no index
+(no model, or the worker down), the text search alone, as before.
+
+| On your marks | today | meaning alone | one list |
+|---|---|---|---|
+| First result right | 10 of 21 | 17 | 19 |
+| Top 5: right / wrong / unmarked | 43 / 58 / 1 | 65 / 34 / 6 | 65 / 20 / 10 |
+| Shown per search | about 9 | 10 | about 8 |
+
+Tried and left: a lift of 0.05 or 0.2 (first right 18 and 19, more wrong
+in the top 5 at 0.05); scoring a block only the text search found below
+the meaning index's lowest (no gain past noise); keeping such a block only
+when it holds every word (4 fewer right found, 4 more wrong in the top 5).
+A cut nearer the best only shortens the list: wrong results score among
+right ones.
+
+**What's left is the model's.** granite-97m's cosines sit in a narrow band
+(about 0.79 to 0.92), so a wrong result often scores as a right one:
+"estou exausto" brings four authors, "noisy neighbours" nothing near. The
+larger Granite measured in S1 was ruled out on its tokenizer's licence.
+
+**Measuring it again**: `pnpm test:cmdf` with `ALEPH_GRADED` naming the
+marked page and `ALEPH_GRADED_WORKSPACE` the workspace it was made from
+(`semantic/cmdf-graded.test.ts`): the shipped `searchAll` over the app's
+documents and model, against the other rankings, scored on the marks.
+
+**On screen**: one list under the box, no group labels (D35's labels stay
+for the command palette); while the index fills, its line sits above the
+list. The words a result shares with the query take the accent (D88),
+words under three letters only when the query has nothing longer.
+`useSearchAll` replaces `useSearchMatches` and `useSemanticSearch`; the
+`search_matches` and `semantic_search` channels went with them.
+

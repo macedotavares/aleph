@@ -284,8 +284,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // logged as one is (docs/plans/capture-draft.md). A blank one lands none.
   file_capture: { target: (_x, r) => madeRow(r) },
   set_block_view: on('blockId'),
-  search_matches: READ,
-  semantic_search: READ,
+  search_all: READ,
   semantic_status: READ,
   execute_search_query: READ,
 

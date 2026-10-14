@@ -50,13 +50,36 @@ export function sameWord(a: string, b: string): boolean {
 
 const WORD = /[\p{L}\p{N}]+/gu
 
-/** Where `text` holds one of `query`'s words: [start, end) offsets, in order. */
+/** A query's words that say what it's about: three letters or more, unless it has none that long. */
+function meaningfulWords(query: string): string[] {
+  const words = [...query.matchAll(WORD)].map(m => m[0])
+  const long = words.filter(w => w.length >= 3)
+  return long.length > 0 ? long : words
+}
+
+/**
+ * Where `text` holds one of `query`'s words: [start, end) offsets, in order.
+ * Short words ("a", "no") count only in a query with nothing longer.
+ */
 export function sharedWordRanges(text: string, query: string): Array<[number, number]> {
-  const wanted = [...query.matchAll(WORD)].map(m => m[0])
+  const wanted = meaningfulWords(query)
   if (wanted.length === 0) return []
   const out: Array<[number, number]> = []
   for (const m of text.matchAll(WORD)) {
     if (wanted.some(w => sameWord(m[0], w))) out.push([m.index, m.index + m[0].length])
   }
   return out
+}
+
+/**
+ * The share of `query`'s words, three letters or more, that `text` holds as
+ * words, accents, case and a plural aside: 1 when it holds them all. Short
+ * words ("a", "de", "em") say nothing of what a text is about. Cmd+F lifts a
+ * result by it (docs/plans/s3-search-box.md, one list).
+ */
+export function sharedWordShare(text: string, query: string): number {
+  const wanted = [...query.matchAll(WORD)].map(m => m[0]).filter(w => w.length >= 3)
+  if (wanted.length === 0) return 0
+  const have = [...text.matchAll(WORD)].map(m => m[0])
+  return wanted.filter(w => have.some(h => sameWord(h, w))).length / wanted.length
 }

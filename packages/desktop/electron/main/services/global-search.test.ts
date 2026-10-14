@@ -9,7 +9,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { searchMatches } from './global-search.js'
+import { searchAll, searchMatches } from './global-search.js'
 import { trashBlock } from './trash.js'
 import { setBlockNote } from './blocks.js'
 
@@ -97,5 +97,41 @@ describe('Matches', () => {
 
   it('answers two letters with the prefix search', () => {
     expect(ids('lu')).toEqual(expect.arrayContaining([SHOP, MEETING]))
+  })
+})
+
+describe('the one list', () => {
+  // A stand-in index: each block's cosine with the query, as given.
+  const withMeaning = (scores: Record<string, number>): Ctx => ({
+    ...ctx,
+    semantic: {
+      search: async (_q, limit) =>
+        Object.entries(scores).map(([blockId, score]) => ({ blockId, score })).sort((a, b) => b.score - a.score).slice(0, limit),
+      status: async () => ({ model: 'test', indexed: 1, total: 1, indexing: false, error: null }),
+      changed: () => {},
+      stop: () => {},
+    },
+  })
+  const listed = async (c: Ctx, query: string) => (await searchAll(c, query)).map((r) => r.block.id)
+
+  it('merges both halves: a block named what was typed first, then meaning lifted by the words', async () => {
+    // COD shares no word with "lusomar" but is closest in meaning here.
+    const c = withMeaning({ [COD]: 0.86, [SHOP]: 0.8, [MEETING]: 0.79 })
+    const list = await listed(c, 'lusomar')
+    expect(list[0]).toBe(NAMED)
+    // SHOP holds the word and is close in meaning: 0.8 + 0.1 passes COD's 0.86.
+    expect(list[1]).toBe(SHOP)
+    expect(list).toEqual(expect.arrayContaining([MEETING, TWICE, COD]))
+    expect(list.indexOf(COD)).toBeGreaterThan(list.indexOf(MEETING))
+  })
+
+  it('is the text search alone with no index, or under three letters', async () => {
+    expect(await listed(ctx, 'lusomar')).toEqual(ids('lusomar').slice(0, 10))
+    expect(await listed(withMeaning({ [COD]: 0.9 }), 'lu')).not.toContain(COD)
+  })
+
+  it('is the text search alone when the index fails', async () => {
+    const failing: Ctx = { ...ctx, semantic: { ...withMeaning({}).semantic!, search: async () => { throw new Error('stopped') } } }
+    expect(await listed(failing, 'lusomar')).toEqual(ids('lusomar').slice(0, 10))
   })
 })

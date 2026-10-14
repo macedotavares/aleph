@@ -1,14 +1,16 @@
-// Cmd+F's first group, Matches (docs/plans/s3-search-box.md): the blocks
-// named what is typed, then those whose text or note holds it, or one of
-// whose other names does (docs/plans/other-names.md), then those holding most
-// of it (a typo), best first. It reads `search_fts`, the trigram index V31
-// keeps for Cmd+F alone; the pickers keep `searchBlocks`.
+// Cmd+F (docs/plans/s3-search-box.md). The text search: the blocks named
+// what is typed, then those whose text or note holds it, or one of whose
+// other names does (docs/plans/other-names.md), then those holding most of
+// it (a typo), best first. It reads `search_fts`, the trigram index V31
+// keeps for Cmd+F alone; the pickers keep `searchBlocks`. `searchAll`
+// merges it with the meaning index into Cmd+F's one list (2026-10-14).
 
 import { flattenOrgLabel } from '@aleph/org'
-import { CODE_KIND, type BlockWithPlacement } from '@aleph/shared'
+import { CODE_KIND, sharedWordShare, type BlockWithPlacement, type SemanticHit } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { searchBlocks, searchRowsFor } from './blocks.js'
 import { nodesNamed } from './node-names.js'
+import { rankOneList } from './search-rank.js'
 
 /** Lower case, accents off: how Matches compares text, as the index does. */
 function fold(text: string): string {
@@ -36,9 +38,22 @@ type Candidate = { id: string; content: string; kind: string | null; note: strin
 export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPlacement[] {
   const q = fold(query)
   if (q === '') return []
-  const grams = [...trigrams(q)]
+  const found = textMatches(ctx, query, limit)
   // Two letters make no trigram: the prefix search answers, as it did.
-  if (grams.length === 0) return searchBlocks(ctx, query).slice(0, limit)
+  if (found === null) return searchBlocks(ctx, query).slice(0, limit)
+  // Over-asked: clones fold into their node, and a node reached twice counts once.
+  return searchRowsFor(ctx, found.ids.slice(0, limit * 2)).slice(0, limit)
+}
+
+/**
+ * The text search's blocks, best first, over-asked, and those named exactly
+ * what was typed. Null for a query too short to make a trigram, which the
+ * prefix search answers.
+ */
+function textMatches(ctx: Ctx, query: string, limit: number): { ids: string[]; named: Set<string> } | null {
+  const q = fold(query)
+  const grams = [...trigrams(q)]
+  if (grams.length === 0) return null
 
   const quote = (t: string) => `"${t.replace(/"/g, '""')}"`
   const find = (match: string): Candidate[] =>
@@ -66,6 +81,7 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
   const text = (c: Candidate) => fold(c.kind === CODE_KIND ? c.content : flattenOrgLabel(c.content))
   take(phrase.filter((c) => text(c) === q).map((c) => c.id))
   take([...nodesNamed(ctx.db, (name) => name.trim() === q).keys()])
+  const named = new Set(ranked)
   take(phrase.map((c) => c.id))
   // A node one of whose other names holds it (docs/plans/other-names.md).
   take([...nodesNamed(ctx.db, (name) => name.includes(q)).keys()])
@@ -91,6 +107,49 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
       .sort((a, b) => b.share - a.share || a.rank - b.rank)
     take(typos.map((c) => c.id))
   }
-  // Over-asked: clones fold into their node, and a node reached twice counts once.
-  return searchRowsFor(ctx, ranked.slice(0, limit * 2)).slice(0, limit)
+  return { ids: ranked, named }
+}
+
+/** How many of the meaning index's closest blocks join the text search's. */
+const MEANING_POOL = 40
+/** A query this short is noise to the model. */
+const MIN_MEANING_CHARS = 3
+
+/**
+ * Cmd+F's one list (docs/plans/s3-search-box.md, "One list"): what the text
+ * search and the meaning index find, merged and ranked by `rankOneList`.
+ * Under three letters, or with no meaning index to ask, the text search
+ * alone, as it was.
+ */
+export async function searchAll(ctx: Ctx, query: string, limit = 10): Promise<BlockWithPlacement[]> {
+  const q = fold(query)
+  if (q === '') return []
+  const found = textMatches(ctx, query, 12)
+  if (found === null || q.length < MIN_MEANING_CHARS || ctx.semantic === undefined) return searchMatches(ctx, query, limit)
+  let hits: SemanticHit[] = []
+  try {
+    hits = await ctx.semantic.search(query, MEANING_POOL)
+  } catch {
+    // The worker isn't running (no model, or it stopped): the text search stands.
+  }
+  const cosine = new Map(hits.map((h) => [h.blockId, h.score]))
+  const textRank = new Map(found.ids.slice(0, 24).map((id, i) => [id, i]))
+  const ids = [...new Set([...textRank.keys(), ...cosine.keys()])]
+  const texts = new Map(
+    (ctx.db
+      .prepare('SELECT id, content, note, kind FROM blocks WHERE id IN (SELECT value FROM json_each(?))')
+      .all(JSON.stringify(ids)) as Array<{ id: string; content: string; note: string; kind: string | null }>)
+      .map((b) => [b.id, `${b.kind === CODE_KIND ? b.content : flattenOrgLabel(b.content)} ${b.note}`]),
+  )
+  const ranked = rankOneList(
+    ids.map((id) => ({
+      id,
+      cosine: cosine.get(id) ?? null,
+      words: sharedWordShare(texts.get(id) ?? '', query),
+      pinned: found.named.has(id),
+      textRank: textRank.get(id) ?? null,
+    })),
+    limit * 2,
+  )
+  return searchRowsFor(ctx, ranked).slice(0, limit)
 }

@@ -877,14 +877,9 @@ export async function getOrCreateTagBlock(tag: string): Promise<string> {
   return invoke<string>('get_or_create_tag_block', { tag })
 }
 
-/** Cmd+F's Matches: what is typed, in a heading or a note, then a typo's closest. */
-export async function searchMatches(query: string, limit: number): Promise<BlockWithPlacement[]> {
-  return invoke<BlockWithPlacement[]>('search_matches', { query, limit })
-}
-
-/** Cmd+F's By meaning, leaving out what Matches lists. */
-export async function semanticSearch(query: string, limit: number, exclude: string[]): Promise<BlockWithPlacement[]> {
-  return invoke<BlockWithPlacement[]>('semantic_search', { query, limit, exclude })
+/** Cmd+F's one list: what the text search and the meaning index find, merged and ranked. */
+export async function searchAll(query: string, limit: number): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('search_all', { query, limit })
 }
 
 /** How far the semantic index has got. */

@@ -1,6 +1,6 @@
-// Cmd+F in the packaged app (docs/plans/s3-search-box.md): Matches, what the
-// text holds, as you type, a typo and a note included; By meaning, what the
-// semantic index finds that Matches doesn't list; one list for the arrow
+// Cmd+F in the packaged app (docs/plans/s3-search-box.md): one list, what the
+// text holds, a typo and a note included, and what the semantic index finds,
+// merged and ranked (your word, 2026-10-14); one list for the arrow
 // keys; and Cmd+Enter, a link to the result at the caret of the row being
 // edited.
 
@@ -53,6 +53,8 @@ async function openSearch(page: Page, query: string): Promise<void> {
 
 const titles = (page: Page) => page.locator('.global-search-item .suggestion-row-title').allInnerTexts()
 const labels = (page: Page) => page.locator('.global-search-group-label').allInnerTexts()
+/** The list has answered what's typed: a row, or "No results". */
+const answered = (page: Page) => expect(page.locator('.global-search-item, .global-search-empty').first()).toBeVisible({ timeout: 10_000 })
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 /** Home's part of the file: its heading to the end, Home being the last section. */
 const home = (ws: Workspace) => org(ws).split('\n** Home\n')[1] ?? ''
@@ -95,11 +97,13 @@ test('meaning finds a note that shares no word with the query', async () => {
   // own language ("cansado") is the model's weak case: it put "Escrever
   // sobre" first, the tired notes second.
   await openSearch(ws.page, 'tired')
-  await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['By meaning'])
+  await answered(ws.page)
   expect(["i'm beat. off to bed", 'Estou estoirado, hoje deito-me cedo']).toContain((await titles(ws.page))[0])
+  // One list: no group headings.
+  expect(await labels(ws.page)).toEqual([])
 })
 
-test('Matches answers a prefix as you type, and a typo, and a word in a note', async () => {
+test('the list answers a prefix as you type, and a typo, and a word in a note', async () => {
   await openSearch(ws.page, 'Lu')
   await expect.poll(() => titles(ws.page)).toContain('Loja online Lusomar')
   await ws.page.locator('.global-search-input').fill('lusomra')
@@ -116,16 +120,18 @@ test('a result marks the words it shares with the query, and a result by meaning
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
   expect(await ws.page.locator('.global-search-item').first().locator('.suggestion-row-hit').allInnerTexts()).toEqual(['Reunião', 'equipa'])
   await ws.page.locator('.global-search-input').fill('tired')
-  await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['By meaning'])
+  await expect.poll(async () => (await titles(ws.page))[0]).not.toBe('Reunião de equipa')
   expect(await marks(ws.page)).toEqual([])
 })
 
-test('the arrow keys run from Matches into By meaning, and Enter opens the result', async () => {
-  await openSearch(ws.page, 'loja')
-  await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['Matches', 'By meaning'])
+test('the arrow keys run down the list, and Enter opens the result', async () => {
+  // Two letters: the text search, which lists several here.
+  await openSearch(ws.page, 'de')
+  await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
+  const first = (await titles(ws.page))[0]
   await ws.page.keyboard.press('ArrowDown')
   const chosen = await ws.page.locator('.global-search-item--selected .suggestion-row-title').innerText()
-  expect(chosen).not.toBe('Loja online Lusomar')
+  expect(chosen).not.toBe(first)
   await ws.page.keyboard.press('Enter')
   await expect(ws.page.locator('.hoist-title')).toHaveText(chosen)
 })

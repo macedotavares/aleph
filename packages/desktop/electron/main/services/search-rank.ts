@@ -1,0 +1,49 @@
+// Cmd+F's one list (docs/plans/s3-search-box.md, "One list", 2026-10-14):
+// what the text search and the meaning index find, merged and ranked as
+// one. Chosen on your marks of 21 searches against showoff.org
+// (`semantic/cmdf-graded.test.ts`): today's two lists put a right result
+// first in 10 of them, meaning alone in 17, meaning lifted by the query's
+// words in 19.
+
+/** A block either half found for the query. */
+export interface RankCandidate {
+  id: string
+  /** Its cosine with the query, or null where the index has no vector for it. */
+  cosine: number | null
+  /** The share of the query's words it holds (`sharedWordShare`). */
+  words: number
+  /** Named exactly what was typed, as its text or one of its other names: it comes first. */
+  pinned: boolean
+  /** Its place in the text search's list, or null where only meaning found it. */
+  textRank: number | null
+}
+
+/** How much holding every word of the query lifts a result's cosine. */
+export const WORD_LIFT = 0.1
+/** A result scoring further than this below the best is left out. */
+export const SCORE_MARGIN = 0.07
+
+/**
+ * The list, best first, at most `limit` long. Blocks named what was typed
+ * first, in the text search's order. Then, by their cosine lifted by the
+ * words they hold, those within `SCORE_MARGIN` of the best; a block the
+ * index has no vector for (a new one, while it fills) scores as the lowest
+ * that has one. With no vector at all (no model, or before the first pass),
+ * the text search's order stands.
+ */
+export function rankOneList(candidates: readonly RankCandidate[], limit: number): string[] {
+  const pinned = candidates.filter((c) => c.pinned).sort((a, b) => (a.textRank ?? Infinity) - (b.textRank ?? Infinity))
+  const rest = candidates.filter((c) => !c.pinned)
+  const cosines = rest.map((c) => c.cosine).filter((c): c is number => c !== null)
+  let ranked: RankCandidate[]
+  if (cosines.length === 0) {
+    ranked = rest.filter((c) => c.textRank !== null).sort((a, b) => a.textRank! - b.textRank!)
+  } else {
+    const floor = Math.min(...cosines)
+    const score = (c: RankCandidate) => (c.cosine ?? floor) + WORD_LIFT * c.words
+    const sorted = [...rest].sort((a, b) => score(b) - score(a) || (a.textRank ?? Infinity) - (b.textRank ?? Infinity))
+    const best = sorted.length === 0 ? 0 : score(sorted[0]!)
+    ranked = sorted.filter((c) => score(c) >= best - SCORE_MARGIN)
+  }
+  return [...pinned, ...ranked].map((c) => c.id).slice(0, limit)
+}

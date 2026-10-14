@@ -247,9 +247,8 @@ export const HANDLERS: Record<string, Handler> = {
   set_search_query: (c, x) =>
     search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
   // --- Cmd+F (S3): Matches, then By meaning ----------------------------------
-  search_matches: (c, x) => globalSearch.searchMatches(c, a(x, 'query'), a(x, 'limit')),
-  semantic_search: (c, x) =>
-    semantic.semanticSearch(c, a(x, 'query'), a(x, 'limit'), a<string[] | undefined>(x, 'exclude') ?? []),
+  // Cmd+F's one list: the text search and the meaning index, merged.
+  search_all: (c, x) => globalSearch.searchAll(c, a(x, 'query'), a(x, 'limit')),
   semantic_status: (c) => semantic.semanticStatus(c),
   execute_search_query: (c, x) =>
     search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),

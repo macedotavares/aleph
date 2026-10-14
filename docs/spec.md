@@ -3238,22 +3238,26 @@ under the title's morph. Tokens, primitives and the motion language are in
 ### 13.5 Global Search
 
 Cmd+F opens a search over the workspace ("Search blocks…"), ahead of the
-browser's find, with two groups under one box (S3):
+browser's find, with one list under the box (S3, one list since
+2026-10-14). It merges two searches:
 
-- **Matches**: blocks whose text or note holds what is typed, as you type:
-  the phrase first, and nodes one of whose other names holds it, then every
-  word somewhere, then blocks holding most of
-  its trigrams, so a typo still finds ("lusomra" finds Lusomar). Accents
-  don't count. Two letters take a prefix search. A tag whose name holds the
-  query lists what carries it. Up to 12, best match first. Matches reads an
-  index of its own (trigrams over text and note, V31), so the pickers and
-  unlinked mentions keep theirs and never match inside a note.
-- **By meaning**: up to 8 blocks the semantic index finds closest in meaning
-  (§13.6), leaving out what Matches lists, once the query has three
-  characters and the typing pauses. While the index fills, the group says
-  how far it has got.
+- **The text**: blocks whose text or note holds what is typed: the phrase
+  first, and nodes one of whose other names holds it, then every word
+  somewhere, then blocks holding most of its trigrams, so a typo still
+  finds ("lusomra" finds Lusomar). Accents don't count. Two letters take a
+  prefix search. A tag whose name holds the query lists what carries it.
+  It reads an index of its own (trigrams over text and note, V31), so the
+  pickers and unlinked mentions keep theirs and never match inside a note.
+- **The meaning**: the blocks the semantic index finds closest (§13.6),
+  once the query has three characters.
 
-The arrow keys move through both groups as one list. Enter opens a result:
+A block named exactly what was typed comes first. The rest rank by meaning,
+lifted by how many of the query's words they hold, a plural aside; up to 10,
+anything far below the best left out. Under three characters, or with no
+index, the text alone. While the index fills, a line above the list says how
+far it has got. Each result marks the words it shares with the query.
+
+The arrow keys move through the list. Enter opens a result:
 it hoists to its block, or opens a tag's page. Opened while a row is being
 edited, the box offers Cmd+Enter (or Cmd+click), which inserts a link to the
 result at the caret, as an @-mention does; undo takes it out. Results leave
@@ -3290,8 +3294,8 @@ off to bed" comes back for "tired", and for "cansado".
   the ones that are gone. The model unloads after ten minutes with nothing
   to do.
 - **Search** answers over what is indexed so far, with how far indexing has
-  got (the `semantic_search` and `semantic_status` channels).
-- **Where it shows**: global search's By meaning group (§13.5, S3, built),
+  got (Cmd+F's `search_all`, and the `semantic_status` channel).
+- **Where it shows**: global search's one list (§13.5, S3, built),
   and the search-node Meaning criterion (§6.7, S4, built): the executor
   asks the worker for a scored candidate pool, compiles the clause into
   the one SQL statement, and orders the results by score. The box shows two groups for

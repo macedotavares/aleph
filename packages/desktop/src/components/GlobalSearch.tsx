@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
-import { useSearchMatches } from '../hooks/useSearchMatches.js'
-import { MIN_MEANING_CHARS, useSemanticSearch, useSemanticStatus } from '../hooks/useSemanticSearch.js'
+import { useSearchAll } from '../hooks/useSearchAll.js'
+import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -23,9 +23,10 @@ interface GlobalSearchProps {
 const isTagBlock = (r: BlockWithPlacement) => r.placement.parentId === TAGS_BLOCK_ID
 
 /**
- * Cmd+F (docs/plans/s3-search-box.md): two groups under one box. Matches is
- * what the text holds, as you type; By meaning is what the semantic index
- * finds that Matches doesn't list. One list for the arrow keys.
+ * Cmd+F (docs/plans/s3-search-box.md): one list under the box, what the text
+ * holds and what the meaning index finds, merged and ranked in the main
+ * process (your word, 2026-10-14). While the index fills, a line says how
+ * far it has got.
  */
 export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }: GlobalSearchProps) {
   const [query, setQuery] = useState(initialQuery)
@@ -37,16 +38,8 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
   useOverlayLeave(backdropRef)
   const { jumpToBlock, navigateToTag } = useNavigationContext()
 
-  const matches = useSearchMatches(query)
-  const matchIds = useMemo(() => matches.map((r) => r.block.id), [matches])
-  const meaning = useSemanticSearch(query, matchIds)
+  const { results, pending } = useSearchAll(query)
   const status = useSemanticStatus()
-  // Matches may land after By meaning asked: what it lists is shown once.
-  const byMeaning = useMemo(() => {
-    const listed = new Set(matchIds)
-    return meaning.results.filter((r) => !listed.has(r.block.id))
-  }, [meaning.results, matchIds])
-  const results = useMemo(() => [...matches, ...byMeaning], [matches, byMeaning])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -166,9 +159,8 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
   }
 
   const typed = query.trim()
-  const meaningShown = typed.length >= MIN_MEANING_CHARS && status !== null && status.model !== null
   const filling = status !== null && status.model !== null && status.total > 0 && status.indexed < status.total
-  const nothing = results.length === 0 && !meaning.pending
+  const nothing = results.length === 0 && !pending
 
   return (
     <div
@@ -199,29 +191,12 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
         </div>
         {typed !== '' && (
           <div className="global-search-results">
-            {nothing ? (
-              <div className="global-search-empty">No results</div>
-            ) : (
-              <>
-                {matches.length > 0 && (
-                  <>
-                    {meaningShown && <div className="global-search-group-label">Matches</div>}
-                    {matches.map((r, i) => row(r, i))}
-                  </>
-                )}
-                {meaningShown && (byMeaning.length > 0 || filling) && (
-                  <>
-                    <div className="global-search-group-label">By meaning</div>
-                    {filling && (
-                      <div className="global-search-group-note">
-                        Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
-                      </div>
-                    )}
-                    {byMeaning.map((r, i) => row(r, matches.length + i))}
-                  </>
-                )}
-              </>
+            {filling && (
+              <div className="global-search-group-note">
+                Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
+              </div>
             )}
+            {nothing ? <div className="global-search-empty">No results</div> : results.map((r, i) => row(r, i))}
           </div>
         )}
         {insertTarget !== null && typed !== '' && results.length > 0 && (
