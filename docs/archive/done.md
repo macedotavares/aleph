@@ -7,6 +7,15 @@ Older history: [`fixes-and-improvements.md`](./fixes-and-improvements.md), the
 backlog before 2026-09-25, and [`roadmap-shipped.md`](./roadmap-shipped.md), the
 shipped stage write-ups.
 
+## 2026-10-14, labelled web links
+
+- [x] [FEATURE] (Outliner) A web link with a label: a selection becomes `[[https://…][text]]`, Org's own form, which Emacs opens. Filed 2026-10-12 from the selection toolbar's extras, your answer: on its own.
+  Claude, filing: Aleph reads bare web addresses today (`lib/render-links.ts`), and links with a label only to nodes (`id:`) and files (`file:`), so this is a link form in the reader, the writer, the renderer and the editor: drawn as the label, opened with Cmd+click as a bare address is, its address edited where a pill's label is. Then a Link button choice in the toolbar, node or address.
+  Your answer, 2026-10-13: a URL pasted over selected text makes it the label of a link to that address, as in Notion and Obsidian, and the toolbar's Link picker takes a typed or pasted address beside its node search. Cmd+click opens it; Link on a selection inside it edits the address.
+  Claude, 2026-10-14, autopilot: sized, not started. It reaches the link tokenizer (`render-links.ts`), the editor's DOM serialisation, paste, the toolbar's Link picker, Cmd+click, the main process's link stripping (search text, labels) and the rows clipboard, on the pill and caret surface; a session with you near, for the feel of editing inside a label.
+  Your answer, 2026-10-14: the label is edited in place, and typing at its very start or end writes plain text beside the link, as in Notion; only typing inside the label changes it.
+  Status: done 2026-10-14. `[[https://…][label]]` reads as its label, drawn in a web address's look with the address in its tooltip, and opens on Cmd+click, once; a plain click puts the caret in it. `[[https://…]]`, as Emacs writes a link with no label, reads as its address. The label is edited in place, and typing at either edge lands beside the link (Chromium's own rule for a link, measured, a dead key's accent included). An address pasted over selected text links it, over a selection inside a link changes its address, each one undo step. The Link picker (`@` or Link on a selection) takes a typed or pasted address ("Link to …"), and inside a link opens on its address, selected, with Remove link. A pill or a chip lands beside a link, never in its label; Cmd+B takes the link whole. An address with a bracket is escaped as Org 9.8.7 escapes it (checked in batch Emacs). Search, labels and breadcrumbs read the label; rows copied to Mail or Notion carry a real link. Found on the way and fixed: the picker's search never took the focus (it is hidden until placed), so keys typed after Link went nowhere until a click in the box. `e2e/web-links.spec.ts`, `web-links.test.ts`, `org-web-link.test.ts`.
+
 ## 2026-10-14, the evening's Inbox and the drag across panes
 
 - [x] [BUG] (Outliner) Cmd+click and Shift+click on a pill open nothing. A new tab (W1) and the side pane (W3) should open. Filed 2026-10-14, from your answer on the entry below: "None of those work. I just tested."
