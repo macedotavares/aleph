@@ -53,6 +53,7 @@ import { readActions, useProvideActions } from './lib/action-registry.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
 import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
+import { RowLayoutScope, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
@@ -780,7 +781,10 @@ function SidePane({ onClose }: { onClose: () => void }) {
       </div>
       <main className="app-main app-main--side" ref={scroller}>
         <div className="app-main-inner">
-          <ViewBody key={scope} view={view} side />
+          {/* Its rows morph within the pane alone (lib/row-layout-group.ts). */}
+          <RowLayoutScope.Provider value={SIDE_ROW_LAYOUT_GROUP}>
+            <ViewBody key={scope} view={view} side />
+          </RowLayoutScope.Provider>
         </div>
       </main>
     </aside>

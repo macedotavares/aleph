@@ -1,4 +1,4 @@
-import type { ContextType } from 'react'
+import { createContext, type Context, type ContextType } from 'react'
 import type { LayoutGroupContext } from 'motion/react'
 
 // The outline's rows share one motion layout group, which the shell provides
@@ -36,3 +36,18 @@ const rowLayoutGroup: Group = {
 
 /** The value the shell provides: the group, and no `forceRender`, which `AnimatePresence` would call at every collapse's end. */
 export const ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group: rowLayoutGroup }
+
+/**
+ * The side pane's rows (W3): the same group, so an edit still measures every
+ * row in both panes before it commits, with layout ids of their own. A row's
+ * `layoutId` is its placement's key, the same in both panes, so a row dropped
+ * from the pane into the page morphed from where it stood in the pane; the
+ * caret, landing in it while it stood out there, scrolled the page sideways,
+ * title and breadcrumbs with it (2026-10-14).
+ */
+export const SIDE_ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group: rowLayoutGroup, id: 'side-pane' }
+
+/** Which of the two a shell provides to its rows: the side pane sets it. */
+type RowLayout = ContextType<typeof LayoutGroupContext>
+
+export const RowLayoutScope: Context<RowLayout> = createContext<RowLayout>(ROW_LAYOUT_GROUP)

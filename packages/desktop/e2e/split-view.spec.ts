@@ -131,3 +131,118 @@ test('a row dragged from the page into the pane lands there, and only the pane u
     await ws.close()
   }
 })
+
+// Drops from the pane into the page (2026-10-14, your report): an empty day
+// took the line in its References and the row landed in the referencing
+// row's page; an empty page drew the line over its breadcrumbs; the dropped
+// row morphed in from the pane, and the caret, landing in it out there,
+// scrolled the page sideways, title and breadcrumbs with it; and Cmd+Z took
+// back the typing before the drop first.
+const H = (lvl: number, title: string, id: string) => `${'*'.repeat(lvl)} ${title}\n${drawer(id)}`
+const DAY = 'w3d00000-0000-4000-a000-0000000000d1'
+const today = new Date()
+const DROPS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}${H(3, 'Source', 'w3d00000-0000-4000-a000-000000000001')}${H(4, 'Item A', 'w3d00000-0000-4000-a000-000000000002')}${H(4, 'Item B', 'w3d00000-0000-4000-a000-000000000003')}${H(3, 'Target', 'w3d00000-0000-4000-a000-000000000004')}${H(4, 'Existing', 'w3d00000-0000-4000-a000-000000000005')}${H(3, 'Empty', 'w3d00000-0000-4000-a000-000000000006')}${H(3, `Mentions [[id:${DAY}][${today.getDate()}]] here`, 'w3d00000-0000-4000-a000-000000000007')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}${H(3, String(today.getFullYear()), 'w3d00000-0000-4000-a000-0000000000a1')}${H(4, today.toLocaleString('en-GB', { month: 'long' }), 'w3d00000-0000-4000-a000-0000000000a2')}${H(5, String(today.getDate()), DAY)}`
+
+const headings = (dir: string) =>
+  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => /^\*+ (Source|Target|Existing|Empty|Item|\d+$)/.test(l)).join(' | ')
+
+async function sourceToTheSide(page: Page) {
+  await gotoSection(page, 'Home')
+  await text(main(page), 'Source').click({ button: 'right' })
+  await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+  await expect(text(side(page), 'Item A')).toBeVisible()
+}
+
+/** Presses an item's bullet in the pane and moves to (x, y), the button held. */
+async function pickUpInPane(page: Page, item: string, x: number, y: number) {
+  const row = side(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${item}$`) }) }).first()
+  const b = (await row.locator('.outline-item-bullet').first().boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x, y, { steps: 15 })
+}
+
+test('a row dropped from the pane on an empty day lands in the day, its line on the add row', async () => {
+  const ws = await launchWith(DROPS)
+  try {
+    const { page } = ws
+    await sourceToTheSide(page)
+    await gotoSection(page, 'Calendar')
+    await expect(main(page).locator('.references-section')).toBeVisible()
+    const add = (await main(page).locator('.outline-item-add-row').first().boundingBox())!
+    const refs = (await main(page).locator('.references-section').boundingBox())!
+    await pickUpInPane(page, 'Item A', add.x + 40, add.y + add.height / 2)
+    const line = (await page.locator('.outliner-dnd-indicator').boundingBox())!
+    expect(Math.abs(line.y - add.y)).toBeLessThan(6)
+    expect(line.y).toBeLessThan(refs.y)
+    await page.mouse.up()
+    await expect(text(main(page), 'Item A')).toBeVisible()
+    await expect.poll(() => headings(ws.dir)).toContain(`***** ${today.getDate()} | ****** Item A`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row dropped from the pane on an empty page: the line under the title, the page stays put', async () => {
+  const ws = await launchWith(DROPS)
+  try {
+    const { page } = ws
+    await sourceToTheSide(page)
+    await main(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Empty$/ }) }).first().locator('.outline-item-bullet').first().dblclick()
+    const title = main(page).locator('.hoist-title')
+    await expect(title).toHaveText('Empty')
+    // The title flies in from the row (the hoist's morph): measured once it lands.
+    await page.waitForTimeout(700)
+    const t = (await title.boundingBox())!
+    await pickUpInPane(page, 'Item B', t.x + 40, t.y + t.height + 30)
+    const line = (await page.locator('.outliner-dnd-indicator').boundingBox())!
+    expect(line.y).toBeGreaterThan(t.y + t.height)
+    // The title and the scroller, frame by frame, from the release.
+    const frames = page.evaluate(() => new Promise<Array<{ x: number; scroll: number }>>((resolve) => {
+      const out: Array<{ x: number; scroll: number }> = []
+      const start = performance.now()
+      const tick = () => {
+        const el = document.querySelector('.app-main:not(.app-main--side) .hoist-title')
+        const scroller = document.querySelector<HTMLElement>('.app-main:not(.app-main--side)')
+        out.push({ x: Math.round(el?.getBoundingClientRect().x ?? -1), scroll: scroller?.scrollLeft ?? -1 })
+        if (performance.now() - start < 600) requestAnimationFrame(tick)
+        else resolve(out)
+      }
+      requestAnimationFrame(tick)
+    }))
+    await page.mouse.up()
+    expect(new Set((await frames).map((f) => `${f.x},${f.scroll}`))).toEqual(new Set([`${Math.round(t.x)},0`]))
+    await expect(text(main(page), 'Item B')).toBeVisible()
+    await expect.poll(() => headings(ws.dir)).toContain('*** Empty | **** Item B')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Cmd+Z after a drop from the pane takes back the drop, then the typing before it', async () => {
+  const ws = await launchWith(DROPS)
+  try {
+    const { page } = ws
+    await sourceToTheSide(page)
+    await main(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Target$/ }) }).first().locator('.outline-item-bullet').first().dblclick()
+    await expect(main(page).locator('.hoist-title')).toHaveText('Target')
+    await text(main(page), 'Existing').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' typed')
+    const row = (await text(main(page), 'Existing typed').boundingBox())!
+    await pickUpInPane(page, 'Item A', row.x + 10, row.y + row.height - 2)
+    await page.mouse.up()
+    await expect(text(main(page), 'Item A')).toBeVisible()
+
+    await page.keyboard.press('Meta+z')
+    await expect(text(side(page), 'Item A')).toBeVisible()
+    await expect(text(main(page), 'Existing typed')).toBeVisible()
+    await page.keyboard.press('Meta+z')
+    await expect(text(main(page), 'Existing')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

@@ -3,6 +3,7 @@ import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import {
+  flushTextEdit,
   historyStore,
   recordMovePlacement,
   recordReifyPlacementToWrapper,
@@ -211,30 +212,68 @@ export function useOutlinerDnD({
       return null
     }
 
-    // Eligible anchor rows: the dragged subtree left out, and value rows,
-    // which can't host a placement.
+    // A row shown away from its place in the tree: a References entry, a
+    // search result, a value, or a past version's row. A drop beside one of
+    // them, or beside a row under one, would land in that row's own parent
+    // somewhere else in the graph, so none anchors a drop (2026-10-14: a
+    // drop on an empty day snapped to its References and moved the row into
+    // the referencing row's page).
+    const AWAY_FROM_TREE = '[data-dnd-disabled="true"], [data-not-tree-position="true"]'
+
+    function inPageTree(row: VisibleRow): boolean {
+      return ancestorsOf(row).every((r) => !r.el.matches(AWAY_FROM_TREE))
+    }
+
+    // Eligible anchor rows: the page's own tree, the dragged subtree left
+    // out, and value rows, which can't host a placement.
     function candidateRows(): VisibleRow[] {
       const state = stateRef.current
       if (!state) return []
       const draggedSet = new Set(state.draggedBlockIds)
-      return visibleRows().filter((r) => !isInDraggedSubtree(r, draggedSet) && !isValueRow(r))
+      return visibleRows().filter((r) => !isInDraggedSubtree(r, draggedSet) && !isValueRow(r) && inPageTree(r))
+    }
+
+    /**
+     * A page with no rows of its own takes the drop as its first row: the
+     * line sits on its add row, where that row appears, or under its title.
+     * The container starts at the breadcrumbs, so its top drew the line over
+     * them (2026-10-14).
+     */
+    function emptyPageTarget(): DropTarget {
+      const page = hoistedBlockIdRef.current
+      const add = model.all().find((e) => e.kind === 'stop' && e.key === `stop:add:${page}`)?.el ?? null
+      const title = container!.querySelector<HTMLElement>('.hoist-title, .section-title')
+      const cr = container!.getBoundingClientRect()
+      let indicatorY = cr.top + 4
+      let indicatorLeft = cr.left + 24
+      let right = cr.right - 24
+      if (add) {
+        const ar = add.getBoundingClientRect()
+        const bullet = add.querySelector<HTMLElement>('.outline-item-bullet') ?? add
+        indicatorY = ar.top - 2
+        indicatorLeft = bullet.getBoundingClientRect().left + 12
+        right = ar.right
+      } else if (title) {
+        const tr = title.getBoundingClientRect()
+        indicatorY = tr.bottom + 2
+        indicatorLeft = tr.left
+        right = Math.max(tr.right, cr.right - 24)
+      }
+      return {
+        kind: 'placement',
+        newParentId: page,
+        newParentPlacementId: null,
+        insertBeforePlacementId: null,
+        indicatorY,
+        indicatorLeft,
+        indicatorWidth: Math.max(120, right - indicatorLeft),
+        invalid: false,
+      }
     }
 
     function placementTargetForAboveAll(rows: VisibleRow[]): DropTarget {
       const first = rows[0]
-      if (!first) {
-        const cr = container!.getBoundingClientRect()
-        return {
-          kind: 'placement',
-          newParentId: hoistedBlockIdRef.current,
-          newParentPlacementId: null,
-          insertBeforePlacementId: null,
-          indicatorY: cr.top + 4,
-          indicatorLeft: cr.left + 24,
-          indicatorWidth: Math.max(120, cr.width - 48),
-          invalid: false,
-        }
-      }
+      if (!first) return emptyPageTarget()
       const fr = first.el.getBoundingClientRect()
       const fLeft = bulletLeftOf(first)
       // Sit the 2px line above the first row in the inter-row gap rather
@@ -363,19 +402,7 @@ export function useOutlinerDnD({
       if (!state) return null
       const rows = candidateRows()
 
-      if (rows.length === 0) {
-        const cr = container!.getBoundingClientRect()
-        return {
-          kind: 'placement',
-          newParentId: hoistedBlockIdRef.current,
-          newParentPlacementId: null,
-          insertBeforePlacementId: null,
-          indicatorY: cr.top + 4,
-          indicatorLeft: cr.left + 24,
-          indicatorWidth: Math.max(120, cr.width - 48),
-          invalid: false,
-        }
-      }
+      if (rows.length === 0) return emptyPageTarget()
 
       // Drop-on-collapsed: switch from a horizontal line to "drop INTO
       // this row as last child" when the user dwells in the row's middle
@@ -593,6 +620,10 @@ export function useOutlinerDnD({
       // in from elsewhere land in their sorted place.
       const within = state.startParentBlockIds.every((p) => p === target.newParentId)
       if (within && !(await moveIntoSortedList(target.newParentId))) return
+      // The typing before the drag is its own step, undone after the drop's,
+      // as Enter's and Tab's are (`settleTextEdit`): left open, the next
+      // undo closed it on top of the drop and took it back first.
+      flushTextEdit()
       // One undo step for the whole drag, as a selection's Tab or Move to… is.
       await historyStore.batch('drop', () => movePlacements(state, target), state.draggedBlockIds[0] ?? null)
     }

@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useContext, useEffect, useRef } from 'react'
 import { LayoutGroupContext } from 'motion/react'
-import { ROW_LAYOUT_GROUP } from '../../lib/row-layout-group.js'
+import { RowLayoutScope } from '../../lib/row-layout-group.js'
 import { CollapseProvider } from '../../contexts/CollapseContext.js'
 import { PortalProvider } from '../../contexts/PortalContext.js'
 import { ReferencesProvider } from '../../contexts/ReferencesContext.js'
@@ -109,6 +109,7 @@ function ShellInner({
   children: React.ReactNode
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const rowLayout = useContext(RowLayoutScope)
   // What gets past the rows' own read-only state: typing, the editing
   // keys, cut, paste, drops. The rows keep their menus (an entry's holds
   // Restore and Delete for good).
@@ -119,8 +120,9 @@ function ShellInner({
   return (
     <OutlinerProvider containerRef={containerRef} readOnly={readOnly}>
       {/* One layout group for the rows, so an edit snapshots them all before
-          its commit (lib/row-layout-group.ts). */}
-      <LayoutGroupContext.Provider value={ROW_LAYOUT_GROUP}>
+          its commit; the side pane's rows take ids of their own
+          (lib/row-layout-group.ts). */}
+      <LayoutGroupContext.Provider value={rowLayout}>
         {hoistedBlockId != null ? (
           <ShellCanvasWithDnD
             containerRef={containerRef}

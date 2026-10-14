@@ -2620,7 +2620,15 @@ A row drags by its bullet, after 4 px; a press without a move is a click.
 - **Refused drops**: into the dragged subtree, a cycle through clones, and
   into or out of the Library's top level (reordering inside it is fine).
 - **After a drop**, the new parent opens and the first row takes focus.
-  Dropping on an empty view puts the rows at the end of the hoisted block.
+  Dropping on an empty view puts the rows at the end of the hoisted block,
+  the line on its add row. The drop and the typing before it are two undo
+  steps, the drop undone first.
+- **Where a drop lands**: beside the page's own rows. A row shown away from
+  its place (a References entry, a search result, a value) and the rows
+  under it take no drop (2026-10-14).
+- **Across panes** (W3): a row dragged from the side pane into the page, or
+  back, drops as within one; it appears in place, with no flight from the
+  other pane.
 
 Not draggable: value rows, rows on listing surfaces (References entries,
 Properties keys, search-clause targets), and anything in the sidebar. Search

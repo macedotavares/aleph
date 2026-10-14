@@ -225,6 +225,25 @@ Back and Forward, as a tab has.
   band's stuck-trail rule scoped to the page column.
 - Tests: `e2e/split-view.spec.ts`.
 
+**Drops from the side pane into the page** (2026-10-14, Miguel's report),
+three faults and the undo:
+(1) the drag hook took a References entry, or a row under one, as a drop
+anchor, so on an empty day the line drew in References and the row landed
+beside the referencing row, in its page; only rows at their own place in
+the page's tree anchor a drop now (`inPageTree`: no `data-dnd-disabled` or
+`data-not-tree-position` on the row or above it). (2) A page with no rows
+drew the line at its container's top, which is the breadcrumbs'; it sits on
+the page's add row now, or under its title (`emptyPageTarget`). (3) A row's
+`layoutId` is its placement's key, the same in both panes, and the panes
+shared one layout group, so a row dropped into the page morphed in from the
+pane; the caret, landing in it while it stood out there, scrolled the page
+sideways by some 400 px, title and breadcrumbs with it. The side pane's
+rows take ids of their own (`SIDE_ROW_LAYOUT_GROUP`, the same group, so an
+edit still measures both panes). And the undo: the drop recorded while the
+typing before it was still an open run, which the next undo closed on top
+of the drop and took back first; the drop closes it first now
+(`flushTextEdit`), as Enter and Tab do. `e2e/split-view.spec.ts`.
+
 **Cmd and Shift on every pill, and on a bullet's double click**
 (2026-10-14, from Miguel's Inbox and his test that "none of those work"):
 Cmd+click and Shift+click opened a link in a row's text only; a row resting
