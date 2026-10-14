@@ -6,8 +6,10 @@ calendar, with Aleph's own labels on screen; 2026-10-13, plan it and convert,
 the app reading only the new names, and a one-off script for `showoff.org`,
 dry-run on a copy with the counts compared before the live file is touched.
 
-**Status: built 2026-10-14.** The live files are converted with your
-go-ahead (Converting the files, step 2).
+**Status: built 2026-10-14**, and the live files converted the same day:
+`showoff.org` (11 months, 224 days) and `aleph-onboarding-2.org` (1 and 1),
+backed up first; the new build rebuilt its index from `showoff.org` and saved
+it unchanged.
 
 ## What changes in the file
 
