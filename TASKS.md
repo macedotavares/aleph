@@ -21,7 +21,7 @@ behind Next up, and each stage's design notes, live in
 
 Left of that order on 2026-10-14: labelled web links, row details in a sorted list and result paths (one drawer key, `:SHOW:`, waiting on your yes under Search), the datetree names, the graph canvas, A8, then MD2 → VZ2.
 
-**Now, your Inbox of 2026-10-14, at your word ("work on those items immediately")**: the serif face on pills (Styling), the pills' Cmd+click and Shift+click (Outliner, [BUG]), then Cmd+ and Shift+double-click on a bullet (Outliner), then Settings › Previews with the settings framework (App & settings, two entries).
+**Your Inbox of 2026-10-14** ✅ done the same day: the serif face on pills (Styling), the pills' Cmd+click and Shift+click (Outliner, [BUG]), Cmd+ and Shift+double-click on a bullet (Outliner), Settings › Previews with the settings framework (App & settings, two entries).
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
