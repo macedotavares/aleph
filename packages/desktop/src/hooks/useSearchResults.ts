@@ -1,10 +1,33 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useContext, useEffect, useRef, useState, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { holdsMeaningClause } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useSemanticFillSettled } from './useSemanticSearch.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
-import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { DataVersionContext, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { historyScope } from '../lib/history-scope.js'
+
+/**
+ * A node's query run once for what the writes left it: a node on screen
+ * twice (a sidebar pin that is also a row on Home) shares one run, where
+ * each ran its own (TASKS.md, Search, your answer of 2026-10-13). A run is
+ * shared while it is in flight and for a moment after, at the same writes,
+ * query and version in view, so a query that reads the clock never answers
+ * from long ago.
+ */
+const SHARE_MS = 2000
+const runs = new Map<string, { at: string; started: number; run: Promise<BlockWithPlacement[]> }>()
+
+function sharedRun(blockId: string, query: SearchQuery, listKey: string, at: string): Promise<BlockWithPlacement[]> {
+  const now = Date.now()
+  const last = runs.get(listKey)
+  if (last !== undefined && last.at === at && now - last.started < SHARE_MS) return last.run
+  const run = localDataService.executeSearchQuery(blockId, query)
+  runs.set(listKey, { at, started: now, run })
+  // A failed run isn't handed to the next caller.
+  run.catch(() => { if (runs.get(listKey)?.run === run) runs.delete(listKey) })
+  return run
+}
 
 interface SearchResultsOptions {
   /**
@@ -34,6 +57,7 @@ export function useSearchResults(
   { holdWithin, collapsed = false }: SearchResultsOptions = {},
 ) {
   const searchVersion = useTopicVersion(`search:${blockId}`)
+  const { getVersion } = useContext(DataVersionContext)
   // Every row calls this hook. Only one with a query listens for writes; the
   // rest stay on their own topic, which only a search node's config bumps.
   const writeTopic = collapsed ? GRAPH_SETTLED_TOPIC : GRAPH_CHANGED_TOPIC
@@ -104,9 +128,11 @@ export function useSearchResults(
     if (shown.current.key !== listKey) setLoading(true)
     const previous = shown.current.key === listKey ? shown.current.items : []
     const holding = holds && inside.current
+    // Every write moves this, whichever topic this node listens to.
+    const at = `${getVersion(GRAPH_CHANGED_TOPIC)}:${searchVersion}:${fillTick}:${historyScope() ?? ''}`
     void (async () => {
       try {
-        const fresh = await localDataService.executeSearchQuery(blockId, query)
+        const fresh = await sharedRun(blockId, query, listKey, at)
         const next = holding ? await keepLeavers(previous, fresh) : { items: fresh, held: new Set<string>() }
         if (cancelled) return
         // The user may have moved on while the query ran.
@@ -123,7 +149,7 @@ export function useSearchResults(
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed, fillTick, land])
+  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed, fillTick, land, getVersion])
 
   return { items, loading }
 }

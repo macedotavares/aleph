@@ -160,3 +160,45 @@ test('a collapsed search node catches up once typing stops, and is current when 
     await ws.close()
   }
 })
+
+// A node on screen twice, a sidebar pin that is also a row on Home, ran its
+// query twice after each write; it runs once (TASKS.md, Search, your answer
+// of 2026-10-13). Counted at the main process, where every renderer call
+// arrives on one channel.
+const PINNED = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PLUMBING}][Plumbing]]
+** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Plumbing
+${drawer(PLUMBING, query('{"kind":"text","text":"plumber"}'))}*** Call the plumber
+`
+
+test('a search node pinned and on Home runs its query once after a write', async () => {
+  const ws = await launchWith(PINNED)
+  const { page, app } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.sidebar-pinned-title', { hasText: 'Plumbing' })).toBeVisible()
+    await expect(searchItem(page, 'Plumbing')).toBeVisible()
+    await app.evaluate(({ ipcMain }) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+      const inner = handlers.get('aleph:invoke')!
+      const g = globalThis as unknown as { runs: string[] }
+      g.runs = []
+      handlers.set('aleph:invoke', (event: unknown, channel: string, args: { blockId?: string }) => {
+        if (channel === 'execute_search_query') g.runs.push(args.blockId ?? '')
+        return inner(event, channel, args)
+      })
+    })
+    const runs = () => app.evaluate(() => (globalThis as unknown as { runs: string[] }).runs.length)
+    await homeEditor(page, 'Call the plumber').click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' now', { delay: 30 })
+    // Both are collapsed: each waits for the writes to settle, a second.
+    await expect.poll(runs, { timeout: 5000 }).toBeGreaterThan(0)
+    await page.waitForTimeout(2500)
+    expect(await runs()).toBe(1)
+  } finally {
+    await ws.close()
+  }
+})
