@@ -6,8 +6,6 @@ import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
-import type { CalendarMeta } from '../lib/calendar.js'
-import { formatDayLabel } from '../lib/calendar.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { listingRow } from '../lib/decoration.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -154,7 +152,6 @@ interface OutlineItemProps {
   // this block's parent. Passed through the tree so hoisting captures the full path.
   ancestorIds: string[]
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
-  calendarMeta: CalendarMeta | null
   parentIsCalendarBlock?: boolean
   // Override the key under which collapse state is stored for this row.
   // Used for cycle occurrences (`cycle:<path>`) so each rendering of the
@@ -188,8 +185,7 @@ interface OutlineItemProps {
   // Decoration overrides — applied on top of the per-role default
   // computed by `useBlockDecoration`. Phase A: type only, no consumer
   // reads it yet. Phase B: OutlineItem internally translates legacy
-  // props (`disableMorph`, `calendarMeta`-derived
-  // contentLabel) into this shape and merges callers' explicit
+  // props (`disableMorph`) into this shape and merges callers' explicit
   // overrides last.
   /**
    * Kind of the block this row sits under. Only the parent knows it, and a
@@ -259,7 +255,6 @@ function OutlineItemRow({
   viewPrev,
   ancestorIds,
   onHoist,
-  calendarMeta,
   parentIsCalendarBlock,
   collapseKey,
   disableMorph,
@@ -285,9 +280,6 @@ function OutlineItemRow({
     placement: item.placement,
     ancestorIds,
     parentKind,
-    calendarContext: calendarMeta
-      ? { year: calendarMeta.year, monthName: calendarMeta.monthName }
-      : undefined,
   })
   const { readOnly } = useOutlinerContext()
   const decoration = (() => {
@@ -681,17 +673,6 @@ function OutlineItemRow({
   ])
 
   const isCalendarBlock = decoration.bullet === 'calendar-readonly'
-  // Children of calendar blocks need calendarMeta propagation. Year's
-  // children are months (carry year only); month's children are days
-  // (carry year + monthName); day's children are normal blocks.
-  let childCalendarMeta: CalendarMeta | null = null
-  if (role.role === 'calendar') {
-    if (role.depth === 'year') {
-      childCalendarMeta = { year: parseInt(item.block.content, 10) }
-    } else if (role.depth === 'month' && calendarMeta?.year != null) {
-      childCalendarMeta = { year: calendarMeta.year, monthName: item.block.content }
-    }
-  }
 
   // Rendering + reference counts subscribed to `block:<id>` so the row
   // updates immediately when references/clones are added or removed
@@ -2875,7 +2856,6 @@ function OutlineItemRow({
               selfIndex={index}
               ancestorIds={[...ancestorIds, item.block.id]}
               onHoist={onHoist}
-              calendarMeta={childCalendarMeta}
               parentIsCalendarBlock
               disableMorph={!decoration.motion}
             />
@@ -3301,7 +3281,6 @@ function OutlineItemRow({
                 viewPrev={prev}
                 ancestorIds={[...ancestorIds, item.block.id]}
                 onHoist={onHoist}
-                calendarMeta={childCalendarMeta}
                 collapseKey={childCollapseKey}
                 disableMorph={childDisableMorph}
               />

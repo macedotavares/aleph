@@ -18,8 +18,8 @@ const SOURCE =
   `*** [[id:${DAY}][25]]\n` +
   h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
   h(3, '2026', 'fe100000-0000-4000-a000-000000000001') +
-  h(4, 'September', 'fe100000-0000-4000-a000-000000000002') +
-  h(5, '25', DAY) +
+  h(4, '2026-09 September', 'fe100000-0000-4000-a000-000000000002') +
+  h(5, '2026-09-25 Friday', DAY) +
   h(6, 'Something happened', 'fe100000-0000-4000-a000-000000000004')
 
 test('a pinned day reads with its weekday and month in the sidebar', async () => {

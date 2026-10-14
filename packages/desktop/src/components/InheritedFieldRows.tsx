@@ -75,7 +75,6 @@ export function InheritedFieldRows({
               selfIndex={definitions.indexOf(def)}
               ancestorIds={ancestorIds}
               onHoist={onHoist}
-              calendarMeta={null}
               decorationOverrides={{ ...listingRow({ editors: false }), notes: false, referenceCount: false }}
               asClonePill
               onDetachOverride={() => {}}

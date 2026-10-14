@@ -41,8 +41,8 @@ const SOURCE = `* Root
 :CREATED: ${STAMP}
 :END:
 *** 2026
-**** September
-***** 24
+**** 2026-09 September
+***** 2026-09-24 Thursday
 :PROPERTIES:
 :ID: ${DAY}
 :CREATED: ${STAMP}
@@ -52,7 +52,7 @@ const SOURCE = `* Root
 :ID: ${MEXICO}
 :CREATED: ${STAMP}
 :END:
-***** 25
+***** 2026-09-25 Friday
 :PROPERTIES:
 :ID: ${OTHER_DAY}
 :CREATED: ${STAMP}
@@ -97,8 +97,8 @@ describe('an @-mention alone, under a parent that already holds the block', () =
       return serializeWorkspace(ctx.db)
     })
     withDb(text, ctx => {
-      // A day block earns no :ID:, so it is found again by its label.
-      const day = ctx.db.prepare("SELECT id FROM blocks WHERE content = '24'").pluck().get() as string
+      // The day, found again by its heading.
+      const day = ctx.db.prepare("SELECT id FROM blocks WHERE content = '2026-09-24 Thursday'").pluck().get() as string
       expect(contents(ctx, day)).toEqual(['Mexico', `[[id:${MEXICO}][Mexico]]`])
     })
   })

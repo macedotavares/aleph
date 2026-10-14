@@ -4,21 +4,21 @@
 // Home's row did nothing (TASKS.md, Sidebar, 2026-10-05).
 
 import { expect, test } from '@playwright/test'
+import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const JOSE = 'sr000000-0000-4000-a000-000000000001'
 const now = new Date()
-const MONTH = now.toLocaleString('en-US', { month: 'long' })
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** José Silva  :pessoa:
 ${drawer(JOSE)}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${now.getFullYear()}
-**** ${MONTH}
-***** ${now.getDate()}
+**** ${monthHeading(now.getFullYear(), now.getMonth() + 1)}
+***** ${dayHeading(now.getFullYear(), now.getMonth() + 1, now.getDate())}
 ****** link para [[id:${JOSE}][José Silva]]
 ${drawer('sr000000-0000-4000-a000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa

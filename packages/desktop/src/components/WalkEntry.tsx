@@ -175,7 +175,6 @@ function OpenWalk({ walk, index, dated, initiallyOpen, onHoist, onKept, onDiscar
                 selfIndex={index}
                 ancestorIds={[]}
                 onHoist={(blockId) => jump(blockId)}
-                calendarMeta={null}
                 disableMorph
                 decorationOverrides={listingRow({ editors: true })}
                 rowExtrasAppend={s.block === walk.end ? undefined : (
@@ -227,7 +226,6 @@ function KeptWalk({ row, index, meta, select, onHoist }: { row: BlockWithPlaceme
         selfIndex={0}
         ancestorIds={[]}
         onHoist={(blockId) => jump(blockId)}
-        calendarMeta={null}
         disableMorph
         decorationOverrides={listingRow({ editors: true })}
         rowExtrasAppend={<span className="walk-entry-meta walk-entry-meta--kept">{meta}</span>}

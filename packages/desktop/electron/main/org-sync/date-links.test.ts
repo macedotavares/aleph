@@ -39,7 +39,7 @@ const HEAD = `* Root
 :END:
 `
 
-const DAY_WITH_BODY = (level: number) => `${'*'.repeat(level)} 24
+const DAY_WITH_BODY = (level: number) => `${'*'.repeat(level)} 2026-09-24 Thursday
 :PROPERTIES:
 :ID: ${DAY}
 :CREATED: ${STAMP}
@@ -53,10 +53,10 @@ const CALENDAR_OPEN = `** Calendar
 :CREATED: ${STAMP}
 :END:
 *** 2026
-**** September
+**** 2026-09 September
 `
 
-const NEXT = `***** 25
+const NEXT = `***** 2026-09-25 Friday
 :PROPERTIES:
 :ID: ${NEXT_DAY}
 :CREATED: ${STAMP}
@@ -122,7 +122,7 @@ describe('an @-mention of a day, alone on its row', () => {
     withDb(text, ctx => {
       // The 25th earns no :ID: once nothing links to it, so it is found again
       // by its label.
-      const next = ctx.db.prepare("SELECT id FROM blocks WHERE content = '25'").pluck().get() as string
+      const next = ctx.db.prepare("SELECT id FROM blocks WHERE content = '2026-09-25 Friday'").pluck().get() as string
       expect(contents(ctx, next)).toEqual(['a note', LINK])
       expect(parentsOf(ctx, DAY)).toHaveLength(1)
     })
@@ -130,7 +130,7 @@ describe('an @-mention of a day, alone on its row', () => {
 
   it('a month is refused the same way', () => {
     withDb(SOURCE, ctx => {
-      const month = ctx.db.prepare("SELECT id FROM blocks WHERE content = 'September'").pluck().get() as string
+      const month = ctx.db.prepare("SELECT id FROM blocks WHERE content = '2026-09 September'").pluck().get() as string
       const last = getChildren(ctx, NEXT_DAY).at(-1)?.placement.position ?? null
       const row = createBlock(ctx, `[[id:${month}][September]]`, null, NEXT_DAY, generateKeyBetween(last, null))
       expect(() => convertToClone(ctx, row.placement.id, month)).toThrow()
@@ -154,7 +154,7 @@ describe('a day an older build filed in the Library', () => {
     const text = withDb(FILED_BODY_IN_LIBRARY, ctx => serializeWorkspace(ctx.db))
     expect(text).not.toContain(`[[id:${DAY}]`)
     // Nothing links to the day any more, so it goes back to a plain heading.
-    expect(withoutPropertyDrawers(text)).toContain('**** September\n***** 24\n****** breakfast with Ana\n')
+    expect(withoutPropertyDrawers(text)).toContain('**** 2026-09 September\n***** 2026-09-24 Thursday\n****** breakfast with Ana\n')
   })
 })
 
@@ -192,7 +192,7 @@ describe('a day clone from before dates were links', () => {
 
 describe('a tagged day', () => {
   it('is not filed in the Library by the load backfill', () => {
-    const tagged = SOURCE.replace('***** 24\n', '***** 24  :diary:\n')
+    const tagged = SOURCE.replace('***** 2026-09-24 Thursday\n', '***** 2026-09-24 Thursday  :diary:\n')
     withDb(tagged, ctx => {
       expect(parentsOf(ctx, DAY)).not.toContain(LIBRARY_BLOCK_ID)
     })

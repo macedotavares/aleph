@@ -3,6 +3,7 @@
 // node hoisted from today's page came back out into the Library.
 
 import { expect, test } from '@playwright/test'
+import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
 
@@ -12,15 +13,14 @@ const ANA = 'hr000000-0000-4000-a000-000000000001'
 const RUI = 'hr000000-0000-4000-a000-000000000002'
 
 const now = new Date()
-const MONTH = now.toLocaleString('en-US', { month: 'long' })
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Rui  :person:
 ${drawer(RUI)}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${now.getFullYear()}
-**** ${MONTH}
-***** ${now.getDate()}
+**** ${monthHeading(now.getFullYear(), now.getMonth() + 1)}
+***** ${dayHeading(now.getFullYear(), now.getMonth() + 1, now.getDate())}
 ****** Ana  :person:
 ${drawer(ANA)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person

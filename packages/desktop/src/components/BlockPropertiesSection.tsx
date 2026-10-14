@@ -223,7 +223,6 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         selfIndex={propertyDefBlocks.findIndex(b => b.block.id === defBlock.block.id)}
                         ancestorIds={[PROPERTIES_BLOCK_ID]}
                         onHoist={onHoist}
-                        calendarMeta={null}
                         // A key cell names the property; its note would crowd
                         // the table. The definition's note shows on its page.
                         // Its bullet takes the colour of the tag that brings

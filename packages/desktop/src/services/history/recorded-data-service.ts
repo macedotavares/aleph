@@ -25,7 +25,6 @@ import type {
   BlockWithPlacement,
   CaptureDraft,
   CalendarPath,
-  CalendarYear,
   GraphData,
   GraphPosition,
   Placement,
@@ -159,7 +158,6 @@ export class RecordedLocalDataService implements LocalDataService {
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath> {
     return this.raw.getOrCreateDate(year, month, day)
   }
-  getCalendarTree(): Promise<CalendarYear[]> { return this.raw.getCalendarTree() }
   getDayChildCounts(year: number, month: number) { return this.raw.getDayChildCounts(year, month) }
   isCalendarBlock(blockId: string) { return this.raw.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return this.raw.getBlockAncestors(blockId) }

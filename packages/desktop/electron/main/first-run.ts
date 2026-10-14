@@ -10,13 +10,14 @@
 // needs is filled in here:
 //   {{id:name}}   a fresh id, the same one for each use of the name
 //   {{year}} {{month}} {{day}}   today on the user's clock, as the calendar
-//                                names it ("2026", "October", "12")
+//                                heads it ("2026", "2026-10 October",
+//                                "2026-10-12 Monday")
 //   {{today}}     today as a link to it is labelled ("Monday, 12 October")
 // Lines before the first heading are notes for whoever edits the template,
 // and are dropped.
 
 import { randomUUID } from 'node:crypto'
-import { MONTH_NAMES, formatDayLabel } from '@aleph/shared'
+import { MONTH_NAMES, dayHeading, formatDayLabel, monthHeading } from '@aleph/shared'
 import template from './first-run.org?raw'
 
 export function firstRunOrg(today: Date = new Date(), newId: () => string = randomUUID): string {
@@ -25,8 +26,8 @@ export function firstRunOrg(today: Date = new Date(), newId: () => string = rand
   const month = MONTH_NAMES[today.getMonth()]!
   return body.replace(/\{\{(id:[\w-]+|year|month|day|today)\}\}/g, (_match, key: string) => {
     if (key === 'year') return String(today.getFullYear())
-    if (key === 'month') return month
-    if (key === 'day') return String(today.getDate())
+    if (key === 'month') return monthHeading(today.getFullYear(), today.getMonth() + 1)
+    if (key === 'day') return dayHeading(today.getFullYear(), today.getMonth() + 1, today.getDate())
     if (key === 'today') return formatDayLabel(today.getDate(), month, today.getFullYear())
     const name = key.slice('id:'.length)
     let id = ids.get(name)

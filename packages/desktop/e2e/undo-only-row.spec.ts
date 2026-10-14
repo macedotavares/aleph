@@ -19,8 +19,8 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting with Marta
 ${drawer(MEETING, `:when: [[id:${DAY}][2026-10-08]]\n`)}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
-**** October
-***** 8
+**** 2026-10 October
+***** 2026-10-08 Thursday
 ${drawer(DAY)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** when
 ${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`

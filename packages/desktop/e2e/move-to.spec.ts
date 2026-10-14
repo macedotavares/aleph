@@ -87,7 +87,7 @@ test('offers no destination inside the row itself, and moves to Today', async ()
     await page.waitForTimeout(1500)
     // Under today's day node (Calendar › year › month › day), with its
     // child still under it.
-    expect(org(ws.dir)).toMatch(/\*{5} \d+\n\*{6} Ideas\n\*{7} Dune sequel/)
+    expect(org(ws.dir)).toMatch(/\*{5} \d{4}-\d{2}-\d{2} \w+\n\*{6} Ideas\n\*{7} Dune sequel/)
   } finally {
     await ws.close()
   }

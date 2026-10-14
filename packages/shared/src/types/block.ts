@@ -758,18 +758,6 @@ export interface BlockProperty {
   updatedAt: number
 }
 
-export interface CalendarYear {
-  id: string
-  year: number
-  months: CalendarMonth[]
-}
-
-export interface CalendarMonth {
-  id: string
-  month: number
-  name: string
-}
-
 export interface CalendarPath {
   dayId: string
   monthId: string

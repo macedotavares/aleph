@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
+import { dayHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
@@ -198,7 +199,7 @@ test('a walk that made something shows as Came by: Discard drops it, Keep makes 
       .map(m => m[1] ?? m[2]).filter(x => x !== undefined && ids.has(x))
     expect([...new Set(stops)]).toEqual(NODES.map(n => n.id))
     const today = new Date()
-    expect(file).toMatch(new RegExp(`\\*\\* ${today.getFullYear()}[\\s\\S]*\\*\\*\\*\\* ${today.getDate()}\\n[\\s\\S]*Why D`))
+    expect(file).toMatch(new RegExp(`\\*\\* ${today.getFullYear()}[\\s\\S]*\\*\\*\\*\\*\\* ${dayHeading(today.getFullYear(), today.getMonth() + 1, today.getDate())}\\n[\\s\\S]*Why D`))
 
     // Kept, the walk leaves the day's Walks: the trail is in the day's outline.
     await page.keyboard.press('Escape')

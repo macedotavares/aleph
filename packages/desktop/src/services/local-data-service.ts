@@ -42,7 +42,6 @@ import type {
   NodeNames,
   SemanticStatus,
   CalendarPath,
-  CalendarYear,
   GraphData,
   GraphPosition,
   Placement,
@@ -358,7 +357,6 @@ export interface LocalDataService {
   getOrCreateToday(): Promise<CalendarPath>
   peekToday(): Promise<CalendarPath | null>
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath>
-  getCalendarTree(): Promise<CalendarYear[]>
   getDayChildCounts(year: number, month: number): Promise<Array<[number, number]>>
   isCalendarBlock(blockId: string): Promise<boolean>
   getBlockAncestors(blockId: string): Promise<string[]>
@@ -632,7 +630,6 @@ class ElectronLocalDataService implements LocalDataService {
   getOrCreateToday() { return ipc.getOrCreateToday() }
   peekToday() { return ipc.peekToday() }
   getOrCreateDate(year: number, month: number, day: number) { return ipc.getOrCreateDate(year, month, day) }
-  getCalendarTree() { return ipc.getCalendarTree() }
   getDayChildCounts(year: number, month: number) { return ipc.getDayChildCounts(year, month) }
   isCalendarBlock(blockId: string) { return ipc.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
+import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
@@ -144,10 +145,10 @@ const today = new Date()
 const DROPS = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}${H(3, 'Source', 'w3d00000-0000-4000-a000-000000000001')}${H(4, 'Item A', 'w3d00000-0000-4000-a000-000000000002')}${H(4, 'Item B', 'w3d00000-0000-4000-a000-000000000003')}${H(3, 'Target', 'w3d00000-0000-4000-a000-000000000004')}${H(4, 'Existing', 'w3d00000-0000-4000-a000-000000000005')}${H(3, 'Empty', 'w3d00000-0000-4000-a000-000000000006')}${H(3, `Mentions [[id:${DAY}][${today.getDate()}]] here`, 'w3d00000-0000-4000-a000-000000000007')}** Calendar
-${drawer('00000000-0000-0000-0000-000000000003')}${H(3, String(today.getFullYear()), 'w3d00000-0000-4000-a000-0000000000a1')}${H(4, today.toLocaleString('en-GB', { month: 'long' }), 'w3d00000-0000-4000-a000-0000000000a2')}${H(5, String(today.getDate()), DAY)}`
+${drawer('00000000-0000-0000-0000-000000000003')}${H(3, String(today.getFullYear()), 'w3d00000-0000-4000-a000-0000000000a1')}${H(4, monthHeading(today.getFullYear(), today.getMonth() + 1), 'w3d00000-0000-4000-a000-0000000000a2')}${H(5, dayHeading(today.getFullYear(), today.getMonth() + 1, today.getDate()), DAY)}`
 
 const headings = (dir: string) =>
-  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => /^\*+ (Source|Target|Existing|Empty|Item|\d+$)/.test(l)).join(' | ')
+  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => /^\*+ (Source|Target|Existing|Empty|Item|\d{4}$|\d{4}-\d{2}-\d{2} \w+$)/.test(l)).join(' | ')
 
 async function sourceToTheSide(page: Page) {
   await gotoSection(page, 'Home')
@@ -180,7 +181,7 @@ test('a row dropped from the pane on an empty day lands in the day, its line on 
     expect(line.y).toBeLessThan(refs.y)
     await page.mouse.up()
     await expect(text(main(page), 'Item A')).toBeVisible()
-    await expect.poll(() => headings(ws.dir)).toContain(`***** ${today.getDate()} | ****** Item A`)
+    await expect.poll(() => headings(ws.dir)).toContain(`***** ${dayHeading(today.getFullYear(), today.getMonth() + 1, today.getDate())} | ****** Item A`)
   } finally {
     await ws.close()
   }

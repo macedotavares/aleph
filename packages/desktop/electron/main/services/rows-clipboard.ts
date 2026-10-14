@@ -17,8 +17,8 @@ import {
   PROPERTIES_BLOCK_ID,
   ROWS_CLIPBOARD_VERSION,
   TAGS_BLOCK_ID,
+  calendarLabel,
   codeTitle,
-  formatDayLabel,
   formatOrgLink,
   readWebLinkAt,
   type ClipboardSourceRow,
@@ -84,7 +84,7 @@ function copiedRoot(ctx: Ctx, row: ClipboardSourceRow, whole: boolean): CopiedRo
   if (depth === 1 || depth === 2) return null
   if (depth === 3) {
     if (whole) return null
-    return { kind: 'day', dayId: row.blockId, label: dayLabel(db, row.blockId, p.parent_id), placementId: row.placementId }
+    return { kind: 'day', dayId: row.blockId, label: dayLabel(db, row.blockId), placementId: row.placementId }
   }
   // A Library entry is the node's filing: what it stands for is the node.
   const asLink = !whole && (p.parent_id === LIBRARY_BLOCK_ID || isClonePlacement(ctx, row.placementId))
@@ -205,16 +205,10 @@ export function calendarDepth(db: Database, blockId: string): number | null {
   return null
 }
 
-/** A day's label, as a mention of it reads ("Wednesday, 7 October"). */
-function dayLabel(db: Database, dayId: string, monthId: string): string {
-  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-  const yearOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
-  const day = Number(String(content.get(dayId) ?? '').trim())
-  const month = String(content.get(monthId) ?? '').trim()
-  const yearId = yearOf.get(monthId) as string | undefined
-  const year = Number(String(yearId === undefined ? '' : (content.get(yearId) ?? '')).trim())
-  if (!Number.isFinite(day) || month === '' || !Number.isFinite(year)) return String(content.get(dayId) ?? '')
-  return formatDayLabel(day, month, year)
+/** A day's label, as a mention of it reads ("Wednesday, 7 October"), from its heading. */
+function dayLabel(db: Database, dayId: string): string {
+  const heading = String(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(dayId) ?? '')
+  return calendarLabel('day', heading) ?? heading
 }
 
 // --- HTML, for Mail, Notion, Docs and Slack ----------------------------------

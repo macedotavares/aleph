@@ -1,6 +1,7 @@
 // A calendar day's name, one format everywhere: "Friday, 25 September". The
-// day block's own content is only its number, so every surface that shows a
-// day, in the renderer or the main process, names it through this.
+// day block's own content is its datetree heading (`2026-09-25 Friday`,
+// calendar-names.ts), so every surface that shows a day, in the renderer or
+// the main process, names it through this.
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const MONTH_NAMES = [

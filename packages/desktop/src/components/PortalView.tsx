@@ -145,7 +145,6 @@ export function PortalView({
           selfIndex={0}
           ancestorIds={target.ancestors}
           onHoist={jump}
-          calendarMeta={null}
           collapseKey={innerCollapseKey}
           // Suppress motion's shared-layoutId morph: the linked block is
           // also rendered at its canonical position elsewhere, and we

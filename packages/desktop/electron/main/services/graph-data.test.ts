@@ -30,8 +30,8 @@ ${drawer(RUI)}*** Met on [[id:${DAY}][Friday, 25 September]]
 ** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
-**** September
-***** 25
+**** 2026-09 September
+***** 2026-09-25 Friday
 ${drawer(DAY)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 **** Fields

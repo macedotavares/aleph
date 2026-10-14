@@ -12,7 +12,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, codeTitle, dateValueDayList, displayTagName, formatDayLabel, parseDateValue, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, calendarLabel, codeTitle, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { calendarDayDates } from './calendar-blocks.js'
 import { DATE_FIELD_SQL } from './date-values.js'
@@ -401,21 +401,20 @@ export function getGraphData(ctx: Ctx): GraphData {
     blockNodeIds.add(b)
   }
 
-  // A day's content is its number; its name comes from its month and year,
-  // as everywhere else ("Friday, 25 September").
+  // A day's name comes from its heading, as everywhere else ("Friday,
+  // 25 September", docs/plans/datetree-names.md).
   const dayLabels = new Map<string, string>()
-  for (const { id, day, month, year } of conn
+  for (const { id, heading } of conn
     .prepare(
-      'SELECT d.block_id AS id, db.content AS day, mb.content AS month, yb.content AS year ' +
-        'FROM placements y JOIN blocks yb ON yb.id = y.block_id ' +
-        'JOIN placements m ON m.parent_id = y.block_id JOIN blocks mb ON mb.id = m.block_id ' +
+      'SELECT d.block_id AS id, db.content AS heading ' +
+        'FROM placements y ' +
+        'JOIN placements m ON m.parent_id = y.block_id ' +
         'JOIN placements d ON d.parent_id = m.block_id JOIN blocks db ON db.id = d.block_id ' +
         'WHERE y.parent_id = ?',
     )
-    .all(DAYS_BLOCK_ID) as Array<{ id: string; day: string; month: string; year: string }>) {
-    if (/^\d+$/u.test(day.trim()) && /^\d+$/u.test(year.trim())) {
-      dayLabels.set(id, formatDayLabel(Number(day), month, Number(year)))
-    }
+    .all(DAYS_BLOCK_ID) as Array<{ id: string; heading: string }>) {
+    const label = calendarLabel('day', heading)
+    if (label !== null) dayLabels.set(id, label)
   }
 
   const blockLabels = new Map<string, string>()

@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -13,6 +13,7 @@ import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, ftsPhrase, pathParentI
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
+import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -916,16 +917,7 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
 const quote = (v: string) => `'${v}'`
 const SYSTEM_BLOCK_EXCLUSION_SQL = `
            AND b.id NOT IN (${[...ANCHOR_BLOCK_IDS].map(quote).join(', ')})
-           AND b.id NOT IN (
-             SELECT y.block_id FROM placements y WHERE y.parent_id = ${quote(DAYS_BLOCK_ID)}
-             UNION SELECT m.block_id FROM placements m
-               JOIN placements y ON m.parent_id = y.block_id
-               WHERE y.parent_id = ${quote(DAYS_BLOCK_ID)}
-             UNION SELECT d.block_id FROM placements d
-               JOIN placements m ON d.parent_id = m.block_id
-               JOIN placements y ON m.parent_id = y.block_id
-               WHERE y.parent_id = ${quote(DAYS_BLOCK_ID)}
-           )
+           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
            AND NOT EXISTS (
              SELECT 1 FROM placements tp WHERE tp.block_id = b.id AND tp.parent_id = ${quote(TAGS_BLOCK_ID)}
            )

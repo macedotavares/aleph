@@ -17,7 +17,6 @@ import { searchBlockItems } from './picker/blockItems.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { loadPropertyValueEntries } from '../lib/property-value-entries.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
-import { dayContextFromAncestors } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -461,10 +460,6 @@ function RelationClauseEditor({
             selfIndex={0}
             ancestorIds={(row.ancestors ?? []).map((a) => a.blockId)}
             onHoist={hoist}
-            // A day node reads "Friday, 1 May", as in any listing.
-            calendarMeta={
-              /^\d+$/.test(row.block.content.trim()) ? dayContextFromAncestors(row.ancestors ?? []) ?? null : null
-            }
             disableMorph
             // A clause's target is a control; the node's note shows on its row.
             decorationOverrides={{ ...listingRow({ editors: true }), notes: false }}

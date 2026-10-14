@@ -4,7 +4,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, calendarLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -83,13 +83,11 @@ import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
-import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
+import { dayHeadingDate } from '../lib/calendar.js'
 import '../styles/outliner.css'
 import { Icon } from './Icon.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
 
-export type { CalendarMeta }
-export { formatDayLabel }
 
 // A forwardRef, so `AnimatePresence mode="popLayout"` can reach the outgoing
 // title and lift it out of the flow: with a plain function component the ref
@@ -905,10 +903,11 @@ interface OutlinerInnerProps {
   // instead of the formatted `"Friday, 1 June"` label.
   hoistStack: string[]
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
-  calendarMeta: CalendarMeta | null
+  /** The page is Calendar's, a year's or a month's: its rows are the calendar's own. */
+  listsCalendar: boolean
 }
 
-function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: OutlinerInnerProps) {
+function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar }: OutlinerInnerProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const isSearchKind = hoistedBlock?.kind === 'search'
   const { items: storedItems, loading: storedLoading } = useChildren(hoistedBlockId)
@@ -1014,7 +1013,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
   // belong there either — adding rows to a search view would write blocks
   // that the next refilter wouldn't recognize. The Library files itself
   // (O7): new rows go to Home.
-  const showAddRow = !calendarMeta && !isSearchKind && !isLibraryRoot
+  const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot
   // A tag holds Fields and Template and nothing else, so its page offers
   // those two places to add a row in place of the bare +.
   const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0
@@ -1091,7 +1090,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
         viewPrev={entry.prev}
         ancestorIds={[...hoistStack, hoistedBlockId]}
         onHoist={onHoist}
-        calendarMeta={calendarMeta}
       />
       {entry.index === fieldsIndex && addFieldRow}
     </Fragment>
@@ -1134,61 +1132,11 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, calendarMeta }
 // stage 1, docs/plans/virtualization.md).
 const OutlinerInner = memo(OutlinerInnerBody)
 
-/** Compute the calendarMeta for the children of the hoisted block. */
-function useCalendarContext(rootId: string, hoistStack: string[], hoistedBlockId: string): CalendarMeta | null {
-  const isCalendar = rootId === DAYS_BLOCK_ID
-
-  // Determine how deep in the calendar hierarchy we are.
-  // hoistStack contains ancestors from root to just before the hoisted block.
-  // For calendar: DAYS_BLOCK_ID > year > month > day
-  // calendarDepth: number of calendar levels consumed by the hoist.
-  //   0 = hoisted to DAYS_BLOCK_ID (children are years)
-  //   1 = hoisted to a year (children are months)
-  //   2 = hoisted to a month (children are days)
-  //   3 = hoisted to a day (children are normal blocks)
-  const calendarDepth = isCalendar
-    ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
-    : -1
-
-  // Fetch blocks needed for context (year and month content).
-  // For depth=1 (hoisted to year): need year block content
-  // For depth=2 (hoisted to month): need year and month block content
-  const yearBlockId = calendarDepth >= 1
-    ? (calendarDepth === 1 ? hoistedBlockId : hoistStack.find((_, i) => i > 0 && hoistStack[i - 1] === rootId) ?? hoistStack[1])
-    : null
-  const monthBlockId = calendarDepth >= 2
-    ? (calendarDepth === 2 ? hoistedBlockId : hoistStack[hoistStack.length - 1])
-    : null
-
-  const { block: yearBlock } = useBlock(yearBlockId ?? '')
-  const { block: monthBlock } = useBlock(monthBlockId ?? '')
-  const yearText = yearBlock && yearBlockId ? yearBlock.content : null
-  const monthText = monthBlock && monthBlockId ? monthBlock.content : null
-
-  // One object per change, so the list under the title (memoized) keeps it.
-  return useMemo(() => {
-    if (!isCalendar) return null
-    if (calendarDepth >= 3) return null // hoisted to a day — children are normal blocks
-    const meta: CalendarMeta = {}
-    if (yearText !== null) meta.year = parseInt(yearText, 10)
-    if (monthText !== null) meta.monthName = monthText
-    return meta
-  }, [isCalendar, calendarDepth, yearText, monthText])
-}
-
-/** The date a day's page is for, from its day, month and year blocks; null off a day. */
-function useDayDate(dayId: string | null, hoistStack: string[]): Date | null {
+/** The date a day's page is for, from its heading; null off a day. */
+function useDayDate(dayId: string | null): Date | null {
   const { block: day } = useBlock(dayId ?? '')
-  const { block: year } = useBlock(dayId !== null ? (hoistStack[1] ?? '') : '')
-  const { block: month } = useBlock(dayId !== null ? (hoistStack[2] ?? '') : '')
-  return useMemo(() => {
-    if (dayId === null || !day) return null
-    return parseDateFromCalendar(
-      year ? parseInt(year.content, 10) : new Date().getFullYear(),
-      month?.content ?? '',
-      parseInt(day.content, 10),
-    )
-  }, [dayId, day, year, month])
+  const heading = dayId !== null && day ? day.content : null
+  return useMemo(() => (heading === null ? null : dayHeadingDate(heading)), [heading])
 }
 
 interface CalendarTitleProps {
@@ -1249,14 +1197,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   // Determine depth in calendar hierarchy
   const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1
 
-  // Fetch year and month blocks from hoistStack for day title formatting
-  const yearBlockId = calendarDepth >= 2 ? hoistStack[1] : null
-  const monthBlockId = calendarDepth >= 3 ? hoistStack[2] : null
-  const { block: yearBlock } = useBlock(yearBlockId ?? '')
-  const { block: monthBlock } = useBlock(monthBlockId ?? '')
-
   const isDay = calendarDepth === 3
-  const currentDate = useDayDate(isDay ? hoistedBlockId : null, hoistStack)
+  const currentDate = useDayDate(isDay ? hoistedBlockId : null)
 
   const navigateByOffset = useCallback(async (offsetDays: number) => {
     if (!currentDate || !onNavigateToDate) return
@@ -1329,13 +1271,11 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   } else if (calendarDepth === 1) {
     titleText = hoistedBlock.content
   } else if (calendarDepth === 2) {
-    const year = yearBlock?.content ?? ''
-    titleText = `${hoistedBlock.content} ${year}`
+    // "September 2026", from the month's heading.
+    const month = readMonthHeading(hoistedBlock.content)
+    titleText = month === null ? hoistedBlock.content : `${MONTH_NAMES[month.m - 1]} ${month.y}`
   } else if (calendarDepth === 3) {
-    const year = yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear()
-    const monthName = monthBlock?.content ?? ''
-    const dayNum = parseInt(hoistedBlock.content, 10)
-    const formatted = formatDayLabel(dayNum, monthName, year)
+    const formatted = calendarLabel('day', hoistedBlock.content) ?? hoistedBlock.content
     titleText = isViewingToday ? `Today, ${formatted}` : formatted
   } else {
     titleText = 'Calendar'
@@ -1451,7 +1391,6 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   )
 
   const isCalendar = rootId === DAYS_BLOCK_ID
-  const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
   // Whether the hoisted block is a search node — drives the swap of the
   // "block properties" sidebar pane for the search setup panel and the
   // child-list source (computed results vs. stored children, handled
@@ -1665,7 +1604,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     : -1
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
-  const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null, hoistStack)
+  const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null)
 
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
   // ancestors / fullPath needed — `hoist` resolves the canonical chain via
@@ -1763,7 +1702,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           hoistedBlockId={hoistedBlockId}
           hoistStack={hoistStack}
           onHoist={hoist}
-          calendarMeta={calendarMeta}
+          listsCalendar={isCalendar && calendarDepth <= 2}
         />
         {dayDate !== null && (
           // The day's walks (TR3), between its outline and References.

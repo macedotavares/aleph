@@ -10,7 +10,7 @@ import {
   DAYS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
-  formatDayLabel,
+  calendarLabel,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { canonicalParents } from './placements.js'
@@ -167,11 +167,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
     const row = byId.get(id)
     if (row === undefined) return null
     if (depth === 1 || depth === 2) return null
-    if (depth === 3) {
-      const month = byId.get(chain[0]!)?.content ?? ''
-      const year = Number(byId.get(chain[1]!)?.content ?? '')
-      return formatDayLabel(Number(row.content), month, year)
-    }
+    if (depth === 3) return calendarLabel('day', row.content) ?? row.content
     return blockLabel(row.content, row.kind).trim() || null
   }
 

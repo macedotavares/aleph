@@ -148,7 +148,6 @@ function CaptureRowItem({ row, gestures, shown }: { row: BlockWithPlacement; ges
       selfIndex={0}
       ancestorIds={NO_ANCESTORS}
       onHoist={noop}
-      calendarMeta={null}
       parentIsCalendarBlock
       rowGestures={gestures}
       decorationOverrides={{ hoistable: false }}

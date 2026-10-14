@@ -19,8 +19,8 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting
 ${drawer(MEETING, ':when: <2026-09-24 Thu>\n')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
-**** September
-***** 24
+**** 2026-09 September
+***** 2026-09-24 Thursday
 ${drawer(DAY)}****** breakfast with Ana
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** when

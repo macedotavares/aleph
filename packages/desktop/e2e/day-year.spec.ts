@@ -4,6 +4,7 @@
 // rule per day, as the link tints are, so the row's text stays the label.
 
 import { expect, test } from '@playwright/test'
+import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -18,11 +19,11 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Call on [[id:${SOON}][Tuesday, 3 March]] and again on [[id:${FAR}][Saturday, 25 September]]
 ${drawer('dy000000-0000-4000-a000-000000000003')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${THIS_YEAR}
-**** March
-***** 3
+**** ${monthHeading(THIS_YEAR, 3)}
+***** ${dayHeading(THIS_YEAR, 3, 3)}
 ${drawer(SOON)}*** ${NEXT_YEAR}
-**** September
-***** 25
+**** ${monthHeading(NEXT_YEAR, 9)}
+***** ${dayHeading(NEXT_YEAR, 9, 25)}
 ${drawer(FAR)}`
 
 test('a link to a day outside this year shows the year after its label, on screen only', async () => {

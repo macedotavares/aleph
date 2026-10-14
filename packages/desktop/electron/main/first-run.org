@@ -1,7 +1,7 @@
 The first workspace's tips (docs/plans/first-run-tips.md). Lines before the
 first heading are dropped. The rest is written into the Welcome screen's
 workspace, with {{id:name}} a fresh id per name, {{year}}, {{month}},
-{{day}} today as the calendar names it, and {{today}} as a link to it is
+{{day}} today as the calendar heads it, and {{today}} as a link to it is
 labelled. Each tip is one row; a note is one line with no links. Keys follow
 the defaults in src/lib/action-catalog.ts.
 

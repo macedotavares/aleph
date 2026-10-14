@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { MONTH_NAMES, dateValueLabel, formatDayLabel } from '@aleph/shared'
+import { MONTH_NAMES, dateValueLabel, dayHeading, formatDayLabel, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -69,8 +69,11 @@ test('@ offers a date in words first, and links its day', async () => {
     await expect(page.locator('.pill-widget, .inline-link', { hasText: label }).first()).toBeVisible()
     await page.locator('.section-title').first().click()
     await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`Lunch \\[\\[id:[^\\]]+\\]\\[${label}\\]\\]`))
-    // The day exists now, under its month, and the link opens it.
-    expect(readOrg(ws)).toContain(`**** ${MONTH_NAMES[t.getMonth()]}`)
+    // The day exists now, under its month, both named as Org's datetree
+    // names them (docs/plans/datetree-names.md).
+    const org = readOrg(ws)
+    expect(org).toContain(`**** ${monthHeading(t.getFullYear(), t.getMonth() + 1)}\n`)
+    expect(org).toContain(`***** ${dayHeading(t.getFullYear(), t.getMonth() + 1, t.getDate())}\n`)
   } finally {
     await ws.close()
   }

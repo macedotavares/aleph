@@ -55,10 +55,10 @@ const SOURCE =
   h(3, 'Later', LATER, `:hora: [[id:${EMPTY}][]]\n`) +
   h(2, 'Calendar', DAYS_BLOCK_ID) +
   h(3, '2026', YEAR) +
-  h(4, 'September', MONTH) +
-  h(5, '30', DAY_30) +
-  h(4, 'October', OCTOBER) +
-  h(5, '2', DAY_2) +
+  h(4, '2026-09 September', MONTH) +
+  h(5, '2026-09-30 Wednesday', DAY_30) +
+  h(4, '2026-10 October', OCTOBER) +
+  h(5, '2026-10-02 Friday', DAY_2) +
   '****** Something on the second\n' +
   h(2, 'Properties', PROPS) +
   h(3, 'hora', HORA, ':TYPE: date\n:MULTI: false\n') +

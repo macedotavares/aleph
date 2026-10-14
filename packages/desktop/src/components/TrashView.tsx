@@ -144,7 +144,6 @@ export function TrashView() {
                   selfIndex={0}
                   ancestorIds={t.entry.ancestors.map((a) => a.blockId)}
                   onHoist={() => {}}
-                  calendarMeta={null}
                   disableMorph
                   decorationOverrides={{
                     ...listingRow({ editors: false }),

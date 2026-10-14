@@ -1,14 +1,16 @@
 import { ANCHOR_LABELS,
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,
+  calendarLabel,
   displayTagName,
+  type CalendarLevel,
 } from '@aleph/shared'
 import { useRef } from 'react'
 import { useBlock } from '../hooks/useBlock.js'
 import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
 import { anchorSection } from '../lib/sections.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
-import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
+import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
 
@@ -18,16 +20,14 @@ const ROOT_LABELS = ANCHOR_LABELS
 interface CrumbProps {
   blockId: string
   rootId: string
-  // Calendar parents above this crumb, in order, so we can format day-node
-  // crumbs as "Friday, 1 May". Only year and month parents are needed.
-  yearLabel: string | null
-  monthLabel: string | null
+  /** The crumb's level, when the trail walks the calendar: it reads as "September", "Friday, 1 May". */
+  calendarLevel: CalendarLevel | null
   onClick: () => void
   /** The crumb is a tag's block, directly under the Tags anchor. */
   isTag?: boolean
 }
 
-function Crumb({ blockId, rootId, yearLabel, monthLabel, isTag = false, onClick }: CrumbProps) {
+function Crumb({ blockId, rootId, calendarLevel, isTag = false, onClick }: CrumbProps) {
   const { block } = useBlock(blockId)
   const raw = block?.content?.trim() || '…'
 
@@ -49,16 +49,9 @@ function Crumb({ blockId, rootId, yearLabel, monthLabel, isTag = false, onClick 
       label = contentToPlainText(raw)
     }
   } else {
-    const dayNum = /^\d+$/.test(raw) ? parseInt(raw, 10) : null
-    const year = yearLabel ? parseInt(yearLabel, 10) : null
-    if (
-      dayNum != null
-      && year != null
-      && !Number.isNaN(year)
-      && monthLabel
-      && MONTH_NAMES.includes(monthLabel)
-    ) {
-      label = formatDayLabel(dayNum, monthLabel, year)
+    const calendar = calendarLevel === null ? null : calendarLabel(calendarLevel, raw)
+    if (calendar !== null) {
+      label = calendar
     } else {
       label = (block ? blockTitleText(block) : raw).trim() || '…'
       // A tag's page: its name, with spaces.
@@ -102,33 +95,34 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
     .map((blockId, index) => ({ blockId, index }))
     .filter((c) => c.index >= pathFrom && !isLeftOutOfPath(c.blockId))
 
-  // When the breadcrumb walks the calendar tree, fetch the year and month
-  // blocks once here so the day-node crumb (index 3 in stack) can render as
-  // "Friday, 1 May" rather than just "1".
-  const isCalendar = rootId === DAYS_BLOCK_ID
-  const yearBlockId = isCalendar ? hoistStack[1] : null
-  const monthBlockId = isCalendar ? hoistStack[2] : null
-  const { block: yearBlock } = useBlock(yearBlockId ?? '')
-  const { block: monthBlock } = useBlock(monthBlockId ?? '')
-  const isDay = (index: number) => isCalendar && index === 3
+  // On the calendar's pages a crumb's depth in the stack is its level, so a
+  // year, a month and a day read from their headings: the path's, the
+  // title's, and the open rows' under it, outermost first.
+  const levelAt = (depth: number) => (rootId === DAYS_BLOCK_ID ? calendarLevelAt(depth) : null)
 
-  const crumb = (blockId: string, index: number, key: string, onClick: () => void) => (
+  const crumb = (blockId: string, depth: number, key: string, onClick: () => void, isTag: boolean) => (
     <Crumb
       key={key}
       blockId={blockId}
       rootId={rootId}
-      yearLabel={isDay(index) ? yearBlock?.content ?? null : null}
-      monthLabel={isDay(index) ? monthBlock?.content ?? null : null}
-      isTag={hoistStack[index - 1] === TAGS_BLOCK_ID}
+      calendarLevel={levelAt(depth)}
+      isTag={isTag}
       onClick={onClick}
     />
   )
   const crumbs = [
-    ...visible.map((c) => crumb(c.blockId, c.index, `path-${c.index}`, () => onNavigate(c.index))),
+    ...visible.map((c) =>
+      crumb(c.blockId, c.index, `path-${c.index}`, () => onNavigate(c.index), hoistStack[c.index - 1] === TAGS_BLOCK_ID),
+    ),
     ...(titleOut
-      ? [crumb(hoistedBlockId, hoistStack.length, 'title', () => scrollToPageTop(wrapRef.current))]
+      ? [
+          crumb(hoistedBlockId, hoistStack.length, 'title', () => scrollToPageTop(wrapRef.current),
+            hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID),
+        ]
       : []),
-    ...rows.map((r) => crumb(r.blockId, -1, r.rowKey, () => scrollToRow(wrapRef.current, r.rowKey))),
+    ...rows.map((r, i) =>
+      crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => scrollToRow(wrapRef.current, r.rowKey), false),
+    ),
   ]
   const shown = crumbs.length > 0
 

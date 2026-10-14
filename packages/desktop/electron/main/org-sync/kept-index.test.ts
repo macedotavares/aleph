@@ -246,8 +246,8 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       ) +
       h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
       h(3, '2026', 'fd000000-0000-4000-a000-000000000012') +
-      h(4, 'September', 'fd000000-0000-4000-a000-000000000013') +
-      h(5, '24', DAY)
+      h(4, '2026-09 September', 'fd000000-0000-4000-a000-000000000013') +
+      h(5, '2026-09-24 Thursday', DAY)
     const { path, kept, rebuilt } = sessionOf(withRepairs, ctx => {
       updateBlock(ctx, STEP, 'A first step', null)
     })
@@ -265,8 +265,8 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       SOURCE.replace(h(3, 'Ana', PERSON), h(3, 'Ana', PERSON) + h(3, 'Meeting', MEETING, `:hora: [[id:${DAY}][2026-09-24]]\n`)) +
       h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
       h(3, '2026', 'fd000000-0000-4000-a000-000000000023') +
-      h(4, 'September', 'fd000000-0000-4000-a000-000000000024') +
-      h(5, '24', DAY) +
+      h(4, '2026-09 September', 'fd000000-0000-4000-a000-000000000024') +
+      h(5, '2026-09-24 Thursday', DAY) +
       h(3, 'hora', HORA, ':TYPE: date\n:MULTI: true\n')
     // The definition goes under Properties, where definitions load from.
     const source = dated.replace(h(3, 'hora', HORA, ':TYPE: date\n:MULTI: true\n'), '').replace(

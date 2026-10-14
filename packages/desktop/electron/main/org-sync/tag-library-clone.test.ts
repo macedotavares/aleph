@@ -43,8 +43,8 @@ const SOURCE = `* Root
 :CREATED: ${STAMP}
 :END:
 *** 2026
-**** September
-***** 24
+**** 2026-09 September
+***** 2026-09-24 Thursday
 ****** Written on the day
 :PROPERTIES:
 :ID: ${DAY_NOTE}

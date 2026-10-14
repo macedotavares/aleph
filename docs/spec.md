@@ -1288,17 +1288,24 @@ decision.
 
 ### 6.4 Calendar
 
-Daily nodes, in `** Calendar` as year, month and day: `*** 2026`,
-`**** September`, `***** 25`. A day's heading is its number. Days are kept in
-date order, and each load sorts an older file. A calendar level with nothing
-in it is not written: a day survives with children, a note, tags, values, or
-a link to it.
+Daily nodes, in `** Calendar` as year, month and day, headed as Org's
+datetree heads them: `*** 2026`, `**** 2026-09 September`,
+`***** 2026-09-25 Friday`, so `org-capture`'s `file+olp+datetree` target files
+into the same days (`docs/plans/datetree-names.md`). Each heading is read by
+its date, as Org reads it: the word after the date is not checked, so a day a
+Portuguese Emacs filed (`2026-09-25 sexta`) is that day, opened and never
+doubled, and keeps its words. Aleph writes English names. Days are kept in
+date order, and each load sorts a file edited out of order. A calendar level
+with nothing in it is not written: a day survives with children, a note,
+tags, values, or a link to it.
 
 - **Today's node** is made when the app opens, and the app opens on it.
   Today is the date on the user's clock, in local time, wherever the app
   reads it. Choosing another opening view is not built.
 - **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
-  and "Today, Friday, 25 September" for today.
+  and "Today, Friday, 25 September" for today. A row, a crumb or a tab reads
+  "2026", "September", "Friday, 25 September": Aleph's labels, from the
+  heading's date.
 - **Moving about**: "Previous day", "Today" and "Next day" on a day, and a
   month picker ("Pick a date") with each day's count of items. The sidebar's
   "Go to Today" shows when you are elsewhere.
@@ -1316,13 +1323,15 @@ a link to it.
   Backspace takes it, the calendar icon after it opens the picker, and a
   double press on the diamond opens the day it starts on, made if needed
   (2026-10-11).
-- Calendar levels take no checkbox, appear in no search results and have no
-  title menu.
+- Calendar levels take no checkbox and appear in no search results. Their
+  titles take the row's menu with pin, History and Show in graph, and no
+  move, kind or delete (2026-10-08). The @ menu, the node picker and a
+  value's suggestions leave them out too (2026-10-14): a date comes in
+  through the @ menu's date row, which finds its day.
 
 Dates typed in words are read in the @ menu (§11, "The @ menu") and in a Date value's
 picker, which takes "amanhã 15h" or "next friday 2pm-3pm" in a field above
-its month (DT2). Not built: a continuous-scroll calendar, and datetree names
-Emacs can capture into.
+its month (DT2). Not built: a continuous-scroll calendar.
 
 ### 6.5 Tags
 
@@ -3503,9 +3512,9 @@ A launch planned for the spring.
 :PROPERTIES: …
 *** 2026
 :PROPERTIES: …
-**** September
+**** 2026-09 September
 :PROPERTIES: …
-***** 25
+***** 2026-09-25 Friday
 :PROPERTIES: …
 ****** Call Rafael about [[id:5b0c…][Mercury]]
 :PROPERTIES: …
@@ -3645,8 +3654,9 @@ read back as several values.
 
 - **Home**: the user's outline.
 - **Library**: filed nodes, in full (§7.2).
-- **Calendar**: `*** 2026` / `**** September` / `***** 25`, in date order;
-  empty levels aren't written.
+- **Calendar**: `*** 2026` / `**** 2026-09 September` /
+  `***** 2026-09-25 Friday`, Org's datetree names, in date order; empty
+  levels aren't written.
 - **Tags**: one heading per tag, holding its `Fields`
   (bindings as `[[ref:<definition>][name]]`, with `:REQUIRED:`) and its
   `Template`.

@@ -69,8 +69,8 @@ the clone's note
 :CREATED: ${STAMP}
 :END:
 *** 2026
-**** September
-***** 26
+**** 2026-09 September
+***** 2026-09-26 Saturday
 only a note on this day
 ** Tags
 :PROPERTIES:
@@ -164,7 +164,7 @@ describe('notes through the org file', () => {
 
   it('a day kept only by its note is not pruned', () => {
     const text = withCtx(SOURCE, ctx => serializeWorkspace(ctx.db))
-    expect(withoutPropertyDrawers(text)).toContain('***** 26\nonly a note on this day\n')
+    expect(withoutPropertyDrawers(text)).toContain('***** 2026-09-26 Saturday\nonly a note on this day\n')
   })
 
   it('a tag and a property definition carry their notes', () => {

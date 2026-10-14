@@ -832,7 +832,6 @@ function PropertyValueRow({
       selfIndex={0}
       ancestorIds={ancestorIds}
       onHoist={onHoist}
-      calendarMeta={null}
       // Scope collapse to THIS value rendering, so expanding Lardo inside
       // Rafael's `company` field doesn't also expand Lardo everywhere else.
       // The `propvalue:` prefix flips CollapseContext's default, so a

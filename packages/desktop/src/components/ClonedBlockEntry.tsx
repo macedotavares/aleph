@@ -3,7 +3,6 @@ import { TRAIL_KIND, type ClonedInEntry, type BlockWithPlacement } from '@aleph/
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { trailStep, type TrailStep } from '../lib/trail-walk.js'
-import { dayContextFromAncestors } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
@@ -116,13 +115,6 @@ export function ClonedBlockEntry({
     referenceCount: s.parentReferenceCount,
   }))
 
-  // If the parent block (the row OutlineItem renders) is itself a day node,
-  // pass calendar context so it shows "Friday, 1 May" instead of just "1".
-  const parentDayContext = dayContextFromAncestors(entry.ancestors)
-  const parentIsDayNode =
-    parentDayContext != null && /^\d+$/.test(entry.parentBlock.content.trim())
-  const parentCalendarMeta = parentIsDayNode ? parentDayContext : null
-
   return (
     <div className="references-entry">
       <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />
@@ -134,7 +126,6 @@ export function ClonedBlockEntry({
         selfIndex={selfIndex}
         ancestorIds={ancestorIds}
         onHoist={handleHoist}
-        calendarMeta={parentCalendarMeta}
         disableMorph
         // `editors: true`, for the same reason as `ListedBlockEntry`. The
         // claim that this "renders nothing under the row" was false twice

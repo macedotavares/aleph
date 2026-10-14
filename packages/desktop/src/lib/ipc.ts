@@ -54,7 +54,6 @@ import type {
   BlockWithPlacement,
   NodeNames,
   CalendarPath,
-  CalendarYear,
   BoundFieldRow,
   DeletedTag,
   TagUsage,
@@ -1110,10 +1109,6 @@ export async function peekToday(): Promise<CalendarPath | null> {
 
 export async function getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath> {
   return invoke<CalendarPath>('get_or_create_date', { year, month, day })
-}
-
-export async function getCalendarTree(): Promise<CalendarYear[]> {
-  return invoke<CalendarYear[]>('get_calendar_tree')
 }
 
 // A calendar year, month or day. A link to one is a date, which stays a link

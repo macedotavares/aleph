@@ -50,8 +50,8 @@ ${drawer(BOB)}*** Dora
 ${drawer(DORA)}** Library
 ${drawer(LIBRARY)}** Calendar
 ${drawer(CALENDAR)}*** 2026
-**** September
-***** 27
+**** 2026-09 September
+***** 2026-09-27 Sunday
 ****** Erika  :person:
 ${drawer(ERIKA)}******* what she said
 `
@@ -91,7 +91,7 @@ describe('the writer', () => {
     expect(withoutPropertyDrawers(library)).toContain('*** Alice  :person:\n**** her own child\n')
     expect(withoutPropertyDrawers(library)).toContain('*** Erika  :person:\n**** what she said\n')
     expect(withoutPropertyDrawers(first)).toContain(`** Home\n*** [[id:${ALICE}][Alice]]\n*** Meeting\n`)
-    expect(withoutPropertyDrawers(first)).toContain(`***** 27\n****** [[id:${ERIKA}][Erika]]\n`)
+    expect(withoutPropertyDrawers(first)).toContain(`***** 2026-09-27 Sunday\n****** [[id:${ERIKA}][Erika]]\n`)
   })
 
   it('writes the same file on the next save', () => {

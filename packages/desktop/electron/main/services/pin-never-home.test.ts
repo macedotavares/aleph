@@ -28,8 +28,8 @@ const SOURCE =
   `*** [[id:${DAY}][25]]\n` +
   h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
   h(3, '2026', YEAR) +
-  h(4, 'September', MONTH) +
-  h(5, '25', DAY) +
+  h(4, '2026-09 September', MONTH) +
+  h(5, '2026-09-25 Friday', DAY) +
   h(6, 'Something happened', 'fe100000-0000-4000-a000-000000000004')
 
 describe('a pin is never a node’s home', () => {

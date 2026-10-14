@@ -86,8 +86,8 @@ describe('firstRunOrg', () => {
         expect(search).toEqual([{ content: 'Lines tagged idea' }])
 
         const year = child(db, DAYS_BLOCK_ID, '2026')
-        const month = child(db, year, 'October')
-        const day = child(db, month, '12')
+        const month = child(db, year, '2026-10 October')
+        const day = child(db, month, '2026-10-12 Monday')
         expect(children(db, day).length).toBeGreaterThan(0)
 
         const known = db.prepare('SELECT 1 FROM blocks WHERE id = ?')

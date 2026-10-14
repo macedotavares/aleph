@@ -224,7 +224,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_or_create_today: UPKEEP,
   peek_today: READ,
   get_or_create_date: UPKEEP,
-  get_calendar_tree: READ,
   get_day_child_counts: READ,
   is_calendar_block: READ,
 

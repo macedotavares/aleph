@@ -104,8 +104,8 @@ const SOURCE =
   h(3, 'Open tasks', SEARCH, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","target":"${PROJECT}"}}\n`) +
   h(2, 'Calendar', DAYS_BLOCK_ID) +
   h(3, '2026', YEAR) +
-  h(4, 'September', MONTH) +
-  h(5, '30', DAY) +
+  h(4, '2026-09 September', MONTH) +
+  h(5, '2026-09-30 Wednesday', DAY) +
   h(6, 'Something happened', DAY_ROW) +
   h(2, 'Favorites', FAVORITES_BLOCK_ID) +
   `*** [[id:${PROJECT}][Project]]\n` +

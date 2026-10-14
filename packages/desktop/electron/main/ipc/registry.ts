@@ -162,7 +162,6 @@ export const HANDLERS: Record<string, Handler> = {
   peek_today: c => blocks.peekToday(c),
   get_or_create_date: (c, x) =>
     blocks.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
-  get_calendar_tree: c => blocks.getCalendarTree(c),
   get_day_child_counts: (c, x) => blocks.getDayChildCounts(c, a(x, 'year'), a(x, 'month')),
   is_calendar_block: (c, x) => calendarBlocks.isCalendarBlock(c.db, a(x, 'blockId')),
 

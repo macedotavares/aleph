@@ -15,7 +15,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, MONTH_NAMES, formatDayLabel, formatOrgLink } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, calendarLabel, formatOrgLink } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { AppError } from '../services/context.js'
 import { soleLinkTarget } from '../services/canonical.js'
@@ -30,16 +30,14 @@ import { cloneTarget } from '../services/placements.js'
 export function convertDayClonesToLinks(db: Database): void {
   const days = db
     .prepare(
-      `SELECT d.block_id AS day, d.parent_id AS month, md.content AS monthName, yd.content AS year, dd.content AS dayNum
+      `SELECT d.block_id AS day, d.parent_id AS month, dd.content AS heading
          FROM placements y
-         JOIN blocks yd ON yd.id = y.block_id
          JOIN placements m ON m.parent_id = y.block_id
-         JOIN blocks md ON md.id = m.block_id
          JOIN placements d ON d.parent_id = m.block_id
          JOIN blocks dd ON dd.id = d.block_id
         WHERE y.parent_id = ?`,
     )
-    .all(DAYS_BLOCK_ID) as Array<{ day: string; month: string; monthName: string; year: string; dayNum: string }>
+    .all(DAYS_BLOCK_ID) as Array<{ day: string; month: string; heading: string }>
   if (days.length === 0) return
   const elsewhere = db.prepare(
     `SELECT id, created_at FROM placements
@@ -49,15 +47,15 @@ export function convertDayClonesToLinks(db: Database): void {
     'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?)',
   )
   const repoint = db.prepare('UPDATE placements SET block_id = ?, is_reference = 0 WHERE id = ?')
-  for (const { day, month, monthName, year, dayNum } of days) {
-    // Rows written inside a year or a month are content, never days.
-    if (!/^\d{4}$/.test(year) || !MONTH_NAMES.includes(monthName) || !/^\d{1,2}$/.test(dayNum)) continue
+  for (const { day, month, heading } of days) {
+    // A row written inside a month that names no day is content, never a day.
+    const label = calendarLabel('day', heading)
+    if (label === null) continue
     const clones = elsewhere.all(day, month, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID) as Array<{
       id: string
       created_at: number
     }>
     if (clones.length === 0) continue
-    const label = formatDayLabel(Number(dayNum), monthName, Number(year))
     for (const clone of clones) {
       const row = randomUUID()
       insertBlock.run(row, formatOrgLink(day, label), clone.created_at, clone.created_at)

@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { MONTH_NAMES, generateKeyBetween, isTagColorName } from '@aleph/shared'
+import { generateKeyBetween, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -487,25 +487,26 @@ function loadBlockTree(
 
   // The calendar's dates, for a row the file gives no :CREATED:: the day
   // above it, at midnight. A year is its first day, a month its first.
-  const calendarYear = new Map<string, number>()
-  const calendarMonth = new Map<string, readonly [number, number]>()
+  const calendarYears = new Set<string>()
+  const calendarMonths = new Set<string>()
   const calendarDate = new Map<string, number>()
+  // Each level's date is its own heading's (docs/plans/datetree-names.md).
   const calendarDateOf = (blockId: string, parentId: string | null, content: string): number | null => {
-    const text = content.trim()
-    if (parentId === DAYS_BLOCK_ID && /^\d{4}$/u.test(text)) {
-      const y = Number(text)
-      calendarYear.set(blockId, y)
-      calendarDate.set(blockId, new Date(y, 0, 1).getTime())
-    } else if (parentId !== null && calendarYear.has(parentId)) {
-      const m = MONTH_NAMES.indexOf(text)
-      if (m >= 0) {
-        const y = calendarYear.get(parentId)!
-        calendarMonth.set(blockId, [y, m])
-        calendarDate.set(blockId, new Date(y, m, 1).getTime())
+    if (parentId === DAYS_BLOCK_ID) {
+      const y = readYearHeading(content)
+      if (y !== null) {
+        calendarYears.add(blockId)
+        calendarDate.set(blockId, new Date(y, 0, 1).getTime())
       }
-    } else if (parentId !== null && calendarMonth.has(parentId) && /^\d{1,2}$/u.test(text)) {
-      const [y, m] = calendarMonth.get(parentId)!
-      calendarDate.set(blockId, new Date(y, m, Number(text)).getTime())
+    } else if (parentId !== null && calendarYears.has(parentId)) {
+      const month = readMonthHeading(content)
+      if (month !== null) {
+        calendarMonths.add(blockId)
+        calendarDate.set(blockId, new Date(month.y, month.m - 1, 1).getTime())
+      }
+    } else if (parentId !== null && calendarMonths.has(parentId)) {
+      const day = readDayHeading(content)
+      if (day !== null) calendarDate.set(blockId, new Date(day.y, day.m - 1, day.d).getTime())
     }
     return calendarDate.get(blockId) ?? null
   }

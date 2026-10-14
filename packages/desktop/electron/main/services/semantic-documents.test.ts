@@ -27,8 +27,8 @@ const SOURCE =
   `*** ...\n${drawer(id(4))}` +
   `** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}` +
   `*** 2026\n${drawer(id(5))}` +
-  `**** September\n${drawer(id(6))}` +
-  `***** 25\n${drawer(id(7))}` +
+  `**** 2026-09 September\n${drawer(id(6))}` +
+  `***** 2026-09-25 Friday\n${drawer(id(7))}` +
   `****** Levantar a encomenda nos CTT\n${drawer(id(8))}` +
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
   `*** receita\n${drawer(id(10))}` +

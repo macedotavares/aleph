@@ -67,7 +67,6 @@ function NodeHead({
       selfIndex={0}
       ancestorIds={ancestorIds}
       onHoist={onHoist}
-      calendarMeta={null}
       disableMorph
       decorationOverrides={{
         ...listingRow({ editors: false }),

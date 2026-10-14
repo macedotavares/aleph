@@ -1,8 +1,10 @@
 // Decoration is the typed contract that drives the row primitive's
 // rendering. It replaced the ad-hoc context props (`calendarMeta`,
 // `informational`, `disableMorph`, …) accumulated on `OutlineItem` over
-// time; `informational` is gone, and its eight suppressions are now
-// eight fields a surface sets by name.
+// time; `calendarMeta` and `informational` are gone, the first since a
+// calendar row's heading names its date (docs/plans/datetree-names.md), and
+// the second's eight suppressions are now eight fields a surface sets by
+// name.
 //
 // Three sources combine into the final Decoration:
 //   1. defaultsFor(role) — per-kind base. Same block in any context

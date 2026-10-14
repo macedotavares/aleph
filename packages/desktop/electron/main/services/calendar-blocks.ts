@@ -15,9 +15,24 @@
 // rule. Only the three calendar levels are covered.
 
 import type { Database } from 'better-sqlite3'
-import { MONTH_NAMES, generateKeyBetween, type CalendarDay } from '@aleph/shared'
+import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
+
+/**
+ * The ids of every year, month and day, which no search lists (search.ts, and
+ * the @ menu's matches, docs/plans/datetree-names.md). Calendar's id is a
+ * fixed constant, inlined.
+ */
+export const CALENDAR_BLOCK_IDS_SQL = `
+             SELECT y.block_id FROM placements y WHERE y.parent_id = '${DAYS_BLOCK_ID}'
+             UNION SELECT m.block_id FROM placements m
+               JOIN placements y ON m.parent_id = y.block_id
+               WHERE y.parent_id = '${DAYS_BLOCK_ID}'
+             UNION SELECT d.block_id FROM placements d
+               JOIN placements m ON d.parent_id = m.block_id
+               JOIN placements y ON m.parent_id = y.block_id
+               WHERE y.parent_id = '${DAYS_BLOCK_ID}'`
 
 /** Years, months and days: the first three levels under Calendar. */
 const CALENDAR_BLOCKS_CTE =
@@ -70,16 +85,18 @@ export function dropCalendarBlocksFromLibrary(db: Database): void {
 
 /**
  * Where a calendar row sorts among its siblings, at `depth` 1 (years), 2
- * (months) or 3 (days): the year's number, the month's place in the year,
- * the day's number. Null for a row that is none of those, content written at
- * that level, which keeps its place.
+ * (months) or 3 (days): the date its heading names (`2026`, `2026-09 …`,
+ * `2026-09-24 …`, docs/plans/datetree-names.md), as a number. Null for a row
+ * that is none of those, content written at that level, which keeps its place.
  */
 export function calendarOrder(depth: number, content: string): number | null {
+  if (depth === 1) return readYearHeading(content)
   if (depth === 2) {
-    const month = MONTH_NAMES.indexOf(content)
-    return month === -1 ? null : month
+    const month = readMonthHeading(content)
+    return month === null ? null : month.y * 100 + month.m
   }
-  return /^\d+$/u.test(content) ? Number(content) : null
+  const day = readDayHeading(content)
+  return day === null ? null : day.y * 10000 + day.m * 100 + day.d
 }
 
 interface CalendarRow {
@@ -147,36 +164,29 @@ export function sortCalendar(db: Database): void {
 
 // --- days by date (docs/plans/datetime.md, DT1) -------------------------------
 
-/** A day's place as a date, or null when the levels don't read as one. */
-function dayIso(year: string, month: string, day: string): string | null {
-  if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(day)) return null
-  const m = MONTH_NAMES.indexOf(month)
-  if (m === -1) return null
-  const d = Number(day)
-  const dt = new Date(Date.UTC(Number(year), m, d))
-  if (dt.getUTCMonth() !== m || dt.getUTCDate() !== d) return null
-  return `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+/** The date a calendar day's heading names, `2026-10-08`, or null when it names none. */
+function dayIso(content: string): string | null {
+  const day = readDayHeading(content)
+  return day === null ? null : calendarIso(day)
 }
 
 /**
- * Every calendar day's date, `2026-10-08`, by block id: Calendar › year ›
- * month › day, each level read from its text.
+ * Every calendar day's date, `2026-10-08`, by block id: the rows three
+ * levels under Calendar, each read from its own heading.
  */
 export function calendarDayDates(db: Database): Map<string, string> {
   const rows = statement(
     db,
-    `SELECT d.block_id AS id, yd.content AS year, md.content AS month, dd.content AS day
+    `SELECT d.block_id AS id, dd.content AS content
        FROM placements y
-       JOIN blocks yd ON yd.id = y.block_id
        JOIN placements m ON m.parent_id = y.block_id
-       JOIN blocks md ON md.id = m.block_id
        JOIN placements d ON d.parent_id = m.block_id
        JOIN blocks dd ON dd.id = d.block_id
       WHERE y.parent_id = ?`,
-  ).all(DAYS_BLOCK_ID) as Array<{ id: string; year: string; month: string; day: string }>
+  ).all(DAYS_BLOCK_ID) as Array<{ id: string; content: string }>
   const out = new Map<string, string>()
   for (const r of rows) {
-    const iso = dayIso(r.year, r.month, r.day)
+    const iso = dayIso(r.content)
     if (iso !== null) out.set(r.id, iso)
   }
   return out
@@ -189,17 +199,16 @@ export function listCalendarDays(db: Database): CalendarDay[] {
 
 /** The date of one calendar day, or null for any other block. */
 export function calendarDayDate(db: Database, blockId: string): string | null {
-  const r = statement(
+  const content = statement(
     db,
-    `SELECT yd.content AS year, md.content AS month, dd.content AS day
+    `SELECT dd.content
        FROM placements d
        JOIN blocks dd ON dd.id = d.block_id
        JOIN placements m ON m.block_id = d.parent_id
-       JOIN blocks md ON md.id = m.block_id
        JOIN placements y ON y.block_id = m.parent_id AND y.parent_id = ?
-       JOIN blocks yd ON yd.id = y.block_id
       WHERE d.block_id = ?
       LIMIT 1`,
-  ).get(DAYS_BLOCK_ID, blockId) as { year: string; month: string; day: string } | undefined
-  return r === undefined ? null : dayIso(r.year, r.month, r.day)
+    { pluck: true },
+  ).get(DAYS_BLOCK_ID, blockId) as string | undefined
+  return content === undefined ? null : dayIso(content)
 }

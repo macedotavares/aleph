@@ -21,9 +21,7 @@ import type {
   BlockProperty,
   BlockTag,
   BlockWithPlacement,
-  CalendarMonth,
   CalendarPath,
-  CalendarYear,
   MissingRequiredProp,
   Placement,
   PrimitiveType,
@@ -57,7 +55,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, TRAIL_KIND, canonicalTagName, formatOrgLink, formatRepeater, liveVariablesFor, optionsApply, parseOrgDate, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, TRAIL_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
@@ -78,7 +76,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { calendarPosition, isCalendarBlock } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, calendarOrder, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
@@ -940,6 +938,11 @@ function canonicalizeSearchHits(
 export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const { db } = ctx
 
+  // The calendar's years, months and days are left out: their headings
+  // carry weekday and month names ("@mon" would list every Monday), and a
+  // date comes in through the @ menu's date row, which finds its day
+  // (docs/plans/datetree-names.md).
+
   // Escape FTS5 special characters and add prefix matching
   const ftsQuery = `"${query.replace(/"/g, '""')}"*`
   const tagPattern = `%${query}%`
@@ -954,6 +957,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
              )
          )
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
          ORDER BY b.updated_at DESC
          LIMIT 40`,
     // The Rust bound ?1 = fts, ?2 = tag pattern, ?3 = Library; the ordering
@@ -3359,38 +3363,23 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
 // Calendar
 // ---------------------------------------------------------------------------
 
-/**
- * `MONTH_NAMES` is indexed directly in the Rust, which would panic on an
- * out-of-range month. Same contract — this must never happen — surfaced as a
- * typed error instead of taking down the main process.
- */
-function monthName(month: number): string {
-  const name = MONTH_NAMES[month - 1]
-  if (name === undefined) {
-    throw AppError.invalidInput(`month out of range: ${month}`)
+// A year, a month and a day are headed as Org's datetree heads them, `2026`,
+// `2026-09 September`, `2026-09-24 Thursday` (docs/plans/datetree-names.md).
+// Each is found among its siblings by the date it names, so a day Emacs wrote
+// in another language, or with a wrong weekday, is the day Aleph opens.
+
+/** The year's, the month's and the day's headings for a date; a date that is none is a typed error. */
+function calendarHeadings(year: number, month: number, day: number): [string, string, string] {
+  const headings: [string, string, string] = [String(year), monthHeading(year, month), dayHeading(year, month, day)]
+  if (readYearHeading(headings[0]) === null || readDayHeading(headings[2]) === null) {
+    throw AppError.invalidInput(`not a calendar date: ${year}-${month}-${day}`)
   }
-  return name
+  return headings
 }
 
 export function getOrCreateToday(ctx: Ctx): CalendarPath {
-  const now = nowMs()
-
-  // Get current date
-  const today = localToday()
-  const yearStr = String(today[0])
-  const monthStr = monthName(today[1])
-  const dayStr = String(today[2])
-
-  // Find or create year block
-  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearStr, now)
-  // Find or create month block
-  const monthId = findOrCreateCalendarChild(ctx.db, yearId, 2, monthStr, now)
-  // Find or create day block
-  const dayId = findOrCreateCalendarChild(ctx.db, monthId, 3, dayStr, now)
-
-  ctx.requestOrgSync()
-
-  return { dayId, monthId, yearId }
+  const [year, month, day] = localToday()
+  return getOrCreateDate(ctx, year, month, day)
 }
 
 /**
@@ -3401,36 +3390,37 @@ export function getOrCreateToday(ctx: Ctx): CalendarPath {
  */
 export function peekToday(ctx: Ctx): CalendarPath | null {
   const { db } = ctx
-  const today = localToday()
-  const yearStr = String(today[0])
-  const monthStr = monthName(today[1])
-  const dayStr = String(today[2])
+  const [yearText, monthText, dayText] = calendarHeadings(...localToday())
 
-  const yearId = findCalendarChild(db, DAYS_BLOCK_ID, yearStr)
+  const yearId = findCalendarChild(db, DAYS_BLOCK_ID, 1, yearText)
   if (yearId === null) {
     return null
   }
-  const monthId = findCalendarChild(db, yearId, monthStr)
+  const monthId = findCalendarChild(db, yearId, 2, monthText)
   if (monthId === null) {
     return null
   }
-  const dayId = findCalendarChild(db, monthId, dayStr)
+  const dayId = findCalendarChild(db, monthId, 3, dayText)
   if (dayId === null) {
     return null
   }
   return { dayId, monthId, yearId }
 }
 
-function findCalendarChild(db: Database, parentId: string, content: string): string | null {
-  const existing = scalar<string>(
+/**
+ * The child of `parentId` that names the same date as `heading`: a year at
+ * `depth` 1, a month at 2, a day at 3.
+ */
+function findCalendarChild(db: Database, parentId: string, depth: number, heading: string): string | null {
+  const order = calendarOrder(depth, heading)
+  const children = statement(
     db,
-    'SELECT b.id FROM blocks b ' +
+    'SELECT b.id AS id, b.content AS content FROM blocks b ' +
       'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? AND b.content = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [parentId, content],
-  )
-  return existing ?? null
+      'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.position ASC',
+  ).all(parentId) as Array<{ id: string; content: string }>
+  return children.find((c) => calendarOrder(depth, c.content) === order)?.id ?? null
 }
 
 export function getOrCreateDate(
@@ -3440,14 +3430,11 @@ export function getOrCreateDate(
   day: number,
 ): CalendarPath {
   const now = nowMs()
+  const [yearText, monthText, dayText] = calendarHeadings(year, month, day)
 
-  const yearStr = String(year)
-  const monthStr = monthName(month)
-  const dayStr = String(day)
-
-  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearStr, now)
-  const monthId = findOrCreateCalendarChild(ctx.db, yearId, 2, monthStr, now)
-  const dayId = findOrCreateCalendarChild(ctx.db, monthId, 3, dayStr, now)
+  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearText, now)
+  const monthId = findOrCreateCalendarChild(ctx.db, yearId, 2, monthText, now)
+  const dayId = findOrCreateCalendarChild(ctx.db, monthId, 3, dayText, now)
 
   ctx.requestOrgSync()
 
@@ -3468,76 +3455,25 @@ function findOrCreateCalendarChild(
   db: Database,
   parentId: string,
   depth: number,
-  content: string,
+  heading: string,
   now: number,
 ): string {
-  // Try to find existing child with this content
-  const existing = scalar<string>(
-    db,
-    'SELECT b.id FROM blocks b ' +
-      'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? AND b.content = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [parentId, content],
-  )
-  if (existing !== undefined && existing !== null) {
+  const existing = findCalendarChild(db, parentId, depth, heading)
+  if (existing !== null) {
     return existing
   }
   // Create new
   const blockId = randomUUID()
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-  ).run(blockId, content, now, now)
+  ).run(blockId, heading, now, now)
   // In date order among its siblings.
-  const nextPos = calendarPosition(db, parentId, depth, content)
+  const nextPos = calendarPosition(db, parentId, depth, heading)
   const placementId = randomUUID()
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, parentId, nextPos, now)
   return blockId
-}
-
-export function getCalendarTree(ctx: Ctx): CalendarYear[] {
-  const { db } = ctx
-  // Get years (children of DAYS_BLOCK_ID)
-  const years = rawRows(
-    db,
-    'SELECT b.id, b.content FROM blocks b ' +
-      'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
-      'ORDER BY b.content ASC',
-    [DAYS_BLOCK_ID],
-  )
-
-  const result: CalendarYear[] = []
-  for (const yearRow of years) {
-    const yearId = yearRow[0] as string
-    const yearContent = yearRow[1] as string
-    // Strict integer parse — a year block whose content isn't a bare number
-    // falls back to 0 rather than to a prefix of it.
-    const yearNum = /^-?\d+$/.test(yearContent) ? Number.parseInt(yearContent, 10) : 0
-    // Get months
-    const monthRows = rawRows(
-      db,
-      'SELECT b.id, b.content FROM blocks b ' +
-        'JOIN placements p ON p.block_id = b.id ' +
-        'WHERE p.parent_id = ? ' +
-        'AND b.id NOT IN (SELECT block_id FROM trash) ' +
-        'ORDER BY p.position ASC',
-      [yearId],
-    )
-    const months: CalendarMonth[] = monthRows.map((row) => {
-      const id = row[0] as string
-      const name = row[1] as string
-      // Unknown month names fall back to 0 rather than being dropped.
-      const monthNum = MONTH_NAMES.indexOf(name) + 1
-      return { id, month: monthNum, name }
-    })
-
-    result.push({ id: yearId, year: yearNum, months })
-  }
-  return result
 }
 
 /**
@@ -3556,31 +3492,13 @@ export function getDayChildCounts(
   if (month < 1 || month > 12) {
     return []
   }
-  const yearStr = String(year)
-  const monthStr = monthName(month)
-
   // Resolve year and month blocks; missing → no counts.
-  const yearId = scalar<string>(
-    db,
-    'SELECT b.id FROM blocks b ' +
-      'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? AND b.content = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [DAYS_BLOCK_ID, yearStr],
-  )
-  if (yearId === undefined || yearId === null) {
+  const yearId = findCalendarChild(db, DAYS_BLOCK_ID, 1, String(year))
+  if (yearId === null) {
     return []
   }
-
-  const monthId = scalar<string>(
-    db,
-    'SELECT b.id FROM blocks b ' +
-      'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? AND b.content = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [yearId, monthStr],
-  )
-  if (monthId === undefined || monthId === null) {
+  const monthId = findCalendarChild(db, yearId, 2, monthHeading(year, month))
+  if (monthId === null) {
     return []
   }
 
@@ -3604,16 +3522,12 @@ export function getDayChildCounts(
 
   const out: Array<[number, number]> = []
   for (const row of rows) {
-    const content = row[0] as string
     const count = row[1] as number
-    // Only a bare integer is a day block; anything else the user parked
-    // under the month is skipped rather than mis-parsed.
-    if (!/^\d+$/.test(content)) {
-      continue
-    }
-    const day = Number.parseInt(content, 10)
-    if (day >= 1 && day <= 31 && count > 0) {
-      out.push([day, count])
+    // A day of this month, by its heading; anything else the user parked
+    // under the month, or a day of another month, is skipped.
+    const date = readDayHeading(row[0] as string)
+    if (date !== null && date.y === year && date.m === month && count > 0) {
+      out.push([date.d, count])
     }
   }
   return out

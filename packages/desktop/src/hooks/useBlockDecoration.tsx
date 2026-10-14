@@ -9,11 +9,10 @@
 
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
-import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
+import { calendarLabel, type Block, type BlockKind, type BlockRole, type Placement } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { applyOverrides, defaultsFor, type Decoration } from '../lib/decoration.js'
 import { getBlockRole } from '../lib/block-role.js'
-import { formatDayLabel } from '../lib/calendar.js'
 
 export interface BlockDecorationInput {
   block: Pick<Block, 'id' | 'kind' | 'content'>
@@ -27,15 +26,6 @@ export interface BlockDecorationInput {
    * capabilities it gives up — see `listingRow` in lib/decoration.
    */
   overrides?: Partial<Decoration>
-  /**
-   * For calendar-day blocks, the parent month name and grandparent
-   * year are needed to format the human label ("Friday, 8 May").
-   * Caller passes these when known (the OutlineItem chain passes
-   * `calendarMeta` already). When absent for a day block, the label
-   * falls back to the raw content (the day number) — the same lossy
-   * behavior the codebase has today.
-   */
-  calendarContext?: { year?: number | undefined; monthName?: string | undefined } | undefined
 }
 
 export function useBlockDecoration(input: BlockDecorationInput): {
@@ -60,25 +50,14 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     // top of the per-role default. Property-definition trailing chips
     // are added in Phase C — left empty here so Phase A can land
     // without dragging Phase C components into the dependency graph.
-    if (role.role === 'calendar' && role.depth === 'day') {
-      const ctx = input.calendarContext
-      if (ctx?.year != null && ctx?.monthName) {
-        const dayNum = parseInt(input.block.content, 10)
-        if (!Number.isNaN(dayNum)) {
-          decoration = {
-            ...decoration,
-            contentLabel: formatDayLabel(dayNum, ctx.monthName, ctx.year),
-          }
-        }
-      }
-    }
-    if (role.role === 'calendar' && (role.depth === 'year' || role.depth === 'month')) {
-      // Year and month rows render as a static label of their own
-      // content (the year number or month name). The behavior matches
-      // the existing OutlineItem calendar branch.
+    if (role.role === 'calendar') {
+      // A year, a month or a day renders as a static label read from its
+      // own heading: "2026", "September", "Friday, 8 May"
+      // (docs/plans/datetree-names.md). A heading that names no date shows
+      // as written.
       decoration = {
         ...decoration,
-        contentLabel: input.block.content,
+        contentLabel: calendarLabel(role.depth, input.block.content) ?? input.block.content,
       }
     }
     if (role.role === 'anchor') {
@@ -102,8 +81,6 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     input.placement?.parentId,
     input.ancestorIds.join('|'),
     input.parentKind,
-    input.calendarContext?.year,
-    input.calendarContext?.monthName,
     input.overrides,
     // The map is replaced, never mutated, when definitions change — a new
     // property's row has to re-derive its role when the set arrives.

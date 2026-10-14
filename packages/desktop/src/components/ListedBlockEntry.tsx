@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
-import { dayContextFromAncestors } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
@@ -62,14 +61,6 @@ export function ListedBlockEntry({
   // shape, so we can narrow for the siblings prop without copying.
   const siblingItems: BlockWithPlacement[] = siblings
 
-  // If the entry block is itself a day node (parent chain is Calendar > year >
-  // month), surface the human-readable "Friday, 1 May" form by passing the
-  // calendar context — OutlineItem renders that as the display label.
-  const entryDayContext = dayContextFromAncestors(entry.ancestors)
-  const entryIsDayNode =
-    entryDayContext != null && /^\d+$/.test(entry.block.content.trim())
-  const entryCalendarMeta = entryIsDayNode ? entryDayContext : null
-
   return (
     <div className="references-entry">
       {showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />}
@@ -82,7 +73,6 @@ export function ListedBlockEntry({
           selfIndex={selfIndex}
           ancestorIds={ancestorIds}
           onHoist={handleHoist}
-          calendarMeta={entryCalendarMeta}
           disableMorph
           // `editors: true`. The comment that stood here claimed a listing
           // entry "shows the row and nothing beneath it" — that was simply

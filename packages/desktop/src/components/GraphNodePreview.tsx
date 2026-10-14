@@ -73,7 +73,6 @@ export function GraphNodePreview({
             selfIndex={0}
             ancestorIds={target.ancestors}
             onHoist={(id) => onHoist(id)}
-            calendarMeta={null}
             collapseKey={collapseKey}
             // The node also has a rendering on the canvas's source outline;
             // no shared-layout morph between the two.

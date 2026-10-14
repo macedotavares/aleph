@@ -90,9 +90,9 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 
 ### Calendar
 
-- **Writes:** `*** 2026` / `**** September` / `***** 24`, found by their text (`main/services/blocks.ts:3391-3408`). Empty days are not written (`org/serialize.ts:39-54`). A new day, month or year goes after the last one (`main/services/blocks.ts:3414-3426`), so the file orders days by first visit.
-- **Org:** readable in context. A lone "24" in agenda, refile or imenu carries no date. `org-capture`'s datetree uses `2026-09 September` and `2026-09-24 Thursday` **(Org)**, so Emacs cannot capture into Aleph's calendar.
-- **Verdict:** date order is a cheap fix. Datetree names are adaptable at medium cost: day and month text is parsed in about ten places (`main/services/blocks.ts:3468-3483`, `src/components/Outliner.tsx:743,836`, `src/hooks/useBlockDecoration.tsx:66`).
+- **Writes:** `*** 2026` / `**** 2026-09 September` / `***** 2026-09-24 Thursday`, Org's datetree names, found by the date they name (✅ 2026-10-14, `docs/plans/datetree-names.md`). Empty days are not written (`org/serialize.ts`). A new day, month or year goes in date order (change 6).
+- **Org:** `org-capture`'s `file+olp+datetree` target under `Root`/`Calendar` files into Aleph's days **(Org)**: checked in Org 9.8.7 on a copy of `showoff.org`, an existing day took the entry with no heading added, and a new one went between its neighbours.
+- **Before:** `**** September` / `***** 24`, where a lone "24" in agenda, refile or imenu carried no date, and Emacs could not capture into the calendar.
 
 ### What breaks after an Emacs edit
 
@@ -122,7 +122,7 @@ These change the file broadly or touch fragile code:
 
 - The Library layout.
 - `:CREATED:` in local time: a whole-file diff, and a stamp then depends on the machine's time zone.
-- Datetree names; Root as a file-level drawer.
+- ✅ Datetree names (2026-10-14, `docs/plans/datetree-names.md`); Root as a file-level drawer.
 - Sticky IDs: keep any `:ID:` read from the file. Serves links from other files; conflicts with CLAUDE.md's lazy-ID rule.
 - `:key+:` for later values; Org's one-space tag rule.
 - A scheme of Aleph's own for `ref:`, if org-ref is in use. Each reference line changes once.

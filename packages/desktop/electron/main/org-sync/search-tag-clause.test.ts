@@ -86,7 +86,7 @@ const SYSTEM =
   '*** Plain\n' +
   heading(3, 'shelf', SEARCH, ':KIND: search\n') +
   heading(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
-  '*** 2026\n**** September\n***** 25\n****** Written today\n' +
+  '*** 2026\n**** 2026-09 September\n***** 2026-09-25 Friday\n****** Written today\n' +
   heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   '*** album\n' +
   heading(4, 'Fields', 'cc000000-0000-4000-a000-000400000001', ':KIND: fields\n') +

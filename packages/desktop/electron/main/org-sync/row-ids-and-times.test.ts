@@ -28,8 +28,8 @@ ${drawer(HOME)}*** Alpha
 *** Note
 ${drawer(NOTE)}** Calendar
 ${drawer(CALENDAR)}*** 2026
-**** September
-***** 24
+**** 2026-09 September
+***** 2026-09-24 Thursday
 ****** breakfast with Ana
 ** Tags
 ${drawer(TAGS)}*** person

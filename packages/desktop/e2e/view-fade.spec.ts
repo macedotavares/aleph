@@ -7,13 +7,13 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
+import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const BRAVO = 'vf000000-0000-4000-a000-000000000001'
 const now = new Date()
-const MONTH = now.toLocaleString('en-US', { month: 'long' })
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -24,8 +24,8 @@ ${drawer(BRAVO)}**** b1
 *** Charlie
 ** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${now.getFullYear()}
-**** ${MONTH}
-***** ${now.getDate()}
+**** ${monthHeading(now.getFullYear(), now.getMonth() + 1)}
+***** ${dayHeading(now.getFullYear(), now.getMonth() + 1, now.getDate())}
 ****** Today's note
 `
 
