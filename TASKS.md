@@ -19,7 +19,7 @@ behind Next up, and each stage's design notes, live in
 
 **Order, your answer of 2026-10-13** (after the interrogation round that answered the open items): the small answered items first (the active row's path, labelled web links, row details in a sorted list, Shift+Tab's bell on a value, filling a new default, field colours, `DONE` kept without a task tag, Cmd+F's highlights and its graded query set, a doubled search node run once, result paths, the key glyphs, the datetree names, the graph canvas, A8), then the stages: DT4 → MD2 → VZ2. Building a tagged row's text from its fields is planned next and waits for your go-ahead on the plan.
 
-Left of that order on 2026-10-14: labelled web links, row details in a sorted list and result paths (one drawer key, `:SHOW:`, waiting on your yes under Search), the datetree names, the graph canvas, A8, then MD2 → VZ2.
+Left of that order on 2026-10-14: labelled web links, row details in a sorted list and result paths (one drawer key, `:SHOW:`, your yes of 2026-10-14), the datetree names, the graph canvas, A8, then MD2 → VZ2.
 
 **Your Inbox of 2026-10-14** ✅ done the same day, with the drag across panes: all six entries are in [`docs/archive/done.md`](docs/archive/done.md).
 
@@ -64,6 +64,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Claude, filing: Aleph reads bare web addresses today (`lib/render-links.ts`), and links with a label only to nodes (`id:`) and files (`file:`), so this is a link form in the reader, the writer, the renderer and the editor: drawn as the label, opened with Cmd+click as a bare address is, its address edited where a pill's label is. Then a Link button choice in the toolbar, node or address.
   Your answer, 2026-10-13: a URL pasted over selected text makes it the label of a link to that address, as in Notion and Obsidian, and the toolbar's Link picker takes a typed or pasted address beside its node search. Cmd+click opens it; Link on a selection inside it edits the address.
   Claude, 2026-10-14, autopilot: sized, not started. It reaches the link tokenizer (`render-links.ts`), the editor's DOM serialisation, paste, the toolbar's Link picker, Cmd+click, the main process's link stripping (search text, labels) and the rows clipboard, on the pill and caret surface; a session with you near, for the feel of editing inside a label.
+  Your answer, 2026-10-14: the label is edited in place, and typing at its very start or end writes plain text beside the link, as in Notion; only typing inside the label changes it.
 - [ ] [FEATURE] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
   Your note, 2026-10-05, with the Trash view: the Trash merges exact duplicates from the same place; consider the same merge everywhere later.
   Your answer, 2026-10-08: a clean-up you run. A list of nodes that share a name and a tag, each merged on your say (links, fields and children joined, one undo step), and "Merge into…" on the row menu. Nothing merges on its own: two "Notes" rows in two places aren't duplicates.
@@ -87,6 +88,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Claude, filing: a list sorted by a field shows nothing of that field on its rows today; V1 ([`docs/plans/views.md`](docs/plans/views.md)) draws the sort, filter and group as chips in the View panel, and a group's head names its value. What a row shows is a setting of the view the user makes, so it is written with the view (`:SORT:`, `:GROUP:` and `:FILTER:` have drawer keys; this would be one more), and the value is drawn as a decoration on the row (rule §10), as a group head draws its value. Plan it with the V1 third-look items above.
   Your answer, 2026-10-13: the field the list sorts by shows on each row by itself, muted at the row's end; a "Show" row in the View panel adds other fields or hides that one, saved with the view in the drawer.
   Claude, 2026-10-14, autopilot: not built, waiting on the drawer key's form, proposed under Search ("An option to show breadcrumbs on a search node's results"): `:SHOW: field tempo, field pessoas`, or `:SHOW: none` to hide the sort's own field.
+  Your answer, 2026-10-14: yes, `:SHOW:` as proposed, one build with result paths.
 
 ### Properties & tags
 
@@ -107,6 +109,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Your answer, 2026-10-09: answered already, by question 2 of [`docs/plans/library-out-of-paths.md`](docs/plans/library-out-of-paths.md) (2026-10-06): a result's path names its place outside the Library, the oldest if it has several, as a list's path does. The option is a view you configure, so it rides the search node's drawer.
   Your answer, 2026-10-13: a "Show paths" switch in the search node's View panel, off by default, written to its drawer only when on.
   Claude, 2026-10-14, autopilot: not built, one choice first. The switch is a new drawer key (with an index column, the writer's trigger, the reader), and its form is a file-format choice your answer leaves open. Proposed, shared with "row details in a sorted list" (Outliner): one key for what a list's rows show, `:SHOW:`, after `:FILTER:`, written only when it differs from the default: `:SHOW: path` here; `:SHOW: field tempo, field pessoas` there, fields by drawer key as `:GROUP: field status` names one, and `:SHOW: none` for a sorted list that hides its sort's field. Say yes or another form, and both are one build.
+  Your answer, 2026-10-14: yes, as proposed: `:SHOW: path`, after `:FILTER:`, written only when it differs from the default.
 
 ### Graph
 
