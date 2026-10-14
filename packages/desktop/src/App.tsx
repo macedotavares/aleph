@@ -8,7 +8,6 @@ import { captureInsertTarget, type InsertTarget } from './lib/insert-link.js'
 import { formattingEditor, hasTextSelection } from './lib/text-commands.js'
 import { selectedText } from './lib/editor-dom.js'
 import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
-import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
@@ -18,7 +17,6 @@ import { useViewTitle } from './hooks/useViewTitle.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
   NavigationProvider,
-  SEGMENT_ROOT,
   useNavigationContext,
   type AppView,
 } from './contexts/NavigationContext.js'
@@ -28,7 +26,7 @@ import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -308,10 +306,11 @@ function Sidebar({
 const FOLDED_KEY = 'aleph.sidebarFoldedOpen'
 
 /**
- * The sidebar's bottom (TV1, docs/plans/trash-view.md): the Library, Schema
- * and the Trash, folded behind a disclosure button, apart from the three a
- * day is spent in. Open or shut is remembered on this machine. Cmd+4 and
- * Cmd+5 open the Library and Schema, folded or not.
+ * The sidebar's bottom (TV1, docs/plans/trash-view.md): the Library, Tags,
+ * Properties and the Trash, folded behind a disclosure button, apart from
+ * the three a day is spent in. Open or shut is remembered on this machine.
+ * Cmd+4, Cmd+5 and Cmd+6 open the Library, Tags and Properties, folded or
+ * not.
  */
 function SidebarFolded() {
   const { activeSection, navigateToSection } = useNavigationContext()
@@ -352,8 +351,8 @@ function SidebarFolded() {
         type="button"
         className="titlebar-btn sidebar-fold-toggle"
         aria-expanded={shown}
-        aria-label={shown ? 'Fold Library, Schema and Trash' : 'Library, Schema and Trash'}
-        title={shown ? 'Fold Library, Schema and Trash' : 'Library, Schema and Trash'}
+        aria-label={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
+        title={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
         onClick={toggle}
         onMouseDown={(e) => e.preventDefault()}
       >
@@ -492,8 +491,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         goToday()
         return
       }
-      // Then the Library and Schema, folded or not (TV1).
-      const section = [...SIDEBAR_SECTIONS, 'library', 'schema'][Number(e.code.replace('Digit', '')) - 1] as typeof SIDEBAR_SECTIONS[number] | undefined
+      // Then the Library, Tags and Properties, folded or not (TV1).
+      const section = [...SIDEBAR_SECTIONS, 'library', 'tags', 'properties'][Number(e.code.replace('Digit', '')) - 1] as typeof SIDEBAR_SECTIONS[number] | undefined
       if (!/^Digit[1-9]$/.test(e.code) || section === undefined) return
       e.preventDefault()
       navigateToSection(section)
@@ -509,7 +508,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3', run: () => navigateToSection('graph') },
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
     { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('library') },
-    { id: 'go.schema', name: 'Schema', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('schema') },
+    { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('tags') },
+    { id: 'go.properties', name: 'Properties', group: 'Go to', keys: 'Mod+6', run: () => navigateToSection('properties') },
     { id: 'go.trash', name: 'Trash', group: 'Go to', run: () => navigateToSection('trash') },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
@@ -707,19 +707,16 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
       body = <CalendarSection />
     } else if (section === 'graph') {
       body = null // the kept GraphView below draws the whole section
-    } else if (section === 'schema') {
-      // Both halves of Schema are anchors rendered by the outliner. Tags used
-      // to have a bespoke `TagsSection` that listed tag NAMES from a search
-      // and hand-rolled the row markup with `hasHiddenContent={false}` — so a
-      // tag could never show a child, whatever the data said, and the
-      // `Fields` / `Template` containers under it were unreachable. A tag is a
-      // block; this renders it as one.
-      //
-      // No `title` here: "Schema" sits above the switcher, which names the
-      // half, and a "Tags" heading under a selected "Tags" segment would say
-      // it twice.
-      const blockId = SEGMENT_ROOT[view.segment ?? 'tags']
-      body = <Outliner key={`root:${blockId}`} rootId={blockId} />
+    } else if (section === 'tags' || section === 'properties') {
+      // Tags and Properties are anchors rendered by the outliner, each a
+      // section of its own (2026-10-14). Tags used to have a bespoke
+      // `TagsSection` that listed tag NAMES from a search and hand-rolled the
+      // row markup with `hasHiddenContent={false}` — so a tag could never show
+      // a child, whatever the data said, and the `Fields` / `Template`
+      // containers under it were unreachable. A tag is a block; this renders
+      // it as one.
+      const blockId = section === 'tags' ? TAGS_BLOCK_ID : PROPERTIES_BLOCK_ID
+      body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
     } else if (section === 'trash') {
       body = <TrashView />
     } else if (section === 'home') {
@@ -738,22 +735,7 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
   if (side && view.type === 'section' && view.section === 'graph') {
     body = <div className="side-pane-note">The graph shows in the page on the left.</div>
   }
-  return (
-    <>
-      {/* The section's name, as Home and the Library show theirs, and on the
-          same line the switcher that names the half: at the section's top
-          level only. A tag's or a property's page says where it is in its
-          breadcrumbs, which start Schema › Tags or Schema › Properties
-          (2026-10-05, overruling the Schema plan's D2 and D3). */}
-      {view.type === 'section' && view.section === 'schema' && (
-        <div className="schema-header">
-          <div className="section-title">{SECTION_LABELS.schema}</div>
-          <SchemaSwitcher />
-        </div>
-      )}
-      {body}
-    </>
-  )
+  return body
 }
 
 /**

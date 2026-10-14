@@ -1,4 +1,4 @@
-// A tag's row in the Schema's Tags outline shows how many blocks carry it,
+// A tag's row in the Tags outline shows how many blocks carry it,
 // in the reference count's place, and the count opens its References onto
 // "Tagged with this" (TASKS.md, filed 2026-09-30).
 

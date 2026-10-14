@@ -174,8 +174,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       <span
                         className="property-table-key-trashed"
                         role="img"
-                        aria-label="No longer in tag schema"
-                        title="No longer in tag schema"
+                        aria-label="No tag gives this field any more"
+                        title="No tag gives this field any more"
                       >
                         <Icon name="delete" size={16} />
                       </span>

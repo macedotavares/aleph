@@ -72,30 +72,25 @@ the clone's note
 **** September
 ***** 26
 only a note on this day
-** Schema
-:PROPERTIES:
-:ID: 00000000-0000-0000-0000-000000000007
-:CREATED: ${STAMP}
-:END:
-*** Tags
+** Tags
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000004
 :CREATED: ${STAMP}
 :END:
-**** task
+*** task
 what a task is for
-***** Fields
+**** Fields
 :PROPERTIES:
 :ID: 0e000000-0000-4000-a000-0000000000f1
 :CREATED: ${STAMP}
 :KIND: fields
 :END:
-*** Properties
+** Properties
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000005
 :CREATED: ${STAMP}
 :END:
-**** status
+*** status
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}

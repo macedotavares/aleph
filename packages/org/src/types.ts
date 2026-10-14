@@ -156,7 +156,7 @@ export interface OrgBlock {
  * Case-SENSITIVE, deliberately. Because slugify lowercases, a user property
  * named "Type" serializes as `:type:` and correctly round-trips as a user
  * property. Lowercasing both sides of this comparison would silently delete
- * every value of any property named Type, Kind, Query, Multi, Schema or
+ * every value of any property named Type, Kind, Query, Multi, Sort or
  * Created.
  */
 export const RESERVED_KEYS: readonly string[] = [
@@ -227,7 +227,7 @@ export const VALUE_HEADING_KIND = 'value'
 export { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/shared'
 
 // So are the anchor ids. They were declared here too until a seventh anchor
-// (Schema) had to be added in four places at once — here, `@aleph/shared`,
+// had to be added in four places at once — here, `@aleph/shared`,
 // `db/seed.ts` and `org-sync/load.ts` — which is how a hardcoded uuid drifts.
 // Re-exported so the main process can keep importing them from `@aleph/org`.
 export {
@@ -238,8 +238,6 @@ export {
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   FAVORITES_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
-  NON_NAVIGABLE_ANCHOR_IDS,
 } from '@aleph/shared'
 
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'

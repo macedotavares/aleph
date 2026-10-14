@@ -1,4 +1,4 @@
-import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, SCHEMA_BLOCK_ID } from '@aleph/shared'
+import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import type { Section } from '../contexts/NavigationContext.js'
 
 // The main sections: what each is called, and where it is opened from (the
@@ -10,7 +10,8 @@ export const SECTION_LABELS: Record<Section, string> = {
   home: 'Home',
   calendar: 'Calendar',
   library: 'Library',
-  schema: 'Schema',
+  tags: 'Tags',
+  properties: 'Properties',
   graph: 'Graph',
   trash: 'Trash',
 }
@@ -19,16 +20,18 @@ export const SIDEBAR_SECTIONS: Section[] = ['home', 'calendar', 'graph']
 
 /**
  * Folded at the sidebar's bottom, behind its disclosure button (TV1,
- * docs/plans/trash-view.md): the Library, Schema and the Trash. The profile
- * menu holds Settings alone.
+ * docs/plans/trash-view.md): the Library, Tags, Properties and the Trash
+ * (Tags and Properties each a section of its own since 2026-10-14). The
+ * profile menu holds Settings alone.
  */
-export const FOLDED_SECTIONS: Section[] = ['library', 'schema', 'trash']
+export const FOLDED_SECTIONS: Section[] = ['library', 'tags', 'properties', 'trash']
 
 const ANCHOR_SECTIONS: Readonly<Record<string, Section>> = {
   [HOME_BLOCK_ID]: 'home',
   [DAYS_BLOCK_ID]: 'calendar',
   [LIBRARY_BLOCK_ID]: 'library',
-  [SCHEMA_BLOCK_ID]: 'schema',
+  [TAGS_BLOCK_ID]: 'tags',
+  [PROPERTIES_BLOCK_ID]: 'properties',
 }
 
 /**

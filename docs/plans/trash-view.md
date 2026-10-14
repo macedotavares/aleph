@@ -1,9 +1,9 @@
 # TV1 — The Trash view, and the sidebar's folded group
 
 From `TASKS.md`: Org file & data integrity, "A Trash view" (filed
-2026-10-05), and Sidebar, "A new place for Schema and Library" (filed
-2026-10-07), with your answers of 2026-10-08 and 09. One stage: the two
-share the sidebar's bottom.
+2026-10-05), and Sidebar, a new place for the Tags and Properties section
+and the Library (filed 2026-10-07), with your answers of 2026-10-08 and
+09. One stage: the two share the sidebar's bottom.
 
 **Status: planned and shipped 2026-10-09, overnight** (As built, below).
 
@@ -15,14 +15,14 @@ share the sidebar's bottom.
 - The trash outlives a rebuilt index by reading each trashed block back
   from history (H1); the trash list keeps ids and times, and nothing new is
   stored (2026-10-08).
-- It lives at the bottom of the sidebar, with Schema and Library, and a
-  trashed block stays until you empty the trash or delete it for good
-  (2026-10-08).
-- Library, Schema and Trash are folded behind a disclosure icon button at
-  the bottom of the sidebar; the profile menu keeps Settings alone
-  (2026-10-09).
-- Cmd+4 and Cmd+5 still open the Library and Schema straight away, folded
-  or not (2026-10-09).
+- It lives at the bottom of the sidebar, with the Library and the Tags and
+  Properties section, and a trashed block stays until you empty the trash
+  or delete it for good (2026-10-08).
+- The Library, the Tags and Properties section and the Trash are folded
+  behind a disclosure icon button at the bottom of the sidebar; the
+  profile menu keeps Settings alone (2026-10-09).
+- Cmd+4 and Cmd+5 still open the Library and the Tags and Properties
+  section straight away, folded or not (2026-10-09).
 
 ## What the code does today
 
@@ -66,11 +66,13 @@ first.
   back the newest, Delete for good takes them all.
 
 **The sidebar.** At its bottom, a disclosure icon button, a chevron with
-the three names folded behind it; open, Library, Schema and Trash as the
-sidebar's own rows, with their icons. Whether it is open is remembered
-(view state, this machine). The profile menu holds Settings alone. Cmd+4
-and Cmd+5 open the Library and Schema, folded or not; the palette offers
-Trash under Go to.
+the three names folded behind it; open, the Library, the Tags and
+Properties section and the Trash as the sidebar's own rows, with their
+icons. Whether it is open is remembered (view state, this machine). The
+profile menu holds Settings alone. Cmd+4 and Cmd+5 open the Library and
+the Tags and Properties section, folded or not; the palette offers Trash
+under Go to. Since 2026-10-14 Tags and Properties are two sections, so the
+group holds four rows, and Cmd+5 opens Tags and Cmd+6 Properties.
 
 ## Tests
 

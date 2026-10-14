@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseDateValue, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
 import {
   ANCHOR_BLOCK_IDS,
-  SCHEMA_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  TAGS_BLOCK_ID,
   generateKeyBetween,
   keepsOnlyAPick,
   suggestionsApply,
@@ -543,7 +544,9 @@ function PropertyValueRow({
         // A node, with a place: a value's own block has none.
         r.placementCount > 0 &&
         !ANCHOR_BLOCK_IDS.has(r.block.id) &&
-        !(r.ancestors ?? []).some(a => a.blockId === SCHEMA_BLOCK_ID))
+        // Nothing under Tags or Properties: a template's row or an option
+        // takes no tag.
+        !(r.ancestors ?? []).some(a => a.blockId === TAGS_BLOCK_ID || a.blockId === PROPERTIES_BLOCK_ID))
       .map(r => r.block)
   }, [offersOutside, outsideFound, choices, suggestResults, blockId, holderId])
 

@@ -195,8 +195,9 @@ copy of the DOM, nothing live twice, nothing for a lookup to find.
   `transform` on `.app-main` stands; a transition name is a different thing.
 - `::view-transition { pointer-events: none }`, so a click during the fade
   reaches the page.
-- Which navigations: section switches (the sidebar, Cmd+1–3, Library and
-  Schema from the profile menu, Schema's two segments), Back and Forward,
+- Which navigations: section switches (the sidebar, Cmd+1–3, the Library
+  and the Tags and Properties section from the profile menu, that
+  section's two segments), Back and Forward,
   and the Calendar's day navigation. A hoist and an unhoist keep their
   morph and take no cross-fade, since the two would animate the same title.
   The graph keeps the fade it has (its backdrop and its kept scene), so a

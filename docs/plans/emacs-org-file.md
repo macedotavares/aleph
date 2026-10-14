@@ -56,8 +56,8 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 
 ### Anchors and Root
 
-- **Writes:** one level-1 `* Root`, then `** Home`, `** Library`, `** Calendar`, `** Schema` (holding `*** Tags` and `*** Properties`) and `** Favorites` (`main/db/seed.ts:57-67`), each with a fixed ID such as `00000000-0000-0000-0000-000000000002` (`shared/constants/index.ts:1-14`).
-- **Org:** readable names, one level deeper than needed. All workspaces share the eight IDs, so two in org-id's scan raise duplicate-ID warnings **(Org)**.
+- **Writes:** one level-1 `* Root`, then `** Home`, `** Library`, `** Calendar`, `** Tags`, `** Properties` and `** Favorites` (`main/db/seed.ts:49-58`), each with a fixed ID such as `00000000-0000-0000-0000-000000000002` (`shared/constants/index.ts:1-14`).
+- **Org:** readable names, one level deeper than needed. All workspaces share the seven IDs, so two in org-id's scan raise duplicate-ID warnings **(Org)**.
 - **Verdict:** the fixed IDs come with the anchor design. Root as a file-level drawer, anchors at level 1, is adaptable as a one-time whole-file diff.
 
 ### Clones and link-only headings
@@ -78,7 +78,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 - **Org:** Home and the days read as lists of links. The content sits in one flat list, in filing order (`main/services/library-filing.ts:148`). A person's notes sit away from the meeting where they were typed.
 - **Verdict:** the user's decision (D1, `docs/plans/library-home-clones.md`), reversing O7. Clones force one full copy somewhere; the Library as its place is a product choice. The alternative, the full heading at the first own (`id:`) placement outside the Library, touches canonical-placement code that has lost data twice, so it sits with the decisions below.
 
-### Schema: definitions, Fields, Template, Options
+### Tags and Properties: definitions, Fields, Template, Options
 
 - **Writes:** definitions under Properties with `:TYPE: text`, `:MULTI: false`, `:VALUES: fixed` (`org/serialize.ts:219-238`). Under a tag, `**** Fields` (`:KIND: fields`, `:REQUIRED: <uuid> <uuid>`) holds `ref:` bindings, and `**** Template` holds `:KIND: template` (`e2e/workspace.ts:124-177`). Template copies under each tagged node carry `:TEMPLATE_TAG:` and `:TEMPLATE_SOURCE: <uuid>` (`org/serialize.ts:188-193`).
 - **Org:** readable; the keys fold away **(Org)**. Forced by the schema features. `:REQUIRED:` and `:TEMPLATE_SOURCE:` are bare UUIDs; `:REQUIRED:` could name drawer keys.

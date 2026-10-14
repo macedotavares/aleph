@@ -23,7 +23,7 @@ group, its key when it has one, and what it does.
 |---|---|
 | Row (the row being edited) | the row's own menu, every entry it offers there (Add tag, Add note, Add checkbox, Move to…, Pin, Turn into…, History, Duplicate, Delete…), and the row's keys: Indent, Outdent, Move up, Move down, New child row, Open the row (Cmd+.), Expand, Collapse |
 | Text (the row being edited) | Bold, Italic, Underline, Strikethrough, Inline code |
-| Go to | Home, Calendar, Graph, Today, Library, Schema, Back, Forward, Up a level, Search |
+| Go to | Home, Calendar, Graph, Today, Library, Tags, Properties, Back, Forward, Up a level, Search |
 | App | Settings, Show or hide the sidebar, Undo, Redo |
 
 The row's entries are its menu's, from the one function the menu draws

@@ -108,7 +108,7 @@ today.
 | A link or pill in any row's text (question 1) | None |
 | Cmd+F, the graph, a pin, a value's bullet, Cmd+. with no row | None |
 | A row hoisted from the Library page | Library (see "As built"); unhoist returns to the Library page |
-| A tag's or a property's page | Schema › Tags or Schema › Properties (decided 2026-10-05) |
+| A tag's or a property's page | Tags or Properties (decided 2026-10-05; one section until 2026-10-14) |
 | A day's page, from anywhere | Calendar › year › month: the Calendar's frame |
 | The title's Move to… | The path to where you moved it, Library left out (as today) |
 

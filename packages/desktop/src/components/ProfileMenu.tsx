@@ -11,7 +11,7 @@ const ITEM = '[role="menuitem"], [role="menuitemradio"]'
 
 /**
  * The titlebar's profile button and its menu: Settings, and later the
- * account. The Library, Schema and the Trash moved to the sidebar's bottom
+ * account. The Library, Tags, Properties and the Trash moved to the sidebar's bottom
  * (TV1, docs/plans/trash-view.md): workspace content, the menu isn't.
  *
  * Reuses `ContextMenu` rather than introducing a second popup: it already

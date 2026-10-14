@@ -371,7 +371,8 @@ line on why:
   References entry) or peeked.
 - **An action on a page** is a write to the page's node or to a row on it.
   It counts for the page.
-- **Never stops**: section roots, calendar years, months and days, Schema.
+- **Never stops**: section roots, calendar years, months and days,
+  anything under Tags and Properties.
   You pass through them all day.
 - **Dwell**: a stop with no action stays after 20 s of focus without idle.
 - **Revisits**: A → B → A keeps A once, at its first visit, with the

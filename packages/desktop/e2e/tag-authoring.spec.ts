@@ -64,8 +64,8 @@ test.describe('a new tag, given fields from its page', () => {
       await blurEditor(page)
 
       await expect(row(page, 'servings').locator('.binding-required-word')).toHaveText('optional')
-      expect(withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\*\*\*\* recipe_book\n\*\*\*\*\* Fields\n/)
-      expect(orgText(ws.dir)).toMatch(/\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
+      expect(withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\n\*\*\* recipe_book\n\*\*\*\* Fields\n/)
+      expect(orgText(ws.dir)).toMatch(/\n\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
     } finally {
       await ws.close()
     }
@@ -84,14 +84,14 @@ test.describe('a new tag, and "Fields" typed under it', () => {
       await page.keyboard.type('film')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
-      await expect.poll(() => orgText(ws.dir)).toMatch(/\*\*\*\* film\n(?:.*\n)*?\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
+      await expect.poll(() => orgText(ws.dir)).toMatch(/\n\*\*\* film\n(?:.*\n)*?\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
 
       // A row typed "Fields" under it goes into Template, as any other.
       await page.keyboard.press('Tab')
       await page.waitForTimeout(400)
       await page.keyboard.type('Fields')
       await blurEditor(page)
-      await expect.poll(() => withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\*\*\*\*\* Template\n\*\*\*\*\*\* Fields\n/)
+      await expect.poll(() => withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\n\*\*\*\* Template\n\*\*\*\*\* Fields\n/)
       expect(orgText(ws.dir).match(/:KIND: fields/g)?.length).toBe(2)
 
       // The tag's own Fields, first under it: a row typed in it is a field.

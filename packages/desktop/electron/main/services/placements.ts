@@ -11,7 +11,6 @@ import {
   ANCHOR_BLOCK_IDS,
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
-  NON_NAVIGABLE_ANCHOR_IDS,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   codeTitle,
@@ -1463,13 +1462,12 @@ export function buildAncestorPaths(
     if (content !== undefined) contentMap.set(id, content)
   }
 
-  // Convert to AncestorEntry lists. Drop ROOT and SCHEMA — internal anchors
-  // that should never be exposed in breadcrumbs (matches the behavior of
-  // getBlockAncestors).
+  // Convert to AncestorEntry lists. Drop Root, which is never exposed in
+  // breadcrumbs (matches the behavior of getBlockAncestors).
   const result = new Map<string, AncestorEntry[]>()
   for (const [pid, ids] of pathsRaw) {
     const entries: AncestorEntry[] = ids
-      .filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
+      .filter((id) => id !== ROOT_BLOCK_ID)
       .map((id) => ({ blockId: id, content: contentMap.get(id) ?? '' }))
     result.set(pid, entries)
   }
@@ -2078,10 +2076,9 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
   }
 
   path.reverse()
-  // ROOT and SCHEMA are not exposed in navigation — trim them from breadcrumb
-  // paths. The first entry that survives becomes the view's `rootId`, so
-  // leaving Schema in would root a tag page one level above the Tags anchor.
-  return path.filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
+  // Root is not exposed in navigation — trim it from breadcrumb paths. The
+  // first entry that survives becomes the view's `rootId`.
+  return path.filter((id) => id !== ROOT_BLOCK_ID)
 }
 
 // --- hoist breadcrumbs (ancestors + optional property-field suffix) --------
@@ -2106,7 +2103,7 @@ function solePlaceOf(ctx: Ctx, blockId: string): string[] | null {
   const parent = parents[0]!
   const path = [...walkAncestors(ctx, parent), parent]
   if (path.includes(LIBRARY_BLOCK_ID) || path.includes(FAVORITES_BLOCK_ID)) return null
-  return path.filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
+  return path.filter((id) => id !== ROOT_BLOCK_ID)
 }
 
 function walkAncestors(ctx: Ctx, startId: string): string[] {
@@ -2131,7 +2128,7 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
     }
   }
   path.reverse()
-  return path.filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
+  return path.filter((id) => id !== ROOT_BLOCK_ID)
 }
 
 function fetchAncestorEntries(ctx: Ctx, ids: string[]): AncestorEntry[] {

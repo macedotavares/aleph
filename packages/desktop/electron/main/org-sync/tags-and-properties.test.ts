@@ -1,12 +1,10 @@
-// Tags and Properties live under the Schema anchor, and schema blocks are not
-// filed in the Library.
+// Tags and Properties are anchors under Root, each a section of its own
+// (2026-10-14), and schema blocks are not filed in the Library.
 //
-// Both halves are one-way format transitions, so the only file shape that has
-// to keep working is the one every existing workspace carries: Tags and
-// Properties as direct children of Root, with a property definition that
-// picked up a Library placement from `convertToClone` along the way. The
-// standard is that no production path loses data — the move has to carry the
-// whole subtree, and unfiling a definition must not unmake it.
+// The workspace below has a property definition that picked up a Library
+// placement from `convertToClone`. The standard is that no production path
+// loses data: an anchor moved back to Root carries its whole subtree, and
+// unfiling a definition must not unmake it.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -16,7 +14,6 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
@@ -30,14 +27,14 @@ const DOING = 'aa000000-0000-4000-a000-000100000009'
 const STAMP = '[2026-09-11 Fri 14:07]'
 
 /**
- * A workspace in the pre-Schema shape.
+ * A workspace with Tags and Properties under Root.
  *
  * `status` appears three times over: as the definition under the Properties
  * anchor, as a binding inside #task's `Fields` container, and — the part this
  * file is about — as a Library entry of its own, which is what the real
  * workspace grew for `difficulty` and `company`.
  */
-const LEGACY = `* Root
+const LIBRARY_AND_ROOT = `* Root
 :PROPERTIES:
 :ID: ${ROOT_BLOCK_ID}
 :CREATED: ${STAMP}
@@ -59,7 +56,9 @@ const LEGACY = `* Root
 :CREATED: ${STAMP}
 :END:
 *** [[id:${STATUS}][status]]
-** Tags
+`
+
+const TAGS = `** Tags
 :PROPERTIES:
 :ID: ${TAGS_BLOCK_ID}
 :CREATED: ${STAMP}
@@ -72,7 +71,9 @@ const LEGACY = `* Root
 :KIND: fields
 :END:
 ***** [[ref:${STATUS}][status]]
-** Properties
+`
+
+const PROPERTIES = `** Properties
 :PROPERTIES:
 :ID: ${PROPERTIES_BLOCK_ID}
 :CREATED: ${STAMP}
@@ -87,8 +88,13 @@ const LEGACY = `* Root
 **** Doing
 `
 
+const WORKSPACE = LIBRARY_AND_ROOT + TAGS + PROPERTIES
+
+/** The same workspace with Properties moved under the Library, as an edit in Emacs could. */
+const MISPLACED = LIBRARY_AND_ROOT + PROPERTIES.replace(/^\*/gm, '**') + TAGS
+
 function withDb<T>(fn: (db: ReturnType<typeof openDatabase>) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-schema-'))
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-anchors-'))
   try {
     const db = openDatabase(dir)
     try {
@@ -109,28 +115,24 @@ function parentsOf(db: ReturnType<typeof openDatabase>, blockId: string): string
   ).map(r => r.parent_id ?? '')
 }
 
-describe('the Schema anchor', () => {
-  it('adopts Tags and Properties from a file that has them under Root', () => {
-    const [tags, props, schema] = withDb((db) => {
-      loadWorkspace(db, LEGACY)
-      return [
-        parentsOf(db, TAGS_BLOCK_ID),
-        parentsOf(db, PROPERTIES_BLOCK_ID),
-        parentsOf(db, SCHEMA_BLOCK_ID),
-      ] as const
+describe('the Tags and Properties anchors', () => {
+  it('sit under Root', () => {
+    const [tags, props] = withDb((db) => {
+      loadWorkspace(db, WORKSPACE)
+      return [parentsOf(db, TAGS_BLOCK_ID), parentsOf(db, PROPERTIES_BLOCK_ID)] as const
     })
-    expect(tags).toEqual([SCHEMA_BLOCK_ID])
-    expect(props).toEqual([SCHEMA_BLOCK_ID])
-    expect(schema).toEqual([ROOT_BLOCK_ID])
+    expect(tags).toEqual([ROOT_BLOCK_ID])
+    expect(props).toEqual([ROOT_BLOCK_ID])
   })
 
-  it('carries the whole subtree across the move', () => {
+  it('carries the whole subtree when an anchor moves back to Root', () => {
     // The move is an UPDATE of the anchor's own placement. Children reference
     // the parent BLOCK, so nothing below should notice — but a
     // delete-and-reinsert would have taken the subtree with it.
-    const { tagBound, defType, options } = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+    const { parents, tagBound, defType, options } = withDb((db) => {
+      loadWorkspace(db, MISPLACED)
       return {
+        parents: parentsOf(db, PROPERTIES_BLOCK_ID),
         tagBound: db
           .prepare('SELECT tag, property_id FROM tag_properties')
           .all() as Array<{ tag: string; property_id: string }>,
@@ -142,27 +144,26 @@ describe('the Schema anchor', () => {
           .get(STATUS) as { n: number },
       }
     })
+    expect(parents).toEqual([ROOT_BLOCK_ID])
     expect(tagBound).toEqual([{ tag: 'task', property_id: STATUS }])
     expect(defType?.type).toBe('text')
     expect(options.n).toBe(1)
   })
 
-  it('writes the nested shape back out', () => {
+  it('writes them at the top level', () => {
     const out = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+      loadWorkspace(db, MISPLACED)
       return serializeWorkspace(db)
     })
-    expect(out).toContain(`** Schema\n:PROPERTIES:\n:ID: ${SCHEMA_BLOCK_ID}\n`)
-    expect(out).toContain(`*** Tags\n:PROPERTIES:\n:ID: ${TAGS_BLOCK_ID}\n`)
-    expect(out).toContain(`*** Properties\n:PROPERTIES:\n:ID: ${PROPERTIES_BLOCK_ID}\n`)
-    // Neither survives at the old depth.
-    expect(out).not.toContain('\n** Tags\n')
-    expect(out).not.toContain('\n** Properties\n')
+    expect(out).toContain(`\n** Tags\n:PROPERTIES:\n:ID: ${TAGS_BLOCK_ID}\n`)
+    expect(out).toContain(`\n** Properties\n:PROPERTIES:\n:ID: ${PROPERTIES_BLOCK_ID}\n`)
+    expect(out).not.toContain('*** Properties')
+    expect(out).not.toMatch(/schema/i)
   })
 
-  it('is byte-stable once it has written the new shape', () => {
+  it('is byte-stable', () => {
     const [once, twice] = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+      loadWorkspace(db, WORKSPACE)
       const first = serializeWorkspace(db)
       loadWorkspace(db, first)
       return [first, serializeWorkspace(db)] as const
@@ -170,26 +171,25 @@ describe('the Schema anchor', () => {
     expect(twice).toBe(once)
   })
 
-  it('keeps the anchor out of the trash', () => {
+  it('keeps the anchors out of the trash', () => {
     const rows = withDb((db) => {
-      loadWorkspace(db, LEGACY)
-      db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)').run(
-        SCHEMA_BLOCK_ID,
-        Date.now(),
-      )
+      loadWorkspace(db, WORKSPACE)
+      const trash = db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
+      trash.run(TAGS_BLOCK_ID, Date.now())
+      trash.run(PROPERTIES_BLOCK_ID, Date.now())
       loadWorkspace(db, serializeWorkspace(db))
-      return db.prepare('SELECT COUNT(*) AS n FROM trash WHERE block_id = ?').get(SCHEMA_BLOCK_ID) as {
-        n: number
-      }
+      return db
+        .prepare('SELECT COUNT(*) AS n FROM trash WHERE block_id IN (?, ?)')
+        .get(TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID) as { n: number }
     })
     expect(rows.n).toBe(0)
   })
 })
 
 describe('schema blocks are not filed in the Library', () => {
-  it('unfiles a definition that a legacy file lists there', () => {
+  it('unfiles a definition the file lists there', () => {
     const parents = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+      loadWorkspace(db, WORKSPACE)
       return parentsOf(db, STATUS)
     })
     expect(parents).not.toContain(LIBRARY_BLOCK_ID)
@@ -202,7 +202,7 @@ describe('schema blocks are not filed in the Library', () => {
     // and nothing else changes. `Write the thing` still carries `status`, and
     // the value still points at the block it named.
     const { value, out } = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+      loadWorkspace(db, WORKSPACE)
       loadWorkspace(db, serializeWorkspace(db))
       return {
         value: db
@@ -226,7 +226,7 @@ describe('schema blocks are not filed in the Library', () => {
     // `Doing` is an ordinary block used as a value. It is not schema, so it
     // keeps its Library entry — the rule stops at tags and definitions.
     const parents = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+      loadWorkspace(db, WORKSPACE)
       return parentsOf(db, DOING)
     })
     expect(parents).toContain(LIBRARY_BLOCK_ID)
@@ -234,7 +234,7 @@ describe('schema blocks are not filed in the Library', () => {
 
   it('never unfiles a block whose only placement is the Library one', () => {
     const parents = withDb((db) => {
-      loadWorkspace(db, LEGACY)
+      loadWorkspace(db, WORKSPACE)
       // Strip the definition back to a single Library placement, which is the
       // one shape the pass must refuse to act on: removing it would drop the
       // block out of the tree, and the serializer writes what Root reaches.

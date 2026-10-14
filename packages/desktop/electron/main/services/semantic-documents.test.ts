@@ -30,13 +30,12 @@ const SOURCE =
   `**** September\n${drawer(id(6))}` +
   `***** 25\n${drawer(id(7))}` +
   `****** Levantar a encomenda nos CTT\n${drawer(id(8))}` +
-  `** Schema\n${drawer('00000000-0000-0000-0000-000000000007')}` +
-  `*** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
-  `**** receita\n${drawer(id(10))}` +
-  `***** Fields\n${drawer(id(11), ':KIND: fields\n')}` +
-  `****** [[ref:${id(12)}][autor]]\n` +
-  `*** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-  `**** autor\n${drawer(id(12), ':TYPE: text\n')}`
+  `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
+  `*** receita\n${drawer(id(10))}` +
+  `**** Fields\n${drawer(id(11), ':KIND: fields\n')}` +
+  `***** [[ref:${id(12)}][autor]]\n` +
+  `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+  `*** autor\n${drawer(id(12), ':TYPE: text\n')}`
 
 function docs(): Map<string, SemanticDocument> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-semantic-docs-'))

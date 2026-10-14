@@ -8,7 +8,8 @@ import {
   ANCHOR_BLOCK_IDS,
   CODE_KIND,
   DAYS_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  TAGS_BLOCK_ID,
   formatDayLabel,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
@@ -60,7 +61,7 @@ export const DOCUMENT_VARIANTS: readonly DocumentVariant[] = ['text', 'path', 'f
  * - `container`: a block whose kind makes it structure (`Fields`,
  *   `Template`, `Options`). A search node keeps its place: its title names
  *   what it finds.
- * - `schema`: a tag, a field or anything else under Schema.
+ * - `schema`: a tag, a field or anything else under Tags or Properties.
  * - `no-letters`: nothing in it is a letter ("...", "2", "?!").
  * - `bare-container`: two words at most, no note, no tag or field, with
  *   children ("Ingredientes", "Riscos"): its rows say what it holds. A
@@ -183,7 +184,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
     const depth = calendarDepth(chain)
     if (depth >= 1 && depth <= 3) excludedBy.push('calendar')
     if (row.kind !== null && STRUCTURE_KINDS.has(row.kind)) excludedBy.push('container')
-    if (chain.includes(SCHEMA_BLOCK_ID)) excludedBy.push('schema')
+    if (chain.includes(TAGS_BLOCK_ID) || chain.includes(PROPERTIES_BLOCK_ID)) excludedBy.push('schema')
     if (!LETTER.test(heading + note)) excludedBy.push('no-letters')
     const bare = note === '' && row.has_children === 1 && !tags.has(row.id) && !fields.has(row.id)
     if (bare && heading.split(/\s+/).filter(Boolean).length <= 2) {

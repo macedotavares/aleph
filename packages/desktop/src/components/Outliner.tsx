@@ -4,7 +4,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, NO_VIEW, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -1200,9 +1200,18 @@ interface CalendarTitleProps {
 
 /** Format the calendar title for the hoisted block. */
 /**
- * Home's and the Library's title: the section's name, with the View button
- * at its top right and the view's chip under it, as a hoisted page's title
- * has them (V1, docs/plans/views.md). Their lists take a view like any
+ * Whether a section's list takes a view. Tags and Properties keep the
+ * file's order, as a tag's and a property's page do (TASKS.md, 2026-10-11:
+ * "Property and Tag pages should not have view options").
+ */
+function sectionTakesView(blockId: string): boolean {
+  return blockId !== TAGS_BLOCK_ID && blockId !== PROPERTIES_BLOCK_ID
+}
+
+/**
+ * A section's title: its name, with the View button at its top right and the
+ * view's chip under it, as a hoisted page's title has them (V1,
+ * docs/plans/views.md). Home's and the Library's lists take a view like any
  * other, written on the anchor's drawer (TASKS.md, 2026-10-11: "No View
  * options in Library, Home, or Calendar nodes").
  */
@@ -1211,7 +1220,7 @@ function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
   return (
     <div className="section-title-wrapper">
       <div className="section-title">{title}</div>
-      <PageViewButton blockId={blockId} parentBlockId={null} view={block?.view} />
+      {sectionTakesView(blockId) && <PageViewButton blockId={blockId} parentBlockId={null} view={block?.view} />}
     </div>
   )
 }
@@ -1747,7 +1756,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         )}
         {/* On a page whose title offers View…: a section's, a hoisted node's,
             a day's; a year and a month list the calendar. */}
-        {(title ? true : showCalendarTitle ? calendarDepth === 3 : showHoistTitle) && (
+        {(title ? sectionTakesView(hoistedBlockId) : showCalendarTitle ? calendarDepth === 3 : showHoistTitle) && (
           <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
         )}
         <OutlinerInner

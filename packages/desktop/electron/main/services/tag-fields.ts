@@ -113,7 +113,7 @@ const BOUND_ROWS_SQL =
  * Each stored row's source as a load of the file gives it: `tag` when a tag
  * of the block binds its field, `adhoc` otherwise. The read decides a
  * field's source while the session runs, and keeps a row a tag stopped
- * binding as "No longer in tag schema" (`trashed`) by its stored `tag`; this
+ * binding as "No tag gives this field any more" (`trashed`) by its stored `tag`; this
  * settles that at the load, after the tags' Extends are in, and at the open
  * that skips the load (`settleFieldSources`). Rows already right are left
  * alone, so the writer's triggers see nothing.

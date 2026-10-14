@@ -6,7 +6,6 @@ import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
   type WalkReport,
   type WalkVia,
@@ -19,24 +18,10 @@ import { primeBlockProperties } from '../hooks/useBlockProperties.js'
 import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
-export type Section = 'home' | 'calendar' | 'library' | 'schema' | 'graph' | 'trash'
-
-/**
- * The two halves of the Schema section.
- *
- * They are separate anchors in the tree and separate outliner roots, so the
- * segment is part of the view: back/forward has to be able to return to the
- * one the user was looking at.
- */
-export type SchemaSegment = 'tags' | 'properties'
-
-export const SEGMENT_ROOT: Record<SchemaSegment, string> = {
-  tags: TAGS_BLOCK_ID,
-  properties: PROPERTIES_BLOCK_ID,
-}
+export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'trash'
 
 export type AppView =
-  | { type: 'section'; section: Section; focusBlockId?: string; segment?: SchemaSegment }
+  | { type: 'section'; section: Section; focusBlockId?: string }
   | {
       type: 'block'
       rootId: string
@@ -67,10 +52,7 @@ interface NavigationContextValue {
   lastMove: NavigationMove
   /** The section the view is in, or null for a jump into the Library or Pinned. */
   activeSection: Section | null
-  /** Which half of the Schema section the current view belongs to. */
-  activeSegment: SchemaSegment
   navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
-  navigateToSchemaSegment: (segment: SchemaSegment) => void
   navigateToGraphFocused: (blockId: string) => void
   navigateToTag: (tag: string) => void
   /**
@@ -112,18 +94,12 @@ const NavigationContext = createContext<NavigationContextValue | null>(null)
 
 // Maps a section-anchor block id (first element of a full ancestor path)
 // to the Section it belongs to, for sidebar highlighting.
-//
-// Tags and Properties both answer `schema`: they are one sidebar entry now,
-// and the segmented switcher inside it is what tells them apart. SCHEMA itself
-// is trimmed from every ancestor path (`NON_NAVIGABLE_ANCHOR_IDS`), so it
-// should never arrive here — it is mapped anyway so a stray path is handled.
 function sectionForRoot(rootId: string): Section {
   if (rootId === HOME_BLOCK_ID) return 'home'
   if (rootId === DAYS_BLOCK_ID) return 'calendar'
   if (rootId === LIBRARY_BLOCK_ID) return 'library'
-  if (rootId === PROPERTIES_BLOCK_ID || rootId === TAGS_BLOCK_ID || rootId === SCHEMA_BLOCK_ID) {
-    return 'schema'
-  }
+  if (rootId === TAGS_BLOCK_ID) return 'tags'
+  if (rootId === PROPERTIES_BLOCK_ID) return 'properties'
   return 'library'
 }
 
@@ -150,7 +126,9 @@ function viewReport(view: AppView, via: WalkVia): WalkReport {
     : view.section === 'home' ? HOME_BLOCK_ID
     : view.section === 'calendar' ? DAYS_BLOCK_ID
     : view.section === 'library' ? LIBRARY_BLOCK_ID
-    : SEGMENT_ROOT[view.segment ?? 'tags']
+    : view.section === 'tags' ? TAGS_BLOCK_ID
+    : view.section === 'properties' ? PROPERTIES_BLOCK_ID
+    : null
   return { kind: 'view', at, via, block, section: view.section }
 }
 
@@ -168,8 +146,7 @@ export function seenPathFrom(path: string[]): number {
 /**
  * Where a jump's path starts in the stack it opens with: at its end, so no
  * path, except on a page with a frame of its own. A year, month or day keeps
- * Calendar › year › month, and a tag or a property keeps Schema › Tags or
- * Schema › Properties.
+ * Calendar › year › month, and a tag or a property keeps Tags or Properties.
  */
 export function jumpPathFrom(stack: string[]): number {
   const root = stack[0]
@@ -178,11 +155,9 @@ export function jumpPathFrom(stack: string[]): number {
   return stack.length
 }
 
-/** A section's landing view. Schema lands on Tags. */
+/** A section's landing view. */
 function sectionRoot(section: Section): AppView {
-  return section === 'schema'
-    ? { type: 'section', section, segment: 'tags' }
-    : { type: 'section', section }
+  return { type: 'section', section }
 }
 
 const isGraph = (v: AppView) => v.type === 'section' && v.section === 'graph'
@@ -194,9 +169,6 @@ function isSameView(a: AppView, b: AppView): boolean {
   if (a.type !== b.type) return false
   if (a.type === 'section' && b.type === 'section') {
     if (a.section !== b.section) return false
-    // Two schema views on different segments are distinct views, so switching
-    // Tags → Properties is an entry in the history stack.
-    if (a.segment !== (b as typeof a).segment) return false
     // Two graph views with different focus targets are distinct so the
     // history stack records the focus change.
     return a.focusBlockId === (b as typeof a).focusBlockId
@@ -236,8 +208,8 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     if (blockId === DAYS_BLOCK_ID) return { type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }
     if (blockId === LIBRARY_BLOCK_ID) return { type: 'section', section: 'library' }
     if (blockId === HOME_BLOCK_ID) return { type: 'section', section: 'home' }
-    if (blockId === PROPERTIES_BLOCK_ID) return { type: 'section', section: 'schema', segment: 'properties' }
-    if (blockId === TAGS_BLOCK_ID || blockId === SCHEMA_BLOCK_ID) return { type: 'section', section: 'schema', segment: 'tags' }
+    if (blockId === PROPERTIES_BLOCK_ID) return { type: 'section', section: 'properties' }
+    if (blockId === TAGS_BLOCK_ID) return { type: 'section', section: 'tags' }
     return null
   }
   return { type: 'block', rootId: fullPath[0]!, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
@@ -326,13 +298,6 @@ export function NavigationProvider({
 
   const activeSection = sectionOf(view)
 
-  // A block view inside the Schema section carries its segment in `rootId`;
-  // the section view carries it explicitly. Tags is the landing segment.
-  const activeSegment: SchemaSegment =
-    view.type === 'block'
-      ? (view.rootId === PROPERTIES_BLOCK_ID ? 'properties' : 'tags')
-      : (view.segment ?? 'tags')
-
   // Remember the last view per section, so clicking a sidebar item returns
   // the user to where they were inside that section instead of dumping
   // them at the section root. Updated as a side effect of `view` changes
@@ -384,12 +349,6 @@ export function NavigationProvider({
     }
     const remembered = sectionViewsRef.current[section]
     pushView(remembered ?? sectionRoot(section), 'section', { fade: true })
-  }, [pushView])
-
-  // Switching segments keeps the user inside the Schema section but changes
-  // the outliner root, so it is a navigation like any other.
-  const navigateToSchemaSegment = useCallback((segment: SchemaSegment) => {
-    pushView({ type: 'section', section: 'schema', segment }, 'section', { fade: true })
   }, [pushView])
 
   const navigateToGraphFocused = useCallback((blockId: string) => {
@@ -614,9 +573,7 @@ export function NavigationProvider({
     view,
     lastMove,
     activeSection,
-    activeSegment,
     navigateToSection,
-    navigateToSchemaSegment,
     navigateToGraphFocused,
     navigateToTag,
     navigateToBlock,
@@ -634,7 +591,7 @@ export function NavigationProvider({
     closeTab,
     cycleTab,
   }), [
-    view, lastMove, activeSection, activeSegment, navigateToSection, navigateToSchemaSegment,
+    view, lastMove, activeSection, navigateToSection,
     navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, newTab, openInNewTab, switchTab,
     closeTab, cycleTab,

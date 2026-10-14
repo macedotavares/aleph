@@ -9,7 +9,6 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
@@ -32,8 +31,7 @@ export function isAnchor(id: string): boolean {
     id === LIBRARY_BLOCK_ID ||
     id === DAYS_BLOCK_ID ||
     id === TAGS_BLOCK_ID ||
-    id === PROPERTIES_BLOCK_ID ||
-    id === SCHEMA_BLOCK_ID
+    id === PROPERTIES_BLOCK_ID
   )
 }
 

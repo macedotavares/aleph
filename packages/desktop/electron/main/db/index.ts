@@ -64,5 +64,4 @@ export {
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   FAVORITES_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
 } from './seed.js'

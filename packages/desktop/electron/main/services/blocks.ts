@@ -431,7 +431,7 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange
   const wasTask = makesTaskNow(db, [blockId])
   db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(blockId, tag)
   // Its fields go with it, as the block is read: an empty one is not shown,
-  // and one holding a value reads "No longer in tag schema" unless another
+  // and one holding a value reads "No tag gives this field any more" unless another
   // tag of the block binds it too.
   // The box it gave goes, unless another tag of the block makes it a task
   // (T9). Returned, so the undo gives it back as it was.
@@ -567,7 +567,7 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
  * could delete a tag, watch it go, and find it again later.
  *
  * Property values survive. A property the user typed into is theirs, and it
- * reads "No longer in tag schema" (`'trashed'`), as after `removeTagProperty`.
+ * reads "No tag gives this field any more" (`'trashed'`), as after `removeTagProperty`.
  * A field with no value has no row (./tag-fields.ts), so nothing goes per
  * block.
  *
@@ -2267,7 +2267,7 @@ function loadPropertyValues(db: Database, propertyId: string): PropertyValue[] {
  * values, for the section's tray. Then the stored rows no tag of the block
  * binds, in the order they were made: a hand-added key reads `adhoc`, and a
  * row that came through a tag that has since stopped binding it reads
- * `trashed` ("No longer in tag schema") until the next open.
+ * `trashed` ("No tag gives this field any more") until the next open.
  *
  * A definition in the trash is left out, so its field leaves every block
  * when it is trashed and comes back, values and all, with it.

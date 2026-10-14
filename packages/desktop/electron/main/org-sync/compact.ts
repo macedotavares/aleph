@@ -12,7 +12,7 @@
 // A field's row outlives its session too (P3,
 // docs/plans/p3-tag-changes-without-a-row-per-block.md). A row whose last
 // value went stays for the session, so an undo finds it; the file holds no
-// line for it. A row a tag stopped binding reads "No longer in tag schema"
+// line for it. A row a tag stopped binding reads "No tag gives this field any more"
 // while the session runs; the file holds its value as a plain one, which a
 // load reads back as ad hoc. A field typed by hand stays ad hoc when a tag
 // binding it arrives later, where a load makes it the tag's. And a hidden

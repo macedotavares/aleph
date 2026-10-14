@@ -15,7 +15,7 @@ const draftDrawer = (ws: Workspace) => org(ws).split('*** Draft')[1]?.split(':EN
 
 /**
  * The option headings in `stage`'s Options container, in order, at whatever
- * depth the file puts them (a save moves Properties under Schema).
+ * depth the file puts them.
  */
 function optionsOf(ws: Workspace): string[] {
   const lines = org(ws).split('\n')

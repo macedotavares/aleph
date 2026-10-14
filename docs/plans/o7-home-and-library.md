@@ -122,8 +122,8 @@ Q1.
   Library." The row's text stays at full strength, so it reads as content
   that needs a decision.
 - **Filter: a segmented control under the Library title**, "All · Orphans
-  (N)", the `SegmentedControl` the Schema switcher uses. "Orphans" lists only
-  them, flat, each still a full row with its menu (Delete, Move to… Home).
+  (N)", the `SegmentedControl` the Tags / Properties switcher used.
+  "Orphans" lists only them, flat, each still a full row with its menu (Delete, Move to… Home).
 
 ## Questions
 

@@ -5,7 +5,8 @@ const SECTION_ICONS = {
   home: 'home',
   calendar: 'calendar_ltr',
   library: 'library',
-  schema: 'flowchart',
+  tags: 'tag',
+  properties: 'text_field',
   graph: 'molecule',
   trash: 'delete',
 } as const satisfies Record<Section, string>

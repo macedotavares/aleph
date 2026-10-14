@@ -67,7 +67,7 @@ describe('a pin is no reference', () => {
 })
 
 // A tag's References lists the blocks that carry it ("Tagged with this"),
-// so its count takes them in, and the tag's row in the Schema's Tags outline
+// so its count takes them in, and the tag's row in the Tags outline
 // shows how many there are (TASKS.md, filed 2026-09-30).
 describe('a tag counts the blocks that carry it', () => {
   const TAGS = '00000000-0000-0000-0000-000000000004'

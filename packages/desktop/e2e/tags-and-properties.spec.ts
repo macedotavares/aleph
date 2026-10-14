@@ -1,8 +1,7 @@
-// The Schema section (2026-10-05, overruling the Schema plan's D2 and D3):
-// the title and the Tags | Properties switcher share a line, the switcher
-// aligned right, at the section's top level only. A tag's or a property's
-// page has no switcher, and its breadcrumbs start Schema › Tags or
-// Schema › Properties; the Schema crumb opens the section.
+// Tags and Properties, each a section of its own (2026-10-14): a title with
+// no View button, at the sidebar's bottom with the Library and the Trash. A
+// tag's or a property's page starts its crumbs at its section's icon, which
+// opens the section's top level.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -19,52 +18,51 @@ async function hoist(page: Page, rowText: RegExp) {
     .dblclick()
 }
 
-test('the switcher sits on the title line, aligned right', async () => {
+test('each section has its title and no View button', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Schema')
-    const title = (await page.locator('.schema-header .section-title').boundingBox())!
-    const switcher = (await page.locator('.schema-header .schema-switcher').boundingBox())!
-    const header = (await page.locator('.schema-header').boundingBox())!
-    expect(Math.abs((title.y + title.height / 2) - (switcher.y + switcher.height / 2))).toBeLessThan(4)
-    expect(Math.abs((switcher.x + switcher.width) - (header.x + header.width))).toBeLessThan(2)
-    expect(switcher.x).toBeGreaterThan(title.x + title.width)
-    // At the top level the bar shows no crumbs.
-    await expect(crumbs(page)).toHaveCount(0)
+    for (const section of ['Tags', 'Properties']) {
+      await gotoSection(page, section)
+      await expect(page.locator('.section-title')).toHaveText(section)
+      await expect(page.locator('.sidebar-item--active')).toHaveText(section)
+      await expect(page.locator('.page-view-button')).toHaveCount(0)
+      // At the top level the bar shows no crumbs.
+      await expect(crumbs(page)).toHaveCount(0)
+    }
+    await expect(page.getByText(/schema/i)).toHaveCount(0)
   } finally {
     await ws.close()
   }
 })
 
-test("a tag's page has no switcher, and its crumbs start Schema › Tags", async () => {
+test("a tag's crumbs start at Tags, which opens the section", async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
     await gotoSection(page, 'Tags')
     await hoist(page, /^task$/)
     await expect(page.locator('.hoist-title')).toHaveText('task')
-    await expect(page.locator('.schema-switcher')).toHaveCount(0)
-    await expect(crumbs(page)).toHaveText(['Schema', 'Tags'])
+    await expect(crumbs(page)).toHaveText(['Tags'])
+    await expect(crumbs(page).first()).toHaveClass(/crumb--icon/)
 
-    // The Schema crumb opens the section, on Tags.
     await crumbs(page).first().click()
-    await expect(page.locator('.schema-header .section-title')).toHaveText('Schema')
-    await expect(page.locator('.schema-switcher .segmented-option--selected')).toHaveText('Tags')
+    await expect(page.locator('.section-title')).toHaveText('Tags')
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
   } finally {
     await ws.close()
   }
 })
 
-test("a property's page has no switcher, and its crumbs start Schema › Properties", async () => {
+test("a property's crumbs start at Properties", async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
     await gotoSection(page, 'Properties')
     await page.locator(`.outline-item-row[data-row-block-id="${IDS.STATUS}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveCount(1)
-    await expect(page.locator('.schema-switcher')).toHaveCount(0)
-    await expect(crumbs(page)).toHaveText(['Schema', 'Properties'])
+    await expect(crumbs(page)).toHaveText(['Properties'])
+    await expect(page.locator('.sidebar-item--active')).toHaveText('Properties')
   } finally {
     await ws.close()
   }

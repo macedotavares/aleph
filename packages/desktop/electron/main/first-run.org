@@ -19,7 +19,7 @@ the defaults in src/lib/action-catalog.ts.
 **** ~⌘⇧↑~ and ~⌘⇧↓~ move a line up and down.
 *** Type ~#~ to tag a node, then pick a tag or create one. The next line is tagged ~idea~.
 *** This line is tagged idea  :idea:
-*** A tag can give its nodes fields. Click Dune's bullet to see its ~author~, and open ~Schema › Tags › book~ to add another field with ~Add field~.
+*** A tag can give its nodes fields. Click Dune's bullet to see its ~author~, and open ~Tags › book~ to add another field with ~Add field~.
 *** Dune  :book:
 :PROPERTIES:
 :ID: {{id:dune}}
@@ -43,7 +43,7 @@ Like this note. ⌥Enter or Esc goes back to the line.
 *** ~⌘F~ searches every node, and ~⌘K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
 *** Right-click a node and choose ~Pin to sidebar~ to keep it one click away.
 *** Aleph keeps earlier versions of your notes. Right-click a node and choose ~History~ to see its own.
-*** Write in Home. The Library (~⌘4~) files every tagged node by itself, wherever you wrote it, and Schema (~⌘5~) holds your tags and fields.
+*** Write in Home. The Library (~⌘4~) files every tagged node by itself, wherever you wrote it. Tags (~⌘5~) holds your tags, and Properties (~⌘6~) their fields.
 *** ~⌘3~ shows your nodes as a graph.
 *** ~Turn into trail~, in a node's right-click menu, makes its children a path you step through with ~⌘⌥↓~ and ~⌘⌥↑~.
 *** Your notes are one plain-text ~.org~ file in the folder you chose. Any text editor opens it, and Emacs reads it as Org.
@@ -61,27 +61,23 @@ Like this note. ⌥Enter or Esc goes back to the line.
 ****** Welcome to Aleph. The tips are in Home: press ~⌘1~, or click Home in the sidebar.
 ****** This is today's page. What you write here belongs to the day.
 ****** TODO Press ~⌃⌥Space~ in another app, type a line and press ~Enter~: it lands here.
-** Schema
-:PROPERTIES:
-:ID: 00000000-0000-0000-0000-000000000007
-:END:
-*** Tags
+** Tags
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000004
 :END:
-**** idea
-**** book
-***** Fields
+*** idea
+*** book
+**** Fields
 :PROPERTIES:
 :ID: {{id:book-fields}}
 :KIND: fields
 :END:
-****** [[ref:{{id:author}}][author]]
-*** Properties
+***** [[ref:{{id:author}}][author]]
+** Properties
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000005
 :END:
-**** author
+*** author
 :PROPERTIES:
 :ID: {{id:author}}
 :TYPE: text

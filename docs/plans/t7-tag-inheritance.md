@@ -24,7 +24,7 @@ Three facts from the code reshape the stage.
    child that binds an inherited field again sets its Required flag and its
    position for the child's blocks.
 2. **Tags are blocks with ids.** The sketch's `tags` table with an `extends`
-   column predates tags as blocks under Schema › Tags. The link lives on the
+   column predates tags as blocks under Tags. The link lives on the
    tag block's drawer, beside `:COLOR:`, and the index keys it by the tag
    block's id, as `tag_colors` does. A rename then touches nothing in the
    index.

@@ -47,10 +47,11 @@ title's crumb scrolls back to the top; a row's scrolls to that row, which
 lands just under the trail (and so leaves it).
 
 **The section's icon.** The first crumb of a path that starts at Home,
-the Calendar, the Library or Schema shows the section's icon (the
-sidebar's), its name as the tooltip and for screen readers. The same in
-References' paths, which use the same primitive. Tags and Properties stay
-words, after Schema's icon.
+the Calendar, the Library, Tags or Properties shows the section's icon
+(the sidebar's), its name as the tooltip and for screen readers. The same
+in References' paths, which use the same primitive. Until 2026-10-14,
+when they became two sections, Tags and Properties stayed words after the
+icon of the one section that held them.
 
 ## Choices made overnight
 

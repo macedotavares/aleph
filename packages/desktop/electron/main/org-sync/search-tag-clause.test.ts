@@ -87,14 +87,13 @@ const SYSTEM =
   heading(3, 'shelf', SEARCH, ':KIND: search\n') +
   heading(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
   '*** 2026\n**** September\n***** 25\n****** Written today\n' +
-  heading(2, 'Schema', '00000000-0000-0000-0000-000000000007') +
-  heading(3, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  '**** album\n' +
-  heading(5, 'Fields', 'cc000000-0000-4000-a000-000400000001', ':KIND: fields\n') +
-  heading(3, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  heading(4, 'rating', 'a1000000-0000-4000-a000-000400000001', ':TYPE: number\n') +
-  heading(5, 'Options', 'cc000000-0000-4000-a000-000400000002', ':KIND: options\n') +
-  '****** five\n'
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  '*** album\n' +
+  heading(4, 'Fields', 'cc000000-0000-4000-a000-000400000001', ':KIND: fields\n') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'rating', 'a1000000-0000-4000-a000-000400000001', ':TYPE: number\n') +
+  heading(4, 'Options', 'cc000000-0000-4000-a000-000400000002', ':KIND: options\n') +
+  '***** five\n'
 
 describe('the workspace\'s own structure', () => {
   it('is left out of results, and the user\'s blocks inside it are not', async () => {

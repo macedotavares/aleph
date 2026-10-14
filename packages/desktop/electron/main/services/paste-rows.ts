@@ -21,7 +21,6 @@ import {
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   ROWS_CLIPBOARD_VERSION,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
   canonicalTagName,
   generateNKeysBetween,
@@ -75,7 +74,6 @@ const CLOSED_PARENTS = new Set<string>([
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   FAVORITES_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
 ])
 
 /** The gap a paste fills: its parent, and the keys it goes between. */

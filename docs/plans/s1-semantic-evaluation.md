@@ -106,8 +106,8 @@ since FTS5 is already in the index.
 **What the index leaves out**, measured as rules, each reporting how many
 blocks it drops and what it does to the scores: calendar years, months and
 days, the anchors, kind containers (`Fields`, `Template`, `Options`),
-anything under Schema, rows with no letter in them, and short untagged rows
-that only hold children ("Ingredientes").
+anything under Tags and Properties, rows with no letter in them, and short
+untagged rows that only hold children ("Ingredientes").
 
 **Spelling and accents.** FTS5 already folds accents, for documents and
 queries alike. The keyword half runs with and without a pre- and

@@ -138,32 +138,24 @@ export async function launchWith(org: string): Promise<Workspace> {
 /**
  * Open a section by its label.
  *
- * The sidebar holds Home, Calendar and Graph; the Library and Schema open
- * from the profile menu. `Tags` and `Properties` are the two segments of
- * the Schema section, so those two labels take the extra click through the
- * switcher. Call sites keep naming the destination they mean.
+ * The sidebar holds Home, Calendar and Graph; the Library, Tags, Properties
+ * and the Trash fold at its bottom (TV1). Tags and Properties land at their
+ * top level, as they did when they were a switcher's segments: a sidebar
+ * click returns to the last page inside a section, so from a tag's or a
+ * property's page the section's crumb opens its top.
  */
 export async function gotoSection(page: Page, label: string): Promise<void> {
-  const segment = label === 'Tags' || label === 'Properties'
-  const section = segment ? 'Schema' : label
-  if (section === 'Library' || section === 'Schema' || section === 'Trash') {
+  if (label === 'Library' || label === 'Tags' || label === 'Properties' || label === 'Trash') {
     // Folded at the sidebar's bottom (TV1): open the fold when it is shut.
-    const item = page.locator('.sidebar-folded .sidebar-item-label', { hasText: section })
+    const item = page.locator('.sidebar-folded .sidebar-item-label', { hasText: label })
     if ((await item.count()) === 0) await page.locator('.sidebar-fold-toggle').click()
     await item.first().click()
   } else {
-    await page.locator('.sidebar-item-label', { hasText: section }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: label }).first().click()
   }
   await page.waitForTimeout(400)
-  if (segment) {
-    // Schema returns to the last page inside it. A tag's or a property's page
-    // has no switcher (2026-10-05): its "Schema" crumb opens the section's top
-    // level, where the switcher is.
-    if (await page.locator('.schema-switcher').count() === 0) {
-      await page.locator('.breadcrumb-bar .crumb', { hasText: /^Schema$/ }).first().click()
-      await page.waitForTimeout(400)
-    }
-    await page.locator('.schema-switcher .segmented-option', { hasText: label }).first().click()
+  if ((label === 'Tags' || label === 'Properties') && (await page.locator('.hoist-title').count()) > 0) {
+    await page.locator('.breadcrumb-bar .crumb').first().click()
     await page.waitForTimeout(400)
   }
 }

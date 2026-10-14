@@ -245,8 +245,8 @@ describe('convertToClone and the Library', () => {
 
   it('leaves a property definition out of it', () => {
     // Binding a property into a tag's `Fields` container comes through here.
-    // Before the Schema anchor, that is how `difficulty` and `company` became
-    // Library entries in the real workspace.
+    // That is how `difficulty` and `company` once became Library entries in
+    // the real workspace.
     insertBlock('def', 'difficulty')
     insertPlacement('p-def', 'def', PROPERTIES_BLOCK_ID, 'a0', 2)
     db.prepare(

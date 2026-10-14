@@ -32,13 +32,12 @@ ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 **** September
 ***** 25
-${drawer(DAY)}** Schema
-${drawer('00000000-0000-0000-0000-000000000007')}*** Tags
-${drawer('00000000-0000-0000-0000-000000000004')}**** person
-***** Fields
-${drawer(FIELDS, ':KIND: fields\n')}****** [[ref:${ROLE}][role]]
-*** Properties
-${drawer('00000000-0000-0000-0000-000000000005')}**** role
+${drawer(DAY)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+**** Fields
+${drawer(FIELDS, ':KIND: fields\n')}***** [[ref:${ROLE}][role]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** role
 ${drawer(ROLE, ':TYPE: text\n:MULTI: false\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
 

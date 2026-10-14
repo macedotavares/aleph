@@ -155,7 +155,7 @@ function fileValues(ws: Workspace, id: string, key: string): string[] {
 
 /** The names bound in a tag's Fields, in order. */
 function fileFields(ws: Workspace, tag: string): string[] {
-  // Tags sits under the Schema anchor once the file is written, so it is found by its id.
+  // Found by its id, wherever the file puts it.
   const tags = allHeadings(parseOrg(readOrg(ws))).find((h) => h.id === '00000000-0000-0000-0000-000000000004')
   const t = tags?.children.find((h) => h.title === tag)
   const fields = t?.children.find((h) => h.drawer.includes(':KIND: fields'))

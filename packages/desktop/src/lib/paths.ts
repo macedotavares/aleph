@@ -2,7 +2,7 @@ import {
   ANCHOR_LABELS,
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
-  NON_NAVIGABLE_ANCHOR_IDS,
+  ROOT_BLOCK_ID,
   type AncestorEntry,
 } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
@@ -13,20 +13,20 @@ import { formatBlockLabel } from './calendar.js'
 
 /**
  * A block no path names. The Library and Pinned are opened from their own
- * menus, and are no place a node lives; Root and Schema are structure.
+ * menus, and are no place a node lives; Root is structure.
  */
 export function isLeftOutOfPaths(blockId: string): boolean {
-  return blockId === LIBRARY_BLOCK_ID || blockId === FAVORITES_BLOCK_ID || NON_NAVIGABLE_ANCHOR_IDS.has(blockId)
+  return blockId === LIBRARY_BLOCK_ID || blockId === FAVORITES_BLOCK_ID || blockId === ROOT_BLOCK_ID
 }
 
 /**
- * A block the path above a page never names: Pinned, Root and Schema. The
+ * A block the path above a page never names: Pinned and Root. The
  * Library is the one difference from a list's path: a page you walked to
  * from the Library page starts its path with it, so it has a way back
  * (TASKS.md, 2026-10-06). Any other way in starts the path past it.
  */
 export function isLeftOutOfPath(blockId: string): boolean {
-  return blockId === FAVORITES_BLOCK_ID || NON_NAVIGABLE_ANCHOR_IDS.has(blockId)
+  return blockId === FAVORITES_BLOCK_ID || blockId === ROOT_BLOCK_ID
 }
 
 /** One crumb of a path, with its index in the full path for navigation. */

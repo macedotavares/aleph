@@ -1586,24 +1586,6 @@
   box-shadow: var(--focus-ring);
 }
 
-/* --- Schema section chrome -----------------------------------------------
-   The section's title and, on its line, aligned right, the switcher that
-   names the half (2026-10-05). At the section's top level only: a tag's or a
-   property's page names Schema › Tags or Schema › Properties in its
-   breadcrumbs. It scrolls with the title. */
-.schema-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  /* The title's own 8px below it, kept for the pair. */
-  margin-bottom: var(--space-4);
-}
-
-.schema-header .section-title {
-  margin-bottom: 0;
-}
-
 /* Settings › Trails (TR1): the tag button holds the tag's own chip. */
 .settings-trail-tag {
   padding: 0 var(--space-3);

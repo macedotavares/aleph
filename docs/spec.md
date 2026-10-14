@@ -48,7 +48,7 @@ file in the commit that changes what it describes.
   "unscheduled" or "undecided".
 - **Electron.** The app moved from Tauri to Electron in September 2026, and
   the Rust is gone (§4.1).
-- **What the build added**: the Home and Schema sections, a Library that
+- **What the build added**: the Home, Tags and Properties sections, a Library that
   files itself, tags and properties as blocks, block notes, task blocks,
   pills and clones with a home placement, the visual graph, the workspace
   switcher, dark mode, app-wide undo, and the org file's full format (§18).
@@ -140,8 +140,8 @@ export (§15.3). AI is undecided (§16).
 
 What runs today, all of it local, with no server, no account and no network
 connection: the outliner with its keyboard model, drag and drop and
-selection; tags with typed fields and templates; the Home, Calendar, Library
-and Schema sections; search nodes; References; block notes and task blocks;
+selection; tags with typed fields and templates; the Home, Calendar, Library,
+Tags and Properties sections; search nodes; References; block notes and task blocks;
 the visual graph; global search; app-wide undo; dark mode; and a switcher
 between workspaces. The first public release, in phase 3, is where the
 old MVP's thin publishing lands.
@@ -855,10 +855,10 @@ a number) is read for search, in `blocks.type` (FD3, §6.7).
 ### 5.4 Supertags
 
 A tag is a typed schema applied to blocks: `*** Mike  :pessoa:`. It is
-also a block, under Schema › Tags (`**** pessoa`): its name is its
+also a block, under Tags (`*** pessoa`): its name is its
 identity, and its drawer, like every row's, keeps a link to it alive. Applying a user tag files the block in the Library (§7.2).
-There are no system tags. Calendar and Schema blocks stay out of the Library
-by where they sit.
+There are no system tags. Calendar blocks, tags and definitions stay out of
+the Library by where they sit.
 
 **Names.** A typed name is made canonical: lower case, keeping letters,
 digits, `_` and Org's `@`, `#` and `%`, with anything else collapsed to one
@@ -868,7 +868,7 @@ digits, `_` and Org's `@`, `#` and `%`, with anything else collapsed to one
 **A tag is born** from any of three gestures, and each makes the same bare
 tag block:
 
-- typing a row under Schema › Tags (the name is made canonical when the row
+- typing a row under Tags (the name is made canonical when the row
   is left);
 - typing `#name` in a row or a title, where the menu lists matching tags and
   offers "Create #name";
@@ -976,7 +976,7 @@ Not built: "replace with another tag" on delete, and inverse relations
 ### 5.5 Properties
 
 **Definitions are workspace-global, matched by name.** A definition is a row
-under Schema › Properties; a tag binds it in its `Fields`. The same `due-date`
+under Properties; a tag binds it in its `Fields`. The same `due-date`
 on two tags is one definition, with one type, and a type change from either
 tag changes it everywhere. Per-tag overrides would be a separate scope. What
 a tag's binding holds is its own: the Required flag and its place in the
@@ -1200,7 +1200,7 @@ in global search, are open items.
 
 ## 6. Special Block Types
 
-Eight anchors give the workspace its shape. Each has a fixed ID, shared by
+Seven anchors give the workspace its shape. Each has a fixed ID, shared by
 every workspace, and each is restored at every launch: taken out of the
 trash, given one placement at its parent, and moved there with its subtree if
 found elsewhere. An anchor's label is written when it is created; after that
@@ -1212,12 +1212,11 @@ the file's text wins.
 | Home | `** Home`, Root's first child | Home, first in the sidebar |
 | Library | `** Library` | Library, folded at the sidebar's bottom |
 | Calendar | `** Calendar` | Calendar, in the sidebar |
-| Schema | `** Schema` | Schema, folded at the sidebar's bottom |
-| Tags | `*** Tags`, under Schema | Schema's Tags segment |
-| Properties | `*** Properties`, under Schema | Schema's Properties segment |
+| Tags | `** Tags` | Tags, folded at the sidebar's bottom |
+| Properties | `** Properties` | Properties, folded at the sidebar's bottom |
 | Favorites | `** Favorites` | the sidebar's "Pinned" section |
 
-Root and Schema are never a view of their own.
+Root is never a view of its own.
 
 ### 6.1 Root
 
@@ -1256,8 +1255,8 @@ bell, Shift+Enter still makes a first child, and a row emptied there goes
 only when it is an orphan. Deleting a top-level row dissolves the node
 (§8.3).
 
-It is folded at the sidebar's bottom, with Schema and the Trash (TV1,
-2026-10-09), and the Library's layout in the file is an open Emacs
+It is folded at the sidebar's bottom, with Tags, Properties and the Trash
+(TV1, 2026-10-09), and the Library's layout in the file is an open Emacs
 decision.
 
 ### 6.4 Calendar
@@ -1298,24 +1297,24 @@ picker, which takes "amanhã 15h" or "next friday 2pm-3pm" in a field above
 its month (DT2). Not built: a continuous-scroll calendar, and datetree names
 Emacs can capture into.
 
-### 6.5 Schema
+### 6.5 Tags
 
-The workspace's configuration home, and the parent of Tags and Properties.
-The app shows it as one section, titled "Schema", with a segmented control,
-Tags | Properties, on the title's line, aligned right. It lands on Tags, and
-a change of segment is a step in Back and Forward. A tag's or a property's
-page has no switcher; its breadcrumbs start Schema › Tags or Schema ›
-Properties, and the Schema crumb opens the section (since 2026-10-05). Schema
-is never a row, and never the root of an outline.
+The anchor for tag blocks (§5.4), under Root. The app shows it as a section
+of its own, titled "Tags", folded at the sidebar's bottom with the Library,
+Properties and the Trash, and on Cmd+5. A tag's page starts its path with
+the section's icon, which opens the section. Tags and Properties are never
+a row; their titles carry no View button, and their lists keep the file's
+order (since 2026-10-14).
 
 Definitions are written from the index, and containers are known by
-`:KIND:` (§18.1). Schema blocks stay out
-of search results and out of the graph.
+`:KIND:` (§18.1). Tags, definitions and their containers stay out of search
+results and out of the graph.
 
 ### 6.6 Properties
 
-The anchor for property definitions, under Schema. Definitions, their
-settings and their values are in §5.5. A definition is the same row under
+The anchor for property definitions, under Root, a section of its own as
+Tags is, on Cmd+6. A property's page starts its path with the section's
+icon. Definitions, their settings and their values are in §5.5. A definition is the same row under
 this anchor, hoisted, in a block's Properties and in a tag's `Fields`, and
 `e2e/row-consistency.spec.ts` holds it to that.
 
@@ -1688,8 +1687,8 @@ when:
 
 Filing happens at once, in the same step as the change that caused it, and
 undo reverses both. A load runs the same rule over the whole workspace.
-Anchors, everything under Schema, and calendar years, months and days are
-never filed. New entries go at the end of the Library.
+Anchors, everything under Tags and Properties, and calendar years, months
+and days are never filed. New entries go at the end of the Library.
 
 Filing moves nothing on screen, and it changes how rows look: once a node
 has two or more places, each place shows it as a clone (§7.4).
@@ -2641,7 +2640,7 @@ Not built: fuzzy matching and weighting tagged nodes (phase 1, S3), and
 
 **The # menu** opens on the last `#` before the caret, after any `@`.
 
-- **Search**: the tags under Schema › Tags and any tag in use, by substring
+- **Search**: the tags under Tags and any tag in use, by substring
   and case-insensitive, a typed space matching `_`; alphabetical. A bare `#`
   lists every tag.
 - **The list**: "+ Create #name" first when the name is new, then "#name"
@@ -2694,21 +2693,20 @@ entry, takes the path the entry showed. A gesture with no "from" in the
 outline is a jump, and its page has no breadcrumbs: a pill or link, a value's
 bullet, Cmd+F, the graph, a pin, a node picked in a search clause, a row in
 a link's Alt+click peek, Cmd+. with no row. Two frames stay on a jump: a year, month or day keeps Calendar ›
-year › month, and a tag's or a property's page keeps Schema › Tags or Schema
-› Properties. After the title's Move to…, the path runs to where the block
+year › month, and a tag's or a property's page keeps Tags or Properties. After the title's Move to…, the path runs to where the block
 went.
 
 The path names the Library only for a page you walked to from the Library
 page, where "Library" is its first crumb and the way back to the list. No
 other path names it: a jump has none, and one you saw in References
-starts past it. Pinned, Root and Schema are never shown. The hoisted
+starts past it. Pinned and Root are never shown. The hoisted
 block is the title and has no crumb. Crumbs are cut at 30 characters, with
 the full label in a tooltip only when cut. A path stays on one line, above a
 page and in References alike: when it doesn't fit, the crumbs after the first
 fold into a `…`, as many of the last as fit stay, and a click on the `…`
 lists the folded ones; a pick opens the place. Days read "Friday, 1 May", tags
-read with spaces. A path that starts at Home, the Calendar, the Library or
-Schema starts with the section's icon, its name in the tooltip (ST1, since
+read with spaces. A path that starts at Home, the Calendar, the Library, Tags
+or Properties starts with the section's icon, its name in the tooltip (ST1, since
 2026-10-09), above a page and in References alike. At a section's root, and
 on a jump, there is no bar and it takes no space.
 
@@ -2738,8 +2736,8 @@ Cmd+Enter and `[] ` for a checkbox, and the # menu. Enter does nothing there
 and a paste stays on one line. It is its own renderer today (audit R12).
 
 **Back and Forward** (Cmd+[ and Cmd+], and the titlebar's buttons) step
-through the views visited this session: sections, Schema segments, graph
-focus, hoisted blocks. A new visit clears Forward. Each step back or forward
+through the views visited this session: sections, graph focus, hoisted
+blocks. A new visit clears Forward. Each step back or forward
 returns the page to where it was scrolled (since 2026-10-05). Clicking a
 section in the sidebar returns to the last view you walked to there; a
 jump is no visit.
@@ -3137,11 +3135,12 @@ view is not built.
   opens its node with no breadcrumbs (§11.12). Deleting a node's last place
   outside the Library takes its pin too, in the same undo step (since
   2026-10-06). Reordering pins by dragging waits on audit item R4.
-- **Folded at its bottom**: Library, Schema and Trash, behind a chevron
-  button (TV1, 2026-10-09). Open or shut is remembered on this machine, and
-  the group shows while one of the three is in view. Cmd+4 and Cmd+5 open
-  the Library and Schema, folded or not; the palette offers all three under
-  Go to.
+- **Folded at its bottom**: Library, Tags, Properties and Trash, behind a
+  chevron button (TV1, 2026-10-09; Tags and Properties each a row since
+  2026-10-14). Open or shut is remembered on this machine, and the group
+  shows while one of the four is in view. Cmd+4, Cmd+5 and Cmd+6 open the
+  Library, Tags and Properties, folded or not; the palette offers all four
+  under Go to.
 
 It resizes from 180 to 420 px (default 220), and hides and shows from the
 titlebar. Its icons take the accent; the selected row gets a fill and a
@@ -3154,8 +3153,8 @@ trail (§11.12). The traffic lights sit in the sidebar's
 top strip, and the gap they need opens and closes with the sidebar.
 
 **The profile menu** holds "Settings…" (a gear), and later the account.
-Library and Schema were here from 2026-09-26 until TV1 folded them at the
-sidebar's bottom (2026-10-09). Settings (also Cmd+,)
+The Library and the configuration were here from 2026-09-26 until TV1
+folded them at the sidebar's bottom (2026-10-09). Settings (also Cmd+,)
 opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage, Trails
 (§11.15), Shortcuts (§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
@@ -3437,23 +3436,21 @@ A launch planned for the spring.
 :PROPERTIES: …
 ****** Call Rafael about [[id:5b0c…][Mercury]]
 :PROPERTIES: …
-** Schema
+** Tags
 :PROPERTIES: …
-*** Tags
+*** project
 :PROPERTIES: …
-**** project
-:PROPERTIES: …
-***** Fields
+**** Fields
 :PROPERTIES:
 :ID: …
 :CREATED: …
 :UPDATED: …
 :KIND: fields
 :END:
-****** [[ref:3f2d…][estado]]
-*** Properties
+***** [[ref:3f2d…][estado]]
+** Properties
 :PROPERTIES: …
-**** estado
+*** estado
 :PROPERTIES:
 :ID: 3f2d…
 :CREATED: …
@@ -3476,7 +3473,7 @@ headings with no drawer, `**** [[id:5b0c…][Mercury]]` under Projects and the
 **The layout.** Any lines before the first heading (a `#+title:`, a
 `#+startup:`) are kept and written back first. Then one tree, `* Root`, with
 the anchors as its children in a fixed order: Home, Library, Calendar,
-Schema (holding Tags and Properties), Favorites. The file ends with a
+Tags, Properties, Favorites. The file ends with a
 newline; blank lines appear only inside notes.
 
 **A heading** is `{stars} {TODO |DONE }{text}{  :tag1:tag2:}`: one space after
@@ -3576,10 +3573,10 @@ read back as several values.
 - **Library**: filed nodes, in full (§7.2).
 - **Calendar**: `*** 2026` / `**** September` / `***** 25`, in date order;
   empty levels aren't written.
-- **Schema › Tags**: one heading per tag, holding its `Fields`
+- **Tags**: one heading per tag, holding its `Fields`
   (bindings as `[[ref:<definition>][name]]`, with `:REQUIRED:`) and its
   `Template`.
-- **Schema › Properties**: one heading per definition, written from the
+- **Properties**: one heading per definition, written from the
   index, with its note, its `Options` container and any other content.
 - **Favorites**: pins, as placement lines.
 
@@ -3641,10 +3638,9 @@ has to carry the index's derived rows forward.
 | Root | `00000000-0000-0000-0000-000000000001` | none |
 | Library | `…000002` | Root |
 | Calendar | `…000003` | Root |
-| Tags | `…000004` | Schema |
-| Properties | `…000005` | Schema |
+| Tags | `…000004` | Root |
+| Properties | `…000005` | Root |
 | Favorites | `…000006` | Root |
-| Schema | `…000007` | Root |
 | Home | `…000008` | Root, first |
 
 The constants live in `packages/shared/src/constants/index.ts`. Every

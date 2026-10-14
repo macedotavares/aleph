@@ -23,8 +23,9 @@ receives the key, so nothing moves. Focus ends up there in three ways:
 2. **Something blurs on purpose.** Escape in an editor calls `el.blur()`. The
    marquee start blurs too, but that one is deliberate and stays.
 3. **The outline is replaced.** A section switch remounts the whole `Outliner`
-   (`key={root:…}`). The sidebar's Library/Schema/Graph buttons take focus on
-   mousedown, so activeElement lands on the button.
+   (`key={root:…}`). The sidebar's buttons for the Library, the Tags and
+   Properties section and the Graph take focus on mousedown, so
+   activeElement lands on the button.
 
 ## Design
 
@@ -86,7 +87,8 @@ Enter resumes on the same row.
 
 ### D. Sidebar buttons don't take focus on click
 
-Library, Schema and Graph get `onMouseDown={e => e.preventDefault()}`, the
+The buttons for the Library, the Tags and Properties section and the Graph
+get `onMouseDown={e => e.preventDefault()}`, the
 same as the Calendar item already has. Keyboard Tab still reaches them.
 The effect is that focus falls to `<body>` after a section switch, and C
 covers it.

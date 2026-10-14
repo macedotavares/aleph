@@ -1,7 +1,5 @@
 import { ANCHOR_LABELS,
   DAYS_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
   displayTagName,
 } from '@aleph/shared'
@@ -9,7 +7,6 @@ import { useRef } from 'react'
 import { useBlock } from '../hooks/useBlock.js'
 import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
 import { anchorSection } from '../lib/sections.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
@@ -97,14 +94,10 @@ interface BreadcrumbBarProps {
  * starts it as its icon.
  */
 export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, onNavigate }: BreadcrumbBarProps) {
-  const { navigateToSection } = useNavigationContext()
   const wrapRef = useRef<HTMLDivElement>(null)
   const { stuck, titleOut, rows } = useStickyTrail(wrapRef, hoistedBlockId)
-  // A tag's or a property's page names its section first, Schema › Tags,
-  // where the Schema switcher used to say it (2026-10-05). The crumb opens
-  // the section where it lands, on Tags. Each crumb keeps its index in the
-  // stack, so onNavigate pops the right ancestor.
-  const inSchema = rootId === TAGS_BLOCK_ID || rootId === PROPERTIES_BLOCK_ID
+  // Each crumb keeps its index in the stack, so onNavigate pops the right
+  // ancestor.
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
     .filter((c) => c.index >= pathFrom && !isLeftOutOfPath(c.blockId))
@@ -148,17 +141,7 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
       data-stuck={stuck && shown ? 'true' : undefined}
     >
       {shown && (
-        <CrumbPath>
-          {inSchema && (
-            <CrumbItem
-              key="schema"
-              label={ROOT_LABELS[SCHEMA_BLOCK_ID] ?? 'Schema'}
-              section="schema"
-              onClick={() => navigateToSection('schema', { resetToRoot: true })}
-            />
-          )}
-          {crumbs}
-        </CrumbPath>
+        <CrumbPath>{crumbs}</CrumbPath>
       )}
     </div>
   )

@@ -178,7 +178,7 @@ commit.
 
 ### F1 — Create a tag in the Tags outline and give it fields
 
-1. Schema › Tags: `+`, type `Recipe`, leave the row. It becomes `recipe`
+1. Tags: `+`, type `Recipe`, leave the row. It becomes `recipe`
    (C4) and is in the `#` menu at once (works today).
 2. Click the row's bullet, or any `#recipe` pill. The tag page opens.
 3. Below the children: `+ Add field` and `+ Add template content` (C1),
@@ -210,7 +210,7 @@ containers") still holds.
 
 ### F2 — Create a property in the Properties outline and configure it
 
-1. Schema › Properties: `+`. The row is a **real definition from
+1. Properties: `+`. The row is a **real definition from
    creation**, with placeholder `Property name`, and its Type / Multi /
    Values / Suggest rows open below it. The halo is truthful.
 2. Type `cuisine`, leave the row.
@@ -256,7 +256,7 @@ row at once, with no wait for the load pass (`load.ts:906-921`).
 
 ### F4 — Configure a tag created inline with `#`
 
-Click the `#book` pill, or the `book` row in Schema › Tags. The same page
+Click the `#book` pill, or the `book` row in Tags. The same page
 as F1 opens, with the labelled add rows. Inline and manual tags are the
 same bare block (`findOrCreateTagBlock`), so nothing else is needed.
 Optional: the pill's context menu gets `Configure #book`.

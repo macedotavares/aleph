@@ -120,12 +120,6 @@
         "regular"
       ]
     },
-    "flowchart": {
-      "16": [
-        "regular",
-        "filled"
-      ]
-    },
     "folder_add": {
       "24": [
         "regular"
@@ -230,6 +224,12 @@
         "regular"
       ]
     },
+    "tag": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "text_bold": {
       "16": [
         "regular"
@@ -238,6 +238,12 @@
     "text_clear_formatting": {
       "16": [
         "regular"
+      ]
+    },
+    "text_field": {
+      "16": [
+        "regular",
+        "filled"
       ]
     },
     "text_italic": {

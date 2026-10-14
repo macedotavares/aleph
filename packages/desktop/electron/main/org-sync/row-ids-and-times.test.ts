@@ -19,7 +19,6 @@ const ROOT = '00000000-0000-0000-0000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
 const CALENDAR = '00000000-0000-0000-0000-000000000003'
 const TAGS = '00000000-0000-0000-0000-000000000004'
-const SCHEMA = '00000000-0000-0000-0000-000000000007'
 const NOTE = 'ab000000-0000-4000-a000-000000000001'
 
 // Written before every row kept a drawer: Alpha and the day's row have none.
@@ -32,9 +31,8 @@ ${drawer(CALENDAR)}*** 2026
 **** September
 ***** 24
 ****** breakfast with Ana
-** Schema
-${drawer(SCHEMA)}*** Tags
-${drawer(TAGS)}**** person
+** Tags
+${drawer(TAGS)}*** person
 `
 
 function withCtx<T>(source: string, fn: (ctx: Ctx) => T): T {

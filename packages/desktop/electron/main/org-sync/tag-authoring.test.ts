@@ -164,7 +164,7 @@ function typeOn(ctx: Ctx, parentId: string, name: string, children: string[] = [
 describe('+ Add field / + Add template content (C1)', () => {
   it('a tag the file gives no Fields takes them at load', () => {
     const text = withCtx(ctx => serializeWorkspace(ctx.db))
-    expect(withoutPropertyDrawers(text)).toMatch(/\*\*\*\* recipe\n\*\*\*\*\* Fields\n\*\*\* Properties/)
+    expect(withoutPropertyDrawers(text)).toMatch(/\n\*\*\* recipe\n\*\*\*\* Fields\n\*\* /)
   })
 
   it('+ Add field adds a row in Fields; + Add template content makes Template on first use', () => {

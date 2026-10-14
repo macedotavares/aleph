@@ -1,12 +1,12 @@
 // Anchor seeding — a faithful port of src-tauri/src/db/seed.rs.
 //
-// The eight anchors have hardcoded UUIDs and fixed positions in the tree. They
+// The seven anchors have hardcoded UUIDs and fixed positions in the tree. They
 // are restored from trash unconditionally on every run: an anchor must never
 // stay deleted.
 //
 // The ids live in `@aleph/shared` and reach here through `@aleph/org`. They
-// used to be declared in this file as well, which meant adding the Schema
-// anchor would have meant writing the same uuid into four files.
+// used to be declared in this file as well, which meant adding an anchor
+// would have meant writing the same uuid into four files.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
@@ -19,7 +19,6 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 
@@ -30,7 +29,6 @@ export {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
-  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
 }
 
@@ -45,10 +43,9 @@ export {
 export { ANCHOR_LABELS }
 
 /**
- * Every anchor below Root: its label, its one legal parent, and its position
- * there.
- *
- * Order matters — Schema is created before the two anchors parented to it.
+ * Every anchor below Root: its one legal parent, and its position there.
+ * Tags and Properties sit with the others, each a section of its own
+ * (2026-10-14).
  */
 const CHILD_ANCHORS: ReadonlyArray<readonly [string, string, string]> = [
   // Home is Root's first child, the first thing in the file (O7). 'Zz' sorts
@@ -56,9 +53,8 @@ const CHILD_ANCHORS: ReadonlyArray<readonly [string, string, string]> = [
   [HOME_BLOCK_ID, ROOT_BLOCK_ID, 'Zz'],
   [LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, 'a0'],
   [DAYS_BLOCK_ID, ROOT_BLOCK_ID, 'a1'],
-  [SCHEMA_BLOCK_ID, ROOT_BLOCK_ID, 'a2'],
-  [TAGS_BLOCK_ID, SCHEMA_BLOCK_ID, 'a0'],
-  [PROPERTIES_BLOCK_ID, SCHEMA_BLOCK_ID, 'a1'],
+  [TAGS_BLOCK_ID, ROOT_BLOCK_ID, 'a2'],
+  [PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID, 'a3'],
   [FAVORITES_BLOCK_ID, ROOT_BLOCK_ID, 'a4'],
 ]
 

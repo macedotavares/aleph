@@ -165,8 +165,8 @@ Checked 2026-10-09 on a copy of the live workspace (the model is on each
 shell's container as `__rows`, for a probe): Home, 26 rows; Home with two
 levels opened by Cmd+Opt+→, 2,366 rows and 2,918 focusables; today's day
 page; the meeting hoisted from it, with its table and References; the
-Library, 712 rows; the Schema. The model's order equal to the DOM's on
-each, the focusables in the same order, no row unlisted. The whole e2e
+Library, 712 rows; the Tags and Properties section. The model's order
+equal to the DOM's on each, the focusables in the same order, no row unlisted. The whole e2e
 suite ran on the build.
 
 Two things learned building it. A hook added to a component has to sit

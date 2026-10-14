@@ -1,4 +1,4 @@
-// The profile menu: Settings (the Library, Schema and the Trash moved to the
+// The profile menu: Settings (the Library, Tags, Properties and the Trash moved to the
 // sidebar's bottom, TV1, docs/plans/trash-view.md). Does it open,
 // choose, dismiss, and stay usable from the keyboard. The theme preference
 // moved into the Settings pane with the appearance controls

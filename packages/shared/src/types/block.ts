@@ -77,7 +77,7 @@ export type BlockRole =
   | { role: 'trail' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
-  | { role: 'anchor'; anchor: 'root' | 'home' | 'library' | 'days' | 'tags' | 'properties' | 'schema' }
+  | { role: 'anchor'; anchor: 'root' | 'home' | 'library' | 'days' | 'tags' | 'properties' }
 
 /**
  * A task's state (O8, docs/plans/o8-task-blocks.md): unticked or ticked.

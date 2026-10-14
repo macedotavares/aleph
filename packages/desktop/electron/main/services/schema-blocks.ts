@@ -1,7 +1,8 @@
 // Which blocks are schema, and why the Library never lists them.
 //
 // A tag block and a property definition are configuration. They have a home —
-// the Schema anchor — and the Library's child list is for the user's entries.
+// the Tags and Properties anchors — and the Library's child list is for the
+// user's entries.
 //
 // They kept arriving there anyway. `convertToClone` grants Library citizenship
 // to whatever a reference points at, and binding a property into a tag's
