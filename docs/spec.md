@@ -2136,7 +2136,10 @@ the same glyph on a faint disc when collapsed with hidden content. Content
 is children, a field holding a value, a search, a definition's settings; a
 tag's empty fields are not, so a row with only those folds and opens their
 tray with no disc (2026-10-13). An expanded parent draws a vertical guide
-line down its children.
+line down its children. The row being edited lights its path: from each
+ancestor's bullet a thread in the accent runs down the guide and curves
+into the next bullet on the way, as Logseq's bullet-threading plugin draws
+it; a selection of rows shows none.
 
 Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
 Cmd+Opt+← expand or collapse one level at a time across the view; Cmd+.

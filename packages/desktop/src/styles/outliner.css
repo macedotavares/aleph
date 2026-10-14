@@ -509,6 +509,55 @@ body.outliner-dnd-active * {
   display: none;
 }
 
+/* The thread to the active row (TASKS.md, Outliner, your answers of
+   2026-10-08 and 13; design-system D90): from each ancestor's bullet down
+   its guide to the child on the path, curving into that child's bullet, in
+   the accent, as Logseq's bullet-threading plugin draws it. The path is the
+   rows holding focus (`:focus-within`), so it follows the caret, a pill,
+   a note or a field being edited, and goes when focus leaves the outline. A
+   page's top-level rows have no bullet above them, and the Properties
+   table no guide, so neither draws one.
+
+   Each children list scopes `--thread` to itself, the toggle of its child on
+   the path names it, and the list's `::after` runs from its top to that
+   toggle's centre (anchor positioning), so the thread's length is the
+   layout's, whatever the rows above hold. */
+.outline-item-children {
+  anchor-scope: --thread;
+}
+
+.outline-item-children > .outline-item:not(.block-properties-item):focus-within > .outline-item-row > .outline-item-toggle {
+  anchor-name: --thread;
+}
+
+.outline-item-children:has(> .outline-item:not(.block-properties-item):focus-within)::after {
+  content: '';
+  position: absolute;
+  /* On the guide (9px), to the bullet's edge, under a folded row's disc. */
+  left: 9px;
+  width: 18px;
+  top: 0;
+  bottom: anchor(--thread center);
+  border-left: 1px solid var(--accent);
+  border-bottom: 1px solid var(--accent);
+  border-bottom-left-radius: 8px;
+  pointer-events: none;
+}
+
+/* From the ancestor's own bullet down to its children, past its text and
+   anything under it (a note, images), where the guide starts. */
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):focus-within) > .outline-item-row::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 1px;
+  /* Clear of the widest glyph's box (16px). */
+  top: calc(var(--row-first-line-center) + 8px);
+  bottom: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
 /* Where the property table and the removed-field tray above it start, one
    value so they line up: the table's outline under the left of the
    Properties heading's chevron (2026-10-07). Under the heading's label, a
