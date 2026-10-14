@@ -3015,11 +3015,10 @@ code.inline-code {
 }
 
 /* A word the title shares with what Cmd+F searched for (design-system
-   D-entry "Cmd+F marks the shared words"): the title's ink, a step heavier. */
+   D88): the accent, at the title's weight (your look, 2026-10-14). */
 .suggestion-row-hit {
   background: none;
-  color: inherit;
-  font-weight: var(--weight-semibold);
+  color: var(--color-accent);
 }
 
 /* An other name's row (docs/plans/other-names.md): the node's main name
