@@ -38,7 +38,7 @@ interface SearchResultsOptions {
   holdWithin?: RefObject<HTMLElement | null>
   /**
    * Its results are out of sight. It runs again once the writes pause, and
-   * at once when it opens.
+   * at once when it opens, unless no write came since its last run.
    */
   collapsed?: boolean
 }

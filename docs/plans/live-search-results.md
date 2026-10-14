@@ -38,6 +38,12 @@ and runs at once when it opens, so the rows it shows are current. The
 sidebar's pinned tree follows the same rule: its chevron still appears
 when a collapsed pinned search starts finding something.
 
+Since 2026-10-14 (TASKS.md, Search, your answer of 2026-10-13), a node on
+screen twice, a pin that is also a row on Home, shares one run: a run is
+kept for its node and query at the writes it saw (`graph-changed`'s
+version), while in flight and for two seconds after. So opening a node no
+write has touched since it ran shows that run, which is current.
+
 ## Rows that stop matching under you (decided 2026-09-26, user)
 
 Live results would pull a row out of the list the moment an edit inside the
