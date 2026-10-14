@@ -46,6 +46,9 @@ pnpm-debug.log*
 /*.org
 # The search evaluation's queries, written against showoff.org (S1)
 /showoff.queries.json
+# Cmd+F's By meaning, graded against showoff.org (TASKS.md, Search, 2026-10-14)
+/showoff.meaning-queries.json
+/showoff.meaning-graded.md
 /showoff-generator/
 
 # Icon-font build cache (5.4 MB; regenerated on demand)
