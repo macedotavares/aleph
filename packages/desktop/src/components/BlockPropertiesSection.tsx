@@ -17,6 +17,8 @@ import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { AdhocKeyCell } from './AdhocKeyCell.js'
 import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
+import { useTagColors } from '../hooks/useTagColors.js'
+import { tagTintVar } from '../lib/tag-tint.js'
 import { formatPropertyName } from '../lib/property-display.js'
 import { fieldFocusKey, propertiesCollapseKey } from '../lib/property-keys.js'
 import { Icon } from './Icon.js'
@@ -48,6 +50,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   )
 
   const { tags } = useTags(blockId)
+  const tagColors = useTagColors()
+  const fieldTint = (tag: string | null): { bulletTint?: string } => {
+    const color = tag === null ? undefined : tagColors.byName.get(tag)
+    return color === undefined ? {} : { bulletTint: tagTintVar(color) }
+  }
   const { schemas: tagSchemas } = useTagSchemas(tags)
 
   // A tag's optional field the block leaves empty waits in the tray above
@@ -216,7 +223,15 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         calendarMeta={null}
                         // A key cell names the property; its note would crowd
                         // the table. The definition's note shows on its page.
-                        decorationOverrides={{ ...listingRow({ editors: true }), notes: false, referenceCount: false }}
+                        // Its bullet takes the colour of the tag that brings
+                        // the field, so a row with several tags shows which
+                        // fields come from which (your answers, 2026-10-13).
+                        decorationOverrides={{
+                          ...listingRow({ editors: true }),
+                          notes: false,
+                          referenceCount: false,
+                          ...fieldTint(p.fromTag),
+                        }}
                         asClonePill
                         onDetachOverride={() => { void removeProperty(defBlock.block.id) }}
                         // Cmd+Shift+Backspace and the menu's Delete mean the same as

@@ -2333,7 +2333,9 @@ Alt+Enter act as on a row. Shift+Enter and Cmd+Enter act as Enter today,
 which is filed as a bug.
 
 A field's name in a properties table is a read-only pill: it has one stop,
-and typing does nothing. → and Tab move along the table row to the field's
+and typing does nothing. Its bullet takes the colour of the tag that brings
+the field: the first tag the block got whose fields hold it, an inherited
+field its own tag's. → and Tab move along the table row to the field's
 value, the caret at the start of its first value, or on the + row of an
 empty field, where typing starts one. ← at the start of any of its values
 (from the left of a value's pill), or ← and Shift+Tab on the + row, goes

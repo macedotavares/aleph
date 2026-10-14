@@ -224,6 +224,28 @@ describe('inherited fields', () => {
   })
 })
 
+describe('the tag that brings a field', () => {
+  // Its colour is the field's bullet's (TASKS.md, your answers of 2026-10-13).
+  const fromTags = (ctx: Ctx, blockId: string) =>
+    Object.fromEntries(getBlockProperties(ctx, blockId).map(p => [p.propertyId, p.fromTag]))
+
+  it('is the block\'s own tag for a field it inherits', async () => {
+    await withCtx(async (ctx) => {
+      expect(fromTags(ctx, FIX)).toEqual({ [PRIORITY]: 'engineering_task', [DUE]: 'engineering_task', [REPO]: 'engineering_task' })
+    })
+  })
+
+  it('is the first tag the block got, for a field two of its tags bring', async () => {
+    await withCtx(async (ctx) => {
+      expect(fromTags(ctx, AREAWORK)).toEqual({ [PRIORITY]: 'task', [DUE]: 'task', [OWNER]: 'area' })
+      removeTag(ctx, AREAWORK, 'task')
+      expect(fromTags(ctx, AREAWORK)).toEqual({ [DUE]: 'area', [OWNER]: 'area' })
+      addTag(ctx, AREAWORK, 'task')
+      expect(fromTags(ctx, AREAWORK)).toEqual({ [OWNER]: 'area', [DUE]: 'area', [PRIORITY]: 'task' })
+    })
+  })
+})
+
 describe('a block\'s fields follow every change', () => {
   it('a field another tag of the block binds stays when one tag comes off', async () => {
     await withCtx(async (ctx) => {

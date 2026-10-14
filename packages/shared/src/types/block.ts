@@ -735,6 +735,14 @@ export interface BlockProperty {
   isRequired?: boolean
   source: PropertySource
   /**
+   * The tag of the block that brings this field: the first, in the order
+   * the block got its tags, whose fields hold it, its own or inherited (a
+   * field #cliente has from #empresa is #cliente's). Null for a field no
+   * tag of the block binds. Its colour is the field's bullet's in the
+   * block's Properties table.
+   */
+  fromTag: string | null
+  /**
    * A field a tag of the block binds that × took off this block (P3). It
    * comes with no values, and the section lists it in its tray, where
    * "+ field" shows it again.

@@ -86,7 +86,7 @@ import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
 import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds, tagsAtOrBelow } from './tag-lineage.js'
-import { boundFieldIds, ensureFieldRow, fieldRowId, isBoundOn } from './tag-fields.js'
+import { boundFieldTags, ensureFieldRow, fieldRowId, isBoundOn } from './tag-fields.js'
 import { broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
 import {
   applyBoxToFields,
@@ -2260,7 +2260,7 @@ function loadPropertyValues(db: Database, propertyId: string): PropertyValue[] {
  * A block's fields (docs/plans/p3-tag-changes-without-a-row-per-block.md).
  *
  * For each tag of the block, in the order the block got them, the tag's
- * effective fields, each once (`boundFieldIds`), each joined to its stored
+ * effective fields, each once (`boundFieldTags`), each joined to its stored
  * row when it has one. An empty field has none: it reads under the id its
  * first value creates the row with (`fieldRowId`). The fields the block
  * hides are left out of that run and come last, marked `hidden`, with no
@@ -2274,7 +2274,8 @@ function loadPropertyValues(db: Database, propertyId: string): PropertyValue[] {
  */
 export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
   const { db } = ctx
-  const bound = boundFieldIds(db, blockId)
+  const fieldTags = boundFieldTags(db, blockId)
+  const bound = [...fieldTags.keys()]
   const stored = statement(
     db,
     `SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
@@ -2368,6 +2369,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       ...valueRowSource(ctx, propertyId, type),
       isRequired: propertyId !== null && required.has(propertyId),
       source,
+      fromTag: propertyId === null ? null : (fieldTags.get(propertyId) ?? null),
       values: valuesMap.get(id) ?? [],
       createdAt: row[5] as number,
       updatedAt: row[6] as number,
@@ -2389,6 +2391,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       ...valueRowSource(ctx, propertyId, type),
       isRequired: required.has(propertyId),
       source: 'tag',
+      fromTag: fieldTags.get(propertyId) ?? null,
       values: [],
       createdAt: def[6] as number,
       updatedAt: def[7] as number,

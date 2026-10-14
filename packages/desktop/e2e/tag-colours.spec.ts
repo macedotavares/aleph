@@ -262,3 +262,69 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     await ws.close()
   }
 })
+
+// A field's name in a block's Properties table: its bullet takes the colour
+// of the tag that brings the field, and the name keeps its look (TASKS.md,
+// your answers of 2026-10-13). A field two tags bring is the first tag's,
+// in the order the block got them.
+const SIZE = 'ab000000-0000-4000-a000-0000000000c1'
+const WEIGHT = 'ab000000-0000-4000-a000-0000000000c2'
+const SHARED = 'ab000000-0000-4000-a000-0000000000c3'
+const fieldsOf = (id: string, refs: string[]) =>
+  `**** Fields\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:KIND: fields\n:END:\n` +
+  refs.map((r) => `***** [[ref:${r}][${r === SIZE ? 'size' : r === WEIGHT ? 'weight' : 'shared'}]]\n`).join('')
+const def = (id: string, name: string) =>
+  `*** ${name}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:TYPE: text\n:MULTI: false\n:END:\n`
+const FIELDS_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Both row  :alpha:beta:
+:PROPERTIES:
+:ID: ${BOTH_ROW}
+:CREATED: ${STAMP}
+:size: S
+:weight: 2 kg
+:shared: yes
+:END:
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** alpha
+:PROPERTIES:
+:ID: ${ALPHA_TAG}
+:CREATED: ${STAMP}
+:COLOR: teal
+:END:
+${fieldsOf('ab000000-0000-4000-a000-0000000000a2', [SIZE, SHARED])}*** beta
+:PROPERTIES:
+:ID: ${BETA_TAG}
+:CREATED: ${STAMP}
+:COLOR: purple
+:END:
+${fieldsOf('ab000000-0000-4000-a000-0000000000b2', [WEIGHT, SHARED])}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}${def(SIZE, 'size')}${def(WEIGHT, 'weight')}${def(SHARED, 'shared')}`
+
+test("a field's bullet in the Properties table takes the colour of the tag that brings it", async () => {
+  const ws = await launchWith(FIELDS_ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await row(page, BOTH_ROW).locator('.outline-item-bullet').first().click()
+    const name = (id: string) => page.locator(`.property-table-key .outline-item-row[data-row-block-id="${id}"]`).first()
+    await expect(name(SHARED)).toBeVisible()
+    // The glyph keeps its own step's lightness (a clone's diamond), so the
+    // tag's colour is its hue and chroma: `oklch(L C H)` without the L.
+    const hue = (color: string) => color.replace(/^oklch\(\S+ /, '')
+    const bulletOf = async (id: string) =>
+      hue(await name(id).locator('.outline-item-bullet').first().evaluate((el) => getComputedStyle(el).color))
+    const pillOf = (id: string) => name(id).locator('.clone-pill').first().evaluate((el) => getComputedStyle(el).color)
+    const teal = hue(await resolve(page, rest('var(--tag-teal)')))
+    const purple = hue(await resolve(page, rest('var(--tag-purple)')))
+    expect(teal).not.toBe(purple)
+    expect(await bulletOf(SIZE)).toBe(teal)
+    expect(await bulletOf(WEIGHT)).toBe(purple)
+    // Both tags bring it; #alpha came first.
+    expect(await bulletOf(SHARED)).toBe(teal)
+    // The names keep their look.
+    expect(await pillOf(SIZE)).toBe(await pillOf(WEIGHT))
+  } finally {
+    await ws.close()
+  }
+})

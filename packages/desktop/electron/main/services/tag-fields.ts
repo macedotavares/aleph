@@ -42,18 +42,29 @@ export function fieldRowId(blockId: string, propertyId: string): string {
  * field once.
  */
 export function boundFieldIds(db: Database, blockId: string): string[] {
-  const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at ASC, rowid ASC', {
+  const tags = tagsInOrder(db, blockId)
+  if (tags.length === 1) return effectiveFieldIds(db, tags[0]!)
+  return [...fieldsByTag(db, tags).keys()]
+}
+
+/**
+ * The same fields, in the same order, each with the tag that brings it: the
+ * first tag of the block whose effective fields hold it.
+ */
+export function boundFieldTags(db: Database, blockId: string): Map<string, string> {
+  return fieldsByTag(db, tagsInOrder(db, blockId))
+}
+
+function tagsInOrder(db: Database, blockId: string): string[] {
+  return statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at ASC, rowid ASC', {
     pluck: true,
   }).all(blockId) as string[]
-  if (tags.length === 1) return effectiveFieldIds(db, tags[0]!)
-  const out: string[] = []
-  const seen = new Set<string>()
+}
+
+function fieldsByTag(db: Database, tags: string[]): Map<string, string> {
+  const out = new Map<string, string>()
   for (const tag of tags) {
-    for (const pid of effectiveFieldIds(db, tag)) {
-      if (seen.has(pid)) continue
-      seen.add(pid)
-      out.push(pid)
-    }
+    for (const pid of effectiveFieldIds(db, tag)) if (!out.has(pid)) out.set(pid, tag)
   }
   return out
 }

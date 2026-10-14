@@ -125,6 +125,13 @@ export interface Decoration {
    */
   cloneGlyph?: boolean
   /**
+   * The bullet's colour, and its halo's, given by where the row shows: a
+   * field's name in a block's Properties table takes the colour of the tag
+   * that brings the field (your answers, 2026-10-13). A `tagTintVar`.
+   * Absent: the row's own colour (its tag, its tags, its template's tag).
+   */
+  bulletTint?: string
+  /**
    * Whether the row can be dragged, and whether clicking it focuses the
    * editor. Both are the same question — "is this row a thing you
    * manipulate, or a thing you are being shown".

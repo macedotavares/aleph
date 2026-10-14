@@ -432,7 +432,7 @@ function OutlineItemRow({
   // a tag with none yet; a row with no tags that a template seeded takes the
   // template's tag colour. Undefined leaves the bullet on the accent.
   const tagColors = useTagColors()
-  const bulletTint = useMemo((): string | undefined => {
+  const ownTint = useMemo((): string | undefined => {
     const ownName = tagColors.byId.get(item.block.id)
     const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
     if (ownColor !== undefined) return tagTintVar(ownColor)
@@ -447,6 +447,9 @@ function OutlineItemRow({
     const templateColor = item.block.templateTag ? tagColors.byName.get(item.block.templateTag) : undefined
     return templateColor === undefined ? undefined : tagTintVar(templateColor)
   }, [tagColors, item.block.id, tags, item.block.templateTag])
+  // Where the row shows can colour its bullet alone (a field's name in a
+  // Properties table, its tag's colour); a pill keeps the row's own.
+  const bulletTint = decoration.bulletTint ?? ownTint
 
   const closeTagInput = useCallback(() => {
     setTagInputOpen(false)
@@ -2891,7 +2894,7 @@ function OutlineItemRow({
           hasContent={bulletHasHiddenContent && hasContent}
           glyph={bulletGlyph}
           onHoist={hoistFromBullet}
-          tinted={tags.length > 0 || isLiveTag}
+          tinted={tags.length > 0 || isLiveTag || decoration.bulletTint !== undefined}
           templated={!!item.block.templateTag}
           tint={bulletTint}
           collapseKey={effectiveCollapseKey}
@@ -2930,7 +2933,7 @@ function OutlineItemRow({
                 onDetach={onDetachOverride ?? onDeleteRow}
                 onNextCell={rowGestures?.onNextCell}
                 onLinkMouseDown={handleLinkHoist}
-                tint={bulletTint}
+                tint={ownTint}
                 onChipClick={clickCloneChip}
                 onChipRename={renameChip}
                 chipOpen={cloneChipOpen}
@@ -2956,7 +2959,7 @@ function OutlineItemRow({
                   onShiftEnter={onShiftEnterRow}
                   onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
-                  tint={bulletTint}
+                  tint={ownTint}
                   onChipClick={clickCloneChip}
                   onChipRename={renameChip}
                   chipOpen={cloneChipOpen}
