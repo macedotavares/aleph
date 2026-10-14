@@ -109,6 +109,15 @@ describe('a copy', () => {
     })
   })
 
+  it('writes a web link into the HTML as a link, and into the text as Org writes it', () => {
+    withCtx(ctx => {
+      ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('*Agreed* on [[https://x.com/?a\\[0\\]=1][the <budget>]]', BUDGET)
+      const copied = copyRows(ctx, { rows: [{ placementId: placementUnder(ctx, BUDGET, MEETING)!, blockId: BUDGET }], mode: 'copy' })
+      expect(copied.html).toContain('<li>Agreed on <a href="https://x.com/?a[0]=1">the &lt;budget&gt;</a></li>')
+      expect(copied.plain).toBe('* *Agreed* on [[https://x.com/?a\\[0\\]=1][the <budget>]]\n')
+    })
+  })
+
   it('writes a row that shows as a clone as its placement line', () => {
     withCtx(ctx => {
       const copied = copyRows(ctx, { rows: [{ placementId: placementUnder(ctx, ANDRE, MEETING)!, blockId: ANDRE }], mode: 'copy' })

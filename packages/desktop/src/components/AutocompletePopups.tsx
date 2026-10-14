@@ -1,5 +1,5 @@
 import { canonicalTagName, displayTagName } from '@aleph/shared'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
@@ -185,8 +185,18 @@ export function PortaledAutocomplete({
   )
 }
 
+/**
+ * The Link picker on a selection (`@`, or Link in the selection toolbar): a
+ * node to link the text to, or a web address typed or pasted in its search,
+ * which makes the text a web link to it. On a selection inside a web link it
+ * opens on the link's address, with Remove link.
+ */
 export function SelectionMentionAutocomplete({
   label,
+  address,
+  linkedHref,
+  onLinkAddress,
+  onRemoveLink,
   searchQuery,
   setSearchQuery,
   results,
@@ -197,6 +207,12 @@ export function SelectionMentionAutocomplete({
   onClose,
 }: {
   label: string
+  /** The search as a web address, when it is one. */
+  address: string | null
+  /** The address of the web link the selection is in. */
+  linkedHref: string | null
+  onLinkAddress: (href: string) => void
+  onRemoveLink: () => void
   searchQuery: string
   setSearchQuery: (s: string) => void
   results: BlockWithPlacement[]
@@ -214,9 +230,38 @@ export function SelectionMentionAutocomplete({
   const surfaceRef = useRef<HTMLDivElement>(null)
   useDismiss(surfaceRef, onClose)
 
+  // The search takes the keys. The popup is hidden until it is placed, a
+  // frame or so after it mounts, and a hidden input takes no focus: so the
+  // focus is asked for again each frame until it holds. On a link, its
+  // address arrives selected, so what is typed replaces it.
+  const linkedRef = useRef(linkedHref)
+  linkedRef.current = linkedHref
   useEffect(() => {
-    inputRef.current?.focus()
+    let frame = 0
+    let tries = 0
+    const take = () => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      if (document.activeElement === input) {
+        if (linkedRef.current !== null && input.value === linkedRef.current) input.select()
+      } else if (++tries < 30) {
+        frame = requestAnimationFrame(take)
+      }
+    }
+    take()
+    return () => cancelAnimationFrame(frame)
   }, [])
+  const addressSelected = useRef(false)
+  useEffect(() => {
+    if (addressSelected.current || linkedHref === null || searchQuery !== linkedHref) return
+    addressSelected.current = true
+    inputRef.current?.select()
+  }, [linkedHref, searchQuery])
+
+  // With an address, the choices are Link to it and, on a link, Remove link.
+  const [removePicked, setRemovePicked] = useState(false)
+  useEffect(() => setRemovePicked(false), [address])
 
   useEffect(() => {
     if (selectedIndex === -1) {
@@ -227,6 +272,19 @@ export function SelectionMentionAutocomplete({
   }, [selectedIndex])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (address !== null) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        if (linkedHref !== null) setRemovePicked(e.key === 'ArrowDown')
+        return
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        if (removePicked) onRemoveLink()
+        else onLinkAddress(address)
+        return
+      }
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setSelectedIndex(i => Math.min(i + 1, results.length - 1))
@@ -267,7 +325,7 @@ export function SelectionMentionAutocomplete({
           ref={inputRef}
           className="mention-autocomplete-search"
           type="text"
-          placeholder="Search"
+          placeholder="Search, or paste a web address"
           value={searchQuery}
           autoCorrect="off"
           autoCapitalize="off"
@@ -275,18 +333,36 @@ export function SelectionMentionAutocomplete({
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={handleKeyDown}
         />
-        <button
-          ref={createRef}
-          className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
-          onMouseDown={(e) => { e.preventDefault(); onCreate() }}
-        >
-          + Create "{label}"
-        </button>
+        {address !== null ? (
+          <button
+            className={`mention-autocomplete-create${removePicked ? '' : ' mention-autocomplete-item--selected'}`}
+            title={address}
+            onMouseDown={(e) => { e.preventDefault(); onLinkAddress(address) }}
+          >
+            Link to {address}
+          </button>
+        ) : (
+          <button
+            ref={createRef}
+            className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+            onMouseDown={(e) => { e.preventDefault(); onCreate() }}
+          >
+            + Create "{label}"
+          </button>
+        )}
       </div>
-      {results.length === 0 && (
+      {linkedHref !== null && (
+        <button
+          className={`mention-autocomplete-item${address !== null && removePicked ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); onRemoveLink() }}
+        >
+          Remove link
+        </button>
+      )}
+      {address === null && results.length === 0 && (
         <div className="mention-autocomplete-empty">No matching nodes</div>
       )}
-      {results.map((r, i) => {
+      {address === null && results.map((r, i) => {
         const text = formatBlockLabel(r.block.content, r.ancestors)
         return (
           <button

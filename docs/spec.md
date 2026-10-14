@@ -727,6 +727,19 @@ A block's text is Org heading text: plain text, with links inside it.
   browser on Cmd+click, which its tooltip says. A typed address becomes a
   link once its word ends (a space, Enter, or leaving the row); a pasted
   one at once. It stays plain text in the file.
+- **A web link** is `[[https://…][label]]`, Org's own form, which Emacs
+  opens, or `[[https://…]]`, which reads as its address. It is drawn as its
+  label, in a web address's look, its address in the tooltip, and opens on
+  Cmd+click. The label is text edited in place; typing at its very start or
+  end writes beside the link, so it never grows by accident. A web address
+  pasted over selected text makes the text a link to it; over a selection
+  inside a link, it is the link's new address. The Link picker (`@` or Link
+  on a selection) takes an address typed or pasted in its search, and on a
+  selection inside a link opens on its address, with Remove link. A label
+  holds text alone: a pill or a chip goes beside the link. Emphasis takes
+  the link whole. An address with a bracket is escaped as Org escapes one.
+  Plain-text surfaces read it as its label; rows copied to another app
+  carry it as a link.
 - **Inline code** is `~code~`, Org's own markup, drawn in the code face on a
   faint ground. Text typed between two backticks becomes code as the closing
   backtick is typed; Cmd+E toggles it on a selection. `=verbatim=` from
@@ -2290,7 +2303,7 @@ Ctrl+click is a right-click.
 | Click a pill | Go to its target. |
 | Cmd+click / Shift+click a pill | Open its node in a new tab / the side pane: a link in text, a row resting as a pill, a clone's or a value's pill. Cmd / Shift+double-click on a bullet does the same for its row. |
 | Alt+click a link | Peek at the node in place, under the row; Escape closes. |
-| Cmd+click a web address | Open it in the browser. |
+| Cmd+click a web address or a web link | Open it in the browser. |
 | Right-click (Ctrl+click) | The row menu (§11.13). |
 | Cmd+F | Global search (§13.5). |
 
@@ -2567,7 +2580,8 @@ clone row duplicates as a copy.
   row, the hoisted title, a value cell, a note.
 - **Links**: `[[id:…][…]]` text pasted in is saved as typed, so it is a real
   link in the file, and a copy of text holding a pill or a chip keeps its
-  links (A3). Web addresses stay text.
+  links (A3). Web addresses stay text. A web address pasted over a
+  selection links it (§5.2).
 
 Not built: reading `text/html` from other apps (Notion's or Docs' lists),
 Logseq's `key:: value` properties, and `#word` as a tag in plain text.

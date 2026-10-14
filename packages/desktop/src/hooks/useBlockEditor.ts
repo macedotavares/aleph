@@ -33,8 +33,12 @@ import {
   toggleEmphasis,
   toggleInlineCode,
   clearFormatting,
+  linkSelection,
+  selectOffsets,
+  selectWebLinkAround,
+  unlinkSelection,
 } from '../lib/editor-dom.js'
-import { joinContent, textToContent } from '../lib/render-links.js'
+import { asWebAddress, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
@@ -45,7 +49,7 @@ import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
-import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
+import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
@@ -395,9 +399,11 @@ export function useBlockEditor({
 
   // Selection-mention state: non-null while the user has invoked `@` with a
   // non-collapsed selection. The selected text becomes the pill label and the
-  // captured offsets identify which range to replace on confirm.
+  // captured offsets identify which range to replace on confirm. `href` is
+  // the address of the web link the selection was inside, the whole link
+  // selected: the picker opens on it, to change or remove it.
   const [selectionMention, setSelectionMention] = useState<
-    { start: number; end: number; label: string } | null
+    { start: number; end: number; label: string; href?: string } | null
   >(null)
   const isSelectionMentionOpenRef = useRef(false)
   // A step of typing also ends where a Mac text field ends one: a caret moved
@@ -660,13 +666,15 @@ export function useBlockEditor({
     const onCommand = (e: Event) => {
       const { command } = (e as CustomEvent<TextCommandDetail>).detail
       if (command === 'link') {
+        // Inside a web link, the caret alone will do: the link is the selection.
+        const around = mentions ? selectWebLinkAround(el) : null
         const range = getSelectionRange(el)
         if (!mentions || range === null || range.start === range.end || range.label.length === 0) {
           ringRowBell(el)
           return
         }
         isSelectionMentionOpenRef.current = true
-        setSelectionMention({ start: range.start, end: range.end, label: range.label })
+        setSelectionMention({ start: range.start, end: range.end, label: range.label, ...(around ? { href: around.href } : {}) })
         return
       }
       closeTypingRun()
@@ -738,6 +746,35 @@ export function useBlockEditor({
     },
     [blockId, divRef, selectionMention, closeSelectionMention, saveContent],
   )
+
+  // The picker's web link choices, on the selection it captured: Link to an
+  // address (a new link, or a link's new address) and Remove link. A step of
+  // its own, as a paste of an address over the selection is.
+  const editCapturedSelection = useCallback(
+    (edit: (el: HTMLElement) => 'changed' | 'refused') => {
+      const el = divRef.current
+      const sm = selectionMention
+      if (!el || !sm) return
+      el.focus()
+      closeSelectionMention()
+      closeTypingRun()
+      selectOffsets(el, sm.start, sm.end)
+      if (edit(el) === 'refused') {
+        ringRowBell(el)
+        return
+      }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      settleTextEdit(blockId, content)
+      void saveContent(content)
+    },
+    [blockId, divRef, selectionMention, closeSelectionMention, closeTypingRun, saveContent],
+  )
+  const linkSelectionToAddress = useCallback(
+    (href: string) => editCapturedSelection((el) => linkSelection(el, href)),
+    [editCapturedSelection],
+  )
+  const unlinkSelectionMention = useCallback(() => editCapturedSelection(unlinkSelection), [editCapturedSelection])
 
   // Snapshot content when the block gains focus, for the history entry on blur.
   const handleFocus = useCallback(() => {
@@ -835,14 +872,16 @@ export function useBlockEditor({
       // many keyboard layouts (Portuguese, German, etc.) produce `@` via
       // Option+2 or AltGr+Q, where `e.altKey` is true.
       if (mentions && e.key === '@' && !e.metaKey && !e.ctrlKey) {
-        const range = getSelectionRange(el)
-        if (range && range.start !== range.end && range.label.length > 0) {
+        const selected = getSelectionRange(el)
+        if (selected && selected.start !== selected.end && selected.label.length > 0) {
           e.preventDefault()
+          const around = selectWebLinkAround(el)
+          const range = around ? getSelectionRange(el) ?? selected : selected
           // Flip the ref synchronously so the *next* keystroke (the user's
           // potential follow-up "g" or whatever) hits the guard above
           // instead of the contenteditable's native handling.
           isSelectionMentionOpenRef.current = true
-          setSelectionMention({ start: range.start, end: range.end, label: range.label })
+          setSelectionMention({ start: range.start, end: range.end, label: range.label, ...(around ? { href: around.href } : {}) })
           return
         }
       }
@@ -1309,7 +1348,22 @@ export function useBlockEditor({
         // lands live (A3), persisted the way a picked mention is. Inside
         // code it is text, as everything typed there is (C2).
         const inCode = caretInInlineCode(el, getCursorOffset(el))
-        if (!inCode && (text.includes('[[id:') || text.includes('[[file:'))) {
+        // A web address over selected text links the text to it, as in
+        // Notion and Obsidian; over a selection inside a link it is the
+        // link's new address. A selection a link can't hold takes it as text.
+        // A step of its own, after the typing before it, as a shortcut's.
+        const address = inCode ? null : asWebAddress(text)
+        if (address !== null && hasTextSelection(el)) {
+          closeTypingRun()
+          if (linkSelection(el, address) === 'changed') {
+            const content = serializeEditorDOM(el)
+            updateTextEdit(blockId, content, null)
+            settleTextEdit(blockId, content)
+            void saveContent(content)
+            return
+          }
+        }
+        if (!inCode && (text.includes('[[id:') || text.includes('[[file:') || hasWebLink(text))) {
           insertContentAtCursor(el, text)
           if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
           const content = serializeEditorDOM(el)
@@ -1414,6 +1468,8 @@ export function useBlockEditor({
     closeSlash,
     selectionMention,
     insertSelectionMention,
+    linkSelectionToAddress,
+    unlinkSelectionMention,
     closeSelectionMention,
   }
 }

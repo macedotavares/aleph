@@ -9,7 +9,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { codeTitle, escapeOrgLabel, readStyled, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
+import { codeTitle, escapeOrgLabel, readStyled, readWebLinkAt, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -33,6 +33,7 @@ function startsWithAt(bytes: Uint8Array, at: number, needle: Uint8Array): boolea
 const ID_PREFIX = enc.encode('[[id:')
 const REF_PREFIX = enc.encode('[[ref:')
 const FILE_PREFIX = enc.encode('[[file:')
+const WEB_PREFIX = enc.encode('[[http')
 const BRACKET = 0x5d // ']'
 const OPEN_BRACKET = 0x5b // '['
 
@@ -112,8 +113,21 @@ function walkFileLink(bytes: Uint8Array, start: number): [number, number, number
 }
 
 /**
- * Collapse every `[[id:UUID][LABEL]]` — and every `[[file:PATH][LABEL]]`
- * attachment link — recursively, to its plain-text label. Nested links are
+ * A web link at `start` (`[[https://…][label]]`, or `[[https://…]]`), as the
+ * byte offset past it and the text it reads as: its label, or its address.
+ */
+function walkWebLink(bytes: Uint8Array, start: number): { end: number; text: string } | null {
+  if (!startsWithAt(bytes, start, WEB_PREFIX)) return null
+  const rest = fromBytes(bytes.subarray(start))
+  const hit = readWebLinkAt(rest, 0)
+  if (hit === null) return null
+  return { end: start + enc.encode(rest.slice(0, hit.end)).length, text: hit.label ?? hit.href }
+}
+
+/**
+ * Collapse every `[[id:UUID][LABEL]]` — every `[[file:PATH][LABEL]]`
+ * attachment link, and every web link — recursively, to its plain-text
+ * label (a web link with no label to its address). Nested links are
  * flattened so the org file emits a single clean label. Inline code and
  * emphasis read as their text, with no markers (C2, E1), found around the
  * links, kept whole, as the editor finds them.
@@ -138,6 +152,16 @@ export function flattenOrgLabel(s: string): string {
         : startsWithAt(b, i, FILE_PREFIX)
           ? walkFileLink(b, i)
           : null
+      const web = hit === null ? walkWebLink(b, i) : null
+      if (web !== null) {
+        if (i > textStart) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart, i)) })
+        // Escaped again, so the unescape below gives the label back as read.
+        labels[segments.length] = escapeOrgLabel(web.text)
+        segments.push({ kind: 'atom', text: fromBytes(b.subarray(i, web.end)) })
+        i = web.end
+        textStart = i
+        continue
+      }
       if (hit) {
         const [, labelStart, labelEnd] = hit
         if (i > textStart) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart, i)) })

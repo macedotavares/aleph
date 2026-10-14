@@ -21,6 +21,13 @@
 // of neighbours with the same styles, holding text, code and pills, its
 // styles in `data-em`. No markers in the editor: they are the file's. The
 // same read takes the runs back, and the repair puts them in shape.
+//
+// A web link with a label (`[[https://…][label]]`) is an `<a class="web-link">`
+// holding its label as text, edited in place; its address is in `data-href`.
+// Chromium keeps typing at either edge of an `<a>` outside it (measured in
+// the packaged app, a dead key's accent included), so only typing inside the
+// label changes it. A label holds text alone: a pill, a chip or pasted links
+// land beside the link (`outsideWebLink`).
 // ---------------------------------------------------------------------------
 
 import {
@@ -30,6 +37,7 @@ import {
   emphasisMark,
   formatOrgFileLink,
   formatOrgLink,
+  formatOrgWebLink,
   settleHighlight,
   sortEmphasis,
   writeInline,
@@ -37,7 +45,7 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { AUTO_LINK_HINT, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, type LinkPiece } from './render-links.js'
+import { AUTO_LINK_HINT, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
 import { fileNodeOf } from './file-nodes.js'
 
 // Zero-width space. Appended after a trailing pill so the browser has a
@@ -62,6 +70,7 @@ function appendPieces(parent: Node, pieces: readonly LinkPiece[]): void {
       if (p.kind === 'text') appendLinkifiedText(host, p.text)
       else if (p.kind === 'code') host.appendChild(buildInlineCode(p.text, p.mark))
       else if (p.kind === 'file') host.appendChild(buildFileChip(p.path, p.label))
+      else if (p.kind === 'web') host.appendChild(buildWebLink(p.href, p.label))
       else host.appendChild(buildPill(p.id, p.label))
     }
   }
@@ -112,6 +121,7 @@ export function renderEditorHtml(content: string, opts: { code?: boolean } = {})
     if (p.kind === 'text') return linkifyTextToHtml(p.text)
     if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
     if (p.kind === 'file') return fileChipHtml(p.path, p.label)
+    if (p.kind === 'web') return webLinkHtml(p.href, p.label, true)
     return linkHtml(p.id, p.label)
   })
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
@@ -166,6 +176,47 @@ function buildAutoLink(url: string): HTMLSpanElement {
 
 function isAutoLink(node: Node): boolean {
   return node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).classList.contains('auto-link')
+}
+
+/** A web link, built from the same HTML as its first paint. */
+function buildWebLink(href: string, label: string): HTMLElement {
+  const holder = document.createElement('div')
+  holder.innerHTML = webLinkHtml(href, label, true)
+  return holder.firstChild as HTMLElement
+}
+
+export function isWebLink(node: Node | null): boolean {
+  return node instanceof HTMLElement && node.classList.contains('web-link') && node.dataset['href'] !== undefined
+}
+
+/** The web link `node` sits in, inside `root`, or null. */
+function webLinkAround(node: Node, root: HTMLElement): HTMLElement | null {
+  const start = node instanceof HTMLElement ? node : node.parentElement
+  const link = start?.closest<HTMLElement>('.web-link') ?? null
+  return link !== null && link !== root && root.contains(link) ? link : null
+}
+
+/**
+ * A collapsed `range` inside a web link's label, moved beside the link: a
+ * pill, a chip or pasted links go there, since a label holds text. At the
+ * label's start, before the link; anywhere else, after it. A link the
+ * insert's own deletion emptied goes.
+ */
+function outsideWebLink(range: Range, root: HTMLElement): void {
+  const link = webLinkAround(range.startContainer, root)
+  if (link === null) return
+  if ((link.textContent ?? '').replace(ZWSP_RE, '') === '') {
+    range.setStartBefore(link)
+    range.collapse(true)
+    link.remove()
+    return
+  }
+  const lead = document.createRange()
+  lead.selectNodeContents(link)
+  lead.setEnd(range.startContainer, range.startOffset)
+  if (lead.toString().replace(ZWSP_RE, '') === '') range.setStartBefore(link)
+  else range.setStartAfter(link)
+  range.collapse(true)
 }
 
 type Segment = { kind: 'text' | 'url'; value: string }
@@ -495,6 +546,7 @@ export function insertPillAtCursor(
   } else {
     const range = sel.getRangeAt(0)
     range.deleteContents()
+    outsideWebLink(range, el)
     range.insertNode(pill)
   }
   ensureTrailingTextNode(el)
@@ -516,6 +568,7 @@ export function insertFileChipAtCursor(el: HTMLElement, path: string, label: str
   } else {
     const range = sel.getRangeAt(0)
     range.deleteContents()
+    outsideWebLink(range, el)
     range.insertNode(chip)
   }
   ensureTrailingTextNode(el)
@@ -587,6 +640,7 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
   } else {
     const range = sel.getRangeAt(0)
     range.deleteContents()
+    outsideWebLink(range, el)
     range.insertNode(fragment)
   }
   ensureTrailingTextNode(el)
@@ -659,7 +713,7 @@ export function serializeSelection(el: HTMLElement): string | null {
   if (!el.contains(range.commonAncestorContainer)) return null
   const holder = document.createElement('div')
   holder.appendChild(range.cloneContents())
-  if (holder.querySelector('.inline-link, .file-chip') === null) return null
+  if (holder.querySelector('.inline-link, .file-chip, .web-link') === null) return null
   return serializeEditorDOM(holder)
 }
 
@@ -745,10 +799,12 @@ type ReadPiece =
   | { kind: 'code'; text: string; mark: OrgCodeMark; em: Emphasis[] }
   | { kind: 'link'; id: string; label: string; node: HTMLElement; em: Emphasis[] }
   | { kind: 'file'; path: string; label: string; node: HTMLElement; em: Emphasis[] }
+  | { kind: 'web'; href: string; label: string; em: Emphasis[] }
 
 function toInlinePiece(p: ReadPiece): InlinePiece {
   if (p.kind === 'link') return { kind: 'raw', text: formatOrgLink(p.id, p.label), em: p.em }
   if (p.kind === 'file') return { kind: 'raw', text: formatOrgFileLink(p.path, p.label), em: p.em }
+  if (p.kind === 'web') return { kind: 'raw', text: formatOrgWebLink(p.href, p.label), em: p.em }
   return p.kind === 'code' ? { kind: 'code', text: p.text, mark: p.mark, em: p.em } : { kind: 'text', text: p.text, em: p.em }
 }
 
@@ -958,6 +1014,20 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
         flush()
         em = outer
         if (pieces.length === before) canonical = false
+      } else if (isWebLink(child)) {
+        // A web link: its label, read whole. Only text belongs in it; any
+        // node the browser put there is read as its text, and goes.
+        const only = child.firstChild
+        if (nested || child.childNodes.length !== 1 || only?.nodeType !== Node.TEXT_NODE || (only.textContent ?? '').includes(ZWSP)) canonical = false
+        flush()
+        const label = newSink()
+        addAllText(child, label)
+        resolve(label, length)
+        if (label.text === '') canonical = false
+        else {
+          pieces.push({ kind: 'web', href: child.dataset['href'] ?? '', label: label.text, em })
+          length += label.text.length
+        }
       } else if (isInlineCode(child)) {
         readCode(child, nested)
       } else if (isCodeMark(child)) {
@@ -1011,6 +1081,8 @@ function rebuildEditor(el: HTMLElement, pieces: readonly ReadPiece[], anchorAt =
         }
       } else if (p.kind === 'code') {
         host.appendChild(buildInlineCode(p.text, p.mark))
+      } else if (p.kind === 'web') {
+        host.appendChild(buildWebLink(p.href, p.label))
       } else {
         host.appendChild(p.node)
       }
@@ -1164,7 +1236,8 @@ export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'r
   }
 
   if (s === e) {
-    if (caretInInlineCode(el, s)) return 'refused'
+    // A label is text alone: what is typed in it takes the link's styles.
+    if (caretInInlineCode(el, s) || units.some((u) => u.piece.kind === 'web' && u.at < s && s < u.at + u.len)) return 'refused'
     // The styles typing would take here: the character's before the caret,
     // or the one's after it at the start.
     const before = units.find((u) => u.at < s && u.at + u.len >= s && u.at + u.len === s) ?? null
@@ -1424,6 +1497,86 @@ export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
 }
 
 /**
+ * The web link a selection in `el` lies within, the whole of it selected,
+ * or null: Link on a selection inside a link edits its address. A selection
+ * that reaches past the link, or touches none, gives null.
+ */
+export function selectWebLinkAround(el: HTMLElement): { href: string; label: string } | null {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0) return null
+  const range = sel.getRangeAt(0)
+  const link = webLinkAround(range.startContainer, el)
+  if (link === null || webLinkAround(range.endContainer, el) !== link) return null
+  const whole = document.createRange()
+  whole.selectNodeContents(link)
+  sel.removeAllRanges()
+  sel.addRange(whole)
+  return { href: link.dataset['href']!, label: (link.textContent ?? '').replace(ZWSP_RE, '') }
+}
+
+/**
+ * Link the selection in `el` to the web address `href`: a paste of one over
+ * selected text, or the Link picker. Its text becomes one link's label, the
+ * spaces at its ends staying outside, with the styles all of it had; links
+ * it touches are taken in whole. A selection within one link gives that link
+ * the address. Refused (a paste goes in as text, the picker rings the bell)
+ * on a selection holding a pill, a chip or code, or only spaces.
+ */
+export function linkSelection(el: HTMLElement, href: string): 'changed' | 'refused' {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0 || s === e) return 'refused'
+  const units = charUnits(read.pieces)
+  const within = units.find((u) => u.kind === 'island' && u.piece.kind === 'web' && u.at <= s && e <= u.at + u.len)
+  if (within !== undefined && within.kind === 'island') {
+    within.piece = { ...within.piece, href } as ReadPiece
+    const { pieces } = piecesOfUnits(units, (u) => u.mark)
+    rebuildEditor(el, pieces)
+    selectOffsets(el, s, e)
+    return 'changed'
+  }
+  const picked = units.filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
+  const blank = (u: Unit) => u.kind === 'char' && /\s/u.test(u.ch)
+  while (picked.length > 0 && blank(picked[0]!)) picked.shift()
+  while (picked.length > 0 && blank(picked[picked.length - 1]!)) picked.pop()
+  if (picked.length === 0) return 'refused'
+  if (picked.some((u) => (u.kind === 'island' ? u.piece.kind !== 'web' : u.code))) return 'refused'
+  const emOf = (u: Unit) => (u.kind === 'char' ? u.em : u.piece.em)
+  const label = picked.map((u) => (u.kind === 'char' ? u.ch : pieceText(u.piece))).join('').replace(ZWSP_RE, '')
+  const em = EMPHASES.filter((style) => picked.every((u) => emOf(u).includes(style)))
+  const link: Unit = { kind: 'island', piece: { kind: 'web', href, label, em }, at: picked[0]!.at, len: label.length }
+  const first = units.indexOf(picked[0]!)
+  const last = units.indexOf(picked[picked.length - 1]!)
+  const { pieces, newAt } = piecesOfUnits([...units.slice(0, first), link, ...units.slice(last + 1)], (u) => u.mark)
+  rebuildEditor(el, settleHighlight(pieces, isAtom))
+  syncAutoLinks(el, null)
+  const at = newAt.get(link)!
+  selectOffsets(el, at, at + label.length)
+  return 'changed'
+}
+
+/** The web links a selection in `el` touches, as text again, their styles kept. Refused when it touches none. */
+export function unlinkSelection(el: HTMLElement): 'changed' | 'refused' {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+  const units = charUnits(read.pieces)
+  const touched = (u: Unit) =>
+    u.kind === 'island' && u.piece.kind === 'web' && (s === e ? u.at <= s && s <= u.at + u.len : u.at < e && u.at + u.len > s)
+  if (!units.some(touched)) return 'refused'
+  const out: Unit[] = units.flatMap((u): Unit[] =>
+    touched(u) && u.kind === 'island'
+      ? [...pieceText(u.piece)].map((ch, i): Unit => ({ kind: 'char', ch, code: false, mark: '~', at: u.at + i, em: u.piece.em }))
+      : [u],
+  )
+  const { pieces } = piecesOfUnits(out, (u) => u.mark)
+  rebuildEditor(el, pieces)
+  syncAutoLinks(el, null)
+  selectOffsets(el, s, e)
+  return 'changed'
+}
+
+/**
  * What the selection in `el` has, for the selection toolbar: the styles on
  * all of it (its end spaces aside, and pills aside for highlight, as the
  * shortcuts judge), and whether all of it is code. Null with no selection.
@@ -1453,14 +1606,19 @@ export function selectedText(el: HTMLElement): string {
   if (s === undefined || e === undefined || s < 0 || e < 0) return ''
   return charUnits(read.pieces)
     .filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
-    .map((u) => (u.kind === 'char' ? u.ch : u.piece.kind === 'text' || u.piece.kind === 'code' ? u.piece.text : u.piece.label))
+    .map((u) => (u.kind === 'char' ? u.ch : pieceText(u.piece)))
     .join('')
     .replace(ZWSP_RE, '')
 }
 
-/** A pill or a chip: a link in the file. */
+/** A piece's text as it reads: a link's label, code without its marks. */
+function pieceText(p: ReadPiece): string {
+  return p.kind === 'text' || p.kind === 'code' ? p.text : p.label
+}
+
+/** A pill, a chip or a web link: a link in the file. */
 function isAtom(p: ReadPiece): boolean {
-  return p.kind === 'link' || p.kind === 'file'
+  return p.kind === 'link' || p.kind === 'file' || p.kind === 'web'
 }
 
 type CharUnit = { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
@@ -1474,7 +1632,7 @@ function charUnits(pieces: readonly ReadPiece[]): Unit[] {
   const units: Unit[] = []
   let at = 0
   for (const p of pieces) {
-    if (p.kind === 'link' || p.kind === 'file') {
+    if (p.kind === 'link' || p.kind === 'file' || p.kind === 'web') {
       units.push({ kind: 'island', piece: p, at, len: p.label.length })
       at += p.label.length
     } else if (p.kind === 'code') {

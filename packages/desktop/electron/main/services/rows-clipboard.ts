@@ -20,6 +20,7 @@ import {
   codeTitle,
   formatDayLabel,
   formatOrgLink,
+  readWebLinkAt,
   type ClipboardSourceRow,
   type CopiedRows,
   type CopyRowsRequest,
@@ -222,6 +223,29 @@ function escapeHtml(text: string): string {
   return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;')
 }
 
+/**
+ * A row's text as HTML: its links' labels, and each web link a real link to
+ * its address. Each web link stands in the text as a placeholder while the
+ * rest is read, so emphasis around one reads as it does in the file.
+ */
+function textHtml(content: string): string {
+  const links: Array<{ href: string; label: string }> = []
+  let text = ''
+  let at = 0
+  for (let i = content.indexOf('[[http'); i >= 0; i = content.indexOf('[[http', i + 1)) {
+    const web = readWebLinkAt(content, i)
+    if (web === null || i < at) continue
+    text += content.slice(at, i) + `\uE000${links.length}\uE001`
+    links.push({ href: web.href, label: web.label ?? web.href })
+    at = web.end
+  }
+  text += content.slice(at)
+  return escapeHtml(flattenOrgLabel(text)).replace(/\uE000(\d+)\uE001/gu, (_, n: string) => {
+    const link = links[Number(n)]!
+    return `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`
+  })
+}
+
 function rowText(data: SerializeData, blockId: string): string {
   const content = data.blocks.get(blockId)?.[0] ?? ''
   return data.blockKinds.get(blockId) === CODE_KIND ? codeTitle(content) : flattenOrgLabel(content)
@@ -237,7 +261,7 @@ function itemHtml(
   if (asLink) return `<li>${escapeHtml(rowText(data, blockId))}</li>`
   const content = data.blocks.get(blockId)?.[0] ?? ''
   const isCode = data.blockKinds.get(blockId) === CODE_KIND
-  const text = isCode ? `<pre><code>${escapeHtml(content)}</code></pre>` : escapeHtml(flattenOrgLabel(content))
+  const text = isCode ? `<pre><code>${escapeHtml(content)}</code></pre>` : textHtml(content)
   const tags = (data.tags.get(blockId) ?? []).map(t => ` #${escapeHtml(t)}`).join('')
   const note = data.notes.get(blockId)
   const noteHtml = note !== undefined && note !== '' ? `<br><span>${escapeHtml(note)}</span>` : ''

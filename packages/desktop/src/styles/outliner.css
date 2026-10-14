@@ -2628,17 +2628,24 @@ code.inline-code {
   border-color: transparent;
 }
 
-/* Auto-detected http(s) URLs in block content. Unlike .inline-link pills,
+/* Auto-detected http(s) URLs in block content, and web links with a label
+   (`[[https://…][label]]`, an <a> in the editor). Unlike .inline-link pills,
    these are editable plain text — only the styling differs. Cmd/Ctrl-click
    opens the URL in the default browser (handled in useAutoLinkClick).
    Plain click positions the caret as for any other text — the underline +
    accent color is the visual cue, the title attribute the discovery cue. */
-.auto-link {
+.auto-link,
+.web-link {
   color: var(--color-accent-strong);
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
   text-decoration-color: var(--color-accent-strong);
+}
+
+/* A web link is an <a> in the editor: text, so the text cursor. */
+.web-link {
+  cursor: inherit;
 }
 
 /* Workspace setup — first-launch + missing-workspace screen */

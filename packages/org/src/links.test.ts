@@ -58,3 +58,14 @@ describe('inline code in a label', () => {
     expect(flattenOrgLabel('[[id:00000000-0000-0000-0000-000000000001][~a~]] ~b~')).toBe('a b')
   })
 })
+
+// A web link with a label (`[[https://…][label]]`, Org's own form): search,
+// labels and the clipboard read it as its label, or its address with none.
+describe('web links', () => {
+  it('flatten to their label, or their address', () => {
+    expect(flattenOrgLabel('see [[https://x.com/a][the site]] now')).toBe('see the site now')
+    expect(flattenOrgLabel('see [[https://x.com/a]] now')).toBe('see https://x.com/a now')
+    expect(flattenOrgLabel(`[[https://x.com/?a\\[0\\]=1][Q1 [draft]​]] and *[[https://y.org][Ação]]*`)).toBe('Q1 [draft] and Ação')
+    expect(flattenOrgLabel('[[https://x.com][open')).toBe('[[https://x.com][open')
+  })
+})

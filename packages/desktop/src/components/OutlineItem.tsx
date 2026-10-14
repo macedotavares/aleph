@@ -65,7 +65,7 @@ import { isHeldForInsert, SETTLE_BLUR_EVENT } from '../lib/insert-link.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
+import { asWebAddress, contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -1589,6 +1589,8 @@ function OutlineItemRow({
     removeSlashQuery,
     selectionMention,
     insertSelectionMention,
+    linkSelectionToAddress,
+    unlinkSelectionMention,
     closeSelectionMention,
   } = useBlockEditor({
     blockId: item.block.id,
@@ -1674,14 +1676,19 @@ function OutlineItemRow({
   // user can refine the suggestion list without changing what the pill says.
   const [selectionSearchQuery, setSelectionSearchQuery] = useState('')
   const [selectedSelectionMentionIndex, setSelectedSelectionMentionIndex] = useState(0)
+  // A selection inside a web link opens on the link's address.
   useEffect(() => {
     if (selectionMention === null) {
       setSelectionSearchQuery('')
       setSelectedSelectionMentionIndex(0)
+    } else if (selectionMention.href !== undefined) {
+      setSelectionSearchQuery(selectionMention.href)
     }
   }, [selectionMention])
+  // A web address typed or pasted in the search is a link to it, not a search.
+  const selectionAddress = selectionMention === null ? null : asWebAddress(selectionSearchQuery)
   const selectionEffectiveQuery =
-    selectionMention === null
+    selectionMention === null || selectionAddress !== null
       ? null
       : (selectionSearchQuery.trim() || selectionMention.label)
   const selectionMentionResults = useSearchBlocks(selectionEffectiveQuery, item.block.id)
@@ -3111,6 +3118,10 @@ function OutlineItemRow({
           {selectionMention !== null && (
             <SelectionMentionAutocomplete
               label={selectionMention.label}
+              address={selectionAddress}
+              linkedHref={selectionMention.href ?? null}
+              onLinkAddress={linkSelectionToAddress}
+              onRemoveLink={unlinkSelectionMention}
               searchQuery={selectionSearchQuery}
               setSearchQuery={setSelectionSearchQuery}
               results={selectionMentionResults}

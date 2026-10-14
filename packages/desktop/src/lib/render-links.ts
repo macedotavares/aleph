@@ -20,6 +20,7 @@ import {
   formatOrgFileLink,
   isImageFileName,
   readStyled,
+  readWebLinkAt,
   unescapeOrgLabel,
   writeInline,
   type Emphasis,
@@ -83,6 +84,19 @@ export function normalizeAutoLinkUrl(raw: string): string {
   return `https://${trimmed}`
 }
 
+/**
+ * The address `text` is when it is one web address and nothing else, as a
+ * click opens it (`https://` added when it has no scheme), or null. A paste
+ * of one over selected text links the text to it.
+ */
+export function asWebAddress(text: string): string | null {
+  const trimmed = text.trim()
+  if (trimmed === '' || /\s/u.test(trimmed)) return null
+  const segments = splitUrlSegments(trimmed)
+  if (segments.length !== 1 || segments[0]!.kind !== 'url' || segments[0]!.value !== trimmed) return null
+  return normalizeAutoLinkUrl(trimmed)
+}
+
 /** Return [{ kind: 'text', value } | { kind: 'url', value }] segments of a
  * plain-text string. URLs are not HTML-escaped; callers must escape them. */
 export function splitUrlSegments(text: string): Array<{ kind: 'text' | 'url'; value: string }> {
@@ -121,6 +135,14 @@ export function linkifyTextToHtml(text: string): string {
     .join('')
 }
 
+/** Whether `text` holds a web link in its Org form: a paste of one lands live. */
+export function hasWebLink(text: string): boolean {
+  for (let i = text.indexOf('[[http'); i >= 0; i = text.indexOf('[[http', i + 1)) {
+    if (readWebLinkAt(text, i) !== null) return true
+  }
+  return false
+}
+
 export function hasLinks(content: string): boolean {
   return content.includes('[[id:') || content.includes('[[file:')
 }
@@ -143,6 +165,15 @@ interface FileToken {
   em: Emphasis[]
 }
 
+/** `[[https://…][label]]`, a web link with a label, or `[[https://…]]`, whose label is its address. */
+interface WebToken {
+  type: 'web'
+  href: string
+  label: string
+  raw: string
+  em: Emphasis[]
+}
+
 interface TextToken {
   type: 'text'
   value: string
@@ -157,8 +188,8 @@ interface CodeToken {
   em: Emphasis[]
 }
 
-type Token = LinkToken | FileToken | TextToken | CodeToken
-type LinkLike = Omit<LinkToken, 'em'> | Omit<FileToken, 'em'>
+type Token = LinkToken | FileToken | WebToken | TextToken | CodeToken
+type LinkLike = Omit<LinkToken, 'em'> | Omit<FileToken, 'em'> | Omit<WebToken, 'em'>
 
 // Walk content and split into a flat list of top-level tokens. A link's
 // label is recursively flattened to plain text — nested inner links lose
@@ -176,6 +207,16 @@ function tokenize(content: string): Token[] {
   }
 
   while (i < content.length) {
+    const web = content.startsWith('[[http', i) ? readWebLinkAt(content, i) : null
+    if (web !== null) {
+      if (textStart < i) pushText(textStart, i)
+      const raw = content.slice(i, web.end)
+      links[segments.length] = { type: 'web', href: web.href, label: web.label ?? web.href, raw }
+      segments.push({ kind: 'atom', text: raw })
+      i = web.end
+      textStart = i
+      continue
+    }
     const isId = content.startsWith('[[id:', i)
     const isFile = !isId && content.startsWith('[[file:', i)
     if (!isId && !isFile) {
@@ -240,6 +281,7 @@ export type LinkPiece =
   | { kind: 'code'; text: string; mark: OrgCodeMark; em: Emphasis[] }
   | { kind: 'link'; id: string; label: string; em: Emphasis[] }
   | { kind: 'file'; path: string; label: string; em: Emphasis[] }
+  | { kind: 'web'; href: string; label: string; em: Emphasis[] }
 
 /**
  * `content` as pieces, read the one way every renderer reads a row's links:
@@ -252,6 +294,7 @@ export function linkPieces(content: string): LinkPiece[] {
     if (t.type === 'text') return { kind: 'text', text: t.value, em: t.em }
     if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark, em: t.em }
     if (t.type === 'file') return { kind: 'file', path: t.path, label: t.label, em: t.em }
+    if (t.type === 'web') return { kind: 'web', href: t.href, label: t.label, em: t.em }
     return { kind: 'link', id: t.id, label: t.label, em: t.em }
   })
 }
@@ -381,8 +424,28 @@ export function renderLinksHTML(content: string): string {
     if (t.type === 'text') return linkifyTextToHtml(t.value)
     if (t.type === 'code') return inlineCodeHtml(t.value, t.mark)
     if (t.type === 'file') return fileChipHtml(t.path, t.label)
+    if (t.type === 'web') return webLinkHtml(t.href, t.label, false)
     return linkHtml(t.id, t.label)
   })
+}
+
+/** A web link's tooltip: its address, and how it opens. */
+export function webLinkHint(href: string): string {
+  return `${href}\n${AUTO_LINK_HINT}`
+}
+
+/**
+ * A web link drawn: its label, in the look of a bare address, its address
+ * kept for a ⌘-click. In the editor it is an `<a>`, text the caret moves
+ * through, since Chromium keeps typing at either edge of one outside it, as
+ * Notion does (your answer, 2026-10-14); a plain click there never follows
+ * it. Read-only surfaces draw a span, which a click can't follow.
+ */
+export function webLinkHtml(href: string, label: string, editor: boolean): string {
+  const attrs = `class="web-link" data-href="${escapeHtml(href)}" title="${escapeHtml(webLinkHint(href))}"`
+  return editor
+    ? `<a ${attrs} href="${escapeHtml(href)}" draggable="false">${escapeHtml(label)}</a>`
+    : `<span ${attrs}>${escapeHtml(label)}</span>`
 }
 
 /**

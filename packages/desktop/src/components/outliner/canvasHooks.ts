@@ -108,8 +108,9 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // `[data-pill-widget]`: a pill widget maps its own press to a slot
       // and takes focus, wherever it sits. A Date value's pill is one in a
       // row that isn't in pill mode (the fifth look, docs/plans/datetime.md).
+      // A web link's label is text, as a bare address is.
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip'
+        'button, a:not(.web-link), input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip'
       )
     }
 
