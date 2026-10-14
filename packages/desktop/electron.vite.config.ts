@@ -51,6 +51,10 @@ export default defineConfig({
       // Chromium 152 ships with Electron 44, so the old `chrome105` target
       // (chosen for the system WebView) no longer applies.
       target: 'chrome134',
+      // A font is never inlined as a data: URI: the page's CSP takes fonts
+      // from 'self' alone, and the four key glyphs' subset (styles/tokens.css)
+      // is small enough that Vite would inline it.
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     },
   },
 })

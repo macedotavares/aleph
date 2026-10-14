@@ -33,6 +33,21 @@
    Theming: `:root` carries light. `[data-theme='dark']` and the system
    preference both switch the semantic layer only; nothing below it changes. */
 
+/* The Mac's modifier keys in code (TASKS.md, Styling, your answer of
+   2026-10-13). IBM Plex Mono has no ⌃ ⌘ ⌥ ⇧, so they fell back to Menlo,
+   which draws them at about half a letter's height. These four come from
+   JetBrains Mono (OFL 1.1, `fonts/JetBrainsMono-OFL.txt`), whose drawings
+   stand near a capital's height and whose advance is Plex's column, 0.6em,
+   so a code block's columns hold; DejaVu Sans Mono's, the other face
+   measured, are Menlo's small ones. A 3 KB subset, bundled, no network. */
+@font-face {
+  font-family: 'Aleph Keys';
+  src: url('./fonts/jetbrains-mono-keys.woff2') format('woff2');
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+2303, U+2318, U+2325, U+21E7;
+}
+
 :root {
   color-scheme: light;
 
@@ -287,11 +302,12 @@
 
      Two faces: the platform's own UI font (SF on macOS) for everything, and
      IBM Plex Mono for code, bundled with the app (`@fontsource`, loaded in
-     main.tsx; no network). They are the only places a face is named;
+     main.tsx; no network), with the Mac's four modifier keys from JetBrains
+     Mono ('Aleph Keys', the @font-face at the top of this file). They are the only places a face is named;
      everything else inherits, portaled popovers included, since they hang
      off <body>. */
   --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-code: 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+  --font-code: 'IBM Plex Mono', 'Aleph Keys', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
   /* The face of what you write (E2, docs/plans/text-settings.md): the UI's,
      or Serif (New York) or Mono (IBM Plex Mono), from Settings ›
      Appearance. Rows, titles and notes; the chrome keeps the UI's. */

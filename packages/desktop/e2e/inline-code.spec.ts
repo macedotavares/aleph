@@ -264,3 +264,25 @@ test('a composition beside a mark shows as it is composed, and lands on its side
     await ws.close()
   }
 })
+
+// The Mac's modifier keys in code take JetBrains Mono's drawings, at Plex's
+// column (TASKS.md, Styling, your answer of 2026-10-13): four ⌘ are as wide
+// as four letters, as are four ⇧, ⌥ and ⌃.
+test("the modifier keys in code are drawn by the bundled face, at the letters' column", async () => {
+  const KEYS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ~HHHH~ ~⌘⌘⌘⌘~ ~⇧⇧⇧⇧~ ~⌥⌥⌥⌥~ ~⌃⌃⌃⌃~
+${drawer('00000000-0000-0000-0000-0000000000c9')}`
+  const ws = await launchWith(KEYS)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const loaded = await page.evaluate(async () => (await document.fonts.load('14px "Aleph Keys"', '⌘⇧⌥⌃')).length)
+    expect(loaded).toBe(1)
+    const widths = await page.locator('.inline-code').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width * 100) / 100))
+    expect(widths).toHaveLength(5)
+    expect(new Set(widths).size).toBe(1)
+  } finally {
+    await ws.close()
+  }
+})
