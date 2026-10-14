@@ -300,6 +300,16 @@ export function canBeTask(db: Database, id: string): boolean {
   return statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL LIMIT 1').get(id) !== undefined
 }
 
+/**
+ * Whether a tick can happen on `id`: a block with a place that has its
+ * checkbox, or a tag that makes it a task. Its Date values offer a repeat
+ * (DT4, docs/plans/datetime.md), since a repeat moves on a tick.
+ */
+export function canTick(db: Database, id: string): boolean {
+  if (!canBeTask(db, id)) return false
+  return taskStateOf(db, id) !== null || (anyTagTask(db) && blockTaskRule(db, id).makesTask)
+}
+
 export function taskStateOf(db: Database, id: string): TaskState | null {
   return (statement(db, 'SELECT task_state FROM blocks WHERE id = ?', { pluck: true }).get(id) as TaskState | null | undefined) ?? null
 }

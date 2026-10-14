@@ -1137,7 +1137,12 @@ first on a row, or in a hoisted title, makes one.
   values and its note; the task stays to do, with no `CLOSED:`; and
   `:LAST_REPEAT:` records the tick. Emacs's log line is not written. The row
   takes the mark an undo leaves, and one undo puts it all back
-  (`docs/plans/datetime.md`, DT3). Setting a repeater in Aleph is not built.
+  (`docs/plans/datetime.md`, DT3). On a task's Date value, the picker's
+  "+ Repeat" sets one, every N days, weeks, months or years (Org's `+`),
+  or the words do ("every 2 weeks", "todas as semanas"); an icon after the
+  value's pill says so, the words in its tooltip. A `++` or `.+` from Emacs
+  shows as it is and is kept. A value that isn't a task's offers none
+  (DT4). A repeat on a planning line is still typed in Emacs.
 - **A row with tasks directly under it** shows how many are done, "2/5",
   after its text, open or collapsed. A day in the month view shows its count.
 - **Only content.** Anchors, calendar levels, tag blocks, property

@@ -255,7 +255,7 @@ serving emacs users better than Aleph's"), with your answers of
 kept as read and shown as it is; (3) a repeat icon beside the pill, the
 words in its tooltip, the pill the date alone.
 
-**Status: planned 2026-10-09, waiting for your go-ahead.**
+**Status: ✅ shipped 2026-10-14** (your go-ahead of 2026-10-13: build as planned, both choices as written). As built, below.
 
 ### What the code does today
 
@@ -348,6 +348,31 @@ words in its tooltip, the pill the date alone.
   `++1w` from the file shows as it is and survives a new pick.
 
 Effort, Claude-Code-paced: one session.
+
+### DT4 as built (2026-10-14)
+
+As designed, with four differences:
+
+- **Where a tick can happen** is asked of `can_tick` (`canTick`,
+  `services/tag-tasks.ts`): a block with a place (`canBeTask`, which is
+  that rule alone and would have offered a repeat on every row) that has its
+  checkbox, or a tag that makes it a task. `useCanTick` asks it once per
+  Properties section and again when the block or its tags change, so a
+  checkbox given to the row offers "+ Repeat" at once.
+- **The repeater reaches the cell on the value**: `PropertyValue.repeat`
+  (`+1w`), read off the value block's stamp by `getBlockProperties`, so
+  the icon needs no fetch of its own.
+- **The icon** takes the calendar trigger's dress beside it (`.date-property-trigger`,
+  the accent on hover) in place of ink on hover, so the two icons beside
+  the pill read as a pair. It follows the calendar icon, which stays
+  attached to the pill (the fifth look).
+- **The design-system entry** is D91; D76 went to another entry since.
+
+A pick that changes only the repeater writes it, the value string kept;
+the undo step carries the repeater both ways (`setDateValue`'s `repeat`).
+`date-value.test.ts`, `natural-dates.test.ts`, `org-sync/datetime.test.ts`
+(the write, each save equal to a full render, `canTick`),
+`e2e/repeat-picker.spec.ts`.
 
 ## Review fixes (2026-10-09)
 

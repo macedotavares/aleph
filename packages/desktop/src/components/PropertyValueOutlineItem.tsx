@@ -117,6 +117,8 @@ interface PropertyValueOutlineItemProps {
   pickerSeed?: string
   /** Back along the table row to the field's name: ← at the start. */
   onToName?: (() => void) | undefined
+  /** A tick can happen on the holder: a Date value's picker offers a repeat (DT4). */
+  repeatable?: boolean | undefined
 }
 
 export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
@@ -163,6 +165,7 @@ function PropertyValueRow({
   onLastValueRemoved,
   onPicked,
   onToName,
+  repeatable = false,
   block,
 }: PropertyValueOutlineItemProps & { block: Block }) {
   const blockId = block.id
@@ -790,6 +793,8 @@ function PropertyValueRow({
         onRemove={removeValue}
         onPrevCell={onToName}
         onMove={(direction) => (direction === 'up' ? handleMoveUp() : handleMoveDown())}
+        repeatable={repeatable}
+        repeat={value.repeat}
       />
     ) : isBoolean ? (
       <BooleanValueEditor blockId={blockId} initialValue={block.content} />

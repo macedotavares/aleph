@@ -169,7 +169,7 @@ Rationale:
 - **History after the queue** (✅ shipped 2026-10-08; its rationale is archived).
 - **The decision round's stages** (set 2026-10-09, in the author's order).
   Each entry in `TASKS.md` holds its answers; each stage is planned first.
-  - **DT1 first** (✅ DT1–DT3 shipped 2026-10-09; the rationale is archived).
+  - **DT1 first** (✅ DT1–DT3 shipped 2026-10-09, DT4 2026-10-14; the rationale is archived).
   - **E1 next** (✅ shipped 2026-10-09, highlight waiting; the rationale is archived).
   - **K1 before K2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **TV1** (✅ shipped 2026-10-09; the rationale is archived).

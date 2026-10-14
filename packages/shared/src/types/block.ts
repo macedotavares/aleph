@@ -702,6 +702,11 @@ export interface PropertyValue {
   position: number
   createdAt: number
   updatedAt: number
+  /**
+   * A Date value's repeater, as its stamp holds it (`+1w`, `++2d`, `.+1m`;
+   * DT4, docs/plans/datetime.md). Absent on a value that doesn't repeat.
+   */
+  repeat?: string
 }
 
 export interface BlockProperty {

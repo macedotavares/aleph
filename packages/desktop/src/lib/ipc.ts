@@ -967,8 +967,13 @@ export async function addPropertyValue(
 }
 
 /** A Date value, as its value string, or '' for none (docs/plans/datetime.md). */
-export async function setDatePropertyValue(valueId: string, value: string): Promise<void> {
-  return invoke<void>('set_date_property_value', { valueId, value })
+export async function setDatePropertyValue(valueId: string, value: string, repeat?: string): Promise<void> {
+  return invoke<void>('set_date_property_value', repeat === undefined ? { valueId, value } : { valueId, value, repeat })
+}
+
+/** Whether a tick can happen on the block, so its Date values offer a repeat (DT4). */
+export async function canTick(blockId: string): Promise<boolean> {
+  return invoke<boolean>('can_tick', { blockId })
 }
 
 export async function rebindPropertyValueRef(

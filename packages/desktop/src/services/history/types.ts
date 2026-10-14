@@ -1,4 +1,4 @@
-import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition } from '@aleph/shared'
+import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -120,8 +120,9 @@ export type Command =
   // A tag's colour chosen (docs/plans/tag-colours.md): undo puts the one it had.
   | { kind: 'setTagColor'; tagId: string; before: string; after: string }
   // A Date value picked (docs/plans/datetime.md, DT1): its value strings,
-  // '' for none. Undo writes the one it had; the old stamp's repeater stays.
-  | { kind: 'setDateValue'; valueId: string; before: string; after: string }
+  // '' for none. Undo writes the one it had; the old stamp's repeater stays,
+  // unless the pick set one (DT4), which undo puts back as it was.
+  | { kind: 'setDateValue'; valueId: string; before: string; after: string; repeat?: DateRepeatChange }
   // The workspace's trail tag chosen, or cleared (docs/plans/trails.md, TR1).
   | { kind: 'setTrailTag'; before: string | null; after: string | null }
   // The walk log's note that a walk was kept as a trail (TR3): undo forgets

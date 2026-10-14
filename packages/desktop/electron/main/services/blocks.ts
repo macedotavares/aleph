@@ -57,7 +57,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, TRAIL_KIND, canonicalTagName, formatOrgLink, liveVariablesFor, optionsApply, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, TRAIL_KIND, canonicalTagName, formatOrgLink, formatRepeater, liveVariablesFor, optionsApply, parseOrgDate, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
@@ -2328,8 +2328,10 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     for (const row of statement(
       db,
       `SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
-              bpv.position, bpv.created_at, bpv.updated_at
+              bpv.position, bpv.created_at, bpv.updated_at,
+              CASE WHEN vb.content LIKE '<%' THEN vb.content END
          FROM block_property_values bpv
+         LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
         WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?)
         ORDER BY bpv.property_id, bpv.position ASC`,
       { raw: true },
@@ -2344,6 +2346,10 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
         createdAt: row[5] as number,
         updatedAt: row[6] as number,
       }
+      // A Date value's repeater, read off its stamp (DT4).
+      const stamp = row[7] as string | null
+      const repeat = stamp === null ? null : repeaterOf(parseOrgDate(stamp)?.cookies ?? '')
+      if (repeat !== null) pv.repeat = formatRepeater(repeat)
       const list = valuesMap.get(propId)
       if (list === undefined) valuesMap.set(propId, [pv])
       else list.push(pv)

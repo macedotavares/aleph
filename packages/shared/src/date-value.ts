@@ -304,20 +304,66 @@ export function readTypedTime(text: string): { h: number; min: number } | null {
 
 // --- repeaters (DT3) ---------------------------------------------------------------
 
-type Unit = 'h' | 'd' | 'w' | 'm' | 'y'
+export type RepeatUnit = 'h' | 'd' | 'w' | 'm' | 'y'
+type Unit = RepeatUnit
 
 /** A stamp's repeater: `+1w` once, `++1w` until it's in the future, `.+1w` from now. */
-interface Repeater {
+export interface Repeater {
   kind: '+' | '++' | '.+'
   n: number
   unit: Unit
 }
 
-function repeaterOf(cookies: string): Repeater | null {
-  const m = /(?:^|\s)(\.\+|\+\+|\+)(\d+)([hdwmy])(?:\/\d+[hdwmy])?(?=\s|$)/.exec(cookies)
+/** A Date value's repeater changed by a pick, as Org writes each (`+2w`, '' for none). */
+export interface DateRepeatChange {
+  before: string
+  after: string
+}
+
+const REPEATER = /(?:^|\s)(\.\+|\+\+|\+)(\d+)([hdwmy])(?:\/\d+[hdwmy])?(?=\s|$)/
+
+/** The repeater in a stamp's cookies (`+1w -2d`), or null. */
+export function repeaterOf(cookies: string): Repeater | null {
+  const m = REPEATER.exec(cookies)
   if (!m) return null
   const n = Number(m[2])
   return n > 0 ? { kind: m[1] as Repeater['kind'], n, unit: m[3] as Unit } : null
+}
+
+/** A repeater as Org writes it: `+1w`, `++2d`, `.+1m`. */
+export function formatRepeater(r: Repeater): string {
+  return `${r.kind}${r.n}${r.unit}`
+}
+
+/**
+ * `cookies` with its repeater replaced by `repeat` (`+2w`), or dropped for
+ * '' (DT4, docs/plans/datetime.md). A warning delay (`-2d`) stays, after
+ * the repeater, where Org writes it.
+ */
+export function setRepeater(cookies: string, repeat: string): string {
+  const rest = cookies.replace(new RegExp(REPEATER.source, 'g'), ' ').trim().replace(/\s+/g, ' ')
+  return [repeat.trim(), rest].filter((part) => part !== '').join(' ')
+}
+
+const UNIT_WORDS: Record<Unit, [string, string]> = {
+  h: ['hour', 'hours'],
+  d: ['day', 'days'],
+  w: ['week', 'weeks'],
+  m: ['month', 'months'],
+  y: ['year', 'years'],
+}
+
+/**
+ * A repeater in words, as its tooltip says it: "Every week", "Every 2
+ * weeks", "Every week, catching up" (`++`), "Every week from completion"
+ * (`.+`).
+ */
+export function repeaterWords(r: Repeater): string {
+  const [one, many] = UNIT_WORDS[r.unit]
+  const every = r.n === 1 ? `Every ${one}` : `Every ${r.n} ${many}`
+  if (r.kind === '++') return `${every}, catching up`
+  if (r.kind === '.+') return `${every} from completion`
+  return every
 }
 
 function toDate(p: DateTime): Date {

@@ -14,6 +14,7 @@ import { openDatabase } from '../db/index.js'
 import { getBlockProperties } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { setDatePropertyValue } from '../services/date-values.js'
+import { canTick } from '../services/tag-tasks.js'
 import { getBlockReferences } from '../services/placements.js'
 import { executeSearchQuery } from '../services/search.js'
 import { loadWorkspace } from './load.js'
@@ -147,6 +148,49 @@ describe('a pick', () => {
       } finally {
         writer.uninstall()
       }
+    })
+  })
+})
+
+describe('a repeat set in Aleph (DT4)', () => {
+  it('rewrites the stamp\'s repeater and keeps the value string; each save equals a full render', () => {
+    withDb(SOURCE, ctx => {
+      const writer = new OrgWriter(ctx.db)
+      writer.install()
+      try {
+        writer.render()
+        const check = (label: string) => expect(writer.render().text, label).toBe(serializeWorkspace(ctx.db))
+        const meeting = valueOf(ctx, MEETING)
+        expect(meeting.repeat).toBeUndefined()
+        expect(valueOf(ctx, CALL).repeat).toBe('+1w')
+        setDatePropertyValue(ctx, meeting.id, meeting.value, '+2w')
+        check('a repeat set')
+        expect(valueOf(ctx, MEETING)).toMatchObject({ value: '2026-09-30', repeat: '+2w' })
+        setDatePropertyValue(ctx, valueOf(ctx, CALL).id, valueOf(ctx, CALL).value, '+1m')
+        check('a repeat replaced')
+        setDatePropertyValue(ctx, valueOf(ctx, CALL).id, '2026-10-09T09:00')
+        check('a new pick keeps it')
+        expect(drawerLines(serializeWorkspace(ctx.db), 'hora').slice(0, 3)).toEqual([
+          ':hora: <2026-09-30 Wed +2w>',
+          ':hora: <2026-10-01 Thu>--<2026-10-03 Sat>',
+          ':hora: <2026-10-09 Fri 09:00 +1m>',
+        ])
+        setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-09-30', '')
+        check('a repeat dropped')
+        expect(valueOf(ctx, MEETING).repeat).toBeUndefined()
+        expect(() => setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-09-30', 'weekly')).toThrow()
+      } finally {
+        writer.uninstall()
+      }
+    })
+  })
+
+  it('is offered where a tick can happen: a row with its checkbox', () => {
+    const tasked = SOURCE.replace('*** Meeting\n', '*** TODO Meeting\n')
+    withDb(tasked, ctx => {
+      expect(canTick(ctx.db, MEETING)).toBe(true)
+      expect(canTick(ctx.db, TRIP)).toBe(false)
+      expect(canTick(ctx.db, HORA)).toBe(false)
     })
   })
 })

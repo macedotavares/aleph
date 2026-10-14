@@ -2,16 +2,22 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   compareDateTimes,
   dateValueLabel,
+  formatRepeater,
   formatTimeOfDay,
   maskTimeOfDay,
   normalizeDateValue,
   readTypedTime,
+  repeaterOf,
+  repeaterWords,
   type DateTime,
   type DateValue,
+  type Repeater,
+  type RepeatUnit,
 } from '@aleph/shared'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
-import { parseNaturalDate } from '../lib/natural-dates.js'
+import { Select } from './buttons/Select.js'
+import { parseNaturalDate, parseNaturalRepeat } from '../lib/natural-dates.js'
 
 // A Date value's picker (docs/plans/datetime.md, DT1): the month grid, and
 // under it the value's start and, for a range, its end, each a day and a
@@ -32,6 +38,14 @@ import { parseNaturalDate } from '../lib/natural-dates.js'
 // ("amanhã 15h", "next friday 2pm-3pm", DT2): what it reads shows under it
 // and becomes the draft, and Enter writes it.
 //
+// On a task's Date value (DT4, docs/plans/datetime.md), "+ Repeat" adds a
+// row under Start and End: every N days, weeks, months or years, Org's `+`
+// sense, written into the stamp as Emacs keeps it (`+2w`). The words do it
+// too ("every 2 weeks", "todas as semanas"). A `++` or `.+` repeater, or one
+// in hours, set in Emacs, shows as its Org form with its × alone. Where no
+// tick can happen (a value that isn't a task's), the words keep the date
+// and say a repeat needs a task.
+//
 // A search clause's date opens it too (2026-10-12), one point and no end
 // (`single`), a time only where the clause compares with one (`withTime`),
 // and the live values it can take (`live`): "Today" and "Now" buttons, and
@@ -44,6 +58,23 @@ export type LiveDate = 'today' | 'now'
 const LIVE_WORDS: Record<LiveDate, RegExp> = { today: /^(today|hoje)$/i, now: /^(now|agora)$/i }
 const LIVE_LABELS: Record<LiveDate, string> = { today: 'Today', now: 'Now' }
 const LIVE_GUESSES: Record<LiveDate, string> = { today: 'Today, whichever day it is', now: 'Now, whenever the search runs' }
+
+const REPEAT_UNITS: ReadonlyArray<[RepeatUnit, string, string]> = [
+  ['d', 'day', 'days'],
+  ['w', 'week', 'weeks'],
+  ['m', 'month', 'months'],
+  ['y', 'year', 'years'],
+]
+
+/** What Aleph's Repeat row sets: Org's `+`, in days, weeks, months or years. */
+function settable(r: Repeater): boolean {
+  return r.kind === '+' && r.unit !== 'h'
+}
+
+function today(): DateValue {
+  const now = new Date()
+  return { start: { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate(), time: null }, end: null }
+}
 
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -67,12 +98,17 @@ export function DateValuePicker({
   withTime = true,
   live = [],
   onLive,
+  repeatable = false,
+  repeat = null,
 }: {
   anchorRect: DOMRect
   /** The value the cell holds, or null when it holds none. */
   value: DateValue | null
-  /** Write the value; the picker has closed. */
-  onWrite: (next: DateValue) => void
+  /**
+   * Write the value; the picker has closed. `repeat` is the repeater to
+   * write (`+2w`, '' to drop it) when the pick changed it.
+   */
+  onWrite: (next: DateValue, repeat?: string) => void
   onClose: () => void
   triggerRef?: React.RefObject<HTMLElement | null>
   /** What "Type a date" starts with: the key that made the value (an empty field typed into). */
@@ -85,6 +121,10 @@ export function DateValuePicker({
   live?: readonly LiveDate[]
   /** Take a live value; the picker has closed. */
   onLive?: (which: LiveDate) => void
+  /** A tick can happen on the value's holder: "+ Repeat" is offered (DT4). */
+  repeatable?: boolean
+  /** The value's repeater as its stamp holds it, `+1w`, or null. */
+  repeat?: string | null
 }) {
   const [draft, setDraftState] = useState<DateValue | null>(value)
   const [active, setActive] = useState<End>('start')
@@ -95,6 +135,15 @@ export function DateValuePicker({
     draftRef.current = next
     setDraftState(next)
   }
+  // The repeater the pick will write, read off the stamp as it opens, kept
+  // beside the draft in the same way.
+  const initialRepeat = repeat === null ? null : repeaterOf(repeat)
+  const [repeatDraft, setRepeatState] = useState<Repeater | null>(initialRepeat)
+  const repeatRef = useRef(repeatDraft)
+  const setRepeat = (next: Repeater | null) => {
+    repeatRef.current = next
+    setRepeatState(next)
+  }
   // A live word typed ("today", "now"), which Done and Enter take as the
   // live value.
   const liveTypedRef = useRef<LiveDate | null>(null)
@@ -102,9 +151,14 @@ export function DateValuePicker({
     const d = draftRef.current
     const typedLive = liveTypedRef.current
     onClose()
-    if (typedLive !== null && onLive) onLive(typedLive)
-    else if (d !== null) onWrite(normalizeDateValue(single ? { start: d.start, end: null } : d))
-  }, [onClose, onWrite, onLive, single])
+    if (typedLive !== null && onLive) return onLive(typedLive)
+    if (d === null) return
+    const before = initialRepeat === null ? '' : formatRepeater(initialRepeat)
+    const after = repeatRef.current === null ? '' : formatRepeater(repeatRef.current)
+    const next = normalizeDateValue(single ? { start: d.start, end: null } : d)
+    if (after !== before) onWrite(next, after)
+    else onWrite(next)
+  }, [onClose, onWrite, onLive, single, initialRepeat])
   const takeLive = (which: LiveDate) => {
     onClose()
     onLive?.(which)
@@ -162,10 +216,25 @@ export function DateValuePicker({
     focusTime.current = 'start'
   }
 
+  const addRepeat = () => {
+    setRepeat({ kind: '+', n: 1, unit: 'w' })
+    if (draftRef.current === null) setDraft(today())
+  }
+
+  // The typed words, a repeat taken out of them (DT4), the rest a date: an
+  // empty rest is today, so "every week" alone is a weekly task from today.
+  const read = (text: string): { date: DateValue | null; repeat: Repeater | null } => {
+    if (text.trim() === '') return { date: null, repeat: null }
+    const words = parseNaturalRepeat(text)
+    const date = words.rest === '' ? (words.repeat === null ? null : today()) : parseNaturalDate(words.rest)
+    return { date, repeat: words.repeat }
+  }
   const [typed, setTyped] = useState(initialText)
   const liveTyped = live.find((which) => LIVE_WORDS[which].test(typed.trim())) ?? null
   liveTypedRef.current = liveTyped
-  const guess = typed.trim() === '' || liveTyped !== null ? null : parseNaturalDate(typed)
+  const typedRead = typed.trim() === '' || liveTyped !== null ? { date: null, repeat: null } : read(typed)
+  const guess = typedRead.date
+  const guessRepeat = typedRead.repeat === null ? '' : ` · ${repeaterWords(typedRead.repeat).toLowerCase()}${repeatable ? '' : ' needs a task'}`
   const header = (
     <div className="date-value-picker-typed">
       <input
@@ -176,8 +245,9 @@ export function DateValuePicker({
         aria-label="Type a date"
         onChange={(e) => {
           setTyped(e.target.value)
-          const next = e.target.value.trim() === '' ? null : parseNaturalDate(e.target.value)
-          if (next !== null) setDraft(next)
+          const next = read(e.target.value)
+          if (next.date !== null) setDraft(next.date)
+          if (next.repeat !== null && repeatable) setRepeat(next.repeat)
         }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return
@@ -187,7 +257,7 @@ export function DateValuePicker({
       />
       {typed.trim() !== '' && (
         <div className={`date-value-picker-guess${guess === null && liveTyped === null ? ' is-none' : ''}`}>
-          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that' : dateValueLabel(guess)}
+          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that' : `${dateValueLabel(guess)}${guessRepeat}`}
         </div>
       )}
     </div>
@@ -218,10 +288,18 @@ export function DateValuePicker({
           onRemove={dropEnd}
         />
       )}
+      {repeatDraft !== null && (
+        <RepeatRow repeat={repeatDraft} onChange={setRepeat} onRemove={() => setRepeat(null)} onEnter={finish} />
+      )}
       <div className="date-value-picker-actions">
         {!draft?.end && !single && (
           <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
             + End
+          </button>
+        )}
+        {repeatable && repeatDraft === null && !single && (
+          <button type="button" className="date-value-picker-add-end" onClick={addRepeat}>
+            + Repeat
           </button>
         )}
         {live.map((which) => (
@@ -327,6 +405,73 @@ function EndRow({
       ) : (
         <span />
       )}
+    </div>
+  )
+}
+
+/**
+ * The value's repeat: every N days, weeks, months or years, and its ×. One
+ * Aleph can't set (`++`, `.+`, hours, from Emacs) shows as its Org form.
+ */
+function RepeatRow({
+  repeat,
+  onChange,
+  onRemove,
+  onEnter,
+}: {
+  repeat: Repeater
+  onChange: (next: Repeater) => void
+  onRemove: () => void
+  onEnter: () => void
+}) {
+  const [count, setCount] = useState(String(repeat.n))
+  return (
+    <div className="date-value-picker-row date-value-picker-repeat-row">
+      <span className="date-value-picker-repeat">
+        <span className="date-value-picker-label">Repeat</span>
+        {settable(repeat) ? (
+          <>
+            <span>every</span>
+            <input
+              className="input date-value-picker-repeat-count"
+              value={count}
+              inputMode="numeric"
+              aria-label="Repeat every"
+              onChange={(e) => {
+                const text = e.target.value.replace(/\D/g, '').slice(0, 2)
+                setCount(text)
+                const n = Number(text)
+                if (n >= 1) onChange({ ...repeat, n })
+              }}
+              onBlur={() => setCount(String(repeat.n))}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                onEnter()
+              }}
+            />
+            <Select
+              className="select"
+              aria-label="Repeat unit"
+              value={repeat.unit}
+              onChange={(e) => onChange({ ...repeat, unit: e.target.value as RepeatUnit })}
+            >
+              {REPEAT_UNITS.map(([unit, one, many]) => (
+                <option key={unit} value={unit}>
+                  {repeat.n === 1 ? one : many}
+                </option>
+              ))}
+            </Select>
+          </>
+        ) : (
+          <span className="date-value-picker-day" title={`Set in Emacs: ${repeaterWords(repeat).toLowerCase()}`}>
+            {formatRepeater(repeat)}
+          </span>
+        )}
+      </span>
+      <button type="button" className="date-value-picker-remove" onClick={onRemove} aria-label="Remove the repeat" title="Remove the repeat">
+        <Icon name="dismiss" size={12} />
+      </button>
     </div>
   )
 }

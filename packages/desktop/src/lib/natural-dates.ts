@@ -17,7 +17,7 @@
 // planning" is not, so a date row in the @ menu never stands in for a name.
 
 import * as chrono from 'chrono-node'
-import type { DateTime, DateValue } from '@aleph/shared'
+import type { DateTime, DateValue, Repeater, RepeatUnit } from '@aleph/shared'
 
 type Parsers = chrono.Chrono['parsers']
 type Context = Parameters<chrono.Parser['extract']>[0]
@@ -151,4 +151,38 @@ export function parseNaturalDate(text: string, ref: Date = new Date()): DateValu
     return { start: point(r.start), end: r.end ? point(r.end) : null }
   }
   return null
+}
+
+// --- a repeat in words (DT4, docs/plans/datetime.md) ---------------------------
+
+const REPEAT_UNITS: Record<string, RepeatUnit> = {
+  day: 'd', days: 'd', week: 'w', weeks: 'w', month: 'm', months: 'm', year: 'y', years: 'y',
+  dia: 'd', dias: 'd', semana: 'w', semanas: 'w', mes: 'm', 'mês': 'm', meses: 'm', ano: 'y', anos: 'y',
+}
+const UNIT = '(days?|weeks?|months?|years?|dias?|semanas?|m[eê]s|meses|anos?)'
+
+// "every week", "every 2 weeks"; "todos os dias", "todas as semanas"; "de 2
+// em 2 semanas"; "a cada 3 dias", "cada semana".
+const REPEAT_PHRASES: Array<{ re: RegExp; n: (m: RegExpExecArray) => number; unit: (m: RegExpExecArray) => string }> = [
+  { re: new RegExp(`(?:^|\\s)every\\s+(?:(\\d{1,2})\\s+)?${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1] ?? 1), unit: (m) => m[2]! },
+  { re: new RegExp(`(?:^|\\s)tod[oa]s\\s+[oa]s\\s+${UNIT}(?=\\s|$)`, 'i'), n: () => 1, unit: (m) => m[1]! },
+  { re: new RegExp(`(?:^|\\s)de\\s+(\\d{1,2})\\s+em\\s+\\1\\s+${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1]), unit: (m) => m[2]! },
+  { re: new RegExp(`(?:^|\\s)(?:a\\s+)?cada\\s+(?:(\\d{1,2})\\s+)?${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1] ?? 1), unit: (m) => m[2]! },
+]
+
+/**
+ * A repeat said in `text` ("every 2 weeks", "todas as semanas"), Org's `+`
+ * sense, and the text left once it is taken out, to be read as a date.
+ */
+export function parseNaturalRepeat(text: string): { rest: string; repeat: Repeater | null } {
+  for (const phrase of REPEAT_PHRASES) {
+    const m = phrase.re.exec(text)
+    if (!m) continue
+    const unit = REPEAT_UNITS[phrase.unit(m).toLowerCase()]
+    const n = phrase.n(m)
+    if (unit === undefined || n < 1 || n > 99) continue
+    const rest = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).trim().replace(/\s+/g, ' ')
+    return { rest, repeat: { kind: '+', n, unit } }
+  }
+  return { rest: text.trim(), repeat: null }
 }

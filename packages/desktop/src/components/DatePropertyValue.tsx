@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState, useLayoutEffect } from 'react'
-import { dateValueLabel, formatDateValue, parseDateValue, type DateValue } from '@aleph/shared'
+import { dateValueLabel, formatDateValue, parseDateValue, repeaterOf, repeaterWords, type DateValue } from '@aleph/shared'
 import { DateValuePicker } from './DateValuePicker.js'
 import { PillWidget } from './PillWidget.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { ringRowBell } from '../lib/row-bell.js'
+import { Icon } from './Icon.js'
 
 // Date-typed property cell (docs/plans/datetime.md, DT1).
 //
@@ -39,6 +40,10 @@ interface DatePropertyValueProps {
   onPrevCell?: (() => void) | undefined
   /** Cmd+Shift+↑/↓: the value among the field's others. */
   onMove: (direction: 'up' | 'down') => void
+  /** A tick can happen on the value's holder: the picker offers a repeat (DT4). */
+  repeatable?: boolean | undefined
+  /** The value's repeater as its stamp holds it (`+1w`), when it has one. */
+  repeat?: string | undefined
 }
 
 // Typing beside a date's pill does nothing (your answer, 2026-10-11). The
@@ -52,7 +57,7 @@ const typingIsInert = () => {}
 const ringOnShiftEnter = () => ringRowBell(document.activeElement)
 const ringOnIndent = () => ringRowBell(document.activeElement)
 
-export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove }: DatePropertyValueProps) {
+export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove, repeatable = false, repeat }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
@@ -96,12 +101,14 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
 
   const parsed = parseDateValue(value)
 
-  const write = useCallback(async (next: DateValue) => {
+  // `repeatAfter`: the repeater the pick set, '' when it dropped one (DT4).
+  const write = useCallback(async (next: DateValue, repeatAfter?: string) => {
     const text = formatDateValue(next)
-    if (text === value) return
-    await localDataService.setDatePropertyValue(valueId, text, value)
+    if (text === value && repeatAfter === undefined) return
+    const change = repeatAfter === undefined ? undefined : { before: repeat ?? '', after: repeatAfter }
+    await localDataService.setDatePropertyValue(valueId, text, value, change)
     bump()
-  }, [valueId, value, bump])
+  }, [valueId, value, repeat, bump])
 
   const trigger = (
     <DatePickerTrigger
@@ -116,10 +123,27 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
       initialText={openOnMount ? seed : ''}
       anchorRect={pickerAnchor}
       value={parsed}
-      onWrite={(next) => void write(next)}
+      onWrite={(next, repeatAfter) => void write(next, repeatAfter)}
       onClose={closePicker}
       triggerRef={triggerRef}
+      repeatable={repeatable}
+      repeat={repeat ?? null}
     />
+  )
+  // A repeating value says so beside its pill, the words in the tooltip;
+  // a click opens the picker, as the calendar's does (DT4).
+  const repeater = repeat === undefined ? null : repeaterOf(repeat)
+  const repeatWords = repeater === null ? '' : `${repeaterWords(repeater)} (${repeat})`
+  const repeatIcon = repeater !== null && (
+    <button
+      type="button"
+      className="date-property-trigger date-property-repeat"
+      onClick={() => { if (triggerRef.current) setPickerAnchor(triggerRef.current.getBoundingClientRect()) }}
+      title={repeatWords}
+      aria-label={repeatWords}
+    >
+      <Icon name="arrow_repeat_all" size={16} />
+    </button>
   )
 
   if (value.trim() === '') {
@@ -145,7 +169,7 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
         onIndent={ringOnIndent}
         onMove={onMove}
         onShiftEnter={ringOnShiftEnter}
-        after={trigger}
+        after={repeatIcon ? <>{trigger}{repeatIcon}</> : trigger}
       />
       {picker}
     </>

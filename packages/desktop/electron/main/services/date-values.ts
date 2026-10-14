@@ -4,17 +4,19 @@
 // stamp, bare, on the holder's drawer line (`ownLine`).
 
 import { randomUUID } from 'node:crypto'
-import { formatDateValue, formatOrgDate, parseDateValue, parseOrgDate } from '@aleph/shared'
+import { formatDateValue, formatOrgDate, parseDateValue, parseOrgDate, repeaterOf, setRepeater } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 
 /**
  * Set a Date value to `value`, a value string, or '' for none. A repeater or
- * a warning the old stamp carried stays on the new one. A value pointing at
+ * a warning the old stamp carried stays on the new one, unless `repeat`
+ * names the repeater to write in its place (`+2w`), or '' to drop it (DT4,
+ * docs/plans/datetime.md); a warning stays either way. A value pointing at
  * a node that lives elsewhere (a field retyped to Date while it held a node)
  * gets a block of its own.
  */
-export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string): void {
+export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string, repeat?: string): void {
   const { db } = ctx
   const parsed = value === '' ? null : parseDateValue(value)
   if (value !== '' && parsed === null) throw AppError.invalidInput(`not a date value: ${value}`)
@@ -31,7 +33,9 @@ export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string): 
   if (row === undefined) throw AppError.notFound(valueId)
 
   const now = nowMs()
-  const cookies = parseOrgDate(row.content ?? '')?.cookies ?? ''
+  const kept = parseOrgDate(row.content ?? '')?.cookies ?? ''
+  if (repeat !== undefined && repeat !== '' && repeaterOf(repeat) === null) throw AppError.invalidInput(`not a repeater: ${repeat}`)
+  const cookies = repeat === undefined ? kept : setRepeater(kept, repeat)
   const text = parsed === null ? '' : formatOrgDate(parsed, cookies)
   const own = row.ref !== null && row.content !== null && row.placed === 0 && row.children === 0 && row.users === 1
   let ref = row.ref

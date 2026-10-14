@@ -760,7 +760,8 @@ async function applyCommand(
       return
     }
     case 'setDateValue': {
-      await svc.setDatePropertyValue(cmd.valueId, dir === 'undo' ? cmd.before : cmd.after, dir === 'undo' ? cmd.after : cmd.before)
+      const repeat = cmd.repeat === undefined ? undefined : dir === 'undo' ? { before: cmd.repeat.after, after: cmd.repeat.before } : cmd.repeat
+      await svc.setDatePropertyValue(cmd.valueId, dir === 'undo' ? cmd.before : cmd.after, dir === 'undo' ? cmd.after : cmd.before, repeat)
       return
     }
     case 'setTrailTag': {

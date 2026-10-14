@@ -18,6 +18,7 @@ import { AdhocKeyCell } from './AdhocKeyCell.js'
 import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
 import { useTagColors } from '../hooks/useTagColors.js'
+import { useCanTick } from '../hooks/useCanTick.js'
 import { tagTintVar } from '../lib/tag-tint.js'
 import { formatPropertyName } from '../lib/property-display.js'
 import { fieldFocusKey, propertiesCollapseKey } from '../lib/property-keys.js'
@@ -50,6 +51,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   )
 
   const { tags } = useTags(blockId)
+  // A task's Date values offer a repeat (DT4).
+  const canTick = useCanTick(blockId, tags)
   const tagColors = useTagColors()
   const fieldTint = (tag: string | null): { bulletTint?: string } => {
     const color = tag === null ? undefined : tagColors.byName.get(tag)
@@ -270,6 +273,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       ancestorIds={ancestorIds}
                       onToName={defBlock ? () => toName(p) : undefined}
                       focusAddRowOnMount={chipOpened === p.id}
+                      repeatable={p.propertyType === 'date' && canTick}
                     />
                   </div>
                 </div>

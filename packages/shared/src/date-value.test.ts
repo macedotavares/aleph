@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatRepeater,
+  repeaterOf,
+  repeaterWords,
+  setRepeater,
   dateValueDayList,
   dateValueDays,
   dateValueLabel,
@@ -167,5 +171,31 @@ describe('a repeating stamp, as Emacs moves it', () => {
   it('leaves a text with no repeater alone', () => {
     expect(repeatOrgDates('DEADLINE: <2026-10-03 Sat -2d>', NOW)).toBeNull()
     expect(repeatOrgDates('no stamp', NOW)).toBeNull()
+  })
+})
+
+describe('a repeater set in Aleph (DT4)', () => {
+  it('takes the place of the old one, a warning kept after it', () => {
+    expect(setRepeater('', '+2w')).toBe('+2w')
+    expect(setRepeater('+1w', '+2w')).toBe('+2w')
+    expect(setRepeater('++1w -2d', '+1m')).toBe('+1m -2d')
+    expect(setRepeater('-2d', '+1d')).toBe('+1d -2d')
+    expect(setRepeater('+1w -2d', '')).toBe('-2d')
+    expect(setRepeater('.+3d', '')).toBe('')
+  })
+
+  it('reads back in its Org form and in words', () => {
+    expect(formatRepeater(repeaterOf('+2w -1d')!)).toBe('+2w')
+    expect(repeaterWords(repeaterOf('+1w')!)).toBe('Every week')
+    expect(repeaterWords(repeaterOf('+2w')!)).toBe('Every 2 weeks')
+    expect(repeaterWords(repeaterOf('++1d')!)).toBe('Every day, catching up')
+    expect(repeaterWords(repeaterOf('.+1m')!)).toBe('Every month from completion')
+    expect(repeaterWords(repeaterOf('+3h')!)).toBe('Every 3 hours')
+    expect(repeaterOf('-2d')).toBeNull()
+  })
+
+  it('goes into the stamp as Org writes it', () => {
+    const v = parseDateValue('2026-10-15T09:00')!
+    expect(formatOrgDate(v, setRepeater('', '+1w'))).toBe('<2026-10-15 Thu 09:00 +1w>')
   })
 })

@@ -44,6 +44,7 @@ import type {
   PasteReceipt,
   DuplicateRowsRequest,
   TrashProgress,
+  DateRepeatChange,
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -299,10 +300,14 @@ export class RecordedLocalDataService implements LocalDataService {
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
     return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
-  async setDatePropertyValue(valueId: string, value: string, before: string) {
-    await this.raw.setDatePropertyValue(valueId, value, before)
-    if (before !== value) historyStore.run({ kind: 'setDateValue', valueId, before, after: value })
+  async setDatePropertyValue(valueId: string, value: string, before: string, repeat?: DateRepeatChange) {
+    await this.raw.setDatePropertyValue(valueId, value, before, repeat)
+    const repeated = repeat !== undefined && repeat.before !== repeat.after
+    if (before !== value || repeated) {
+      historyStore.run({ kind: 'setDateValue', valueId, before, after: value, ...(repeated ? { repeat } : {}) })
+    }
   }
+  canTick(blockId: string) { return this.raw.canTick(blockId) }
   // Restore is the inverse of trash; only the history replay should call it.
   restoreBlock(blockId: string) { return this.raw.restoreBlock(blockId) }
   // Non-trivial inverse — single callsite wraps in a manual batch + record.

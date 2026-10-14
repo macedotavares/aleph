@@ -24,10 +24,12 @@ interface PropertyFieldProps {
   onReorderValues: (propertyId: string, valueIds: string[]) => void
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
-  /** Back along the table row to the field's name: ← at a value's start, Shift+Tab. */
+  /** Back along the table row to the field's name: ← at a value's start, and ← or Shift+Tab on the + row. */
   onToName?: (() => void) | undefined
   /** The field mounts with the caret on its + row: a tray chip opened it. */
   focusAddRowOnMount?: boolean | undefined
+  /** A tick can happen on the holder: its Date values offer a repeat (DT4). */
+  repeatable?: boolean | undefined
 }
 
 /** A note's first non-blank line, or nothing. */
@@ -76,6 +78,7 @@ function ValuesField({
   ancestorIds,
   onToName,
   focusAddRowOnMount = false,
+  repeatable = false,
 }: PropertyFieldProps) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -232,6 +235,7 @@ function ValuesField({
           onLastValueRemoved={() => setFocusAddRow(true)}
           onPicked={() => setRefocus({ id: v.id, from: v.refBlockId })}
           onToName={onToName}
+          repeatable={repeatable}
           openPickerOnMount={isDate && v.refBlockId === pickFor}
           pickerSeed={pickSeed}
         />

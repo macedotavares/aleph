@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDateValue } from '@aleph/shared'
-import { parseNaturalDate } from './natural-dates.js'
+import { parseNaturalDate, parseNaturalRepeat } from './natural-dates.js'
 
 // Friday, 9 October 2026, ten past one at night.
 const REF = new Date(2026, 9, 9, 1, 10)
@@ -72,5 +72,35 @@ describe('a date typed in words (DT2)', () => {
     for (const text of ['', 'ana', 'march planning', 'lunch with ana tomorrow', '25', '15h00 de aula de']) {
       expect(read(text), text).toBeNull()
     }
+  })
+})
+
+describe('a repeat typed in words (DT4)', () => {
+  const read = (text: string) => {
+    const { rest, repeat } = parseNaturalRepeat(text)
+    return [rest, repeat === null ? null : `${repeat.kind}${repeat.n}${repeat.unit}`]
+  }
+
+  it('reads English and Portuguese, the rest left for the date', () => {
+    expect(read('every week')).toEqual(['', '+1w'])
+    expect(read('every 2 weeks')).toEqual(['', '+2w'])
+    expect(read('next friday every day')).toEqual(['next friday', '+1d'])
+    expect(read('every month from tomorrow')).toEqual(['from tomorrow', '+1m'])
+    expect(read('todos os dias')).toEqual(['', '+1d'])
+    expect(read('todas as semanas')).toEqual(['', '+1w'])
+    expect(read('amanhã 9h todos os meses')).toEqual(['amanhã 9h', '+1m'])
+    expect(read('de 2 em 2 semanas')).toEqual(['', '+2w'])
+    expect(read('a cada 3 dias')).toEqual(['', '+3d'])
+    expect(read('cada ano')).toEqual(['', '+1y'])
+  })
+
+  it('leaves a text with no repeat as it was', () => {
+    expect(read('next friday')).toEqual(['next friday', null])
+    expect(read('everyday plans')).toEqual(['everyday plans', null])
+    expect(read('every 0 days')).toEqual(['every 0 days', null])
+  })
+
+  it('the rest reads as a date', () => {
+    expect(parseNaturalDate(parseNaturalRepeat('amanhã 9h todas as semanas').rest)).not.toBeNull()
   })
 })

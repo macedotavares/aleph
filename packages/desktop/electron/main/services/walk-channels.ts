@@ -189,6 +189,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   },
   rebind_property_value_ref: about(x => ({ value: x['valueId'], ref: x['newRefBlockId'] })),
   set_date_property_value: about(x => ({ value: x['valueId'] })),
+  can_tick: READ,
   remove_property_value: about(x => ({ value: x['valueId'] })),
   hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   show_block_field: on('blockId', x => ({ property: x['propertyId'] })),

@@ -123,7 +123,10 @@ export const HANDLERS: Record<string, Handler> = {
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
   add_property_value: (c, x) =>
     blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId')),
-  set_date_property_value: (c, x) => dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value')),
+  set_date_property_value: (c, x) =>
+    dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat')),
+  // Whether a tick can happen on a block, so its Date values offer a repeat (DT4).
+  can_tick: (c, x) => tagTasks.canTick(c.db, a(x, 'blockId')),
   rebind_property_value_ref: (c, x) =>
     blocks.rebindPropertyValueRef(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label')),
   remove_property_value: (c, x) => blocks.removePropertyValue(c, a(x, 'valueId')),

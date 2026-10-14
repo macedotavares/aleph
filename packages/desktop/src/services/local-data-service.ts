@@ -71,6 +71,7 @@ import type {
   PastedRows,
   PasteReceipt,
   DuplicateRowsRequest,
+  DateRepeatChange,
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
@@ -319,7 +320,12 @@ export interface LocalDataService {
   addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
   /** A Date value as its value string, `before` what it held, or '' for none. One undo step. */
-  setDatePropertyValue(valueId: string, value: string, before: string): Promise<void>
+  /**
+   * `repeat`, when given, sets the value's repeater (`after`, '' to drop it;
+   * DT4), and `before` is the one it had, for the undo.
+   */
+  setDatePropertyValue(valueId: string, value: string, before: string, repeat?: DateRepeatChange): Promise<void>
+  canTick(blockId: string): Promise<boolean>
   removePropertyValue(valueId: string): Promise<void>
   /** × on a field: its values go, and a tag field is hidden on this block. */
   hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField>
@@ -587,8 +593,11 @@ class ElectronLocalDataService implements LocalDataService {
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
     return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
-  setDatePropertyValue(valueId: string, value: string, _before: string) {
-    return ipc.setDatePropertyValue(valueId, value)
+  setDatePropertyValue(valueId: string, value: string, _before: string, repeat?: DateRepeatChange) {
+    return ipc.setDatePropertyValue(valueId, value, repeat?.after)
+  }
+  canTick(blockId: string) {
+    return ipc.canTick(blockId)
   }
   removePropertyValue(valueId: string) { return ipc.removePropertyValue(valueId) }
   hideBlockField(blockId: string, propertyId: string) { return ipc.hideBlockField(blockId, propertyId) }
