@@ -128,7 +128,7 @@ function snapshot(db: Database) {
   ).map(r => r.block_id)
   // A list's view (V1), as the file names it.
   const views = all<Record<string, unknown>>(
-    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views ORDER BY 1',
+    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ORDER BY 1',
   )
   const settings = [
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
@@ -414,15 +414,34 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   it('after views set, and the field one sorts by goes to the trash (V1)', () => {
     const { kept, rebuilt } = session(ctx => {
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
-      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating.id, desc: true }, groupPropertyId: STATUS, hideDone: true })
-      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: false })
+      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating.id, desc: true }, groupPropertyId: STATUS, hideDone: true, showFields: null, showPath: false })
+      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
       deletePropertyDefinition(ctx, rating.id)
     })
     expectSame(kept, rebuilt)
     // The group and the filter stay; the sort and the view sorted alone go.
     expect(kept.views).toEqual([
-      { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: STATUS, hide_done: 1 },
+      { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0 },
     ])
+  })
+
+  it('after a list shows fields, and one it shows goes to the trash (:SHOW:)', () => {
+    const { kept, rebuilt } = session(ctx => {
+      const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
+      const tempo = createPropertyDefinition(ctx, 'tempo', 'number', false)
+      // Sorted by rating, showing tempo alone: rating's own place hidden.
+      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: false, showFields: [tempo.id], showPath: false })
+      // Showing status and rating, with paths.
+      setBlockView(ctx, HOME, { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS, rating.id], showPath: true })
+      // Hiding the sort's own field, which then goes.
+      setBlockView(ctx, PERSON, { sort: { by: 'field', propertyId: rating.id, desc: true }, groupPropertyId: null, hideDone: false, showFields: [], showPath: false })
+      deletePropertyDefinition(ctx, rating.id)
+    })
+    expectSame(kept, rebuilt)
+    expect(kept.views).toEqual([
+      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS]), show_path: 1 },
+      { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: expect.stringMatching(/^\["[^"]+"\]$/), show_path: 0 },
+    ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 
   it('after the definition a tag\'s checkbox maps onto goes to the trash', () => {

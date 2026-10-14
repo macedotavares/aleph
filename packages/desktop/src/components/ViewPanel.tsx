@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
+import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
+import { Switch } from './buttons/Switch.js'
 import { useDismiss } from '../hooks/useDismiss.js'
+import { useBlock } from '../hooks/useBlock.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -21,7 +24,10 @@ import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 // one undo step. The panel reads the view again on each change to the block
 // or its list, so an undo while it is open shows here (2026-10-11). The
 // Library's panel starts with its filter, All or Orphans (2026-10-14), which
-// Clear takes off too.
+// Clear takes off too. Show lists the fields each row shows at its end, the
+// sort's own by default, each taken off by its ×, more added from the
+// fields that apply; a search node's adds Paths, each result's path above it
+// (`:SHOW:`, 2026-10-14).
 
 const NONE = ''
 
@@ -70,6 +76,8 @@ export function ViewPanel({
   const sortFieldName = useFieldName(sortFieldId)
   const groupFieldName = useFieldName(view?.groupPropertyId ?? null)
   const libraryFilter = useLibraryFilter(blockId)
+  const { block } = useBlock(blockId)
+  const isSearch = block?.kind === 'search'
 
   useEffect(() => {
     let cancelled = false
@@ -90,7 +98,8 @@ export function ViewPanel({
   }
 
   if (view === null || applicable === null) return null
-  const set = new Set([view.sort?.propertyId, view.groupPropertyId].filter((id): id is string => id != null))
+  const shown = shownFieldIds(view)
+  const set = new Set([view.sort?.propertyId, view.groupPropertyId, ...shown].filter((id): id is string => id != null))
   const fields = definitions
     .map((d) => ({ id: d.block.id, name: contentToPlainText(d.block.content).trim() }))
     .filter((f) => f.name !== '' && (applicable.has(f.id) || set.has(f.id)))
@@ -158,6 +167,42 @@ export function ViewPanel({
             label="Completed tasks"
           />
         </div>
+        {/* Nothing to show, and no field the rows have: no row. */}
+        {(shown.length > 0 || fields.length > 0) && (
+          <div className="view-panel-row">
+            <span className="view-panel-label">Show</span>
+            <div className="view-panel-show">
+              {shown.map((id) => (
+                <ShownField key={id} id={id} onRemove={() => void save({ ...view, showFields: shown.filter((s) => s !== id) })} />
+              ))}
+              {fields.some((f) => !shown.includes(f.id)) && (
+                <Select
+                  className="select"
+                  aria-label="Show a field"
+                  value={NONE}
+                  onChange={(e) => {
+                    if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
+                  }}
+                >
+                  <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a field'}</option>
+                  {fields
+                    .filter((f) => !shown.includes(f.id))
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
+            </div>
+          </div>
+        )}
+        {isSearch && (
+          <label className="view-panel-row">
+            <span className="view-panel-label">Paths</span>
+            <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
+          </label>
+        )}
         {(!isNoView(view) || libraryFilter?.value === 'orphans') && (
           <div className="view-panel-footer">
             <button
@@ -175,5 +220,24 @@ export function ViewPanel({
         )}
       </div>
     </PortaledAutocomplete>
+  )
+}
+
+/** A field the rows show, by its name, even once it is in the trash; × stops showing it. */
+function ShownField({ id, onRemove }: { id: string; onRemove: () => void }) {
+  const name = useFieldName(id)
+  return (
+    <span className="search-clause-chip">
+      {name}
+      <button
+        type="button"
+        className="search-clause-chip-remove"
+        aria-label={`Stop showing ${name}`}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onRemove}
+      >
+        <Icon name="dismiss" size={12} />
+      </button>
+    </span>
   )
 }

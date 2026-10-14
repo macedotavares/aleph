@@ -1214,6 +1214,42 @@ body.outliner-dnd-active * {
   background: var(--rule);
 }
 
+/* The fields a row's list shows (`:SHOW:`, docs/plans/views.md): muted
+   text at the row's end, after its tags and inside their group, so a sorted
+   list's values end on one edge, the reference count's column, and wrap
+   with the tags, pushed right. Centred on the first text line as the tag
+   pills are; one line, cut with an ellipsis, the whole in its tooltip. */
+.row-details {
+  align-self: flex-start;
+  margin-top: calc(var(--row-first-line-center) - 10px);
+  margin-left: auto;
+  min-width: 0;
+  max-width: 50%;
+  box-sizing: border-box;
+  height: 20px;
+  line-height: var(--leading-none);
+  padding: calc((20px - 1em) / 2) 0 0 var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+/* Inside the tags' group, which already sits on the first line and takes
+   the free room. */
+.block-tags > .row-details {
+  margin: 0;
+  max-width: 100%;
+}
+
+/* A search result's path above it (`:SHOW: path`), its labels lined up with
+   the row's text as a References entry's are. */
+.row-path .crumbs--compact {
+  padding: 2px 0 0 21px;
+}
+
 /* Tag pills */
 .block-tags {
   display: flex;
@@ -5815,6 +5851,19 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .view-panel-label {
   font-size: var(--type-caption-size);
   color: var(--ink-faint);
+}
+
+/* Show: the fields shown, each a chip with its ×, then the select that adds one. */
+.view-panel-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A switch keeps its own size in the grid's cell. */
+.view-panel-row > .switch {
+  justify-self: start;
 }
 
 /* View…'s footer: Clear, at the right, while the list has a view. */

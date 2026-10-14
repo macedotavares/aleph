@@ -466,3 +466,98 @@ ${drawer(DEF, ':TYPE: text\n:MULTI: false\n')}`)
     await ws.close()
   }
 })
+
+// What a list shows (`:SHOW:`, your answers of 2026-10-13 and 14): the field
+// it sorts by on each row by itself, muted at the row's end; View…'s Show
+// adds fields or takes that one off, the whole list in the file once it
+// differs; a search node's Paths puts each result's path above it.
+const RECIPES = id(50)
+const TEMPO = id(51)
+const DATA = id(52)
+const PLACES = id(53)
+const CITIES = id(54)
+const SHOW_SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Recipes
+${drawer(RECIPES, ':SORT: field tempo\n')}**** Bolo
+${drawer(id(55), ':tempo: 45\n:data: 2026-10-16\n')}**** Sopa
+${drawer(id(56), ':tempo: 30\n')}**** Arroz  :receita:
+${drawer(id(57), ':tempo: 90\n')}*** Places
+${drawer(PLACES)}**** Lisbon  :city:
+${drawer(id(58))}**** Porto  :city:
+${drawer(id(59))}*** Cities
+${drawer(CITIES, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["city"]}}\n')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** city
+${drawer(id(60))}*** receita
+${drawer(id(61))}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** tempo
+${drawer(TEMPO, ':TYPE: number\n:MULTI: false\n')}*** data
+${drawer(DATA, ':TYPE: date\n:MULTI: false\n')}`
+
+const detailsOf = (page: Page, label: string) =>
+  page.locator('.outline-item-row', { has: text(page, label) }).locator('.row-details')
+
+test("a sorted list shows its field on each row; Show adds one and takes the sort's off, in the file, and undo puts it back", async () => {
+  const ws = await launchWith(SHOW_SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, RECIPES)
+    await expect(detailsOf(page, 'Sopa')).toHaveText('30')
+    await expect(detailsOf(page, 'Bolo')).toHaveText('45')
+    await expect(detailsOf(page, 'Arroz')).toHaveText('90')
+    // A tagged row's sit after its tags, on their line.
+    const arroz = await page.evaluate(() => {
+      const d = [...document.querySelectorAll('.row-details')].find((e) => e.textContent === '90')!
+      const tag = d.closest('.block-tags')?.querySelector('.block-tag')?.getBoundingClientRect()
+      return tag === undefined ? null : Math.abs(d.getBoundingClientRect().top + 10 - (tag.top + tag.height / 2)) < 2
+    })
+    expect(arroz).toBe(true)
+    expect(drawerOf(ws, RECIPES)).not.toContain(':SHOW:')
+
+    await text(page, 'Recipes').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const panel = page.locator('.view-panel')
+    await panel.getByLabel('Show a field').selectOption({ label: 'data' })
+    await expect.poll(() => drawerOf(ws, RECIPES)).toContain(':SHOW: field tempo, field data\n')
+    await expect(detailsOf(page, 'Bolo')).toContainText(/^45 · \w+day, 16 October/)
+
+    await panel.getByRole('button', { name: 'Stop showing tempo' }).click()
+    await expect.poll(() => drawerOf(ws, RECIPES)).toContain(':SHOW: field data\n')
+    await expect(detailsOf(page, 'Sopa')).toHaveCount(0)
+    await expect(detailsOf(page, 'Bolo')).toContainText(/^\w+day, 16 October/)
+
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => drawerOf(ws, RECIPES)).toContain(':SHOW: field tempo, field data\n')
+    await expect(detailsOf(page, 'Sopa')).toHaveText('30')
+  } finally {
+    await ws.close()
+  }
+})
+
+test("a search node's Paths puts each result's path above it, in the file, and a crumb opens that place", async () => {
+  const ws = await launchWith(SHOW_SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await open(page, CITIES)
+    await expect(text(page, 'Lisbon')).toBeVisible()
+    await expect(page.locator('.row-path')).toHaveCount(0)
+
+    await text(page, 'Cities').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const paths = page.locator('.view-panel').getByRole('switch', { name: "Show each result's path" })
+    await paths.click()
+    await expect.poll(() => drawerOf(ws, CITIES)).toContain(':SHOW: path\n')
+    // Each result's place outside the Library, which a tagged node also has.
+    await expect(page.locator('.row-path')).toHaveCount(2)
+    await expect(page.locator('.row-path').first()).toContainText('Places')
+    await expect(page.locator('.row-path').first()).not.toContainText('Library')
+    await page.keyboard.press('Escape')
+
+    await page.locator('.row-path').first().getByText('Places').click()
+    await expect(page.locator('.hoist-title')).toHaveText('Places')
+  } finally {
+    await ws.close()
+  }
+})

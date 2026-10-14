@@ -2936,14 +2936,15 @@ its stops under it, which Emacs reads as a heading with links.
 
 V1, 2026-10-09 (`docs/plans/views.md`). How the list under a block shows:
 a view, set on a parent or a search node and kept in the file on it
-(`:SORT:`, `:GROUP:`, `:FILTER:`, §15). The file keeps your order.
+(`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, §15). The file keeps your order.
 
 - **View…**, on the row menu, the page title's and the palette, and on a
   button at the title's top right (shown while the pointer is over the
   title, with a dot while a view is on), opens a panel under the row: Sort (your order, text, date created, date edited,
   or a field; ascending or descending), Group (none, or a field) and
-  Completed (show, hide), and Clear, which takes the whole view off at
-  once. Each change saves at once, one undo step. The view applies
+  Completed (show, hide), Show (the fields each row shows at its end, each
+  a chip with its ×, more added from a select) and, on a search node,
+  Paths (a switch), and Clear, which takes the whole view off at once. Each change saves at once, one undo step. The view applies
   wherever the list shows, and to a search node's results.
   The fields offered are those that apply to the list's rows (their tags
   bind them, inherited ones included, or a row holds a value in one), and
@@ -2961,6 +2962,19 @@ a view, set on a parent or a search node and kept in the file on it
   you came from. Any other value, a value block of the row's own
   included, heads it as a plain label, and equal values share one group.
 - **Hide completed** leaves done tasks out of the list.
+- **Show.** The field the list sorts by shows on each row by itself, muted
+  at the row's end after its tags, so a sorted list's values end on one
+  edge; Show adds other fields or takes that one off. Values read as their
+  cells show them (a date "Friday, 16 October", an option by its text), a
+  field's joined by commas and fields by " · ", each field's name in the
+  tooltip; a row with no value in a field shows nothing for it. With the
+  details, the tags wrap onto a second line as one group, pushed right.
+  `:SHOW:` holds the whole list once it differs from that default
+  (`:SHOW: field tempo, field pessoas`; `:SHOW: none` to hide the sort's
+  field), and nothing otherwise.
+- **Paths**, on a search node: each result's path above it, as a
+  References entry's: its place outside the Library, the oldest if it has
+  several; a crumb opens that place. `:SHOW: path` in the file.
 - **Editing in a view.** Every edit reads your order: Enter makes a row
   after this one in the file, shown where the sort puts it; Tab indents
   under the row shown above, in its group. A move by hand (Cmd+Shift+↑/↓,
@@ -2968,7 +2982,8 @@ a view, set on a parent or a search node and kept in the file on it
   first: yes turns it off, keeping the group and filter, and moves. Rows
   dragged in from elsewhere land in their sorted place.
 - **The chip.** A row whose list has a view names it on a line of its
-  own under its text, muted ("Created ↓ · By status · Done hidden"), the
+  own under its text, muted ("Created ↓ · By status · Done hidden · Paths
+  · Shows tempo, data"), the
   sentence in its tooltip, while the row is open; on a page and under an
   open row, on its own line right above the list, under the Properties.
   A click opens View…; "Clear" beside it, centred on the chip, takes the
@@ -3557,6 +3572,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
 :GROUP: field <key>                     a list's groups
 :FILTER: hide-done                      a list's filter
+:SHOW: path, field <key>, …|none        what a list's rows show, when not the default
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies
 :REQUIRED: <key> <key>                  Fields containers

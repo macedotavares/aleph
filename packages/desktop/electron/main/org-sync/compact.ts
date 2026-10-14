@@ -26,8 +26,10 @@
 
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
+import { withShowSettled } from '@aleph/shared'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
 import { settleStoredSources } from '../services/tag-fields.js'
+import { readShowFields } from '../services/views.js'
 import { settleUnheadedBlocks } from './load.js'
 
 /** Whether dropping `ids` needs the load's other passes, so a rebuild. */
@@ -114,12 +116,30 @@ export function settleFieldSources(db: Database): void {
 /**
  * A view as the file keeps it (V1): a field the file leaves out (a
  * definition in the trash, or gone) is named by nothing, so the sort or the
- * group on it goes, and a view left with nothing goes too.
+ * group on it goes, and so does its place among the fields the rows show;
+ * a shown list left equal to the default is the default, and a view left
+ * with nothing goes too.
  */
 export function settleViews(db: Database): void {
   const gone = (col: string) =>
     `${col} IS NOT NULL AND (${col} IN (SELECT block_id FROM trash) OR ${col} NOT IN (SELECT id FROM property_definitions))`
   db.prepare(`UPDATE block_views SET sort_by = NULL, sort_property_id = NULL, sort_desc = 0 WHERE ${gone('sort_property_id')} OR (sort_by = 'field' AND sort_property_id IS NULL)`).run()
   db.prepare(`UPDATE block_views SET group_property_id = NULL WHERE ${gone('group_property_id')}`).run()
-  db.prepare('DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0').run()
+  const live = db
+    .prepare('SELECT 1 FROM property_definitions WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)')
+    .pluck()
+  const setShown = db.prepare('UPDATE block_views SET show_fields = ? WHERE block_id = ?')
+  for (const r of db
+    .prepare('SELECT block_id, sort_by, sort_property_id, show_fields FROM block_views WHERE show_fields IS NOT NULL')
+    .all() as Array<{ block_id: string; sort_by: string | null; sort_property_id: string | null; show_fields: string }>) {
+    const sort = r.sort_by === 'field' && r.sort_property_id !== null ? { by: 'field' as const, propertyId: r.sort_property_id, desc: false } : null
+    const fields = (readShowFields(r.show_fields) ?? []).filter(id => live.get(id) !== undefined)
+    const settled = withShowSettled({ sort, showFields: fields }).showFields
+    const json = settled === null ? null : JSON.stringify(settled)
+    if (json !== r.show_fields) setShown.run(json, r.block_id)
+  }
+  db.prepare(
+    'DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0 AND show_path = 0 ' +
+      "AND (show_fields IS NULL OR show_fields = '[]')",
+  ).run()
 }

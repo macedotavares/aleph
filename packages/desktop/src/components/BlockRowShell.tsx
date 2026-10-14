@@ -33,6 +33,10 @@ interface BlockRowShellProps {
   // hover, selection, the marquee and the right-click menu.
   note?: ReactNode
 
+  // Above the row, outside it: a search result's path, as a References
+  // entry has one (docs/plans/views.md, `:SHOW:`).
+  above?: ReactNode
+
   // Rendered inside .outline-item-children when !collapsed. If undefined or
   // null, no children container is rendered (no guide line).
   below?: ReactNode
@@ -136,6 +140,7 @@ export function BlockRowShell({
   bullet,
   content,
   rowExtras,
+  above,
   note,
   below,
   collapsed = false,
@@ -266,6 +271,7 @@ export function BlockRowShell({
       // one move into the next. An arrival fades on the tokens.
       transition={{ layout: SPRING.row, opacity: tween() }}
     >
+      {above}
       <div
         ref={rowEl}
         className={rowClasses.join(' ')}

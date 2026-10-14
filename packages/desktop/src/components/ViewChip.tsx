@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
-import { NO_VIEW, isNoView, type BlockView } from '@aleph/shared'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, type BlockView } from '@aleph/shared'
+import { useChildren } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
+import { contentToPlainText } from '../lib/render-links.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { ViewPanel } from './ViewPanel.js'
@@ -11,7 +13,9 @@ import { useLibraryFilter } from './LibraryFilter.js'
 // why, in few words ("Created ↓ · By status · Done hidden"), the sentence in
 // its tooltip. A click opens View…; "Clear" beside it takes the view off at
 // once, one undo step (review, 2026-10-09). The Library's says "Orphans"
-// while it lists them alone, and its Clear lists all of it again.
+// while it lists them alone, and its Clear lists all of it again. Fields the
+// rows show besides the sort's, and a search node's paths, are named too
+// (`:SHOW:`, 2026-10-14).
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
 
@@ -48,7 +52,12 @@ export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; pa
     parts.push('Done hidden')
     said.push('Completed tasks hidden.')
   }
-  if (parts.length === 0) return null
+  if (view.showPath) {
+    parts.push('Paths')
+    said.push('Each result shows its path above it.')
+  }
+  const shown = view.showFields !== null && view.showFields.length > 0 ? view.showFields : null
+  if (parts.length === 0 && shown === null) return null
   return (
     <>
       <button
@@ -60,6 +69,7 @@ export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; pa
         onClick={() => setOpen((o) => !o)}
       >
         {parts.join(' · ')}
+        {shown !== null && <ShownNames ids={shown} lead={parts.length > 0} />}
       </button>
       <button
         type="button"
@@ -74,5 +84,19 @@ export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; pa
         <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
       )}
     </>
+  )
+}
+
+/** The fields the view lists for its rows to show, by name, with their own tooltip. */
+function ShownNames({ ids, lead }: { ids: readonly string[]; lead: boolean }) {
+  const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
+  const names = ids.map((id) => {
+    const def = definitions.find((d) => d.block.id === id)
+    return (def === undefined ? '' : contentToPlainText(def.block.content).trim()) || 'a field'
+  })
+  return (
+    <span title={`Each row shows ${names.join(', ')} at its end.`}>
+      {lead ? ' · ' : ''}Shows {names.join(', ')}
+    </span>
   )
 }

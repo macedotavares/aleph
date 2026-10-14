@@ -1,7 +1,10 @@
 // A list's view (V1, docs/plans/views.md): how a parent or a search node
-// shows the rows under it, sorted, filtered and grouped. Something the user
-// configures, so it is kept in the file, on the block, as `:SORT:`,
-// `:GROUP:` and `:FILTER:`; the file keeps the rows in your order.
+// shows the rows under it, sorted, filtered and grouped, and what each row
+// shows besides its text. Something the user configures, so it is kept in
+// the file, on the block, as `:SORT:`, `:GROUP:`, `:FILTER:` and `:SHOW:`;
+// the file keeps the rows in your order.
+
+import type { AncestorEntry } from './block.js'
 
 /** What a list sorts by: the row's text, its times, or a field's value. */
 export type ViewSortKey = 'text' | 'created' | 'edited' | 'field'
@@ -21,13 +24,43 @@ export interface BlockView {
   groupPropertyId: string | null
   /** Done tasks are left out (the first filter, "Hide completed"). */
   hideDone: boolean
+  /**
+   * The fields each row shows at its end, by their definitions' ids, in
+   * order. Null for the default: the sort's field, when it sorts by one
+   * (`shownFieldIds`). Kept null whenever the list equals the default
+   * (`withShowSettled`), as the file writes nothing then.
+   */
+  showFields: string[] | null
+  /** Each of a search node's results shows its path above it. */
+  showPath: boolean
 }
 
-/** The default: your order, every row, no groups. */
-export const NO_VIEW: BlockView = { sort: null, groupPropertyId: null, hideDone: false }
+/** The default: your order, every row, no groups, nothing shown. */
+export const NO_VIEW: BlockView = { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }
+
+/** The fields a list's rows show: the view's own, or the sort's field. */
+export function shownFieldIds(view: Pick<BlockView, 'sort' | 'showFields'>): string[] {
+  if (view.showFields !== null) return view.showFields
+  return view.sort?.by === 'field' && view.sort.propertyId !== null ? [view.sort.propertyId] : []
+}
+
+/** `view` with a shown list equal to the default kept as the default. */
+export function withShowSettled<T extends Pick<BlockView, 'sort' | 'showFields'>>(view: T): T {
+  if (view.showFields === null) return view
+  const fallback = shownFieldIds({ sort: view.sort, showFields: null })
+  const same = fallback.length === view.showFields.length && fallback.every((id, i) => view.showFields![i] === id)
+  return same ? { ...view, showFields: null } : view
+}
 
 export function isNoView(view: BlockView | null | undefined): boolean {
-  return view == null || (view.sort === null && view.groupPropertyId === null && !view.hideDone)
+  return (
+    view == null ||
+    (view.sort === null &&
+      view.groupPropertyId === null &&
+      !view.hideDone &&
+      !view.showPath &&
+      (view.showFields === null || view.showFields.length === 0))
+  )
 }
 
 /**
@@ -47,6 +80,22 @@ export interface ViewPlace {
   group: ViewGroup | null
   /** The list is sorted: a row moved by hand can't show where it went. */
   sorted: boolean
+  /** The values of the fields the list shows, drawn at the row's end. */
+  details?: ViewDetail[]
+  /** The row's path, drawn above it: a search node's results, with paths on. */
+  path?: AncestorEntry[]
+}
+
+/**
+ * A shown field's values on one row, as stored: a date's value string
+ * (`2026-10-08`), the text of a value that is a block. The renderer shows
+ * them as their cells do.
+ */
+export interface ViewDetail {
+  propertyId: string
+  name: string
+  type: string
+  values: string[]
 }
 
 // --- the drawer's words ------------------------------------------------------
@@ -91,4 +140,32 @@ export const FILTER_HIDE_DONE = 'hide-done'
 
 export function parseViewFilter(text: string): boolean {
   return text.trim().toLowerCase().split(/\s+/).includes(FILTER_HIDE_DONE)
+}
+
+/** `:SHOW:`'s word for each row's path. */
+export const SHOW_PATH = 'path'
+
+/** `:SHOW:`'s word for a list that shows nothing. */
+export const SHOW_NONE = 'none'
+
+/**
+ * `:SHOW:`'s value, the whole list: `path`, then `field <key>` for each
+ * field, comma-separated; `none` when it is empty.
+ */
+export function formatViewShow(path: boolean, fieldKeys: readonly string[]): string {
+  const items = [...(path ? [SHOW_PATH] : []), ...fieldKeys.map(k => `field ${k}`)]
+  return items.length === 0 ? SHOW_NONE : items.join(', ')
+}
+
+/** `:SHOW:` read back: the path, and the fields' drawer keys in order. */
+export function parseViewShow(text: string): { path: boolean; fieldKeys: string[] } {
+  let path = false
+  const fieldKeys: string[] = []
+  for (const item of text.split(',')) {
+    const words = item.trim().split(/\s+/).filter(w => w !== '')
+    const head = words[0]?.toLowerCase()
+    if (head === SHOW_PATH && words.length === 1) path = true
+    else if (head === 'field' && words.length === 2 && !fieldKeys.includes(words[1]!)) fieldKeys.push(words[1]!)
+  }
+  return { path, fieldKeys }
 }

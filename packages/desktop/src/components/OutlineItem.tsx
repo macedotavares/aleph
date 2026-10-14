@@ -79,6 +79,8 @@ import { useSpellcheck } from '../lib/spellcheck.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { RowDetails } from './RowDetails.js'
+import { EntryPath } from './Crumbs.js'
 import { BlockNote } from './BlockNote.js'
 import { AttachmentPreviews } from './AttachmentPreviews.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
@@ -2205,6 +2207,27 @@ function OutlineItemRow({
         <ViewChip blockId={item.block.id} parentBlockId={parentBlockId || null} view={item.block.view} />
       </div>
     ) : undefined
+  // The fields its list shows (`:SHOW:`), at the row's end: after its tags,
+  // inside their group, so the two wrap together and stay pushed right.
+  const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} /> : null
+  // A search result's path, above it, when its search node shows paths
+  // (docs/plans/views.md, `:SHOW:`): where the node lives, a crumb opening
+  // that place, as a References entry's path does.
+  const resultPath = item.view?.path
+  const pathSlot =
+    resultPath !== undefined && resultPath.length > 0 ? (
+      <div className="row-path">
+        <EntryPath
+          ancestors={resultPath}
+          onNavigate={(index) => {
+            const target = resultPath[index]
+            if (target === undefined) return
+            const path = resultPath.slice(0, index).map((a) => a.blockId)
+            navigateToBlock(target.blockId, path, seenPathFrom(path), 'reference')
+          }}
+        />
+      </div>
+    ) : undefined
   const underRowSlot =
     attachmentSlot !== undefined || noteSlot !== undefined || webEmbedSlot !== undefined ? (
       <>
@@ -3057,6 +3080,7 @@ function OutlineItemRow({
         </>
       }
       note={underRowSlot}
+      above={pathSlot}
       rowExtras={
         <>
           {decoration.editors && decoration.trailingChips.length > 0 && (
@@ -3083,6 +3107,7 @@ function OutlineItemRow({
                   onRemove={() => { void removeShownTag(tag) }}
                 />
               ))}
+              {detailsSlot}
             </div>
           )}
           {tagInputOpen && !tagInputInline && tagInputField}
@@ -3138,6 +3163,7 @@ function OutlineItemRow({
               referenceCount={badgeCount}
             />
           )}
+          {shownTags.length === 0 && detailsSlot}
           {nameTaken && (
             // The name is kept in the editor, unsaved, so the user can
             // change it; this says why it did not stick.

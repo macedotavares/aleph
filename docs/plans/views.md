@@ -173,3 +173,88 @@ list, under the Properties (2026-10-11). A click opens View….
   the panel's options, so the select fell back to "Your order" or "None"
   (the field the view names keeps its option, by name, `useFieldName`).
   `e2e/views.spec.ts` holds all three.
+
+## What a row shows: `:SHOW:` (2026-10-14)
+
+Two items from `TASKS.md` in one build, at your word of 2026-10-14: "row
+details in a sorted list" (Outliner) and "show paths on a search node's
+results" (Search).
+
+**Your answers.** The field a list sorts by shows on each row by itself,
+muted at the row's end; a "Show" row in View… adds other fields or hides
+that one, saved with the view (2026-10-13). A "Show paths" switch in a
+search node's View…, off by default, written to its drawer only when on
+(2026-10-13). Both in one drawer key, `:SHOW:`, after `:FILTER:`, written
+only when it differs from the default (2026-10-14).
+
+**In the file.** A comma-separated list of what each row shows:
+
+```
+:SHOW: path, field tempo, field pessoas
+:SHOW: none
+```
+
+`path` is each result's path; `field <key>` a field, by its drawer key, as
+`:GROUP:` names one. The default is no path and the sort's field when the
+list sorts by one, and then nothing is written. Once anything differs the
+line holds the whole list, so `:SHOW: field pessoas` on a list sorted by
+`tempo` shows `pessoas` alone, and `:SHOW: none` on it hides `tempo`. A
+key that names no field is dropped at the load, as `:GROUP:`'s is.
+
+**In the index.** Two columns on `block_views` (the first migration after
+the baseline): `show_fields`, the shown fields' ids as a JSON list, NULL
+for the default; and `show_path`. A list equal to the default is kept as
+NULL, at every write, load, restore and settle, so the kept index is what a
+load of the file gives.
+
+**On the row.** Each shown field's values at the row's end, after its tags,
+muted, as their cells show them (a date "Thursday, 8 October"; an option
+or a node by its text), a field's values joined by commas and fields by
+" · ", the field's name in the tooltip. A row with no value in a field
+shows nothing for it. A decoration of the row (rule §10): `placeInView`
+gives each row its `details`, and `OutlineItem` draws them wherever the
+list shows, a page, an open row or a search node's results.
+
+**Paths.** With the switch on, each of a search node's results has its path
+above it, as a References entry has: its place outside the Library, the
+oldest if it has several (`pathParentId`, `buildAncestorPaths`), a crumb
+opening that place. The switch is in a search node's View… alone; `:SHOW:
+path` on another heading is kept and draws nothing.
+
+**View….** A "Show" row: each shown field as a chip with ×, then a select
+of the fields that apply. Under it, on a search node, "Paths" and a switch
+(D92: a yes-or-no is a `Switch`). The chip under the row names them:
+"Paths", "Shows tempo, pessoas".
+
+**As built (2026-10-14).**
+
+- Types: `BlockView.showFields` (null for the default) and `showPath`;
+  `shownFieldIds`, `withShowSettled` and `:SHOW:`'s words
+  (`formatViewShow`, `parseViewShow`) in `@aleph/shared`;
+  `ViewPlace.details` and `ViewPlace.path`.
+- The file: `:SHOW:` read by the parser (`viewShow`), written after
+  `:FILTER:`, `SHOW` reserved. `viewDrawerValues` compares the list with the
+  default of the sort it writes, a field the file leaves out dropped from
+  both, so the save equals a full render.
+- The index: migration v2 adds `block_views.show_fields` and `show_path`.
+  `writeViewRow` writes a view settled (the load, `setBlockView`, restore);
+  `settleViews` drops a trashed field from the list and settles it again.
+  The writer's model counts shown fields among a view's, so a rename
+  re-renders the drawer.
+- A list: `placeInView` gives each row its `details` (`shownDetails`: a
+  date's value string, a block value's text, a trashed field none), a list
+  that only shows keeping your order; `executeSearchQuery` adds each
+  result's `path` with paths on (`pathParentId`, `buildAncestorPaths`).
+- Renderer: `RowDetails` in the row's extras, inside `.block-tags` when the
+  row has tags; the path in `BlockRowShell`'s `above` slot; View…'s Show row
+  (`ShownField` chips, a `Select`) and Paths (`Switch`); `ViewChip`'s
+  "Paths" and "Shows …" (`ShownNames`).
+- Tests: `services/views.test.ts` (the sort's field by itself, the whole
+  list written and read back, `none`, a default list kept null, a rename,
+  a non-field refused, a search node's paths), `org-writer.test.ts` and
+  `kept-index.test.ts` (shown fields, one trashed), `e2e/views.spec.ts`
+  (adding a field and taking the sort's off, in the file, undone; Paths,
+  in the file, a crumb opening the place).
+- The first look found the details wrapping alone under a tagged row's
+  bullet in a narrow window, the text keeping two thirds of the row; they
+  sit inside the tags' group since, and wrap with it.

@@ -77,7 +77,7 @@ export interface SerializeData {
    * lines' values: a field already named by its drawer key. Absent for a
    * list in your order, every row.
    */
-  views: Map<string, { sort: string | null; group: string | null; filter: string | null }>
+  views: Map<string, { sort: string | null; group: string | null; filter: string | null; show: string | null }>
   /**
    * holderId -> the values whose headings it writes (FD5, docs/plans/fields.md):
    * value blocks with children, no place of their own, written under their

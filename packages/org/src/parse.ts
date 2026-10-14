@@ -135,6 +135,7 @@ interface Accum {
   viewSort: string | null
   viewGroup: string | null
   viewFilter: string | null
+  viewShow: string | null
   templateTag: string | null
   templateSourceId: string | null
   color: string | null
@@ -184,6 +185,7 @@ function emptyAccum(): Accum {
     viewSort: null,
     viewGroup: null,
     viewFilter: null,
+    viewShow: null,
     templateTag: null,
     templateSourceId: null,
     color: null,
@@ -245,6 +247,7 @@ export function parse(content: string): OrgBlock[] {
       viewSort: cur.viewSort,
       viewGroup: cur.viewGroup,
       viewFilter: cur.viewFilter,
+      viewShow: cur.viewShow,
       templateTag: cur.templateTag,
       templateSourceId: cur.templateSourceId,
       color: cur.color,
@@ -391,6 +394,8 @@ export function parse(content: string): OrgBlock[] {
         cur.viewGroup = emptyToNull(t.slice(':GROUP:'.length))
       } else if (t.startsWith(':FILTER:')) {
         cur.viewFilter = emptyToNull(t.slice(':FILTER:'.length))
+      } else if (t.startsWith(':SHOW:')) {
+        cur.viewShow = emptyToNull(t.slice(':SHOW:'.length))
       } else if (t.startsWith(':TEMPLATE_TAG:')) {
         cur.templateTag = emptyToNull(t.slice(':TEMPLATE_TAG:'.length))
       } else if (t.startsWith(':TEMPLATE_SOURCE:')) {

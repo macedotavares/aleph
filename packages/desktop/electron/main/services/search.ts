@@ -9,7 +9,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, ftsPhrase, pathParentId } from './placements.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
@@ -954,8 +954,11 @@ function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery): SearchQuery
 
 /**
  * A search node's results, in its view (V1, docs/plans/views.md): sorted,
- * grouped, done tasks left out when it hides them. Results have no order of
- * their own in the file, so they arrive in the view's.
+ * grouped, done tasks left out when it hides them, the fields it shows on
+ * each. Results have no order of their own in the file, so they arrive in
+ * the view's. With paths on, each carries the path a References entry
+ * shows: where the node lives, past its Library entry or pin
+ * (docs/plans/library-out-of-paths.md, §3).
  */
 export async function executeSearchQuery(
   ctx: Ctx,
@@ -964,10 +967,21 @@ export async function executeSearchQuery(
 ): Promise<BlockWithPlacement[]> {
   const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
   attachViews(ctx.db, results.map(r => r.block))
-  const viewed = placeInView(ctx.db, getBlockView(ctx.db, blockId), results)
-  return viewed.some(r => r.view !== undefined)
+  const view = getBlockView(ctx.db, blockId)
+  const viewed = placeInView(ctx.db, view, results)
+  const ordered = viewed.some(r => r.view !== undefined)
     ? [...viewed].sort((a, b) => (a.view?.rank ?? 0) - (b.view?.rank ?? 0))
     : viewed
+  if (view?.showPath === true) {
+    const starts = ordered.map(r => pathParentId(ctx, r.block.id, r.placement.parentId))
+    const paths = buildAncestorPaths(ctx, starts)
+    ordered.forEach((r, i) => {
+      const start = starts[i]
+      const path = start === null || start === undefined ? [] : (paths.get(start) ?? [])
+      r.view = { ...(r.view ?? { rank: i, group: null, sorted: false }), path }
+    })
+  }
+  return ordered
 }
 
 /** The blocks a search node lists, in no order; none when it has no query. */

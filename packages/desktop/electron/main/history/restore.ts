@@ -22,8 +22,16 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
-import { LIBRARY_BLOCK_ID, type NodeVersion, type RestoreReceipt, type RowSnapshot } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  type BlockView,
+  type NodeVersion,
+  type RestoreReceipt,
+  type RowSnapshot,
+  type ViewSortKey,
+} from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
+import { readShowFields, writeViewRow } from '../services/views.js'
 import { reconcileSubtree } from '../services/library-filing.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 
@@ -143,7 +151,7 @@ function ownSignature(db: Database, id: string): string | null {
   const query = db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(id) ?? null
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
   const view = db
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views WHERE block_id = ?')
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views WHERE block_id = ?')
     .get(id) ?? null
   return JSON.stringify([block, tags, props, query, hidden, view])
 }
@@ -415,22 +423,30 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   }
 
   // The list's view (V1); a field gone since is left out of it.
-  live.prepare('DELETE FROM block_views WHERE block_id = ?').run(to)
   const view = version
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views WHERE block_id = ?')
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views WHERE block_id = ?')
     .get(from) as
-    | { sort_by: string | null; sort_property_id: string | null; sort_desc: number; group_property_id: string | null; hide_done: number }
+    | {
+        sort_by: string | null
+        sort_property_id: string | null
+        sort_desc: number
+        group_property_id: string | null
+        hide_done: number
+        show_fields: string | null
+        show_path: number
+      }
     | undefined
+  let restored: BlockView | null = null
   if (view !== undefined) {
     const sortGone = view.sort_property_id !== null && !definition(view.sort_property_id)
-    const group = view.group_property_id !== null && definition(view.group_property_id) ? view.group_property_id : null
-    const sortBy = sortGone ? null : view.sort_by
-    if (sortBy !== null || group !== null || view.hide_done === 1) {
-      live
-        .prepare(
-          'INSERT INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        )
-        .run(to, sortBy, sortGone ? null : view.sort_property_id, sortGone ? 0 : view.sort_desc, group, view.hide_done, now)
+    const by = (sortGone ? null : view.sort_by) as ViewSortKey | null
+    restored = {
+      sort: by === null || (by === 'field' && view.sort_property_id === null) ? null : { by, propertyId: by === 'field' ? view.sort_property_id : null, desc: view.sort_desc === 1 },
+      groupPropertyId: view.group_property_id !== null && definition(view.group_property_id) ? view.group_property_id : null,
+      hideDone: view.hide_done === 1,
+      showFields: readShowFields(view.show_fields)?.filter(definition) ?? null,
+      showPath: view.show_path === 1,
     }
   }
+  writeViewRow(live, to, restored, now)
 }

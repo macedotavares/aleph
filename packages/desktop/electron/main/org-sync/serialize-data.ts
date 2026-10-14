@@ -35,7 +35,7 @@ import {
   type SerializeData,
 } from '@aleph/org'
 import { readNames } from '../services/names.js'
-import { viewDrawerValues } from '../services/views.js'
+import { readShowFields, viewDrawerValues } from '../services/views.js'
 
 /**
  * Collect every `[[id:…` target in `content`.
@@ -185,11 +185,13 @@ interface ViewFact {
   sortDesc: boolean
   groupPropertyId: string | null
   hideDone: boolean
+  showFields: string[] | null
+  showPath: boolean
 }
 
 /** The definitions a view names. */
 function viewFields(v: ViewFact): string[] {
-  return [v.sortPropertyId, v.groupPropertyId].filter((p): p is string => p !== null)
+  return [...new Set([v.sortPropertyId, v.groupPropertyId, ...(v.showFields ?? [])].filter((p): p is string => p !== null))]
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -462,7 +464,7 @@ export class SerializeModel {
     // a rename moves them as it moves a value's.
     for (const r of db
       .prepare(
-        'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done FROM block_views ' +
+        'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ' +
           `WHERE 1${where('block_id')}`,
       )
       .all() as Array<{
@@ -472,6 +474,8 @@ export class SerializeModel {
       sort_desc: number
       group_property_id: string | null
       hide_done: number
+      show_fields: string | null
+      show_path: number
     }>) {
       const fact: ViewFact = {
         sortBy: r.sort_by,
@@ -479,6 +483,8 @@ export class SerializeModel {
         sortDesc: r.sort_desc === 1,
         groupPropertyId: r.group_property_id,
         hideDone: r.hide_done === 1,
+        showFields: readShowFields(r.show_fields),
+        showPath: r.show_path === 1,
       }
       this.viewOf.set(r.block_id, fact)
       for (const p of viewFields(fact)) bumpPair(this.defHolders, p, r.block_id, 1)

@@ -1,7 +1,8 @@
 // A list's view (V1, docs/plans/views.md): how a parent or a search node
 // shows the rows under it. A sort and a group order the list on screen; the
 // file keeps your order, so every edit (Enter, Tab, a paste) still acts in
-// it. Hide completed leaves done tasks out of the list.
+// it. Hide completed leaves done tasks out of the list. Show puts fields'
+// values at each row's end, and a search node's results' paths above them.
 
 import type { Database } from 'better-sqlite3'
 import {
@@ -11,16 +12,22 @@ import {
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   formatViewGroup,
+  formatViewShow,
   formatViewSort,
   isNoView,
   parseViewFilter,
   parseViewGroup,
+  parseViewShow,
   parseViewSort,
   plainInline,
+  shownFieldIds,
+  withShowSettled,
   type Block,
   type BlockView,
   type BlockWithPlacement,
+  type ViewDetail,
   type ViewGroup,
+  type ViewSort,
   type ViewSortKey,
 } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
@@ -34,6 +41,19 @@ interface ViewRow {
   sort_desc: number
   group_property_id: string | null
   hide_done: number
+  show_fields: string | null
+  show_path: number
+}
+
+/** `show_fields` read back: a list of ids, or null for the default. */
+export function readShowFields(json: string | null): string[] | null {
+  if (json === null) return null
+  try {
+    const ids: unknown = JSON.parse(json)
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : null
+  } catch {
+    return null
+  }
 }
 
 function toView(r: ViewRow): BlockView | null {
@@ -43,11 +63,52 @@ function toView(r: ViewRow): BlockView | null {
     sort: sortable ? { by: by!, propertyId: by === 'field' ? r.sort_property_id : null, desc: r.sort_desc === 1 } : null,
     groupPropertyId: r.group_property_id,
     hideDone: r.hide_done === 1,
+    showFields: readShowFields(r.show_fields),
+    showPath: r.show_path === 1,
   }
   return isNoView(view) ? null : view
 }
 
-const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done'
+const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path'
+
+/** A view's row in `block_views`, its shown list settled; null when nothing is left. */
+export function viewRowValues(view: BlockView): {
+  sortBy: string | null
+  sortPropertyId: string | null
+  sortDesc: number
+  groupPropertyId: string | null
+  hideDone: number
+  showFields: string | null
+  showPath: number
+} | null {
+  const settled = withShowSettled(view)
+  if (isNoView(settled)) return null
+  return {
+    sortBy: settled.sort?.by ?? null,
+    sortPropertyId: settled.sort?.by === 'field' ? settled.sort.propertyId : null,
+    sortDesc: settled.sort?.desc === true ? 1 : 0,
+    groupPropertyId: settled.groupPropertyId,
+    hideDone: settled.hideDone ? 1 : 0,
+    showFields: settled.showFields === null ? null : JSON.stringify(settled.showFields),
+    showPath: settled.showPath ? 1 : 0,
+  }
+}
+
+const INSERT_VIEW =
+  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, updated_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+
+/** Writes a block's view row, or takes it away when the view holds nothing. */
+export function writeViewRow(db: Database, blockId: string, view: BlockView | null, now: number): void {
+  const row = view === null ? null : viewRowValues(view)
+  if (row === null) {
+    statement(db, 'DELETE FROM block_views WHERE block_id = ?').run(blockId)
+    return
+  }
+  statement(db, INSERT_VIEW).run(
+    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, now,
+  )
+}
 
 /**
  * A tag, a field's definition, and the containers under them (Fields,
@@ -93,24 +154,10 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
   if (view !== null && !field(view.sort?.propertyId ?? null)) throw AppError.invalidInput('no such field to sort by')
   if (view !== null && !field(view.groupPropertyId)) throw AppError.invalidInput('no such field to group by')
   if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
+  if (view?.showFields != null && !view.showFields.every(field)) throw AppError.invalidInput('no such field to show')
   const now = nowMs()
-  if (view === null || isNoView(view)) {
-    statement(db, 'DELETE FROM block_views WHERE block_id = ?').run(blockId)
-  } else {
-    statement(
-      db,
-      'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, updated_at) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?)',
-    ).run(
-      blockId,
-      view.sort?.by ?? null,
-      view.sort?.by === 'field' ? view.sort.propertyId : null,
-      view.sort?.desc === true ? 1 : 0,
-      view.groupPropertyId,
-      view.hideDone ? 1 : 0,
-      now,
-    )
-  }
+  const shown = view?.showFields == null ? view : { ...view, showFields: [...new Set(view.showFields)] }
+  writeViewRow(db, blockId, shown, now)
   // A view is something the user made: the block's time moves, as a search
   // node's does when its query changes.
   statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
@@ -121,40 +168,61 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
 
 /** A block's view as the load reads it from the drawer; a field `resolve` can't name is dropped. */
 export function readDrawerView(
-  block: { viewSort: string | null; viewGroup: string | null; viewFilter: string | null },
+  block: { viewSort: string | null; viewGroup: string | null; viewFilter: string | null; viewShow: string | null },
   resolve: (key: string) => string | null,
 ): BlockView | null {
   const sort = block.viewSort === null ? null : parseViewSort(block.viewSort)
   const sortField = sort?.fieldKey != null ? resolve(sort.fieldKey) : null
   const groupKey = block.viewGroup === null ? null : parseViewGroup(block.viewGroup)
-  const view: BlockView = {
+  // `:SHOW:` holds the whole list once it is written; absent, the default.
+  const show = block.viewShow === null ? null : parseViewShow(block.viewShow)
+  const view: BlockView = withShowSettled({
     sort:
       sort === null || (sort.by === 'field' && sortField === null)
         ? null
         : { by: sort.by, propertyId: sort.by === 'field' ? sortField : null, desc: sort.desc },
     groupPropertyId: groupKey === null ? null : resolve(groupKey),
     hideDone: block.viewFilter !== null && parseViewFilter(block.viewFilter),
-  }
+    showFields:
+      show === null ? null : [...new Set(show.fieldKeys.map(resolve).filter((id): id is string => id !== null))],
+    showPath: show?.path === true,
+  })
   return isNoView(view) ? null : view
 }
 
 /** A view's drawer lines' values, its fields named by `key`; null when nothing is left to write. */
 export function viewDrawerValues(
-  view: { sortBy: string | null; sortPropertyId: string | null; sortDesc: boolean; groupPropertyId: string | null; hideDone: boolean },
+  view: {
+    sortBy: string | null
+    sortPropertyId: string | null
+    sortDesc: boolean
+    groupPropertyId: string | null
+    hideDone: boolean
+    showFields: string[] | null
+    showPath: boolean
+  },
   key: (propertyId: string) => string | null,
-): { sort: string | null; group: string | null; filter: string | null } | null {
+): { sort: string | null; group: string | null; filter: string | null; show: string | null } | null {
   const by = view.sortBy as ViewSortKey | null
-  const sort =
-    by === null
-      ? null
-      : formatViewSort(
-          { by, propertyId: view.sortPropertyId, desc: view.sortDesc },
-          by === 'field' && view.sortPropertyId !== null ? key(view.sortPropertyId) : null,
-        )
+  const sortKey = by === 'field' && view.sortPropertyId !== null ? key(view.sortPropertyId) : null
+  const sort = by === null ? null : formatViewSort({ by, propertyId: view.sortPropertyId, desc: view.sortDesc }, sortKey)
   const groupKey = view.groupPropertyId === null ? null : key(view.groupPropertyId)
   const group = groupKey === null ? null : formatViewGroup(groupKey)
   const filter = view.hideDone ? FILTER_HIDE_DONE : null
-  return sort === null && group === null && filter === null ? null : { sort, group, filter }
+  // `:SHOW:` against the default of the sort the file keeps: a field the
+  // file leaves out names nothing, in the list or as the sort's.
+  const written: ViewSort | null = sort === null || by === null ? null : { by, propertyId: view.sortPropertyId, desc: view.sortDesc }
+  const fieldKeys = shownFieldIds({ sort: written, showFields: view.showFields }).flatMap(id => {
+    const k = key(id)
+    return k === null ? [] : [k]
+  })
+  const fallback = shownFieldIds({ sort: written, showFields: null }).flatMap(id => {
+    const k = key(id)
+    return k === null ? [] : [k]
+  })
+  const isDefault = !view.showPath && fieldKeys.length === fallback.length && fieldKeys.every((k, i) => k === fallback[i])
+  const show = isDefault ? null : formatViewShow(view.showPath, fieldKeys)
+  return sort === null && group === null && filter === null && show === null ? null : { sort, group, filter, show }
 }
 
 // --- a list in its view --------------------------------------------------------
@@ -251,9 +319,11 @@ function compareValues(f: FieldFacts, a: FieldValue, b: FieldValue): number {
 export function placeInView<T extends BlockWithPlacement>(db: Database, view: BlockView | null, rows: T[]): T[] {
   if (view === null || isNoView(view)) return rows
   const listed = view.hideDone ? rows.filter(r => r.block.task !== 'done') : rows
-  if (view.sort === null && view.groupPropertyId === null) return listed
+  const shown = shownFieldIds(view)
+  if (view.sort === null && view.groupPropertyId === null && shown.length === 0) return listed
 
   const ids = listed.map(r => r.block.id)
+  const details = shown.length === 0 ? null : shownDetails(db, shown, ids)
   const sortField = view.sort?.by === 'field' && view.sort.propertyId !== null ? fieldFacts(db, view.sort.propertyId, ids) : null
   const groupField = view.groupPropertyId !== null ? fieldFacts(db, view.groupPropertyId, ids) : null
 
@@ -319,7 +389,49 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
     return a.index - b.index
   })
   entries.forEach((e, rank) => {
-    e.row.view = { rank, group: e.group, sorted: view.sort !== null }
+    const own = details?.get(e.row.block.id)
+    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(own !== undefined ? { details: own } : {}) }
   })
   return listed
+}
+
+/**
+ * Each row's values in the fields its list shows, in the list's order, a
+ * field the row holds no value in left out. A date as its value string, a
+ * value that is a block as that block's text, so a renamed option reads as
+ * it is now. A field in the trash shows nothing, as the file names nothing.
+ */
+function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Map<string, ViewDetail[]> {
+  const out = new Map<string, ViewDetail[]>()
+  for (const propertyId of propertyIds) {
+    const def = statement(
+      db,
+      'SELECT b.content AS name, pd.type AS type FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+        'WHERE pd.id = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
+    ).get(propertyId) as { name: string; type: string } | undefined
+    if (def === undefined) continue
+    const values = new Map<string, string[]>()
+    for (const r of db
+      .prepare(
+        'SELECT bp.block_id AS block_id, v.value AS value, rb.content AS ref_text FROM block_properties bp ' +
+          'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks rb ON rb.id = v.ref_block_id ' +
+          'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
+          'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
+      )
+      .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref_text: string | null }>) {
+      const text = def.type === 'date' ? r.value : (r.ref_text ?? r.value)
+      if (text.trim() === '') continue
+      const list = values.get(r.block_id)
+      if (list) list.push(text)
+      else values.set(r.block_id, [text])
+    }
+    const name = rowText(def.name)
+    for (const [rowId, list] of values) {
+      const detail: ViewDetail = { propertyId, name, type: def.type, values: list }
+      const row = out.get(rowId)
+      if (row) row.push(detail)
+      else out.set(rowId, [detail])
+    }
+  }
+  return out
 }

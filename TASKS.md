@@ -19,7 +19,7 @@ behind Next up, and each stage's design notes, live in
 
 **Order, your answer of 2026-10-13** (after the interrogation round that answered the open items): the small answered items first (the active row's path, labelled web links, row details in a sorted list, Shift+Tab's bell on a value, filling a new default, field colours, `DONE` kept without a task tag, Cmd+F's highlights and its graded query set, a doubled search node run once, result paths, the key glyphs, the datetree names, the graph canvas, A8), then the stages: DT4 → MD2 → VZ2. Building a tagged row's text from its fields is planned next and waits for your go-ahead on the plan.
 
-Left of that order on 2026-10-14: ~~labelled web links~~ ✅ done the same day, row details in a sorted list and result paths (one drawer key, `:SHOW:`, your yes of 2026-10-14), the datetree names, the graph canvas, A8, then MD2 → VZ2.
+Left of that order on 2026-10-14: ~~labelled web links~~ ✅ and ~~row details in a sorted list and result paths~~ ✅ (one drawer key, `:SHOW:`) done the same day, the datetree names, the graph canvas, A8, then MD2 → VZ2.
 
 **Your Inbox of 2026-10-14** ✅ done the same day, with the drag across panes: all six entries are in [`docs/archive/done.md`](docs/archive/done.md).
 
@@ -85,11 +85,12 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [IMPROVEMENT] On a windowed page (200 top-level rows or more, VZ1 stage 3), Select All, the progressive expand and collapse (Cmd+Opt+→/←), a selection's actions and the undo wash reach the mounted rows, which are the rows around the view. Cmd+A on the Library then Delete would delete a window's worth, which is what the user would see selected. Filed 2026-10-09 by Claude, from stage 3.
   Claude, filing: the model lists every top-level key already (`lib/visible-rows.ts`, a list's keys), so the step is rows the model knows without an element, their facts from the page's entries, for Select All and the actions that read a row's placement and parent; the undo wash and the expand that reads a row's box stay on mounted rows. `docs/plans/virtualization.md`, stage 3's limits.
   Claude, 2026-10-10, autopilot: looked at and left. A row the window leaves unmounted has its key in the model and nothing else (`RowsModel` holds a row's facts once the row registers), and every selection action reads a row's element (`VisibleRow.el`, required): Select All, delete, the moves, Move to…, copy. The step is the window registering facts for every entry from the page's entries, and an element that may be null through each action. That is a change to plan with VZ2, too wide for a quiet session. Stopped before code.
-- [ ] [IMPROVEMENT] Filtering and sorting: allow the user to choose what contributing details to show for each row, e.g. show time in recipes sorted by time. Filed 2026-10-09, from your Inbox.
+- [x] [IMPROVEMENT] Filtering and sorting: allow the user to choose what contributing details to show for each row, e.g. show time in recipes sorted by time. Filed 2026-10-09, from your Inbox.
   Claude, filing: a list sorted by a field shows nothing of that field on its rows today; V1 ([`docs/plans/views.md`](docs/plans/views.md)) draws the sort, filter and group as chips in the View panel, and a group's head names its value. What a row shows is a setting of the view the user makes, so it is written with the view (`:SORT:`, `:GROUP:` and `:FILTER:` have drawer keys; this would be one more), and the value is drawn as a decoration on the row (rule §10), as a group head draws its value. Plan it with the V1 third-look items above.
   Your answer, 2026-10-13: the field the list sorts by shows on each row by itself, muted at the row's end; a "Show" row in the View panel adds other fields or hides that one, saved with the view in the drawer.
   Claude, 2026-10-14, autopilot: not built, waiting on the drawer key's form, proposed under Search ("An option to show breadcrumbs on a search node's results"): `:SHOW: field tempo, field pessoas`, or `:SHOW: none` to hide the sort's own field.
   Your answer, 2026-10-14: yes, `:SHOW:` as proposed, one build with result paths.
+  Status: done 2026-10-14, with result paths. A list sorted by a field shows that field's values at each row's end, muted, after its tags (inside their group, so the two wrap together); View…'s Show row adds fields (a select) or takes one off (its chip's ×). `:SHOW: field tempo, field data` holds the whole list once it differs from the default, `:SHOW: none` hides the sort's own field. Values read as their cells do, so a date is "Friday, 16 October". [`docs/plans/views.md`](docs/plans/views.md), `views.test.ts`, `e2e/views.spec.ts`.
 
 ### Properties & tags
 
@@ -104,13 +105,14 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 ### Search
 
-- [ ] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
+- [x] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-11, filing: this line went missing in cff2771 (2026-10-10), which wrote the entry above over it, leaving its notes under that one; restored.
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.
   Your answer, 2026-10-09: answered already, by question 2 of [`docs/plans/library-out-of-paths.md`](docs/plans/library-out-of-paths.md) (2026-10-06): a result's path names its place outside the Library, the oldest if it has several, as a list's path does. The option is a view you configure, so it rides the search node's drawer.
   Your answer, 2026-10-13: a "Show paths" switch in the search node's View panel, off by default, written to its drawer only when on.
   Claude, 2026-10-14, autopilot: not built, one choice first. The switch is a new drawer key (with an index column, the writer's trigger, the reader), and its form is a file-format choice your answer leaves open. Proposed, shared with "row details in a sorted list" (Outliner): one key for what a list's rows show, `:SHOW:`, after `:FILTER:`, written only when it differs from the default: `:SHOW: path` here; `:SHOW: field tempo, field pessoas` there, fields by drawer key as `:GROUP: field status` names one, and `:SHOW: none` for a sorted list that hides its sort's field. Say yes or another form, and both are one build.
   Your answer, 2026-10-14: yes, as proposed: `:SHOW: path`, after `:FILTER:`, written only when it differs from the default.
+  Status: done 2026-10-14, with row details. View… on a search node has a Paths switch; each result then shows its path above it, as a References entry does: its place outside the Library, the oldest if several, a crumb opening that place. `:SHOW: path` in the drawer. [`docs/plans/views.md`](docs/plans/views.md), `views.test.ts`, `e2e/views.spec.ts`.
 
 ### Graph
 

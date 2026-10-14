@@ -171,6 +171,7 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
     if (view.sort !== null) out.push(`:SORT: ${view.sort}\n`)
     if (view.group !== null) out.push(`:GROUP: ${view.group}\n`)
     if (view.filter !== null) out.push(`:FILTER: ${view.filter}\n`)
+    if (view.show !== null) out.push(`:SHOW: ${view.show}\n`)
   }
   if (templateTag !== undefined && templateTag !== '') {
     out.push(`:TEMPLATE_TAG: ${templateTag}\n`)

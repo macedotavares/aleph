@@ -41,7 +41,7 @@ import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repair
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
-import { readDrawerView } from '../services/views.js'
+import { readDrawerView, writeViewRow } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { namesColumn, normalizeNames } from '../services/names.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -454,10 +454,6 @@ function loadBlockTree(
   const insertHidden = db.prepare(
     'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
   )
-  const insertView = db.prepare(
-    'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, updated_at) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
-  )
   const insertValueBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
@@ -743,17 +739,7 @@ function loadBlockTree(
     // The list's view (V1, docs/plans/views.md). A field named by a key that
     // names no definition is dropped, and the rest of the view stays.
     const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
-    if (view !== null) {
-      insertView.run(
-        blockId,
-        view.sort?.by ?? null,
-        view.sort?.propertyId ?? null,
-        view.sort?.desc === true ? 1 : 0,
-        view.groupPropertyId,
-        view.hideDone ? 1 : 0,
-        now,
-      )
-    }
+    if (view !== null) writeViewRow(db, blockId, view, now)
 
     parentStack.push([block.level, blockId])
 

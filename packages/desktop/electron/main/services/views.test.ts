@@ -1,6 +1,8 @@
 // A list's view (V1, docs/plans/views.md): kept in the file as `:SORT:`,
-// `:GROUP:` and `:FILTER:`, read back as written; a list in its view keeps
-// your order and gives each row its place and group; done tasks hidden.
+// `:GROUP:`, `:FILTER:` and `:SHOW:`, read back as written; a list in its
+// view keeps your order and gives each row its place and group, and the
+// values of the fields it shows; done tasks hidden; a search node's results
+// with their paths.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -13,6 +15,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getChildren } from './placements.js'
+import { executeSearchQuery, getSearchQuery } from './search.js'
 import { getBlockView, setBlockView } from './views.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
@@ -54,11 +57,11 @@ const SOURCE =
   h(5, 'Doing', DOING) +
   h(3, 'doses', DOSES, ':TYPE: number\n:MULTI: false\n')
 
-function withWorkspace(fn: (ctx: Ctx, db: Database) => void): void {
+function withWorkspace(fn: (ctx: Ctx, db: Database) => void, source = SOURCE): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-views-'))
   const db = openDatabase(dir)
   try {
-    loadWorkspace(db, SOURCE)
+    loadWorkspace(db, source)
     fn({ db, requestOrgSync: () => {} } as Ctx, db)
   } finally {
     db.close()
@@ -78,6 +81,8 @@ describe("a list's view", () => {
         sort: { by: 'field', propertyId: STATUS, desc: true },
         groupPropertyId: STATUS,
         hideDone: true,
+        showFields: null,
+        showPath: false,
       })
       const drawer = drawerOf(serializeWorkspace(db), LIST)
       expect(drawer).toContain(':SORT: field status desc\n:GROUP: field status\n:FILTER: hide-done\n')
@@ -108,7 +113,7 @@ describe("a list's view", () => {
 
   it('sorts by text, either way, and the rows with no text last', () => {
     withWorkspace((ctx) => {
-      setBlockView(ctx, LIST, { sort: { by: 'text', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false })
+      setBlockView(ctx, LIST, { sort: { by: 'text', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
       const shown = [...getChildren(ctx, LIST)].sort((a, b) => a.view!.rank - b.view!.rank)
       expect(shown.map(r => r.block.content)).toEqual(['Pear', 'Fig', 'Date', 'Apple'])
       expect(shown.every(r => r.view!.group === null)).toBe(true)
@@ -128,7 +133,7 @@ describe("a list's view", () => {
 
   it('groups rows with no value last, under "No status"', () => {
     withWorkspace((ctx) => {
-      setBlockView(ctx, LIST, { sort: null, groupPropertyId: STATUS, hideDone: false })
+      setBlockView(ctx, LIST, { sort: null, groupPropertyId: STATUS, hideDone: false, showFields: null, showPath: false })
       const shown = [...getChildren(ctx, LIST)].sort((a, b) => a.view!.rank - b.view!.rank)
       expect(shown.map(r => [r.view!.group?.label, r.block.content])).toEqual([
         ['To do', 'Pear'],
@@ -141,7 +146,7 @@ describe("a list's view", () => {
 
   it('groups equal values that are blocks of their own as one, under a label', () => {
     withWorkspace((ctx) => {
-      setBlockView(ctx, LIST, { sort: null, groupPropertyId: DOSES, hideDone: false })
+      setBlockView(ctx, LIST, { sort: null, groupPropertyId: DOSES, hideDone: false, showFields: null, showPath: false })
       const shown = [...getChildren(ctx, LIST)].sort((a, b) => a.view!.rank - b.view!.rank)
       expect(shown.map(r => [r.view!.group?.label, r.block.content])).toEqual([
         ['2', 'Apple'],
@@ -152,6 +157,118 @@ describe("a list's view", () => {
       const fours = shown.filter(r => r.view!.group?.label === '4').map(r => r.view!.group)
       expect(new Set(fours.map(g => g!.key)).size).toBe(1)
       expect(fours.every(g => g!.nodeId === null)).toBe(true)
+    })
+  })
+})
+
+describe('what a list shows', () => {
+  const SORTED = { sort: { by: 'field' as const, propertyId: DOSES, desc: false }, groupPropertyId: null, hideDone: false }
+  const details = (ctx: Ctx) =>
+    Object.fromEntries(getChildren(ctx, LIST).map(r => [r.block.content, (r.view?.details ?? []).map(d => `${d.name}: ${d.values.join(', ')}`)]))
+
+  it("shows the sort's field on each row by itself, and writes no :SHOW:", () => {
+    withWorkspace((ctx, db) => {
+      setBlockView(ctx, LIST, { ...SORTED, showFields: null, showPath: false })
+      expect(details(ctx)).toEqual({ Pear: ['doses: 4'], Apple: ['doses: 2'], Fig: ['doses: 4'], Date: ['doses: 4'] })
+      expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain(':SHOW:')
+    })
+  })
+
+  it('writes the whole list once it differs, and reads it back', () => {
+    withWorkspace((ctx, db) => {
+      setBlockView(ctx, LIST, { ...SORTED, showFields: [DOSES, STATUS], showPath: false })
+      // An option shows as its text; a row with no value in a field shows nothing for it.
+      expect(details(ctx)).toEqual({
+        Pear: ['doses: 4', 'status: To do'],
+        Apple: ['doses: 2', 'status: Doing'],
+        Fig: ['doses: 4'],
+        Date: ['doses: 4', 'status: To do'],
+      })
+      const out = serializeWorkspace(db)
+      expect(drawerOf(out, LIST)).toContain(':SORT: field doses\n:SHOW: field doses, field status\n')
+      withWorkspace((_ctx, again) => {
+        expect(getBlockView(again, LIST)).toEqual({ sort: SORTED.sort, groupPropertyId: null, hideDone: false, showFields: [DOSES, STATUS], showPath: false })
+        expect(serializeWorkspace(again)).toBe(out)
+      }, out)
+    })
+  })
+
+  it("hides the sort's field as none", () => {
+    withWorkspace((ctx, db) => {
+      setBlockView(ctx, LIST, { ...SORTED, showFields: [], showPath: false })
+      expect(Object.values(details(ctx)).every(d => d.length === 0)).toBe(true)
+      const out = serializeWorkspace(db)
+      expect(drawerOf(out, LIST)).toContain(':SHOW: none\n')
+      withWorkspace((_ctx, again) => expect(getBlockView(again, LIST)?.showFields).toEqual([]), out)
+    })
+  })
+
+  it('keeps a list equal to the default as the default', () => {
+    withWorkspace((ctx, db) => {
+      setBlockView(ctx, LIST, { ...SORTED, showFields: [DOSES], showPath: false })
+      expect(getBlockView(db, LIST)?.showFields).toBeNull()
+      // Then a sort by text shows nothing, as a load of the file would.
+      setBlockView(ctx, LIST, { ...getBlockView(db, LIST)!, sort: { by: 'text', propertyId: null, desc: false } })
+      expect(Object.values(details(ctx)).every(d => d.length === 0)).toBe(true)
+      expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain(':SHOW:')
+    })
+  })
+
+  it('names its fields by their drawer keys, which a rename moves', () => {
+    withWorkspace((ctx, db) => {
+      setBlockView(ctx, LIST, { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS], showPath: false })
+      updatePropertyDefinition(ctx, STATUS, { name: 'stage' })
+      expect(drawerOf(serializeWorkspace(db), LIST)).toContain(':SHOW: field stage\n')
+    })
+  })
+
+  it('refuses a field that is not one', () => {
+    withWorkspace((ctx) => {
+      expect(() => setBlockView(ctx, LIST, { ...SORTED, showFields: [PEAR], showPath: false })).toThrow()
+    })
+  })
+
+  describe("a search node's paths", () => {
+    const PLACES = 'vw000000-0000-4000-a000-000000000060'
+    const LISBON = 'vw000000-0000-4000-a000-000000000061'
+    const PORTO = 'vw000000-0000-4000-a000-000000000062'
+    const CITIES = 'vw000000-0000-4000-a000-000000000063'
+    const CITY = 'vw000000-0000-4000-a000-000000000064'
+    const QUERY = '{"filter":{"kind":"tag","op":"has-any","tags":["city"]}}'
+    const source = (show: string) =>
+      h(1, 'Root', ROOT) +
+      h(2, 'Home', HOME) +
+      h(3, 'Places', PLACES) +
+      h(4, 'Lisbon  :city:', LISBON) +
+      h(4, 'Porto  :city:', PORTO) +
+      h(3, 'Cities', CITIES, `:KIND: search\n:QUERY: ${QUERY}\n${show}`) +
+      h(2, 'Tags', TAGS) +
+      h(3, 'city', CITY)
+
+    const results = async (ctx: Ctx) => executeSearchQuery(ctx, CITIES, getSearchQuery(ctx, CITIES)!)
+
+    it('gives each result the place it lives, written as path', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'aleph-views-'))
+      const db = openDatabase(dir)
+      try {
+        loadWorkspace(db, source(':SHOW: path\n'))
+        const ctx = { db, requestOrgSync: () => {} } as Ctx
+        expect(getBlockView(db, CITIES)?.showPath).toBe(true)
+        const rows = await results(ctx)
+        const paths = rows.map(r => [r.block.content, r.view?.path?.map(a => a.content)])
+        expect(paths.sort()).toEqual([
+          ['Lisbon', ['Home', 'Places']],
+          ['Porto', ['Home', 'Places']],
+        ])
+        expect(drawerOf(serializeWorkspace(db), CITIES)).toContain(':SHOW: path\n')
+        setBlockView(ctx, CITIES, { ...getBlockView(db, CITIES)!, showPath: false })
+        expect(getBlockView(db, CITIES)).toBeNull()
+        expect((await results(ctx)).every(r => r.view?.path === undefined)).toBe(true)
+        expect(drawerOf(serializeWorkspace(db), CITIES)).not.toContain(':SHOW:')
+      } finally {
+        db.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
     })
   })
 })
@@ -185,7 +302,7 @@ describe('a tag, a field and their containers', () => {
       expect(options.map(r => r.block.content)).toEqual(['Slow', 'Fast'])
       expect(options.every(r => r.view === undefined)).toBe(true)
       expect(getChildren(ctx, TAGS).find(r => r.block.id === TAG)?.block.view).toBeUndefined()
-      expect(() => setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false })).toThrow()
+      expect(() => setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })).toThrow()
       // A container's stays in the file as written; a tag's and a
       // definition's drawers never carried one.
       const out = serializeWorkspace(db)
