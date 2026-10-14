@@ -74,6 +74,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [FEATURE] A web link with a label: a selection becomes `[[https://…][text]]`, Org's own form, which Emacs opens. Filed 2026-10-12 from the selection toolbar's extras, your answer: on its own.
   Claude, filing: Aleph reads bare web addresses today (`lib/render-links.ts`), and links with a label only to nodes (`id:`) and files (`file:`), so this is a link form in the reader, the writer, the renderer and the editor: drawn as the label, opened with Cmd+click as a bare address is, its address edited where a pill's label is. Then a Link button choice in the toolbar, node or address.
   Your answer, 2026-10-13: a URL pasted over selected text makes it the label of a link to that address, as in Notion and Obsidian, and the toolbar's Link picker takes a typed or pasted address beside its node search. Cmd+click opens it; Link on a selection inside it edits the address.
+  Claude, 2026-10-14, autopilot: sized, not started. It reaches the link tokenizer (`render-links.ts`), the editor's DOM serialisation, paste, the toolbar's Link picker, Cmd+click, the main process's link stripping (search text, labels) and the rows clipboard, on the pill and caret surface; a session with you near, for the feel of editing inside a label.
 - [ ] [FEATURE] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
   Your note, 2026-10-05, with the Trash view: the Trash merges exact duplicates from the same place; consider the same merge everywhere later.
   Your answer, 2026-10-08: a clean-up you run. A list of nodes that share a name and a tag, each merged on your say (links, fields and children joined, one undo step), and "Merge into…" on the row menu. Nothing merges on its own: two "Notes" rows in two places aren't duplicates.
@@ -155,6 +156,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 - [ ] [IMPROVEMENT] Render the graph on a canvas, for 60fps zoom at real size. The SVG view repaints ~2,800 elements a frame on `showoff.org`, so zoom runs near 30fps. Filed 2026-10-01, by Claude, from the hover fix above.
   Your answer, 2026-10-13: Canvas 2D by hand: d3-force and d3-zoom kept, nodes, edges and labels drawn on one canvas, hover and click by hit-testing, no new dependency.
+  Claude, 2026-10-14, autopilot: sized, not started. `GraphView.tsx` (1,950 lines) draws more than nodes, edges and labels: the semantic zoom's per-label fades, tag rings and the tag glyph, gradient edges, a hovered node raising its neighbours, d3-drag with undoable positions, search and focus highlights, the tuning panel; `tag-colours.spec.ts` and the graph specs read its SVG. A stage of its own, with a look at the result side by side.
 
 ### Calendar & dates
 
