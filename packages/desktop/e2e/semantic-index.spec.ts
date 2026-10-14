@@ -1,7 +1,9 @@
 // The semantic index in the packaged app (docs/plans/s2-semantic-index.md):
 // the worker indexes the workspace in the background, a search by meaning
 // finds a note whatever its words or language, an edit is searchable after
-// the save, and the vectors outlive a relaunch.
+// the save, and the vectors outlive a relaunch. Searched through Cmd+F's one
+// list (`search_all`, docs/plans/s3-search-box.md), which asks the index for
+// a query of three letters or more; its own channel went with the two lists.
 
 import { expect, test } from '@playwright/test'
 import { existsSync, readdirSync } from 'node:fs'
@@ -43,7 +45,7 @@ async function indexed(page: Page): Promise<SemanticStatus> {
 }
 
 const search = async (page: Page, query: string) =>
-  (await invoke<BlockWithPlacement[]>(page, 'semantic_search', { query, limit: 3 })).map((r) => r.block.id)
+  (await invoke<BlockWithPlacement[]>(page, 'search_all', { query, limit: 3 })).map((r) => r.block.id)
 
 test.describe('the semantic index', () => {
   test('indexes the workspace, finds by meaning, keeps up with an edit, and outlives a relaunch', async () => {
