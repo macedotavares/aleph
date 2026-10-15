@@ -223,6 +223,19 @@ export function dateValueLabel(v: DateValue): string {
   return `${first} – ${last}`
 }
 
+/**
+ * A Date value's own block reads as the cell shows it: its whole text is
+ * the active Org stamp the file keeps (DT1), and wherever the block is
+ * named (its page's title, the graph, a crumb, a search result, a pin, a
+ * tab) it reads "Thursday, 8 October", not `<2026-10-08 Thu>`. Null for a
+ * block that is not one stamp; a repeater or a warning in the stamp is
+ * left out, as the cell leaves it out.
+ */
+export function dateBlockLabel(content: string): string | null {
+  const parsed = parseOrgDate(content)
+  return parsed === null ? null : dateValueLabel(parsed.value)
+}
+
 
 // --- a typed time ----------------------------------------------------------------
 

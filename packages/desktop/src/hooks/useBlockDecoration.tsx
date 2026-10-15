@@ -9,7 +9,7 @@
 
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { calendarLabel, type Block, type BlockKind, type BlockRole, type Placement } from '@aleph/shared'
+import { calendarLabel, dateBlockLabel, type Block, type BlockKind, type BlockRole, type Placement } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { applyOverrides, defaultsFor, type Decoration } from '../lib/decoration.js'
 import { getBlockRole } from '../lib/block-role.js'
@@ -58,6 +58,12 @@ export function useBlockDecoration(input: BlockDecorationInput): {
       decoration = {
         ...decoration,
         contentLabel: calendarLabel(role.depth, input.block.content) ?? input.block.content,
+      }
+    }
+    if (role.role === 'date-value') {
+      decoration = {
+        ...decoration,
+        contentLabel: dateBlockLabel(input.block.content) ?? input.block.content,
       }
     }
     if (role.role === 'anchor') {

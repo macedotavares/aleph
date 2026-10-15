@@ -67,6 +67,8 @@ export const CONTAINER_KINDS: readonly BlockKind[] = [
 //   2. search — block.kind === 'search'
 //   3. code — block.kind === 'code' (C3)
 //   3b. trail — block.kind === 'trail' (TR1)
+//   3c. date-value — the block's whole text is an active Org stamp: a Date
+//       value's own block (DT1), read as the cell shows it
 //   4. calendar — DAYS_BLOCK_ID appears in the ancestor chain
 //   5. property-definition — placement.parent_id === PROPERTIES_BLOCK_ID
 //   6. regular — default
@@ -75,6 +77,7 @@ export type BlockRole =
   | { role: 'search' }
   | { role: 'code' }
   | { role: 'trail' }
+  | { role: 'date-value' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
   | { role: 'anchor'; anchor: 'root' | 'home' | 'library' | 'days' | 'tags' | 'properties' }

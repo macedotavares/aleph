@@ -35,6 +35,22 @@ export async function waitForGraph(page: Page): Promise<GraphSnapshot> {
   return graphScene(page)
 }
 
+/** Waits for the layout to come to rest: two reads apart agree. */
+export async function waitForSettled(page: Page): Promise<GraphSnapshot> {
+  let last = await waitForGraph(page)
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(400)
+    const next = await graphScene(page)
+    const moved = next.nodes.some((n, j) => {
+      const was = last.nodes[j]
+      return was === undefined || Math.hypot(n.x - was.x, n.y - was.y) > 0.5
+    })
+    last = next
+    if (!moved) return next
+  }
+  return last
+}
+
 /** One node of the scene, by id. */
 export async function graphNode(page: Page, id: string): Promise<GraphNodeSnapshot> {
   const node = (await graphScene(page)).nodes.find(n => n.id === id)

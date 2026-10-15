@@ -347,12 +347,16 @@ export function defaultsFor(role: BlockRole): Decoration {
         task: false,
         mentions: true,
       }
+    // A Date value's own block (DT1) reads as a calendar day does: a label
+    // in place of an editor, the value changed through its holder's picker.
+    case 'date-value':
     case 'calendar':
       return {
         bullet: 'calendar-readonly',
         // Populated by useBlockDecoration with the formatted day label
-        // when role.depth === 'day'. For year/month, label stays the
-        // raw content (year string or month name).
+        // when role.depth === 'day', and with the date a Date value's
+        // block holds. For year/month, label stays the raw content (year
+        // string or month name).
         contentLabel: null,
         contentCell: null,
         trailingChips: [],

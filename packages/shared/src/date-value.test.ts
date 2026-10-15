@@ -6,6 +6,7 @@ import {
   setRepeater,
   dateValueDayList,
   dateValueDays,
+  dateBlockLabel,
   dateValueLabel,
   formatDateValue,
   formatOrgDate,
@@ -90,6 +91,18 @@ describe('a Date value', () => {
       'Thursday, 8 October, 22:00 – Friday, 9 October, 01:00',
     )
     expect(label('2026-10-08/2026-10-10')).toBe('Thursday, 8 October – Saturday, 10 October')
+  })
+
+  it("names a Date value's block as the cell shows it", () => {
+    expect(dateBlockLabel('<2026-10-08 Thu>')).toBe('Thursday, 8 October')
+    expect(dateBlockLabel(' <2026-10-08 Thu 14:00-15:30> ')).toBe('Thursday, 8 October, 14:00–15:30')
+    expect(dateBlockLabel('<2026-10-08 Thu>--<2026-10-10 Sat>')).toBe('Thursday, 8 October – Saturday, 10 October')
+    // A repeater stays off the name, as it stays off the cell.
+    expect(dateBlockLabel('<2026-10-15 Thu 09:00 +1w>')).toBe('Thursday, 15 October, 09:00')
+    // Text around a stamp, an inactive stamp, a day heading: not a date block.
+    expect(dateBlockLabel('Meeting <2026-10-08 Thu>')).toBeNull()
+    expect(dateBlockLabel('[2026-10-08 Thu]')).toBeNull()
+    expect(dateBlockLabel('2026-10-08 Thursday')).toBeNull()
   })
 
   it('reads a time as people type it', () => {

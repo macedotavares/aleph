@@ -27,6 +27,7 @@ import {
   type InlinePiece,
   type InlineSegment,
   type OrgCodeMark,
+  dateBlockLabel,
 } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
@@ -395,6 +396,9 @@ export function contentToVisibleText(content: string): string {
  */
 export function blockTitleText(block: { content: string; kind?: string | null }): string {
   if (block.kind === 'code') return codeTitle(block.content)
+  // A Date value's own block (DT1) reads as the cell shows it.
+  const date = dateBlockLabel(block.content)
+  if (date !== null) return date
   const text = flattenLabel(block.content)
   const untitled = untitledLabel(block.kind)
   return untitled !== undefined && text.trim() === '' ? untitled : text

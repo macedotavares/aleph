@@ -15,6 +15,7 @@ const ROLES: BlockRole[] = [
   { role: 'search' },
   { role: 'property-definition' },
   { role: 'calendar', depth: 'day' },
+  { role: 'date-value' },
   { role: 'anchor', anchor: 'library' },
 ]
 

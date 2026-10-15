@@ -243,6 +243,15 @@ describe('file links', () => {
   })
 })
 
+describe("blockTitleText for a Date value's block", () => {
+  it('reads the stamp as the cell shows it', () => {
+    expect(blockTitleText({ content: '<2026-10-08 Thu>', kind: null })).toBe('Thursday, 8 October')
+    expect(blockTitleText({ content: '<2026-10-08 Thu 14:00-15:30>' })).toBe('Thursday, 8 October, 14:00–15:30')
+    // A stamp among text is text, as before.
+    expect(blockTitleText({ content: 'Call <2026-10-08 Thu>', kind: null })).toBe('Call <2026-10-08 Thu>')
+  })
+})
+
 describe('blockTitleText for kinds that name themselves', () => {
   it('names an empty search node and an empty trail by their kind, and nothing else', () => {
     expect(blockTitleText({ content: '', kind: 'search' })).toBe('Untitled search')

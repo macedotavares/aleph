@@ -3,7 +3,7 @@
 // references / breadcrumb components.
 // ---------------------------------------------------------------------------
 
-import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, calendarLabel, displayTagName, readDayHeading, type AncestorEntry, type CalendarLevel } from '@aleph/shared'
+import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, calendarLabel, dateBlockLabel, displayTagName, readDayHeading, type AncestorEntry, type CalendarLevel } from '@aleph/shared'
 import { contentToPlainText } from './render-links.js'
 
 // The day's name is `@aleph/shared`'s, so the main process names it the same.
@@ -37,5 +37,6 @@ export function formatBlockLabel(content: string, ancestors: AncestorEntry[] = [
   // A tag's block, directly under the Tags anchor: its name, with spaces.
   if (ancestors[ancestors.length - 1]?.blockId === TAGS_BLOCK_ID) return displayTagName(content)
   const level = calendarLevelOf(ancestors)
-  return (level === null ? null : calendarLabel(level, content)) ?? contentToPlainText(content)
+  // A Date value's own block (DT1) reads as the cell shows it.
+  return (level === null ? null : calendarLabel(level, content)) ?? dateBlockLabel(content) ?? contentToPlainText(content)
 }

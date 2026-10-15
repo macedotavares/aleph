@@ -3036,8 +3036,9 @@ One global graph.
 - **Left out**: anchors, trashed blocks, rows whose only content is one link,
   and anything touching a tag's `Fields` container.
 - **Labels**: the block's text, links read as their labels, cut at 80
-  characters; days read "Friday, 25 September"; an empty block reads
-  "(empty)". On the canvas a label wraps onto at most two lines and ends in
+  characters; days read "Friday, 25 September", and a Date value's own
+  block (§7, DT1) reads as its cell does, "Thursday, 8 October, 14:00"; an
+  empty block reads "(empty)". On the canvas a label wraps onto at most two lines and ends in
   "…" past them; the tooltip holds the whole of it.
 
 "Show in graph" in the row menu opens the same graph framed on that node and

@@ -1055,6 +1055,12 @@ body.outliner-dnd-active * {
   margin: 0 0 var(--space-5) 0;
 }
 
+/* A Date value's own block (DT1): its stamp as the cell shows it, read
+   only; the value is changed through the picker on its holder. */
+.hoist-title--date {
+  cursor: default;
+}
+
 /* A hoisted code block (C3): its code where the title goes, at the body's
    size on the code ground, read-only; it is edited as its row. */
 .hoist-title-morph:has(> .hoist-title[data-code]) {

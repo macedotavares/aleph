@@ -12,7 +12,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, calendarLabel, codeTitle, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { calendarDayDates } from './calendar-blocks.js'
 import { DATE_FIELD_SQL } from './date-values.js'
@@ -425,6 +425,12 @@ export function getGraphData(ctx: Ctx): GraphData {
       continue
     }
     const raw = blockContent.get(id) ?? ''
+    // A Date value's own block (DT1) reads as the cell shows it.
+    const date = codeBlockIds.has(id) ? null : dateBlockLabel(raw)
+    if (date !== null) {
+      blockLabels.set(id, date)
+      continue
+    }
     // Links as their labels, inline code as its text (C2); a code block by
     // its first line (C3).
     const rendered = codeBlockIds.has(id) ? codeTitle(raw) : plainInline(renderInlineLinks(raw))

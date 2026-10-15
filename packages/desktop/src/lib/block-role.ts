@@ -9,6 +9,7 @@
 import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
 import {
   FIELDS_KIND,
+  dateBlockLabel,
   ROOT_BLOCK_ID,
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
@@ -27,7 +28,7 @@ const ANCHOR_ROLE: Record<string, Extract<BlockRole, { role: 'anchor' }>> = {
 }
 
 export function getBlockRole(
-  block: Pick<Block, 'id' | 'kind'>,
+  block: Pick<Block, 'id' | 'kind'> & { content?: string },
   placement: Pick<Placement, 'parentId'> | null,
   ancestorIds: string[],
   /**
@@ -62,6 +63,11 @@ export function getBlockRole(
 
   // 3b. Trail (TR1) — by data-layer kind, wherever it sits.
   if (block.kind === 'trail') return { role: 'trail' }
+
+  // 3c. A Date value's own block (DT1): its whole text is the active Org
+  //     stamp the file keeps. It reads as the cell shows it, read-only: the
+  //     value is changed through the picker on its holder.
+  if (block.content !== undefined && dateBlockLabel(block.content) !== null) return { role: 'date-value' }
 
   // 4. Calendar — DAYS_BLOCK_ID appears in the ancestor chain.
   //    Depth from Days determines year/month/day: parent of a year is Days,

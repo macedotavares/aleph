@@ -672,7 +672,10 @@ function OutlineItemRow({
     bump,
   ])
 
-  const isCalendarBlock = decoration.bullet === 'calendar-readonly'
+  // A row with a content cell is that cell, whatever its block's role: a
+  // Date value's own block takes the calendar's read-only render where it
+  // is named as a row, and stays its holder's date cell in the table.
+  const isCalendarBlock = decoration.bullet === 'calendar-readonly' && decoration.contentCell === null
 
   // Rendering + reference counts subscribed to `block:<id>` so the row
   // updates immediately when references/clones are added or removed

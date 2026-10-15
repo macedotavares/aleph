@@ -4,7 +4,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, calendarLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -132,6 +132,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const spellcheck = useSpellcheck()
   // A file node (an image row, a file row) titles its page with the file's name.
   const fileTitle = block && (block.kind ?? null) === null ? parseSoleFileLink(block.content) : null
+  // A Date value's own block (DT1) titles its page as the cell shows it.
+  const dateTitle = block && (block.kind ?? null) === null ? dateBlockLabel(block.content) : null
   const ref = useRef<HTMLDivElement>(null)
   // The row above the first one, in the visible-rows model: a stop the
   // arrows reach, and no row (`lib/visible-rows.ts`).
@@ -691,6 +693,11 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           // block id, so nothing that writes the block's text into its
           // editors reaches it, and the title's editor effects find no ref.
           <FileNodeTitle path={fileTitle.path} />
+        ) : dateTitle !== null ? (
+          // A Date value's block: its stamp as the cell shows it, read-only,
+          // the value changed through the picker on its holder. Its own
+          // element with no block id, as a file node's title is.
+          <div className="hoist-title hoist-title--date">{dateTitle}</div>
         ) : (
         <div
           ref={ref}

@@ -18,6 +18,17 @@ function placement(parentId: string | null): Pick<Placement, 'parentId'> {
 }
 
 describe('getBlockRole', () => {
+  it("reads a Date value's own block, one active stamp, as a date wherever it sits", () => {
+    const stamp = { id: 'v1', kind: null, content: '<2026-10-08 Thu 14:00>' }
+    expect(getBlockRole(stamp, null, [])).toEqual({ role: 'date-value' })
+    expect(getBlockRole(stamp, placement('p1'), ['p1'])).toEqual({ role: 'date-value' })
+    // Text around the stamp, or no content to read: a regular row.
+    expect(getBlockRole({ id: 'v2', kind: null, content: 'Call <2026-10-08 Thu>' }, placement('p1'), ['p1'])).toEqual({ role: 'regular' })
+    expect(getBlockRole(block('v3'), placement('p1'), ['p1'])).toEqual({ role: 'regular' })
+    // A kind comes first: a code block holding a stamp is code.
+    expect(getBlockRole({ id: 'v4', kind: 'code', content: '<2026-10-08 Thu>' }, placement('p1'), ['p1'])).toEqual({ role: 'code' })
+  })
+
   it('detects anchor blocks by ID', () => {
     expect(getBlockRole(block(ROOT_BLOCK_ID), placement(null), [])).toEqual({
       role: 'anchor', anchor: 'root',

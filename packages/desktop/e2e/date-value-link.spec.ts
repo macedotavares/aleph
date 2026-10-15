@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { graphNode, waitForSettled } from './graph.js'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -276,6 +277,37 @@ test('a key typed on an empty Date field goes to the picker, which opens with th
     await field.press('Enter')
     await expect(page.locator('.outline-item-row[data-property-value-id] .pill-widget .clone-pill')).toContainText('13:00')
     await expect.poll(() => readOrg(ws)).toMatch(/:when: <\d{4}-\d{2}-\d{2} \w+ 13:00>/)
+  } finally {
+    await ws.close()
+  }
+})
+
+// A Date value's own block, the one holding the stamp, is named as the cell
+// shows it wherever a block is named (filed 2026-10-15, in chat, with
+// screenshots: the graph's node and tooltip read `<2026-06-22 Mon>`, and
+// so did its page's title).
+test("a Date value's block reads as its day: in the graph, and as a page", async () => {
+  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    const scene = await waitForSettled(page)
+    const value = scene.nodes.find(n => n.label.lines.join(' ') === 'Thursday, 24 September')
+    expect(value, 'the value block, named by its day').toBeDefined()
+    expect(scene.nodes.some(n => n.label.lines.join(' ').includes('<2026'))).toBe(false)
+
+    // Its tooltip; the Alt preview, where it is a row; and a double-click
+    // opens its page under the same name, read-only.
+    await page.mouse.move(value!.sx, value!.sy, { steps: 3 })
+    await expect(page.locator('.graph-tooltip-label')).toHaveText('Thursday, 24 September')
+    await page.keyboard.down('Alt')
+    await expect(page.locator('.graph-preview')).toContainText('Thursday, 24 September')
+    await page.keyboard.up('Alt')
+    await page.keyboard.press('Escape')
+    const again = await graphNode(page, value!.id)
+    await page.mouse.dblclick(again.sx, again.sy)
+    await expect(page.locator('.hoist-title')).toHaveText('Thursday, 24 September')
+    await expect(page.locator('.hoist-title')).not.toHaveAttribute('contenteditable', 'true')
   } finally {
     await ws.close()
   }
