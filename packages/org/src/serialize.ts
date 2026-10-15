@@ -175,11 +175,12 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
       if (place !== undefined) out.push(`:NOTER_PAGE: ${place}\n`)
     }
   }
-  // The PDF the clippings under this row belong to (MD2): derived from the
-  // row's link and its children, so `M-x org-noter` on the row in Emacs
-  // opens the PDF beside the notes and follows each clipping to its page.
-  const document = noterDocument(blockId, content, data)
-  if (document !== null) out.push(`:NOTER_DOCUMENT: ${document}\n`)
+  // The PDF a clipping came from (MD2b), or the document a heading names
+  // (an org-noter root; the row a clipping was made under takes its PDF's
+  // path then), so `M-x org-noter` on the row in Emacs opens the PDF beside
+  // the notes and follows each clipping to its page.
+  const document = data.clipDocuments.get(blockId)
+  if (document !== undefined) out.push(`:NOTER_DOCUMENT: ${document}\n`)
   // How the list under it shows (V1), after what a search node lists.
   const view = data.views.get(blockId)
   if (view !== undefined) {
@@ -226,22 +227,6 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
   // The note: body lines after the drawer, before the children.
   for (const line of noteBodyLines(note)) out.push(`${line}\n`)
   return out.join('')
-}
-
-/** A PDF's path in a row's text: the first `[[file:…pdf]` link. */
-const PDF_LINK = /\[\[file:([^\]\n]+?\.pdf)\]/iu
-
-/**
- * The PDF a row's clippings belong to (MD2): the path of the first PDF the
- * row links to, while a quote block with a place stands among its children.
- * Null otherwise, so the key is written only where it means something.
- */
-export function noterDocument(blockId: string, content: string, data: SerializeData): string | null {
-  const children = data.children.get(blockId)
-  if (children === undefined || children.length === 0) return null
-  if (!children.some(child => data.blockKinds.get(child) === QUOTE_KIND && data.clipPlaces.has(child))) return null
-  const m = PDF_LINK.exec(content)
-  return m === null ? null : m[1]!
 }
 
 /**

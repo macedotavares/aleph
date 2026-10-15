@@ -100,7 +100,7 @@ function snapshot(db: Database) {
       .map(b => b.id),
   )
   const blocks = all<Record<string, unknown>>(
-    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place FROM blocks ORDER BY id',
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document FROM blocks ORDER BY id',
   )
     .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
@@ -514,9 +514,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     const { path, kept, rebuilt } = session(
       ctx => {
         updateBlock(ctx, PROJECT, '[[file:assets/paper.pdf][paper.pdf]]', null)
-        clipPassage(ctx, PROJECT, 'From page three.', '(3 . 0.4213)')
-        const first = clipPassage(ctx, PROJECT, 'From page one, with a * star and [[id:' + PERSON + '][Ana]].', '1')
-        clipPassage(ctx, PROJECT, 'Lower on page three.', '(3 0.9 . 0.1)')
+        clipPassage(ctx, PROJECT, 'From page three.', '(3 . 0.4213)', 'assets/paper.pdf')
+        const first = clipPassage(ctx, PROJECT, 'From page one, with a * star and [[id:' + PERSON + '][Ana]].', '1', 'assets/paper.pdf')
+        clipPassage(ctx, PROJECT, 'Lower on page three.', '(3 0.9 . 0.1)', 'assets/paper.pdf')
         createPlacement(ctx, first.block.id, HOME, 'zz')
       },
       ctx => {

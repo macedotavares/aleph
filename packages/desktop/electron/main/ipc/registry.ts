@@ -244,7 +244,8 @@ export const HANDLERS: Record<string, Handler> = {
   // --- code blocks (C3) ------------------------------------------------------
   set_code_header: (c, x) => codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header')),
   // --- clippings from a PDF (MD2) --------------------------------------------
-  clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place')),
+  clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place'), a(x, 'path')),
+  list_clippings: (c, x) => clippings.listClippings(c, a(x, 'path'), a<string | null>(x, 'hostId')),
   get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),

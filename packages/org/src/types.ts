@@ -33,6 +33,12 @@ export interface OrgBlock {
    * heading that is not a quote block (`:KIND: quote`).
    */
   clipPlace: string | null
+  /**
+   * `:NOTER_DOCUMENT:` as written (MD2b): the PDF a clipping came from, or
+   * the document a heading names (an org-noter root; the row a clipping was
+   * made under takes its PDF's path). Null when the drawer has none.
+   */
+  clipDocument: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -195,10 +201,10 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_TODO',
   'TRAILS',
   'LAST_REPEAT',
-  // A clipping's place, and the PDF the clippings under a row belong to
-  // (MD2, docs/plans/media-figures.md). The second is derived at the save
-  // from the row's link and its children, so one typed in Emacs is no
-  // ad-hoc value.
+  // A clipping's place, and the PDF it came from (MD2, MD2b,
+  // docs/plans/media-figures.md): read as the block's own, and derived at
+  // the save for a row with clippings under it, so neither is an ad-hoc
+  // value.
   'NOTER_PAGE',
   'NOTER_DOCUMENT',
 ]

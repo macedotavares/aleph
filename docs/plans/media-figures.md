@@ -229,6 +229,81 @@ Aleph's own, in the lightbox's place for a PDF (`PdfViewer`, from
 Print; highlights as rectangles (an image clipping); editing a clipping's
 place in Aleph (Emacs can); the by-hand quote (phase 3's block styles).
 
+## MD2b — the clipping carries its PDF, pills, highlights (2026-10-15)
+
+Your five points at the first look, the same day, "one step further (or
+two)":
+
+1. **Highlights that stay.** Every time a PDF opens, the viewer marks the
+   passages of every clipping of that PDF, wherever the clippings are:
+   boxes over the page where the passage's text is found in the page's
+   text layer (exact ranges, whitespace and hyphenation aside), in the
+   marker's yellow thinned, multiplied so the ink stays; the clipping the
+   viewer opened on pulses. A passage no longer found (the quote was
+   edited) draws no box. A new clip paints at once. The marks are drawn
+   from the org file's clippings and never written into the PDF, which is
+   the user's document; writing real annotations into the file (pdf.js
+   can save them, and Preview would show them) rewrites that document, so
+   it waits for your word.
+2. **A quote row is a pill.** One click selects it whole, Enter or a
+   double-click edits its text, two Backspaces delete it; typing beside it
+   does nothing. Tab and Shift+Tab, the moves, Enter for a sibling,
+   Alt+Enter for a note stay the row's. The left rule stays on the pill.
+3. **The clipping carries its PDF.** `:NOTER_DOCUMENT:` in the clipping's
+   own drawer, after `:NOTER_PAGE:` (org-noter honours the key on any
+   heading); `blocks.clip_document`. The mark opens the PDF from it
+   wherever the row is; a clipping from before this (no key of its own)
+   and an org-noter note still find the PDF up the tree. A heading's own
+   key is kept as read, on any heading, so an org-noter root's survives a
+   save, and the row a clipping is made under takes its PDF's path once,
+   when its text links it. Nothing is derived at the save any more: the
+   kept index must equal a rebuild, and a key derived at the save came back
+   from the file as the row's own. Clips made from a viewer opened at a
+   moved clipping land under
+   the nearest row above holding the PDF, else the PDF's file node, else
+   the clipping's parent.
+4. **The mark aligns with the reference count**: the count's placement
+   (the first line's centre, a 20px box at the row's right), before it.
+5. **The mark is an arrow**, Fluent's `arrow_up_right`, the tooltip naming
+   the file and the page; the page number meant little once the clipping
+   left the PDF's row.
+6. **A hoisted PDF lists its clippings as references**, wherever they are
+   (your sixth point, the same hour): a Clippings group in References,
+   each clipping as its row, in page order, read from `:NOTER_DOCUMENT:`
+   and, for a clipping from before it carried one, its place under the
+   PDF's row.
+
+### MD2b, as built (2026-10-15)
+
+- `blocks.clip_document` (V4), `Block.clipDocument`, `OrgBlock.clipDocument`;
+  the parser reads `:NOTER_DOCUMENT:` on any heading and the serializer
+  writes a block's own, after `:NOTER_PAGE:` on a quote. `clipPassage`
+  stores the path on the clipping and, once, on the host when its text
+  links the PDF; `listClippings(path, hostId)` lists a PDF's clippings for
+  the viewer; `getBlockReferences` adds the `clippings` group for a block
+  whose text holds a PDF link.
+- The viewer draws every clipping's mark on its page as the page's text
+  layer renders (`paintPage`): the page's text is the spans joined by line
+  breaks, `findPassage` (`lib/pdf-passage.ts`) finds the passage in it
+  whatever the line breaks and hyphenation, and a `Range` over each
+  span's share gives the boxes, drawn into `.pdf-clip-layer` under the
+  text layer in page fractions, so a zoom keeps them until the page draws
+  again. Measured in the probe: a box equals the text node's rectangle to
+  the pixel. The clipping the viewer opened on pulses; a new clip paints
+  at once.
+- The quote row takes the pill widget with no typing handler, which makes
+  it read-only at rest; the mark (`QuoteBlockTools`) stands before the
+  reference count with its placement, resolves the PDF from the clipping's
+  own document first (the host for further clips: the nearest row above
+  holding it, else the PDF's file node, else the row's parent), and walks
+  the rows above when there is none.
+- Tests: `pdf-passage.test.ts`; `clippings.test.ts` (the document stored,
+  the listing, the references group); the org round trip of the clipping's
+  own key and an org-noter root's; the writer and kept-index cases; the
+  e2e spec drives a clip by a real drag, the pill, a clipping placed
+  elsewhere with its own key opening the PDF at its page, the marks on
+  both pages, and the hoisted PDF's Clippings.
+
 ## MD3 — web embeds
 
 - **Which links**: a row whose whole text is one web link, as a sole

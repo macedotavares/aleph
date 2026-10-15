@@ -12,8 +12,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { createBlock, getBlock } from './blocks.js'
-import { clipPassage, clipPosition } from './clippings.js'
-import { getChildren } from './placements.js'
+import { clipPassage, clipPosition, listClippings } from './clippings.js'
+import { getBlockReferences, getChildren } from './placements.js'
 import { duplicateRows } from './paste-rows.js'
 import { setBlockKind } from './search.js'
 
@@ -80,34 +80,61 @@ describe('where a clipping lands among its siblings', () => {
 describe('a clipping in the index', () => {
   it('is a quote block under the host, in page order, with its place and the host\'s PDF in the file', () => {
     withCtx(ctx => {
-      const third = clipPassage(ctx, PAPER, 'From page three.', '(3 . 0.4213)')
+      const third = clipPassage(ctx, PAPER, 'From page three.', '(3 . 0.4213)', 'assets/paper.pdf')
       expect(third.block).toMatchObject({ kind: 'quote', content: 'From page three.', clipPlace: '(3 . 0.4213)' })
       expect(third.placement.parentId).toBe(PAPER)
-      clipPassage(ctx, PAPER, 'From page one.', '(1 . 0.1)')
-      clipPassage(ctx, PAPER, 'Lower on page\nthree, over two lines.', '(3 . 0.9)')
+      clipPassage(ctx, PAPER, 'From page one.', '(1 . 0.1)', 'assets/paper.pdf')
+      clipPassage(ctx, PAPER, 'Lower on page\nthree, over two lines.', '(3 . 0.9)', 'assets/paper.pdf')
       const order = getChildren(ctx, PAPER).map(c => c.block.content)
       expect(order).toEqual(['My own note under the PDF', 'From page one.', 'From page three.', 'Lower on page three, over two lines.'])
       expect(getBlock(ctx, third.block.id).clipPlace).toBe('(3 . 0.4213)')
 
       const text = serializeWorkspace(ctx.db)
       expect(text).toMatch(/\*\*\* \[\[file:assets\/paper\.pdf\]\[paper\.pdf\]\]\n:PROPERTIES:\n(?::[^\n]+\n)*:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)
-      expect(text).toContain(':KIND: quote\n:NOTER_PAGE: (3 . 0.4213)\n:END:\n#+begin_quote\nFrom page three.\n#+end_quote\n')
-      // The row with the link amid its text has no clipping: no key.
-      expect(text.split('NOTER_DOCUMENT').length).toBe(2)
+      expect(text).toContain(':KIND: quote\n:NOTER_PAGE: (3 . 0.4213)\n:NOTER_DOCUMENT: assets/paper.pdf\n:END:\n#+begin_quote\nFrom page three.\n#+end_quote\n')
+      // The host's own key and one per clipping; the row with the link amid
+      // its text has no clipping: no key.
+      expect(text.split('NOTER_DOCUMENT').length).toBe(5)
+      expect(text).not.toMatch(/Reading \[\[file:assets\/paper\.pdf\]\[the paper\]\] today\n:PROPERTIES:\n(?::[^\n]+\n)*:NOTER_DOCUMENT:/u)
+    })
+  })
+
+  it('carries its PDF, and lists with every clipping of the PDF wherever it is (MD2b)', () => {
+    withCtx(ctx => {
+      const under = clipPassage(ctx, PAPER, 'Under the PDF.', '(2 . 0.5)', 'assets/paper.pdf')
+      const elsewhere = clipPassage(ctx, AMID, 'Clipped from the row amid text.', '(1 . 0.25)', 'assets/paper.pdf')
+      expect(getBlock(ctx, under.block.id).clipDocument).toBe('assets/paper.pdf')
+      const text = serializeWorkspace(ctx.db)
+      expect(text).toContain(':NOTER_PAGE: (2 . 0.5)\n:NOTER_DOCUMENT: assets/paper.pdf\n:END:\n#+begin_quote\nUnder the PDF.\n#+end_quote\n')
+      // Listed for the PDF, from either row.
+      const listed = listClippings(ctx, 'assets/paper.pdf', PAPER).map(c => c.id).sort()
+      expect(listed).toEqual([under.block.id, elsewhere.block.id].sort())
+      expect(listClippings(ctx, 'assets/other.pdf', null)).toEqual([])
+      // A quote under the host with a place and no PDF of its own, from
+      // before a clipping carried one, is the host's.
+      const legacy = createBlock(ctx, 'An older clipping.', null, PAPER, 'zy')
+      ctx.db.prepare("UPDATE blocks SET kind = 'quote', clip_place = '3' WHERE id = ?").run(legacy.block.id)
+      expect(listClippings(ctx, 'assets/paper.pdf', PAPER).map(c => c.id)).toContain(legacy.block.id)
+      expect(listClippings(ctx, 'assets/paper.pdf', null).map(c => c.id)).not.toContain(legacy.block.id)
+      // The hoisted PDF lists them all as references, in page order.
+      const refs = getBlockReferences(ctx, PAPER, 50, 0, 50, 0, 50, 0, null)
+      expect(refs.clippings.map(e => e.block.content)).toEqual(['Clipped from the row amid text.', 'Under the PDF.', 'An older clipping.'])
+      expect(refs.clippings[0]!.block.clipDocument).toBe('assets/paper.pdf')
+      expect(getBlockReferences(ctx, NOTE, 50, 0, 50, 0, 50, 0, null).clippings).toEqual([])
     })
   })
 
   it('refuses an empty passage, a place it cannot read, and a host that is gone', () => {
     withCtx(ctx => {
-      expect(() => clipPassage(ctx, PAPER, '  \n ', '(1 . 0.5)')).toThrow()
-      expect(() => clipPassage(ctx, PAPER, 'Text', 'page 1')).toThrow()
-      expect(() => clipPassage(ctx, 'd2000000-0000-4000-a000-0000000000ff', 'Text', '1')).toThrow()
+      expect(() => clipPassage(ctx, PAPER, '  \n ', '(1 . 0.5)', 'assets/paper.pdf')).toThrow()
+      expect(() => clipPassage(ctx, PAPER, 'Text', 'page 1', 'assets/paper.pdf')).toThrow()
+      expect(() => clipPassage(ctx, 'd2000000-0000-4000-a000-0000000000ff', 'Text', '1', 'assets/paper.pdf')).toThrow()
     })
   })
 
   it('keeps its place through a Duplicate, and loses it when it stops being a quote', () => {
     withCtx(ctx => {
-      const made = clipPassage(ctx, PAPER, 'A passage.', '(2 . 0.5)')
+      const made = clipPassage(ctx, PAPER, 'A passage.', '(2 . 0.5)', 'assets/paper.pdf')
       const copies = duplicateRows(ctx, { rows: [{ placementId: made.placement.id, blockId: made.block.id }] })
       const copy = getBlock(ctx, copies.rows[0]!.blockId)
       expect(copy).toMatchObject({ kind: 'quote', content: 'A passage.', clipPlace: '(2 . 0.5)' })

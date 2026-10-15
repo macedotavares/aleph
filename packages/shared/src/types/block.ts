@@ -135,6 +135,11 @@ export interface Block {
   // it). Absent on a quote block made by hand, and on every other block.
   // Carried by `getBlock` and `getChildren`, like the note.
   clipPlace?: string
+  // The PDF a clipping came from (MD2b): `:NOTER_DOCUMENT:` as written, the
+  // path the row's link holds (`assets/paper.pdf`). Kept on any block that
+  // carries the key (an org-noter root heading has one). Absent otherwise.
+  // Carried by `getBlock` and `getChildren`, like the note.
+  clipDocument?: string
   // The node's other names (docs/plans/other-names.md), in order: plain text,
   // none empty, none equal to its content. A mention labelled with one keeps
   // it through a rename of the content. Written as `:ALIASES:`. Absent when
@@ -854,6 +859,13 @@ export interface BlockReferences {
    * block is a tag.
    */
   extendedBy: ReferenceEntry[]
+  /**
+   * The clippings of the PDF this block holds (MD2b), wherever they are:
+   * every quote block whose `:NOTER_DOCUMENT:` names the PDF, and the quote
+   * blocks with a place under this block that name none, from before a
+   * clipping carried its PDF. Empty for a block holding no PDF.
+   */
+  clippings: ReferenceEntry[]
 }
 
 export interface UnlinkedMentions {

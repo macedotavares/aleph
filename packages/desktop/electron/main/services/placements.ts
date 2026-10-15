@@ -15,6 +15,8 @@ import {
   TAGS_BLOCK_ID,
   codeTitle,
   formatOrgLink,
+  QUOTE_KIND,
+  noterPage,
 } from '@aleph/shared'
 import type {
   AncestorEntry,
@@ -1905,6 +1907,64 @@ export function getBlockReferences(
     ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }],
   }))
 
+  // --- 9. The clippings of the PDF this block holds (MD2b), wherever they
+  // are: every quote block whose `:NOTER_DOCUMENT:` names the PDF, and the
+  // quote blocks with a place under this block that name none, from before
+  // a clipping carried its PDF. Each as its row at its first place, in page
+  // order. ---
+  const ownContent = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId) as string | undefined) ?? ''
+  const pdfPaths = [...ownContent.matchAll(/\[\[file:([^\]\n]+?\.pdf)\]/giu)].map((m) => m[1]!)
+  const clipRows =
+    pdfPaths.length === 0
+      ? []
+      : rawAll(
+          ctx,
+          'SELECT DISTINCT q.id, q.content, q.type, q.kind, q.created_at, q.updated_at, ' +
+            '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference, ' +
+            '       q.clip_place, q.clip_document, (SELECT COUNT(*) FROM placements WHERE block_id = q.id) ' +
+            'FROM blocks q ' +
+            'JOIN placements pl ON pl.id = (SELECT id FROM placements WHERE block_id = q.id ORDER BY created_at ASC, rowid ASC LIMIT 1) ' +
+            `WHERE q.kind = '${QUOTE_KIND}' AND q.clip_place IS NOT NULL AND q.id NOT IN (SELECT block_id FROM trash) ` +
+            `AND (q.clip_document IN (${pdfPaths.map(() => '?').join(', ')}) ` +
+            '     OR (q.clip_document IS NULL AND EXISTS (SELECT 1 FROM placements WHERE block_id = q.id AND parent_id = ?))) ' +
+            'ORDER BY q.created_at ASC',
+          ...pdfPaths,
+          blockId,
+        )
+  const placeOf = (r: unknown[]) => noterPage(r[12] as string | null) ?? { page: Number.MAX_SAFE_INTEGER, top: null, left: null }
+  clipRows.sort((a, b) => {
+    const pa = placeOf(a)
+    const pb = placeOf(b)
+    return pa.page - pb.page || (pa.top ?? 0) - (pb.top ?? 0)
+  })
+  const clipAncestors = buildAncestorPaths(ctx, clipRows.map((r) => r[8] as string | null))
+  const clippings: ReferenceEntry[] = clipRows.map((r) => {
+    const pid = pathParentId(ctx, r[0] as string, r[8] as string | null)
+    return {
+      block: toBlock({
+        id: r[0] as string,
+        content: r[1] as string,
+        type: r[2] as string | null,
+        kind: r[3] as string | null,
+        created_at: r[4] as number,
+        updated_at: r[5] as number,
+        clip_place: r[12] as string | null,
+        clip_document: r[13] as string | null,
+      }),
+      placement: toPlacement({
+        id: r[6] as string,
+        block_id: r[7] as string,
+        parent_id: r[8] as string | null,
+        position: r[9] as string,
+        created_at: r[10] as number,
+        is_reference: r[11] as number,
+      }),
+      placementCount: r[14] as number,
+      referenceCount: 0,
+      ancestors: (pid !== null ? clipAncestors.get(pid) : undefined) ?? [],
+    }
+  })
+
   return {
     mentionedIn,
     mentionedInTotal,
@@ -1913,6 +1973,7 @@ export function getBlockReferences(
     appearsAsProperty,
     usedByTags,
     extendedBy,
+    clippings,
   }
 }
 

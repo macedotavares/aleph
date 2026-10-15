@@ -1,4 +1,5 @@
 import { historyScope } from './history-scope.js'
+import type { Clipping } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1172,8 +1173,13 @@ export async function setCodeHeader(blockId: string, header: string | null): Pro
 }
 
 // A passage clipped from a PDF (MD2): a quote block under the host, in page order.
-export async function clipPassage(hostId: string, passage: string, place: string): Promise<BlockWithPlacement> {
-  return invoke<BlockWithPlacement>('clip_passage', { hostId, passage, place })
+export async function clipPassage(hostId: string, passage: string, place: string, path: string): Promise<BlockWithPlacement> {
+  return invoke<BlockWithPlacement>('clip_passage', { hostId, passage, place, path })
+}
+
+// The clippings of a PDF, wherever they are, for the viewer's marks (MD2b).
+export async function listClippings(path: string, hostId: string | null): Promise<Clipping[]> {
+  return invoke<Clipping[]>('list_clippings', { path, hostId })
 }
 
 export async function getSearchQuery(blockId: string): Promise<SearchQuery | null> {

@@ -211,10 +211,26 @@
   --highlight-selected-bg-color: color-mix(in oklab, var(--accent) 32%, transparent);
 }
 
-/* The passage the viewer opened on, washed for a moment. */
-.pdf-viewer-pane .textLayer .pdf-clip-mark {
-  background: color-mix(in oklab, var(--highlight) 45%, transparent);
+/* The clippings' marks (MD2b): a layer over each page under its text
+   layer, one box per line of each passage found on the page, the marker's
+   yellow multiplied so the page's ink stays. The one the viewer opened on
+   pulses stronger for a moment. */
+.pdf-viewer-pane .pdfViewer .page .pdf-clip-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pdf-clip-box {
+  position: absolute;
+  background: color-mix(in oklab, var(--highlight) 60%, transparent);
+  mix-blend-mode: multiply;
   border-radius: 2px;
+  transition: background var(--motion-base) var(--ease-out);
+}
+
+.pdf-clip-box.is-current {
+  background: var(--highlight);
 }
 
 /* The one button a selection pops (D86's toolbar, one button): the overlay

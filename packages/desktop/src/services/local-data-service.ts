@@ -1,3 +1,4 @@
+import type { Clipping } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -373,7 +374,9 @@ export interface LocalDataService {
    * block under `hostId`, the row whose PDF was open, in page order among
    * the clippings there; `place` is its `:NOTER_PAGE:` value.
    */
-  clipPassage(hostId: string, passage: string, place: string): Promise<BlockWithPlacement>
+  clipPassage(hostId: string, passage: string, place: string, path: string): Promise<BlockWithPlacement>
+  /** The clippings of the PDF at `path`, wherever they are, and the host's from before a clipping carried its PDF (MD2b). */
+  listClippings(path: string, hostId: string | null): Promise<Clipping[]>
   getSearchQuery(blockId: string): Promise<SearchQuery | null>
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   /** The definitions of a block's fields that accept a node as a value (FD1). */
@@ -646,7 +649,8 @@ class ElectronLocalDataService implements LocalDataService {
   clearGraphPositions() { return ipc.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
-  clipPassage(hostId: string, passage: string, place: string) { return ipc.clipPassage(hostId, passage, place) }
+  clipPassage(hostId: string, passage: string, place: string, path: string) { return ipc.clipPassage(hostId, passage, place, path) }
+  listClippings(path: string, hostId: string | null) { return ipc.listClippings(path, hostId) }
   settleLabels(id: string) { return ipc.settleLabels(id) }
   takeRelabelReceipt(id: string) { return ipc.takeRelabelReceipt(id) }
   restoreLabels(receipt: RelabelReceipt) { return ipc.restoreLabels(receipt) }

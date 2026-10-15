@@ -94,6 +94,12 @@ export interface SerializeData {
    * written. A quote block made by hand is absent.
    */
   clipPlaces: Map<string, string>
+  /**
+   * Block id -> the PDF it names (MD2b), `:NOTER_DOCUMENT:` as written: a
+   * clipping's own, or an org-noter root's. A block with none is absent;
+   * a row with clippings under it derives one at the save.
+   */
+  clipDocuments: Map<string, string>
   templateTags: Map<string, string>
   templateSources: Map<string, string>
   /** blockId -> its note (O6), normalised. Blocks with no note are absent. */
@@ -155,6 +161,7 @@ export function emptySerializeData(): SerializeData {
     valueHeadings: new Map(),
     codeHeaders: new Map(),
     clipPlaces: new Map(),
+    clipDocuments: new Map(),
     templateTags: new Map(),
     templateSources: new Map(),
     notes: new Map(),

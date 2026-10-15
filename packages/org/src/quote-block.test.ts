@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from './parse.js'
-import { noterDocument, serialize } from './serialize.js'
+import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines, quoteBlockLines } from './quote-block.js'
 import { ROOT_BLOCK_ID } from './types.js'
@@ -130,7 +130,7 @@ describe('a quote block in the file', () => {
   })
 })
 
-describe('the PDF the clippings under a row belong to', () => {
+describe("the PDF a row names (MD2b)", () => {
   const host = (extra: (d: ReturnType<typeof emptySerializeData>) => void) => {
     const data = emptySerializeData()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
@@ -143,36 +143,41 @@ describe('the PDF the clippings under a row belong to', () => {
     return data
   }
 
-  it('is written on the row while a clipping with a place stands under it', () => {
-    const data = host(d => d.clipPlaces.set('q', '(1 . 0.5)'))
-    expect(noterDocument('h', '[[file:assets/paper.pdf][paper.pdf]]', data)).toBe('assets/paper.pdf')
+  it("is written as the row's own, after its times, and read back as no ad-hoc value", () => {
+    const data = host(d => {
+      d.clipPlaces.set('q', '(1 . 0.5)')
+      d.clipDocuments.set('h', 'assets/paper.pdf')
+    })
     const text = serialize(data)
     expect(text).toMatch(/:ID: h\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)
-    // Reserved: it comes back as no ad-hoc value, and the next save derives it again.
     const back = parse(text).find(b => b.id === 'h')!
     expect(back.properties).toEqual([])
+    expect(back.clipDocument).toBe('assets/paper.pdf')
   })
 
-  it('is not written for a quote without a place, a row without a PDF, or no quote at all', () => {
-    expect(serialize(host(() => {}))).not.toContain('NOTER_DOCUMENT')
-    const noPdf = host(d => {
-      d.blocks.set('h', ['Notes on the paper', 0])
-      d.clipPlaces.set('q', '2')
-    })
-    expect(serialize(noPdf)).not.toContain('NOTER_DOCUMENT')
-    const noQuote = host(d => {
-      d.blockKinds.delete('q')
-      d.clipPlaces.set('q', '2')
-    })
-    expect(serialize(noQuote)).not.toContain('NOTER_DOCUMENT')
+  it('is not written for a row that names none, clippings under it or not', () => {
+    expect(serialize(host(d => d.clipPlaces.set('q', '(1 . 0.5)')))).not.toContain('NOTER_DOCUMENT')
   })
 
-  it('names the first PDF when the row links to one amid text', () => {
+  it("a clipping's own document is written after its place and read back", () => {
     const data = host(d => {
-      d.blocks.set('h', ['Reading [[file:assets/paper.pdf][the paper]] and [[file:assets/other.pdf]]', 0])
-      d.clipPlaces.set('q', '2')
+      d.clipPlaces.set('q', '(1 . 0.5)')
+      d.clipDocuments.set('q', 'assets/paper.pdf')
     })
-    expect(serialize(data)).toContain(':NOTER_DOCUMENT: assets/paper.pdf\n')
+    const text = serialize(data)
+    expect(text).toContain(':KIND: quote\n:NOTER_PAGE: (1 . 0.5)\n:NOTER_DOCUMENT: assets/paper.pdf\n:END:\n')
+    expect(parse(text).find(b => b.id === 'q')!.clipDocument).toBe('assets/paper.pdf')
+  })
+
+  it("a heading's own document is kept as read: an org-noter root survives a save", () => {
+    const data = host(d => {
+      d.blocks.set('h', ['Notes on the paper', 0])
+      d.clipDocuments.set('h', 'assets/paper.pdf')
+    })
+    const text = serialize(data)
+    expect(text).toContain('** Notes on the paper\n:PROPERTIES:\n:ID: h\n')
+    expect(text).toContain(':NOTER_DOCUMENT: assets/paper.pdf\n')
+    expect(parse(text).find(b => b.id === 'h')!.clipDocument).toBe('assets/paper.pdf')
   })
 })
 

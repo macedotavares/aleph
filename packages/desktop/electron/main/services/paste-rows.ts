@@ -400,8 +400,8 @@ function insertNode(
   const aliases = kept ? namesColumn(normalizeNames(block.aliases, blockLabel(content, block.kind))) : null
 
   statement(db,
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, aliases, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     blockId,
     content,
@@ -415,6 +415,7 @@ function insertNode(
     block.lastRepeat,
     block.codeHeader,
     block.clipPlace,
+    block.clipDocument,
     aliases,
     createdAt,
     updatedAt,

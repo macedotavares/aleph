@@ -406,9 +406,9 @@ describe('a save that reads what changed writes what a full render writes', () =
     return withWorkspace((ctx, check) => {
       updateBlock(ctx, PROJECT, 'Reading [[file:assets/paper.pdf][the paper]]', null)
       check('the row holds a PDF')
-      const third = clipPassage(ctx, PROJECT, 'From page three.', '(3 . 0.4213)')
+      const third = clipPassage(ctx, PROJECT, 'From page three.', '(3 . 0.4213)', 'assets/paper.pdf')
       check('the first clipping, and the row\'s :NOTER_DOCUMENT:')
-      const first = clipPassage(ctx, PROJECT, 'From page one, with a * star.', '1')
+      const first = clipPassage(ctx, PROJECT, 'From page one, with a * star.', '1', 'assets/paper.pdf')
       check('a clipping before it')
       trashBlock(ctx, first.block.id)
       check('one trashed')
@@ -563,7 +563,7 @@ describe('a random walk over the same operations', () => {
         () => {
           const host = pick(live())
           if (random() < 0.3) updateBlock(ctx, host, `Paper ${n} [[file:assets/paper-${n % 3}.pdf][paper.pdf]]`, null)
-          clipPassage(ctx, host, `Passage ${n}\n* star [[id:${pick(live())}][x]]`, `(${1 + (n % 4)} . 0.${n % 10})`)
+          clipPassage(ctx, host, `Passage ${n}\n* star [[id:${pick(live())}][x]]`, `(${1 + (n % 4)} . 0.${n % 10})`, `assets/paper-${n % 3}.pdf`)
         },
         () => {
           const quotes = ctx.db

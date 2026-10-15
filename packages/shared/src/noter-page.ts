@@ -14,6 +14,13 @@ export interface NoterPlace {
   left: number | null
 }
 
+/** A clipping as the viewer marks it (MD2b): its block, its passage and its place. */
+export interface Clipping {
+  id: string
+  passage: string
+  place: NoterPlace
+}
+
 const PAGE_ONLY = /^\s*(\d+)\s*$/u
 const PAGE_TOP = /^\s*\(\s*(\d+)\s+\.\s+([\d.eE+-]+)\s*\)\s*$/u
 const PAGE_TOP_LEFT = /^\s*\(\s*(\d+)\s+([\d.eE+-]+)\s+\.\s+([\d.eE+-]+)\s*\)\s*$/u

@@ -2075,46 +2075,54 @@ code.inline-code {
   font-size: var(--icon-sm);
 }
 
-/* A quote block (MD2, docs/plans/media-figures.md): the passage set in from
-   a left rule, in the plain editor. */
-.outline-item-row.is-quote-block > .block-title-cell .block-editor-input {
+/* A quote block (MD2, MD2b, docs/plans/media-figures.md): the passage set
+   in from a left rule, a pill at rest and the plain editor while edited. */
+.outline-item-row.is-quote-block > .block-title-cell .block-editor-input,
+.outline-item-row.is-quote-block > .block-title-cell .pill-widget {
   border-left: 3px solid var(--rule-strong);
   border-radius: 0;
   padding-left: var(--space-3);
 }
 
-/* A clipping's page mark, after the text: "p. 3", always shown, a click
-   opening the PDF there. */
-.quote-block-tools {
+/* A clipping's mark (MD2b): an arrow at the row's right that opens the PDF
+   at the clipping's place, placed as the reference count is (the first
+   line's centre, a 20px box pushed right), before it. */
+.quote-page-mark {
   display: inline-flex;
   align-items: center;
-  margin-left: var(--space-2);
-  vertical-align: baseline;
-  user-select: none;
-}
-
-.quote-page-mark {
-  height: 19px;
-  padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius-xs);
+  justify-content: center;
+  align-self: flex-start;
+  margin-top: calc(var(--row-first-line-center) - 10px);
+  margin-left: auto;
+  height: 20px;
+  width: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
-  font: inherit;
-  font-size: var(--type-caption-size);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
-  white-space: nowrap;
+  font-size: var(--icon-sm);
+  color: var(--ink-ghost);
   cursor: pointer;
+  user-select: none;
+  transition: border-color var(--motion-quick) var(--ease-out),
+              background var(--motion-quick) var(--ease-out),
+              color var(--motion-quick) var(--ease-out);
 }
 
 .quote-page-mark:hover {
-  color: var(--ink);
-  background: var(--surface-hover);
+  border-color: var(--rule);
+  background: var(--surface);
+  color: var(--ink-muted);
 }
 
 .quote-page-mark.is-missing {
   color: var(--ink-ghost);
   cursor: default;
+}
+
+/* Beside the reference count, which keeps the right edge. */
+.quote-page-mark + .block-reference-count {
+  margin-left: 4px;
 }
 
 /* Sixteen languages and Auto: the picker scrolls in a short window. */

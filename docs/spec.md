@@ -595,11 +595,17 @@ that holds pills or chips puts their canonical syntax on the clipboard
   `:KIND: quote`, its place as `:NOTER_PAGE:` (`(3 . 0.4213)`, the page and
   the height down it, org-noter's location) and the passage in a
   `#+begin_quote` block, one paragraph; the row holding the PDF carries
-  `:NOTER_DOCUMENT:`, derived from its clippings, so `M-x org-noter` in
-  Emacs opens the PDF beside the notes. The quote row shows its passage set
-  in from a left rule, the plain editor, and a page mark ("p. 3") that
-  opens the viewer there, the passage washed for a moment; the PDF is the
-  nearest row above whose text holds one.
+  `:NOTER_DOCUMENT:` too, set when the first clipping is made under it, so
+  `M-x org-noter` in Emacs opens the PDF beside the notes; each clipping
+  carries the same key, so it keeps its PDF wherever it is moved (MD2b,
+  the same day). The quote row is a pill: one click selects it whole, Enter
+  or a double-click edits its text, two Backspaces delete it; its passage
+  sits in from a left rule, and an arrow at its right, beside the
+  reference count, opens the viewer at the clipping's place, wherever the
+  row is. Every clipping of a PDF is marked on its page whenever the viewer
+  opens it, its passage found in the text layer; the clipping opened on
+  pulses. A hoisted PDF lists its clippings under References, wherever they
+  are.
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
   whose whole text is one web link shows, under it, a YouTube or Vimeo
   player (YouTube's privacy-enhanced one), or any other page's card, a

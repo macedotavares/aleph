@@ -1861,7 +1861,10 @@ function OutlineItemRow({
   // a node with two or more such places. A value cell has no placement and
   // keeps the count.
   const isCloneRendering = item.placement ? liveIsClone : liveRenderingCount > 1
-  const isPill = asClonePill || (isCloneRendering && decoration.pillable)
+  // A quote block is a pill too (MD2b): one click selects it whole, Enter
+  // or a double-click edits its text, two Backspaces delete it, and typing
+  // beside it does nothing, so editing a clipping is meant.
+  const isPill = asClonePill || (isCloneRendering && decoration.pillable) || isQuoteKind
   // The badge shows every counted place but this one. A Library entry isn't
   // counted (library-home-clones.md, D3), so on a row in the Library every
   // counted place is another one.
@@ -2995,9 +2998,14 @@ function OutlineItemRow({
                 <PillWidget
                   content={liveBlockContent}
                   blockId={item.block.id}
-                  onAddText={(char, side) =>
-                    char === '#' ? openTagInputOnPillTarget() : void onReifyOnTypeRow(char, side)
-                  }
+                  // A quote pill takes no typing beside it (MD2b): without
+                  // the handler the widget is read-only at rest.
+                  {...(isQuoteKind
+                    ? {}
+                    : {
+                        onAddText: (char: string, side: 'left' | 'right') =>
+                          char === '#' ? openTagInputOnPillTarget() : void onReifyOnTypeRow(char, side),
+                      })}
                   onEditCanonical={handlePillDoubleClick}
                   onDetach={onDeleteRow}
                   onEnterSibling={(side) =>
@@ -3084,15 +3092,6 @@ function OutlineItemRow({
               {decoration.trailingChips}
             </div>
           )}
-          {isQuoteKind && decoration.editors && (
-            <QuoteBlockTools
-              clipPlace={codeSource.clipPlace}
-              ancestorIds={ancestorIds}
-              onOpen={(hostId, path, label) =>
-                setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
-              }
-            />
-          )}
           {showCloneEditWarning && livePlaceCount > 1 && (
             <div
               className="clone-edit-warning"
@@ -3160,6 +3159,19 @@ function OutlineItemRow({
               onSelect={onSelectSelectionMention}
               onCreate={createAndSelectionMention}
               onClose={closeSelectionMention}
+            />
+          )}
+          {isQuoteKind && decoration.editors && (
+            // A clipping's mark (MD2b), placed as the reference count is,
+            // before it.
+            <QuoteBlockTools
+              blockId={item.block.id}
+              clipPlace={codeSource.clipPlace}
+              clipDocument={codeSource.clipDocument}
+              ancestorIds={ancestorIds}
+              onOpen={(hostId, path, label) =>
+                setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
+              }
             />
           )}
           {decoration.referenceCount && badgeCount > 1 && item.placement && (

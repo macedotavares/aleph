@@ -98,6 +98,7 @@ interface RowFacts {
   lastRepeat: number | null
   codeHeader: string | null
   clipPlace: string | null
+  clipDocument: string | null
   aliases: string | null
 }
 
@@ -116,6 +117,7 @@ interface RowRecord {
   last_repeat: number | null
   code_header: string | null
   clip_place: string | null
+  clip_document: string | null
   aliases: string | null
 }
 
@@ -289,13 +291,9 @@ export class SerializeModel {
     const reachBefore = new Map<string, boolean>()
     const trashedBefore = new Set<string>()
     const parents = new Set<string>(changedParents)
-    // The rows that write `:NOTER_DOCUMENT:` from the clippings under them
-    // (MD2): every parent a clipping in scope had, read before the drop.
-    const hosts = new Set<string>()
     for (const id of scope) {
       reachBefore.set(id, this.reachable(id))
       if (this.trashed.has(id)) trashedBefore.add(id)
-      if (this.data.clipPlaces.has(id)) for (const p of this.placementsOf.get(id) ?? []) hosts.add(p.parent)
     }
 
     for (const id of scope) this.dropBlock(id, touched)
@@ -323,16 +321,6 @@ export class SerializeModel {
       fillScope(db, SCOPE_PARENTS, parents)
       this.readChildren(db, parents, touched)
     }
-    // And every parent a clipping in scope has now, and every parent whose
-    // child list changed while a clipping stands in it: their own lines
-    // render again, with or without `:NOTER_DOCUMENT:`.
-    for (const id of scope) {
-      if (this.data.clipPlaces.has(id)) for (const p of this.placementsOf.get(id) ?? []) hosts.add(p.parent)
-    }
-    for (const parent of parents) {
-      if ((this.data.children.get(parent) ?? []).some(id => this.data.clipPlaces.has(id))) hosts.add(parent)
-    }
-    for (const host of hosts) dirty.add(host)
 
     // The globals before the homes: a definition is always written under
     // Properties, whatever its placements say.
@@ -396,7 +384,7 @@ export class SerializeModel {
 
     for (const r of db
       .prepare(
-        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, aliases FROM blocks ' +
+        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases FROM blocks ' +
           `WHERE id NOT IN (SELECT block_id FROM trash)${where('id')}`,
       )
       .all() as RowRecord[]) {
@@ -558,6 +546,7 @@ export class SerializeModel {
       lastRepeat: r.last_repeat,
       codeHeader: r.code_header,
       clipPlace: r.clip_place,
+      clipDocument: r.clip_document,
       aliases: r.aliases,
     })
     d.blocks.set(r.id, [r.content, r.created_at, r.updated_at] as const)
@@ -567,8 +556,9 @@ export class SerializeModel {
     if (r.kind !== null && r.kind !== '') d.blockKinds.set(r.id, r.kind)
     const isCode = r.kind === CODE_KIND
     if (isCode && r.code_header !== null && r.code_header !== '') d.codeHeaders.set(r.id, r.code_header)
-    // A clipping's place (MD2).
+    // A clipping's place (MD2), and the PDF a block names (MD2b).
     if (r.kind === QUOTE_KIND && r.clip_place !== null && r.clip_place !== '') d.clipPlaces.set(r.id, r.clip_place)
+    if (r.clip_document !== null && r.clip_document !== '') d.clipDocuments.set(r.id, r.clip_document)
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
@@ -631,6 +621,7 @@ export class SerializeModel {
       d.blockKinds.delete(id)
       d.codeHeaders.delete(id)
       d.clipPlaces.delete(id)
+      d.clipDocuments.delete(id)
       d.aliases.delete(id)
       d.notes.delete(id)
       d.taskStates.delete(id)

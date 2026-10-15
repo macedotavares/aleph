@@ -171,6 +171,8 @@ interface Accum {
   quoteLines: string[]
   /** `:NOTER_PAGE:`, as written. */
   clipPlace: string | null
+  /** `:NOTER_DOCUMENT:`, as written (MD2b). */
+  clipDocument: string | null
 }
 
 function emptyAccum(): Accum {
@@ -218,6 +220,7 @@ function emptyAccum(): Accum {
     quoteRead: false,
     quoteLines: [],
     clipPlace: null,
+    clipDocument: null,
   }
 }
 
@@ -246,6 +249,7 @@ export function parse(content: string): OrgBlock[] {
       content: isCode ? cur.codeLines.join('\n') : isQuote ? joinQuoteLines(cur.quoteLines) : cur.content,
       codeHeader: isCode ? cur.codeHeader : null,
       clipPlace: cur.kind === QUOTE_KIND ? cur.clipPlace : null,
+      clipDocument: cur.clipDocument,
       id: cur.id,
       tags: cur.tags,
       createdAt: cur.createdAt,
@@ -413,6 +417,9 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':NOTER_PAGE:')) {
         // A clipping's place (MD2), as written; `noterPage` reads it.
         cur.clipPlace = emptyToNull(t.slice(':NOTER_PAGE:'.length))
+      } else if (t.startsWith(':NOTER_DOCUMENT:')) {
+        // The PDF a clipping came from, or an org-noter root's document (MD2b).
+        cur.clipDocument = emptyToNull(t.slice(':NOTER_DOCUMENT:'.length))
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
       } else if (t.startsWith(':SORT:')) {

@@ -1,62 +1,87 @@
 import { useState } from 'react'
 import { figureKindOf, noterPage } from '@aleph/shared'
+import { fileNodeAt } from '../lib/file-nodes.js'
 import { fileLinksIn } from '../lib/render-links.js'
 import { localDataService } from '../services/local-data-service.js'
+import { Icon } from './Icon.js'
 
 interface QuoteBlockToolsProps {
+  blockId: string
   /** The `:NOTER_PAGE:` value, as the block carries it; none on a quote made by hand. */
   clipPlace: string | undefined
-  /** The rows above this one, root first: the PDF is the nearest whose text holds one. */
+  /** The PDF the clipping came from (MD2b), as the block carries it; none from before it carried one. */
+  clipDocument: string | undefined
+  /** The rows above this one, root first. */
   ancestorIds: readonly string[]
-  /** Open the PDF at the clipping's place; `hostId` is the row holding it, where further clips land. */
+  /** Open the PDF at the clipping's place; `hostId` is the row further clips land under. */
   onOpen: (hostId: string, path: string, label: string) => void
 }
 
+const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
 /**
- * A clipping's page mark (MD2, docs/plans/media-figures.md), after the
- * quote's text: "p. 3", always shown since it carries information. A click
- * opens the PDF there: the PDF is the nearest row above whose text holds
- * one, as org-noter walks up to the document's heading, so a clipping can
- * sit under a heading of your own under the PDF. With no PDF above, the
+ * A clipping's mark (MD2, MD2b, docs/plans/media-figures.md): an arrow at
+ * the row's right, beside the reference count, that opens the PDF at the
+ * clipping's place, wherever the row is. The PDF is the one the clipping
+ * carries; a clipping from before it carried one, or an org-noter note,
+ * finds it up the tree, the nearest row above whose text holds one. The
+ * host for further clips is the nearest row above holding that PDF, else
+ * the PDF's file node, else the row's parent. With no PDF to be found, the
  * tooltip says so and nothing opens.
  */
-export function QuoteBlockTools({ clipPlace, ancestorIds, onOpen }: QuoteBlockToolsProps) {
+export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds, onOpen }: QuoteBlockToolsProps) {
   const [missing, setMissing] = useState(false)
   const place = noterPage(clipPlace)
   if (place === null) return null
 
   const open = async () => {
+    // The rows above, nearest first, each read once.
+    const above: Array<{ id: string; content: string }> = []
     for (let i = ancestorIds.length - 1; i >= 0; i -= 1) {
       const id = ancestorIds[i]!
-      let content: string
       try {
-        content = (await localDataService.getBlock(id)).content
+        above.push({ id, content: (await localDataService.getBlock(id)).content })
       } catch {
         continue
       }
-      const pdf = fileLinksIn(content).find(f => figureKindOf(f.path) === 'pdf')
+    }
+    if (clipDocument !== undefined) {
+      const holder = above.find(row => fileLinksIn(row.content).some(f => f.path === clipDocument))
+      const hostId = holder?.id ?? fileNodeAt(clipDocument)?.id ?? ancestorIds[ancestorIds.length - 1] ?? blockId
+      setMissing(false)
+      onOpen(hostId, clipDocument, basename(clipDocument))
+      return
+    }
+    for (const row of above) {
+      const pdf = fileLinksIn(row.content).find(f => figureKindOf(f.path) === 'pdf')
       if (pdf !== undefined) {
         setMissing(false)
-        onOpen(id, pdf.path, pdf.label)
+        onOpen(row.id, pdf.path, pdf.label)
         return
       }
     }
     setMissing(true)
   }
 
+  const where = clipDocument !== undefined ? `Open ${basename(clipDocument)} at page ${place.page}` : `Open the PDF at page ${place.page}`
+  const label = missing ? 'No PDF above this row' : where
   return (
-    <span className="quote-block-tools" contentEditable={false}>
-      <button
-        type="button"
-        className={missing ? 'quote-page-mark is-missing' : 'quote-page-mark'}
-        title={missing ? 'No PDF above this row' : 'Open in the PDF'}
-        aria-label={`Page ${place.page}: open in the PDF`}
-        // The caret stays where it is.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => void open()}
-      >
-        p. {place.page}
-      </button>
-    </span>
+    <button
+      type="button"
+      className={missing ? 'quote-page-mark is-missing' : 'quote-page-mark'}
+      title={label}
+      aria-label={label}
+      // The caret stays where it is, and the press is the button's alone.
+      onMouseDown={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+      onClick={(e) => {
+        e.stopPropagation()
+        void open()
+      }}
+    >
+      <Icon name="arrow_up_right" size={16} />
+    </button>
   )
 }

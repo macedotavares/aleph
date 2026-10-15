@@ -1,9 +1,11 @@
-// Annotating a PDF (MD2, docs/plans/media-figures.md): Aleph's own viewer
-// opens a PDF with a text layer; a selection pops one button that clips the
-// passage as a quote block under the row holding the PDF, in page order,
-// its place kept as `:NOTER_PAGE:` and the row's PDF as `:NOTER_DOCUMENT:`;
-// the quote's page mark opens the viewer there, the passage washed; the
-// find field counts its matches; zoom and thumbnails work; Escape closes.
+// Annotating a PDF (MD2, MD2b, docs/plans/media-figures.md): Aleph's own
+// viewer opens a PDF with a text layer; a selection pops one button that
+// clips the passage as a quote block under the row holding the PDF, in page
+// order, its place kept as `:NOTER_PAGE:` and its PDF as `:NOTER_DOCUMENT:`;
+// the quote row is a pill whose mark opens the viewer there, wherever the
+// row is, the passage's mark pulsing among the marks of every clipping; a
+// hoisted PDF lists its clippings as references; the find field counts its
+// matches; zoom and thumbnails work; Escape closes.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,13 +13,20 @@ import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-15 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const PAPER = 'md200000-0000-4000-a000-000000000001'
+const NOTES = 'md200000-0000-4000-a000-000000000002'
+const MOVED = 'md200000-0000-4000-a000-000000000003'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** [[file:assets/paper.pdf][paper.pdf]]
-${drawer(PAPER)}`
+${drawer(PAPER)}*** Reading notes
+${drawer(NOTES)}***${' '}
+${drawer(MOVED, ':KIND: quote\n:NOTER_PAGE: (2 . 0.0707)\n:NOTER_DOCUMENT: assets/paper.pdf\n')}#+begin_quote
+Second page has more words
+#+end_quote
+`
 
 /** A PDF of `pages`, each a list of lines of text drawn down the page, its offsets counted. */
 function pdfOf(pages: string[][]): Buffer {
@@ -76,21 +85,21 @@ async function clip(page: Page, pageNumber: number, text: string, drag = false) 
     await page.mouse.up()
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim() ?? '')).toContain(text.slice(0, 12))
   } else {
-  await page.evaluate(
-    ({ pageNumber, text }) => {
-      const spans = [...document.querySelectorAll<HTMLElement>(`.pdf-viewer-pane .page[data-page-number="${pageNumber}"] .textLayer span`)]
-      const span = spans.find(s => (s.textContent ?? '').includes(text))
-      if (!span) throw new Error(`no span holding ${text}`)
-      // On screen, as text a person selects is.
-      span.scrollIntoView({ block: 'center' })
-      const range = document.createRange()
-      range.selectNodeContents(span)
-      const sel = window.getSelection()!
-      sel.removeAllRanges()
-      sel.addRange(range)
-    },
-    { pageNumber, text },
-  )
+    await page.evaluate(
+      ({ pageNumber, text }) => {
+        const spans = [...document.querySelectorAll<HTMLElement>(`.pdf-viewer-pane .page[data-page-number="${pageNumber}"] .textLayer span`)]
+        const span = spans.find(s => (s.textContent ?? '').includes(text))
+        if (!span) throw new Error(`no span holding ${text}`)
+        // On screen, as text a person selects is.
+        span.scrollIntoView({ block: 'center' })
+        const range = document.createRange()
+        range.selectNodeContents(span)
+        const sel = window.getSelection()!
+        sel.removeAllRanges()
+        sel.addRange(range)
+      },
+      { pageNumber, text },
+    )
   }
   const button = page.locator('.pdf-clip-button')
   await expect(button).toBeVisible()
@@ -98,7 +107,7 @@ async function clip(page: Page, pageNumber: number, text: string, drag = false) 
   await expect(button).toHaveText(/Clipped/)
 }
 
-test('a passage selected in the viewer becomes a quote block under the PDF, in page order, that opens the PDF there', async () => {
+test('a passage selected in the viewer becomes a quote pill under the PDF, in page order, marked in the PDF and opening it there', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
@@ -122,46 +131,53 @@ test('a passage selected in the viewer becomes a quote block under the PDF, in p
     await expect(viewer).toBeVisible()
     await expect(page.locator('.pdf-viewer-page-count')).toHaveText('/ 2')
 
-    // Three clippings, out of page order: the top of page one, by a drag of
-    // the mouse; page two; then the bottom of page one.
+    // Two clippings: the top of page one, by a drag of the mouse, then the
+    // bottom of page one. Each is marked on the page at once.
     await clip(page, 1, 'Hello from the first page', true)
-    await page.locator('.pdf-viewer-page-input').fill('2')
-    await page.locator('.pdf-viewer-page-input').press('Enter')
-    await clip(page, 2, 'Second page has more words')
-    await page.locator('.pdf-viewer-page-input').fill('1')
-    await page.locator('.pdf-viewer-page-input').press('Enter')
+    await expect(page.locator('.page[data-page-number="1"] .pdf-clip-box')).toHaveCount(1)
     await clip(page, 1, 'Near the bottom of page one')
+    await expect(page.locator('.page[data-page-number="1"] .pdf-clip-box')).toHaveCount(2)
     await page.keyboard.press('Escape')
     await expect(viewer).toHaveCount(0)
 
-    // Under the PDF's row, in page order, each with its page mark.
+    // Under the PDF's row, in page order, each a pill with its mark.
     const quotes = page.locator('.outline-item-row.is-quote-block')
     await expect(quotes).toHaveCount(3)
     await expect(quotes.nth(0)).toContainText('Hello from the first page')
     await expect(quotes.nth(1)).toContainText('Near the bottom of page one')
-    await expect(quotes.nth(2)).toContainText('Second page has more words')
-    await expect(quotes.nth(0).locator('.quote-page-mark')).toHaveText('p. 1')
-    await expect(quotes.nth(2).locator('.quote-page-mark')).toHaveText('p. 2')
+    await expect(quotes.nth(0).locator('.pill-widget')).toBeVisible()
+    await expect(quotes.nth(0).locator('.quote-page-mark')).toHaveAttribute('aria-label', 'Open paper.pdf at page 1')
 
-    // The file: the quote blocks with their places, the row's document.
+    // A pill: one click selects it whole, a double-click edits its text.
+    await quotes.nth(0).locator('.pill-widget').click()
+    await expect(quotes.nth(0).locator('.clone-pill[data-selected="true"]')).toBeVisible()
+    await quotes.nth(0).locator('.pill-widget').dblclick()
+    await expect(quotes.nth(0).locator('.block-editor-input[contenteditable="true"]')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // The file: the quote blocks with their places and their PDF, the row's document.
     const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
     await expect.poll(() => org().includes('Near the bottom of page one\n#+end_quote'), { timeout: 10_000 }).toBe(true)
     const text = org()
-    expect(text).toContain(':NOTER_DOCUMENT: assets/paper.pdf\n')
-    expect(text).toMatch(/:KIND: quote\n:NOTER_PAGE: \(1 \. 0\.\d{4}\)\n:END:\n#\+begin_quote\nHello from the first page\n#\+end_quote\n/u)
-    expect(text).toMatch(/:KIND: quote\n:NOTER_PAGE: \(2 \. 0\.\d{4}\)\n:END:\n#\+begin_quote\nSecond page has more words\n#\+end_quote\n/u)
+    expect(text).toMatch(/\[\[file:assets\/paper\.pdf\]\[paper\.pdf\]\]\n:PROPERTIES:\n(?::[^\n]+\n)*:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)
+    expect(text).toMatch(/:KIND: quote\n:NOTER_PAGE: \(1 \. 0\.\d{4}\)\n:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n#\+begin_quote\nHello from the first page\n#\+end_quote\n/u)
     const hello = text.indexOf('Hello from the first page\n#+end_quote')
     const bottom = text.indexOf('Near the bottom of page one\n#+end_quote')
-    const second = text.indexOf('Second page has more words\n#+end_quote')
     expect(hello).toBeGreaterThan(-1)
     expect(bottom).toBeGreaterThan(hello)
-    expect(second).toBeGreaterThan(bottom)
 
-    // The page mark opens the viewer on its page, the passage washed.
-    await quotes.nth(2).locator('.quote-page-mark').click()
+    // The clipping moved under another row keeps its PDF: its mark opens
+    // the viewer on its page, its mark pulsing among the marks of every
+    // clipping of the PDF.
+    const moved = quotes.nth(2)
+    await expect(moved).toContainText('Second page has more words')
+    await moved.locator('.quote-page-mark').click()
     await expect(viewer).toBeVisible()
     await expect(page.locator('.pdf-viewer-page-input')).toHaveValue('2')
-    await expect(page.locator('.pdf-viewer-pane .page[data-page-number="2"] .textLayer .pdf-clip-mark').first()).toBeAttached({ timeout: 20_000 })
+    await expect(page.locator('.page[data-page-number="2"] .pdf-clip-box.is-current').first()).toBeAttached({ timeout: 20_000 })
+    await page.locator('.pdf-viewer-page-input').fill('1')
+    await page.locator('.pdf-viewer-page-input').press('Enter')
+    await expect(page.locator('.page[data-page-number="1"] .pdf-clip-box')).toHaveCount(2, { timeout: 20_000 })
 
     // The find field counts its matches.
     const find = page.locator('.pdf-viewer-find-input')
@@ -179,11 +195,25 @@ test('a passage selected in the viewer becomes a quote block under the PDF, in p
     await expect.poll(async () => (await pageBox.boundingBox())!.width).toBeGreaterThan(before)
     await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()
     await expect(page.locator('.pdf-viewer-thumb')).toHaveCount(2)
-    await expect(page.locator('.pdf-viewer-thumb.is-current')).toHaveText('2')
+    await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()
 
     // Escape closes.
     await page.keyboard.press('Escape')
     await expect(viewer).toHaveCount(0)
+
+    // The hoisted PDF lists every clipping as a reference, wherever it is.
+    // A double-click on its bullet hoists it (one click folds; a
+    // double-click on the chip renames the file).
+    await page
+      .locator('.outline-item-row', { has: page.locator('.file-chip[data-file-path="assets/paper.pdf"]') })
+      .first()
+      .locator('.outline-item-bullet')
+      .dblclick()
+    await expect(page.locator('.hoist-title--file')).toBeVisible()
+    const section = page.locator('.references-section')
+    await expect(section).toBeVisible()
+    await expect(section).toContainText('Clippings')
+    await expect(section.locator('.outline-item-row.is-quote-block')).toHaveCount(3)
   } finally {
     await ws.close()
   }

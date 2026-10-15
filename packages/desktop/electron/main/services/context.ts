@@ -63,6 +63,7 @@ export interface BlockRow {
   task_state?: string | null
   code_header?: string | null
   clip_place?: string | null
+  clip_document?: string | null
   aliases?: string | null
 }
 
@@ -104,9 +105,12 @@ export function toBlock(row: BlockRow): Block {
   if (row.code_header !== undefined && row.code_header !== null && row.code_header !== '') {
     block.codeHeader = row.code_header
   }
-  // And a clipping's place (MD2).
+  // And a clipping's place (MD2), and the PDF it came from (MD2b).
   if (row.clip_place !== undefined && row.clip_place !== null && row.clip_place !== '') {
     block.clipPlace = row.clip_place
+  }
+  if (row.clip_document !== undefined && row.clip_document !== null && row.clip_document !== '') {
+    block.clipDocument = row.clip_document
   }
   // Its other names, where the query selects them (`getBlock`).
   const aliases = readNames(row.aliases)

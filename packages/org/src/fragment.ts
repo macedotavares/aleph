@@ -68,6 +68,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     content,
     codeHeader: null,
     clipPlace: null,
+    clipDocument: null,
     id: null,
     aliases: [],
     tags: [],

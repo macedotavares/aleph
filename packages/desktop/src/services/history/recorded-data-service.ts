@@ -1,3 +1,4 @@
+import type { Clipping } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -315,6 +316,10 @@ export class RecordedLocalDataService implements LocalDataService {
   reifyPlacementToWrapper(placementId: string) {
     return this.raw.reifyPlacementToWrapper(placementId)
   }
+  /** A read: the viewer's marks (MD2b). */
+  listClippings(path: string, hostId: string | null) {
+    return this.raw.listClippings(path, hostId)
+  }
 
   // ---- auto-recorded mutations ----
 
@@ -582,8 +587,8 @@ export class RecordedLocalDataService implements LocalDataService {
   }
 
   /** A clipping (MD2): undo trashes the new quote block and redo restores it, as for `createBlock`. */
-  async clipPassage(hostId: string, passage: string, place: string): Promise<BlockWithPlacement> {
-    const result = await this.raw.clipPassage(hostId, passage, place)
+  async clipPassage(hostId: string, passage: string, place: string, path: string): Promise<BlockWithPlacement> {
+    const result = await this.raw.clipPassage(hostId, passage, place, path)
     push({
       kind: 'createBlock',
       blockId: result.block.id,

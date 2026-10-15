@@ -3,27 +3,30 @@ import { createPortal } from 'react-dom'
 import { AnnotationMode, type PDFDocumentProxy } from 'pdfjs-dist'
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import '../assets/pdfjs/pdf-viewer-vendor.css'
-import { formatNoterPage, passageText, type NoterPlace } from '@aleph/shared'
+import { formatNoterPage, passageText, type Clipping, type NoterPlace } from '@aleph/shared'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
+import { findPassage } from '../lib/pdf-passage.js'
 import { assetUrl } from '../lib/render-links.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { Icon } from './Icon.js'
 
-// Aleph's PDF viewer (MD2, docs/plans/media-figures.md), in the lightbox's
-// place for a PDF: pdf.js's component viewer (the pages drawn as they
-// scroll into view, the text layer for selection and search, the
+// Aleph's PDF viewer (MD2, MD2b, docs/plans/media-figures.md), in the
+// lightbox's place for a PDF: pdf.js's component viewer (the pages drawn as
+// they scroll into view, the text layer for selection and search, the
 // annotation layer for a PDF's own links) under Aleph's chrome: a toolbar
 // with the thumbnails toggle, the find field, the page and the zoom; a rail
 // of thumbnails Aleph draws itself; and, on a selection, one button that
-// clips the passage as a quote block under the host row. Opened with a
-// place and a passage, it scrolls there and washes the passage for a moment.
+// clips the passage as a quote block under the host row. Every clipping of
+// the PDF, wherever it is, is marked on its page as the page draws, its
+// passage found in the text layer; opened at a clipping, the viewer scrolls
+// there and pulses its mark.
 
 /** How long the Clip button shows its tick. */
 const CLIPPED_MS = 1200
-/** How long the passage stays washed after the viewer opened on it. */
-const MARK_MS = 1800
+/** How long the clipping the viewer opened on pulses. */
+const PULSE_MS = 1800
 /** A thumbnail's width, in the rail. */
 const THUMB_WIDTH = 148
 /** Pinch steps once this much wheel delta adds up. */
@@ -42,7 +45,7 @@ const FIND_PENDING = 3
 interface Selected {
   text: string
   place: NoterPlace
-  /** Where the button pops: the selection's last rectangle's end. */
+  /** Where the button pops. */
   x: number
   y: number
 }
@@ -52,7 +55,7 @@ interface PdfViewerProps {
   label: string
   /** The row whose PDF this is: a clipping lands under it. */
   hostId: string
-  /** Open there, scrolled to the place; with `passage`, the passage washed. */
+  /** Open there, scrolled to the place; with `passage`, the passage's mark pulses. */
   place?: NoterPlace | undefined
   passage?: string | undefined
   /** A passage was clipped under the host: the host's row shows its children. */
@@ -70,52 +73,87 @@ async function scrollTo(viewer: PdfJsViewer, pdf: PDFDocumentProxy, place: Noter
   viewer.scrollPageIntoView({ pageNumber, destArray: [null, { name: 'XYZ' }, left, top, null] })
 }
 
+/** The point `offset` characters into `el`'s text, walking its text nodes. */
+function pointAt(el: HTMLElement, offset: number): [Node, number] {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let left = offset
+  let last: Text | null = null
+  for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
+    const length = node.data.length
+    if (left <= length) return [node, left]
+    left -= length
+    last = node
+  }
+  return last === null ? [el, 0] : [last, last.data.length]
+}
+
 /**
- * Wash the passage's spans on a page's text layer for a moment: its first
- * words found in the page's text, case and spacing aside. Not found (the
- * text was edited), nothing is washed.
+ * Draw the marks of `clippings` on page `pageNumber`: a layer under the
+ * page's text layer, one box per rectangle of each passage found in the
+ * page's text (`findPassage`). The clipping whose passage is `current`
+ * takes the pulse. Returns the first box of the current clipping.
  */
-function markPassage(container: HTMLElement, pageNumber: number, passage: string): void {
-  const layer = container.querySelector<HTMLElement>(`.page[data-page-number="${pageNumber}"] .textLayer`)
-  if (layer === null) return
-  const spans = [...layer.querySelectorAll<HTMLElement>(':scope > span')]
-  // The page's text, the spans joined by spaces, folded for the search, each
-  // folded character mapped back to the raw text.
-  let raw = ''
-  const ranges: Array<{ el: HTMLElement; start: number; end: number }> = []
-  for (const el of spans) {
-    const t = el.textContent ?? ''
-    ranges.push({ el, start: raw.length, end: raw.length + t.length })
-    raw += `${t} `
+function paintPage(container: HTMLElement, pageNumber: number, clippings: readonly Clipping[], current: string | null): HTMLElement | null {
+  const pageEl = container.querySelector<HTMLElement>(`.page[data-page-number="${pageNumber}"]`)
+  const textLayer = pageEl?.querySelector<HTMLElement>('.textLayer') ?? null
+  if (pageEl === null || textLayer === null) return null
+  let layer = pageEl.querySelector<HTMLElement>('.pdf-clip-layer')
+  if (layer === null) {
+    layer = document.createElement('div')
+    layer.className = 'pdf-clip-layer'
+    pageEl.insertBefore(layer, textLayer)
+  } else {
+    layer.replaceChildren()
   }
-  let folded = ''
-  const map: number[] = []
-  for (let i = 0; i < raw.length; i += 1) {
-    const c = raw[i]!
-    if (/\s/u.test(c)) {
-      if (folded.endsWith(' ') || folded === '') continue
-      folded += ' '
-    } else {
-      folded += c.toLowerCase()
+  const onPage = clippings.filter(c => c.place.page === pageNumber)
+  if (onPage.length === 0) return null
+  // The page's text, the spans joined by line breaks, each span's span of it.
+  const spans = [...textLayer.querySelectorAll<HTMLElement>(':scope > span')]
+  let text = ''
+  const bounds: Array<[number, number]> = []
+  for (const span of spans) {
+    const t = span.textContent ?? ''
+    bounds.push([text.length, text.length + t.length])
+    text += `${t}\n`
+  }
+  // The layer fills the page's padding box, inside pdf.js's transparent
+  // border, so the boxes are measured from there.
+  const outer = pageEl.getBoundingClientRect()
+  const pageBox = {
+    left: outer.left + pageEl.clientLeft,
+    top: outer.top + pageEl.clientTop,
+    width: pageEl.clientWidth,
+    height: pageEl.clientHeight,
+  }
+  let firstCurrent: HTMLElement | null = null
+  for (const clipping of onPage) {
+    const found = findPassage(text, clipping.passage)
+    if (found === null) continue
+    const [start, end] = found
+    const isCurrent = current !== null && clipping.passage === current
+    for (const [i, [from, to]] of bounds.entries()) {
+      if (to <= start || from >= end) continue
+      const span = spans[i]!
+      const range = document.createRange()
+      const [sn, so] = pointAt(span, Math.max(0, start - from))
+      const [en, eo] = pointAt(span, Math.min(to - from, end - from))
+      range.setStart(sn, so)
+      range.setEnd(en, eo)
+      for (const r of range.getClientRects()) {
+        if (r.width === 0 || r.height === 0) continue
+        const box = document.createElement('div')
+        box.className = isCurrent ? 'pdf-clip-box is-current' : 'pdf-clip-box'
+        box.dataset['clipId'] = clipping.id
+        box.style.left = `${((r.left - pageBox.left) / pageBox.width) * 100}%`
+        box.style.top = `${((r.top - pageBox.top) / pageBox.height) * 100}%`
+        box.style.width = `${(r.width / pageBox.width) * 100}%`
+        box.style.height = `${(r.height / pageBox.height) * 100}%`
+        layer.appendChild(box)
+        if (isCurrent && firstCurrent === null) firstCurrent = box
+      }
     }
-    map.push(i)
   }
-  const wanted = passageText(passage).toLowerCase()
-  if (wanted === '') return
-  let at = -1
-  for (const length of [48, 24, 12]) {
-    at = folded.indexOf(wanted.slice(0, length))
-    if (at !== -1) break
-  }
-  if (at === -1) return
-  const start = map[at]!
-  const end = map[Math.min(at + wanted.length, map.length) - 1]! + 1
-  const marked = ranges.filter(r => r.start < end && r.end > start).map(r => r.el)
-  for (const el of marked) el.classList.add('pdf-clip-mark')
-  marked[0]?.scrollIntoView({ block: 'center' })
-  setTimeout(() => {
-    for (const el of marked) el.classList.remove('pdf-clip-mark')
-  }, MARK_MS)
+  return firstCurrent
 }
 
 /** One thumbnail in the rail, drawn once it scrolls into view. */
@@ -163,7 +201,6 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
   const findInputRef = useRef<HTMLInputElement>(null)
   // Where to open, read once: the viewer is made anew each time it opens.
   const openAt = useRef<{ place: NoterPlace; passage: string | undefined } | null>(place ? { place, passage } : null)
-  const pendingMark = useRef<{ page: number; passage: string } | null>(place && passage ? { page: place.page, passage } : null)
   const [pageCount, setPageCount] = useState(0)
   const [currentPage, setCurrentPage] = useState(place?.page ?? 1)
   const [pageInput, setPageInput] = useState(String(place?.page ?? 1))
@@ -179,6 +216,58 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
   // Whether the zoom is the fit to the pane's width, which the rail and a
   // resize change; a stepped zoom stays as stepped.
   const fitsWidth = useRef(true)
+  // The clippings of this PDF, wherever they are, marked on their pages.
+  const [clippings, setClippings] = useState<Clipping[]>([])
+  const clippingsRef = useRef<Clipping[]>([])
+  clippingsRef.current = clippings
+  // The passage the viewer opened on, pulsed once its page draws.
+  const pulse = useRef<string | null>(passage ?? null)
+
+  // The marks to draw: the clippings, and the passage the viewer opened on
+  // when it is none of them (a quote made by hand, say).
+  const marksOf = useCallback((list: readonly Clipping[]): Clipping[] => {
+    const at = openAt.current
+    if (at === null || at.passage === undefined) return [...list]
+    const named = at.passage
+    if (list.some(c => c.passage === named && c.place.page === at.place.page)) return [...list]
+    return [...list, { id: 'opened', passage: named, place: at.place }]
+  }, [])
+
+  const paint = useCallback((pageNumber: number) => {
+    const container = containerRef.current
+    if (!container) return
+    const first = paintPage(container, pageNumber, marksOf(clippingsRef.current), pulse.current)
+    if (first !== null) {
+      pulse.current = null
+      first.scrollIntoView({ block: 'center' })
+      const boxes = [...container.querySelectorAll<HTMLElement>('.pdf-clip-box.is-current')]
+      setTimeout(() => {
+        for (const box of boxes) box.classList.remove('is-current')
+      }, PULSE_MS)
+    }
+  }, [marksOf])
+
+  useEffect(() => {
+    let cancelled = false
+    void localDataService
+      .listClippings(path, hostId)
+      .then(list => {
+        if (!cancelled) setClippings(list)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [path, hostId])
+
+  // The marks follow the list: every page drawn so far paints again.
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    for (const el of container.querySelectorAll<HTMLElement>('.page[data-page-number]')) {
+      if (el.querySelector('.textLayer > span') !== null) paint(Number(el.dataset['pageNumber']))
+    }
+  }, [clippings, paint])
 
   // pdf.js's viewer, wired to the pane; the document comes from the figure's load.
   useEffect(() => {
@@ -213,13 +302,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       setFindState(e.state)
       setMatches(e.matchesCount)
     }
-    const onTextLayer = (e: { pageNumber: number }) => {
-      const mark = pendingMark.current
-      if (mark !== null && mark.page === e.pageNumber) {
-        pendingMark.current = null
-        markPassage(container, mark.page, mark.passage)
-      }
-    }
+    const onTextLayer = (e: { pageNumber: number }) => paint(e.pageNumber)
     eventBus.on('pagesinit', onPagesInit)
     eventBus.on('pagechanging', onPage)
     eventBus.on('scalechanging', onScale)
@@ -249,7 +332,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       busRef.current = null
       docRef.current = null
     }
-  }, [url])
+  }, [url, paint])
 
   // A selection in the pages: the Clip button at its end, once the pointer is up.
   useEffect(() => {
@@ -277,7 +360,9 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       }
       const first = rects[0]!
       const last = rects[rects.length - 1]!
-      const box = pageEl.getBoundingClientRect()
+      // The paper itself, inside pdf.js's transparent border.
+      const outer = pageEl.getBoundingClientRect()
+      const box = { top: outer.top + pageEl.clientTop, height: pageEl.clientHeight }
       const page = Number(pageEl.dataset['pageNumber'])
       // The button stands under the selection's end, where the pointer
       // let go, and above the selection's top near the pane's bottom; on
@@ -419,16 +504,19 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
 
   const clip = useCallback(async () => {
     if (selected === null) return
+    let made
     try {
-      await localDataService.clipPassage(hostId, selected.text, formatNoterPage(selected.place))
+      made = await localDataService.clipPassage(hostId, selected.text, formatNoterPage(selected.place), path)
     } catch {
       return
     }
     bridgeBump([`children:${hostId}`, `block:${hostId}`])
     onClipped?.()
+    // Its mark, at once.
+    setClippings(prev => [...prev, { id: made.block.id, passage: made.block.content, place: selected.place }])
     setClipped(true)
     setTimeout(() => setClipped(false), CLIPPED_MS)
-  }, [selected, hostId, onClipped])
+  }, [selected, hostId, path, onClipped])
 
   const goToPage = (n: number) => {
     const viewer = viewerRef.current

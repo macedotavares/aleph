@@ -422,13 +422,13 @@ function loadBlockTree(
   lookups: PropLookups,
 ): void {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, aliases, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
       'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
-      'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, aliases = excluded.aliases, ' +
+      'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
       'updated_at = excluded.updated_at',
   )
   const insertSearchQuery = db.prepare(
@@ -620,6 +620,8 @@ function loadBlockTree(
       block.codeHeader,
       // A clipping's place (MD2); the parser reads one under no other kind.
       block.clipPlace,
+      // The PDF it came from, or the document the heading names (MD2b).
+      block.clipDocument,
       // Its other names (docs/plans/other-names.md). A tag's name is schema
       // and a calendar block's its date: theirs are dropped, and the next
       // save leaves them out.

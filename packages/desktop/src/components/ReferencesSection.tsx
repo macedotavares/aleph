@@ -87,13 +87,15 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const hasProperties = references.appearsAsProperty.some((g) => g.total > 0)
   const hasUsedByTags = references.usedByTags.length > 0
   const hasExtendedBy = references.extendedBy.length > 0
+  // The clippings of the PDF this block holds (MD2b), wherever they are.
+  const hasClippings = references.clippings.length > 0
   // Drive visibility off the loaded entries — see useBlockReferences for
   // why we no longer trust `total` in isolation.
   const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
   if (
     !hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !hasExtendedBy &&
-    !showUnlinked && !hasTagged
+    !hasClippings && !showUnlinked && !hasTagged
   ) {
     return null
   }
@@ -166,6 +168,21 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             />
           )
         })}
+
+        {hasClippings && (
+          // Every clipping of the PDF this block holds (MD2b), wherever it
+          // is, each as its row: its mark opens the PDF at its place.
+          <ReferenceSubsection
+            rank={rank}
+            index={999}
+            title="Clippings"
+            entries={references.clippings}
+            total={references.clippings.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+          />
+        )}
 
         {hasUsedByTags && (
           <ReferenceSubsection
