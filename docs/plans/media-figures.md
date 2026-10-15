@@ -301,6 +301,18 @@ As planned above, with these particulars:
 - Found while building: pdf.js declares its match colours on the match
   element itself, so an override lands there; a wash over the text layer
   covers the page's ink, so the washes are thinned.
+- Your first look, 2026-10-15, two reports with one lesson: a portal under
+  the body is outside the outliner, and two of the app's window-wide
+  mechanisms took it for the page. A drag over the text layer selected
+  nothing: the outliner's row sweep starts on any press that is not on a
+  clickable element and clears the selection on every move; it now leaves
+  a dialog alone, as it leaves a popover. The toolbar's buttons worked on
+  their lower half alone: the sheet starts 24px from the top, inside the
+  titlebar's drag band, and `-webkit-app-region` is a union of rectangles
+  that ignores stacking, so a press on a button's upper half dragged the
+  window; the lightbox is `no-drag` while open. The spec's first clip is
+  now a drag of the mouse; the drag band is beyond a hidden window's
+  synthetic presses, so that one is checked by hand.
 - Tests: `noter-page.test.ts`, `passage-text.test.ts` (shared);
   `quote-block.test.ts` (org); `clippings.test.ts`; the writer's and the
   kept index's clipping cases, and the writer's random walk clips too;

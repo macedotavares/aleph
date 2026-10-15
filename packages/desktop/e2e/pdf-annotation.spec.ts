@@ -59,9 +59,23 @@ async function waitForText(page: Page, pageNumber: number, text: string) {
   return span
 }
 
-/** Select the whole of the text layer's span holding `text`, as a drag would, and clip it. */
-async function clip(page: Page, pageNumber: number, text: string) {
-  await waitForText(page, pageNumber, text)
+/**
+ * Select the text layer's span holding `text` and clip it: by a drag of the
+ * mouse across it when `drag` is set, which is what a person does and what
+ * the outliner's row sweep once took for its own (2026-10-15); by a range
+ * otherwise, which lands on the span's whole text whatever the font metrics.
+ */
+async function clip(page: Page, pageNumber: number, text: string, drag = false) {
+  const span = await waitForText(page, pageNumber, text)
+  if (drag) {
+    await span.scrollIntoViewIfNeeded()
+    const box = (await span.boundingBox())!
+    await page.mouse.move(box.x + 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim() ?? '')).toContain(text.slice(0, 12))
+  } else {
   await page.evaluate(
     ({ pageNumber, text }) => {
       const spans = [...document.querySelectorAll<HTMLElement>(`.pdf-viewer-pane .page[data-page-number="${pageNumber}"] .textLayer span`)]
@@ -77,6 +91,7 @@ async function clip(page: Page, pageNumber: number, text: string) {
     },
     { pageNumber, text },
   )
+  }
   const button = page.locator('.pdf-clip-button')
   await expect(button).toBeVisible()
   await button.click()
@@ -107,9 +122,9 @@ test('a passage selected in the viewer becomes a quote block under the PDF, in p
     await expect(viewer).toBeVisible()
     await expect(page.locator('.pdf-viewer-page-count')).toHaveText('/ 2')
 
-    // Three clippings, out of page order: the top of page one, page two,
-    // then the bottom of page one.
-    await clip(page, 1, 'Hello from the first page')
+    // Three clippings, out of page order: the top of page one, by a drag of
+    // the mouse; page two; then the bottom of page one.
+    await clip(page, 1, 'Hello from the first page', true)
     await page.locator('.pdf-viewer-page-input').fill('2')
     await page.locator('.pdf-viewer-page-input').press('Enter')
     await clip(page, 2, 'Second page has more words')

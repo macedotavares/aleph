@@ -161,8 +161,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // that happens to be behind it.
       if (e.target.closest('.sidebar')) return
       if (e.target.closest('.main-titlebar')) return
-      // Popovers are portaled to <body> and own their clicks.
-      if (e.target.closest('.overlay-surface')) return
+      // Popovers are portaled to <body> and own their clicks, and so does
+      // a dialog: the lightbox and the PDF viewer in it (MD2), whose text
+      // layer is selected by dragging. A sweep started there cleared the
+      // selection on every move (your report of 2026-10-15).
+      if (e.target.closest('.overlay-surface, [role="dialog"]')) return
 
       const row = rowAt(e.target)
       const modified = isModKey(e)

@@ -2448,19 +2448,19 @@ code.inline-code {
   box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
 }
 
-/* A PDF, whole, in Chromium's viewer (MD1): a click inside is the
-   viewer's; beside it, or its close button, closes. */
-.attachment-lightbox--pdf {
-  cursor: default;
+/* While it is open the window does not drag (`-webkit-app-region` is a
+   union of rectangles with no regard for stacking): the PDF viewer's
+   toolbar (MD2, pdf-viewer.css) lies across the titlebar's drag band, and a
+   press on its upper half went to the window and never reached the button
+   (your report of 2026-10-15). */
+.attachment-lightbox {
+  -webkit-app-region: no-drag;
 }
 
-.attachment-lightbox-pdf {
-  width: min(960px, calc(100vw - 96px));
-  height: calc(100vh - 48px);
-  border: none;
-  border-radius: var(--radius-sm);
-  /* The viewer paints its own ground, as an image does. */
-  box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
+/* A PDF, whole, in Aleph's viewer (MD2, pdf-viewer.css): a click inside is
+   the viewer's; beside it, or its close button, closes. */
+.attachment-lightbox--pdf {
+  cursor: default;
 }
 
 .attachment-lightbox-close {
