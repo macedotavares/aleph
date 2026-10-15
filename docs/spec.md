@@ -3019,6 +3019,14 @@ titlebar stays frosted over it. While loading it reads "Loading graph…"; with
 nothing to show, "No connections yet — tag or link some blocks to see them
 here."
 
+Since 2026-10-15 (`docs/plans/graph-canvas.md`) the nodes, edges and labels
+are drawn on one 2D canvas, a frame at a time and only when something
+changed, so zoom and pan hold 60 fps on a workspace of a thousand nodes;
+hover and click find the node by hit-testing. The controls card, the stats
+badge, the tooltip and the Alt preview stay HTML above it. The colours are
+the tag and ink tokens, resolved against the view and again at a theme
+change.
+
 ### 12.2 What It Shows
 
 One global graph.

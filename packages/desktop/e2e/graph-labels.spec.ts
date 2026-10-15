@@ -7,6 +7,7 @@
 // of the nodes on screen show theirs the further in the camera goes.
 
 import { expect, test, type Page } from '@playwright/test'
+import { graphCamera, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-01 Thu 09:00]'
@@ -25,44 +26,34 @@ const ORG = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n$
 // The labels on screen, their boxes and font sizes, and how many nodes are
 // on screen with them.
 async function onScreen(page: Page) {
-  return page.evaluate(() => {
-    const inView = (r: DOMRect) => r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight
-    const labels: { left: number; right: number; top: number; bottom: number; px: number }[] = []
-    let nodes = 0
-    for (const g of document.querySelectorAll<SVGGElement>('.graph-node')) {
-      const disc = g.querySelector('circle')!.getBoundingClientRect()
-      if (!inView(disc)) continue
-      nodes++
-      const t = g.querySelector<SVGTextElement>('.graph-node-label')!
-      const cs = getComputedStyle(t)
-      if (cs.display === 'none' || Number(cs.opacity) < 0.05) continue
-      const r = t.getBoundingClientRect()
-      const px = parseFloat(cs.fontSize) * Math.abs(t.getScreenCTM()!.a)
-      labels.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, px })
-    }
-    return { labels, nodes }
-  })
+  const [vw, vh] = await page.evaluate(() => [innerWidth, innerHeight])
+  const scene = await graphScene(page)
+  const labels: { left: number; right: number; top: number; bottom: number; px: number }[] = []
+  let nodes = 0
+  for (const n of scene.nodes) {
+    if (n.hidden) continue
+    if (n.sx + n.sr <= 0 || n.sx - n.sr >= vw || n.sy + n.sr <= 0 || n.sy - n.sr >= vh) continue
+    nodes++
+    if (n.label.opacity < 0.05) continue
+    const l = n.label
+    labels.push({ left: l.left, right: l.left + l.width, top: l.top, bottom: l.top + l.height, px: l.px })
+  }
+  return { labels, nodes }
 }
-
-const zoomOf = (page: Page) =>
-  page.evaluate(() => {
-    const g = document.querySelector('.graph-svg > g')!
-    return Number(/scale\(([\d.e-]+)/.exec(g.getAttribute('transform') ?? '')?.[1] ?? 1)
-  })
 
 test('labels on screen never overlap, and more show as the camera zooms in', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Graph')
-    await expect(page.locator('[data-graph-node]').first()).toBeVisible()
+    await waitForGraph(page)
     await page.waitForTimeout(3000) // the layout settles and the labels are placed
 
     // The whole layout on screen, now that it has spread out.
     await page.locator('.graph-controls-action', { hasText: 'Zoom to fit' }).click()
     await page.waitForTimeout(400)
-    const svg = (await page.locator('.graph-svg').boundingBox())!
-    await page.mouse.move(svg.x + svg.width * 0.6, svg.y + svg.height / 2)
+    const canvas = (await page.locator('.graph-canvas').boundingBox())!
+    await page.mouse.move(canvas.x + canvas.width * 0.6, canvas.y + canvas.height / 2)
     const share: number[] = []
     for (let step = 0; step < 5; step++) {
       const { labels, nodes } = await onScreen(page)
@@ -76,7 +67,7 @@ test('labels on screen never overlap, and more show as the camera zooms in', asy
           const A = labels[a]!
           const B = labels[b]!
           const overlap = A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1
-          expect(overlap, `two labels overlap at zoom ${await zoomOf(page)}`).toBe(false)
+          expect(overlap, `two labels overlap at zoom ${(await graphCamera(page)).k}`).toBe(false)
         }
       }
       // Twice as close each step.

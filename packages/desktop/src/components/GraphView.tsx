@@ -1,4 +1,4 @@
-import { displayTagName, type TagColorName } from '@aleph/shared'
+import { displayTagName } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   forceCollide,
@@ -11,7 +11,7 @@ import {
   type SimulationNodeDatum,
   type SimulationLinkDatum,
 } from 'd3-force'
-import { drag as d3Drag } from 'd3-drag'
+import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
@@ -26,19 +26,26 @@ import { tagTintVar } from '../lib/tag-tint.js'
 import {
   GRAPH_ZOOM_MAX,
   GRAPH_ZOOM_MIN,
-  LABEL_ASCENT_EM,
   LABEL_MIN_ZOOM,
-  LABEL_GAP_EM,
-  LABEL_LINE_EM,
   LABEL_REF_PX,
   labelFullZoom,
   labelOpacity,
-  labelScreenPx,
   labelZooms,
-  nodeScreenScale,
   wrapLabel,
   type LabelSite,
 } from '../lib/graph-labels.js'
+import { GradientCache, paintGraph } from '../lib/graph-canvas.js'
+import { nodeAt } from '../lib/graph-hit.js'
+import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
+import {
+  createScene,
+  labelBox,
+  screenMeasures,
+  type GraphCamera,
+  type GraphScene,
+  type GraphViewport,
+  type RaisedState,
+} from '../lib/graph-scene.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import '../styles/graph.css'
 import { Icon } from './Icon.js'
@@ -52,138 +59,68 @@ type SimNode = SimulationNodeDatum & GraphNode & {
 
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
-// The semantic zoom (lib/graph-labels.ts): the camera stretches the space
-// between nodes, while a node's size and its label's follow their own,
-// slower curves. The zoom handler writes those sizes into a stylesheet of
-// its own (`setZoom`), and each label fades in at the zoom from which it
-// has room.
+// The graph is drawn on one canvas (docs/plans/graph-canvas.md). The build
+// effect keeps the simulation, the drag, the zoom, the hover timing and the
+// click rules, and fills a scene (lib/graph-scene.ts) that `paintGraph`
+// (lib/graph-canvas.ts) draws through the camera, a frame at a time, only
+// when something changed: a tick, a camera move, a hover, a fade, a switch.
+// The semantic zoom (lib/graph-labels.ts) stretches the space between nodes
+// while a node's size and its label's follow their own, slower curves, and
+// each label fades in at the zoom from which it has room.
 
-// How a gradient edge names its paint server. True: `--edge-stroke` holds the
-// `url(#edge-gradient-N)` and the stylesheet's stroke rule reads it, the same
-// seam a plain colour goes through. The verify stage checks in the packaged
-// app that a `url(#…)` inside a custom property resolves against the
-// document. False is the fallback: the line takes its stroke inline and a
-// `graph-edge--gradient` class whose highlight rule changes only the width.
-const GRADIENT_VIA_VAR: boolean = true
-
-// The SVG elements the build effect makes, indexed as the simulation is, so
-// the tint effect can decorate them without touching the simulation.
-interface GraphEls {
-  lineEls: SVGLineElement[]
-  edgeEndpoints: Array<{ sourceId: string; targetId: string }>
-  nodeEls: Map<string, SVGGElement>
-  // One per edge, indexed like `lineEls`: a gradient for an edge whose ends
-  // differ in colour, null for the rest. `paint()` copies each line's
-  // endpoints to its gradient.
-  gradientEls: (SVGLinearGradientElement | null)[]
-  defs: SVGDefsElement
-}
-
-// The rest weights of a tinted node and a tinted edge stop, mixed toward the
-// surface in oklab (docs/plans/tag-colours.md, "The palette"). The disc mix
-// is a token on `.graph-view` (graph.css) because it differs per theme.
-function discTint(tint: string): string {
-  return `color-mix(in oklab, ${tint} var(--graph-disc-mix), var(--surface))`
-}
-function stopTint(tint: string): string {
-  return `color-mix(in oklab, ${tint} 26%, var(--surface))`
-}
-
-// Tag colours (docs/plans/tag-colours.md). A block's disc fills with its
-// first tag's colour, a tag's ring strokes in it, and an edge whose two ends
-// differ runs a gradient between them. Everything is a custom property the
-// stylesheet reads with today's colour as the fallback, so an untinted node
-// or edge looks as it did. Decorates the elements the build effect made and
-// never touches the simulation; idempotent, so the build effect and the
-// colour effect both call it.
-function applyTagTints(
-  els: GraphEls,
-  simNodes: readonly SimNode[],
-  tagColors: ReadonlyMap<string, TagColorName>,
-): void {
-  const { lineEls, edgeEndpoints, nodeEls, gradientEls, defs } = els
-
-  const tintOf = new Map<string, string>()
-  for (const n of simNodes) {
-    const name = n.tag ? tagColors.get(n.tag) : undefined
-    if (name) tintOf.set(n.id, tagTintVar(name))
-  }
-
-  for (const n of simNodes) {
-    const g = nodeEls.get(n.id)
-    if (!g) continue
-    const tint = tintOf.get(n.id)
-    if (tint === undefined) {
-      g.style.removeProperty('--node-tint')
-      g.style.removeProperty('--node-tint-hi')
-      continue
+/**
+ * The scene as drawn, for probes and specs, exposed on `.graph-view` as
+ * `__graph()` the way the outliner exposes `__rows` (VZ1).
+ */
+export interface GraphSnapshot {
+  camera: GraphCamera
+  /** The veils' progress, 0 to 1. */
+  dim: number
+  hovered: string | null
+  searching: boolean
+  nodes: Array<{
+    id: string
+    kind: GraphNode['kind']
+    tag: string | null
+    /** World position. */
+    x: number
+    y: number
+    /** Screen position and radius. */
+    sx: number
+    sy: number
+    sr: number
+    hidden: boolean
+    /** In the highlight. */
+    lit: boolean
+    /** Above the veils, lit or fading back. */
+    raised: boolean
+    match: boolean
+    focused: boolean
+    /** A disc's fill or a ring's stroke at rest, and lit. */
+    fill: string
+    fillHi: string
+    label: {
+      lines: string[]
+      opacity: number
+      /** The font size on screen. */
+      px: number
+      left: number
+      top: number
+      width: number
+      height: number
     }
-    g.style.setProperty('--node-tint', n.kind === 'tag' ? tint : discTint(tint))
-    g.style.setProperty('--node-tint-hi', tint)
-  }
-
-  for (let i = 0; i < lineEls.length; i++) {
-    const line = lineEls[i]!
-    const { sourceId, targetId } = edgeEndpoints[i]!
-    const a = tintOf.get(sourceId) ?? null
-    const b = tintOf.get(targetId) ?? null
-    const dropGradient = () => {
-      const grad = gradientEls[i]
-      if (grad) {
-        grad.remove()
-        gradientEls[i] = null
-      }
-      line.style.removeProperty('stroke')
-      line.classList.remove('graph-edge--gradient')
-    }
-    if (a === null && b === null) {
-      dropGradient()
-      line.style.removeProperty('--edge-stroke')
-      line.style.removeProperty('--edge-stroke-hi')
-      continue
-    }
-    if (a === b) {
-      dropGradient()
-      line.style.setProperty('--edge-stroke', stopTint(a!))
-      line.style.setProperty('--edge-stroke-hi', a!)
-      continue
-    }
-    // The ends differ. An untagged end runs from the edge's own grey and
-    // lifts to the accent, as an untinted edge does.
-    let grad = gradientEls[i]
-    if (!grad) {
-      grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
-      grad.setAttribute('id', `edge-gradient-${i}`)
-      grad.setAttribute('class', 'graph-edge-gradient')
-      grad.setAttribute('gradientUnits', 'userSpaceOnUse')
-      for (const attr of ['x1', 'y1', 'x2', 'y2'] as const) {
-        grad.setAttribute(attr, line.getAttribute(attr) ?? '0')
-      }
-      const stopA = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
-      stopA.setAttribute('offset', '0')
-      const stopB = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
-      stopB.setAttribute('offset', '1')
-      grad.append(stopA, stopB)
-      // The line may be mid-hover when a colour changes.
-      grad.classList.toggle('is-highlighted', line.classList.contains('is-highlighted'))
-      defs.appendChild(grad)
-      gradientEls[i] = grad
-    }
-    grad.style.setProperty('--stop-a', a === null ? 'var(--rule-strong)' : stopTint(a))
-    grad.style.setProperty('--stop-b', b === null ? 'var(--rule-strong)' : stopTint(b))
-    grad.style.setProperty('--stop-a-hi', a ?? 'var(--color-accent)')
-    grad.style.setProperty('--stop-b-hi', b ?? 'var(--color-accent)')
-    const paintServer = `url(#edge-gradient-${i})`
-    if (GRADIENT_VIA_VAR) {
-      line.style.setProperty('--edge-stroke', paintServer)
-      line.style.setProperty('--edge-stroke-hi', paintServer)
-    } else {
-      line.style.removeProperty('--edge-stroke')
-      line.style.removeProperty('--edge-stroke-hi')
-      line.style.stroke = paintServer
-      line.classList.add('graph-edge--gradient')
-    }
-  }
+  }>
+  edges: Array<{
+    source: string
+    target: string
+    kind: GraphEdge['kind']
+    hidden: boolean
+    lit: boolean
+    /** A solid edge's stroke at rest, or null for a gradient edge. */
+    stroke: string | null
+    /** A gradient edge's stops at rest. */
+    stops: [string, string] | null
+  }>
 }
 
 function hashString(s: string): number {
@@ -207,10 +144,6 @@ function nodeRadius(node: GraphNode): number {
   return Math.min(cap, Math.max(base, r))
 }
 
-// A character's rough width at the labels' reference size — the fallback
-// measurer when a canvas context isn't available.
-const AVG_LABEL_CHAR_PX = 6
-
 function seedPosition(id: string, w: number, h: number): { x: number; y: number } {
   const hash = hashString(id)
   const fx = ((hash & 0xffff) / 0xffff) - 0.5
@@ -225,6 +158,21 @@ interface TooltipState {
   node: GraphNode
   pageX: number
   pageY: number
+}
+
+/** A value moving from `from` to `to` over `duration` ms since `start`. */
+interface Tween {
+  from: number
+  to: number
+  start: number
+  duration: number
+}
+
+/** What the drag takes hold of: the node, at its screen point, so d3-drag's coordinates stay in pixels. */
+interface DragSubject {
+  x: number
+  y: number
+  node: SimNode
 }
 
 // In-session persistence: GraphView is unmounted when the user navigates
@@ -323,18 +271,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const { jumpToBlock, navigateToTag } = useNavigationContext()
   const { bump } = useDataVersion()
   const containerRef = useRef<HTMLDivElement>(null)
-  const svgRef = useRef<SVGSVGElement>(null)
-  const zoomGroupRef = useRef<SVGGElement>(null)
-  const edgesGroupRef = useRef<SVGGElement>(null)
-  const nodesGroupRef = useRef<SVGGElement>(null)
-  // The hover highlight's veils and the groups its subgraph rises into
-  // (`applyHover` in the build effect).
-  const edgeVeilRef = useRef<SVGRectElement>(null)
-  const nodeVeilRef = useRef<SVGRectElement>(null)
-  const nodeSpanRef = useRef<SVGRectElement>(null)
-  const raisedSpanRef = useRef<SVGRectElement>(null)
-  const raisedEdgesRef = useRef<SVGGElement>(null)
-  const raisedNodesRef = useRef<SVGGElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const simRef = useRef<Simulation<SimNode, SimEdge> | null>(null)
   // Imperative hook the build effect populates so the panel can call
   // "Zoom to fit" without forcing the whole effect to re-run.
@@ -344,12 +281,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // the build effect, called from outer effects keyed on the relevant state.
   const applyFocusRef = useRef<((id: string | null) => void) | null>(null)
   const applySearchRef = useRef<((ids: Set<string>) => void) | null>(null)
-  // Places the labels again, for a switch that shows or hides nodes: a
+  // Applies the switches to the scene and places the labels again: a
   // hidden node makes no room and takes none.
-  const placeLabelsRef = useRef<(() => void) | null>(null)
-  // The elements the build effect made, for the tint effect below. Null
-  // between builds.
-  const graphElsRef = useRef<GraphEls | null>(null)
+  const applySwitchesRef = useRef<(() => void) | null>(null)
+  // Resolves the tag colours into the scene's paints again (a colour
+  // picked while the graph is open).
+  const applyTintsRef = useRef<(() => void) | null>(null)
   const { byName: tagColors } = useTagColors()
   // The latest map, for the build effect: it tints what it makes without
   // depending on the map, which would rebuild the simulation on a colour
@@ -425,9 +362,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // Re-arranges the layout for a flipped switch (set by the build effect).
   const reflowRef = useRef<(() => void) | null>(null)
   const reflowOnToggle = useRef(false)
-  // The switches, for the build effect's label placement, which runs
-  // outside React.
-  const visibilityRef = useRef({ showTags, showUntagged })
+  // The switches, for the build effect, which runs outside React.
+  const visibilityRef = useRef({ showTags, showUntagged, alwaysShowLabels })
 
   // Mirror panel state into the module-level cache so the next mount of
   // this component restores what the user left behind. Camera transform
@@ -438,28 +374,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => { persistedGraphState.alwaysShowLabels = alwaysShowLabels }, [alwaysShowLabels])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
-  // Toggle container classes instead of re-running the build effect — the
-  // simulation is expensive to rebuild and CSS-based hiding is instant. On
-  // `data` too: the container mounts only once the graph has loaded, so a
-  // toggle already off when the view opens (Show tags, the first time)
-  // found no element to mark on its own change.
+  // A switch applies to the scene without re-running the build effect: the
+  // simulation is expensive to rebuild.
   useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    el.classList.toggle('graph-view--hide-tags', !showTags)
-    el.classList.toggle('graph-view--hide-untagged', !showUntagged)
-    el.classList.toggle('graph-view--always-labels', alwaysShowLabels)
-  }, [showTags, showUntagged, alwaysShowLabels, data])
-  useEffect(() => {
-    visibilityRef.current = { showTags, showUntagged }
-    placeLabelsRef.current?.()
+    visibilityRef.current = { showTags, showUntagged, alwaysShowLabels }
+    applySwitchesRef.current?.()
     // Only a switch the user flipped re-arranges; "Show in graph" turning
     // one on quietly must not re-lay the graph out under them.
     if (reflowOnToggle.current) {
       reflowOnToggle.current = false
       reflowRef.current?.()
     }
-  }, [showTags, showUntagged])
+  }, [showTags, showUntagged, alwaysShowLabels])
   useEffect(() => {
     tuningRef.current = tuning
     persistedGraphState.tuning = tuning
@@ -563,9 +489,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return out
   }, [searchQuery, simNodes, showTags, showUntagged])
 
-  // Build / rebuild the simulation and the SVG node/edge structure when data changes.
-  // Render structure once with React; on each tick, mutate DOM attributes
-  // imperatively so we don't pay React reconciliation 60×/sec.
+  // Build / rebuild the simulation and the scene when data changes. The
+  // canvas is painted imperatively, a frame at a time, so React never pays
+  // for a tick, a zoom frame or a hover.
   useEffect(() => {
     if (!data || simNodes.length === 0) return
     // Hidden, the scene stands as it is; the rebuild runs at the next show.
@@ -573,36 +499,34 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       needsBuildRef.current = true
       return
     }
-    const edgesGroup = edgesGroupRef.current
-    const nodesGroup = nodesGroupRef.current
-    const edgeVeil = edgeVeilRef.current
-    const nodeVeil = nodeVeilRef.current
-    const raisedEdges = raisedEdgesRef.current
-    const raisedNodes = raisedNodesRef.current
-    const zoomGroup = zoomGroupRef.current
-    const nodeSpan = nodeSpanRef.current
-    const raisedSpan = raisedSpanRef.current
-    if (!edgesGroup || !nodesGroup || !edgeVeil || !nodeVeil || !raisedEdges || !raisedNodes || !zoomGroup || !nodeSpan || !raisedSpan) return
+    const host = containerRef.current
+    const canvasEl = canvasRef.current
+    if (!host || !canvasEl) return
+    const container: HTMLDivElement = host
+    const canvas: HTMLCanvasElement = canvasEl
+    const context = canvas.getContext('2d')
+    if (!context) return
+    const ctx: CanvasRenderingContext2D = context
+    let alive = true
 
-    const w = containerRef.current?.clientWidth ?? 800
-    const h = containerRef.current?.clientHeight ?? 600
+    // The view's size, read live: the window may have been resized since
+    // the build, and the fit and the centring have to use what is there.
+    const viewSize = () => ({
+      w: container.clientWidth || 800,
+      h: container.clientHeight || 600,
+    })
 
-    // Build edge <line> nodes once. We keep a stable index → element map.
-    // We also capture each edge's endpoint IDs now, while simEdges still hold
-    // string IDs — d3-force replaces them with SimNode objects once the
-    // simulation starts, so reading IDs later requires a typecheck.
-    const lineEls: SVGLineElement[] = []
-    const gradientEls: (SVGLinearGradientElement | null)[] = []
-    const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
+    const indexOf = new Map<string, number>()
+    simNodes.forEach((n, i) => indexOf.set(n.id, i))
+    const simNodesById = new Map<string, SimNode>()
+    for (const n of simNodes) simNodesById.set(n.id, n)
     const adjacency = new Map<string, Set<string>>()
     function linkAdjacency(a: string, b: string) {
       if (!adjacency.has(a)) adjacency.set(a, new Set())
       adjacency.get(a)!.add(b)
     }
-    const simNodesById = new Map<string, SimNode>()
-    for (const n of simNodes) simNodesById.set(n.id, n)
-    // Edges that touch an untagged block get a marker class so the
-    // "Show untagged" toggle can hide them via CSS without re-running the sim.
+    // Edges that touch an untagged block go with the "Show untagged"
+    // switch, tag edges with "Show tags".
     const mutedIds = new Set<string>()
     for (const n of simNodes) {
       if (n.kind === 'block' && !n.tag) mutedIds.add(n.id)
@@ -614,70 +538,180 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       return (!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag)
     }
 
-    edgesGroup.innerHTML = ''
-    raisedEdges.innerHTML = ''
-    raisedNodes.innerHTML = ''
-    // The edge gradients live here, so the wipe above takes them too. Where
-    // they sit changes nothing: a gradient in user space takes the
-    // referencing line's, the zoom group's transform included.
-    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
-    edgesGroup.appendChild(defs)
-    for (const e of simEdges) {
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+    // The scene: the nodes and edges as the painter reads them. We capture
+    // each edge's endpoint IDs now, while simEdges still hold string IDs —
+    // d3-force replaces them with SimNode objects once the simulation
+    // starts.
+    const scene: GraphScene = createScene(simNodes.length, simEdges.length, tuningRef.current.fadeZoom)
+    const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
+    const mutedEdge = new Uint8Array(simEdges.length)
+    simNodes.forEach((n, i) => {
+      scene.r[i] = nodeRadius(n)
+      scene.tag[i] = n.kind === 'tag' ? 1 : 0
+    })
+    simEdges.forEach((e, i) => {
       const sourceId = typeof e.source === 'string' ? e.source : (e.source as SimNode).id
       const targetId = typeof e.target === 'string' ? e.target : (e.target as SimNode).id
-      const classes = ['graph-edge', `graph-edge--${e.kind}`]
-      if (mutedIds.has(sourceId) || mutedIds.has(targetId)) classes.push('graph-edge--muted')
-      line.setAttribute('class', classes.join(' '))
-      edgesGroup.appendChild(line)
-      lineEls.push(line)
-      gradientEls.push(null)
       edgeEndpoints.push({ sourceId, targetId })
+      scene.source[i] = indexOf.get(sourceId) ?? 0
+      scene.target[i] = indexOf.get(targetId) ?? 0
+      scene.dashed[i] = e.kind === 'supertag' ? 1 : 0
+      if (mutedIds.has(sourceId) || mutedIds.has(targetId)) mutedEdge[i] = 1
       linkAdjacency(sourceId, targetId)
       linkAdjacency(targetId, sourceId)
+    })
+    function syncPositions() {
+      for (let i = 0; i < simNodes.length; i++) {
+        const n = simNodes[i]!
+        scene.x[i] = n.x ?? 0
+        scene.y[i] = n.y ?? 0
+      }
+    }
+    syncPositions()
+    function applyVisibility() {
+      const { showTags, showUntagged, alwaysShowLabels } = visibilityRef.current
+      for (let i = 0; i < simNodes.length; i++) scene.hidden[i] = isHidden(simNodes[i]!) ? 1 : 0
+      for (let e = 0; e < simEdges.length; e++) {
+        scene.edgeHidden[e] =
+          (scene.dashed[e] !== 0 && !showTags) || (mutedEdge[e] !== 0 && !showUntagged) ? 1 : 0
+      }
+      scene.alwaysLabels = alwaysShowLabels
+    }
+    applyVisibility()
+
+    // Frames. One is requested by whatever changed the picture, and painted
+    // at the next animation frame (`paint`, below); a running fade asks for
+    // the next. Idle, nothing runs.
+    let frame = 0
+    let ticked = false
+    function requestFrame() {
+      if (frame === 0) frame = requestAnimationFrame(paint)
     }
 
-    // Drag wiring — declared here so the per-node creation loop below can
-    // attach it directly. d3-drag needs each element to have its datum bound
-    // (via select(...).datum(n)) so the drag callbacks receive a real `d`.
+    // The paints (lib/graph-paints.ts): the tokens resolved against the
+    // container, again at a theme or colour change. Tag colours
+    // (docs/plans/tag-colours.md): a block's disc fills with its first
+    // tag's colour, a tag's ring strokes in it, and an edge whose two ends
+    // differ runs a gradient between them; untinted, the ink steps.
+    let paints: GraphPaints = resolveGraphPaints(container, tagColorsRef.current.values())
+    let ease = cubicBezier(paints.ease)
+    const channels = new ColorChannels()
+    const gradients = new GradientCache()
+    function applyTints() {
+      const tagColors = tagColorsRef.current
+      const tintOf = new Array<string | null>(simNodes.length).fill(null)
+      for (let i = 0; i < simNodes.length; i++) {
+        const n = simNodes[i]!
+        const name = n.tag ? tagColors.get(n.tag) : undefined
+        const tint = name ? paints.tints.get(name) : undefined
+        if (tint) {
+          tintOf[i] = name!
+          scene.fill[i] = n.kind === 'tag' ? tint.tint : tint.disc
+          scene.fillHi[i] = tint.tint
+        } else {
+          scene.fill[i] = n.kind === 'tag' ? paints.inkMuted : n.tag ? paints.inkFaint : paints.inkGhost
+          scene.fillHi[i] = paints.accent
+        }
+      }
+      for (let e = 0; e < simEdges.length; e++) {
+        const a = tintOf[scene.source[e]!]
+        const b = tintOf[scene.target[e]!]
+        if (a === b) {
+          // Both untinted: the edge's grey, lifting to the accent. Both one
+          // tint: that tint's stop.
+          const t = a === null ? null : paints.tints.get(a as never)!
+          scene.stroke[e] = t ? t.stop : paints.ruleStrong
+          scene.strokeHi[e] = t ? t.tint : paints.accent
+          continue
+        }
+        // The ends differ. An untagged end runs from the edge's own grey and
+        // lifts to the accent, as an untinted edge does.
+        const ta = a === null ? null : paints.tints.get(a as never)!
+        const tb = b === null ? null : paints.tints.get(b as never)!
+        scene.stroke[e] = null
+        scene.strokeHi[e] = null
+        scene.stopA[e] = ta ? ta.stop : paints.ruleStrong
+        scene.stopB[e] = tb ? tb.stop : paints.ruleStrong
+        scene.stopAHi[e] = ta ? ta.tint : paints.accent
+        scene.stopBHi[e] = tb ? tb.tint : paints.accent
+      }
+      gradients.invalidate()
+      requestFrame()
+    }
+    function repaint() {
+      if (!alive) return
+      paints = resolveGraphPaints(container, tagColorsRef.current.values())
+      ease = cubicBezier(paints.ease)
+      applyTints()
+    }
+    applyTints()
+    applyTintsRef.current = () => {
+      // A new tag colour may be one the palette has not resolved yet.
+      repaint()
+    }
+
+    // Each label wraps onto at most two lines, and the placement below
+    // needs its widest line. Measured once, at LABEL_REF_PX: a label's width
+    // scales with its font size, and the font size is all the zoom changes.
+    function measurer(bold: boolean): (s: string) => number {
+      const font = `${bold ? paints.semibold : 'normal'} ${LABEL_REF_PX}px ${paints.family}`
+      return s => {
+        ctx.font = font
+        return ctx.measureText(s).width
+      }
+    }
+    function measureLabels() {
+      const measureLabel = measurer(false)
+      const measureTagLabel = measurer(true)
+      for (let i = 0; i < simNodes.length; i++) {
+        const n = simNodes[i]!
+        const measure = n.kind === 'tag' ? measureTagLabel : measureLabel
+        const lines = wrapLabel(n.label, measure)
+        scene.lines[i] = lines
+        scene.width[i] = Math.max(...lines.map(measure))
+      }
+    }
+    measureLabels()
+
+    // Drag wiring (TASKS.md, 2026-10-01). d3-drag runs on the canvas, and
+    // takes hold of the node under the press (`subject`), carried at its
+    // screen point so the drag's coordinates stay in pixels; the camera
+    // converts them to world.
     let dragStartX = 0
     let dragStartY = 0
     let didMove = false
     // The node under a press, from mousedown to release. The node follows the
     // pointer a frame behind, so a fast drag slips off it, and the first move
-    // can leave it before the drag is even recognised: pointerleave and
-    // pointerenter fired over and over, and the tooltip flashed while the
-    // node dropped to its inactive colour and back. While this is set the
-    // hover handlers stand down; once the press moves, the node keeps its
-    // highlight and the tooltip stays away.
+    // can leave it before the drag is even recognised: the hover handlers
+    // fired over and over, and the tooltip flashed while the node dropped to
+    // its inactive colour and back. While this is set the hover handlers
+    // stand down; once the press moves, the node keeps its highlight and the
+    // tooltip stays away.
     let draggingId: string | null = null
     /** The layout before the drag under way, read for its undo step. */
     let layoutBefore: Promise<GraphPosition[]> | null = null
 
-    // Dragging a node (TASKS.md, 2026-10-01). The simulation runs, so the
-    // drag reaches past the node itself: its links tug the neighbours,
-    // collision shoves whatever it passes over — a node can never come to
-    // rest on top of another — and they pass it on through their own links.
-    // What keeps it calm, where a drag once sent nodes flying without the
-    // pointer even moving: nothing happens until the press moves, the
-    // collision radius is the disc plus a hair (labels make their own room
-    // by zoom now, so the layout no longer reserves it), no velocity is
-    // injected, and the drag loosens only its own neighbourhood: a
-    // neighbour is nearly free, a neighbour's neighbour anchored softly to
-    // where it stood, and the rest of the graph stays pinned — anchoring it
-    // instead let one drag slide the whole cloud ~14 units on showoff.org,
-    // and the layout is the user's to keep. A pinned node the drag comes
-    // near unpins on proximity, so collision can push it out from under.
-    // On release the simulation cools, everything re-pins where it settled,
-    // and what moved is saved.
+    // The simulation runs during a drag, so the drag reaches past the node
+    // itself: its links tug the neighbours, collision shoves whatever it
+    // passes over — a node can never come to rest on top of another — and
+    // they pass it on through their own links. What keeps it calm, where a
+    // drag once sent nodes flying without the pointer even moving: nothing
+    // happens until the press moves, the collision radius is the disc plus
+    // a hair (labels make their own room by zoom now, so the layout no
+    // longer reserves it), no velocity is injected, and the drag loosens
+    // only its own neighbourhood: a neighbour is nearly free, a neighbour's
+    // neighbour anchored softly to where it stood, and the rest of the
+    // graph stays pinned — anchoring it instead let one drag slide the
+    // whole cloud ~14 units on showoff.org, and the layout is the user's to
+    // keep. A pinned node the drag comes near unpins on proximity, so
+    // collision can push it out from under. On release the simulation
+    // cools, everything re-pins where it settled, and what moved is saved.
     const ANCHOR_BY_HOP = [0, 0.1, 0.8] as const
     const ANCHOR_FAR = 2.2
     const ANCHOR_LOOSENED = 0.8
     const anchorX = new Float64Array(simNodes.length)
     const anchorY = new Float64Array(simNodes.length)
     const anchorK = new Float64Array(simNodes.length)
-    const indexOf = new Map<string, number>()
-    simNodes.forEach((n, i) => indexOf.set(n.id, i))
     let anchorsOn = false
     function snapshotPositions() {
       for (let i = 0; i < simNodes.length; i++) {
@@ -736,14 +770,40 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // a force slider: the simulation's 'end' then re-pins everything and
     // saves what moved off its snapshot.
     let repinOnEnd = false
-    const dragBehavior = d3Drag<SVGGElement, SimNode>()
-      .on('start', (event, d) => {
+
+    // The camera: d3-zoom's transform on the canvas, mirrored here for the
+    // painter and the hit-test.
+    let camera: GraphCamera = { k: 1, x: 0, y: 0 }
+    let zoomScale = 1
+    const toWorld = (px: number, py: number): [number, number] =>
+      [(px - camera.x) / camera.k, (py - camera.y) / camera.k]
+    const pointOf = (e: { clientX: number; clientY: number }): [number, number] => {
+      const rect = canvas.getBoundingClientRect()
+      return [e.clientX - rect.left, e.clientY - rect.top]
+    }
+    const hitAt = (px: number, py: number): number => nodeAt(scene, camera, px, py)
+
+    type DragEvent = D3DragEvent<HTMLCanvasElement, unknown, DragSubject>
+    // Null for a press beside every node: d3-drag then starts nothing, and
+    // the pan has the press (its types don't say so).
+    const subjectAt = (event: DragEvent): DragSubject | null => {
+      const i = hitAt(event.x, event.y)
+      if (i === -1) return null
+      const node = simNodes[i]!
+      return { x: (node.x ?? 0) * camera.k + camera.x, y: (node.y ?? 0) * camera.k + camera.y, node }
+    }
+    const dragBehavior = d3Drag<HTMLCanvasElement, unknown, DragSubject>()
+      .container(canvas)
+      .subject(subjectAt as unknown as (event: DragEvent) => DragSubject)
+      .on('start', (event: DragEvent) => {
         dragStartX = event.x
         dragStartY = event.y
         didMove = false
-        draggingId = d.id
+        draggingId = event.subject.node.id
       })
-      .on('drag', (event, d) => {
+      .on('drag', (event: DragEvent) => {
+        const d = event.subject.node
+        const [wx, wy] = toWorld(event.x, event.y)
         if (!didMove && (Math.abs(event.x - dragStartX) > 3 || Math.abs(event.y - dragStartY) > 3)) {
           didMove = true
           setTooltip(null)
@@ -759,29 +819,32 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             loosenNeighbourhood(d)
             anchorsOn = true
           }
-          d.fx = d.x ?? event.x
-          d.fy = d.y ?? event.y
+          d.fx = d.x ?? wx
+          d.fy = d.y ?? wy
           simRef.current?.alphaTarget(0.3).restart()
         }
         if (!didMove) return
-        d.fx = event.x
-        d.fy = event.y
-        if (anchorsOn) loosenNear(d, event.x, event.y)
+        d.fx = wx
+        d.fy = wy
+        if (anchorsOn) loosenNear(d, wx, wy)
       })
-      .on('end', (event, d) => {
+      .on('end', (event: DragEvent) => {
+        const d = event.subject.node
         draggingId = null
         if (didMove) {
+          const [wx, wy] = toWorld(event.x, event.y)
           // The pointer is on the node it let go of.
           const src = event.sourceEvent as MouseEvent | undefined
           if (src) {
             hovered = { node: d, x: src.clientX, y: src.clientY, previewing: false }
             setTooltip({ node: d, pageX: src.clientX, pageY: src.clientY })
           }
+          setHovered(indexOf.get(d.id) ?? -1)
           applyHover(d.id)
-          d.fx = event.x
-          d.fy = event.y
+          d.fx = wx
+          d.fy = wy
           // The dragged node is saved now; the rest save where they settle.
-          void localDataService.saveGraphPositions([{ nodeId: d.id, x: event.x, y: event.y }])
+          void localDataService.saveGraphPositions([{ nodeId: d.id, x: wx, y: wy }])
           // One undo step puts the layout back as it was before the drag.
           const asked = layoutBefore
           layoutBefore = null
@@ -835,141 +898,115 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       pendingClick = { id, timer }
     }
 
-    // Build node <g> elements (circle + label).
-    const nodeEls = new Map<string, SVGGElement>()
-    nodesGroup.innerHTML = ''
-
-    // Each label wraps onto at most two lines, and the placement below
-    // needs its widest line. Measured once, at LABEL_REF_PX: a label's width
-    // scales with its font size, and the font size is all the zoom changes.
-    const measureCtx = document.createElement('canvas').getContext('2d')
-    const labelFamily = getComputedStyle(nodesGroup).fontFamily
-    const boldWeight = getComputedStyle(document.documentElement).getPropertyValue('--weight-semibold').trim() || '600'
-    function measurer(bold: boolean): (s: string) => number {
-      if (!measureCtx) return s => s.length * AVG_LABEL_CHAR_PX
-      const font = `${bold ? boldWeight : 'normal'} ${LABEL_REF_PX}px ${labelFamily}`
-      return s => {
-        measureCtx.font = font
-        return measureCtx.measureText(s).width
+    // The hover highlight (lib/graph-canvas.ts): the hovered node, its
+    // neighbours and the edges between them rise above two veils in the
+    // canvas colour, and the veils fade in over the rest of the graph; what
+    // rose fades into its highlight colours on top. The dim fades in over
+    // `base` and out over `slow`, and so do the colours. Leaving the
+    // highlight for another node's, an element goes under the veil at
+    // once, in its rest colour; leaving it for none, it fades back to that
+    // colour above the veil, and goes under once the veil is gone.
+    const nodeTweens = new Map<number, Tween>()
+    const edgeTweens = new Map<number, Tween>()
+    let dimTween: Tween | null = null
+    let dimTarget = 0
+    function tweenValue(tw: Tween, now: number): number {
+      if (tw.duration <= 0) return tw.to
+      const p = Math.min(1, Math.max(0, (now - tw.start) / tw.duration))
+      return tw.from + (tw.to - tw.from) * ease(p)
+    }
+    function retarget(
+      raised: Map<number, RaisedState>,
+      tweens: Map<number, Tween>,
+      keep: Set<number>,
+      leavingForAnother: boolean,
+      now: number,
+    ) {
+      for (const [i, state] of raised) {
+        if (keep.has(i)) continue
+        if (leavingForAnother) {
+          raised.delete(i)
+          tweens.delete(i)
+        } else if (state.lit) {
+          state.lit = false
+          tweens.set(i, { from: state.t, to: 0, start: now, duration: paints.motionSlow })
+        }
       }
-    }
-    const measureLabel = measurer(false)
-    const measureTagLabel = measurer(true)
-    const nodeRadii: number[] = []
-    const labelWidths: number[] = []
-    const labelLineCounts: number[] = []
-    const labelEls: SVGTextElement[] = []
-
-    // The hover highlight (graph.css, "The hover highlight"). The hovered
-    // node, its neighbours and the edges between them rise above two veils
-    // in the canvas colour, and the veils fade in over the rest of the
-    // graph: two elements fade, whatever the graph's size, and what rose
-    // fades into its highlight colours on top. A raised element leaves a
-    // placeholder behind and goes back to it, so the paint order comes back
-    // as it was. A gradient edge's stops switch on the same classes as its
-    // line: the gradient sits in <defs> and can't read the line's.
-    let litNodes = new Set<string>()
-    let litEdges = new Set<number>()
-    const raised = new Map<Element, Comment>()
-    function raise(el: Element, into: SVGGElement): boolean {
-      if (raised.has(el)) return false
-      const mark = document.createComment('')
-      el.replaceWith(mark)
-      into.appendChild(el)
-      raised.set(el, mark)
-      return true
-    }
-    function lower(el: Element) {
-      const mark = raised.get(el)
-      if (!mark) return
-      mark.replaceWith(el)
-      raised.delete(el)
-    }
-    function coverGraph() {
-      // The veils dim what is on SCREEN, so they cover the viewport and no
-      // more — in world coordinates, through the camera. They used to span
-      // the whole layout, and zoomed in that translucent quad grew to
-      // hundreds of thousands of screen pixels: past the GPU's precision,
-      // its triangulation seams showed as faint geometric shapes behind the
-      // graph while a hover was up (TASKS.md, 2026-10-01, screenshots). The
-      // zoom handler refreshes this while a dim is active, so the veil
-      // follows the camera. The spans (graph.css) take the same rect.
-      const t = zoomTransform(svgEl)
-      const vw = containerRef.current?.clientWidth ?? 800
-      const vh = containerRef.current?.clientHeight ?? 600
-      const margin = 64 / t.k
-      const x = (0 - t.x) / t.k - margin
-      const y = (0 - t.y) / t.k - margin
-      const w = vw / t.k + 2 * margin
-      const h = vh / t.k + 2 * margin
-      for (const veil of [edgeVeil!, nodeVeil!, nodeSpan!, raisedSpan!]) {
-        veil.setAttribute('x', String(x))
-        veil.setAttribute('y', String(y))
-        veil.setAttribute('width', String(w))
-        veil.setAttribute('height', String(h))
+      for (const i of keep) {
+        const state = raised.get(i)
+        if (state) {
+          if (!state.lit) {
+            state.lit = true
+            tweens.set(i, { from: state.t, to: 1, start: now, duration: paints.motionBase })
+          }
+        } else {
+          raised.set(i, { lit: true, t: 0 })
+          tweens.set(i, { from: 0, to: 1, start: now, duration: paints.motionBase })
+        }
       }
     }
     function applyHover(hoveredId: string | null) {
       cancelHover()
-      const nodes = new Set<string>()
+      const now = performance.now()
+      const nodes = new Set<number>()
       const edges = new Set<number>()
-      if (hoveredId !== null) {
-        nodes.add(hoveredId)
-        for (const nid of adjacency.get(hoveredId) ?? []) nodes.add(nid)
-        for (let i = 0; i < edgeEndpoints.length; i++) {
-          const { sourceId, targetId } = edgeEndpoints[i]!
-          if (sourceId === hoveredId || targetId === hoveredId) edges.add(i)
+      const h = hoveredId === null ? undefined : indexOf.get(hoveredId)
+      if (h !== undefined) {
+        nodes.add(h)
+        for (const nid of adjacency.get(hoveredId!) ?? []) {
+          const i = indexOf.get(nid)
+          if (i !== undefined) nodes.add(i)
+        }
+        for (let e = 0; e < simEdges.length; e++) {
+          if (scene.source[e] === h || scene.target[e] === h) edges.add(e)
         }
       }
-      // Leaving the highlight for another node's, an element goes under the
-      // veil at once, in its rest colour; leaving it for none, it fades back
-      // to that colour above the veil, and goes under once the veil is gone.
-      for (const id of litNodes) {
-        if (nodes.has(id)) continue
-        const g = nodeEls.get(id)!
-        g.classList.remove('is-highlighted')
-        if (hoveredId !== null) lower(g)
+      retarget(scene.raisedNodes, nodeTweens, nodes, h !== undefined, now)
+      retarget(scene.raisedEdges, edgeTweens, edges, h !== undefined, now)
+      const target = h !== undefined ? 1 : 0
+      if (target !== dimTarget || (dimTween === null && scene.dim !== target)) {
+        dimTarget = target
+        dimTween = { from: scene.dim, to: target, start: now, duration: target === 1 ? paints.motionBase : paints.motionSlow }
       }
-      for (const i of litEdges) {
-        if (edges.has(i)) continue
-        lineEls[i]!.classList.remove('is-highlighted')
-        gradientEls[i]?.classList.remove('is-highlighted')
-        if (hoveredId !== null) {
-          lower(lineEls[i]!)
-          gradientEls[i]?.classList.remove('is-raised')
+      requestFrame()
+    }
+    // Moves every fade on; true while any still runs. Once the veils are
+    // gone, what rose and went out goes back under them.
+    function advanceFades(now: number): boolean {
+      let running = false
+      if (dimTween !== null) {
+        if (now - dimTween.start >= dimTween.duration) {
+          scene.dim = dimTween.to
+          dimTween = null
+        } else {
+          scene.dim = tweenValue(dimTween, now)
+          running = true
         }
       }
-      // What joins the highlight rises at its rest colour, and takes the
-      // highlight's in a style change of its own: a moved element starts
-      // with no style to fade from, so the read in between gives it one.
-      let rose = false
-      for (const i of edges) {
-        if (!raise(lineEls[i]!, raisedEdges!)) continue
-        gradientEls[i]?.classList.add('is-raised')
-        rose = true
+      const advance = (raised: Map<number, RaisedState>, tweens: Map<number, Tween>) => {
+        for (const [i, tw] of tweens) {
+          const state = raised.get(i)
+          if (!state) {
+            tweens.delete(i)
+            continue
+          }
+          if (now - tw.start >= tw.duration) {
+            state.t = tw.to
+            tweens.delete(i)
+          } else {
+            state.t = tweenValue(tw, now)
+            running = true
+          }
+        }
       }
-      for (const id of nodes) {
-        if (raise(nodeEls.get(id)!, raisedNodes!)) rose = true
+      advance(scene.raisedNodes, nodeTweens)
+      advance(scene.raisedEdges, edgeTweens)
+      if (dimTween === null && scene.dim === 0) {
+        for (const [i, state] of scene.raisedNodes) if (!state.lit) scene.raisedNodes.delete(i)
+        for (const [e, state] of scene.raisedEdges) if (!state.lit) scene.raisedEdges.delete(e)
       }
-      if (rose) void getComputedStyle(raisedNodes!).opacity
-      for (const i of edges) {
-        lineEls[i]!.classList.add('is-highlighted')
-        gradientEls[i]?.classList.add('is-highlighted')
-      }
-      for (const id of nodes) nodeEls.get(id)!.classList.add('is-highlighted')
-      litNodes = nodes
-      litEdges = edges
-      const dim = hoveredId !== null
-      if (dim && !zoomGroup!.classList.contains('graph-zoom-group--dimmed')) coverGraph()
-      zoomGroup!.classList.toggle('graph-zoom-group--dimmed', dim)
+      return running
     }
-    // Once the veils have faded out, what rose goes back where it was.
-    function onVeilFaded() {
-      if (zoomGroup!.classList.contains('graph-zoom-group--dimmed')) return
-      for (const el of [...raised.keys()]) lower(el)
-      for (const grad of gradientEls) grad?.classList.remove('is-raised')
-    }
-    nodeVeil.addEventListener('transitionend', onVeilFaded)
     // The highlight waits for the pointer to settle on a node, so a sweep
     // across the graph doesn't light up every node it passes, and the
     // tooltip comes with it, unless the Alt preview is up. Leaving waits
@@ -1003,193 +1040,146 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       showPreview(hovered.node.id, hovered.x, hovered.y)
     }
     window.addEventListener('keydown', onAltDown)
-    for (const n of simNodes) {
-      const isMuted = n.kind === 'block' && !n.tag
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g') as SVGGElement
-      const classes = ['graph-node', `graph-node--${n.kind}`]
-      if (isMuted) classes.push('graph-node--muted')
-      g.setAttribute('class', classes.join(' '))
-      g.setAttribute('data-graph-node', n.id)
 
-      // The node's body: its disc and its label, which the zoom scales
-      // around the node's centre by the node curve (`setZoom` below).
-      const body = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-      body.setAttribute('class', 'graph-node-body')
-      g.appendChild(body)
-
-      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-      const r = nodeRadius(n)
-      circle.setAttribute('r', String(r))
-      body.appendChild(circle)
-
-      // Hangs from the disc's bottom edge, one line per <tspan>. The zoom
-      // sets its size; the ems here follow it.
-      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text') as SVGTextElement
-      text.setAttribute('class', 'graph-node-label')
-      text.setAttribute('text-anchor', 'middle')
-      text.setAttribute('y', String(r))
-      const measure = n.kind === 'tag' ? measureTagLabel : measureLabel
-      const lines = wrapLabel(n.label, measure)
-      lines.forEach((line, li) => {
-        const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan')
-        tspan.setAttribute('x', '0')
-        tspan.setAttribute('dy', `${li === 0 ? LABEL_GAP_EM + LABEL_ASCENT_EM : LABEL_LINE_EM}em`)
-        tspan.textContent = line
-        text.appendChild(tspan)
-      })
-      body.appendChild(text)
-      nodeRadii.push(r)
-      labelWidths.push(Math.max(...lines.map(measure)))
-      labelLineCounts.push(lines.length)
-      labelEls.push(text)
-
-      g.addEventListener('pointerenter', (e) => {
-        if (draggingId !== null) return
-        const ev = e as PointerEvent
-        const previewing = ev.altKey && n.kind === 'block'
-        hovered = { node: n, x: ev.clientX, y: ev.clientY, previewing }
-        hoverSoon(n.id, HOVER_DELAY_MS)
-        if (previewing) showPreview(n.id, ev.clientX, ev.clientY)
-      })
-      g.addEventListener('pointermove', (e) => {
-        if (draggingId !== null) return
-        const ev = e as PointerEvent
-        if (hovered) hovered = { ...hovered, x: ev.clientX, y: ev.clientY }
-        if (ev.altKey && n.kind === 'block') {
-          if (hovered) hovered.previewing = true
-          showPreview(n.id, ev.clientX, ev.clientY)
-          return
-        }
-        moveTooltip(ev.clientX, ev.clientY)
-      })
-      g.addEventListener('pointerleave', () => {
-        if (draggingId !== null) return
-        hovered = null
-        setTooltip(null)
-        schedulePreviewHide()
-        hoverSoon(selectedId, LEAVE_DELAY_MS)
-      })
-
-      // Bind datum + drag at creation. Doing this here avoids a separate
-      // .data() join that would fail because the imperatively-created <g>
-      // has no __data__ yet — d3 would invoke the key function with `undefined`.
-      select(g).datum(n).call(dragBehavior)
-
-      nodesGroup.appendChild(g)
-      nodeEls.set(n.id, g)
+    // The pointer on the canvas: a change of the node under it runs what
+    // entering and leaving a node's element ran. A hovered tag ring thickens.
+    let hoveredIndex = -1
+    function setHovered(i: number) {
+      if (i === hoveredIndex) return
+      hoveredIndex = i
+      scene.hoveredNode = i
+      canvas.classList.toggle('is-over-node', i !== -1)
+      requestFrame()
     }
-    graphElsRef.current = { lineEls, edgeEndpoints, nodeEls, gradientEls, defs }
-    applyTagTints(graphElsRef.current, simNodes, tagColorsRef.current)
-
-    // Where each label shows (lib/graph-labels.ts): the zoom from which it
-    // has room, per node in simNodes order, Infinity for a hidden node. Each
-    // label's opacity is written as the zoom crosses it, in steps of 5%: a
-    // label in the middle of its fade carries it inline, one fully in
-    // carries none, and one with no room yet leaves the layout
-    // (`graph-node-label--off`), so a zoom frame never lays it out. Zoomed
-    // out, that is most of them.
-    const labelZoom = new Float64Array(simNodes.length).fill(Infinity)
-    const labelShown = new Float32Array(simNodes.length).fill(1)
-    function showLabelsAt(k: number) {
-      for (let i = 0; i < simNodes.length; i++) {
-        const o = Math.round(labelOpacity(k, labelZoom[i]!, tuningRef.current.fadeZoom) * 20) / 20
-        const was = labelShown[i]!
-        if (o === was) continue
-        labelShown[i] = o
-        const el = labelEls[i]!
-        if (o === 0) el.classList.add('graph-node-label--off')
-        else if (was === 0) el.classList.remove('graph-node-label--off')
-        if (o > 0 && o < 1) el.style.opacity = String(o)
-        else el.style.removeProperty('opacity')
+    function enterNode(n: SimNode, ev: PointerEvent) {
+      const previewing = ev.altKey && n.kind === 'block'
+      hovered = { node: n, x: ev.clientX, y: ev.clientY, previewing }
+      hoverSoon(n.id, HOVER_DELAY_MS)
+      if (previewing) showPreview(n.id, ev.clientX, ev.clientY)
+    }
+    function moveOnNode(n: SimNode, ev: PointerEvent) {
+      if (hovered) hovered = { ...hovered, x: ev.clientX, y: ev.clientY }
+      if (ev.altKey && n.kind === 'block') {
+        if (hovered) hovered.previewing = true
+        showPreview(n.id, ev.clientX, ev.clientY)
+        return
+      }
+      moveTooltip(ev.clientX, ev.clientY)
+    }
+    function leaveNode() {
+      hovered = null
+      setTooltip(null)
+      schedulePreviewHide()
+      hoverSoon(selectedId, LEAVE_DELAY_MS)
+    }
+    function onPointerMove(e: PointerEvent) {
+      if (draggingId !== null) return
+      const [px, py] = pointOf(e)
+      const i = hitAt(px, py)
+      if (i !== hoveredIndex) {
+        if (hoveredIndex !== -1) leaveNode()
+        setHovered(i)
+        if (i !== -1) enterNode(simNodes[i]!, e)
+      } else if (i !== -1) {
+        moveOnNode(simNodes[i]!, e)
       }
     }
-
-    // The zoom's sizes, in a stylesheet of the graph's own: a rule for the
-    // node bodies, one for the labels, three for the edges. A custom property
-    // on the zoom group would reach them through the cascade, but changing
-    // one there restyles all ~11,000 elements under it on every zoom frame
-    // (15ms a frame on showoff.org); a changed rule restyles only what it
-    // matches.
-    const zoomSheet = new CSSStyleSheet()
-    zoomSheet.replaceSync(
-      '.graph-node-body {} .graph-node-label {} .graph-edge {} .graph-edge.is-highlighted {} .graph-edge--supertag {}',
-    )
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, zoomSheet]
-    const [bodyRule, labelRule, edgeRule, edgeHighlightRule, dashRule] = Array.from(zoomSheet.cssRules) as CSSStyleRule[]
-    let zoomScale = 1
-    // The node "Show in graph" keeps in the middle while the layout settles
-    // (`centerOn`); a pan or a zoom of the user's lets go of it.
-    let followId: string | null = null
-    function setZoom(k: number) {
-      // A world length the camera brings to the node curve's size on
-      // screen, with the tuning sliders' size multipliers on top.
-      const { nodeSize, linkWidth } = tuningRef.current
-      const s = nodeScreenScale(k)
-      const unit = s / k
-      bodyRule!.style.setProperty('transform', `scale(${unit * nodeSize})`)
-      // Inside the body, so its own scale and the camera's bring it to
-      // 11-14px on screen.
-      labelRule!.style.setProperty('font-size', `${labelScreenPx(k) / (s * nodeSize)}px`)
-      edgeRule!.style.setProperty('stroke-width', `${unit * linkWidth}px`)
-      edgeHighlightRule!.style.setProperty('stroke-width', `${2 * unit * linkWidth}px`)
-      dashRule!.style.setProperty('stroke-dasharray', `${3 * unit} ${3 * unit}`)
-      showLabelsAt(k)
+    function onPointerLeave() {
+      if (draggingId !== null) return
+      if (hoveredIndex === -1) return
+      leaveNode()
+      setHovered(-1)
     }
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerleave', onPointerLeave)
 
-    // Place the labels against the nodes' current positions and what the
-    // switches show. The most connected node's label comes first.
+    // Where each label shows (lib/graph-labels.ts): the zoom from which it
+    // has room, per node in simNodes order, Infinity for a hidden node. The
+    // painter reads each label's opacity from it at the frame's zoom.
+    // Placed against the nodes' current positions and what the switches
+    // show; the most connected node's label comes first.
     let lastPlaced = 0
     function placeLabels() {
       lastPlaced = performance.now()
-      const { showTags, showUntagged } = visibilityRef.current
       const visible: number[] = []
       for (let i = 0; i < simNodes.length; i++) {
-        const n = simNodes[i]!
-        if (!showTags && n.kind === 'tag') continue
-        if (!showUntagged && n.kind === 'block' && !n.tag) continue
-        visible.push(i)
+        if (scene.hidden[i] === 0) visible.push(i)
       }
-      visible.sort((a, b) => nodeRadii[b]! - nodeRadii[a]! || a - b)
+      visible.sort((a, b) => scene.r[b]! - scene.r[a]! || a - b)
       const sites: LabelSite[] = visible.map(i => ({
         x: simNodes[i]!.x ?? 0,
         y: simNodes[i]!.y ?? 0,
-        r: nodeRadii[i]! * tuningRef.current.nodeSize,
-        width: labelWidths[i]!,
-        lines: labelLineCounts[i]!,
+        r: scene.r[i]! * tuningRef.current.nodeSize,
+        width: scene.width[i]!,
+        lines: scene.lines[i]!.length,
       }))
       const zooms = labelZooms(sites)
-      labelZoom.fill(Infinity)
-      visible.forEach((i, vi) => { labelZoom[i] = zooms[vi]! })
-      showLabelsAt(zoomScale)
+      scene.labelZoom.fill(Infinity)
+      visible.forEach((i, vi) => { scene.labelZoom[i] = zooms[vi]! })
+      requestFrame()
     }
-    placeLabelsRef.current = placeLabels
-
-    const svgEl = svgRef.current!
-    const groupEl = zoomGroupRef.current!
-    const svgSel = select<SVGSVGElement, unknown>(svgEl)
-    const groupSel = select<SVGGElement, unknown>(groupEl)
-    // A pan moves the graph as one picture: while the camera moves and its
-    // scale holds, the zoom group is a compositor layer of its own
-    // (graph.css), so a pan frame moves pixels already drawn. Drawn afresh,
-    // the 1,720 edges of showoff.org took the GPU 35-90ms a frame, and
-    // panning stuttered the more of the graph was on screen. The layer goes
-    // when the pan stops or the scale changes: a zoom frame redraws the
-    // graph anyway, and redrawing a layer larger than the screen doubled
-    // its cost.
-    let panLayerTimer = 0
-    function holdPanLayer() {
-      if (panLayerTimer === 0) groupEl.classList.add('graph-zoom-group--panning')
-      else window.clearTimeout(panLayerTimer)
-      panLayerTimer = window.setTimeout(dropPanLayer, 300)
-    }
-    function dropPanLayer() {
-      if (panLayerTimer === 0) return
-      window.clearTimeout(panLayerTimer)
-      panLayerTimer = 0
-      groupEl.classList.remove('graph-zoom-group--panning')
+    applySwitchesRef.current = () => {
+      applyVisibility()
+      placeLabels()
     }
 
-    const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = d3Zoom<SVGSVGElement, unknown>()
+    // The canvas's backing store follows the container and the display.
+    let storeW = 0
+    let storeH = 0
+    function fitCanvas(): GraphViewport {
+      const { w, h } = viewSize()
+      const dpr = window.devicePixelRatio || 1
+      const sw = Math.round(w * dpr)
+      const sh = Math.round(h * dpr)
+      if (sw !== storeW || sh !== storeH) {
+        storeW = sw
+        storeH = sh
+        canvas.width = sw
+        canvas.height = sh
+        gradients.invalidate()
+      }
+      return { width: w, height: h, dpr }
+    }
+    function paint(now: number) {
+      frame = 0
+      if (!alive) return
+      if (ticked) {
+        ticked = false
+        syncPositions()
+        gradients.invalidate()
+        // The first paint places the labels. While the layout runs they
+        // follow a few times a second, and the simulation's end places them
+        // for good.
+        if (now - lastPlaced > 400) placeLabels()
+        if (followId !== null) centerOn(followId)
+      }
+      const fading = advanceFades(now)
+      const view = fitCanvas()
+      paintGraph(ctx, scene, camera, view, { paints, channels, gradients })
+      if (fading) requestFrame()
+    }
+    const resizeObserver = new ResizeObserver(() => requestFrame())
+    resizeObserver.observe(container)
+    // A theme or an appearance colour lands on the root (`data-theme`, its
+    // inline custom properties) or comes from the system: the paints
+    // resolve again.
+    const themeObserver = new MutationObserver(() => repaint())
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] })
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+    scheme.addEventListener('change', repaint)
+    // A label face still loading measures with its fallback: measure again
+    // once it is in.
+    if (document.fonts.status !== 'loaded') {
+      void document.fonts.ready.then(() => {
+        if (!alive) return
+        measureLabels()
+        placeLabels()
+      })
+    }
+
+    const canvasSel = select<HTMLCanvasElement, unknown>(canvas)
+
+    const zoomBehavior: ZoomBehavior<HTMLCanvasElement, unknown> = d3Zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([GRAPH_ZOOM_MIN, GRAPH_ZOOM_MAX])
       .filter(event => {
         // Wheel input is ours (see `onWheel` below): d3's wheel handler zooms
@@ -1199,33 +1189,26 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         // takes only the left one.
         if (event.type === 'mousedown' && event.button === 1) return true
         // Block pan-drags that originate on a node so node-drag wins.
-        const target = event.target as Element | null
-        if (target && target.closest('[data-graph-node]')) return false
+        if (event.type === 'mousedown' || event.type === 'touchstart') {
+          const [px, py] = pointOf(event.type === 'touchstart' ? event.touches[0] : event)
+          if (hitAt(px, py) !== -1) return false
+        }
         return !event.ctrlKey && !event.button
       })
       .on('zoom', event => {
         // A pan or a zoom of the user's ends a "Show in graph" follow.
         if (event.sourceEvent) followId = null
-        groupSel.attr('transform', event.transform.toString())
-        // A moving camera under an active dim takes the veils with it.
-        if (zoomGroup.classList.contains('graph-zoom-group--dimmed')) coverGraph()
-        if (event.transform.k !== zoomScale) {
-          dropPanLayer()
-          zoomScale = event.transform.k
-          setZoom(zoomScale)
-        } else {
-          holdPanLayer()
-        }
+        const t = event.transform
+        camera = { k: t.k, x: t.x, y: t.y }
+        zoomScale = t.k
         // Persist the camera so re-mounting the section restores pan/zoom.
         // Captures programmatic transforms too (fit-to-viewport, focus,
         // search) — they all flow through this handler via zoom.transform.
-        persistedGraphState.camera = {
-          k: event.transform.k,
-          x: event.transform.x,
-          y: event.transform.y,
-        }
+        persistedGraphState.camera = { k: t.k, x: t.x, y: t.y }
+        requestFrame()
       })
-    svgSel.call(zoomBehavior)
+    canvasSel.call(zoomBehavior)
+    canvasSel.call(dragBehavior)
 
     // Wheel gestures, the way Obsidian's graph reads them (TASKS.md,
     // 2026-10-01): any vertical scroll ZOOMS around the pointer — mouse
@@ -1248,32 +1231,31 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     function onWheel(e: WheelEvent) {
       e.preventDefault()
-      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewSize().h : 1
       const dx = e.deltaX * unit
       const dy = e.deltaY * unit
-      const rect = svgEl.getBoundingClientRect()
-      const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top]
+      const point = pointOf(e)
       if (e.ctrlKey || e.metaKey) {
         // Pinch deltas are small and frequent; a mouse wheel with ⌘ sends
         // ~100px steps. Clamp so one wheel notch is a comfortable zoom.
         const step = Math.max(-50, Math.min(50, dy))
-        zoomBehavior.scaleBy(svgSel, Math.pow(2, -step * 0.01), point)
+        zoomBehavior.scaleBy(canvasSel, Math.pow(2, -step * 0.01), point)
         return
       }
       if (Math.abs(dx) > Math.abs(dy)) {
-        const k = zoomTransform(svgEl).k
-        zoomBehavior.translateBy(svgSel, -dx / k, 0)
+        const k = zoomTransform(canvas).k
+        zoomBehavior.translateBy(canvasSel, -dx / k, 0)
         return
       }
       const ticks = wheelTicks(e)
       if (ticks !== 0) {
-        zoomBehavior.scaleBy(svgSel, Math.pow(1.18, ticks), point)
+        zoomBehavior.scaleBy(canvasSel, Math.pow(1.18, ticks), point)
         return
       }
       const step = Math.max(-50, Math.min(50, dy))
-      zoomBehavior.scaleBy(svgSel, Math.pow(2, -step * 0.01), point)
+      zoomBehavior.scaleBy(canvasSel, Math.pow(2, -step * 0.01), point)
     }
-    svgEl.addEventListener('wheel', onWheel, { passive: false })
+    canvas.addEventListener('wheel', onWheel, { passive: false })
 
     // Empty-canvas click clears the sticky selection. We track pointer down/up
     // ourselves so we don't clear after a pan-drag ends — d3-zoom doesn't emit
@@ -1282,11 +1264,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function onBgPointerDown(e: PointerEvent) {
       // Only a left click clears the selection.
       if (e.button !== 0) return
-      const t = e.target as Element | null
+      const [px, py] = pointOf(e)
       bgPointerDown = {
         x: e.clientX,
         y: e.clientY,
-        onNode: !!(t && t.closest('[data-graph-node]')),
+        onNode: hitAt(px, py) !== -1,
       }
     }
     function onBgPointerUp(e: PointerEvent) {
@@ -1300,8 +1282,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         applyHover(null)
       }
     }
-    svgEl.addEventListener('pointerdown', onBgPointerDown)
-    svgEl.addEventListener('pointerup', onBgPointerUp)
+    canvas.addEventListener('pointerdown', onBgPointerDown)
+    canvas.addEventListener('pointerup', onBgPointerUp)
     // A middle press pans (the zoom filter above) and takes no default
     // action, such as autoscroll where the platform has it. On mousedown:
     // cancelling the pointerdown would hold back the mousedown d3-zoom pans
@@ -1309,7 +1291,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function onMiddleDown(e: MouseEvent) {
       if (e.button === 1) e.preventDefault()
     }
-    svgEl.addEventListener('mousedown', onMiddleDown)
+    canvas.addEventListener('mousedown', onMiddleDown)
 
     // Auto-fit the existing layout to the current viewport. Saved positions
     // were captured under whatever container size the user had at save time,
@@ -1323,7 +1305,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // `kMax` lets focus zoom in tighter than the default 2× cap used for
     // the all-nodes fit.
     //
-    // Sidebar-aware: the graph SVG is `position: fixed; inset: 0` so the
+    // Sidebar-aware: the graph is `position: fixed; inset: 0` so the
     // sidebar (z-index 22) sits *on top* of part of the viewport. Without
     // a left inset, a search whose only match sits near the left edge of
     // the bbox lands behind the sidebar. The right-side controls panel is
@@ -1347,6 +1329,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         if (y > maxY) maxY = y
       }
       if (!isFinite(minX)) return zoomIdentity
+      const { w, h } = viewSize()
       const insets = getViewportInsets()
       const availLeft = insets.left
       const availRight = w - insets.right
@@ -1362,7 +1345,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const k = Math.min(kMax, Math.max(GRAPH_ZOOM_MIN, Math.min(scaleX, scaleY)))
       const cx = (minX + maxX) / 2
       const cy = (minY + maxY) / 2
-      // Centre on the available rect's midpoint, not the SVG's midpoint.
+      // Centre on the available rect's midpoint, not the canvas's midpoint.
       const availCx = (availLeft + availRight) / 2
       const availCy = (availTop + availBottom) / 2
       const tx = availCx - k * cx
@@ -1378,17 +1361,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           .translate(persistedGraphState.camera.x, persistedGraphState.camera.y)
           .scale(persistedGraphState.camera.k)
       : computeFitTransformFor(simNodes)
-    svgSel.call(zoomBehavior.transform, initialTransform)
-    zoomScale = initialTransform.k
-    setZoom(zoomScale)
+    canvasSel.call(zoomBehavior.transform, initialTransform)
 
     // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
     // bbox computation against current node positions.
     fitToViewportRef.current = () => {
-      const t = computeFitTransformFor(simNodes)
-      svgSel.call(zoomBehavior.transform, t)
-      zoomScale = t.k
-      setZoom(zoomScale)
+      canvasSel.call(zoomBehavior.transform, computeFitTransformFor(simNodes))
     }
 
     // "Show in graph": the node in the middle of the view, zoomed in until
@@ -1397,34 +1375,38 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // ring for a few seconds. We tolerate the focus id not matching any
     // visible node — it just means the block isn't currently in the graph.
     let focusClearTimer: number | null = null
+    // The node "Show in graph" keeps in the middle while the layout settles
+    // (`centerOn`); a pan or a zoom of the user's lets go of it.
+    let followId: string | null = null
     function centerOn(id: string) {
       const target = simNodesById.get(id)
       if (!target) return
       // Where the label is fully in: its own room, or the floor while the
       // labels are still being placed.
-      const own = labelZoom[simNodes.indexOf(target)] ?? Infinity
+      const own = scene.labelZoom[indexOf.get(id)!] ?? Infinity
       const floor = tuningRef.current.fadeZoom
       const kLabel = labelFullZoom(Number.isFinite(own) ? own : floor, floor)
       const k = Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, zoomScale, kLabel))
+      const { w, h } = viewSize()
       const insets = getViewportInsets()
       const cx = (insets.left + w - insets.right) / 2
       const cy = (insets.top + h - insets.bottom) / 2
       const t = zoomIdentity.translate(cx - k * (target.x ?? 0), cy - k * (target.y ?? 0)).scale(k)
-      svgSel.call(zoomBehavior.transform, t)
-      zoomScale = t.k
-      setZoom(zoomScale)
+      canvasSel.call(zoomBehavior.transform, t)
     }
     function clearFocusHighlight() {
       if (focusClearTimer != null) {
         clearTimeout(focusClearTimer)
         focusClearTimer = null
       }
-      for (const g of nodeEls.values()) g.classList.remove('graph-node--focused')
+      scene.focusedNode = -1
+      requestFrame()
     }
     applyFocusRef.current = (id) => {
       clearFocusHighlight()
       if (!id) return
-      if (!simNodesById.has(id)) return
+      const i = indexOf.get(id)
+      if (i === undefined) return
       centerOn(id)
       // The layout may still be moving the node: the camera follows it until
       // the simulation ends, or until a pan or a zoom of the user's.
@@ -1432,41 +1414,35 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       clearPendingClick()
       selectedId = id
       applyHover(id)
-      const g = nodeEls.get(id)
-      if (g) g.classList.add('graph-node--focused')
+      scene.focusedNode = i
       focusClearTimer = window.setTimeout(clearFocusHighlight, 4000)
+      requestFrame()
     }
 
     // In-graph search: highlight matches, dim everything else, frame the
     // viewport around the match bbox. Empty match set clears the highlight
     // and leaves the camera where it is.
-    function clearSearchHighlight() {
-      groupEl.classList.remove('graph-zoom-group--searching')
-      for (const g of nodeEls.values()) g.classList.remove('graph-node--match')
-    }
     applySearchRef.current = (ids) => {
       if (ids.size === 0) {
-        clearSearchHighlight()
+        scene.matches = null
+        requestFrame()
         return
       }
       // Clear the focus highlight if both are active — search wins.
       clearFocusHighlight()
-      groupEl.classList.add('graph-zoom-group--searching')
+      const matched = new Set<number>()
       const matchedNodes: SimNode[] = []
-      for (const [nid, g] of nodeEls) {
-        const isMatch = ids.has(nid)
-        g.classList.toggle('graph-node--match', isMatch)
-        if (isMatch) {
-          const sn = simNodesById.get(nid)
-          if (sn) matchedNodes.push(sn)
-        }
+      for (const id of ids) {
+        const i = indexOf.get(id)
+        if (i === undefined) continue
+        matched.add(i)
+        matchedNodes.push(simNodes[i]!)
       }
+      scene.matches = matched
       if (matchedNodes.length > 0) {
-        const t = computeFitTransformFor(matchedNodes, 2.5)
-        svgSel.call(zoomBehavior.transform, t)
-        zoomScale = t.k
-        setZoom(zoomScale)
+        canvasSel.call(zoomBehavior.transform, computeFitTransformFor(matchedNodes, 2.5))
       }
+      requestFrame()
     }
 
     // The force handles are named so the tuning sliders can retune them
@@ -1499,48 +1475,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       .alphaDecay(0.06)
       .alphaMin(0.01)
 
-    // Imperative tick: write to attributes, no React re-render. rAF batched
-    // so we never paint twice in the same frame.
-    let frame = 0
-    function paintEdge(i: number) {
-      const e = simEdges[i]!
-      const s = e.source as SimNode
-      const t = e.target as SimNode
-      const line = lineEls[i]!
-      const x1 = String(s.x ?? 0)
-      const y1 = String(s.y ?? 0)
-      const x2 = String(t.x ?? 0)
-      const y2 = String(t.y ?? 0)
-      line.setAttribute('x1', x1)
-      line.setAttribute('y1', y1)
-      line.setAttribute('x2', x2)
-      line.setAttribute('y2', y2)
-      // A gradient edge's colour runs from end to end in user space, so
-      // the gradient follows the line.
-      const grad = gradientEls[i]
-      if (grad) {
-        grad.setAttribute('x1', x1)
-        grad.setAttribute('y1', y1)
-        grad.setAttribute('x2', x2)
-        grad.setAttribute('y2', y2)
-      }
-    }
-    function paintNode(n: SimNode) {
-      nodeEls.get(n.id)?.setAttribute('transform', `translate(${n.x ?? 0},${n.y ?? 0})`)
-    }
-    function paint() {
-      frame = 0
-      // The first paint places the labels. While the layout runs they follow
-      // a few times a second, and the simulation's end places them for good.
-      if (performance.now() - lastPlaced > 400) placeLabels()
-      for (let i = 0; i < simEdges.length; i++) paintEdge(i)
-      for (const n of simNodes) paintNode(n)
-      if (followId !== null) centerOn(followId)
-    }
-    paint()
+    // A tick marks the positions as moved; the next frame copies them in.
     sim.on('tick', () => {
-      if (frame) return
-      frame = requestAnimationFrame(paint)
+      ticked = true
+      requestFrame()
     })
 
     const initiallySaved = new Set(
@@ -1569,6 +1507,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           }
         }
       }
+      ticked = true
       placeLabels()
       // The labels have their places: the followed node gets its last
       // centring at the zoom its label needs.
@@ -1610,7 +1549,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
       centreXF.x(cx / simNodes.length).strength(d => (isHidden(d) ? 0 : t.centreForce * 0.1))
       centreYF.y(cy / simNodes.length).strength(d => (isHidden(d) ? 0 : t.centreForce * 0.1))
-      setZoom(zoomScale)
+      scene.fadeZoom = t.fadeZoom
+      scene.nodeSize = t.nodeSize
+      scene.linkWidth = t.linkWidth
       placeLabels()
     }
 
@@ -1665,49 +1606,104 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     reflowRef.current = reflow
 
+    // The scene as drawn, for probes and specs.
+    function snapshot(): GraphSnapshot {
+      syncPositions()
+      const { k, x: tx, y: ty } = camera
+      const m = screenMeasures(k, scene.nodeSize)
+      return {
+        camera: { ...camera },
+        dim: scene.dim,
+        hovered: hoveredIndex === -1 ? null : simNodes[hoveredIndex]!.id,
+        searching: scene.matches !== null,
+        nodes: simNodes.map((n, i) => {
+          const sx = scene.x[i]! * k + tx
+          const sy = scene.y[i]! * k + ty
+          const sr = scene.r[i]! * m.s
+          const raised = scene.raisedNodes.get(i)
+          const box = labelBox(scene, i, sx, sy, sr, m)
+          return {
+            id: n.id,
+            kind: n.kind,
+            tag: n.tag ?? null,
+            x: scene.x[i]!,
+            y: scene.y[i]!,
+            sx,
+            sy,
+            sr,
+            hidden: scene.hidden[i] !== 0,
+            lit: raised?.lit ?? false,
+            raised: raised !== undefined,
+            match: scene.matches?.has(i) ?? false,
+            focused: scene.focusedNode === i,
+            fill: scene.fill[i]!,
+            fillHi: scene.fillHi[i]!,
+            label: {
+              lines: scene.lines[i]!,
+              opacity: scene.alwaysLabels ? 1 : labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom),
+              px: m.px,
+              ...box,
+            },
+          }
+        }),
+        edges: simEdges.map((e, i) => ({
+          source: edgeEndpoints[i]!.sourceId,
+          target: edgeEndpoints[i]!.targetId,
+          kind: e.kind,
+          hidden: scene.edgeHidden[i] !== 0,
+          lit: scene.raisedEdges.get(i)?.lit ?? false,
+          stroke: scene.stroke[i]!,
+          stops: scene.stroke[i] === null ? [scene.stopA[i]!, scene.stopB[i]!] : null,
+        })),
+      }
+    }
+    const probeHost = container as HTMLDivElement & { __graph?: () => GraphSnapshot }
+    probeHost.__graph = snapshot
+    requestFrame()
+
     return () => {
+      alive = false
       sim.stop()
       simRef.current = null
       fitToViewportRef.current = null
       applyFocusRef.current = null
       applySearchRef.current = null
-      placeLabelsRef.current = null
+      applySwitchesRef.current = null
+      applyTintsRef.current = null
       applyTuningRef.current = null
       reflowRef.current = null
+      delete probeHost.__graph
       if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
-      graphElsRef.current = null
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== zoomSheet)
-      dropPanLayer()
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()
-      svgSel.on('.zoom', null)
-      window.removeEventListener('keydown', onAltDown)
-      svgEl.removeEventListener('wheel', onWheel)
-      svgEl.removeEventListener('pointerdown', onBgPointerDown)
-      svgEl.removeEventListener('pointerup', onBgPointerUp)
-      svgEl.removeEventListener('mousedown', onMiddleDown)
       cancelHover()
-      nodeVeil.removeEventListener('transitionend', onVeilFaded)
-      zoomGroup.classList.remove('graph-zoom-group--dimmed')
-      edgesGroup.innerHTML = ''
-      nodesGroup.innerHTML = ''
-      raisedEdges.innerHTML = ''
-      raisedNodes.innerHTML = ''
+      resizeObserver.disconnect()
+      themeObserver.disconnect()
+      scheme.removeEventListener('change', repaint)
+      canvasSel.on('.zoom', null)
+      canvasSel.on('.drag', null)
+      window.removeEventListener('keydown', onAltDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerleave', onPointerLeave)
+      canvas.removeEventListener('wheel', onWheel)
+      canvas.removeEventListener('pointerdown', onBgPointerDown)
+      canvas.removeEventListener('pointerup', onBgPointerUp)
+      canvas.removeEventListener('mousedown', onMiddleDown)
+      canvas.classList.remove('is-over-node')
     }
   }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
 
-  // A colour picked while the graph is open tints the elements again, the
+  // A colour picked while the graph is open tints the scene again, the
   // simulation untouched. The build effect tints what it makes itself, so a
   // rebuild for any reason paints coloured from its first frame.
   useEffect(() => {
-    const els = graphElsRef.current
-    if (els) applyTagTints(els, simNodes, tagColors)
+    applyTintsRef.current?.()
   }, [tagColors, simNodes, simEdges])
 
   // Apply / clear the focus highlight whenever the prop or the underlying
   // simulation changes. Depends on simNodes so a graph rebuild re-applies
-  // the focus to the freshly-mounted node group.
+  // the focus to the freshly-built scene.
   useEffect(() => {
     applyFocusRef.current?.(focusBlockId ?? null)
   }, [focusBlockId, simNodes])
@@ -1859,18 +1855,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           </div>
         )}
       </div>
-      <svg ref={svgRef} className="graph-svg" width="100%" height="100%">
-        <g ref={zoomGroupRef}>
-          <g ref={edgesGroupRef} className="graph-edges" />
-          <rect ref={edgeVeilRef} className="graph-veil graph-veil--edges" />
-          <rect ref={nodeSpanRef} className="graph-veil-span" />
-          <g ref={nodesGroupRef} className="graph-nodes" />
-          <rect ref={nodeVeilRef} className="graph-veil graph-veil--nodes" />
-          <rect ref={raisedSpanRef} className="graph-veil-span" />
-          <g ref={raisedEdgesRef} className="graph-edges graph-raised" />
-          <g ref={raisedNodesRef} className="graph-nodes graph-raised" />
-        </g>
-      </svg>
+      <canvas
+        ref={canvasRef}
+        className="graph-canvas"
+        role="img"
+        aria-label={data ? `Graph of ${data.nodes.length} nodes and ${data.edges.length} edges` : 'Graph'}
+      />
       {preview && (
         <GraphNodePreview
           key={preview.blockId}

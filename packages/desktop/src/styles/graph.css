@@ -58,233 +58,33 @@
   opacity: 1;
 }
 
-.graph-svg {
+/* The canvas (docs/plans/graph-canvas.md): the graph is drawn on it, a
+   frame at a time, by lib/graph-canvas.ts. Its colours are the tokens,
+   resolved (lib/graph-paints.ts): a tinted block's disc is the tint mixed
+   into the surface at `--graph-disc-mix` above, an edge stop the tint at
+   26%, a tag's ring the full tint, and the rest the ink steps, so the
+   canvas reads as a calm topology with colour in it (docs/plans/tag-colours.md,
+   "The palette"). The pointer over a node is the pointer; elsewhere the
+   hand that pans. No tracking: a canvas in the document carries its
+   element's letter-spacing into its text, and Chromium applied the body's
+   twice, so labels measured 2% narrower than the detached canvas that
+   measured them before, and wrapped elsewhere. */
+.graph-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  letter-spacing: 0;
+  word-spacing: 0;
   cursor: grab;
 }
 
-.graph-svg:active {
+.graph-canvas:active {
   cursor: grabbing;
 }
 
-/* While a pan runs (GraphView toggles the class), the graph is a compositor
-   layer of its own, so a pan frame moves pixels already drawn and the GPU
-   doesn't draw every edge again. Only then: a zoom changes what is drawn on
-   every frame, and a layer larger than the screen doubles that cost. */
-.graph-zoom-group--panning {
-  will-change: transform;
-}
-
-.graph-edges {
-  pointer-events: none;
-}
-
-/* The semantic zoom (lib/graph-labels.ts). The camera scales positions, but
-   a node's disc and label sit in a body (`.graph-node-body`) that GraphView
-   scales back down, so a node grows on screen far slower than the space
-   around it, and a label stays 11-14px. Those sizes, the label's font size
-   and the edges' widths change with every zoom frame, so they live in a
-   stylesheet GraphView owns and rewrites (see `setZoom` there), not here.
-   Widths and offsets below are in a body's own units, which keep the
-   drawing's weight in step with the node it belongs to. */
-.graph-edge {
-  /* Full strength: lighter than any node, darker than the canvas. At 0.7 it
-     all but vanished into the page. `--edge-stroke` is a colour, or the
-     `url(#edge-gradient-N)` of an edge whose ends differ. No transitions
-     here or on nodes: see "The hover highlight" below. */
-  stroke: var(--edge-stroke, var(--rule-strong));
-  opacity: 1;
-}
-
-/* A gradient edge's stops. The gradient sits in <defs>, so GraphView sets
-   the stop colours on the gradient element itself and toggles
-   `is-highlighted` there as it does on the line. */
-.graph-edge-gradient stop:first-child {
-  stop-color: var(--stop-a);
-}
-
-.graph-edge-gradient stop:last-child {
-  stop-color: var(--stop-b);
-}
-
-.graph-edge-gradient.is-highlighted stop:first-child {
-  stop-color: var(--stop-a-hi);
-}
-
-.graph-edge-gradient.is-highlighted stop:last-child {
-  stop-color: var(--stop-b-hi);
-}
-
-/* Dashed: GraphView's sheet sizes the dashes. */
-.graph-edge--supertag {
-  opacity: 0.8;
-}
-
-.graph-node {
+.graph-canvas.is-over-node {
   cursor: pointer;
 }
-
-/* The rest ladder. Each level one ink step apart, so nodes, edges and the
-   canvas read as three things: a tagged node, then an untagged one, then the
-   edges. A block is a flat disc with no outline. A tag is a ring with no
-   fill, so the ring is the node itself.
-
-   A tagged node and its edges carry the tag's colour at the weight that
-   lands on the same step (docs/plans/tag-colours.md, "The palette"): the
-   disc is the tint mixed into the surface at `--graph-disc-mix` (`--ink-faint`'s
-   lightness), an edge stop the tint at 26% (`--rule-strong`'s L 0.87), and a
-   tag's ring the full tint (L 0.50 against `--ink-muted` 0.46; dark 0.72
-   against 0.71). So the canvas stays a calm topology with colour in it. The
-   mixes are opaque and never `stroke-opacity`: edges cross and stack where
-   dense, and at 0.7 opacity they vanished (`.graph-edge` above). GraphView
-   sets the tints as custom properties; unset, every rule falls back to the
-   ink step, so an untagged node or edge looks as it did. */
-.graph-node--block circle {
-  fill: var(--node-tint, var(--ink-faint));
-  stroke: none;
-}
-
-.graph-node--block.graph-node--muted circle {
-  fill: var(--ink-ghost);
-}
-
-.graph-node--tag circle {
-  fill: transparent;
-  stroke: var(--node-tint, var(--ink-muted));
-  stroke-width: 2.5;
-}
-
-.graph-node--tag:hover circle {
-  stroke-width: 3;
-}
-
-/* Labels (TASKS.md, 2026-10-01). Each label fades in at the zoom from which
-   it clears every visible node and every more important label
-   (lib/graph-labels.ts), so a label on screen is one that can be read.
-   GraphView writes the fade as an inline opacity while it runs, and takes a
-   label with no room yet out of the layout. */
-.graph-node-label {
-  fill: var(--ink-muted);
-  pointer-events: none;
-  user-select: none;
-}
-
-.graph-view:not(.graph-view--always-labels) .graph-node-label--off {
-  display: none;
-}
-
-/* "Always show labels" (the panel switch) shows every label, room or not. */
-.graph-view--always-labels .graph-node-label {
-  opacity: 1 !important;
-}
-
-.graph-node--tag .graph-node-label {
-  font-weight: var(--weight-semibold);
-  fill: var(--ink-muted);
-}
-
-/* The hover highlight: the hovered node and its 1-hop neighbours light up,
-   a tinted one in its full tint (label too) and the rest in the accent;
-   everything else dims so the local subgraph reads at a glance.
-
-   The dim fades, and only two elements carry it. GraphView raises the
-   highlighted nodes and edges into the groups at the top of the zoom group,
-   and two veils in the canvas colour fade in beneath them: one over the
-   edges, one over the nodes. The rest of the graph keeps its own opacity.
-   A fade on each element's own opacity made Chromium give every element a
-   GPU layer, 2,180 on a real workspace, and at full zoom those ran it out
-   of tile memory: parts of the graph stopped drawing mid-hover (TASKS.md,
-   2026-09-30). The veils take the dim the elements took: a node at half
-   strength, an edge at 15% (0.3 under the edge veil, halved again under
-   the node veil). Besides the veils, only what rose carries a transition:
-   its colours, below. */
-.graph-veil {
-  fill: var(--surface);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--motion-slow) var(--ease-out);
-}
-
-.graph-veil--edges {
-  fill-opacity: 0.7;
-}
-
-.graph-veil--nodes {
-  fill-opacity: 0.5;
-}
-
-.graph-zoom-group--dimmed .graph-veil {
-  opacity: 1;
-  transition-duration: var(--motion-base);
-  /* No `will-change` here, on purpose. The fade promotes the veil to a
-     layer on its own for its duration (an animating opacity always does),
-     and the spans still merge what rises above it; held PAST the fade, the
-     full-screen translucent layer kept stale tiles from earlier zoom
-     scales, which showed as faint geometric shapes behind the graph while
-     a hover was up (TASKS.md, 2026-10-01, Miguel's screenshots). At rest
-     the layer dissolves and the veil repaints clean into the graph's own. */
-}
-
-/* What rose fades into its highlight colours with the veils' fade-in, and
-   back with their fade-out. Only what is raised: an element going under
-   the veil takes its rest colour at once. */
-.graph-raised .graph-node circle,
-.graph-raised .graph-node-label {
-  transition:
-    fill var(--motion-slow) var(--ease-out),
-    stroke var(--motion-slow) var(--ease-out);
-}
-
-.graph-raised .graph-edge {
-  transition:
-    stroke var(--motion-slow) var(--ease-out),
-    stroke-width var(--motion-slow) var(--ease-out);
-}
-
-.graph-edge-gradient.is-raised stop {
-  transition: stop-color var(--motion-slow) var(--ease-out);
-}
-
-.graph-raised .graph-node.is-highlighted circle,
-.graph-raised .graph-node.is-highlighted .graph-node-label,
-.graph-raised .graph-edge.is-highlighted,
-.graph-edge-gradient.is-raised.is-highlighted stop {
-  transition-duration: var(--motion-base);
-}
-
-/* While a veil fades it is a compositor layer, and what is drawn above it
-   has to be one too. Chromium won't merge sparse things into one layer, so
-   every node above a fading veil took a layer of its own: 144 on a copy of
-   showoff.org. A span, the veil's rect drawn first and all but transparent
-   in the canvas colour, makes what follows it one dense layer: 20 at most. */
-.graph-veil-span {
-  fill: var(--surface);
-  fill-opacity: 0.004;
-  pointer-events: none;
-}
-
-.graph-node.is-highlighted.graph-node--block circle {
-  fill: var(--node-tint-hi, var(--color-accent));
-}
-
-.graph-node.is-highlighted.graph-node--tag circle {
-  stroke: var(--node-tint-hi, var(--color-accent));
-}
-
-.graph-node.is-highlighted .graph-node-label {
-  fill: var(--node-tint-hi, var(--color-accent));
-}
-
-.graph-edge.is-highlighted {
-  stroke: var(--edge-stroke-hi, var(--color-accent));
-  opacity: 1;
-}
-
-/* The fallback for a gradient edge (GRADIENT_VIA_VAR false in GraphView)
-   takes its stroke inline, so its highlight is only the width GraphView's
-   sheet gives every highlighted edge. */
 
 /* Its look is the app's tooltip (primitives.css, design-system D26). */
 .graph-tooltip {
@@ -582,24 +382,6 @@
   color: var(--color-error);
 }
 
-/* "Show untagged" toggle off → hide untagged blocks and any edge that
-   touches one. We rely on CSS so the simulation doesn't have to rebuild. */
-.graph-view--hide-untagged .graph-node--muted,
-.graph-view--hide-untagged .graph-edge--muted {
-  display: none;
-}
-
-/* "Show tags" off, as the graph opens → hide the tag rings and their dashed
-   edges, the same way. A hidden node also leaves the simulation's forces and
-   holds its spot, and the switch re-settles the visible layout (GraphView's
-   reflow, TASKS.md 2026-10-01): tags cluster their blocks, so the layout
-   without them is a different layout. A tagged block itself stays in view
-   whatever it links to: its tag says it matters (decided 2026-09-30). */
-.graph-view--hide-tags .graph-node--tag,
-.graph-view--hide-tags .graph-edge--supertag {
-  display: none;
-}
-
 /* Stacked variant: label sits above the input for full-width controls
    (search box). */
 .graph-control-row--stacked {
@@ -624,38 +406,6 @@
 
 .graph-search-input:focus {
   border-color: var(--color-accent);
-}
-
-/* "Show in graph" focus highlight. Survives 4s after the affordance fires
-   so the eye has time to find the node, then auto-clears. */
-.graph-node.graph-node--focused circle {
-  stroke: var(--color-accent);
-  stroke-width: 4;
-}
-
-.graph-node.graph-node--focused .graph-node-label {
-  fill: var(--color-accent);
-  font-weight: var(--weight-semibold);
-}
-
-/* In-graph search: dim everything that isn't a match, brighten matches.
-   Composes with hover/focus so the user can still hover-inspect a match. */
-.graph-zoom-group--searching .graph-node:not(.graph-node--match) {
-  opacity: 0.18;
-}
-
-.graph-zoom-group--searching .graph-edge {
-  opacity: 0.08;
-}
-
-.graph-node.graph-node--match circle {
-  stroke: var(--color-accent);
-  stroke-width: 3;
-}
-
-.graph-node.graph-node--match .graph-node-label {
-  fill: var(--color-accent);
-  font-weight: var(--weight-semibold);
 }
 
 /* Alt+hover preview (GraphNodePreview). An overlay surface holding a real

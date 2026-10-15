@@ -6,6 +6,7 @@
 // to: its tag says it matters (decided 2026-09-30).
 
 import { expect, test, type Page } from '@playwright/test'
+import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
@@ -26,46 +27,49 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 const switchRow = (page: Page, label: string) =>
   page.locator('.graph-control-row', { hasText: label })
 
+const shown = (page: Page, id: string) => expect.poll(async () => !(await graphNode(page, id)).hidden)
+const matches = (page: Page) => expect.poll(async () => (await graphScene(page)).nodes.filter(n => n.match).length)
+const dashedShown = (page: Page) =>
+  expect.poll(async () => (await graphScene(page)).edges.filter(e => e.kind === 'supertag' && !e.hidden).length)
+
 test('tags are hidden as the graph opens, come back with the switch, and stay for the session', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
-    const ana = page.locator(`[data-graph-node="${ANA}"]`)
-    const eva = page.locator(`[data-graph-node="${EVA}"]`)
-    const ring = page.locator('[data-graph-node="tag:person"]')
-    const dashed = page.locator('.graph-edge--supertag')
-    await expect(ana).toBeVisible()
-    await expect(ring).toHaveCount(1)
-    await expect(ring).toBeHidden()
-    await expect(dashed.first()).toBeHidden()
+    const scene = await waitForGraph(page)
+    await shown(page, ANA).toBe(true)
+    expect(scene.nodes.filter(n => n.id === 'tag:person')).toHaveLength(1)
+    await shown(page, 'tag:person').toBe(false)
+    expect(scene.edges.filter(e => e.kind === 'supertag').length).toBeGreaterThan(0)
+    await dashedShown(page).toBe(0)
     // Eva is linked to nothing, and stays.
-    await expect(eva).toBeVisible()
+    await shown(page, EVA).toBe(true)
 
     // Searching for the tag's name finds nothing while it is hidden.
     await page.locator('.graph-search-input').fill('person')
-    await expect(page.locator('.graph-node--match')).toHaveCount(0)
+    await matches(page).toBe(0)
     await page.locator('.graph-search-input').fill('')
 
     // Ana's one link is from Rui, who is untagged: with both switches off,
     // Ana stays too, and search skips Rui.
     await switchRow(page, 'Show untagged').click()
-    await expect(page.locator(`[data-graph-node="${RUI}"]`)).toBeHidden()
-    await expect(ana).toBeVisible()
+    await shown(page, RUI).toBe(false)
+    await shown(page, ANA).toBe(true)
     await page.locator('.graph-search-input').fill('Rui')
-    await expect(page.locator('.graph-node--match')).toHaveCount(0)
+    await matches(page).toBe(0)
     await page.locator('.graph-search-input').fill('')
     await switchRow(page, 'Show untagged').click()
 
     const toggle = switchRow(page, 'Show tags')
     await expect(toggle.locator('.switch')).toHaveAttribute('aria-checked', 'false')
     await toggle.click()
-    await expect(ring).toBeVisible()
-    await expect(dashed.first()).toBeVisible()
+    await shown(page, 'tag:person').toBe(true)
+    await dashedShown(page).toBeGreaterThan(0)
 
     await gotoSection(page, 'Home')
     await gotoSection(page, 'Graph')
-    await expect(page.locator('[data-graph-node="tag:person"]')).toBeVisible()
+    await shown(page, 'tag:person').toBe(true)
   } finally {
     await ws.close()
   }
@@ -76,6 +80,7 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
+    await waitForGraph(page)
     const untagged = switchRow(page, 'Show untagged')
     await untagged.click()
     await expect(untagged.locator('.switch')).toHaveAttribute('aria-checked', 'false')
@@ -90,7 +95,7 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
       .click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
 
-    await expect(page.locator(`[data-graph-node="${RUI}"]`)).toBeVisible()
+    await shown(page, RUI).toBe(true)
     await expect(untagged.locator('.switch')).toHaveAttribute('aria-checked', 'true')
   } finally {
     await ws.close()
@@ -102,16 +107,16 @@ test('flipping a switch re-arranges the layout, not just what is drawn', async (
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
-    await expect(page.locator(`[data-graph-node="${ANA}"]`)).toBeVisible()
+    await waitForGraph(page)
     await page.waitForTimeout(2500) // the first layout settles
 
-    const read = () =>
-      page.evaluate((ids: string[]) => ids.map(id => {
-        const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(
-          document.querySelector(`[data-graph-node="${id}"]`)!.getAttribute('transform') ?? '',
-        )!
-        return [Number(m[1]), Number(m[2])] as [number, number]
-      }), [ANA, EVA])
+    const read = async () => {
+      const scene = await graphScene(page)
+      return [ANA, EVA].map(id => {
+        const n = scene.nodes.find(n => n.id === id)!
+        return [n.x, n.y] as [number, number]
+      })
+    }
     const before = await read()
     await switchRow(page, 'Show tags').click()
     await page.waitForTimeout(2000) // the reflow settles

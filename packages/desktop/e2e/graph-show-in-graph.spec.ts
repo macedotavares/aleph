@@ -6,6 +6,7 @@
 // it settles.
 
 import { expect, test } from '@playwright/test'
+import { graphNode, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -24,24 +25,20 @@ test('"Show in graph" centres the node, shows its label and selects it', async (
     await gotoSection(page, 'Home')
     await page.locator('.block-editor-input', { hasText: /^Node 17 / }).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
-    const node = page.locator(`[data-graph-node="${id(17)}"]`)
-    await expect(node).toHaveClass(/is-highlighted/)
-    await expect(node.locator('.graph-node-label')).not.toHaveClass(/graph-node-label--off/)
+    await waitForGraph(page)
+    await expect.poll(async () => (await graphNode(page, id(17))).lit).toBe(true)
+    await expect.poll(async () => (await graphNode(page, id(17))).label.opacity).toBeGreaterThan(0)
     // In the middle of what the sidebar leaves: x to within a few pixels once
     // the layout settles, y between the title bar and the bottom.
+    const [vw, vh, sidebar] = await page.evaluate(() => [
+      innerWidth,
+      innerHeight,
+      document.querySelector('.sidebar:not(.sidebar--hidden)')?.getBoundingClientRect().width ?? 0,
+    ])
     await expect
-      .poll(async () =>
-        node.locator('.graph-node-body').evaluate((body) => {
-          const r = body.getBoundingClientRect()
-          const sidebar = document.querySelector('.sidebar:not(.sidebar--hidden)')?.getBoundingClientRect().width ?? 0
-          return Math.abs(r.left + r.width / 2 - (sidebar + innerWidth) / 2) < 4
-        }),
-      )
+      .poll(async () => Math.abs((await graphNode(page, id(17))).sx - (sidebar + vw) / 2) < 4)
       .toBe(true)
-    const y = await node.locator('.graph-node-body').evaluate((b) => {
-      const r = b.getBoundingClientRect()
-      return (r.top + r.height / 2) / innerHeight
-    })
+    const y = (await graphNode(page, id(17))).sy / vh
     expect(y).toBeGreaterThan(0.4)
     expect(y).toBeLessThan(0.65)
   } finally {

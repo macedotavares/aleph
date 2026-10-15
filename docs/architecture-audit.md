@@ -404,7 +404,7 @@ clone-pill behavior:
 | `GlobalSearch` result row (`GlobalSearch.tsx:121–138`) | ❌ — no bullet | ❌ | n/a | n/a | n/a | n/a | n/a | Now renders the `SuggestionRow` with title + tag chips + breadcrumb path. Acceptable popover (no inline editing), but no clone signal at all today. |
 | `MentionAutocomplete` / `SelectionMentionAutocomplete` (`AutocompletePopups.tsx:91–263`) | ❌ | ❌ | n/a | n/a | n/a | n/a | n/a | Same `SuggestionRow` shape. Linking a clone gives the user no warning that the target is a clone. |
 | `BreadcrumbBar` crumbs (`BreadcrumbBar.tsx`) | ❌ | ❌ | n/a | n/a | n/a | n/a | n/a | Pure navigation chrome. Acceptable deviation — clones up the hoist stack are still clones, but flagging each crumb would clutter. |
-| `GraphView` node labels (`GraphView.tsx:450–455,907–926`) | ❌ — d3-style SVG label, no bullet | ❌ | n/a | n/a | n/a | n/a | n/a | Force-directed visualization. Acceptable deviation; clone status could surface via a small SVG glyph if desired but that's design scope, not a primitive issue. |
+| `GraphView` node labels (`lib/graph-canvas.ts`, since 2026-10-15 drawn on a canvas) | ❌ — a label painted under the disc, no bullet | ❌ | n/a | n/a | n/a | n/a | n/a | Force-directed visualization. Acceptable deviation; clone status could surface via a small painted glyph if desired. That is design scope. |
 
 **Why this is critical.** The atomic pill plus "editing in N places"
 warning exists precisely because editing a clone's text propagates to
@@ -501,11 +501,11 @@ the underlying constraint changes.
   resolution, 2026-05-21.)*
 - **`BreadcrumbBar` crumbs** — pure navigation chrome. Adding clone
   signaling to each crumb would clutter the bar. *(V10 resolution.)*
-- **`GraphView` node labels / tooltips** — force-directed SVG
-  visualization. Atomic-pill markup inside SVG would be expensive and
-  non-standard. Clone status could surface via a small node glyph if
-  desired, but that's design-level scope, not a rendering primitives
-  issue. *(V10 resolution.)*
+- **`GraphView` node labels / tooltips** — force-directed visualization,
+  drawn on a canvas since 2026-10-15 (`docs/plans/graph-canvas.md`).
+  Atomic-pill markup has no place in a painted label. Clone status could
+  surface via a small node glyph if desired. That is design-level scope.
+  *(V10 resolution.)*
 
 ---
 

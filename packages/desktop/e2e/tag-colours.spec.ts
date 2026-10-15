@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 import type { Page } from 'playwright'
 
@@ -205,54 +206,31 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
-    const alphaNode = page.locator(`[data-graph-node="${ALPHA_ROW}"]`)
-    await expect(alphaNode).toBeVisible()
+    await waitForGraph(page)
     await page.waitForTimeout(2500) // the layout settles
 
+    // The canvas draws the tokens resolved the same way (lib/graph-paints.ts).
     // `--graph-disc-mix` lives on `.graph-view`, so the probe sits inside it.
     const disc = await resolve(page, 'color-mix(in oklab, var(--tag-neutral) var(--graph-disc-mix), var(--surface))', '.graph-view')
-    expect(await alphaNode.locator('circle').evaluate(el => getComputedStyle(el).fill)).toBe(disc)
-    const ring = page.locator('[data-graph-node="tag:alpha"] circle')
-    expect(await ring.evaluate(el => getComputedStyle(el).stroke)).toBe(await resolve(page, 'var(--tag-neutral)'))
+    expect((await graphNode(page, ALPHA_ROW)).fill).toBe(disc)
+    expect((await graphNode(page, 'tag:alpha')).fill).toBe(await resolve(page, 'var(--tag-neutral)'))
 
-    // The line between the alpha row and the plain row: its ends are the two
-    // nodes' positions, read in the same task as the lines' endpoints.
-    const edge = await page.evaluate(([a, b]) => {
-      const at = (id: string) => {
-        const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(
-          document.querySelector(`[data-graph-node="${id}"]`)!.getAttribute('transform') ?? '',
-        )!
-        return [Number(m[1]), Number(m[2])] as const
-      }
-      const [ax, ay] = at(a)
-      const [bx, by] = at(b)
-      const near = (x: string | null, y: string | null, px: number, py: number) =>
-        x !== null && y !== null && Math.abs(Number(x) - px) < 1e-6 && Math.abs(Number(y) - py) < 1e-6
-      for (const line of document.querySelectorAll<SVGLineElement>('.graph-edge')) {
-        const x1 = line.getAttribute('x1'), y1 = line.getAttribute('y1')
-        const x2 = line.getAttribute('x2'), y2 = line.getAttribute('y2')
-        const forward = near(x1, y1, ax, ay) && near(x2, y2, bx, by)
-        const backward = near(x1, y1, bx, by) && near(x2, y2, ax, ay)
-        if (!forward && !backward) continue
-        const stroke = getComputedStyle(line).stroke
-        const ref = /url\("?#([^")]+)"?\)/.exec(stroke)
-        const grad = ref ? document.getElementById(ref[1]!) : null
-        const stops = grad ? [...grad.querySelectorAll('stop')].map(s => getComputedStyle(s).stopColor) : []
-        return { stroke, gradient: grad?.tagName ?? null, stops }
-      }
-      return null
-    }, [ALPHA_ROW, PLAIN_ROW] as const)
-    expect(edge).not.toBeNull()
-    expect(edge!.stroke.startsWith('url(')).toBe(true)
-    expect(edge!.gradient).toBe('linearGradient')
+    // The edge between the alpha row and the plain row runs a gradient
+    // whose two stops differ.
+    const edge = (await graphScene(page)).edges.find(
+      e => (e.source === ALPHA_ROW && e.target === PLAIN_ROW) || (e.source === PLAIN_ROW && e.target === ALPHA_ROW),
+    )
+    expect(edge).toBeDefined()
+    expect(edge!.stroke).toBeNull()
     expect(edge!.stops).toHaveLength(2)
-    expect(edge!.stops[0]).not.toBe(edge!.stops[1])
+    expect(edge!.stops![0]).not.toBe(edge!.stops![1])
 
     // The tooltip is the inverted surface, so the tag line inside it takes
     // the OTHER theme's tint: the token resolved inside the tooltip, which
     // differs from its resolution outside (Carbon's purples differ by
     // theme).
-    await alphaNode.hover()
+    const alpha = await graphNode(page, ALPHA_ROW)
+    await page.mouse.move(alpha.sx, alpha.sy)
     const tagLine = page.locator('.graph-tooltip-tag')
     await expect(tagLine).toBeVisible()
     const inverted = await resolve(page, 'var(--tag-neutral)', '.graph-tooltip')
