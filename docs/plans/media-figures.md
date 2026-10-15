@@ -6,7 +6,7 @@ From `TASKS.md`, Outliner: "Figures for PDFs, audio and video" (filed
 figure brings pdf.js in, annotation is the step on top, and web embeds are
 apart.
 
-**Status: MD1 and MD3 planned and shipped 2026-10-09, overnight; MD2 waits on two choices** (As built, below).
+**Status: MD1 and MD3 planned and shipped 2026-10-09, overnight; MD2 planned 2026-10-15, its two choices answered 2026-10-13** (As built, below).
 
 ## Your answers
 
@@ -16,7 +16,11 @@ apart.
 - MD2: a passage selected in an open PDF becomes a quote block, linked to
   its place in the PDF; a click on the block opens the PDF there. Each
   clipping is a quote block under the row that holds the PDF, in page
-  order, as org-noter keeps them (2026-10-08).
+  order, as org-noter keeps them (2026-10-08). The viewer is Aleph's own,
+  replacing Chromium's everywhere, with search, zoom and thumbnails built
+  in MD2 itself; print is left out (print from Finder or Preview). The
+  quote is an empty heading with the passage in a `#+begin_quote` block,
+  its page and place as `:NOTER_PAGE:` in the drawer (2026-10-13).
 - MD3: a link to a video, a post or a page shows under its row as a player
   or a preview card; asked once per site ("Show previews from
   youtube.com?"), the answer kept in Settings; nothing is fetched before a
@@ -42,11 +46,186 @@ apart.
 - **Sizes**: until resized, a PDF is 420px wide, audio 360px, video 480px;
   the resize thumb and the saved width are the image's.
 
-## MD2
+## MD2 — annotating a PDF (planned 2026-10-15)
 
-Waits on two choices, under its entry in `TASKS.md` (2026-10-09): the
-viewer (a selection in Chromium's can't be read by the app) and the
-quote's form in the file.
+Read from the code before planning. The two choices of 2026-10-13 settle
+the viewer and the file; what follows is the shape of each, the gesture,
+and the tests.
+
+### In the file
+
+A clipping is a quote block, C3's pattern with Org's quote block in place
+of the source block, and its place in org-noter's property:
+
+```
+** [[file:assets/paper.pdf][paper.pdf]]
+:PROPERTIES:
+:ID: …
+:CREATED: …
+:UPDATED: …
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+***
+:PROPERTIES:
+:ID: …
+:CREATED: …
+:UPDATED: …
+:KIND: quote
+:NOTER_PAGE: (3 . 0.4213)
+:END:
+#+begin_quote
+The passage, as one paragraph.
+#+end_quote
+```
+
+- **`:KIND: quote`**, a new block kind. The heading stays empty; the
+  passage is the block's content, one paragraph on one line, which the
+  plain row editor edits (links, pills and emphasis included). Reading
+  joins the block's lines with a space and drops blank ones, so a
+  paragraph filled in Emacs (`M-q`) reads back as the one line it was. A
+  line that would read as structure (`*`, `#+`, `:` first) takes the
+  note's escape, as a note's lines do.
+- **`:NOTER_PAGE:`**, right after `:KIND:`, as org-noter writes a note's
+  location: the page alone (`3`), the page and the height down it as a
+  fraction (`(3 . 0.4213)`, what Aleph writes, four decimals), or with the
+  width across (`(3 0.42 . 0.11)`). Kept as written (`clip_place`), as a
+  code block's header is, so an Emacs edit survives a save; a shared
+  reader (`noterPage`) parses the three forms, and a value it can't read
+  shows no page.
+- **`:NOTER_DOCUMENT:`** on the PDF's row, the path the row's link holds,
+  written while a clipping with a place stands under it. Derived at the
+  save from the children, never stored: the parser treats the key as
+  reserved, so one typed in Emacs becomes no ad-hoc value. With it, and
+  org-noter installed, `M-x org-noter` on the row in Emacs opens the PDF
+  beside the notes and follows each clipping to its page.
+- Only under a `:KIND: quote` heading is the first `#+begin_quote` …
+  `#+end_quote` read as the quote; anywhere else one stays note text, as
+  today. What Emacs alone writes is kept, as for code: text on the
+  heading opens the note, other body lines are the note, and a quote
+  heading with no quote block holds its heading text as the quote.
+- Checked in batch Emacs (30, Org 9.8.7) before the build: the block
+  parses as a `quote-block`, the two keys read as properties, and
+  `(3 . 0.4213)` reads as the cons org-noter expects.
+- The kind is in place for phase 3's block styles, which add the gesture
+  to make a quote by hand; a quote block with no place is then a plain
+  quote.
+
+### The index
+
+- `blocks.clip_place TEXT`, one forward migration. `BlockKind` gains
+  `quote` (`QUOTE_KIND`); `Block.clipPlace` travels with `getBlock` and
+  `getChildren`, as `codeHeader` does.
+- The loader inserts it; the serializer's data carries `clipPlaces` and
+  the derived `noterDocuments`; the writer's temp triggers watch tables,
+  so the column needs no new trigger. `org-writer.test.ts` (a clipping's
+  save equals a full render) and `kept-index.test.ts` (a clipping made in
+  the session equals a rebuild) are extended; `reserved-keys.test.ts`
+  takes `:NOTER_DOCUMENT:`.
+- A copy keeps the kind and the place (`blocks.ts`'s copy, the paste of
+  rows); `setBlockKind` keeps `clip_place` for a quote alone, as it keeps
+  the header for code. The Kind criterion gains `quote` (`KIND_FILTERS`).
+
+### The clip
+
+- **The service** (`clippings.ts`, main): `clipPassage(hostId, passage,
+  place)` makes the quote block under the host, the row whose viewer was
+  open, in page order among its children: after the last clipping at or
+  before the place; with none before and some after, before the first;
+  with none at all, last. One transaction; the renderer records it as a
+  `createBlock`, so undo trashes it and redo restores it.
+- **The passage** (`passageText`, shared): the selection's lines joined
+  with spaces, a hyphen at a line's end mended when the next line goes on
+  in lowercase, runs of spaces collapsed, the ends trimmed. Empty after
+  that, nothing is offered.
+- **The place**: the page of the selection's first rectangle, and its top
+  over the page's height, both read from the page's element, so the
+  zoom plays no part. A selection across pages clips as one passage at
+  the page it starts on.
+
+### The viewer
+
+Aleph's own, in the lightbox's place for a PDF (`PdfViewer`, from
+`AttachmentLightbox`), pdf.js's component viewer under Aleph's chrome:
+
+- **pdf.js** (`web/pdf_viewer.mjs`: `PDFViewer`, `EventBus`,
+  `PDFLinkService`, `PDFFindController`) draws the pages as they scroll
+  into view, with the text layer (selection, search) and the annotation
+  layer (a PDF's own links). The document is the figure's (`loadPdf`).
+  Its stylesheet is imported whole, Aleph's rules over it for the ground,
+  the pages, the highlight colours and the selection. Thumbnails are not
+  in the component build, so Aleph draws them (`lib/pdf.ts`'s page
+  drawing, at the rail's width, each as it scrolls into view).
+- **The sheet**: `min(1280px, 100vw - 96px)` wide, the window's height
+  less 48px, on the frosted backdrop; the pages on `--surface-sunken`,
+  paper white with the image's shadow; the close button where it is
+  (D70). A toolbar across the top: the thumbnails toggle, the find field
+  with its count and up/down, the page ("3 / 12", typed into), zoom (−,
+  the percentage, which resets to fit width, +). A rail of 180px on the
+  left while thumbnails show, the current page marked, a click going
+  there.
+- **Keys** while it is open, captured at the window as Escape is today:
+  Cmd+F to the find field, Enter and Shift+Enter through the matches,
+  Cmd+= / Cmd+− / Cmd+0 for zoom, Escape closes (in the find field, it
+  clears the field first). The scroll's own keys page.
+- **Search**: `PDFFindController`, every match in `--highlight`, the
+  current one in the accent's wash; "2 of 14" beside the field; nothing
+  found, the field's text in `--ink-faint`.
+- **Zoom**: fit width at open; the steps the viewer's own; pinch
+  (Ctrl+wheel) steps too.
+- **Clip**: a selection in the pages pops one button at its end, D86's
+  toolbar with one button (Fluent's `text_quote`, "Clip"). A click clips,
+  the button shows a tick for a moment (the copy button's), and the
+  viewer stays open: the clipping is under the host row when the viewer
+  closes. The selection stays.
+- **Open there**: opened with a place and a passage, the viewer scrolls
+  the page to the fraction, then, once that page's text layer is drawn,
+  finds the passage's first words in it and washes its spans in
+  `--highlight` for a moment; not found (the text was edited), the
+  scroll alone.
+- Chromium's viewer goes with everything that served it: `plugins: true`
+  on the window, the asset scheme's frame allowance in the CSP.
+
+### The quote row
+
+- Rule §10: a decoration. `getBlockRole` gives `{ role: 'quote' }` for
+  the kind; the row carries `is-quote-block`: a 3px left rule and the
+  text set in from it, the plain editor inside. A new design entry.
+- **The page mark** (`QuoteBlockTools`, the code tools' place at the
+  row's end): "p. 3" at the caption size in `--ink-faint`, `--ink` under
+  the pointer, always shown since it carries information; a quote with no
+  place shows none. A click opens the viewer there: the PDF is the
+  nearest row above whose text holds a PDF link (org-noter's walk to the
+  document's heading), read on the click through `getBlock`, so a
+  clipping can sit under a heading of your own under the PDF; that row
+  is the host for clips made from there. No PDF above: the tooltip says
+  so, and nothing opens.
+- Names, labels, search: the quote's text is one line, so every reader
+  of a row's name works unchanged.
+
+### Tests
+
+- `packages/org`: `quote-block.test.ts`: the round trip; the three
+  `:NOTER_PAGE:` forms; a filled paragraph read back as one line; text
+  on the heading to the note; a quote heading with no block; a
+  `#+begin_quote` under a plain heading left as note text; the escape.
+- `packages/shared`: `noter-page.test.ts`, `passage-text.test.ts`.
+- `org-sync`: the writer and kept-index cases above; `:NOTER_DOCUMENT:`
+  derived, reserved, dropped when the last clipping goes.
+- `services/clippings.test.ts`: the order among siblings (before, between,
+  after, beside plain rows), the host's path, a copy keeping the place.
+- `e2e/pdf-annotation.spec.ts`: a two-page PDF with text; the viewer
+  opened from the figure with its text layer; a selection by range, the
+  Clip button, the quote row under the PDF's row with "p. 1"; the file
+  holding the quote block, `:NOTER_PAGE:` and `:NOTER_DOCUMENT:`; a
+  second clipping from page 2 landing after, a later one from page 1
+  between; the mark opening the viewer on its page with the passage
+  washed; the find field counting its matches; zoom changing a page's
+  width; the rail with two thumbnails; Escape closing.
+
+### Out of MD2
+
+Print; highlights as rectangles (an image clipping); editing a clipping's
+place in Aleph (Emacs can); the by-hand quote (phase 3's block styles).
 
 ## MD3 — web embeds
 
