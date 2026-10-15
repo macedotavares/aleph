@@ -58,7 +58,13 @@ first.
   in the Library, as any orphan is. One undo step.
 - **Delete for good** drops the block and everything only it held from
   the index and the trash list; history keeps every version. Not undoable.
-  It asks first.
+  It asks first. "Only it held" is decided from the top down: a node with
+  a place outside what is being dropped lives on, and so does everything
+  under it, whatever the trashed block reached through it. Until
+  2026-10-15 a row's only place being under such a node counted it as the
+  trashed block's: a trashed row that held a place of twelve Library nodes,
+  read back from history with it, took every row under those nodes with it
+  at Empty trash (TASKS.md, Org file & data integrity; `trash-view.test.ts`).
 - **An empty node** (no text, no links, no field values, no children) is
   not listed, and Empty trash takes it with the rest.
 - **Duplicates**: trashed blocks with the same text from the same place,

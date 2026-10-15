@@ -266,12 +266,32 @@ export async function listTrashEntries(ctx: Ctx, onProgress?: (progress: TrashPr
   })
 }
 
-/** The blocks only `rootId` holds: it and what lives nowhere else. */
-function ownedBy(db: Database, rootId: string): string[] {
-  const ids = subtree(db, rootId)
-  const inside = new Set(ids)
-  const elsewhere = db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
-  return ids.filter(id => id === rootId || (elsewhere.all(id) as Array<string | null>).every(p => p !== null && inside.has(p)))
+/**
+ * The blocks only `roots` hold: them, and what hangs only under blocks that
+ * are theirs. A block with a place outside that set lives on, and so does
+ * everything under it: the trashed block reached those rows through a node
+ * it only held a place of, and they are that node's. Being under the
+ * trashed block is not enough (2026-10-15: a trashed row held a place of
+ * twelve Library nodes, read back from history with it, and Empty trash
+ * took every row under those nodes).
+ */
+function ownedBy(db: Database, roots: readonly string[]): Set<string> {
+  const owned = new Set<string>()
+  for (const root of roots) for (const id of subtree(db, root)) owned.add(id)
+  const keep = new Set(roots)
+  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
+  // Each pass lets go of what has a place outside; its rows' only place is
+  // then outside too, and the next pass lets go of them.
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const id of owned) {
+      if (keep.has(id)) continue
+      if ((parentsOf.all(id) as Array<string | null>).every(p => p !== null && owned.has(p))) continue
+      owned.delete(id)
+      changed = true
+    }
+  }
+  return owned
 }
 
 /**
@@ -282,9 +302,7 @@ export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   const { db } = ctx
   const trashed = ids.filter(id => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) !== undefined)
   if (trashed.length === 0) return
-  const drop = new Set<string>()
-  for (const id of trashed) for (const x of ownedBy(db, id)) drop.add(x)
-  compactUnwritten(db, [...drop])
+  compactUnwritten(db, [...ownedBy(db, trashed)])
   const forget = db.prepare('DELETE FROM trash WHERE block_id = ?')
   db.transaction(() => {
     for (const id of trashed) forget.run(id)
