@@ -89,6 +89,11 @@ export interface SerializeData {
    * language first. A code block that names no language is absent.
    */
   codeHeaders: Map<string, string>
+  /**
+   * Quote block id -> its place in its PDF (MD2), `:NOTER_PAGE:` as
+   * written. A quote block made by hand is absent.
+   */
+  clipPlaces: Map<string, string>
   templateTags: Map<string, string>
   templateSources: Map<string, string>
   /** blockId -> its note (O6), normalised. Blocks with no note are absent. */
@@ -149,6 +154,7 @@ export function emptySerializeData(): SerializeData {
     views: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),
+    clipPlaces: new Map(),
     templateTags: new Map(),
     templateSources: new Map(),
     notes: new Map(),

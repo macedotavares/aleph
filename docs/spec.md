@@ -581,11 +581,25 @@ that holds pills or chips puts their canonical syntax on the clipboard
   drags the width between a minimum and the row's width. Widths persist
   per block and image in SQLite beside graph positions, a local
   convenience. Its kind is the file's: an image; a PDF's first page, drawn
-  by pdf.js on paper white, a click opening the whole PDF in Chromium's
-  viewer in place (Esc, its close button or a click beside it closes); audio
+  by pdf.js on paper white, a click opening the whole PDF in Aleph's own
+  viewer in place (MD2, 2026-10-15, `docs/plans/media-figures.md`: pdf.js's
+  component viewer under Aleph's chrome, with search, zoom and thumbnails;
+  Esc, its close button or a click beside it closes); audio
   and video with the platform's controls, which take their own clicks.
   Until resized, a PDF is 420px wide, audio 360px, video 480px. Audio and
   video seek: the asset protocol passes Range requests on.
+- **A clipping from a PDF** (MD2, 2026-10-15): a passage selected in the
+  viewer pops one button, Clip, which makes a quote block under the row
+  holding the PDF, in page order among the clippings there, as org-noter
+  keeps a document's notes. In the file it is an empty heading with
+  `:KIND: quote`, its place as `:NOTER_PAGE:` (`(3 . 0.4213)`, the page and
+  the height down it, org-noter's location) and the passage in a
+  `#+begin_quote` block, one paragraph; the row holding the PDF carries
+  `:NOTER_DOCUMENT:`, derived from its clippings, so `M-x org-noter` in
+  Emacs opens the PDF beside the notes. The quote row shows its passage set
+  in from a left rule, the plain editor, and a page mark ("p. 3") that
+  opens the viewer there, the passage washed for a moment; the PDF is the
+  nearest row above whose text holds one.
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
   whose whole text is one web link shows, under it, a YouTube or Vimeo
   player (YouTube's privacy-enhanced one), or any other page's card, a

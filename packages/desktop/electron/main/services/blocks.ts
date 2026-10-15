@@ -56,7 +56,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, TRAIL_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
@@ -198,11 +198,13 @@ export function deepCopySubtree(
 ): void {
   const { db } = ctx
   // A code block's copy is a code block (C3): its kind and header go with
-  // it. A search node's is a search node, with its query (FD2).
+  // it. A quote block's is a quote block, with its place (MD2). A search
+  // node's is a search node, with its query (FD2).
   const children = rawRows(
     db,
     'SELECT b.id, b.content, p.position, ' +
-      `CASE WHEN b.kind IN ('${CODE_KIND}', 'search') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END ` +
+      `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END, ` +
+      `CASE WHEN b.kind = '${QUOTE_KIND}' THEN b.clip_place END ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -217,9 +219,9 @@ export function deepCopySubtree(
     const newBlockId = randomUUID()
     statement(
       db,
-      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, created_at, updated_at) ' +
-        'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)',
-    ).run(newBlockId, content, templateTag, srcChildId, child[3] ?? null, child[4] ?? null, now, now)
+      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, clip_place, created_at, updated_at) ' +
+        'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(newBlockId, content, templateTag, srcChildId, child[3] ?? null, child[4] ?? null, child[5] ?? null, now, now)
     const newPlacementId = randomUUID()
     statement(
       db,
@@ -832,7 +834,7 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
                 COALESCE(p.created_at, b.created_at) AS p_created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind, b.task_state, b.note, b.code_header, b.template_tag
+                b.kind, b.task_state, b.note, b.code_header, b.template_tag, b.clip_place
          FROM blocks b
          LEFT JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -864,6 +866,9 @@ function toSearchItem(row: unknown[]): BlockWithPlacement {
   if (typeof header === 'string' && header !== '') block.codeHeader = header
   const templateTag = row[16]
   if (typeof templateTag === 'string') block.templateTag = templateTag
+  // And a clipping's place (MD2), so the quote's page mark paints with it.
+  const place = row[17]
+  if (typeof place === 'string' && place !== '') block.clipPlace = place
   return {
     block,
     placement: {
@@ -1282,7 +1287,7 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
@@ -1302,6 +1307,9 @@ export function getBlock(ctx: Ctx, id: string): Block {
   if (task === 'todo' || task === 'done') block.task = task
   const codeHeader = row[8] as string | null
   if (codeHeader !== null && codeHeader !== '') block.codeHeader = codeHeader
+  // A clipping's place (MD2).
+  const clipPlace = row[10] as string | null
+  if (clipPlace !== null && clipPlace !== '') block.clipPlace = clipPlace
   // Its other names (docs/plans/other-names.md).
   const aliases = readNames(row[9] as string | null)
   if (aliases.length > 0) block.aliases = aliases

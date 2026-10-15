@@ -55,6 +55,7 @@ import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import { RowLayoutScope, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
 import './styles/outliner.css'
+import './styles/pdf-viewer.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
 import './styles/primitives.css'

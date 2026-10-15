@@ -218,8 +218,6 @@ const WEB_PREFERENCES = {
   nodeIntegration: false,
   sandbox: true,
   backgroundThrottling: !BACKGROUND,
-  // Chromium's PDF viewer, where a PDF's figure opens (MD1).
-  plugins: true,
 }
 
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2). */

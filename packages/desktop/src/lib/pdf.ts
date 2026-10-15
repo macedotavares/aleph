@@ -2,8 +2,9 @@ import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-d
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 // pdf.js (Mozilla, Apache-2.0), for a PDF's figure (MD1,
-// docs/plans/media-figures.md): its first page drawn on a canvas. Loaded
-// once per file while the app runs; the bytes come over `aleph-asset:`.
+// docs/plans/media-figures.md): its first page drawn on a canvas; and for
+// the viewer's thumbnails (MD2), any page drawn small. Loaded once per file
+// while the app runs; the bytes come over `aleph-asset:`.
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -35,9 +36,9 @@ export function knownPageRatio(url: string): number {
   return ratios.get(url) ?? 210 / 297
 }
 
-/** Draws the first page into `canvas`, `cssWidth` wide, sharp at the screen's pixel ratio. */
-export async function drawFirstPage(url: string, canvas: HTMLCanvasElement, cssWidth: number): Promise<void> {
-  const page = await (await loadPdf(url)).getPage(1)
+/** Draws page `number` into `canvas`, `cssWidth` wide, sharp at the screen's pixel ratio. */
+export async function drawPage(url: string, number: number, canvas: HTMLCanvasElement, cssWidth: number): Promise<void> {
+  const page = await (await loadPdf(url)).getPage(number)
   const base = page.getViewport({ scale: 1 })
   const ratio = window.devicePixelRatio || 1
   const viewport = page.getViewport({ scale: (cssWidth / base.width) * ratio })
@@ -46,4 +47,9 @@ export async function drawFirstPage(url: string, canvas: HTMLCanvasElement, cssW
   canvas.style.width = `${cssWidth}px`
   canvas.style.height = `${Math.floor(viewport.height / ratio)}px`
   await page.render({ canvas, viewport }).promise
+}
+
+/** Draws the first page into `canvas`, `cssWidth` wide (the figure, MD1). */
+export function drawFirstPage(url: string, canvas: HTMLCanvasElement, cssWidth: number): Promise<void> {
+  return drawPage(url, 1, canvas, cssWidth)
 }

@@ -368,6 +368,12 @@ export interface LocalDataService {
   setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
   /** A code block's header (C3): its language first; null names none. */
   setCodeHeader(blockId: string, header: string | null): Promise<void>
+  /**
+   * A passage clipped from a PDF (MD2, docs/plans/media-figures.md): a quote
+   * block under `hostId`, the row whose PDF was open, in page order among
+   * the clippings there; `place` is its `:NOTER_PAGE:` value.
+   */
+  clipPassage(hostId: string, passage: string, place: string): Promise<BlockWithPlacement>
   getSearchQuery(blockId: string): Promise<SearchQuery | null>
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   /** The definitions of a block's fields that accept a node as a value (FD1). */
@@ -640,6 +646,7 @@ class ElectronLocalDataService implements LocalDataService {
   clearGraphPositions() { return ipc.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
+  clipPassage(hostId: string, passage: string, place: string) { return ipc.clipPassage(hostId, passage, place) }
   settleLabels(id: string) { return ipc.settleLabels(id) }
   takeRelabelReceipt(id: string) { return ipc.takeRelabelReceipt(id) }
   restoreLabels(receipt: RelabelReceipt) { return ipc.restoreLabels(receipt) }

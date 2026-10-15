@@ -39,9 +39,10 @@ import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
+import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
-import { CODE_KIND, type TaskState } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, type TaskState } from '@aleph/shared'
 
 /**
  * Rust's `str::lines()`: split on \n, drop one trailing \r per line, and do
@@ -160,6 +161,16 @@ interface Accum {
   srcRead: boolean
   codeLines: string[]
   codeHeader: string | null
+  /**
+   * A quote block's Org quote block (MD2): open while inside it. Only a
+   * `:KIND: quote` heading's first one is read.
+   */
+  quoteOpen: boolean
+  /** The quote block was read, so a later one is note text. */
+  quoteRead: boolean
+  quoteLines: string[]
+  /** `:NOTER_PAGE:`, as written. */
+  clipPlace: string | null
 }
 
 function emptyAccum(): Accum {
@@ -203,6 +214,10 @@ function emptyAccum(): Accum {
     srcRead: false,
     codeLines: [],
     codeHeader: null,
+    quoteOpen: false,
+    quoteRead: false,
+    quoteLines: [],
+    clipPlace: null,
   }
 }
 
@@ -223,11 +238,14 @@ export function parse(content: string): OrgBlock[] {
     // only Emacs writes, opens the note; a code heading with no source block
     // keeps its heading text as the code.
     const isCode = cur.kind === CODE_KIND && cur.srcRead
-    const noteLines = isCode && cur.content !== '' ? [cur.content, ...cur.noteLines] : cur.noteLines
+    // A quote block's content is its passage (MD2), the same way.
+    const isQuote = cur.kind === QUOTE_KIND && cur.quoteRead
+    const noteLines = (isCode || isQuote) && cur.content !== '' ? [cur.content, ...cur.noteLines] : cur.noteLines
     blocks.push({
       level: cur.level,
-      content: isCode ? cur.codeLines.join('\n') : cur.content,
+      content: isCode ? cur.codeLines.join('\n') : isQuote ? joinQuoteLines(cur.quoteLines) : cur.content,
       codeHeader: isCode ? cur.codeHeader : null,
+      clipPlace: cur.kind === QUOTE_KIND ? cur.clipPlace : null,
       id: cur.id,
       tags: cur.tags,
       createdAt: cur.createdAt,
@@ -272,6 +290,13 @@ export function parse(content: string): OrgBlock[] {
     if (hasBlock && cur.srcIndent !== null && !isHeading(t)) {
       if (isSrcEnd(t)) cur.srcIndent = null
       else cur.codeLines.push(readSrcLine(line, cur.srcIndent))
+      continue
+    }
+    // Inside a quote block's quote block (MD2), every line is the passage
+    // until `#+end_quote`; a heading still ends it.
+    if (hasBlock && cur.quoteOpen && !isHeading(t)) {
+      if (isQuoteEnd(t)) cur.quoteOpen = false
+      else cur.quoteLines.push(t)
       continue
     }
 
@@ -385,6 +410,9 @@ export function parse(content: string): OrgBlock[] {
           .filter(x => x.length > 0)
       } else if (t.startsWith(':KIND:')) {
         cur.kind = emptyToNull(t.slice(':KIND:'.length))
+      } else if (t.startsWith(':NOTER_PAGE:')) {
+        // A clipping's place (MD2), as written; `noterPage` reads it.
+        cur.clipPlace = emptyToNull(t.slice(':NOTER_PAGE:'.length))
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
       } else if (t.startsWith(':SORT:')) {
@@ -448,6 +476,12 @@ export function parse(content: string): OrgBlock[] {
         cur.srcIndent = begin.indent
         cur.srcRead = true
         cur.codeHeader = begin.header
+        continue
+      }
+      // A quote heading's first quote block is its passage (MD2).
+      if (cur.kind === QUOTE_KIND && !cur.quoteRead && isQuoteBegin(t)) {
+        cur.quoteOpen = true
+        cur.quoteRead = true
         continue
       }
       // Anything else under a heading is its note (O6). Lines before the

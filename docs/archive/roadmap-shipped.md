@@ -1880,3 +1880,18 @@ the task tick drawing in (D23). Measured in the packaged app: a row's spring
 starts from rest at each new target, since motion's layout animations take no
 velocity, so a held Cmd+Shift+↓ is smoother than the tween (largest change of
 speed 3.4 px a frame against 9.9) but still slows at each hand-off.
+
+## Phase 1, MD2 — annotating a PDF (✅ shipped 2026-10-15)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **MD1 before MD2**: the figure brings pdf.js in, and annotation is the
+  step on top.
+
+What shipped (`docs/plans/media-figures.md`, MD2): Aleph's own PDF viewer in
+the lightbox's place, pdf.js's component viewer under Aleph's chrome (find,
+zoom, thumbnails), replacing Chromium's; a selection pops one button that
+clips the passage as a quote block (`:KIND: quote`, the passage in a
+`#+begin_quote` block, its place as `:NOTER_PAGE:`) under the row holding
+the PDF, in page order; the row carries `:NOTER_DOCUMENT:` so org-noter in
+Emacs follows the clippings; the quote's page mark opens the viewer there.

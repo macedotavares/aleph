@@ -35,6 +35,7 @@ import { notifyTrashProgress } from './trash-progress.js'
 import * as semantic from '../services/semantic-search.js'
 import * as globalSearch from '../services/global-search.js'
 import * as codeBlocks from '../services/code-blocks.js'
+import * as clippings from '../services/clippings.js'
 import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
@@ -242,6 +243,8 @@ export const HANDLERS: Record<string, Handler> = {
   set_block_kind: (c, x) => search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')),
   // --- code blocks (C3) ------------------------------------------------------
   set_code_header: (c, x) => codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header')),
+  // --- clippings from a PDF (MD2) --------------------------------------------
+  clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place')),
   get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),

@@ -34,6 +34,7 @@ import {
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
+import { clipPassage } from '../services/clippings.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement, pinBlock, unpinBlock } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
@@ -401,6 +402,29 @@ describe('a save that reads what changed writes what a full render writes', () =
     })
   })
 
+  it('after clippings from a PDF: made in page order, one trashed and back, the last one gone, a quote turned back (MD2)', () => {
+    return withWorkspace((ctx, check) => {
+      updateBlock(ctx, PROJECT, 'Reading [[file:assets/paper.pdf][the paper]]', null)
+      check('the row holds a PDF')
+      const third = clipPassage(ctx, PROJECT, 'From page three.', '(3 . 0.4213)')
+      check('the first clipping, and the row\'s :NOTER_DOCUMENT:')
+      const first = clipPassage(ctx, PROJECT, 'From page one, with a * star.', '1')
+      check('a clipping before it')
+      trashBlock(ctx, first.block.id)
+      check('one trashed')
+      restoreBlock(ctx, first.block.id)
+      check('and back')
+      updateBlock(ctx, third.block.id, 'The passage, edited.', null)
+      check('a passage edited')
+      createPlacement(ctx, third.block.id, HOME, 'zz')
+      check('a clipping cloned')
+      setBlockKind(ctx, third.block.id, null)
+      check('a quote turned back, its place gone')
+      trashBlock(ctx, first.block.id)
+      check('the last clipping gone: no :NOTER_DOCUMENT:')
+    })
+  })
+
   it('after a copy, a paste, a cut pasted, a Duplicate and an undo (docs/plans/rows-on-the-clipboard.md)', () => {
     return withWorkspace((ctx, check) => {
       const copied = (blockId: string, parentId: string, mode: 'copy' | 'cut' = 'copy') =>
@@ -533,6 +557,20 @@ describe('a random walk over the same operations', () => {
             .pluck()
             .all() as string[]
           if (codes.length > 0) setBlockKind(ctx, pick(codes), null)
+        },
+        // Clippings (MD2): a row given a PDF, a passage clipped under it in
+        // page order, a quote turned back.
+        () => {
+          const host = pick(live())
+          if (random() < 0.3) updateBlock(ctx, host, `Paper ${n} [[file:assets/paper-${n % 3}.pdf][paper.pdf]]`, null)
+          clipPassage(ctx, host, `Passage ${n}\n* star [[id:${pick(live())}][x]]`, `(${1 + (n % 4)} . 0.${n % 10})`)
+        },
+        () => {
+          const quotes = ctx.db
+            .prepare("SELECT id FROM blocks WHERE kind = 'quote' AND id NOT IN (SELECT block_id FROM trash) ORDER BY id")
+            .pluck()
+            .all() as string[]
+          if (quotes.length > 0) setBlockKind(ctx, pick(quotes), null)
         },
         // Rows on the clipboard: copied, cut and pasted, as clones, duplicated, undone.
         () => {

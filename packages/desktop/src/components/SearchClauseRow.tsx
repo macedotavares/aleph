@@ -667,6 +667,7 @@ const KIND_LABELS: Record<KindFilter, string> = {
   trail: 'a trail',
   search: 'a search node',
   code: 'a code block',
+  quote: 'a quote',
   // What the text holds (FD3).
   link: 'a link',
   number: 'a number',

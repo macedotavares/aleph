@@ -18,11 +18,12 @@
 // keeps an `OwnLinesCache` across saves runs the same walk and renders only
 // the placements it dropped, so the two can't disagree on a byte.
 
-import { CODE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { srcBlockLines } from './src-block.js'
+import { quoteBlockLines } from './quote-block.js'
 import { taskKeywordPrefix } from './task-keyword.js'
 import { formatOrgTimestamp } from './timestamp.js'
 import {
@@ -121,7 +122,10 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
   // line break there would end the heading and start a note.
   const kind = kindOverride ?? data.blockKinds.get(blockId)
   const isCode = kind === CODE_KIND
-  const text = isCode ? '' : content.replaceAll('\n', ' ')
+  // A quote block's heading has no text either (MD2): its passage is the
+  // quote block after the drawer.
+  const isQuote = kind === QUOTE_KIND
+  const text = isCode || isQuote ? '' : content.replaceAll('\n', ' ')
   out.push(` ${taskKeywordPrefix(task)}${text}${tagSuffix}\n`)
   // When it was done (O8b), and when it is scheduled or due: Org's planning
   // line, directly under the heading and before the drawer, as Emacs writes
@@ -141,6 +145,7 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
 
   if (!drawer) {
     if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
+    if (isQuote) for (const line of quoteBlockLines(content)) out.push(`${line}\n`)
     for (const line of noteBodyLines(note)) out.push(`${line}\n`)
     return out.join('')
   }
@@ -164,7 +169,17 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
       const q = data.blockSearchQueries.get(blockId)
       if (q !== undefined) out.push(`:QUERY: ${q}\n`)
     }
+    // A clipping's place (MD2), as org-noter keeps a note's location.
+    if (isQuote) {
+      const place = data.clipPlaces.get(blockId)
+      if (place !== undefined) out.push(`:NOTER_PAGE: ${place}\n`)
+    }
   }
+  // The PDF the clippings under this row belong to (MD2): derived from the
+  // row's link and its children, so `M-x org-noter` on the row in Emacs
+  // opens the PDF beside the notes and follows each clipping to its page.
+  const document = noterDocument(blockId, content, data)
+  if (document !== null) out.push(`:NOTER_DOCUMENT: ${document}\n`)
   // How the list under it shows (V1), after what a search node lists.
   const view = data.views.get(blockId)
   if (view !== undefined) {
@@ -206,9 +221,27 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
   out.push(':END:\n')
   // A code block's code, as Org's source block, before its note.
   if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
+  // A quote block's passage, as Org's quote block, before its note (MD2).
+  if (isQuote) for (const line of quoteBlockLines(content)) out.push(`${line}\n`)
   // The note: body lines after the drawer, before the children.
   for (const line of noteBodyLines(note)) out.push(`${line}\n`)
   return out.join('')
+}
+
+/** A PDF's path in a row's text: the first `[[file:…pdf]` link. */
+const PDF_LINK = /\[\[file:([^\]\n]+?\.pdf)\]/iu
+
+/**
+ * The PDF a row's clippings belong to (MD2): the path of the first PDF the
+ * row links to, while a quote block with a place stands among its children.
+ * Null otherwise, so the key is written only where it means something.
+ */
+export function noterDocument(blockId: string, content: string, data: SerializeData): string | null {
+  const children = data.children.get(blockId)
+  if (children === undefined || children.length === 0) return null
+  if (!children.some(child => data.blockKinds.get(child) === QUOTE_KIND && data.clipPlaces.has(child))) return null
+  const m = PDF_LINK.exec(content)
+  return m === null ? null : m[1]!
 }
 
 /**

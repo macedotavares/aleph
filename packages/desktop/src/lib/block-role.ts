@@ -61,6 +61,10 @@ export function getBlockRole(
   //    sits.
   if (block.kind === 'code') return { role: 'code' }
 
+  // 3a. Quote (MD2) — by data-layer kind, wherever it sits: a clipping
+  //     from a PDF, or a quote made by hand.
+  if (block.kind === 'quote') return { role: 'quote' }
+
   // 3b. Trail (TR1) — by data-layer kind, wherever it sits.
   if (block.kind === 'trail') return { role: 'trail' }
 

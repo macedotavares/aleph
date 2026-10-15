@@ -581,6 +581,21 @@ export class RecordedLocalDataService implements LocalDataService {
     push({ kind: 'setCodeHeader', blockId, before, after: header }, blockId)
   }
 
+  /** A clipping (MD2): undo trashes the new quote block and redo restores it, as for `createBlock`. */
+  async clipPassage(hostId: string, passage: string, place: string): Promise<BlockWithPlacement> {
+    const result = await this.raw.clipPassage(hostId, passage, place)
+    push({
+      kind: 'createBlock',
+      blockId: result.block.id,
+      placementId: result.placement.id,
+      parentId: result.placement.parentId,
+      position: result.placement.position,
+      content: result.block.content,
+      blockType: null,
+    }, result.block.id)
+    return result
+  }
+
   async setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {
     let before: SearchQuery | null = null
     try {

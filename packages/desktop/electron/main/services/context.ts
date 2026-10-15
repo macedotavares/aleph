@@ -62,6 +62,7 @@ export interface BlockRow {
   note?: string | null
   task_state?: string | null
   code_header?: string | null
+  clip_place?: string | null
   aliases?: string | null
 }
 
@@ -102,6 +103,10 @@ export function toBlock(row: BlockRow): Block {
   // And a code block's header (C3).
   if (row.code_header !== undefined && row.code_header !== null && row.code_header !== '') {
     block.codeHeader = row.code_header
+  }
+  // And a clipping's place (MD2).
+  if (row.clip_place !== undefined && row.clip_place !== null && row.clip_place !== '') {
+    block.clipPlace = row.clip_place
   }
   // Its other names, where the query selects them (`getBlock`).
   const aliases = readNames(row.aliases)

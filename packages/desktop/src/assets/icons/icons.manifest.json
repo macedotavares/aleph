@@ -120,6 +120,11 @@
         "regular"
       ]
     },
+    "document_multiple": {
+      "16": [
+        "regular"
+      ]
+    },
     "edit": {
       "16": [
         "regular"
@@ -256,6 +261,11 @@
         "regular"
       ]
     },
+    "text_quote": {
+      "16": [
+        "regular"
+      ]
+    },
     "text_strikethrough": {
       "16": [
         "regular"
@@ -277,6 +287,16 @@
       ]
     },
     "zoom_fit": {
+      "16": [
+        "regular"
+      ]
+    },
+    "zoom_in": {
+      "16": [
+        "regular"
+      ]
+    },
+    "zoom_out": {
       "16": [
         "regular"
       ]

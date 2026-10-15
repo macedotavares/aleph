@@ -1,7 +1,7 @@
 // Figures for PDFs, audio and video (MD1, docs/plans/media-figures.md): a
 // sole link's figure opens under its row as an image's does; a PDF shows
-// its first page and opens whole on a click, Escape closing it; audio and
-// video play with the platform's controls.
+// its first page and opens whole on a click, in Aleph's viewer since MD2,
+// Escape closing it; audio and video play with the platform's controls.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -101,11 +101,12 @@ test("a PDF's figure is its first page, and a click opens it whole; audio plays 
     // The PDF amid text stays shut: one PDF figure, the one opened above.
     await expect(page.locator('.attachment-figure--pdf')).toHaveCount(1)
 
-    // A click opens the PDF whole; Escape closes.
+    // A click opens the PDF whole, in Aleph's viewer (MD2); Escape closes.
     await pdf.click()
-    await expect(page.locator('.attachment-lightbox-pdf')).toBeVisible()
+    await expect(page.locator('.pdf-viewer')).toBeVisible()
+    await expect(page.locator('.pdf-viewer-pane .page[data-page-number="1"] .textLayer span', { hasText: 'Hello' }).first()).toBeAttached({ timeout: 20_000 })
     await page.keyboard.press('Escape')
-    await expect(page.locator('.attachment-lightbox-pdf')).toHaveCount(0)
+    await expect(page.locator('.pdf-viewer')).toHaveCount(0)
   } finally {
     await ws.close()
   }

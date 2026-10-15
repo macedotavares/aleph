@@ -2075,6 +2075,48 @@ code.inline-code {
   font-size: var(--icon-sm);
 }
 
+/* A quote block (MD2, docs/plans/media-figures.md): the passage set in from
+   a left rule, in the plain editor. */
+.outline-item-row.is-quote-block > .block-title-cell .block-editor-input {
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 0;
+  padding-left: var(--space-3);
+}
+
+/* A clipping's page mark, after the text: "p. 3", always shown, a click
+   opening the PDF there. */
+.quote-block-tools {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-2);
+  vertical-align: baseline;
+  user-select: none;
+}
+
+.quote-page-mark {
+  height: 19px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.quote-page-mark:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.quote-page-mark.is-missing {
+  color: var(--ink-ghost);
+  cursor: default;
+}
+
 /* Sixteen languages and Auto: the picker scrolls in a short window. */
 .code-language-menu {
   max-height: min(420px, calc(100vh - var(--space-8)));

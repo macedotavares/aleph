@@ -274,6 +274,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- search nodes, code blocks, Cmd+F ---------------------------------------
   set_block_kind: on('blockId', x => ({ kind: x['kind'] ?? null })),
   set_code_header: on('blockId'),
+  // A clipping lands under the row whose PDF it came from (MD2).
+  clip_passage: on('hostId', x => ({ place: x['place'] ?? null })),
   get_search_query: READ,
   set_search_query: on('blockId'),
   get_block_view: READ,

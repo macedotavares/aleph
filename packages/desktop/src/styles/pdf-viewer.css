@@ -1,0 +1,240 @@
+/* The PDF viewer (MD2, docs/plans/media-figures.md): pdf.js's component
+   viewer under Aleph's chrome, on the lightbox's frosted backdrop. The
+   sheet: a toolbar, then the pages on the sunken ground, paper white with
+   the image's shadow, and a rail of thumbnails on the left while shown. */
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  width: min(1280px, calc(100vw - 96px));
+  height: calc(100vh - 48px);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  /* The image's shadow (A2); the ground is the body's, below. */
+  box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
+  cursor: default;
+}
+
+.pdf-viewer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: 44px;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The toolbar's buttons: the selection toolbar's (D86), 28px, a 16px glyph. */
+.pdf-viewer-toolbar .pdf-viewer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: var(--icon-md);
+}
+
+/* A button with nothing to do fades; the ghost keeps no box. */
+.pdf-viewer-toolbar .pdf-viewer-btn:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-ghost);
+}
+
+.pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true']:hover {
+  background: var(--accent-wash-hover);
+}
+
+.pdf-viewer-find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 auto;
+  max-width: 440px;
+  margin-left: var(--space-2);
+}
+
+.pdf-viewer-find-icon {
+  color: var(--ink-faint);
+  margin-right: var(--space-1);
+}
+
+.pdf-viewer-find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+}
+
+.pdf-viewer-find-count {
+  min-width: 72px;
+  text-align: right;
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.pdf-viewer-find-count.is-none {
+  color: var(--ink-ghost);
+}
+
+.pdf-viewer-pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+}
+
+.pdf-viewer-page-input {
+  width: 48px;
+  height: 28px;
+  text-align: center;
+}
+
+.pdf-viewer-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pdf-viewer-zoom-value {
+  min-width: 52px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pdf-viewer-zoom-value:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.pdf-viewer-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--surface-sunken);
+}
+
+.pdf-viewer-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--rule);
+}
+
+.pdf-viewer-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.pdf-viewer-thumb:hover {
+  background: var(--surface-hover);
+}
+
+.pdf-viewer-thumb.is-current {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Paper white with the figure's soft border (D70). */
+.pdf-viewer-thumb canvas {
+  display: block;
+  width: 148px;
+  min-height: 40px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+
+/* pdf.js wants its container absolutely positioned, and scrolling. */
+.pdf-viewer-pane {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.pdf-viewer-pane.has-rail {
+  left: 180px;
+}
+
+/* pdf.js's pages keep their own spacing (a transparent border); the paper
+   takes the image's shadow. */
+.pdf-viewer-pane .pdfViewer .page {
+  background-color: transparent;
+}
+
+.pdf-viewer-pane .pdfViewer .page > .canvasWrapper {
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.2);
+}
+
+/* Every match in the marker's yellow (D86), the current one in the accent.
+   The text layer lies over the drawn page, so each wash is thinned until
+   the page's own ink reads through it; pdf.js declares its colours on the
+   match itself, so the override lands there. */
+.pdf-viewer-pane .textLayer .highlight {
+  --highlight-bg-color: color-mix(in oklab, var(--highlight) 45%, transparent);
+  --highlight-selected-bg-color: color-mix(in oklab, var(--accent) 32%, transparent);
+}
+
+/* The passage the viewer opened on, washed for a moment. */
+.pdf-viewer-pane .textLayer .pdf-clip-mark {
+  background: color-mix(in oklab, var(--highlight) 45%, transparent);
+  border-radius: 2px;
+}
+
+/* The one button a selection pops (D86's toolbar, one button): the overlay
+   floor (`overlay-surface`, D15), at the selection's end, above the
+   lightbox. Only what differs from the floor is declared. */
+.pdf-clip-button {
+  position: fixed;
+  z-index: 1300;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  color: var(--ink);
+  cursor: pointer;
+  translate: -100% 0;
+}
+
+.pdf-clip-button:hover {
+  background: var(--surface-hover);
+}

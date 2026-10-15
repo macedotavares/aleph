@@ -1171,6 +1171,11 @@ export async function setCodeHeader(blockId: string, header: string | null): Pro
   return invoke<void>('set_code_header', { blockId, header })
 }
 
+// A passage clipped from a PDF (MD2): a quote block under the host, in page order.
+export async function clipPassage(hostId: string, passage: string, place: string): Promise<BlockWithPlacement> {
+  return invoke<BlockWithPlacement>('clip_passage', { hostId, passage, place })
+}
+
 export async function getSearchQuery(blockId: string): Promise<SearchQuery | null> {
   return invoke<SearchQuery | null>('get_search_query', { blockId })
 }

@@ -3,7 +3,8 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
+import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -354,6 +355,9 @@ function OutlineItemRow({
   // and the editor took the old text as code.
   const codeSource = liveBlock ?? item.block
   const isCodeKind = codeSource.kind === CODE_KIND
+  // A quote block (MD2, docs/plans/media-figures.md): a clipping from a PDF
+  // with its page mark, or a quote made by hand; the plain editor either way.
+  const isQuoteKind = codeSource.kind === QUOTE_KIND
   // Spellcheck in what you write (Settings › Appearance, lib/spellcheck.ts); never on code.
   const spellcheck = useSpellcheck()
   const codeHeader = codeSource.codeHeader ?? null
@@ -2041,7 +2045,15 @@ function OutlineItemRow({
     if (before === null || now.size <= before.size) return
     for (const path of now) if (!before.has(path)) ensureExpanded(figureKey(path))
   }, [attachmentsContent, ensureExpanded, figureKey])
-  const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
+  // The lightbox, or the PDF viewer (MD2): opened from a figure on this row,
+  // or from a clipping's page mark, at its place with its passage.
+  const [lightbox, setLightbox] = useState<{
+    path: string
+    label: string
+    hostId: string
+    place?: NoterPlace | undefined
+    passage?: string | undefined
+  } | null>(null)
   // A chip selects the way a pill does: arrows against it, two-step
   // delete, and the expanding click (the user's notes, 2026-10-04).
   // `removeLink` is defined below with the other figure actions; the ref
@@ -2174,7 +2186,7 @@ function OutlineItemRow({
       blockId={item.block.id}
       content={attachmentsContent}
       isOpen={figureOpen}
-      onOpenFullScreen={(path, label) => setLightbox({ path, label })}
+      onOpenFullScreen={(path, label) => setLightbox({ path, label, hostId: item.block.id })}
       onRemoveLink={removeLink}
     />
   ) : undefined
@@ -2906,7 +2918,7 @@ function OutlineItemRow({
       text={item.block.content}
       calendar={isCalendarBlock}
       pillMode={isPill || isVirtualPill}
-      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || decoration.header === true
+      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true
         ? {
             rowClassName: [
               decoration.header === true ? 'is-group-header' : null,
@@ -2915,6 +2927,7 @@ function OutlineItemRow({
               taskState !== null ? 'has-task' : null,
               taskState === 'done' ? 'is-task-done' : null,
               isCodeKind ? 'is-code-block' : null,
+              isQuoteKind ? 'is-quote-block' : null,
             ].filter(Boolean).join(' '),
           }
         : {})}
@@ -3070,6 +3083,15 @@ function OutlineItemRow({
             <div className="block-decoration-chips">
               {decoration.trailingChips}
             </div>
+          )}
+          {isQuoteKind && decoration.editors && (
+            <QuoteBlockTools
+              clipPlace={codeSource.clipPlace}
+              ancestorIds={ancestorIds}
+              onOpen={(hostId, path, label) =>
+                setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
+              }
+            />
           )}
           {showCloneEditWarning && livePlaceCount > 1 && (
             <div
@@ -3295,7 +3317,17 @@ function OutlineItemRow({
     />
     {tagDeleteDialog}
     {lightbox !== null && (
-      <AttachmentLightbox path={lightbox.path} label={lightbox.label} onClose={() => setLightbox(null)} />
+      <AttachmentLightbox
+        path={lightbox.path}
+        label={lightbox.label}
+        hostId={lightbox.hostId}
+        place={lightbox.place}
+        passage={lightbox.passage}
+        // A clipping under this row shows at once, as a child made by
+        // Shift+Enter does; under an ancestor, that row is open already.
+        onClipped={lightbox.hostId === item.block.id ? () => ensureExpanded(effectiveCollapseKey) : undefined}
+        onClose={() => setLightbox(null)}
+      />
     )}
     <BlockMenu
       {...menuBase}

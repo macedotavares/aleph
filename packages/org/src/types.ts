@@ -27,6 +27,12 @@ export interface OrgBlock {
    * as written. Null when it names none, and on every other heading.
    */
   codeHeader: string | null
+  /**
+   * A clipping's place in its PDF (MD2): `:NOTER_PAGE:` as written,
+   * org-noter's location. Null when the drawer has none, and on every
+   * heading that is not a quote block (`:KIND: quote`).
+   */
+  clipPlace: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -189,6 +195,12 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_TODO',
   'TRAILS',
   'LAST_REPEAT',
+  // A clipping's place, and the PDF the clippings under a row belong to
+  // (MD2, docs/plans/media-figures.md). The second is derived at the save
+  // from the row's link and its children, so one typed in Emacs is no
+  // ad-hoc value.
+  'NOTER_PAGE',
+  'NOTER_DOCUMENT',
 ]
 
 /**

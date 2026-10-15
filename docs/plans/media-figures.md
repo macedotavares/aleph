@@ -6,7 +6,7 @@ From `TASKS.md`, Outliner: "Figures for PDFs, audio and video" (filed
 figure brings pdf.js in, annotation is the step on top, and web embeds are
 apart.
 
-**Status: MD1 and MD3 planned and shipped 2026-10-09, overnight; MD2 planned 2026-10-15, its two choices answered 2026-10-13** (As built, below).
+**Status: MD1 and MD3 planned and shipped 2026-10-09, overnight; MD2 planned and shipped 2026-10-15, its two choices answered 2026-10-13** (As built, below).
 
 ## Your answers
 
@@ -264,6 +264,48 @@ place in Aleph (Emacs can); the by-hand quote (phase 3's block styles).
   canvas, 27 MB). Its licence is in `packages/desktop/licenses/`.
 - Tests: `e2e/media-figures.spec.ts` (a generated PDF and WAV; the page's
   text inked on the canvas; the viewer opened and closed).
+
+### MD2, as built (2026-10-15)
+
+As planned above, with these particulars:
+
+- `@aleph/shared`: `QUOTE_KIND`, `Block.clipPlace`, `noterPage` and
+  `formatNoterPage` (`noter-page.ts`), `passageText`; the Kind clause
+  takes `quote`.
+- `packages/org`: `quote-block.ts`; the parser reads `:NOTER_PAGE:` and a
+  quote heading's first quote block, and treats `:NOTER_DOCUMENT:` as
+  reserved; the serializer writes `:NOTER_PAGE:` after `:KIND:` and
+  derives `:NOTER_DOCUMENT:` (`noterDocument`) from a row's link and its
+  children at every save.
+- The index: `blocks.clip_place`, migration V3. The serializer's model
+  marks a clipping's parents dirty in `patch` (before the drop and after
+  the read, and every parent whose child list changed while a clipping
+  stands in it), so the row's own lines render again with or without the
+  key. Copies, pastes and `setBlockKind` keep the place for a quote alone.
+- Main: `services/clippings.ts` (`clipPassage`, `clipPosition`), the
+  `clip_passage` channel, logged on the host in the walk log.
+- Renderer: `PdfViewer` on pdf.js's `PDFViewer`, `PDFFindController`,
+  `PDFLinkService` and `EventBus` (its stylesheet imported whole; the
+  container must be absolutely positioned; with no locale link it falls
+  back to its built-in English strings); the fit to the pane's width is
+  computed at `pagesinit` and re-applied by a `ResizeObserver` when the
+  rail opens or the window resizes; thumbnails drawn by `lib/pdf.ts`'s
+  `drawPage` as they scroll into view. `AttachmentLightbox` hands a PDF to
+  it with `hostId`, `place`, `passage` and `onClipped`; `OutlineItem`
+  expands the host row on a clip (a child made under a row in the
+  default-collapsed state stays hidden otherwise, as a Shift+Enter child
+  would) and draws `QuoteBlockTools` with the trailing chips; the `quote`
+  role takes the regular decorations.
+- Chromium's viewer went with `plugins: true` on the window and the
+  `aleph-asset:` frame allowance in the CSP.
+- Found while building: pdf.js declares its match colours on the match
+  element itself, so an override lands there; a wash over the text layer
+  covers the page's ink, so the washes are thinned.
+- Tests: `noter-page.test.ts`, `passage-text.test.ts` (shared);
+  `quote-block.test.ts` (org); `clippings.test.ts`; the writer's and the
+  kept index's clipping cases, and the writer's random walk clips too;
+  `e2e/pdf-annotation.spec.ts`; `e2e/media-figures.spec.ts` opens the
+  viewer. Design entry D94.
 
 ### MD3, as built (2026-10-09)
 

@@ -27,16 +27,22 @@ export type PrimitiveType =
  *
  * `search` gives a block a `block_search_queries` row. `code` makes the
  * block a code block (C3, docs/plans/code-and-type.md): its content is the
- * code, written as an Org source block under an empty heading. `trail`
+ * code, written as an Org source block under an empty heading. `quote`
+ * makes it a quote block (MD2, docs/plans/media-figures.md): its content is
+ * the passage, one paragraph, written as an Org quote block under an empty
+ * heading; a clipping from a PDF is one, with its place. `trail`
  * makes it a trail (docs/plans/trails.md): its children are its stops, in
  * order, read with previous and next. The other three are system CONTAINERS, and they are identified by kind for a reason:
  * by name would mean a typo in Emacs destroys a tag's schema, by position
  * would mean a reorder does.
  */
-export type BlockKind = 'search' | 'code' | 'trail' | 'options' | 'fields' | 'template'
+export type BlockKind = 'search' | 'code' | 'quote' | 'trail' | 'options' | 'fields' | 'template'
 
 /** A code block (C3): its content is the code, over as many lines as it needs. */
 export const CODE_KIND = 'code' satisfies BlockKind
+
+/** A quote block (MD2): its content is the passage, one paragraph. */
+export const QUOTE_KIND = 'quote' satisfies BlockKind
 
 /** A trail (TR1): its children are its stops, in order. */
 export const TRAIL_KIND = 'trail' satisfies BlockKind
@@ -66,6 +72,7 @@ export const CONTAINER_KINDS: readonly BlockKind[] = [
 //   1. anchor — block.id matches an anchor UUID
 //   2. search — block.kind === 'search'
 //   3. code — block.kind === 'code' (C3)
+//   3a. quote — block.kind === 'quote' (MD2)
 //   3b. trail — block.kind === 'trail' (TR1)
 //   3c. date-value — the block's whole text is an active Org stamp: a Date
 //       value's own block (DT1), read as the cell shows it
@@ -76,6 +83,7 @@ export type BlockRole =
   | { role: 'regular' }
   | { role: 'search' }
   | { role: 'code' }
+  | { role: 'quote' }
   | { role: 'trail' }
   | { role: 'date-value' }
   | { role: 'property-definition' }
@@ -122,6 +130,11 @@ export interface Block {
   // written. Absent when the block names no language, which the app then
   // detects. Carried by `getBlock` and `getChildren`, like the note.
   codeHeader?: string
+  // A clipping's place in its PDF (MD2, docs/plans/media-figures.md): the
+  // `:NOTER_PAGE:` value as written, org-noter's location (`noterPage` reads
+  // it). Absent on a quote block made by hand, and on every other block.
+  // Carried by `getBlock` and `getChildren`, like the note.
+  clipPlace?: string
   // The node's other names (docs/plans/other-names.md), in order: plain text,
   // none empty, none equal to its content. A mention labelled with one keeps
   // it through a rename of the content. Written as `:ALIASES:`. Absent when

@@ -31,6 +31,8 @@ import {
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
+import { clipPassage } from '../services/clippings.js'
+import { trashBlock } from '../services/trash.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
@@ -98,7 +100,7 @@ function snapshot(db: Database) {
       .map(b => b.id),
   )
   const blocks = all<Record<string, unknown>>(
-    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header FROM blocks ORDER BY id',
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place FROM blocks ORDER BY id',
   )
     .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
@@ -506,6 +508,30 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.blocks.filter(b => b['kind'] === 'code').map(b => b['code_header'])).toContain('python :results output')
     // The template row's copy on the project is a code block too.
     expect(kept.blocks.filter(b => b['kind'] === 'code' && b['content'] === 'echo one\necho two')).toHaveLength(2)
+  })
+
+  it('after clippings from a PDF: made out of page order, one cloned, one turned back, one trashed (MD2)', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        updateBlock(ctx, PROJECT, '[[file:assets/paper.pdf][paper.pdf]]', null)
+        clipPassage(ctx, PROJECT, 'From page three.', '(3 . 0.4213)')
+        const first = clipPassage(ctx, PROJECT, 'From page one, with a * star and [[id:' + PERSON + '][Ana]].', '1')
+        clipPassage(ctx, PROJECT, 'Lower on page three.', '(3 0.9 . 0.1)')
+        createPlacement(ctx, first.block.id, HOME, 'zz')
+      },
+      ctx => {
+        // In content order: page one, page three, lower on page three.
+        const quotes = ctx.db.prepare("SELECT id FROM blocks WHERE kind = 'quote' ORDER BY content").pluck().all() as string[]
+        setBlockKind(ctx, quotes[0]!, null)
+        setBlockNote(ctx, quotes[1]!, 'A remark on it.')
+        trashBlock(ctx, quotes[2]!)
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    const turnedBack = kept.blocks.find(b => String(b['content']).startsWith('From page one'))
+    expect(turnedBack).toMatchObject({ kind: null, clip_place: null })
+    expect(kept.blocks.find(b => b['content'] === 'From page three.')).toMatchObject({ kind: 'quote', clip_place: '(3 . 0.4213)', note: 'A remark on it.' })
   })
 
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md): what a

@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, TRAIL_KIND, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -782,9 +782,9 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
   // A code block's header goes with its kind (C3).
   const info = ctx.db
     .prepare(
-      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, updated_at = ? WHERE id = ?`,
+      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
     )
-    .run(normalized, normalized, now, blockId)
+    .run(normalized, normalized, normalized, now, blockId)
   if (info.changes === 0) {
     throw AppError.notFound(blockId)
   }
@@ -810,9 +810,9 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
         .all(blockId, current, blockId) as string[]),
     )
     const follow = ctx.db.prepare(
-      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, updated_at = ? WHERE id = ?`,
+      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
     )
-    for (const id of followers) follow.run(normalized, normalized, now, id)
+    for (const id of followers) follow.run(normalized, normalized, normalized, now, id)
     // A copy that becomes a search node takes its source's query; one that
     // stops being one leaves its own (FD2).
     for (const id of followers) {
