@@ -151,8 +151,10 @@ Aleph's own, in the lightbox's place for a PDF (`PdfViewer`, from
   `PDFLinkService`, `PDFFindController`) draws the pages as they scroll
   into view, with the text layer (selection, search) and the annotation
   layer (a PDF's own links). The document is the figure's (`loadPdf`).
-  Its stylesheet is imported whole, Aleph's rules over it for the ground,
-  the pages, the highlight colours and the selection. Thumbnails are not
+  The rules it needs, the text layer, the annotation layer's links and
+  the pages, are kept as a vendor sheet (`assets/pdfjs/`), Aleph's rules
+  over it for the ground, the pages, the highlight colours and the
+  selection. Thumbnails are not
   in the component build, so Aleph draws them (`lib/pdf.ts`'s page
   drawing, at the rail's width, each as it scrolls into view).
 - **The sheet**: `min(1280px, 100vw - 96px)` wide, the window's height
@@ -285,9 +287,13 @@ As planned above, with these particulars:
 - Main: `services/clippings.ts` (`clipPassage`, `clipPosition`), the
   `clip_passage` channel, logged on the host in the walk log.
 - Renderer: `PdfViewer` on pdf.js's `PDFViewer`, `PDFFindController`,
-  `PDFLinkService` and `EventBus` (its stylesheet imported whole; the
-  container must be absolutely positioned; with no locale link it falls
-  back to its built-in English strings); the fit to the pane's width is
+  `PDFLinkService` and `EventBus` (the container must be absolutely
+  positioned; with no locale link it falls back to its built-in English
+  strings; its stylesheet was imported whole at first, and its `:root`
+  declared `--sidebar-width`, which Aleph's layout reads, so the content
+  moved off the sidebar's edge, your report of 2026-10-15: the text layer,
+  the links and the pages are a vendor sheet now, `assets/pdfjs/`, its
+  root variables scoped to the pane); the fit to the pane's width is
   computed at `pagesinit` and re-applied by a `ResizeObserver` when the
   rail opens or the window resizes; thumbnails drawn by `lib/pdf.ts`'s
   `drawPage` as they scroll into view. `AttachmentLightbox` hands a PDF to

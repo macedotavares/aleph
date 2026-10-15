@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { AnnotationMode, type PDFDocumentProxy } from 'pdfjs-dist'
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
-import 'pdfjs-dist/web/pdf_viewer.css'
+import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type NoterPlace } from '@aleph/shared'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
@@ -187,7 +187,9 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     const eventBus = new EventBus()
     const linkService = new PDFLinkService({ eventBus })
     const findController = new PDFFindController({ eventBus, linkService })
-    const viewer = new PdfJsViewer({ container, eventBus, linkService, findController, textLayerMode: 1 })
+    // Annotations drawn on the page, a PDF's own links as a layer over it; no
+    // form widgets, whose chrome the vendor sheet leaves out.
+    const viewer = new PdfJsViewer({ container, eventBus, linkService, findController, textLayerMode: 1, annotationMode: AnnotationMode.ENABLE })
     linkService.setViewer(viewer)
     viewerRef.current = viewer
     busRef.current = eventBus
