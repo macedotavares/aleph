@@ -1362,7 +1362,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           )}
           <button
             ref={pickerButtonRef}
-            className="calendar-nav-btn calendar-nav-pick"
+            className="calendar-nav-btn calendar-nav-icon calendar-nav-pick"
             onClick={handleTogglePicker}
             aria-label="Pick a date"
             title="Pick a date"

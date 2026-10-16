@@ -1326,12 +1326,12 @@ tags, values, or a link to it.
 - **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
   Calendar, off by default and kept on this Mac: the Calendar's own page is
   every date in one list, newest first, opening with today's heading under
-  the trail, two weeks of days ahead above it. Past those two weeks the list
-  holds only the days that exist, each under a line saying how far ahead it
-  is ("In 4 weeks"), and its top offers "Later days: pick a date"; a date
-  picked past the two weeks, there or from the trail's picker, has its day
-  made and takes its place among them. Next day from the two weeks' last
-  day grows the list by that day. Every way to a day shows it in the list:
+  the trail, a week of days ahead above it. Past that week the list holds
+  only the days that exist, each under a line saying how far ahead it is
+  ("In 4 weeks"), and its top offers "Later days: pick a date"; a date
+  picked past the week, there or from the trail's picker, has its day made
+  and takes its place among them. Next day from the week's last day grows
+  the list by that day. Every way to a day shows it in the list:
   a link or a mention, a Date value, a crumb, a day on a month's page, a
   pin, the graph, the sidebar's Calendar and Cmd+2 (today), and Back and
   Forward into a day's view; one list serves them, so a way to another day
@@ -1340,7 +1340,8 @@ tags, values, or a link to it.
   Walks and its References. A date with no day shows its heading, muted,
   and a + row; writing there makes the day. Previous day, Today, Next day
   and the picker sit on the sticky trail's line and count from the day at
-  it; the trail names the day once its heading has scrolled under. The list
+  it, Previous and Next as their chevrons alone, so the path has the room;
+  the trail names the day once its heading has scrolled under. The list
   grows into the past as it nears its end. A past version (H2) keeps the
   day's page. Not built: Select All and a selection's actions past the days
   around the view (the windowed page's limit, §11.3).

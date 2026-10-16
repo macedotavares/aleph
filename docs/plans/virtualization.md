@@ -380,7 +380,7 @@ the file gains a day only when you write in it.
 
 - **Its range**: from a year before the earliest of today and the oldest
   day in the workspace to a year after the latest of today and the newest
-  day, one entry per date. (As built, the days ahead stop at two weeks: see
+  day, one entry per date. (As built, the days ahead stop at a week: see
   The future, capped, below.) Near the bottom, the list grows by a year into
   the past (appended, so nothing on screen moves). A date picked beyond
   the top grows the top to it, and the view lands on it.
@@ -517,19 +517,22 @@ As planned, with what building it taught:
   so a way to the day the view already names, after a scroll took the
   list elsewhere, is a repeat the navigation used to drop; it now says so
   (`VIEW_AGAIN_EVENT`) and the list goes back to the day. A day's
-  name in the list scrolls to it; a date past the two weeks has its day
+  name in the list scrolls to it; a date past the week has its day
   made and joins the days ahead. The effect that moved a calendar page to
   the list when the mode was turned on went with it: a day's view is the
   list now, and a year's or a month's page stays a page.
 - **The future, capped** (your answer, 2026-10-16: "cap future dates at 2
   weeks or something. after that, nudge the user into using the calendar
-  picker"): the range's top is two weeks after today (`FUTURE_DAYS`), and
+  picker"): the range's top is a week after today (`FUTURE_DAYS`; two
+  weeks until your answer of the same evening, "2 weeks of future dates is
+  too much"), and
   above it the list holds the days further ahead that exist, newest first
   (`dayList`, `entryIndex`), each under a line saying how far ahead it is
-  (`aheadLabel`); the list's top offers "Later days: pick a date". A date
-  the list doesn't hold ahead of the two weeks has its day made (as a step
+  (`aheadLabel`, "In a week" for eight to ten days out); the list's top
+  offers "Later days: pick a date". A date
+  the list doesn't hold ahead of the week has its day made (as a step
   makes one on the paged calendar) and joins the days ahead (since the
-  same day, Every way to a day, above); Next day from the two weeks' last day grows the range by that
+  same day, Every way to a day, above); Next day from the week's last day grows the range by that
   day. Placing and settling aim at a date and look its entry up at each
   frame: a list reopened from its kept range has no far days until the days
   are read, and their arrival moves every index below them; the list
@@ -548,6 +551,16 @@ As planned, with what building it taught:
   (`keepOnScroll`): every other date picker closes on a scroll, and the
   list's own settling and the heights landing scrolled it closed as it
   opened (seen once in the full suite, 2026-10-16).
+- **The controls, given room** (your Inbox, 2026-10-16): Previous and Next
+  show their chevrons alone (`chevron_left`, `chevron_right`, as macOS
+  Calendar's ‹ Today ›), their words the tooltip and the accessible name,
+  so the path has the room; the day's own page keeps its words. The
+  buttons filled the trail's line and sat on the band's bottom edge, so a
+  trail with controls (`.sticky-trail--controls`) takes `--trail-controls-under`
+  (8px, `--chrome-inset`'s gap) under its line, and the band and the
+  scroll padding grow by it; the line keeps its height, so the path stays
+  centred on the buttons. The trail's line is read from its own height
+  (`useStickyTrail`), so rows go under at the band's new edge.
 - **The controls** keep focus where it was on a press. A note for probes:
   Playwright's `click()` scrolls its target into view first, counting the
   trail's top padding, which moved the view by a few days before every

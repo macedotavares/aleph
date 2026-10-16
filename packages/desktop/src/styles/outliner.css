@@ -3509,6 +3509,10 @@ code.inline-code {
   /* The sticky trail's line (ST1): the band grows by it while the trail
      holds at the top. */
   --trail-height: 28px;
+  /* Under the continuous calendar's day controls, which fill the line: the
+     gap that keeps a row off the band's edge (`--chrome-inset`'s), so they
+     sit clear of it too (your answer, 2026-10-16). The band grows by it. */
+  --trail-controls-under: var(--space-4);
 }
 
 /* The opaque page, everywhere except the sidebar.
@@ -3689,13 +3693,22 @@ code.inline-code {
 }
 
 /* The sticky trail holds under the buttons: the band takes its line, one
-   band, and what the browser scrolls to stops under it. */
+   band, and what the browser scrolls to stops under it. A trail with
+   controls takes the room under them too. */
 .app-layout:has(.app-main:not(.app-main--side) .sticky-trail[data-stuck]) .main-titlebar::before {
   height: calc(var(--chrome-band) + var(--trail-height));
 }
 
+.app-layout:has(.app-main:not(.app-main--side) .sticky-trail--controls[data-stuck]) .main-titlebar::before {
+  height: calc(var(--chrome-band) + var(--trail-height) + var(--trail-controls-under));
+}
+
 .app-main:has(.sticky-trail[data-stuck]) {
   scroll-padding-top: calc(var(--chrome-band) + var(--trail-height) + 8px);
+}
+
+.app-main:has(.sticky-trail--controls[data-stuck]) {
+  scroll-padding-top: calc(var(--chrome-band) + var(--trail-height) + var(--trail-controls-under) + 8px);
 }
 
 .app-layout--sidebar-hidden .main-titlebar {
@@ -4093,14 +4106,16 @@ code.inline-code {
   font-weight: var(--weight-medium);
 }
 
-.calendar-nav-pick {
+/* A control that shows its glyph alone: the picker, and on the continuous
+   calendar's trail Previous and Next. */
+.calendar-nav-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 2px 6px;
 }
 
-.calendar-nav-pick .icon {
+.calendar-nav-icon .icon {
   font-size: var(--type-body-size);
 }
 
@@ -5909,8 +5924,8 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
-/* The list's top (your answer, 2026-10-16): every day shows for two weeks
-   ahead; past them, the days that exist, each under a line that says how
+/* The list's top (your answer, 2026-10-16): every day shows for a week
+   ahead; past it, the days that exist, each under a line that says how
    far ahead it is, and the picker for the rest, offered at the top. */
 .day-stream-later {
   padding-top: var(--space-5);
@@ -5944,7 +5959,14 @@ button.day-heading-label:hover {
   padding-top: var(--space-1);
 }
 
-/* The day controls on the sticky trail's line, at its right end. */
+/* The day controls on the sticky trail's line, at its right end. The
+   trail takes the room under them, its line the same height, so the path
+   stays centred on them. */
+.sticky-trail--controls {
+  height: calc(var(--trail-height) + var(--trail-controls-under));
+  padding-bottom: var(--trail-controls-under);
+}
+
 .sticky-trail-trailing {
   margin-left: auto;
   display: flex;

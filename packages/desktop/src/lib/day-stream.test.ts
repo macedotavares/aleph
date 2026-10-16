@@ -32,15 +32,15 @@ describe('the continuous calendar’s dates', () => {
     expect(isoOf(new Date(987, 0, 2))).toBe('0987-01-02')
   })
 
-  it('runs every date from two weeks ahead to a year before the oldest day', () => {
+  it('runs every date from a week ahead to a year before the oldest day', () => {
     const range = initialRange('2026-10-16', ['2026-09-01', '2027-01-10', '2025-03-03'])
     expect(range).toEqual({ top: addDays('2026-10-16', FUTURE_DAYS), bottom: '2024-03-03' })
-    expect(range.top).toBe('2026-10-30')
+    expect(range.top).toBe('2026-10-23')
     // With no days, a year before today.
     expect(initialRange('2026-10-16', []).bottom).toBe('2025-10-16')
   })
 
-  it('lists the days past the two weeks that exist above every date of the range, newest first', () => {
+  it('lists the days past the week that exist above every date of the range, newest first', () => {
     const range = { top: '2026-10-20', bottom: '2026-10-01' }
     const list = dayList(range, ['2026-10-05', '2026-11-11', '2027-01-02', '2026-11-11', '2026-10-20'])
     expect(list.far).toEqual(['2027-01-02', '2026-11-11'])
@@ -71,6 +71,9 @@ describe('the continuous calendar’s dates', () => {
 
   it('says how far ahead a day is', () => {
     expect(aheadLabel('2026-10-16', '2026-10-17')).toBe('Tomorrow')
+    // Eight to ten days out round to one week.
+    expect(aheadLabel('2026-10-16', '2026-10-24')).toBe('In a week')
+    expect(aheadLabel('2026-10-16', '2026-10-26')).toBe('In a week')
     expect(aheadLabel('2026-10-16', '2026-10-31')).toBe('In 2 weeks')
     expect(aheadLabel('2026-10-16', '2026-11-11')).toBe('In 4 weeks')
     expect(aheadLabel('2026-10-16', '2026-12-20')).toBe('In 2 months')

@@ -8,6 +8,8 @@ import type { DayStreamHandle } from './DayStream.js'
 // on the sticky trail's line: the day page's Previous day, Today, Next day
 // and picker. They count from the day at the trail's line. The list runs
 // newest first, so the day before is below and the day after above.
+// Previous and Next show their chevrons alone, leaving the path the room
+// (your answer, 2026-10-16); their words are the tooltip and the name.
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -32,7 +34,15 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
     // scroller's top padding, and Chromium scrolled it out from under the
     // band, moving the day the press counts from.
     <div className="calendar-nav calendar-nav--trail" onMouseDown={(e) => e.preventDefault()}>
-      <button type="button" className="calendar-nav-btn" onClick={() => step(-1)}>Previous day</button>
+      <button
+        type="button"
+        className="calendar-nav-btn calendar-nav-icon"
+        onClick={() => step(-1)}
+        aria-label="Previous day"
+        title="Previous day"
+      >
+        <Icon name="chevron_left" size={16} />
+      </button>
       <button
         type="button"
         className="calendar-nav-btn calendar-nav-today"
@@ -40,11 +50,19 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
       >
         Today
       </button>
-      <button type="button" className="calendar-nav-btn" onClick={() => step(1)}>Next day</button>
+      <button
+        type="button"
+        className="calendar-nav-btn calendar-nav-icon"
+        onClick={() => step(1)}
+        aria-label="Next day"
+        title="Next day"
+      >
+        <Icon name="chevron_right" size={16} />
+      </button>
       <button
         ref={pickerButtonRef}
         type="button"
-        className="calendar-nav-btn calendar-nav-pick"
+        className="calendar-nav-btn calendar-nav-icon calendar-nav-pick"
         onClick={togglePicker}
         aria-label="Pick a date"
         title="Pick a date"

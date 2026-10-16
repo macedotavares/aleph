@@ -141,7 +141,10 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
     // something, so the page sits as it did.
     <div
       ref={wrapRef}
-      className={visible.length > 0 || trailing != null ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'}
+      className={
+        trailing != null ? 'sticky-trail sticky-trail--controls'
+          : visible.length > 0 ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'
+      }
       data-stuck={stuck && shown ? 'true' : undefined}
     >
       {crumbs.length > 0 && (

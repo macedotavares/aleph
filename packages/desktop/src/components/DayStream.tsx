@@ -69,7 +69,7 @@ export interface DayStreamHandle {
   current: () => string
   /**
    * Bring a date's heading under the trail, gliding when it is near. A
-   * date the list doesn't hold, ahead of its two weeks, opens its own page;
+   * date the list doesn't hold, ahead of its week, opens its own page;
    * `step`, Next day from the list's top, grows the list by that day.
    */
   goTo: (iso: string, opts?: { step?: boolean }) => void
@@ -155,7 +155,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     if (days !== null && range === null) setRange(initialRange(today, days.map((d) => d.iso)))
   }, [days, range, today])
 
-  // Every date from two weeks ahead down, and above them the days further
+  // Every date from a week ahead down, and above them the days further
   // ahead that exist (your answer, 2026-10-16).
   const list = useMemo<DayList | null>(() => (range === null ? null : dayList(range, [...byDate.keys()])), [range, byDate])
   const keys = useMemo(() => {
@@ -292,7 +292,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     const step = (left: number) => {
       if (run !== motion.current) return
       // The date's entry looked up at each frame: days arriving ahead of the
-      // two weeks move every index below them.
+      // week move every index below them.
       const index = indexOf(iso)
       if (index === null) return
       const el = entryOf(index)
@@ -385,7 +385,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   const handledView = useRef<AppView | null>(null)
   const refreshedFor = useRef<string | null>(null)
   useLayoutEffect(() => {
-    // Placed once the days are read: the days ahead of the two weeks come
+    // Placed once the days are read: the days ahead of the week come
     // with them, and move every index below them.
     if (range === null || list === null || days === null || placed.current) return
     // A day just made (a date picked far ahead) is read again before landing.
@@ -423,7 +423,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   }, [readAnchor, today])
 
   /**
-   * A date ahead of the two weeks the list doesn't hold: its day, made if
+   * A date ahead of the week the list doesn't hold: its day, made if
    * needed as a step makes one, takes its place among the days ahead.
    */
   const makeDay = useCallback(async (iso: string) => {
@@ -453,7 +453,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       setRange(rangeHolding(r, iso))
       return
     }
-    // Ahead of the two weeks, a date the list doesn't hold: its day joins
+    // Ahead of the week, a date the list doesn't hold: its day joins
     // the days ahead, and the list lands on it.
     void makeDay(iso)
   }, [jump, makeDay])
@@ -528,7 +528,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     ) : (
       <StreamDay day={day} today={iso === today} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} onOpen={goTo} />
     )
-    // A day past the two weeks says how far ahead it is, over its heading.
+    // A day past the week says how far ahead it is, over its heading.
     return index < list.far.length ? (
       <>
         <div className="day-stream-ahead">{aheadLabel(today, iso)}</div>

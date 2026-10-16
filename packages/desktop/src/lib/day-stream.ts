@@ -1,6 +1,6 @@
 // The continuous calendar's list (VZ2, docs/plans/virtualization.md): the
-// days ahead that exist past two weeks, then one entry per date from two
-// weeks ahead down, newest first, over a range that grows into the past.
+// days ahead that exist past a week, then one entry per date from a week
+// ahead down, newest first, over a range that grows into the past.
 // Dates are `YYYY-MM-DD` and the arithmetic is done in UTC, so a change of
 // the clocks never makes a day 23 or 25 hours long.
 
@@ -10,11 +10,11 @@ const DAY_MS = 86_400_000
 export const RANGE_MARGIN_DAYS = 365
 
 /**
- * How far ahead every day shows: two weeks after today (your answer,
- * 2026-10-16). Past it, only the days that exist, and the picker for the
- * rest.
+ * How far ahead every day shows: a week after today (your answer,
+ * 2026-10-16, from two weeks the same morning). Past it, only the days that
+ * exist, and the picker for the rest.
  */
-export const FUTURE_DAYS = 14
+export const FUTURE_DAYS = 7
 
 /** How far the list grows into the past as the scroll nears its end. */
 export const GROW_DAYS = 365
@@ -70,7 +70,7 @@ export function dateParts(iso: string): [number, number, number] {
 }
 
 /**
- * The range at first: two weeks after today, to a year before the earlier
+ * The range at first: a week after today, to a year before the earlier
  * of today and the oldest day.
  */
 export function initialRange(today: string, days: readonly string[]): DayRange {
@@ -132,11 +132,14 @@ export function rangeGrownDown(range: DayRange, lastShown: number): DayRange {
   return { top: range.top, bottom: addDays(range.bottom, -GROW_DAYS) }
 }
 
-/** How far ahead of today a day past the list's two weeks is: "In 3 weeks". */
+/** How far ahead of today a day past the list's week is: "In 3 weeks". */
 export function aheadLabel(today: string, iso: string): string {
   const days = daysBetween(today, iso)
   if (days < FUTURE_DAYS) return days === 1 ? 'Tomorrow' : `In ${days} days`
-  if (days < 60) return `In ${Math.round(days / 7)} weeks`
+  if (days < 60) {
+    const weeks = Math.round(days / 7)
+    return weeks === 1 ? 'In a week' : `In ${weeks} weeks`
+  }
   if (days < 365) {
     const months = Math.round(days / 30.4)
     return months === 1 ? 'In a month' : `In ${months} months`

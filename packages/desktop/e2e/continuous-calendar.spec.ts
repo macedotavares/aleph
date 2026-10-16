@@ -84,7 +84,7 @@ const headings = (page: Page) =>
  * into view first, and the trail's buttons sit in the scroller's top padding.
  */
 async function press(page: Page, label: string) {
-  const box = (await page.locator('.sticky-trail .calendar-nav-btn', { hasText: label }).boundingBox())!
+  const box = (await page.locator('.sticky-trail').getByRole('button', { name: label, exact: true }).boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
@@ -163,6 +163,12 @@ test('Previous day, Next day and Today move the day at the line, and the trail n
   const { page } = ws
   try {
     await continuous(page)
+    // Previous and Next show their chevrons alone, named by their words.
+    const trail = page.locator('.sticky-trail')
+    for (const name of ['Previous day', 'Next day']) {
+      await expect(trail.getByRole('button', { name, exact: true })).toHaveText('')
+      await expect(trail.getByRole('button', { name, exact: true })).toHaveAttribute('title', name)
+    }
     await press(page, 'Previous day')
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
     await press(page, 'Previous day')
@@ -183,12 +189,21 @@ test('Previous day, Next day and Today move the day at the line, and the trail n
     await page.waitForTimeout(600)
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 110 })
     await expect(page.locator('.sticky-trail .crumbs')).toHaveText(dayName(0))
+    // The band takes the room under the controls, the path centred on them.
+    const fit = await page.evaluate(() => {
+      const band = parseFloat(getComputedStyle(document.querySelector('.main-titlebar')!, '::before').height)
+      const today = document.querySelector('.sticky-trail .calendar-nav-today')!.getBoundingClientRect()
+      const crumbs = document.querySelector('.sticky-trail .crumbs')!.getBoundingClientRect()
+      return { under: band - today.bottom, off: (crumbs.top + crumbs.bottom) / 2 - (today.top + today.bottom) / 2 }
+    })
+    expect(fit.under).toBe(8)
+    expect(Math.abs(fit.off)).toBeLessThanOrEqual(0.5)
   } finally {
     await ws.close()
   }
 })
 
-test('ahead, every day for two weeks, then the days that exist under how far ahead they are', async () => {
+test('ahead, every day for a week, then the days that exist under how far ahead they are', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -198,11 +213,11 @@ test('ahead, every day for two weeks, then the days that exist under how far ahe
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 0 })
     await page.waitForTimeout(600)
     const names = await page.locator('.day-stream .outline-window-item .day-heading-label').allTextContents()
-    // The day a month ahead, then the fourteenth day ahead, with nothing between.
+    // The day a month ahead, then the seventh day ahead, with nothing between.
     const far = names.indexOf(dayName(30))
     expect(far).toBeGreaterThanOrEqual(0)
-    expect(names[far + 1]).toBe(dayName(14))
-    expect(names).not.toContain(dayName(15))
+    expect(names[far + 1]).toBe(dayName(7))
+    expect(names).not.toContain(dayName(8))
     await expect(page.locator('.day-stream-ahead')).toHaveText(['In 4 weeks'])
     await expect(page.locator('.day-stream-later-btn')).toHaveText('Later days: pick a date')
   } finally {
@@ -210,7 +225,7 @@ test('ahead, every day for two weeks, then the days that exist under how far ahe
   }
 })
 
-test('a date picked past the two weeks takes its place among the days ahead, in the list', async () => {
+test('a date picked past the week takes its place among the days ahead, in the list', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -286,16 +301,16 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
   }
 })
 
-test('Next day from the two weeks’ last day grows the list by a day', async () => {
+test('Next day from the week’s last day grows the list by a day', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
     await continuous(page)
-    for (let i = 0; i < 14; i++) await press(page, 'Next day')
-    await expect.poll(() => dayAtLine(page)).toBe(dayName(14))
+    for (let i = 0; i < 7; i++) await press(page, 'Next day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(7))
     await page.waitForTimeout(500)
     await press(page, 'Next day')
-    await expect.poll(() => dayAtLine(page)).toBe(dayName(15))
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(8))
     await expect(page.locator('.day-stream')).toBeVisible()
   } finally {
     await ws.close()

@@ -23,14 +23,16 @@ const AT_REST: StickyTrail = { stuck: false, titleOut: false, rows: [] }
 
 /**
  * Where the trail holds, in window pixels: its top, and the line its bottom
- * edge draws. A sticky offset counts from inside the scroller's padding.
+ * edge draws. A sticky offset counts from inside the scroller's padding. A
+ * floating trail takes no room, and its path one line.
  */
 function trailLine(wrap: HTMLElement, scroller: HTMLElement): { top: number; line: number } {
   const top =
     scroller.getBoundingClientRect().top +
     (parseFloat(getComputedStyle(scroller).paddingTop) || 0) +
     (parseFloat(getComputedStyle(wrap).top) || 0)
-  const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--trail-height')) || 0
+  const height =
+    wrap.offsetHeight || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--trail-height')) || 0
   return { top, line: top + height }
 }
 

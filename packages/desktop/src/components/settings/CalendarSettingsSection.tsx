@@ -12,7 +12,7 @@ export function CalendarSettingsSection() {
       <SettingsGroup>
         <SettingsRow
           label="Continuous scrolling"
-          description="Every day in one page, newest first, opening on today: the days before it below, two weeks ahead above. Every way to a day, a link or a crumb, opens it here."
+          description="Every day in one page, newest first, opening on today: the days before it below, a week ahead above. Every way to a day, a link or a crumb, opens it here."
         >
           <Switch checked={continuous} onChange={setContinuous} label="Continuous scrolling" />
         </SettingsRow>

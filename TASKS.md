@@ -124,13 +124,16 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 ### Calendar & dates
 
-- [ ] [IMPROVEMENT] In the continuous mode, Previous day and Next day on the trail show their icons alone, for more room for the path. Filed 2026-10-16, from your Inbox ("in continuous scroll mode (only), turn previous/next day buttons icon-only, to make more room for breadcrumbs").
+- [x] [IMPROVEMENT] In the continuous mode, Previous day and Next day on the trail show their icons alone, for more room for the path. Filed 2026-10-16, from your Inbox ("in continuous scroll mode (only), turn previous/next day buttons icon-only, to make more room for breadcrumbs").
   Claude, filing: the trail's controls are the day page's buttons (`DayControls`, `.calendar-nav--trail`, design-system D95), which say "Previous day" and "Next day"; the day's own page keeps its words, as you said. Icon-only, each takes a Fluent chevron through `<Icon>`, its words kept as its tooltip and accessible name. Today and the picker stay as they are. With the item below, one change to the trail's controls.
-- [ ] [IMPROVEMENT] The trail's day controls sit clear of the frosted band's bottom edge, the path still centred on them. Filed 2026-10-16, from your Inbox ("the buttons are touching the bottom edge of the transparent top bar. give it some bottom padding, making sure that the breadcrumbs remain middle-aligned with the buttons.").
+  Status: done 2026-10-16: Fluent's `chevron_left` and `chevron_right`, as macOS Calendar's ‹ Today ›, their words the tooltip and the name; the path has about 490px where it had 393 in a 1280px window (design-system D95, revised).
+- [x] [IMPROVEMENT] The trail's day controls sit clear of the frosted band's bottom edge, the path still centred on them. Filed 2026-10-16, from your Inbox ("the buttons are touching the bottom edge of the transparent top bar. give it some bottom padding, making sure that the breadcrumbs remain middle-aligned with the buttons.").
   Claude, filing: this revises D95's "no margin under" for the controls (`.calendar-nav--trail`). The band is the trail's height (`--trail-height`, ST1), so room under the buttons either grows the band in the continuous mode or makes the buttons smaller; a look at the live band first.
   Your answer, 2026-10-16: "We'll need to grow the band." So the band grows in the continuous mode, by the room under the buttons.
-- [ ] [IMPROVEMENT] The continuous calendar's days ahead stop at one week, not two. Filed 2026-10-16, from your Inbox ("calendar continuous scroll: i feel that 2 weeks of future dates is too much. make it one instead.").
+  Status: done 2026-10-16: the trail with controls takes 8px under its line (`--trail-controls-under`, the gap `--chrome-inset` keeps under the band), the band and the scroll padding grow by it, and the path's centre sits on the buttons' (measured in both themes, held by `e2e/continuous-calendar.spec.ts`).
+- [x] [IMPROVEMENT] The continuous calendar's days ahead stop at one week, not two. Filed 2026-10-16, from your Inbox ("calendar continuous scroll: i feel that 2 weeks of future dates is too much. make it one instead.").
   Claude, filing: this revises your answer of the same morning, two weeks (`FUTURE_DAYS`, `lib/day-stream.ts`; the spec, the plan and D95 name it). The days past the week that exist show as now, each under how far ahead it is, and the label needs one fix with it: a day eight to ten days out would read "In 1 weeks" (`aheadLabel`); "In a week" there.
+  Status: done 2026-10-16: `FUTURE_DAYS` is 7, "In a week" for eight to ten days out, and the spec, the plan, D95 and Settings › Calendar's line say a week.
 
 ### Sidebar
 
