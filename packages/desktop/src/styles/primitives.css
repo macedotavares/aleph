@@ -1333,10 +1333,12 @@
    A floating WINDOW over the live app, with NO scrim on purpose: what it
    changes — the chrome tint, the accent — previews on the real window
    behind it. It behaves as a window: a click outside does nothing, the
-   header drags it (SettingsPane sets left/top inline), and the native
+   title bar drags it (SettingsPane sets left/top inline), and the native
    corner grip resizes it. Paint, stacking and the pop come from
-   `.overlay-surface`; this says only its geometry: a header over a section
-   rail beside a content column, centred under the chrome band until
+   `.overlay-surface`; this says only its geometry, System Settings' (Miguel's
+   word of 2026-10-16, design-system D98): a section rail of the window's
+   glass, the window's controls at its top, beside a solid page with its
+   name in the title bar's line; centred under the chrome band until
    dragged. */
 .settings-pane {
   /* The deepest of the three shadows, over the floor's --shadow-md: this is
@@ -1359,58 +1361,123 @@
   max-width: calc(100vw - var(--space-6));
   max-height: calc(100vh - var(--space-6));
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: 168px minmax(0, 1fr);
   border-radius: var(--radius-lg);
   transform-origin: top center;
   overflow: hidden;
   resize: both;
 }
 
-/* The one place to grab the window. The title sits here rather than in the
-   content, so the drag region reads as a title bar. */
-.settings-pane-header {
+/* The title bar's line, the main window's: the controls and the page's
+   name sit on its centre line, 26px down from the window's outer edge,
+   where macOS centres the main window's lights. The window's 1px edge is
+   above it, so the line is the chrome band less that edge, top and
+   bottom. Both halves drag the window. */
+.settings-pane-titlebar {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--rule);
+  height: calc(var(--chrome-band) - 2px);
   cursor: grab;
   touch-action: none;
 }
 
-.settings-pane-header:active {
+.settings-pane-titlebar:active {
   cursor: grabbing;
 }
 
-.settings-pane-title {
-  font-size: var(--type-caption-size);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--type-caption-tracking);
-  color: var(--ink-muted);
-}
-
-.settings-pane-body {
-  display: grid;
-  grid-template-columns: 168px 1fr;
-  min-height: 0;
-}
-
 /* The section rail reuses the app menu's rows. It paints nothing of its
-   own: the window is one surface of glass, the rail and the content, with
-   the rule between them (Miguel's answer of 2026-10-09; it sat on the
-   sunken surface, opaque, like a source list, until 2026-10-10). */
+   own, so the window's glass shows here and only here: the page beside it
+   is solid (D98, from D78's one surface of glass). */
 .settings-pane-nav {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-5) var(--space-4);
+  min-height: 0;
+  padding: 0 var(--space-4) var(--space-5);
+  overflow-y: auto;
   border-right: 1px solid var(--rule);
+}
+
+/* The controls 20px from the window's outer edge, as the main window's
+   are (electron/main/index.ts, trafficLightPosition): 19px inside its 1px
+   edge, out past the rail's own 16px padding. */
+.settings-pane-nav > .settings-pane-titlebar {
+  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
+  padding-left: 19px;
+}
+
+/* The page: solid, as System Settings' is, so what's behind the window
+   never reaches its text. */
+.settings-pane-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+
+/* The page's name, where System Settings puts it: in the title bar's line,
+   over the page, lined up with the page's text. */
+.settings-pane-toolbar {
+  padding-inline: var(--space-7);
+}
+
+.settings-pane-title {
+  margin: 0;
+  font-size: var(--type-body-size);
+  font-weight: var(--weight-semibold);
+  line-height: var(--type-body-leading);
+  color: var(--ink);
 }
 
 .settings-pane-content {
   position: relative;
-  padding: var(--space-6) var(--space-7) var(--space-7);
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-2) var(--space-7) var(--space-7);
   overflow-y: auto;
+}
+
+/* ── Window controls (design-system D98) ──────────────────────────────────
+   macOS's traffic lights, for a window the app draws itself: 14px, 9px
+   apart, as measured on the main window's native ones (2026-10-16). Close
+   is the system's red, its × showing while the pointer is over the three or
+   it has focus; minimize and zoom wear macOS's grey for a control that
+   doesn't apply. */
+.window-lights {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.window-light {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0.5px solid transparent;
+  border-radius: 50%;
+  background: var(--window-light-off);
+}
+
+.window-light--close {
+  border-color: var(--window-light-close-edge);
+  background: var(--window-light-close);
+  color: var(--window-light-glyph);
+  cursor: default;
+}
+
+.window-light--close > .icon {
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+}
+
+.window-lights:hover > .window-light--close > .icon,
+.window-light--close:focus-visible > .icon {
+  opacity: 1;
 }
 
 /* ── Settings layout (design-system D92) ──────────────────────────────────
@@ -1423,21 +1490,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
-}
-
-.settings-page-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.settings-page-title {
-  margin: 0;
-  font-size: var(--type-heading-size);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--type-heading-tracking);
-  line-height: var(--type-heading-leading);
-  color: var(--ink);
 }
 
 .settings-page-lead,

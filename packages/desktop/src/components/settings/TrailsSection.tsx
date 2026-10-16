@@ -78,7 +78,7 @@ export function TrailsSection() {
   }
 
   return (
-    <SettingsPage title="Trails">
+    <SettingsPage>
       <SettingsGroup>
         <SettingsRow
           label="Default tag"

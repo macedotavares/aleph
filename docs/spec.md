@@ -3288,10 +3288,13 @@ opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage, Trails
 (§11.15), Shortcuts (§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
 changes, and it behaves as a window: a click outside does nothing, its
-header drags it, its corner resizes it, and only Esc or its close button
-dismiss it. The popovers it opens draw above it. Every section reads as
-one form (2026-10-14, design-system D92): its title and a line on what it
-holds, then groups of rows, each row its label (with what it does under
+title bar drags it, its corner resizes it, and only Esc or its close button
+dismiss it. It is laid out as macOS's System Settings (2026-10-16,
+design-system D98): the rail is glass, with the window's three controls at
+its top (close works; minimize and zoom show disabled), and the page beside
+it is solid, its section's name on the controls' line. The popovers it
+opens draw above it. Every section reads as one form (2026-10-14,
+design-system D92): a line on what it holds, then groups of rows, each row its label (with what it does under
 it) on the left and its control on the right; a yes-or-no is a switch,
 two to four choices a segmented control, and a row's own remove a trash
 icon.

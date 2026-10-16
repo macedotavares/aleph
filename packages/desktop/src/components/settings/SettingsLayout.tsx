@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
  * The Settings pane's layout (design-system D92). Every section is built
  * from these four, and no section draws a row, a label or a note of its own:
  *
- *   <SettingsPage title lead?>
+ *   <SettingsPage lead?>
  *     <SettingsGroup title? note? actions?>
  *       <SettingsRow label description? stacked?>{control}</SettingsRow>
  *       <SettingsEmpty>…</SettingsEmpty>          (a list with nothing in it)
@@ -20,22 +20,22 @@ import type { ReactNode } from 'react'
  * section to it.
  */
 
+/**
+ * A section's page. Its name is the window's title, in the title bar over
+ * the page (`SettingsPane`, design-system D98), as System Settings names
+ * the pane open.
+ */
 export function SettingsPage({
-  title,
   lead,
   children,
 }: {
-  title: string
-  /** A sentence or two on what the section holds, under its title. */
+  /** A sentence or two on what the section holds, at the page's top. */
   lead?: ReactNode
   children: ReactNode
 }) {
   return (
     <div className="settings-page">
-      <header className="settings-page-header">
-        <h2 className="settings-page-title">{title}</h2>
-        {lead !== undefined && <p className="settings-page-lead">{lead}</p>}
-      </header>
+      {lead !== undefined && <p className="settings-page-lead">{lead}</p>}
       {children}
     </div>
   )

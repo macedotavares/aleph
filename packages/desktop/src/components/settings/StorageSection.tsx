@@ -60,7 +60,7 @@ export function StorageSection() {
           : `${stats.unused.length} files (${formatBytes(unusedBytes)}) are named by no block.`
 
   return (
-    <SettingsPage title="Storage">
+    <SettingsPage>
       <SettingsGroup title="Attachments">
         <SettingsRow label="In the workspace folder">
           {stats !== null && (

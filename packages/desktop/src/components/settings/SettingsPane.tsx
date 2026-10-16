@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useAppearance } from '../../hooks/useAppearance.js'
 import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
 import { Icon } from '../Icon.js'
+import { WindowLights } from '../WindowLights.js'
 import { AppearanceSection } from './AppearanceSection.js'
 import { StorageSection } from './StorageSection.js'
 import { TrailsSection } from './TrailsSection.js'
@@ -15,8 +16,12 @@ import { PreviewsSection } from './PreviewsSection.js'
  * with a section rail (`SECTIONS`), each section a page built from
  * SettingsLayout's primitives (design-system D92). It casts no
  * scrim on purpose — the app behind it IS the preview — and it behaves as a
- * window: a click outside does nothing, its header drags it, its corner
+ * window: a click outside does nothing, its title bar drags it, its corner
  * resizes it, and only Esc or the close button dismiss it.
+ *
+ * Laid out as macOS's System Settings (design-system D98): the rail is the
+ * window's glass, with the window's controls at its top; the page is solid,
+ * its name in the title bar's line over it.
  *
  * Edits preview live and commit on Save. Closing without saving discards
  * them (the user's rule, 2026-10-01: closing must not commit), which the
@@ -66,10 +71,11 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  /* The header drags the window. Position starts from the CSS-centred spot
-     and becomes explicit on the first move; the title bar always stays
+  /* The title bar drags the window: the controls' line over the rail and
+     the page's name over the page. Position starts from the CSS-centred
+     spot and becomes explicit on the first move; the title bar always stays
      reachable, so the window cannot be lost off screen. */
-  const onHeaderPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+  const onTitlebarPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     if ((e.target as HTMLElement).closest('button')) return
     const pane = paneRef.current
@@ -77,8 +83,8 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
     const start = pane.getBoundingClientRect()
     const fromX = e.clientX
     const fromY = e.clientY
-    const header = e.currentTarget
-    header.setPointerCapture(e.pointerId)
+    const bar = e.currentTarget
+    bar.setPointerCapture(e.pointerId)
     const onMove = (ev: PointerEvent) => {
       const left = Math.min(
         Math.max(start.x + ev.clientX - fromX, 8),
@@ -94,12 +100,14 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
       pane.style.marginInline = '0'
     }
     const onUp = () => {
-      header.removeEventListener('pointermove', onMove)
-      header.removeEventListener('pointerup', onUp)
+      bar.removeEventListener('pointermove', onMove)
+      bar.removeEventListener('pointerup', onUp)
     }
-    header.addEventListener('pointermove', onMove)
-    header.addEventListener('pointerup', onUp)
+    bar.addEventListener('pointermove', onMove)
+    bar.addEventListener('pointerup', onUp)
   }, [])
+
+  const title = SECTIONS.find((s) => s.id === section)?.label ?? ''
 
   return createPortal(
     <div
@@ -108,33 +116,27 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-label="Settings"
     >
-      <div className="settings-pane-header" onPointerDown={onHeaderPointerDown}>
-        <div className="settings-pane-title">Settings</div>
-        <button
-          type="button"
-          className="btn btn--icon settings-pane-close"
-          onClick={onClose}
-          aria-label="Close settings"
-          title="Close (Esc)"
-        >
-          <Icon name="dismiss" size={16} />
-        </button>
-      </div>
-      <div className="settings-pane-body">
-        <nav className="settings-pane-nav" aria-label="Settings sections">
-          {SECTIONS.map(({ id, label, icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={section === id ? 'app-menu-item is-selected' : 'app-menu-item'}
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => setSection(id)}
-            >
-              {icon}
-              {label}
-            </button>
-          ))}
-        </nav>
+      <nav className="settings-pane-nav" aria-label="Settings sections">
+        <div className="settings-pane-titlebar" onPointerDown={onTitlebarPointerDown}>
+          <WindowLights onClose={onClose} closeLabel="Close settings" />
+        </div>
+        {SECTIONS.map(({ id, label, icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={section === id ? 'app-menu-item is-selected' : 'app-menu-item'}
+            aria-current={section === id ? 'page' : undefined}
+            onClick={() => setSection(id)}
+          >
+            {icon}
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div className="settings-pane-main">
+        <div className="settings-pane-titlebar settings-pane-toolbar" onPointerDown={onTitlebarPointerDown}>
+          <h2 className="settings-pane-title">{title}</h2>
+        </div>
         <div className="settings-pane-content">
           {section === 'appearance' ? (
             <AppearanceSection draft={draft} />

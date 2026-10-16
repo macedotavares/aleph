@@ -12,7 +12,6 @@ export function PreviewsSection() {
   const names = Object.keys(sites).sort()
   return (
     <SettingsPage
-      title="Previews"
       lead="A web link alone on a row shows a player or a preview card under it, from the sites you said yes to. The first link from a site asks, and nothing is fetched from it before a yes."
     >
       <SettingsGroup title="Sites">

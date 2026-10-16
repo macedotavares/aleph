@@ -84,7 +84,6 @@ export function ShortcutsSection() {
 
   return (
     <SettingsPage
-      title="Shortcuts"
       lead={
         notice !== null ? (
           <span className="shortcut-notice">{notice}</span>

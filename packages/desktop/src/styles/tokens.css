@@ -307,6 +307,15 @@
      surfaces take it as their `--rule` (primitives.css). */
   --rule-glass: color-mix(in oklab, var(--ink) 10%, transparent);
 
+  /* macOS's window controls, for the window the app draws itself (the
+     settings window, design-system D98): the system's close red, its edge
+     a step darker, the × on it, and the grey macOS gives a control that
+     doesn't apply, a share of the ink so it reads on glass in both themes. */
+  --window-light-close: #ff5f57;
+  --window-light-close-edge: color-mix(in oklab, #ff5f57, black 14%);
+  --window-light-glyph: color-mix(in oklab, #4d0000 80%, transparent);
+  --window-light-off: color-mix(in oklab, var(--ink) 16%, transparent);
+
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
 
@@ -581,6 +590,20 @@
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
     --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
     --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
+
+/* macOS's Reduce Transparency (System Settings › Accessibility › Display):
+   the glass turns solid, as the system's own materials do (design-system
+   D98). The popovers, the settings window's sidebar and the band under the
+   titlebar take the surface; their hairlines take the solid rule. The
+   sidebar's veil rests on the native material, which macOS makes opaque
+   itself. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --overlay-glass: var(--surface);
+    --glass: var(--surface);
+    --rule-glass: var(--rule);
   }
 }
 

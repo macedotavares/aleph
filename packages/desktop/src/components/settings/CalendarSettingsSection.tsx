@@ -8,7 +8,7 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 export function CalendarSettingsSection() {
   const { continuous, setContinuous } = useCalendarContinuous()
   return (
-    <SettingsPage title="Calendar">
+    <SettingsPage>
       <SettingsGroup>
         <SettingsRow
           label="Continuous scrolling"

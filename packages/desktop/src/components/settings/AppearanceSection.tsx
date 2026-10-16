@@ -104,7 +104,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
   const isDefault = sameAppearance(appearance, DEFAULT_APPEARANCE)
 
   return (
-    <SettingsPage title="Appearance">
+    <SettingsPage>
       <SettingsGroup>
         <SettingsRow label="Theme">
           <SegmentedControl
