@@ -304,3 +304,44 @@ test('turned on from a day’s page, the list opens on that day; the sidebar’s
     await ws.close()
   }
 })
+
+test('the wheel climbs through days whose rows load as they mount, never pulled back', async () => {
+  // Your recording of 2026-10-16: scrolling up stalled at a day, each day
+  // mounting above the view at its name alone, then its rows, pulling the
+  // view back down.
+  const days = Array.from({ length: 20 }, (_, i) => ({
+    offset: -i,
+    rows: Array.from({ length: 4 }, (_, k) => `day ${i} row ${k}`),
+  }))
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
+** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}${calendar(days)}`)
+  const { page } = ws
+  try {
+    await continuous(page)
+    // From the oldest day, up.
+    const box = (await page.locator('.sticky-trail .calendar-nav-pick').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const t = dated(-19)
+    if (t.m !== new Date().getMonth() + 1) await page.locator('.calendar-date-picker').getByRole('button', { name: 'Previous month' }).click()
+    await page.locator('.calendar-date-picker-cell', { hasText: new RegExp(`^${t.d}$`) }).first().click()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-19))
+    await page.waitForTimeout(800)
+    const scroller = (await page.locator('.app-main').boundingBox())!
+    await page.mouse.move(scroller.x + scroller.width / 2, scroller.y + scroller.height / 2)
+    const seen: string[] = []
+    for (let i = 0; i < 40; i++) {
+      await page.mouse.wheel(0, -150)
+      await page.waitForTimeout(80)
+      seen.push((await dayAtLine(page)) ?? '')
+    }
+    // Each step's day is the same as the last or newer; never an older one.
+    const offsets = seen.map((name) => Array.from({ length: 40 }, (_, k) => k - 20).find((o) => name.endsWith(dayName(o))) ?? NaN)
+    for (let i = 1; i < offsets.length; i++) expect(offsets[i], seen.join(' | ')).toBeGreaterThanOrEqual(offsets[i - 1]!)
+    expect(offsets[offsets.length - 1]! - offsets[0]!, seen.join(' | ')).toBeGreaterThan(8)
+  } finally {
+    await ws.close()
+  }
+})

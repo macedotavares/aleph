@@ -45,6 +45,14 @@ interface RowWindowProps {
   estimate?: number | undefined
   /** Entries rendered beyond each edge of the view. */
   overscan?: number | undefined
+  /**
+   * Entries that mounted stay mounted until the view is this many entries
+   * past them: an entry whose content loads after it mounts (a day of the
+   * continuous calendar, its rows, Walks and References) gets to its full
+   * height, where one unmounted on the next scroll mounted again small, and
+   * moved the view each time.
+   */
+  keep?: number | undefined
   /** Heights measured before a remount, so an offset lands where it did. */
   initialMeasurements?: VirtualItem[] | undefined
   /** The first and last entries in flow, as the scroll changes them. */
@@ -55,7 +63,7 @@ interface RowWindowProps {
 /** How long a focus request for a block not yet listed waits for the list. */
 const WANTED_FOR_MS = 2000
 
-export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, initialMeasurements, onShown, handle }: RowWindowProps) {
+export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, initialMeasurements, onShown, handle }: RowWindowProps) {
   const { containerRef, rows, pins } = useOutlinerContext()
   const listRef = useRef<HTMLDivElement>(null)
   // The list's offset from the scroller's top: the virtualizer's origin.
@@ -77,13 +85,26 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
 
   // The contiguous range the scroll gives, before the pins: what is in flow.
   const flowRef = useRef({ first: 0, last: -1 })
+  // The span kept mounted (`keep`): it takes in each range the scroll gives,
+  // and lets an edge go only once the range is `keep` entries past it.
+  const keptRef = useRef<{ lo: number; hi: number } | null>(null)
   const rangeExtractor = useCallback(
     (range: Range) => {
-      const base = defaultRangeExtractor(range)
+      let base = defaultRangeExtractor(range)
+      if (keep > 0 && base.length > 0) {
+        const first = base[0]!
+        const last = base[base.length - 1]!
+        const kept = keptRef.current
+        const lo = kept === null || first < kept.lo || first - kept.lo > keep ? Math.max(0, first - (kept === null || first < kept.lo ? 0 : keep)) : kept.lo
+        const hi = kept === null || last > kept.hi || kept.hi - last > keep ? Math.min(range.count - 1, last + (kept === null || last > kept.hi ? 0 : keep)) : kept.hi
+        keptRef.current = { lo, hi }
+        base = []
+        for (let i = lo; i <= hi; i++) base.push(i)
+      }
       flowRef.current = { first: base[0] ?? 0, last: base[base.length - 1] ?? -1 }
       return windowIndexes(base, pinnedIndexes, range.count)
     },
-    [pinnedIndexes],
+    [pinnedIndexes, keep],
   )
   const getScrollElement = useCallback(
     () => (containerRef.current === null ? null : outlineScroller(containerRef.current)),
@@ -99,6 +120,28 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
     rangeExtractor,
     ...(initialMeasurements === undefined ? {} : { initialMeasurementsCache: initialMeasurements }),
   })
+  // An entry measured again while wholly above the view (it mounted at the
+  // window's top edge, its rows loading, then loaded) moves the scroll by
+  // its change, whichever way the view scrolls, so what shows holds still.
+  // The virtualizer leaves that out while scrolling up, and each day of the
+  // continuous calendar (VZ2) that mounted above the view, showing its name
+  // alone for a frame and then its rows, pulled the view down: scrolling up
+  // could not get past it (your recording, 2026-10-16). An entry spanning
+  // the top grows below it, and isn't followed.
+  // This is the virtualizer's own rule (3.14), its offset with the
+  // adjustments not yet applied, less its condition on the direction.
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+    const own = instance as unknown as { getScrollOffset: () => number; scrollAdjustments: number }
+    const offset = own.getScrollOffset() + own.scrollAdjustments
+    return instance.itemSizeCache.has(item.key) ? item.end <= offset : item.start < offset
+  }
+
+  // The virtualizer on the window's element, as `__window`, for a probe that
+  // reads the sizes it holds (the outline's model is `__rows`).
+  useEffect(() => {
+    const el = listRef.current as (HTMLDivElement & { __window?: unknown }) | null
+    if (el !== null) el.__window = virtualizer
+  }, [virtualizer])
   useImperativeHandle(handle, () => ({
     offsetOf: (index) => virtualizer.getOffsetForIndex(index, 'start')?.[0] ?? null,
     snapshot: () => virtualizer.takeSnapshot(),

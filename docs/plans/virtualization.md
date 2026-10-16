@@ -513,6 +513,18 @@ As planned, with what building it taught:
   Playwright's `click()` scrolls its target into view first, counting the
   trail's top padding, which moved the view by a few days before every
   press; the specs press by coordinates.
+- **The wheel up** (your recording, 2026-10-16): scrolling up stalled at a
+  day. A day mounting above the view first showed its name alone (its
+  month's rows load anew for each mount), then its rows; the virtualizer
+  doesn't follow a re-measured entry while the view scrolls up, so each
+  change moved the view, and a day unmounted before its rows arrived came
+  back small the next time. The window now follows any entry re-measured
+  wholly above the view, either way (its own rule, less the direction),
+  and keeps entries that mounted until the view is `keep` entries past them
+  (8 days), with 5 days of overscan, so a day loads before it shows and
+  stays loaded nearby. Left: a day with content loading while the wheel
+  climbs fast can step the view back a day once. `e2e/continuous-calendar.spec.ts`
+  climbs twenty days with rows.
 - **Where it opens** (your look, 2026-10-16: "I turned on continuous
   calendar scroll, but I see no change"): the sidebar's Calendar and Cmd+2
   reopened the last page you had open in the section, a day's page after a

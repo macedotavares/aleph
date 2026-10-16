@@ -42,7 +42,10 @@ import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
 const DAY_ESTIMATE_PX = 120
 
 /** Days rendered beyond each edge of the view. */
-const DAY_OVERSCAN = 2
+const DAY_OVERSCAN = 5
+
+/** Days that mounted stay mounted until the view is this many days past them. */
+const DAY_KEEP = 8
 
 /** Today (Cmd+Shift+2, the palette) asked while the list shows. */
 export const CALENDAR_TODAY_EVENT = 'aleph:calendar-today'
@@ -394,6 +397,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
         render={render}
         estimate={DAY_ESTIMATE_PX}
         overscan={DAY_OVERSCAN}
+        keep={DAY_KEEP}
         initialMeasurements={initialMeasurements}
         onShown={onShown}
         handle={windowRef}
