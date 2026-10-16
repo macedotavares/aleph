@@ -2,7 +2,7 @@ import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } f
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import { ROW_WANTED_EVENT, useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { outlineScroller } from '../../lib/edge-scroll.js'
-import { OVERSCAN_ROWS, ROW_ESTIMATE_PX, windowIndexes } from '../../lib/row-window.js'
+import { OVERSCAN_ROWS, ROW_ESTIMATE_PX, spanByDistance, windowIndexes } from '../../lib/row-window.js'
 import { RowsModel } from '../../lib/visible-rows.js'
 
 // The window over a page's top-level rows (VZ1, stage 3,
@@ -53,6 +53,14 @@ interface RowWindowProps {
    * moved the view each time.
    */
   keep?: number | undefined
+  /**
+   * Overscan and keep in pixels, in place of the counts: entries within
+   * `overscanPx` of the view mount, and stay until they are more than
+   * `keepPx` past it (`spanByDistance`). For entries whose heights vary a
+   * hundredfold, as the continuous calendar's days do.
+   */
+  overscanPx?: number | undefined
+  keepPx?: number | undefined
   /** Heights measured before a remount, so an offset lands where it did. */
   initialMeasurements?: VirtualItem[] | undefined
   /**
@@ -69,7 +77,7 @@ interface RowWindowProps {
 /** How long a focus request for a block not yet listed waits for the list. */
 const WANTED_FOR_MS = 2000
 
-export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, initialMeasurements, skipOffscreen = false, onShown, handle }: RowWindowProps) {
+export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, overscanPx, keepPx = 0, initialMeasurements, skipOffscreen = false, onShown, handle }: RowWindowProps) {
   const { containerRef, rows, pins } = useOutlinerContext()
   const listRef = useRef<HTMLDivElement>(null)
   // The list's offset from the scroller's top: the virtualizer's origin.
@@ -94,10 +102,17 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
   // The span kept mounted (`keep`): it takes in each range the scroll gives,
   // and lets an edge go only once the range is `keep` entries past it.
   const keptRef = useRef<{ lo: number; hi: number } | null>(null)
+  // An entry's height for the distances: measured, else the estimate.
+  const sizeRef = useRef<(index: number) => number>(() => estimate)
   const rangeExtractor = useCallback(
     (range: Range) => {
       let base = defaultRangeExtractor(range)
-      if (keep > 0 && base.length > 0) {
+      if (overscanPx !== undefined) {
+        const span = spanByDistance({ lo: range.startIndex, hi: range.endIndex }, range.count, sizeRef.current, overscanPx, keepPx, keptRef.current)
+        keptRef.current = span.hi >= span.lo ? span : null
+        base = []
+        for (let i = span.lo; i <= span.hi; i++) base.push(i)
+      } else if (keep > 0 && base.length > 0) {
         const first = base[0]!
         const last = base[base.length - 1]!
         const kept = keptRef.current
@@ -110,7 +125,7 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
       flowRef.current = { first: base[0] ?? 0, last: base[base.length - 1] ?? -1 }
       return windowIndexes(base, pinnedIndexes, range.count)
     },
-    [pinnedIndexes, keep],
+    [pinnedIndexes, keep, overscanPx, keepPx],
   )
   const getScrollElement = useCallback(
     () => (containerRef.current === null ? null : outlineScroller(containerRef.current)),
@@ -120,7 +135,7 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
     count: keys.length,
     getScrollElement,
     estimateSize: () => estimate,
-    overscan,
+    overscan: overscanPx === undefined ? overscan : 0,
     scrollMargin,
     getItemKey: (index) => keys[index] ?? index,
     rangeExtractor,
@@ -136,6 +151,7 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
   // the top grows below it, and isn't followed.
   // This is the virtualizer's own rule (3.14), its offset with the
   // adjustments not yet applied, less its condition on the direction.
+  sizeRef.current = (index) => virtualizer.measurementsCache[index]?.size ?? estimate
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
     const own = instance as unknown as { getScrollOffset: () => number; scrollAdjustments: number }
     const offset = own.getScrollOffset() + own.scrollAdjustments

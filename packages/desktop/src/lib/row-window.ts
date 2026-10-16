@@ -21,3 +21,53 @@ export function windowIndexes(range: readonly number[], pinned: readonly number[
   for (const i of pinned) if (i >= 0 && i < count) out.add(i)
   return [...out].sort((a, b) => a - b)
 }
+
+/** A contiguous span of entries, first and last included. */
+export interface EntrySpan {
+  lo: number
+  hi: number
+}
+
+/**
+ * The entries to mount by distance (the continuous calendar, 2026-10-16):
+ * the ones in view, every entry within `overscan` pixels past either edge,
+ * and those of the span mounted before (`kept`) until they are more than
+ * `keep` pixels past the view. Counted in entries, a tall day held screens
+ * of rows mounted; in pixels, small days mount several at a time and tall
+ * ones one or two. `size` is an entry's height, measured or estimated.
+ */
+export function spanByDistance(
+  view: EntrySpan,
+  count: number,
+  size: (index: number) => number,
+  overscan: number,
+  keep: number,
+  kept: EntrySpan | null,
+): EntrySpan {
+  if (count === 0) return { lo: 0, hi: -1 }
+  const first = Math.max(0, Math.min(view.lo, count - 1))
+  const last = Math.max(first, Math.min(view.hi, count - 1))
+  // Past each edge until `overscan` pixels are covered.
+  let lo = first
+  for (let px = 0; lo > 0 && px < overscan; ) px += size(--lo)
+  let hi = last
+  for (let px = 0; hi < count - 1 && px < overscan; ) px += size(++hi)
+  if (kept === null) return { lo, hi }
+  // The kept span holds an entry while the gap between it and the view
+  // (the entries between them) is no more than `keep`.
+  let keptLo = Math.min(lo, Math.max(0, kept.lo))
+  let gap = 0
+  for (let i = first - 1; i > keptLo; i--) gap += size(i)
+  while (keptLo < lo && gap > keep) {
+    keptLo++
+    gap -= size(keptLo)
+  }
+  let keptHi = Math.max(hi, Math.min(count - 1, kept.hi))
+  gap = 0
+  for (let i = last + 1; i < keptHi; i++) gap += size(i)
+  while (keptHi > hi && gap > keep) {
+    keptHi--
+    gap -= size(keptHi)
+  }
+  return { lo: keptLo, hi: keptHi }
+}

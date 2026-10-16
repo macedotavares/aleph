@@ -48,11 +48,19 @@ import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
 /** A day's height before it is measured: its heading and its + row. */
 const DAY_ESTIMATE_PX = 120
 
-/** Days rendered beyond each edge of the view. */
-const DAY_OVERSCAN = 5
+/**
+ * How far past each edge of the view days mount, in pixels: about a screen.
+ * In days, it held screens of rows mounted when days are tall (several
+ * levels open, 2026-10-16); in pixels, small days mount several at a time
+ * and tall ones one or two.
+ */
+const DAY_OVERSCAN_PX = 1000
 
-/** Days that mounted stay mounted until the view is this many days past them. */
-const DAY_KEEP = 8
+/**
+ * Days that mounted stay mounted until the view is this far past them,
+ * about two screens, so a scroll back and forth doesn't mount them again.
+ */
+const DAY_KEEP_PX = 2000
 
 /**
  * Days past each edge of the mounted ones whose rows, fields, Walks and
@@ -548,8 +556,8 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         blockIds={blockIds}
         render={render}
         estimate={DAY_ESTIMATE_PX}
-        overscan={DAY_OVERSCAN}
-        keep={DAY_KEEP}
+        overscanPx={DAY_OVERSCAN_PX}
+        keepPx={DAY_KEEP_PX}
         skipOffscreen
         initialMeasurements={initialMeasurements}
         onShown={onShown}
