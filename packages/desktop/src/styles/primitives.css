@@ -538,6 +538,20 @@
   transform-origin: top left;
 }
 
+/* Hairlines on glass are glass too (design-system D96, Miguel's word of
+   2026-10-16): inside every frosted surface, the floor's and the ones that
+   paint themselves, a rule is the ink at a share (`--rule-glass`), so a
+   menu's separators, the settings window's rows, header and rail, and
+   Cmd+F's footer respond to what shows through, as the tint does. Set on
+   the surface's children, so the surface's own edge keeps the solid rule.
+   The aliases are restated because a custom property is resolved where it
+   is set: `--color-border` holds the root's `--rule`. */
+:where(.overlay-surface, .global-search-modal, .graph-controls, .clone-edit-warning) > * {
+  --rule: var(--rule-glass);
+  --color-border: var(--rule-glass);
+  --color-border-soft: var(--rule-glass);
+}
+
 
 /* ──────────────────────────────────────────────────────────────────────────
    Outline row rhythm

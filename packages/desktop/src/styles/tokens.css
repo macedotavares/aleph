@@ -279,14 +279,23 @@
      picker — the D15 floor and the handful of surfaces that paint
      themselves — is frosted glass, the way macOS draws its menus. Two
      tokens, so the tint and the blur can't drift apart across surfaces.
-     78% holds 13px menu text legible over the busiest outline because the
-     blur has already smeared what's behind into a wash; the saturation
-     lift keeps the colour of that wash alive, which is what reads as
-     "glass" and not "fog". Both follow `--surface`, so each theme gets its
-     own tint with no second definition. The tooltip stays opaque: it is
-     the inverted surface, and ink has no material. */
-  --overlay-glass: color-mix(in srgb, var(--surface) 50%, transparent);
+     The tint was 78%, then 50% (Miguel's look of 2026-10-10: more of the
+     page should show), and is 60% since 2026-10-16, his next look: at 50%
+     a bright image under a menu shone through too strongly. The blur has
+     already smeared what's behind into a wash, so 13px menu text stays
+     legible; the saturation lift keeps the colour of that wash alive, which
+     is what reads as "glass" and not "fog". Both follow `--surface`, so
+     each theme gets its own tint with no second definition. The tooltip
+     stays opaque: it is the inverted surface, and ink has no material. */
+  --overlay-glass: color-mix(in srgb, var(--surface) 60%, transparent);
   --overlay-blur: saturate(180%) blur(24px);
+  /* A hairline on glass (design-system D96): the ink at a share, so a
+     divider inside a frosted surface lightens or darkens what the blur
+     shows through, as the tint does, where `--rule` is a solid colour that
+     shows the same over a bright image as over the page. 10% gives
+     `--rule`'s step over a plain `--surface` in both themes. The glass
+     surfaces take it as their `--rule` (primitives.css). */
+  --rule-glass: color-mix(in oklab, var(--ink) 10%, transparent);
 
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
