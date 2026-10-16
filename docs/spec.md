@@ -1326,7 +1326,12 @@ tags, values, or a link to it.
 - **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
   Calendar, off by default and kept on this Mac: the Calendar's own page is
   every date in one list, newest first, opening with today's heading under
-  the trail, the days ahead above it. The sidebar's Calendar and Cmd+2 open
+  the trail, two weeks of days ahead above it. Past those two weeks the list
+  holds only the days that exist, each under a line saying how far ahead it
+  is ("In 4 weeks"), and its top offers "Later days: pick a date"; a date
+  picked there, or past the two weeks from the trail's picker, opens its
+  own page, and Back returns to the list (since 2026-10-16). Next day from
+  the two weeks' last day grows the list by that day. The sidebar's Calendar and Cmd+2 open
   it, whatever day's page was open in the section last; turned on while a
   calendar page shows, it opens on that page's day. Each day is its row, open, in a
   heading's dress: its name (a click opens its page), its fields, its rows,

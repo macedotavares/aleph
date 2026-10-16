@@ -59,6 +59,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${calendar([
   { offset: -1, rows: ['yesterday one'] },
   { offset: -5, rows: ['five days ago'] },
   { offset: 1, rows: ['tomorrow one'] },
+  { offset: 30, rows: ['a month ahead'] },
 ])}`
 
 /** The heading of the day at the trail's line. */
@@ -187,7 +188,29 @@ test('Previous day, Next day and Today move the day at the line, and the trail n
   }
 })
 
-test('the picker lands on a date beyond the list', async () => {
+test('ahead, every day for two weeks, then the days that exist under how far ahead they are', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    // At the list's top, once the list has settled on today.
+    await page.waitForTimeout(800)
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 0 })
+    await page.waitForTimeout(600)
+    const names = await page.locator('.day-stream .outline-window-item .day-heading-label').allTextContents()
+    // The day a month ahead, then the fourteenth day ahead, with nothing between.
+    const far = names.indexOf(dayName(30))
+    expect(far).toBeGreaterThanOrEqual(0)
+    expect(names[far + 1]).toBe(dayName(14))
+    expect(names).not.toContain(dayName(15))
+    await expect(page.locator('.day-stream-ahead')).toHaveText(['In 4 weeks'])
+    await expect(page.locator('.day-stream-later-btn')).toHaveText('Later days: pick a date')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a date picked past the two weeks opens its own page, and Back returns to the list', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -196,13 +219,33 @@ test('the picker lands on a date beyond the list', async () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     const picker = page.locator('.calendar-date-picker')
     await expect(picker).toBeVisible()
-    // Fourteen months on is past the list's year beyond tomorrow.
-    for (let i = 0; i < 14; i++) await picker.getByRole('button', { name: 'Next month' }).click()
+    for (let i = 0; i < 3; i++) await picker.getByRole('button', { name: 'Next month' }).click()
     await picker.locator('.calendar-date-picker-cell', { hasText: /^1$/ }).first().click()
     const target = new Date()
     target.setDate(1)
-    target.setMonth(target.getMonth() + 14)
-    await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}`)
+    target.setMonth(target.getMonth() + 3)
+    await expect(page.locator('.day-stream')).toHaveCount(0)
+    await expect(page.locator('.section-title')).toHaveText(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}`)
+    const back = (await page.locator('button[aria-label="Back"]').first().boundingBox())!
+    await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Next day from the two weeks’ last day grows the list by a day', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    for (let i = 0; i < 14; i++) await press(page, 'Next day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(14))
+    await page.waitForTimeout(500)
+    await press(page, 'Next day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(15))
+    await expect(page.locator('.day-stream')).toBeVisible()
   } finally {
     await ws.close()
   }

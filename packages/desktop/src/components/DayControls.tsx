@@ -17,7 +17,7 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
   const pickerButtonRef = useRef<HTMLButtonElement>(null)
   const step = useCallback((days: number) => {
     const s = stream.current
-    if (s !== null) s.goTo(addDays(s.current(), days))
+    if (s !== null) s.goTo(addDays(s.current(), days), { step: true })
   }, [stream])
   const togglePicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()

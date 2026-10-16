@@ -1,12 +1,20 @@
-// The continuous calendar's list (VZ2, docs/plans/virtualization.md): one
-// entry per date, newest first, over a range that grows. Dates are
-// `YYYY-MM-DD` and the arithmetic is done in UTC, so a change of the
-// clocks never makes a day 23 or 25 hours long.
+// The continuous calendar's list (VZ2, docs/plans/virtualization.md): the
+// days ahead that exist past two weeks, then one entry per date from two
+// weeks ahead down, newest first, over a range that grows into the past.
+// Dates are `YYYY-MM-DD` and the arithmetic is done in UTC, so a change of
+// the clocks never makes a day 23 or 25 hours long.
 
 const DAY_MS = 86_400_000
 
-/** A year of days either side of what the workspace holds, at first. */
+/** A year of days before the oldest the workspace holds, at first. */
 export const RANGE_MARGIN_DAYS = 365
+
+/**
+ * How far ahead every day shows: two weeks after today (your answer,
+ * 2026-10-16). Past it, only the days that exist, and the picker for the
+ * rest.
+ */
+export const FUTURE_DAYS = 14
 
 /** How far the list grows into the past as the scroll nears its end. */
 export const GROW_DAYS = 365
@@ -14,10 +22,19 @@ export const GROW_DAYS = 365
 /** The list grows when the view comes within this many entries of its end. */
 export const GROW_WITHIN = 30
 
-/** The newest and the oldest date the list holds; `top` is index 0. */
+/** Every date from `top` down to `bottom`, newest first; `top` is its first. */
 export interface DayRange {
   top: string
   bottom: string
+}
+
+/**
+ * The list: the days past the range's top that exist, newest first, then
+ * every date of the range. Index 0 is the furthest day ahead.
+ */
+export interface DayList {
+  far: readonly string[]
+  range: DayRange
 }
 
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
@@ -53,17 +70,19 @@ export function dateParts(iso: string): [number, number, number] {
 }
 
 /**
- * The range at first: a year after the later of today and the newest day,
- * to a year before the earlier of today and the oldest one.
+ * The range at first: two weeks after today, to a year before the earlier
+ * of today and the oldest day.
  */
 export function initialRange(today: string, days: readonly string[]): DayRange {
-  let newest = today
   let oldest = today
-  for (const iso of days) {
-    if (iso > newest) newest = iso
-    if (iso < oldest) oldest = iso
-  }
-  return { top: addDays(newest, RANGE_MARGIN_DAYS), bottom: addDays(oldest, -RANGE_MARGIN_DAYS) }
+  for (const iso of days) if (iso < oldest) oldest = iso
+  return { top: addDays(today, FUTURE_DAYS), bottom: addDays(oldest, -RANGE_MARGIN_DAYS) }
+}
+
+/** The list over a range: the days past its top among `days`, newest first, once each. */
+export function dayList(range: DayRange, days: readonly string[]): DayList {
+  const far = [...new Set(days.filter((iso) => iso > range.top))].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
+  return { far, range }
 }
 
 /** How many dates the range holds. */
@@ -71,31 +90,57 @@ export function rangeCount(range: DayRange): number {
   return daysBetween(range.bottom, range.top) + 1
 }
 
-/** The date at an index: 0 is the top, the newest. */
+/** How many entries the list holds. */
+export function listCount(list: DayList): number {
+  return list.far.length + rangeCount(list.range)
+}
+
+/** The date at an index of the range: 0 is its top. */
 export function dateAt(range: DayRange, index: number): string {
   return addDays(range.top, -index)
 }
 
-/** The index of a date; outside the range it falls below 0 or past the end. */
-export function indexOfDate(range: DayRange, iso: string): number {
-  return daysBetween(iso, range.top)
+/** The date of the list's entry at `index`. */
+export function entryDate(list: DayList, index: number): string {
+  return index < list.far.length ? list.far[index]! : dateAt(list.range, index - list.far.length)
+}
+
+/** The list's entry for a date, or null for a date it doesn't hold. */
+export function entryIndex(list: DayList, iso: string): number | null {
+  const far = list.far.indexOf(iso)
+  if (far >= 0) return far
+  if (iso > list.range.top || iso < list.range.bottom) return null
+  return list.far.length + daysBetween(iso, list.range.top)
 }
 
 /**
- * The range grown to hold `iso` with a margin past it, or the same range
- * when it holds it already. Growing the top moves every index, so a caller
- * lands the view on a date after it.
+ * The range grown to hold `iso`: into the past with a margin past it, or
+ * up to it ahead (Next day stepping past the top). The same range when it
+ * holds it already.
  */
 export function rangeHolding(range: DayRange, iso: string): DayRange {
   if (iso <= range.top && iso >= range.bottom) return range
   return {
-    top: iso > range.top ? addDays(iso, GROW_WITHIN) : range.top,
+    top: iso > range.top ? iso : range.top,
     bottom: iso < range.bottom ? addDays(iso, -GROW_DAYS) : range.bottom,
   }
 }
 
-/** The range grown into the past, when the last index on screen nears its end. */
+/** The range grown into the past, when the last date on screen nears its end. */
 export function rangeGrownDown(range: DayRange, lastShown: number): DayRange {
   if (lastShown < rangeCount(range) - GROW_WITHIN) return range
   return { top: range.top, bottom: addDays(range.bottom, -GROW_DAYS) }
+}
+
+/** How far ahead of today a day past the list's two weeks is: "In 3 weeks". */
+export function aheadLabel(today: string, iso: string): string {
+  const days = daysBetween(today, iso)
+  if (days < FUTURE_DAYS) return days === 1 ? 'Tomorrow' : `In ${days} days`
+  if (days < 60) return `In ${Math.round(days / 7)} weeks`
+  if (days < 365) {
+    const months = Math.round(days / 30.4)
+    return months === 1 ? 'In a month' : `In ${months} months`
+  }
+  const years = Math.round(days / 365.25)
+  return years === 1 ? 'In a year' : `In ${years} years`
 }

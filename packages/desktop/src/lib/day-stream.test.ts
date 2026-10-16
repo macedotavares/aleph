@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FUTURE_DAYS,
   GROW_DAYS,
   addDays,
+  aheadLabel,
   dateAt,
+  dayList,
   daysBetween,
-  indexOfDate,
+  entryDate,
+  entryIndex,
   initialRange,
   isoOf,
+  listCount,
   rangeCount,
   rangeGrownDown,
   rangeHolding,
@@ -27,29 +32,49 @@ describe('the continuous calendar’s dates', () => {
     expect(isoOf(new Date(987, 0, 2))).toBe('0987-01-02')
   })
 
-  it('spans a year past the newest and the oldest of today and the days', () => {
+  it('runs every date from two weeks ahead to a year before the oldest day', () => {
     const range = initialRange('2026-10-16', ['2026-09-01', '2027-01-10', '2025-03-03'])
-    expect(range).toEqual({ top: '2028-01-10', bottom: '2024-03-03' })
-    // With no days, today in the middle.
-    expect(initialRange('2026-10-16', [])).toEqual({ top: '2027-10-16', bottom: '2025-10-16' })
+    expect(range).toEqual({ top: addDays('2026-10-16', FUTURE_DAYS), bottom: '2024-03-03' })
+    expect(range.top).toBe('2026-10-30')
+    // With no days, a year before today.
+    expect(initialRange('2026-10-16', []).bottom).toBe('2025-10-16')
   })
 
-  it('puts the newest date at index 0, and finds a date’s index', () => {
+  it('lists the days past the two weeks that exist above every date of the range, newest first', () => {
     const range = { top: '2026-10-20', bottom: '2026-10-01' }
+    const list = dayList(range, ['2026-10-05', '2026-11-11', '2027-01-02', '2026-11-11', '2026-10-20'])
+    expect(list.far).toEqual(['2027-01-02', '2026-11-11'])
     expect(rangeCount(range)).toBe(20)
-    expect(dateAt(range, 0)).toBe('2026-10-20')
+    expect(listCount(list)).toBe(22)
+    expect(entryDate(list, 0)).toBe('2027-01-02')
+    expect(entryDate(list, 1)).toBe('2026-11-11')
+    expect(entryDate(list, 2)).toBe('2026-10-20')
+    expect(entryDate(list, 6)).toBe('2026-10-16')
     expect(dateAt(range, 4)).toBe('2026-10-16')
-    expect(indexOfDate(range, '2026-10-16')).toBe(4)
-    expect(indexOfDate(range, '2026-10-01')).toBe(19)
+    expect(entryIndex(list, '2026-11-11')).toBe(1)
+    expect(entryIndex(list, '2026-10-16')).toBe(6)
+    expect(entryIndex(list, '2026-10-01')).toBe(21)
+    // Between the range and a day ahead, and past either end: no entry.
+    expect(entryIndex(list, '2026-10-25')).toBeNull()
+    expect(entryIndex(list, '2026-09-30')).toBeNull()
   })
 
-  it('grows to hold a picked date, and into the past as the view nears the end', () => {
+  it('grows up by a step past its top, and into the past, never to a date the picker names ahead', () => {
     const range = { top: '2026-10-20', bottom: '2026-10-01' }
     expect(rangeHolding(range, '2026-10-10')).toBe(range)
-    expect(rangeHolding(range, '2027-03-01').top).toBe('2027-03-31')
+    expect(rangeHolding(range, '2026-10-21').top).toBe('2026-10-21')
     expect(rangeHolding(range, '2026-01-01').bottom).toBe(addDays('2026-01-01', -GROW_DAYS))
     const long = { top: '2026-10-20', bottom: '2024-10-20' }
     expect(rangeGrownDown(long, 10)).toBe(long)
     expect(rangeGrownDown(long, rangeCount(long) - 5).bottom).toBe(addDays('2024-10-20', -GROW_DAYS))
+  })
+
+  it('says how far ahead a day is', () => {
+    expect(aheadLabel('2026-10-16', '2026-10-17')).toBe('Tomorrow')
+    expect(aheadLabel('2026-10-16', '2026-10-31')).toBe('In 2 weeks')
+    expect(aheadLabel('2026-10-16', '2026-11-11')).toBe('In 4 weeks')
+    expect(aheadLabel('2026-10-16', '2026-12-20')).toBe('In 2 months')
+    expect(aheadLabel('2026-10-16', '2026-11-20')).toBe('In 5 weeks')
+    expect(aheadLabel('2026-10-16', '2027-10-20')).toBe('In a year')
   })
 })

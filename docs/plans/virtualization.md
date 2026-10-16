@@ -380,7 +380,8 @@ the file gains a day only when you write in it.
 
 - **Its range**: from a year before the earliest of today and the oldest
   day in the workspace to a year after the latest of today and the newest
-  day, one entry per date. Near the bottom, the list grows by a year into
+  day, one entry per date. (As built, the days ahead stop at two weeks: see
+  The future, capped, below.) Near the bottom, the list grows by a year into
   the past (appended, so nothing on screen moves). A date picked beyond
   the top grows the top to it, and the view lands on it.
 - **Windowing**: `RowWindow` (VZ1, stage 3) over the dates, with two
@@ -501,6 +502,20 @@ As planned, with what building it taught:
 - **The line** is the sticky trail's bottom edge. The scroller's
   `scroll-padding-top` sits 8 px lower, and a day placed there left the
   trail reading the day above.
+- **The future, capped** (your answer, 2026-10-16: "cap future dates at 2
+  weeks or something. after that, nudge the user into using the calendar
+  picker"): the range's top is two weeks after today (`FUTURE_DAYS`), and
+  above it the list holds the days further ahead that exist, newest first
+  (`dayList`, `entryIndex`), each under a line saying how far ahead it is
+  (`aheadLabel`); the list's top offers "Later days: pick a date". A date
+  the list doesn't hold ahead of the two weeks opens its own page (made if
+  needed, as a step makes one on the paged calendar), and Back returns to
+  the list; Next day from the two weeks' last day grows the range by that
+  day. Placing and settling aim at a date and look its entry up at each
+  frame: a list reopened from its kept range has no far days until the days
+  are read, and their arrival moves every index below them; the list
+  places itself once the days are read. This revises "every day shows"
+  (2026-10-13) for the days ahead; the past keeps every day.
 - **A switch from the Graph** runs no fade, so the list placed itself a
   frame after mount, before its window could give an offset, and stayed at
   its top, a year past the newest day (your steps, 2026-10-16: Calendar,

@@ -5905,6 +5905,41 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
+/* The list's top (your answer, 2026-10-16): every day shows for two weeks
+   ahead; past them, the days that exist, each under a line that says how
+   far ahead it is, and the picker for the rest, offered at the top. */
+.day-stream-later {
+  padding-top: var(--space-5);
+}
+
+.day-stream-later-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.day-stream-later-btn:hover {
+  color: var(--color-text);
+}
+
+.day-stream-ahead {
+  padding-top: var(--space-7);
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}
+
+.day-stream-ahead + .outline-item.is-day-heading,
+.day-stream-ahead + .day-stream-day {
+  padding-top: var(--space-1);
+}
+
 /* The day controls on the sticky trail's line, at its right end. */
 .sticky-trail-trailing {
   margin-left: auto;
