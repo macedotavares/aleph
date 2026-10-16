@@ -144,6 +144,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Claude, 2026-10-07, filing: the roadmap has since settled the order above (phase 1, "Alongside"): R4 first, then dragging. As `OutlineItem`s the pins would also take the rows' move keys, Cmd+Shift+↑ and ↓, so they could reorder from the keyboard as soon as R4 lands.
 
 - [ ] [FEATURE] The workspace picker shows the workspace's emoji, at the size of the sidebar's items. Filed 2026-10-15, from your Inbox ("related to previous one: show emoji in workspace picker. also, make the font size as big as the other items in the sidebar."). With the workspace settings (App & settings), which give it the emoji.
+  Claude, 2026-10-16, autopilot: the size is done: the workspace's name is at the rows' size and leading (15px, `--leading-label`), its chevron centred on it. Left: the emoji, with the workspace settings.
 - [ ] [FEATURE] Recent items in the sidebar. Filed 2026-10-15, from your Inbox.
   Claude, filing: the walk log (`walks.db`, TR2) records every node visited with its time, so Recent is a read of it, the last few distinct nodes; a section under Pinned, its rows through `OutlineItem`, as R4 wants Pinned's.
 - [ ] [FEATURE] The sidebar's sections under the main ones collapse: Pinned, Recent, and whatever comes. Filed 2026-10-15, from your Inbox ("allow sidebar sections under main sections to be collapsed (Pinned and Recent for now, anything added in the future)").

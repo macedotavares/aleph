@@ -2867,7 +2867,7 @@ code.inline-code {
 /* Sidebar workspace trigger — sits where the "WORKSPACE" section label used to */
 .sidebar-workspace-trigger {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   width: 100%;
   background: none;
@@ -2899,10 +2899,12 @@ code.inline-code {
   cursor: default;
 }
 
+/* At the rows' size, as their labels are (your Inbox, 2026-10-15). */
 .sidebar-workspace-trigger-name {
   flex: 1;
   min-width: 0;
-  font-size: var(--type-caption-size);
+  font-size: var(--type-body-size);
+  line-height: var(--leading-label);
   font-weight: var(--weight-medium);
   color: var(--ink);
   white-space: nowrap;
