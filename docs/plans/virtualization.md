@@ -501,6 +501,11 @@ As planned, with what building it taught:
 - **The line** is the sticky trail's bottom edge. The scroller's
   `scroll-padding-top` sits 8 px lower, and a day placed there left the
   trail reading the day above.
+- **A switch from the Graph** runs no fade, so the list placed itself a
+  frame after mount, before its window could give an offset, and stayed at
+  its top, a year past the newest day (your steps, 2026-10-16: Calendar,
+  Today, Graph, Calendar). The settling frames ask the window again while
+  the day isn't mounted.
 - **Back and Forward** come back to the day the view stood on and how far
   into it (an anchor read as the list scrolls, kept with the range and the
   heights), a frame after mount: the outline's container takes its ref

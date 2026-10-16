@@ -345,3 +345,22 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${calendar(days)}`)
     await ws.close()
   }
 })
+
+test('back from the Graph, the Calendar opens on today', async () => {
+  // Your steps of 2026-10-16: Calendar, Today, Graph, Calendar opened at the
+  // list's top, a year past the newest day. A switch out of the Graph runs
+  // no fade, and the list placed itself before its window could answer.
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    await press(page, 'Today')
+    await page.locator('.sidebar-item-label', { hasText: 'Graph' }).first().click()
+    await expect(page.locator('.graph-view')).toBeVisible()
+    await page.locator('.sidebar-item-label', { hasText: 'Calendar' }).first().click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+  } finally {
+    await ws.close()
+  }
+})

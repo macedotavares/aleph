@@ -242,6 +242,12 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
       if (el !== null && s !== null) {
         const delta = el.getBoundingClientRect().top - (headingLine(s) - offset)
         if (Math.abs(delta) > 0.5) s.scrollTop += delta
+      } else if (s !== null) {
+        // Not mounted yet: the window's sums again. A list opened with no
+        // fade (from the Graph) placed itself before the window could answer,
+        // and stayed at the top of the list (your steps, 2026-10-16).
+        const at = windowRef.current?.offsetOf(index)
+        if (at != null) s.scrollTop = at - scrollPadding(s) + offset
       }
       if (left > 0) requestAnimationFrame(() => step(left - 1))
     }
@@ -260,7 +266,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
       const at = windowRef.current?.offsetOf(index)
       if (at != null) s.scrollTop = at - scrollPadding(s) + offset
     }
-    settle(index, offset, 8, run)
+    settle(index, offset, 12, run)
   }, [scroller, entryOf, settle])
 
   /**
