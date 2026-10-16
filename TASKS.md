@@ -176,8 +176,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [IMPROVEMENT] A new tab's + opens the search panel, as Arc's new tab does. Filed 2026-10-16, from your Inbox ("2. when clicking + for a new tab, offer the search panel instead (inspired by Arc)").
   Claude, filing: this revises a choice made overnight on 2026-10-09, a new tab opens on today's page (W1). Two things for the build: what Escape on that panel leaves, the new tab on today's page or no new tab at all, as Arc closes an empty one; and whether Cmd+T does the same as the +.
   Your answer, 2026-10-16: as Arc: Escape closes the empty new tab, and Cmd+T does the same as the +. Cmd+T tags a row in your keymap today (your own binding, Settings › Shortcuts, `row.add-tag: Mod+T`, which beats the app's New tab); tagging moves to Cmd+Shift+T, made Add tag's default, and your binding moves with it, so Cmd+T opens a new tab.
-- [ ] [IMPROVEMENT] A tab in the titlebar is as tall as the titlebar's buttons. Filed 2026-10-16, from your Inbox ("`div.titlebar-tab` should be the same height as the titlebar buttons.").
+- [x] [IMPROVEMENT] A tab in the titlebar is as tall as the titlebar's buttons. Filed 2026-10-16, from your Inbox ("`div.titlebar-tab` should be the same height as the titlebar buttons.").
   Claude, filing: both are 28px in the stylesheets (`.titlebar-tab`, `outliner.css`; `.titlebar-btn`, `primitives.css`), so the difference is in what the buttons draw around them; a look at the live titlebar first.
+  Status: done 2026-10-16: the live look showed the buttons at 32px (primitives.css sizes `.titlebar-btn` 32 square after the shared 28px rule), so a tab is 32px, on their line (design-system D73; held by `e2e/tabs-and-windows.spec.ts`). Its corners stay `--radius-sm` (6px) where the buttons' hover wash is `--radius-md` (10px).
 
 ### Styling
 

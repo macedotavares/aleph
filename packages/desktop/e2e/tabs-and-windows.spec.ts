@@ -32,6 +32,10 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(tabs(page)).toHaveText(['Home', 'Project'])
     await expect(page.locator('.hoist-title')).toHaveText('Project')
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
+    // A tab is as tall as the titlebar's buttons, on their line.
+    const tab = (await page.locator('.titlebar-tab').first().boundingBox())!
+    const back = (await page.locator('.main-titlebar .titlebar-btn[aria-label="Back"]').boundingBox())!
+    expect([tab.y, tab.height]).toEqual([back.y, back.height])
 
     // The first tab kept its view.
     await page.keyboard.press('Control+Tab')
