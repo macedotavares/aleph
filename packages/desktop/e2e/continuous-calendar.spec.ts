@@ -458,3 +458,47 @@ test('back from the Graph, the Calendar opens on today', async () => {
     await ws.close()
   }
 })
+
+test('a day’s heading draws no guide and no thread to the active row; its rows do', async () => {
+  // Your screenshot of 2026-10-16: the caret in a day's first row drew the
+  // thread's start under the heading, which has no bullet for it to leave.
+  const t = dated(0)
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
+** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** ${t.y}
+**** ${t.y}-${pad(t.m)} ${MONTHS[t.m - 1]}
+***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}
+${drawer('cc000000-0000-4000-a000-000000000001')}A note on the day.
+****** today one
+****** today two
+${drawer('cc000000-0000-4000-a000-000000000002')}******* under two
+`)
+  const { page } = ws
+  try {
+    await continuous(page)
+    const day = page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(0) }) })
+    const row = (text: string) => page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) }) }).first()
+    /** What the row draws of the thread and the guide, past its text. */
+    const drawn = (el: Element) => {
+      const r = el.querySelector(':scope > .outline-item-row')!
+      const note = r.querySelector(':scope > .block-note--row')
+      return {
+        thread: getComputedStyle(r, '::after').display !== 'none',
+        noteGuide: note === null ? null : getComputedStyle(note).backgroundImage !== 'none',
+      }
+    }
+    await day.locator('.block-editor-input', { hasText: /^today one$/ }).click()
+    expect(await day.evaluate(drawn)).toEqual({ thread: false, noteGuide: false })
+
+    // Under a row of the day, the thread runs as anywhere.
+    await row('today two').locator('.outline-item-bullet').first().click()
+    await expect(row('under two')).toBeVisible()
+    await row('under two').locator('.block-editor-input').first().click()
+    expect(await row('today two').evaluate(drawn)).toMatchObject({ thread: true })
+    expect(await day.evaluate(drawn)).toEqual({ thread: false, noteGuide: false })
+  } finally {
+    await ws.close()
+  }
+})

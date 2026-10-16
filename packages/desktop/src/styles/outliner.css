@@ -451,8 +451,9 @@ body.outliner-dnd-active * {
    as on a row with nothing under its text: beside a note or an image under
    the text, the line runs down their left. The indent they take is padding
    here, and the line is painted at the guide's x (9px, the children's
-   `::before`), since the children's body clips anything reaching up. */
-.outline-item:not(.block-properties-item):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews, .row-view) {
+   `::before`), since the children's body clips anything reaching up. A
+   day's heading in the continuous calendar has no bullet and no guide. */
+.outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews, .row-view) {
   flex-basis: calc(100% - 9px);
   margin-left: 9px;
   padding-left: 15px;
@@ -5873,8 +5874,11 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   padding-left: 0;
 }
 
+/* No guide, and no thread to the active row (D90): the heading has no
+   bullet for one to start from. */
 .outline-item.is-day-heading > .outline-item-children::before,
-.outline-item.is-day-heading > .outline-item-children::after {
+.outline-item.is-day-heading > .outline-item-children::after,
+.outline-item.is-day-heading > .outline-item-row::after {
   display: none;
 }
 
