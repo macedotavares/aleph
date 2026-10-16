@@ -10,6 +10,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
+import { SidebarSection } from './SidebarSection.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -174,12 +175,11 @@ export function SidebarPinnedSection() {
 
   return (
     <CollapseProvider storageKey={SIDEBAR_COLLAPSE_KEY} defaultCollapsed>
-      <div className="sidebar-pinned-section">
-        <div className="sidebar-pinned-section-title">Pinned</div>
+      <SidebarSection id="pinned" title="Pinned">
         {items.map((item) => (
           <PinnedNode key={item.placement.id} block={item} depth={0} isRoot />
         ))}
-      </div>
+      </SidebarSection>
     </CollapseProvider>
   )
 }

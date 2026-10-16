@@ -3932,18 +3932,51 @@ code.inline-code {
    and renders user-pinned blocks as expandable mini-outlines. Bullet
    styling reuses the main outliner's .outline-item-toggle/.outline-item-bullet
    classes from the BlockBullet component. */
-.sidebar-pinned-section {
+/* A section under the main ones (`SidebarSection`): Pinned, and what comes.
+   Its head folds it; the title stays where it was, and the chevron at the
+   head's right shows under the pointer and on keyboard focus, as a Mac
+   sidebar's (your answer, 2026-10-16). */
+.sidebar-section {
   margin-top: 14px;
   display: flex;
   flex-direction: column;
 }
 
-.sidebar-pinned-section-title {
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
   padding: 0 8px 4px 8px;
+  background: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.sidebar-section-title {
+  flex: 1;
+  min-width: 0;
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-caps);
   color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.sidebar-section-chevron {
+  display: inline-flex;
+  font-size: var(--icon-xs);
+  color: var(--ink-faint);
+  visibility: hidden;
+}
+
+.sidebar-section-head:hover .sidebar-section-chevron,
+.sidebar-section-head:focus-visible .sidebar-section-chevron {
+  visibility: visible;
+}
+
+.sidebar-section-head:hover .sidebar-section-chevron {
+  color: var(--ink);
 }
 
 .sidebar-pinned-node {

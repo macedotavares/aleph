@@ -1267,7 +1267,7 @@ the file's text wins.
 | Calendar | `** Calendar` | Calendar, in the sidebar |
 | Tags | `** Tags` | Tags, folded at the sidebar's bottom |
 | Properties | `** Properties` | Properties, folded at the sidebar's bottom |
-| Favorites | `** Favorites` | the sidebar's "Pinned" section |
+| Favorites | `** Favorites` | the sidebar's "Pinned" section, which folds from its head (2026-10-16) |
 
 Root is never a view of its own.
 
