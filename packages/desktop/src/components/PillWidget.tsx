@@ -8,11 +8,9 @@ import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
-// The interaction is fundamentally discrete — there are three meaningful
-// positions, not a free-form text caret — so we model them explicitly and
-// draw our own caret. This sidesteps WebKit's "snap the native caret inside
-// an atomic inline element" behavior that made the old contentEditable
-// approach fragile.
+// The interaction is discrete: there are three meaningful positions, so we
+// model them explicitly and draw our own caret. The caret's column across
+// rows on ↑/↓ (`keepVerticalGoal`) reads those positions.
 //
 //   caretLeft  — drawn caret at line start, a visual gap, then the pill
 //   selected   — the pill with an accent fill, no caret

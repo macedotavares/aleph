@@ -200,11 +200,11 @@ function ShellCanvasWithDnD({
     <div ref={containerRef} className={className} data-page-id={hoistedBlockId}>
       <SelfLinkStyle pageId={hoistedBlockId} />
       {children}
-      {/* Transparent full-viewport shield. While active, it sits above all
-          content and catches every mousemove, so contentEditable rows never
-          see the cursor and WKWebView's selection algorithm has no anchor
-          to work with. Window-level mousemove/mouseup still fire because
-          events bubble from the shield up to window. */}
+      {/* Transparent full-viewport shield. While a sweep runs it sits above
+          all content, so the rows under the pointer show no hover, no text
+          cursor and no link preview, and the pointer stays the arrow.
+          Window-level mousemove/mouseup still fire because events bubble
+          from the shield up to window. */}
       {active && <div className="outliner-marquee-shield" />}
       {rect && (
         <div

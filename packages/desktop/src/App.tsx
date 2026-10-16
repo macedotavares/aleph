@@ -604,47 +604,22 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
-  // Suppress WebKit's "select word under cursor on right-click" behavior so
-  // opening a context menu never leaves the user with a stray text selection
-  // they didn't ask for. WKWebView ignores preventDefault on mousedown for
-  // this — the word still gets selected — so we instead snapshot the
-  // pre-click selection on mousedown and restore it in the contextmenu
-  // handler, which fires after WebKit's internal word-select has happened.
-  // A deliberate prior selection survives intact; an empty pre-click state
-  // stays empty.
+  // A right-click leaves focus, the caret and any selection where they
+  // were: the press takes no default, so the row being edited keeps its
+  // caret while another row's menu opens, and typing after the menu closes
+  // lands where it was going to.
   useEffect(() => {
-    let priorWasCollapsed = true
-    let priorRange: Range | null = null
-
     function onMouseDown(e: MouseEvent) {
-      if (e.button !== 2) return
-      const sel = window.getSelection()
-      priorWasCollapsed = !sel || sel.isCollapsed
-      priorRange = (!priorWasCollapsed && sel && sel.rangeCount > 0)
-        ? sel.getRangeAt(0).cloneRange()
-        : null
-      e.preventDefault()
+      if (e.button === 2) e.preventDefault()
     }
 
-    // Disable the WebView's native context menu globally so only
-    // app-specific menus appear. Components that show their own menu
-    // still receive the contextmenu event; this also covers every
-    // other surface so right-click never falls through to "Reload" /
-    // "Inspect Element" / spell-check.
+    // The native context menu is off everywhere, so only the app's own
+    // menus appear. Components that show their own menu still receive the
+    // contextmenu event; this also covers every other surface so a
+    // right-click never falls through to "Reload" / "Inspect Element" /
+    // spell-check.
     function onContextMenu(e: MouseEvent) {
       e.preventDefault()
-      // Run after React-level onContextMenu handlers have read the
-      // selection (some component menus inspect it before showing).
-      queueMicrotask(() => {
-        const sel = window.getSelection()
-        if (!sel) return
-        if (priorWasCollapsed) {
-          sel.removeAllRanges()
-        } else if (priorRange) {
-          sel.removeAllRanges()
-          sel.addRange(priorRange)
-        }
-      })
     }
 
     document.addEventListener('mousedown', onMouseDown, true)

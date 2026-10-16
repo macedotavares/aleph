@@ -967,6 +967,27 @@ also sets the default cursor and keeps hover and link previews off rows
 during a sweep, which would show without it. Your call: drop it, or keep
 it for those.
 
+Your answers, 2026-10-15: all three as recommended, and a real OS drag
+allowed for (3) and (4) with you away. Claude, 2026-10-16, overnight:
+(1) The restore is gone and the mousedown `preventDefault` stays. The
+restore was worse than dead: it cleared a collapsed caret on every
+right-click, so after another row's menu the caret came back at the
+start of the row being edited and the next key landed there (seen in
+the hidden packaged app over CDP: caret at 3, a right-click on the row
+below, then "X" typed gave "Xalpha…"; now "alpXha…"). A selection
+survives the menu as before. `e2e/right-click-caret.spec.ts` holds both.
+(2) The Enter net stays, its comment rewritten to dictation and Writing
+Tools. (5) The shield stays, its comment rewritten to the cursor, hover
+and link previews. `PillWidget`'s header now gives its reason on its
+merits (the three slots, which the ↑/↓ column reads). (3) and (4) wait:
+the Mac's session was locked overnight, so a real drag had no window to
+reach. What to try once the screen is unlocked, in a visible test
+instance: the drag image with `setDragImage(row)` in place of the clone
+(React's microtask flush may put `is-dragging` on the row before
+Chromium paints the image), and `visibility: hidden` in place of
+`opacity: 0`, which would also stop the source's slot taking the
+dragover that keeps it a drop target.
+
 ---
 
 ## 6. Verification — how parity gets proven
