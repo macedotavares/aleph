@@ -32,7 +32,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.note', name: 'Add or edit note', group: 'Row', keys: 'Alt+Enter' },
   { id: 'row.checkbox', name: 'Add or remove checkbox', group: 'Row', keys: 'Mod+Enter' },
   { id: 'row.duplicate', name: 'Duplicate', group: 'Row', keys: 'Mod+D' },
-  { id: 'row.add-tag', name: 'Add tag', group: 'Row' },
+  // Cmd+Shift+T, since Cmd+T opens a new tab (your answer, 2026-10-16).
+  { id: 'row.add-tag', name: 'Add tag', group: 'Row', keys: 'Mod+Shift+T' },
   { id: 'row.other-names', name: 'Other names…', group: 'Row' },
   { id: 'row.attach-file', name: 'Attach file…', group: 'Row' },
   { id: 'row.move-to', name: 'Move to…', group: 'Row' },

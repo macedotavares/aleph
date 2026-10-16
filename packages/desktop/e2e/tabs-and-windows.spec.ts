@@ -1,7 +1,8 @@
 // Tabs and a second window (W1, docs/plans/tabs-and-windows.md): a view
 // per tab, each with its own Back and Forward; the tab bar shows from two
-// tabs; Ctrl+Tab steps between them; a second window, from File › New
-// Window, sees what the first writes.
+// tabs; Ctrl+Tab steps between them; a new tab starts at the search box
+// (2026-10-16); a second window, from File › New Window, sees what the first
+// writes.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -43,10 +44,21 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(text(page, 'Notes')).toBeVisible()
 
-    // + opens today's page.
+    // + opens the search box, as Arc's new tab does; Escape leaves no tab.
+    const search = page.locator('.global-search-modal')
     await page.locator('.titlebar-tab-new').click()
-    await expect(tabs(page)).toHaveCount(3)
-    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Today')
+    await expect(search).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(search).toHaveCount(0)
+    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    // What it opens goes to a new tab, beside the one showing.
+    await page.locator('.titlebar-tab-new').click()
+    await page.keyboard.type('Notes')
+    await expect(page.locator('.global-search-item--selected')).toContainText('Notes')
+    await page.keyboard.press('Enter')
+    await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notes')
+    await expect(page.locator('.hoist-title')).toHaveText('Notes')
 
     // Closing the active tab shows its neighbour; down to one, the bar goes.
     await page.locator('.titlebar-tab.is-active .titlebar-tab-close').click()
@@ -56,7 +68,31 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await home.hover()
     await home.locator('.titlebar-tab-close').click()
     await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
+    // Notes' title may still be leaving (the title's morph) as Project's shows.
+    await expect(page.locator('.hoist-title')).toHaveCount(1)
     await expect(page.locator('.hoist-title')).toHaveText('Project')
+  } finally {
+    await ws.close()
+  }
+})
+
+test("the File menu's New Tab (Cmd+T) opens the search box too, and Cmd+Shift+T tags a row", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    // The menu takes Cmd+T before the window, so its item is pressed here.
+    await app.evaluate(({ Menu }) => {
+      const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
+      file?.submenu?.items.find((i) => i.label === 'New Tab')?.click()
+    })
+    await expect(page.locator('.global-search-modal')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
+
+    await text(page, 'Notes').click()
+    await page.keyboard.press('Meta+Shift+t')
+    await expect(page.locator('.block-tag-input')).toBeFocused()
   } finally {
     await ws.close()
   }

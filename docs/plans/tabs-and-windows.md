@@ -39,14 +39,14 @@ split panes follow on the tab model.
   made it; a window that didn't reads its lists and rows again once the
   writes pause. Undo stays each window's own.
 - **Choices made overnight**, yours to change: a new tab opens on today's
-  page; tabs last the session (each launch opens on Today, one tab); the
+  page (revised 2026-10-16: the search box, below); tabs last the session (each launch opens on Today, one tab); the
   tab bar hides with one tab.
 
 ## As built (2026-10-09)
 
 - `NavigationContext`: the active tab's state is the state it had; `tabs`
-  keeps the others, refreshed on every tab change. `newTab`,
-  `openInNewTab`, `switchTab`, `closeTab`, `cycleTab`. A tab change is a
+  keeps the others, refreshed on every tab change. `newTab` (until
+  2026-10-16, below), `openInNewTab`, `switchTab`, `closeTab`, `cycleTab`. A tab change is a
   walk-log view `via: 'tab'`.
 - `TabBar` in the titlebar; the palette's tab actions; Ctrl+Tab in the
   titlebar's key listener.
@@ -58,6 +58,17 @@ split panes follow on the tab model.
   unfocused row editors from the index (no input event, so nothing is
   written back).
 - Tests: `e2e/tabs-and-windows.spec.ts`.
+- **A new tab starts at the search box** (2026-10-16, your Inbox and
+  answer, revising the overnight choice of a new tab on today's page): the
+  +, File › New Tab (Cmd+T) and the palette's New tab ask for one
+  (`lib/new-tab.ts`, an event, so `newTab` left `NavigationContext`), and
+  the page's Cmd+F box opens for it (`GlobalSearch`'s `inNewTab`): what it
+  opens goes to a new tab through `openInNewTab`, beside the one showing,
+  and Escape closes the box with no tab made, as Arc's empty new tab
+  closes. Add tag's default became Cmd+Shift+T, the row menu's own Add tag
+  run on the row's keydown (`runAddTagKeys` in `OutlineItem`), so Cmd+T
+  is New tab's; a binding the person gave Add tag still wins, and one of
+  Cmd+T keeps Cmd+T tagging until it is reset in Settings › Shortcuts.
 - Review (2026-10-09), the theme across windows: a dark window and a
   second set to light left the first's page dark with its sidebar light,
   since `useTheme` kept the preference per window (`localStorage`, read

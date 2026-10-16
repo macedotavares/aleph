@@ -105,6 +105,9 @@ import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../services/code-block.js'
+import { catalogAction } from '../lib/action-catalog.js'
+import { readActions } from '../lib/action-registry.js'
+import { eventMatches } from '../lib/keymap.js'
 
 // Every anchor: none is ever merged away, deleted or turned into something else.
 const PROTECTED_IDS = ANCHOR_BLOCK_IDS
@@ -242,6 +245,22 @@ interface OutlineItemProps {
 const SEARCH_RESULT = { structural: false } as const
 
 /** Two notes as one, when a merge keeps one block of two (O6). */
+/**
+ * Add tag's own keys, Cmd+Shift+T (your answer, 2026-10-16): the row menu's
+ * Add tag, as the palette runs it, so the keys reach only a row that offers
+ * it. Keys the person gave it instead run it from `useCustomShortcuts`,
+ * which then keeps these from doing anything.
+ */
+function runAddTagKeys(e: React.KeyboardEvent): boolean {
+  const keys = catalogAction('row.add-tag')?.keys
+  if (keys === undefined || !eventMatches(keys, e.nativeEvent)) return false
+  const addTag = readActions(['Row']).find((a) => a.id === 'row.add-tag')
+  if (addTag === undefined) return false
+  e.preventDefault()
+  addTag.run()
+  return true
+}
+
 function joinNotes(a: string, b: string): string {
   return a !== '' && b !== '' ? `${a}\n\n${b}` : a || b
 }
@@ -3051,6 +3070,7 @@ function OutlineItemRow({
               autoCorrect="off"
               autoCapitalize="off"
               onKeyDown={e => {
+                if (runAddTagKeys(e)) return
                 if (!pillModeActive && handleChipKeyDown(e)) return
                 ;(pillModeActive ? handlePillKeyDown : handleKeyDownWithMention)(e)
               }}

@@ -912,7 +912,8 @@ tag block:
   is left);
 - typing `#name` in a row or a title, where the menu lists matching tags and
   offers "Create #name";
-- the row menu's "Add tag", or "Add tag to N blocks" on a selection.
+- the row menu's "Add tag" (Cmd+Shift+T, since 2026-10-16; Cmd+T opens a
+  new tab), or "Add tag to N blocks" on a selection.
 
 **Renaming** a tag's row, or its page title, renames it on every block,
 template copy, binding and saved search that uses it. A name already in use
@@ -3202,8 +3203,10 @@ remembers in each section (§11.12).
 - **The tab bar** shows in the titlebar, after Back and Forward, once a
   window has two tabs: each tab named by its page ("Project", "Friday,
   9 October", "Today"), the one showing filled; a tab's × shows under the
-  pointer and on the active one; + opens a tab on today's page.
-- **Opening**: File › New Tab (Cmd+T) opens one on today's page; a row's
+  pointer and on the active one; + opens the search box for a new tab.
+- **Opening**: File › New Tab (Cmd+T) and the + open the search box, as
+  Arc's new tab does (2026-10-16): what it opens goes to a new tab beside
+  the one showing, and Escape leaves no tab; a row's
   menu "Open in new tab", Cmd+click on a pill, or Cmd+double-click on a
   bullet, opens that node there.
   File › Close Tab (Cmd+W) closes the tab, and the window with its last;

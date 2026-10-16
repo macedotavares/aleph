@@ -83,7 +83,6 @@ interface NavigationContextValue {
    */
   tabs: TabSummary[]
   activeTabId: string
-  newTab: () => void
   openInNewTab: (blockId: string) => Promise<void>
   switchTab: (id: string) => void
   closeTab: (id?: string) => void
@@ -541,8 +540,6 @@ export function NavigationProvider({
     showTab([...all.slice(0, at + 1), tab, ...all.slice(at + 1)], tab)
   }, [withActive, showTab])
 
-  const newTab = useCallback(() => openTab({ type: 'section', section: 'calendar' }), [openTab])
-
   const openInNewTab = useCallback(async (blockId: string) => {
     let stack: string[]
     try {
@@ -608,7 +605,6 @@ export function NavigationProvider({
     crossFade,
     tabs: tabSummaries,
     activeTabId,
-    newTab,
     openInNewTab,
     switchTab,
     closeTab,
@@ -616,7 +612,7 @@ export function NavigationProvider({
   }), [
     view, lastMove, activeSection, navigateToSection,
     navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
-    canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, newTab, openInNewTab, switchTab,
+    canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, openInNewTab, switchTab,
     closeTab, cycleTab,
   ])
 

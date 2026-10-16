@@ -15,6 +15,8 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
+- [FEATURE] A "Related" section/panel. using the vectors used in search or another layer, TBD. I've used IDF-weighted Jaccard similarity previously with another project with good results. Discuss and plan
+
 ## Next up
 
 **Order, your answer of 2026-10-13** (after the interrogation round that answered the open items): the small answered items first (the active row's path, labelled web links, row details in a sorted list, Shift+Tab's bell on a value, filling a new default, field colours, `DONE` kept without a task tag, Cmd+F's highlights and its graded query set, a doubled search node run once, result paths, the key glyphs, the datetree names, the graph canvas, A8), then the stages: DT4 → MD2 → VZ2. Building a tagged row's text from its fields is planned (2026-10-16, [`docs/plans/built-text.md`](docs/plans/built-text.md)) and waits for your go-ahead on the plan.
@@ -180,9 +182,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Your answer, 2026-10-16: only clippings made after it's set take the tag.
 - [ ] [FEATURE] Tabs reorder by dragging. Filed 2026-10-16, from your Inbox ("Tabs: 1. allow drag reordering").
   Claude, filing: the tab bar (`TabBar.tsx`, W1, [`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md)) has no drag; the order is the window's, for the session. A spec can drive the drag over CDP, as the outline's are; a real drag on an unlocked screen is the check A8 still waits on.
-- [ ] [IMPROVEMENT] A new tab's + opens the search panel, as Arc's new tab does. Filed 2026-10-16, from your Inbox ("2. when clicking + for a new tab, offer the search panel instead (inspired by Arc)").
+- [x] [IMPROVEMENT] A new tab's + opens the search panel, as Arc's new tab does. Filed 2026-10-16, from your Inbox ("2. when clicking + for a new tab, offer the search panel instead (inspired by Arc)").
   Claude, filing: this revises a choice made overnight on 2026-10-09, a new tab opens on today's page (W1). Two things for the build: what Escape on that panel leaves, the new tab on today's page or no new tab at all, as Arc closes an empty one; and whether Cmd+T does the same as the +.
   Your answer, 2026-10-16: as Arc: Escape closes the empty new tab, and Cmd+T does the same as the +. Cmd+T tags a row in your keymap today (your own binding, Settings › Shortcuts, `row.add-tag: Mod+T`, which beats the app's New tab); tagging moves to Cmd+Shift+T, made Add tag's default, and your binding moves with it, so Cmd+T opens a new tab.
+  Status: done 2026-10-16, autopilot: the +, File › New Tab (Cmd+T) and the palette's New tab open Cmd+F's box; a result opens in a new tab beside the one showing, and Escape leaves no tab. Add tag's default is Cmd+Shift+T. One step is yours: your own binding (`row.add-tag: Mod+T`, in app data) still makes Cmd+T tag, and the autopilot leaves your preferences alone; Settings › Shortcuts › Add tag › reset gives it Cmd+Shift+T and Cmd+T to New tab ([`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md), W1; `e2e/tabs-and-windows.spec.ts`).
 - [x] [IMPROVEMENT] A tab in the titlebar is as tall as the titlebar's buttons. Filed 2026-10-16, from your Inbox ("`div.titlebar-tab` should be the same height as the titlebar buttons.").
   Claude, filing: both are 28px in the stylesheets (`.titlebar-tab`, `outliner.css`; `.titlebar-btn`, `primitives.css`), so the difference is in what the buttons draw around them; a look at the live titlebar first.
   Status: done 2026-10-16: the live look showed the buttons at 32px (primitives.css sizes `.titlebar-btn` 32 square after the shared 28px rule), so a tab is 32px, on their line (design-system D73; held by `e2e/tabs-and-windows.spec.ts`). Its corners stay `--radius-sm` (6px) where the buttons' hover wash is `--radius-md` (10px).

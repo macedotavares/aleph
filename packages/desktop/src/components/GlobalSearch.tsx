@@ -18,6 +18,8 @@ interface GlobalSearchProps {
   insertTarget?: InsertTarget | null
   /** What the box opens searching for: a selection's text (docs/plans/selection-toolbar.md). */
   initialQuery?: string
+  /** Opened for a new tab (lib/new-tab.ts): a result opens in one. */
+  inNewTab?: boolean
 }
 
 const isTagBlock = (r: BlockWithPlacement) => r.placement.parentId === TAGS_BLOCK_ID
@@ -28,7 +30,7 @@ const isTagBlock = (r: BlockWithPlacement) => r.placement.parentId === TAGS_BLOC
  * process (your word, 2026-10-14). While the index fills, a line says how
  * far it has got.
  */
-export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }: GlobalSearchProps) {
+export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', inNewTab = false }: GlobalSearchProps) {
   const [query, setQuery] = useState(initialQuery)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -36,7 +38,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
   // The scrim, and the field on it, fade out together.
   const backdropRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(backdropRef)
-  const { jumpToBlock, navigateToTag } = useNavigationContext()
+  const { jumpToBlock, navigateToTag, openInNewTab } = useNavigationContext()
 
   const { results, pending } = useSearchAll(query)
   const status = useSemanticStatus()
@@ -73,6 +75,12 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
   const openResult = useCallback(
     async (result: BlockWithPlacement) => {
       const id = result.block.id
+      // For a new tab, the result opens in one, a tag's page too.
+      if (inNewTab) {
+        await openInNewTab(id)
+        onClose()
+        return
+      }
       // The row the box holds settles before the view it sits in goes.
       if (insertTarget !== null) releaseInsertTarget(insertTarget, false)
       // Tag-anchor blocks (children of the Tags section) represent tags,
@@ -94,7 +102,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '' }
       await jumpToBlock(id, 'search')
       onClose()
     },
-    [jumpToBlock, navigateToTag, onClose, insertTarget],
+    [jumpToBlock, navigateToTag, openInNewTab, onClose, insertTarget, inNewTab],
   )
 
   // Cmd+Enter: a link to the result, at the caret of the row being edited.

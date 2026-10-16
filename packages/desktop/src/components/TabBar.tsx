@@ -1,6 +1,7 @@
 import { useNavigationContext, type TabSummary } from '../contexts/NavigationContext.js'
 import { useViewTitle } from '../hooks/useViewTitle.js'
 import { Icon } from './Icon.js'
+import { requestNewTab } from '../lib/new-tab.js'
 
 // The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar, after
 // Back and Forward, once a window has two tabs. A tab is named by its page;
@@ -22,7 +23,7 @@ function Tab({ tab, active, onSwitch, onClose }: { tab: TabSummary; active: bool
 }
 
 export function TabBar() {
-  const { tabs, activeTabId, switchTab, closeTab, newTab } = useNavigationContext()
+  const { tabs, activeTabId, switchTab, closeTab } = useNavigationContext()
   if (tabs.length < 2) return null
   return (
     <div className="titlebar-tabs" role="tablist" aria-label="Tabs">
@@ -35,7 +36,7 @@ export function TabBar() {
           onClose={() => closeTab(t.id)}
         />
       ))}
-      <button type="button" className="titlebar-btn titlebar-tab-new" onClick={newTab} aria-label="New tab" title="New tab (⌘T)">
+      <button type="button" className="titlebar-btn titlebar-tab-new" onClick={requestNewTab} aria-label="New tab" title="New tab (⌘T)">
         <Icon name="add" size={16} />
       </button>
     </div>

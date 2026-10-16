@@ -64,6 +64,7 @@ import './styles/pdf-viewer.css'
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
 import './styles/primitives.css'
 import { Icon } from './components/Icon.js'
+import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 
 // Window dragging is CSS `-webkit-app-region` on the titlebar's inert spacer
 // elements (see outliner.css). Electron has no programmatic drag API, and
@@ -81,7 +82,7 @@ function MainTitlebar({
   scrolled: boolean
   onOpenSettings: () => void
 }) {
-  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, newTab, closeTab, cycleTab } =
+  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab } =
     useNavigationContext()
   const sidePane = useSidePane()
 
@@ -105,14 +106,14 @@ function MainTitlebar({
   // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
   // menu before the window sees them. Close Tab with the caret in the side
   // pane closes the pane (W3).
-  useEffect(() => onNewTab(newTab), [newTab])
+  useEffect(() => onNewTab(requestNewTab), [])
   useEffect(
     () => onCloseTab(() => (focusInSidePane() && sidePane.pane !== null ? sidePane.close() : closeTab())),
     [closeTab, sidePane],
   )
   // And in the palette.
   useProvideActions('tabs', () => [
-    { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: newTab },
+    { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: requestNewTab },
     { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => closeTab() },
     { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => cycleTab(1) },
     { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
@@ -443,6 +444,18 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   // What the box opens searching for: a selection's, from "Search for the
   // selection" (docs/plans/selection-toolbar.md), or nothing.
   const [searchSeed, setSearchSeed] = useState('')
+  // Opened for a new tab (lib/new-tab.ts): what it opens goes to one.
+  const [searchInNewTab, setSearchInNewTab] = useState(false)
+  useEffect(() => {
+    const open = () => {
+      setInsertTarget(null)
+      setSearchSeed('')
+      setSearchInNewTab(true)
+      setSearchOpen(true)
+    }
+    window.addEventListener(NEW_TAB_EVENT, open)
+    return () => window.removeEventListener(NEW_TAB_EVENT, open)
+  }, [])
 
   // Today, from Cmd+Shift+2 and the palette. In the continuous mode (VZ2)
   // it is today's heading in the Calendar's list: opened there, or scrolled
@@ -536,6 +549,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       run: () => {
         setInsertTarget(null)
         setSearchSeed('')
+        setSearchInNewTab(false)
         setSearchOpen(true)
       },
     },
@@ -556,6 +570,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         if (query === '') return
         setInsertTarget(null)
         setSearchSeed(query)
+        setSearchInNewTab(false)
         setSearchOpen(true)
       },
     }]
@@ -571,6 +586,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         if (document.querySelector('.global-search-modal') !== null) return
         setInsertTarget(captureInsertTarget())
         setSearchSeed('')
+        setSearchInNewTab(false)
         setSearchOpen(true)
       }
     }
@@ -665,7 +681,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
           />
         </div>
       )}
-      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} initialQuery={searchSeed} />}
+      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} initialQuery={searchSeed} inNewTab={searchInNewTab} />}
       <SelectionToolbar />
       <TooltipLayer />
     </>
