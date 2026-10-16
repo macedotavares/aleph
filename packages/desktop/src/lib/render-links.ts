@@ -438,6 +438,9 @@ export function webLinkHint(href: string): string {
   return `${href}\n${AUTO_LINK_HINT}`
 }
 
+/** The zero-width space that ends a web link's label in the editor. */
+export const WEB_LINK_END = '\u200b'
+
 /**
  * A web link drawn: its label, in the look of a bare address, its address
  * kept for a ⌘-click. In the editor it is an `<a>`, text the caret moves
@@ -447,8 +450,13 @@ export function webLinkHint(href: string): string {
  */
 export function webLinkHtml(href: string, label: string, editor: boolean): string {
   const attrs = `class="web-link" data-href="${escapeHtml(href)}" title="${escapeHtml(webLinkHint(href))}"`
+  // In the editor the label ends in a zero-width space (`WEB_LINK_END`), so
+  // its end is two places, as the mark after it shows (your answer,
+  // 2026-10-17): before the space, typing goes on with the label, since
+  // Chromium moves typing out of an `<a>` only at its very end; after it,
+  // past the link, typing lands beside. A save drops it.
   return editor
-    ? `<a ${attrs} href="${escapeHtml(href)}" draggable="false">${escapeHtml(label)}</a>`
+    ? `<a ${attrs} href="${escapeHtml(href)}" draggable="false">${escapeHtml(label)}${WEB_LINK_END}</a>`
     : `<span ${attrs}>${escapeHtml(label)}</span>`
 }
 

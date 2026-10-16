@@ -1017,8 +1017,11 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
       } else if (isWebLink(child)) {
         // A web link: its label, read whole. Only text belongs in it; any
         // node the browser put there is read as its text, and goes.
+        // Its text ends in one zero-width space, the label's end
+        // (`WEB_LINK_END`), and holds no other.
         const only = child.firstChild
-        if (nested || child.childNodes.length !== 1 || only?.nodeType !== Node.TEXT_NODE || (only.textContent ?? '').includes(ZWSP)) canonical = false
+        const raw = only?.textContent ?? ''
+        if (nested || child.childNodes.length !== 1 || only?.nodeType !== Node.TEXT_NODE || !raw.endsWith(ZWSP) || raw.slice(0, -1).includes(ZWSP)) canonical = false
         flush()
         const label = newSink()
         addAllText(child, label)
@@ -1497,6 +1500,34 @@ export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
 }
 
 /**
+ * Typing over a selection in one web link that runs to its very end, past
+ * the space that ends its label (`WEB_LINK_END`): the browser would take the
+ * link with the text and type beside it. The text goes into the label in
+ * place of the selection, the space kept, the caret after it. True when it
+ * did; the caller tells the editor of the input.
+ */
+export function typeOverWebLinkEnd(el: HTMLElement, data: string): boolean {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+  const range = sel.getRangeAt(0)
+  const link = webLinkAround(range.startContainer, el)
+  if (link === null || webLinkAround(range.endContainer, el) !== link) return false
+  const text = link.firstChild
+  if (link.childNodes.length !== 1 || !(text instanceof Text) || !text.data.endsWith(ZWSP)) return false
+  const atEnd = (range.endContainer === text && range.endOffset === text.data.length) ||
+    (range.endContainer === link && range.endOffset === link.childNodes.length)
+  if (!atEnd) return false
+  const start = range.startContainer === text ? range.startOffset : 0
+  text.data = text.data.slice(0, start) + data + ZWSP
+  const caret = document.createRange()
+  caret.setStart(text, start + data.length)
+  caret.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(caret)
+  return true
+}
+
+/**
  * The web link a selection in `el` lies within, the whole of it selected,
  * or null: Link on a selection inside a link edits its address. A selection
  * that reaches past the link, or touches none, gives null.
@@ -1507,8 +1538,11 @@ export function selectWebLinkAround(el: HTMLElement): { href: string; label: str
   const range = sel.getRangeAt(0)
   const link = webLinkAround(range.startContainer, el)
   if (link === null || webLinkAround(range.endContainer, el) !== link) return null
+  // The label, its ending space (`WEB_LINK_END`) left out.
   const whole = document.createRange()
   whole.selectNodeContents(link)
+  const text = link.firstChild
+  if (link.childNodes.length === 1 && text instanceof Text && text.data.endsWith(ZWSP)) whole.setEnd(text, text.data.length - 1)
   sel.removeAllRanges()
   sel.addRange(whole)
   return { href: link.dataset['href']!, label: (link.textContent ?? '').replace(ZWSP_RE, '') }

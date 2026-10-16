@@ -281,11 +281,13 @@ export function editorPlaces(el: HTMLElement, node: Node, offset: number): Caret
 }
 
 /**
- * At a labelled web link's end, the caret stands past its mark, the icon
- * CSS draws after it (design-system D100, your answer of 2026-10-16), since
- * what is typed there lands beside the link. The link's last box holds the
- * mark. A bare address keeps its caret before the mark: typing at its end
- * goes on with the address.
+ * At a labelled web link's very end, past the zero-width space that ends
+ * its label (`WEB_LINK_END`), the caret stands past its mark, the icon CSS
+ * draws after it (design-system D100), since what is typed there lands
+ * beside the link. Before the space, the label's end, it stands before the
+ * mark, where typing goes on with the label (your answer, 2026-10-17). The
+ * link's last box holds the mark. A bare address keeps its caret before the
+ * mark: typing at its end goes on with the address.
  */
 function pastWebLinkMark(node: Node, offset: number, places: CaretPlaces): CaretPlaces {
   const link = (node instanceof Element ? node : node.parentElement)?.closest('.web-link') ?? null
@@ -293,7 +295,7 @@ function pastWebLinkMark(node: Node, offset: number, places: CaretPlaces): Caret
   const rest = document.createRange()
   rest.selectNodeContents(link)
   rest.setStart(node, offset)
-  if (rest.toString().replace(/\u200b/gu, '') !== '') return places
+  if (rest.toString() !== '') return places
   const rects = link.getClientRects()
   const end = rects[rects.length - 1]
   if (end === undefined) return places

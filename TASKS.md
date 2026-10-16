@@ -16,6 +16,9 @@ behind Next up, and each stage's design notes, live in
 ## Inbox
 
 - [BUG] nodes that have breadcrumbs when hoisted, lose them when opened in a new tab.
+- [IMPROVEMENT] file pills: 1. default state: replace accent wash with thin ink outline; accent fill when expanded. 2. add a "file attachment" icon to the end of the file label, contained inside the pill. see previous work: icon added to links.
+- [BUG] on a row with text and a file pill (in that order): 1. expand file; 2. click the row's text. → no-ops. only after blur ir becomes possible again.
+- [BUG] see '/Users/migueltavares/Desktop/Screen Recording 2026-10-17 at 00.11.14.mov'. tab switching feels janky and sluggish, with delays, flashing, and abrupt animations.
 
 ## Next up
 
@@ -85,8 +88,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Claude, filing: the model lists every top-level key already (`lib/visible-rows.ts`, a list's keys), so the step is rows the model knows without an element, their facts from the page's entries, for Select All and the actions that read a row's placement and parent; the undo wash and the expand that reads a row's box stay on mounted rows. `docs/plans/virtualization.md`, stage 3's limits.
   Claude, 2026-10-10, autopilot: looked at and left. A row the window leaves unmounted has its key in the model and nothing else (`RowsModel` holds a row's facts once the row registers), and every selection action reads a row's element (`VisibleRow.el`, required): Select All, delete, the moves, Move to…, copy. The step is the window registering facts for every entry from the page's entries, and an element that may be null through each action. That is a change to plan with VZ2, too wide for a quiet session. Stopped before code.
 
-- [ ] [BUG] Editing a pasted address's label is finicky. Filed 2026-10-16, in chat: "if i select the whole text and edit, it looses the link — i can only do it in a chunck and then delete the rest; caret jumps from the right of the icon directly to *before* the last letter in the label with one single left arrow press."
+- [x] [BUG] Editing a pasted address's label is finicky. Filed 2026-10-16, in chat: "if i select the whole text and edit, it looses the link — i can only do it in a chunck and then delete the rest; caret jumps from the right of the icon directly to *before* the last letter in the label with one single left arrow press."
   Claude, filing: two things, from the evening's work (a pasted address as a labelled link, c1015d0c; the mark after it, 9300a198). Typing over a selection of the whole label replaces the link with plain text, where typing inside a label changes it (your answer, 2026-10-14). That one is a plain fix: a selection inside the label, the whole of it included, takes the typing into the label. The caret is the other: at a link's end typing lands beside the link (the same answer, "at either edge lands beside it"), so the place between the last letter and the mark is no place the caret can stop, and both of the end's places draw after the mark. With the mark showing, the end has two places: before it, where typing would go on with the label, and after it, where typing lands beside. That revises your answer of 2026-10-14 for the end; the start, with no mark, keeps it. Your call.
+  Your answer, 2026-10-17: two places at the end, before the mark and after it.
+  Status: fixed 2026-10-17: in the editor a web link's label ends in a zero-width space, since Chromium moves typing out of an `<a>` only at its very end. Before it, the label's end, the caret stands before the mark and typing goes on with the label; after it, past the link, it stands after the mark and typing lands beside. ← from past the link stops before the mark, then before the last letter. A click on the mark lands past the link. Typing over the whole label keeps the link, the text its new label, a dead key's accent too. The file is as before (spec §5.2, design-system D100; `e2e/web-links.spec.ts`).
 
 ### Properties & tags
 

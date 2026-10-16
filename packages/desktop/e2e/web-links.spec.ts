@@ -104,7 +104,7 @@ test('a web link reads as its label, opens on Cmd+click once, and a plain click 
   }
 })
 
-test('typing inside a label changes it, and at its edges lands beside it', async () => {
+test('typing inside a label changes it; its end is two places, before the mark and past it; its start lands beside', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -115,16 +115,54 @@ test('typing inside a label changes it, and at its edges lands beside it', async
     await page.mouse.click(box.start.x - 1, box.start.y)
     await page.keyboard.type('new ')
     await saved(ws, '*** see [[https://example.com/a][the new site]] now')
-    // At the end, after a click there: beside it.
-    const end = (await textBox(see, 'new site')).end
-    await page.mouse.click(end.x + 0.5, end.y)
+    // A click on the mark puts the caret past it: typing lands beside.
+    const link = (await see.locator('a.web-link').boundingBox())!
+    await page.mouse.click(link.x + link.width - 4, link.y + link.height / 2)
     await page.keyboard.type('!')
     await saved(ws, '*** see [[https://example.com/a][the new site]]! now')
-    // At the start, from the keyboard: beside it.
+    // ← over the "!", then ← stops before the mark, at the label's end
+    // (your answer, 2026-10-17): typing there goes on with the label.
     await page.keyboard.press('ArrowLeft')
-    for (let i = 0; i < 'the new site'.length; i++) await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.type('s')
+    await saved(ws, '*** see [[https://example.com/a][the new sites]]! now')
+    // At the start, from the keyboard: beside it.
+    for (let i = 0; i < 'the new sites'.length; i++) await page.keyboard.press('ArrowLeft')
     await page.keyboard.type('>')
-    await saved(ws, '*** see >[[https://example.com/a][the new site]]! now')
+    await saved(ws, '*** see >[[https://example.com/a][the new sites]]! now')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('typing over a whole label keeps the link, the text its new label, a dead key too', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const see = row(page, /^see/)
+    await see.click()
+    // The label selected as a drag over it would.
+    await select(page, see, 'the site')
+    await page.keyboard.type('Docs')
+    await saved(ws, '*** see [[https://example.com/a][Docs]] now')
+    await expect(see.locator('a.web-link')).toHaveText('Docs')
+    // To the link's very end, past the label's ending space.
+    await see.locator('a.web-link').evaluate((a) => {
+      const r = document.createRange()
+      r.selectNodeContents(a)
+      getSelection()!.removeAllRanges()
+      getSelection()!.addRange(r)
+    })
+    await page.keyboard.type('Guide')
+    await saved(ws, '*** see [[https://example.com/a][Guide]] now')
+    // A dead key's accent at the label's end, as a Portuguese keyboard types it.
+    await page.keyboard.type(' p')
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
+    await cdp.send('Input.insertText', { text: 'á' })
+    await page.keyboard.type('g')
+    await saved(ws, '*** see [[https://example.com/a][Guide pág]] now')
   } finally {
     await ws.close()
   }
@@ -208,16 +246,22 @@ test('a web link, labelled or bare, shows its mark after it, and a caret at a la
     await expect(page.locator('.auto-link')).toHaveText('https://z.example.org')
     expect((await mark('.auto-link')).mask).toBe(true)
 
-    // A click past the label's end: the caret stands after the mark.
+    // A click on the mark: the caret stands after it, typing beside.
     const see = row(page, /^see/)
-    const end = (await textBox(see, 'the site')).end
-    await page.mouse.click(end.x + 2, end.y)
+    const box = (await see.locator('a.web-link').boundingBox())!
+    await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
     await page.waitForTimeout(150)
-    const at = await page.evaluate(() => ({
-      link: document.querySelector('a.web-link')!.getBoundingClientRect().right,
-      caret: document.querySelector('.drawn-caret')!.getBoundingClientRect(),
-    }))
-    expect(Math.abs(at.caret.left + at.caret.width / 2 - at.link)).toBeLessThanOrEqual(1.5)
+    const caretX = () => page.evaluate(() => {
+      const c = document.querySelector('.drawn-caret')!.getBoundingClientRect()
+      return c.left + c.width / 2
+    })
+    expect(Math.abs((await caretX()) - (box.x + box.width))).toBeLessThanOrEqual(1.5)
+    // ← stands before the mark, at the label's end.
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(150)
+    const end = (await textBox(see, 'the site')).end
+    expect(Math.abs((await caretX()) - end.x)).toBeLessThanOrEqual(2)
+    await page.keyboard.press('ArrowRight')
     await page.keyboard.type('!')
     await saved(ws, '*** see [[https://example.com/a][the site]]! now')
   } finally {

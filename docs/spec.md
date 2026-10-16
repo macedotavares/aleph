@@ -756,8 +756,11 @@ A block's text is Org heading text: plain text, with links inside it.
 - **A web link** is `[[https://…][label]]`, Org's own form, which Emacs
   opens, or `[[https://…]]`, which reads as its address. It is drawn as its
   label, in a web address's look, its address in the tooltip, and opens on
-  Cmd+click. The label is text edited in place; typing at its very start or
-  end writes beside the link, so it never grows by accident. A web address
+  Cmd+click. The label is text edited in place; typing at its very start
+  writes beside the link. A mark after it, Fluent's `open`, makes its end
+  two places (2026-10-17): before the mark, typing goes on with the label;
+  after it, a click or → there, typing writes beside the link. Typing over a
+  selected label keeps the link, the text its new label. A web address
   pasted over selected text makes the text a link to it; over a selection
   inside a link, it is the link's new address. The Link picker (`@` or Link
   on a selection) takes an address typed or pasted in its search, and on a

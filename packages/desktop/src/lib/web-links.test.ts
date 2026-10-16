@@ -63,7 +63,7 @@ describe('reading a web link', () => {
   it('is drawn as its label, its address kept for a click', () => {
     expect(renderLinksHTML(LINK)).toContain('class="web-link" data-href="https://example.com/a"')
     expect(renderLinksHTML(LINK)).toContain('>the site</span>')
-    expect(renderEditorHtml(LINK)).toMatch(/^<a class="web-link" data-href="https:\/\/example.com\/a" [^>]*href="https:\/\/example.com\/a"[^>]*>the site<\/a>$/u)
+    expect(renderEditorHtml(LINK)).toMatch(/^<a class="web-link" data-href="https:\/\/example.com\/a" [^>]*href="https:\/\/example.com\/a"[^>]*>the site\u200b<\/a>$/u)
   })
 
   it('tells a pasted address and pasted link syntax', () => {
