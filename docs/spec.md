@@ -1326,7 +1326,9 @@ tags, values, or a link to it.
 - **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
   Calendar, off by default and kept on this Mac: the Calendar's own page is
   every date in one list, newest first, opening with today's heading under
-  the trail, the days ahead above it. Each day is its row, open, in a
+  the trail, the days ahead above it. The sidebar's Calendar and Cmd+2 open
+  it, whatever day's page was open in the section last; turned on while a
+  calendar page shows, it opens on that page's day. Each day is its row, open, in a
   heading's dress: its name (a click opens its page), its fields, its rows,
   a + row, its Walks and its References, as its page shows them. A date with
   no day shows its heading, muted, and a + row; writing there makes the

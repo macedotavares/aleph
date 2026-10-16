@@ -70,6 +70,17 @@ interface Anchor {
  */
 let kept: { range: DayRange; measurements: VirtualItem[]; anchor: Anchor | null } | null = null
 
+/** A date the next list to open lands on, once, in place of today. */
+let landing: string | null = null
+
+/**
+ * The next list to open lands on `iso`: the day whose page showed when the
+ * continuous mode was turned on.
+ */
+export function landStreamAt(iso: string): void {
+  landing = iso
+}
+
 /** How long a glide to a near day runs: the motion language's slow step. */
 const GLIDE_MS = MOTION.flow * 1000
 
@@ -304,9 +315,18 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
     if (range === null || placed.current) return
     placed.current = true
     const anchor = lastMove !== 'push' ? kept?.anchor ?? null : null
+    const land = landing
+    landing = null
+    const at = land !== null ? { iso: land, offset: 0 } : anchor ?? { iso: today, offset: 0 }
+    // Asked for beyond the list (a day far off), the list grows to it first.
+    if (land !== null && rangeHolding(range, land) !== range) {
+      pending.current = land
+      setRange(rangeHolding(range, land))
+      return
+    }
     // A frame on: the outline's container, which finds the scroller, takes
     // its ref after the effects of the rows inside it.
-    requestAnimationFrame(() => place(indexOfDate(range, anchor?.iso ?? today), anchor?.offset ?? 0))
+    requestAnimationFrame(() => place(indexOfDate(range, at.iso), at.offset))
   }, [range, lastMove, today, place])
 
   /**

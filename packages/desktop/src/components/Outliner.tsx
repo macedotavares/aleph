@@ -78,7 +78,8 @@ import { useTrailKeys } from '../hooks/useTrailKeys.js'
 import { TrailBar } from './TrailBar.js'
 import { CameBy } from './CameBy.js'
 import { DayWalks } from './DayWalks.js'
-import { DayStream, type DayStreamHandle } from './DayStream.js'
+import { DayStream, landStreamAt, type DayStreamHandle } from './DayStream.js'
+import { isoOf } from '../lib/day-stream.js'
 import { DayControls } from './DayControls.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -1384,7 +1385,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // now live in `components/outliner/canvasHooks.ts`. They're invoked by
 // `OutlinerShell` so every top-level outline view gets them by default.
 export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPathFrom, title }: OutlinerProps) {
-  const { view, navigateToBlock, navigateBack, crossFade } = useNavigationContext()
+  const { view, navigateToBlock, navigateToSection, navigateBack, crossFade } = useNavigationContext()
   const { primeChildren, bump } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
@@ -1620,6 +1621,19 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3 && !dayStream
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle && !dayStream
   const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null)
+
+  // The continuous mode turned on while a calendar page shows here (a day's,
+  // a month's, a year's, reached by a step or a link): the view moves to the
+  // list, on the day it showed, or today. A section view switches by itself
+  // (`CalendarSection`), and a node's page stays what it is.
+  const wasContinuous = useRef(continuous)
+  useEffect(() => {
+    const turnedOn = continuous && !wasContinuous.current
+    wasContinuous.current = continuous
+    if (!turnedOn || view.type !== 'block' || !isCalendar || calendarDepth < 1 || calendarDepth > 3) return
+    if (dayDate !== null) landStreamAt(isoOf(dayDate))
+    navigateToSection('calendar')
+  }, [continuous, view.type, isCalendar, calendarDepth, dayDate, navigateToSection])
 
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
   // ancestors / fullPath needed — `hoist` resolves the canonical chain via

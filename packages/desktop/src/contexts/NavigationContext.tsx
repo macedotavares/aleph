@@ -11,6 +11,7 @@ import {
   type WalkVia,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
 import { reportWalk } from '../services/walks.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
@@ -343,7 +344,10 @@ export function NavigationProvider({
     // to the section root on first visit. `resetToRoot` skips the remembered
     // view — used by breadcrumb clicks where the user explicitly wants the
     // section index, not their previous spot inside it.
-    if (opts?.resetToRoot) {
+    // In the continuous mode (VZ2) the Calendar's own page is every day in
+    // one list: the sidebar and Cmd+2 open it, whatever day's page was open
+    // in the section last.
+    if (opts?.resetToRoot || (section === 'calendar' && readCalendarContinuous())) {
       pushView(sectionRoot(section), 'section', { fade: true })
       return
     }

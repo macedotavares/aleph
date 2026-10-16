@@ -280,3 +280,27 @@ test('a row dragged into another day moves there; between two days it stays', as
     await ws.close()
   }
 })
+
+test('turned on from a day’s page, the list opens on that day; the sidebar’s Calendar opens the list after', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    // Paged: a step to yesterday's page, which the section remembers.
+    await page.locator('.calendar-nav-btn', { hasText: 'Previous day' }).click()
+    await expect(page.locator('.section-title')).toHaveText(dayName(-1))
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Calendar' }).click()
+    await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    // Away and back by the sidebar: the list, at today.
+    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await expect(page.locator('.day-stream')).toHaveCount(0)
+    await page.locator('.sidebar-item-label', { hasText: 'Calendar' }).first().click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+  } finally {
+    await ws.close()
+  }
+})

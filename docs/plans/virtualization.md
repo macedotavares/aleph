@@ -513,6 +513,13 @@ As planned, with what building it taught:
   Playwright's `click()` scrolls its target into view first, counting the
   trail's top padding, which moved the view by a few days before every
   press; the specs press by coordinates.
+- **Where it opens** (your look, 2026-10-16: "I turned on continuous
+  calendar scroll, but I see no change"): the sidebar's Calendar and Cmd+2
+  reopened the last page you had open in the section, a day's page after a
+  step or a link, so the list never showed. In the continuous mode they
+  open the list, at today; turned on while a day's, a month's or a year's
+  page shows, the view moves to the list, on the day it showed
+  (`landStreamAt`).
 - **Cmd+.** from a row in a day walks Calendar › year › month › day, from
   the list's `pathTo`: the page holds the days without their months.
 - **Dragging**: rows under a day heading are the page's tree for a drop
