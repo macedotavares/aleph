@@ -288,7 +288,17 @@
      each theme gets its own tint with no second definition. The tooltip
      stays opaque: it is the inverted surface, and ink has no material. */
   --overlay-glass: color-mix(in srgb, var(--surface) 60%, transparent);
-  --overlay-blur: saturate(180%) blur(24px);
+  /* The blur, then a tone on what it shows (Miguel's "what would Apple do",
+     2026-10-16, over a white block under Settings): macOS's materials
+     don't let the backdrop's full range through, they press it toward the
+     surface, lifted in the light theme and lowered in the dark (the dark
+     blocks). Measured under the settings window, helper text in
+     `--ink-muted`: over a black block in the light theme, 2.5:1 untoned and
+     4.7:1 toned; over a white block in the dark theme, 1.6:1 and 4.6:1;
+     over the plain page the glass is within a few steps of untoned. What
+     shows through is softer in colour: the contrast step mutes it, the
+     saturation lift gives some back. */
+  --overlay-blur: saturate(180%) blur(24px) contrast(0.4) brightness(1.8);
   /* A hairline on glass (design-system D96): the ink at a share, so a
      divider inside a frosted surface lightens or darkens what the blur
      shows through, as the tint does, where `--rule` is a solid colour that
@@ -526,6 +536,12 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
+    /* The glass tones what it shows in the dark theme, as macOS's dark
+       materials do: the backdrop's range is pressed to a dark grey band, so
+       a white image under a menu reads mid-dark and its text stays legible
+       (the light block has the trade). */
+    --overlay-blur: saturate(180%) blur(24px) contrast(0.5) brightness(0.5);
+
   /* The swatches' dark side is Carbon's dark categorical set. Measured
      (WCAG, text on `--surface`): most hold 4.5:1 and up; purple, teal and
      pink sit at Carbon's graphics floor, 3.0:1 (the light-theme comment has
@@ -547,6 +563,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
+
+      /* The glass tones what it shows in the dark theme, as macOS's dark
+          materials do: the backdrop's range is pressed to a dark grey band, so
+          a white image under a menu reads mid-dark and its text stays legible
+          (the light block has the trade). */
+      --overlay-blur: saturate(180%) blur(24px) contrast(0.5) brightness(0.5);
 
     --tint-soft: 42%;
     --tint-press: 26%;

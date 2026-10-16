@@ -1446,7 +1446,7 @@
   max-width: 62ch;
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .settings-group {
@@ -1503,7 +1503,7 @@
 .settings-item-description {
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .settings-item-control {
