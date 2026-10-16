@@ -1895,3 +1895,21 @@ clips the passage as a quote block (`:KIND: quote`, the passage in a
 `#+begin_quote` block, its place as `:NOTER_PAGE:`) under the row holding
 the PDF, in page order; the row carries `:NOTER_DOCUMENT:` so org-noter in
 Emacs follows the clippings; the quote's page mark opens the viewer there.
+
+## Phase 1, VZ2 — the continuous calendar (✅ shipped 2026-10-16)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **VZ1 before VZ2**: VZ2's design stands on VZ1's window: the days as one
+  windowed list.
+
+What shipped (`docs/plans/virtualization.md`, VZ2 as built): Settings ›
+Calendar › Continuous scrolling, off by default, makes the Calendar's own
+page every date in one list, newest first, opening on today's heading
+under the sticky trail. Each day is its own row (the month page's),
+dressed as a heading and open, with its fields, rows, a + row, its Walks
+and its References; a date with no day shows its heading and a + row, and
+writing there makes the day. The days are windowed through `RowWindow`,
+the list grows into the past as it nears its end, and the day controls
+(Previous day, Today, Next day, the picker) sit on the trail's line.
+

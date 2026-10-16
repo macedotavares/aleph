@@ -6,6 +6,7 @@ import { Icon } from '../Icon.js'
 import { AppearanceSection } from './AppearanceSection.js'
 import { StorageSection } from './StorageSection.js'
 import { TrailsSection } from './TrailsSection.js'
+import { CalendarSettingsSection } from './CalendarSettingsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
 
@@ -24,7 +25,7 @@ import { PreviewsSection } from './PreviewsSection.js'
  * setting, applied and kept the moment it is chosen, as it was in the menu.
  */
 
-type SectionId = 'appearance' | 'storage' | 'trails' | 'shortcuts' | 'previews'
+type SectionId = 'appearance' | 'storage' | 'calendar' | 'trails' | 'shortcuts' | 'previews'
 
 /* The rail, in order. A new section is an entry here and a component built
    from SettingsLayout's primitives (design-system D92); its icon is Fluent's,
@@ -32,6 +33,7 @@ type SectionId = 'appearance' | 'storage' | 'trails' | 'shortcuts' | 'previews'
 const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: ReactElement }> = [
   { id: 'appearance', label: 'Appearance', icon: <Icon name="dark_theme" size={20} className="app-menu-icon" /> },
   { id: 'storage', label: 'Storage', icon: <Icon name="folder_open" size={24} className="app-menu-icon" /> },
+  { id: 'calendar', label: 'Calendar', icon: <Icon name="calendar_ltr" size={20} className="app-menu-icon" /> },
   { id: 'trails', label: 'Trails', icon: <Icon name="directions" size={20} className="app-menu-icon" /> },
   { id: 'shortcuts', label: 'Shortcuts', icon: <Icon name="keyboard" size={20} className="app-menu-icon" /> },
   { id: 'previews', label: 'Previews', icon: <Icon name="globe" size={20} className="app-menu-icon" /> },
@@ -138,6 +140,8 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             <AppearanceSection draft={draft} />
           ) : section === 'storage' ? (
             <StorageSection />
+          ) : section === 'calendar' ? (
+            <CalendarSettingsSection />
           ) : section === 'trails' ? (
             <TrailsSection />
           ) : section === 'shortcuts' ? (

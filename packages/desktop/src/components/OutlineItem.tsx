@@ -389,7 +389,9 @@ function OutlineItemRow({
   // keeps the plain key, so naming a blank row under Tags pops nothing open.
   const effectiveCollapseKey =
     collapseKey ?? (hasDefinitionRows ? `propdef:${rowKey}` : rowKey)
-  const { collapsed } = useBlockCollapse(effectiveCollapseKey)
+  const { collapsed: storedCollapsed } = useBlockCollapse(effectiveCollapseKey)
+  // A day in the continuous calendar (VZ2) is always open: its rows are the day.
+  const collapsed = decoration.dayHeading === true ? false : storedCollapsed
   // A definition with no name yet is one the user just created: it opens
   // onto its settings, so a new property shows at once what can be set.
   // Once it has a name it reads as a name, collapsed, like every other.
@@ -2919,12 +2921,15 @@ function OutlineItemRow({
       notTreePosition={!decoration.structural}
       task={taskState}
       text={item.block.content}
-      calendar={isCalendarBlock}
+      // A day heading (VZ2) is the day, in the main render for its slots.
+      calendar={isCalendarBlock || decoration.dayHeading === true}
       pillMode={isPill || isVirtualPill}
-      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true
+      {...(decoration.dayHeading === true ? { itemClassName: 'is-day-heading' } : {})}
+      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true || decoration.dayHeading === true
         ? {
             rowClassName: [
               decoration.header === true ? 'is-group-header' : null,
+              decoration.dayHeading === true ? 'is-day-heading' : null,
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
               taskState !== null ? 'has-task' : null,
@@ -3318,6 +3323,8 @@ function OutlineItemRow({
                 viewPrev={prev}
                 ancestorIds={[...ancestorIds, item.block.id]}
                 onHoist={onHoist}
+                // A day's rows in the continuous calendar (VZ2) stay the day's.
+                parentIsCalendarBlock={role.role === 'calendar'}
                 collapseKey={childCollapseKey}
                 disableMorph={childDisableMorph}
               />

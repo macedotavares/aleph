@@ -28,6 +28,8 @@ import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
+import { readCalendarContinuous, useCalendarContinuous } from './hooks/useCalendarView.js'
+import { CALENDAR_TODAY_EVENT } from './components/DayStream.js'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
 import { useDataVersion } from './contexts/DataVersion.js'
@@ -389,6 +391,18 @@ function GraphBackdrop() {
 }
 
 function CalendarSection() {
+  // In the continuous mode (VZ2) the Calendar opens on its own page, every
+  // day in one list, and makes no day by opening: today's shows as a
+  // heading until something is written there.
+  const { continuous } = useCalendarContinuous()
+  return continuous ? (
+    <Outliner key={`stream:${DAYS_BLOCK_ID}`} rootId={DAYS_BLOCK_ID} />
+  ) : (
+    <CalendarDayPage />
+  )
+}
+
+function CalendarDayPage() {
   const [calendarPath, setCalendarPath] = useState<{ dayId: string; monthId: string; yearId: string } | null>(null)
 
   useEffect(() => {
@@ -439,12 +453,19 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   // selection" (docs/plans/selection-toolbar.md), or nothing.
   const [searchSeed, setSearchSeed] = useState('')
 
-  // Today, from Cmd+Shift+2 and the palette.
+  // Today, from Cmd+Shift+2 and the palette. In the continuous mode (VZ2)
+  // it is today's heading in the Calendar's list: opened there, or scrolled
+  // to when the list shows.
   const goToday = useCallback(() => {
+    if (readCalendarContinuous()) {
+      if (view.type === 'section' && view.section === 'calendar') window.dispatchEvent(new Event(CALENDAR_TODAY_EVENT))
+      else navigateToSection('calendar')
+      return
+    }
     void localDataService.getOrCreateToday().then((path) =>
       navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day'),
     )
-  }, [navigateToBlock])
+  }, [navigateToBlock, navigateToSection, view])
 
   // Random node (your answers of 2026-10-08 and 09): a node from the
   // Library, the filed ones, picked by chance, so old notes come back; never

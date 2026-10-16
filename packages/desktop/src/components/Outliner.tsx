@@ -78,6 +78,9 @@ import { useTrailKeys } from '../hooks/useTrailKeys.js'
 import { TrailBar } from './TrailBar.js'
 import { CameBy } from './CameBy.js'
 import { DayWalks } from './DayWalks.js'
+import { DayStream, type DayStreamHandle } from './DayStream.js'
+import { DayControls } from './DayControls.js'
+import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
@@ -1609,8 +1612,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const calendarDepth = isCalendar
     ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
     : -1
-  const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3
-  const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
+  // The Calendar's own page in the continuous mode is every day in one list
+  // (VZ2, docs/plans/virtualization.md); a past version keeps its pages.
+  const { continuous } = useCalendarContinuous()
+  const dayStream = isCalendar && calendarDepth === 0 && continuous && !historyOpen
+  const dayStreamRef = useRef<DayStreamHandle>(null)
+  const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3 && !dayStream
+  const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle && !dayStream
   const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null)
 
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
@@ -1621,7 +1629,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const hoistFocusedBlock = useCallback(
     (blockId: string, within: string[] | null, row: HTMLElement) => {
       recordMorphOrigin(`title:${blockId}`, row.querySelector('.block-title-cell'))
-      void hoist(blockId, within === null ? [] : [...hoistStackRef.current, hoistedRef.current, ...within])
+      // In the continuous calendar a row's walk runs through its day's year
+      // and month, which the list leaves out of the page (VZ2).
+      const above = within !== null && within.length > 0 ? dayStreamRef.current?.pathTo(within[0]!) ?? null : null
+      void hoist(
+        blockId,
+        within === null ? [] : above !== null ? [...above, ...within] : [...hoistStackRef.current, hoistedRef.current, ...within],
+      )
     },
     [hoist],
   )
@@ -1666,7 +1680,15 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         onHoistFocused={hoistFocusedBlock}
         onUnhoist={unhoistOneLevel}
       >
-        <BreadcrumbBar hoistStack={hoistStack} pathFrom={pathFrom} rootId={rootId} hoistedBlockId={hoistedBlockId} onNavigate={navigateTo} />
+        <BreadcrumbBar
+          hoistStack={hoistStack}
+          pathFrom={pathFrom}
+          rootId={rootId}
+          hoistedBlockId={hoistedBlockId}
+          onNavigate={navigateTo}
+          days={dayStream}
+          trailing={dayStream ? <DayControls stream={dayStreamRef} /> : undefined}
+        />
         {historyOpen && <HistoryBar />}
         {trailWalk.walk !== null && (
           <TrailBar
@@ -1705,12 +1727,16 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         {(title ? sectionTakesView(hoistedBlockId) : showCalendarTitle ? calendarDepth === 3 : showHoistTitle) && (
           <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
         )}
-        <OutlinerInner
-          hoistedBlockId={hoistedBlockId}
-          hoistStack={hoistStack}
-          onHoist={hoist}
-          listsCalendar={isCalendar && calendarDepth <= 2}
-        />
+        {dayStream ? (
+          <DayStream onHoist={hoist} onNavigateAbsolute={navigateAbsolute} handle={dayStreamRef} />
+        ) : (
+          <OutlinerInner
+            hoistedBlockId={hoistedBlockId}
+            hoistStack={hoistStack}
+            onHoist={hoist}
+            listsCalendar={isCalendar && calendarDepth <= 2}
+          />
+        )}
         {dayDate !== null && (
           // The day's walks (TR3), between its outline and References.
           <DayWalks key={`walks-${hoistedBlockId}`} date={dayDate} onHoist={hoist} />

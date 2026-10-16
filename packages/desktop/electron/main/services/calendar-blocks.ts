@@ -192,9 +192,32 @@ export function calendarDayDates(db: Database): Map<string, string> {
   return out
 }
 
-/** Every calendar day with its date, for the renderer's day-year stylesheet (lib/day-years.ts). */
+/**
+ * Every calendar day with its date and the month and year it sits under:
+ * for the renderer's day-year stylesheet (lib/day-years.ts) and the
+ * continuous calendar (VZ2), in date order. A date two days share (a copy
+ * an edit outside Aleph made) lists both, the one first in its month (the
+ * one a date opens, `getOrCreateDate`) first.
+ */
 export function listCalendarDays(db: Database): CalendarDay[] {
-  return [...calendarDayDates(db)].map(([blockId, iso]) => ({ blockId, iso }))
+  const rows = statement(
+    db,
+    `SELECT d.block_id AS id, d.id AS placementId, dd.content AS content, m.block_id AS monthId, y.block_id AS yearId
+       FROM placements y
+       JOIN placements m ON m.parent_id = y.block_id
+       JOIN placements d ON d.parent_id = m.block_id
+       JOIN blocks dd ON dd.id = d.block_id
+      WHERE y.parent_id = ?
+        AND d.block_id NOT IN (SELECT block_id FROM trash)
+      ORDER BY y.position, m.position, d.position`,
+  ).all(DAYS_BLOCK_ID) as Array<{ id: string; placementId: string; content: string; monthId: string; yearId: string }>
+  const out: CalendarDay[] = []
+  for (const r of rows) {
+    const iso = dayIso(r.content)
+    if (iso !== null) out.push({ blockId: r.id, placementId: r.placementId, iso, monthId: r.monthId, yearId: r.yearId })
+  }
+  // Stable: two days of one date keep the order of their places.
+  return out.sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0))
 }
 
 /** The date of one calendar day, or null for any other block. */

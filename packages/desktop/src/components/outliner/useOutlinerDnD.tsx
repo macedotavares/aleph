@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import {
@@ -220,8 +220,10 @@ export function useOutlinerDnD({
     // the referencing row's page).
     const AWAY_FROM_TREE = '[data-dnd-disabled="true"], [data-not-tree-position="true"]'
 
+    // A day of the continuous calendar (VZ2) takes no drag and no Tab of its
+    // own, but its rows are the page's tree: a drop lands in a day.
     function inPageTree(row: VisibleRow): boolean {
-      return ancestorsOf(row).every((r) => !r.el.matches(AWAY_FROM_TREE))
+      return ancestorsOf(row).every((r) => r.el.classList.contains('is-day-heading') || !r.el.matches(AWAY_FROM_TREE))
     }
 
     // Eligible anchor rows: the page's own tree, the dragged subtree left
@@ -390,6 +392,9 @@ export function useOutlinerDnD({
       const target = computeDropTargetAnywhere(clientX, clientY)
       const state = stateRef.current
       if (!target || !state || target.kind !== 'placement' || target.invalid) return target
+      // Only a day holds rows: between two days of the continuous calendar
+      // (VZ2) a row would land under Calendar itself.
+      if (target.newParentId === DAYS_BLOCK_ID) return { ...target, invalid: true }
       const intoTop = target.newParentId === LIBRARY_BLOCK_ID
       const fromTop = state.startParentBlockIds.includes(LIBRARY_BLOCK_ID)
       const allFromTop = state.startParentBlockIds.every((p) => p === LIBRARY_BLOCK_ID)

@@ -45,6 +45,9 @@
       "16": [
         "regular",
         "filled"
+      ],
+      "20": [
+        "regular"
       ]
     },
     "calendar_today": {

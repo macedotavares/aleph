@@ -9,8 +9,8 @@ scrolling and live drag stand on its foundation.
 same day: the page's top-level rows (A), with `@tanstack/react-virtual`.
 Stage 1, the typing cost, shipped 2026-10-09; stage 2, the visible-rows
 model, and stage 3, the window over the top level, built the same day
-(all three below). VZ1 is shipped; VZ2 is next, planned 2026-10-16
-(the last section).** The spec listed the
+(all three below). VZ1 is shipped. VZ2 shipped 2026-10-16 (the last two
+sections: its plan, and as built).** The spec listed the
 library as an open decision ("Open", the last section); the answer closes
 it and brings in the one dependency.
 
@@ -318,7 +318,7 @@ under the scroller's edge, on any page: a check on "in view" allows them.
    above.
 4. **VZ2, the continuous calendar**, on it: the days as one list, loaded
    as they near the screen, the day controls sticky with the trail
-   (ST1's band). Planned 2026-10-16 (below).
+   (ST1's band). ✅ shipped 2026-10-16 (below).
 
 Live drag and drop (Alongside, phase 1) waited for stage 3, and can start.
 
@@ -460,3 +460,70 @@ These were open in the answers, and are yours to change:
   Calendar is today's page as before.
 - Unit: the range and the index of a date (`lib/day-stream.ts`), and
   `listCalendarDays` over a datetree with a day Emacs wrote out of order.
+
+### VZ2 as built (2026-10-16)
+
+As planned, with what building it taught:
+
+- **The list** is `DayStream` (`components/DayStream.tsx`), at the
+  Calendar's root when Settings › Calendar › Continuous scrolling is on
+  (`hooks/useCalendarView.ts`, `localStorage`). `listCalendarDays` now
+  gives each day's placement, month and year, in date order; the list's
+  keys are the days' placement ids, so the window, the visible-rows model
+  and the focus pins name the same rows, and a date with no day is the
+  stop `stop:day:<date>`. Dates and the range are `lib/day-stream.ts`, in
+  UTC so a change of the clocks never makes a day 23 hours long.
+- **A day is its row** with `dayHeading` (`lib/decoration.ts`) and a
+  content cell, its name as a button that opens its page, as a group
+  head's does. The content cell takes the row through `OutlineItem`'s main
+  branch, so the day shows its fields, its view's order and its note; the
+  calendar's short branch showed none of them. Its `+` row, Walks and
+  References are `belowSlotAppend`, which keeps it open; a day heading
+  reads as open whatever the Calendar's collapse state says, since its
+  children read that state too. The day takes no drag, Tab or pill of its
+  own (`structural`, `draggable`, `pillable` off); its rows learn that
+  their parent is a calendar block, so Shift+Tab leaves them in the day.
+- **The window** (`RowWindow`) takes the caller's estimate (120 px) and
+  overscan (two days), keeps measured heights across a remount
+  (`initialMeasurementsCache`, from `takeSnapshot`), and reports the range
+  it shows, which grows the list a year into the past near its end. It
+  answers an entry's offset and no longer scrolls to an index: the
+  virtualizer's `scrollToIndex` keeps re-aiming at its index as heights
+  land, and it pulled every later scroll back to today.
+- **Moving the view** is the list's own: an entry's offset from the
+  window, then a few frames of correction from the entry's own box as its
+  neighbours are measured. A near day (mounted) glides, aimed again each
+  frame from the day's box, so a height measured on the way moves the aim
+  with it; a far one lands under a cross-fade. One movement at a time: a
+  new jump, the wheel, a press or a key ends the one under way. The day a
+  press counts from is the one at the trail's line, or the day a jump
+  under way lands on, so two quick presses of Next day go two days.
+- **The line** is the sticky trail's bottom edge. The scroller's
+  `scroll-padding-top` sits 8 px lower, and a day placed there left the
+  trail reading the day above.
+- **Back and Forward** come back to the day the view stood on and how far
+  into it (an anchor read as the list scrolls, kept with the range and the
+  heights), a frame after mount: the outline's container takes its ref
+  after the effects of the rows inside it.
+- **The controls** keep focus where it was on a press. A note for probes:
+  Playwright's `click()` scrolls its target into view first, counting the
+  trail's top padding, which moved the view by a few days before every
+  press; the specs press by coordinates.
+- **Cmd+.** from a row in a day walks Calendar › year › month › day, from
+  the list's `pathTo`: the page holds the days without their months.
+- **Dragging**: rows under a day heading are the page's tree for a drop
+  (`inPageTree`), though the heading itself is marked as no tree position;
+  a drop whose parent would be Calendar itself, between two days, is
+  refused. A drop between two days on a month's page still lands under the
+  month, as before VZ2 (filed under Calendar & dates).
+- **The trail** reads a titleless page's rows from the start, names its
+  first row as a day, and leaves out rows listed in a References or Walks
+  section under a row.
+
+Checks: `e2e/continuous-calendar.spec.ts` (seven tests: the setting both
+ways, an empty day written into and the file's datetree heading, nothing
+made by scrolling, Previous day, Next day and Today, the trail naming the
+day, the picker beyond the range, a row's page and Back, ↓ across days and
+Shift+Tab staying, a drag into another day and one refused between days);
+`lib/day-stream.test.ts`; `calendar-order.test.ts` for the day list.
+

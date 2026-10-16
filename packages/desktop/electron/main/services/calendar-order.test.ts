@@ -12,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { getOrCreateDate } from './blocks.js'
-import { calendarDayDates } from './calendar-blocks.js'
+import { calendarDayDates, listCalendarDays } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
@@ -120,6 +120,20 @@ describe('the calendar in date order', () => {
         '2026-09 September', '2026-09-07 Monday', '2026-09-15 Tuesday', 'Week notes', '2026-09-20 Sunday',
         '2026-09-22 Tuesday', '2026-09-30 Wednesday',
       ])
+    })
+  })
+
+  it('lists every day in date order with its month and year, for the continuous calendar', () => {
+    withCtx(VISITED, ctx => {
+      const days = listCalendarDays(ctx.db)
+      // A row under a month that is no day ("Week notes") is left out.
+      expect(days.map(d => d.iso)).toEqual([
+        '2025-12-31', '2026-05-24', '2026-05-25', '2026-09-07', '2026-09-15', '2026-09-22',
+      ])
+      const path = getOrCreateDate(ctx, 2026, 9, 15)
+      expect(days.find(d => d.iso === '2026-09-15')).toEqual({
+        blockId: path.dayId, placementId: expect.any(String), iso: '2026-09-15', monthId: path.monthId, yearId: path.yearId,
+      })
     })
   })
 

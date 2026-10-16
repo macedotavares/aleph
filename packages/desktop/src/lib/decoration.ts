@@ -174,6 +174,13 @@ export interface Decoration {
    * hidden, keeping its click and its menu. Absent everywhere else.
    */
   header?: boolean
+  /**
+   * The row heads a day of the continuous calendar (VZ2,
+   * docs/plans/virtualization.md): the day's name at the heading's size,
+   * flush with the rows under it, which sit with no indent and no guide.
+   * Absent everywhere else.
+   */
+  dayHeading?: boolean
 }
 
 /**

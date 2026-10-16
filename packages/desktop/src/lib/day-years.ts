@@ -13,7 +13,7 @@ import type { CalendarDay } from '@aleph/shared'
  * Rules are grouped by year and ordered, so the same calendar writes the
  * same text.
  */
-export function dayYearCss(days: readonly CalendarDay[], year: number): string {
+export function dayYearCss(days: readonly Pick<CalendarDay, 'blockId' | 'iso'>[], year: number): string {
   const idsByYear = new Map<string, string[]>()
   for (const { blockId, iso } of days) {
     const y = iso.slice(0, 4)

@@ -5847,6 +5847,69 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   background: var(--accent);
 }
 
+/* The continuous calendar (VZ2, docs/plans/virtualization.md; design-system
+   D95): each day is its row, open, in a heading's dress. Its name at the
+   heading's size, flush with the bullets of the rows under it, which sit
+   with no indent and no guide, as a page's rows sit under its title. The
+   space above each heading sets the days apart. A date with no day yet
+   (`.day-stream-day.is-empty`) wears the same heading, muted. */
+.outline-item.is-day-heading,
+.day-stream-day {
+  padding-top: var(--space-7);
+}
+
+.outline-item-row.is-day-heading > .outline-item-toggle {
+  display: none;
+}
+
+.outline-item.is-day-heading > .outline-item-children {
+  padding-left: 0;
+}
+
+.outline-item.is-day-heading > .outline-item-children::before,
+.outline-item.is-day-heading > .outline-item-children::after {
+  display: none;
+}
+
+.day-heading-label {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0 0 var(--space-2);
+  font: inherit;
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-leading);
+  letter-spacing: var(--type-heading-tracking);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+  text-align: left;
+}
+
+button.day-heading-label {
+  cursor: pointer;
+}
+
+button.day-heading-label:hover {
+  color: var(--color-text);
+}
+
+.day-stream-day.is-empty .day-heading-label,
+.day-stream-day.is-loading .day-heading-label {
+  color: var(--ink-muted);
+}
+
+/* The day controls on the sticky trail's line, at its right end. */
+.sticky-trail-trailing {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.calendar-nav--trail {
+  margin-bottom: 0;
+  gap: var(--space-1);
+}
+
 /* A group's head: the value's node as its row, in a header's dress — the
    caption size, the bullet hidden (its column kept, so the text lines up
    with the rows under it), its menu kept; a click opens the node. */

@@ -53,26 +53,35 @@ function rowsUnder(page: HTMLElement, line: number): TrailRow[] {
     const row = item.querySelector<HTMLElement>(':scope > .outline-item-row')
     const blockId = row?.dataset.rowBlockId
     const rowKey = row?.dataset.rowKey
-    if (row && blockId && rowKey && row.getBoundingClientRect().bottom <= line + 1) {
+    // A row listed in References or the walks under a row (a day's, in the
+    // continuous calendar) is no place in the outline: the row they sit
+    // under is.
+    const listed = item.parentElement?.closest('.references-section') != null
+    if (row && blockId && rowKey && !listed && row.getBoundingClientRect().bottom <= line + 1) {
       rows.unshift({ blockId, rowKey })
     }
     outermost = item
     item = item.parentElement?.closest<HTMLElement>('.outline-item') ?? null
   }
   // Only the page's own outline: its top rows sit straight in the page, or
-  // in the window's wrappers on a windowed page (VZ1, stage 3). References,
-  // the day's walks and the fields aren't under the title.
+  // in the window's wrappers on a windowed page (VZ1, stage 3), the
+  // continuous calendar's days among them (VZ2). References, the day's
+  // walks and the fields aren't under the title.
   const above = outermost?.parentElement ?? null
+  const windowHost = above?.classList.contains('outline-window-item') === true ? above.parentElement?.parentElement ?? null : null
   const inPage =
     above === page ||
-    (above?.classList.contains('outline-window-item') === true && above.parentElement?.parentElement === page)
+    windowHost === page ||
+    (windowHost?.classList.contains('day-stream') === true && windowHost.parentElement === page)
   return inPage ? rows : []
 }
 
-function read(wrap: HTMLElement, page: HTMLElement, scroller: HTMLElement): StickyTrail {
+function read(wrap: HTMLElement, page: HTMLElement, scroller: HTMLElement, titleless: boolean): StickyTrail {
   const { top, line } = trailLine(wrap, scroller)
   const stuck = scroller.scrollTop > 0 && wrap.getBoundingClientRect().top <= top + 0.5
   if (!stuck) return AT_REST
+  // A page with no title (the continuous calendar) reads its rows at once.
+  if (titleless) return { stuck, titleOut: false, rows: rowsUnder(page, line) }
   const title = page.querySelector<HTMLElement>('.hoist-title, .section-title')
   const titleOut = title !== null && title.getBoundingClientRect().bottom <= line
   return { stuck, titleOut, rows: titleOut ? rowsUnder(page, line) : [] }
@@ -92,7 +101,7 @@ function same(a: StickyTrail, b: StickyTrail): boolean {
  * branch opened or closed under it). `ref` is the trail's own element, the
  * page's first child; `page` names the page, so a new one reads afresh.
  */
-export function useStickyTrail(ref: RefObject<HTMLElement | null>, page: string): StickyTrail {
+export function useStickyTrail(ref: RefObject<HTMLElement | null>, page: string, titleless = false): StickyTrail {
   const [trail, setTrail] = useState<StickyTrail>(AT_REST)
   useLayoutEffect(() => {
     const wrap = ref.current
@@ -102,7 +111,7 @@ export function useStickyTrail(ref: RefObject<HTMLElement | null>, page: string)
     let frame = 0
     const measure = () => {
       frame = 0
-      const next = read(wrap, pageEl, scroller)
+      const next = read(wrap, pageEl, scroller, titleless)
       setTrail((prev) => (same(prev, next) ? prev : next))
     }
     const schedule = () => {
@@ -117,7 +126,7 @@ export function useStickyTrail(ref: RefObject<HTMLElement | null>, page: string)
       observer.disconnect()
       if (frame !== 0) cancelAnimationFrame(frame)
     }
-  }, [ref, page])
+  }, [ref, page, titleless])
   return trail
 }
 

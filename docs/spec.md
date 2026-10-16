@@ -1321,7 +1321,22 @@ tags, values, or a link to it.
 
 - **Today's node** is made when the app opens, and the app opens on it.
   Today is the date on the user's clock, in local time, wherever the app
-  reads it. Choosing another opening view is not built.
+  reads it. Choosing another opening view is not built. In the continuous
+  mode (below) opening makes no day.
+- **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
+  Calendar, off by default and kept on this Mac: the Calendar's own page is
+  every date in one list, newest first, opening with today's heading under
+  the trail, the days ahead above it. Each day is its row, open, in a
+  heading's dress: its name (a click opens its page), its fields, its rows,
+  a + row, its Walks and its References, as its page shows them. A date with
+  no day shows its heading, muted, and a + row; writing there makes the
+  day. Previous day, Today, Next day and the picker sit on the sticky
+  trail's line and count from the day at it; the trail names the day once
+  its heading has scrolled under. The list grows into the past as it nears
+  its end, and to any date picked beyond it. A day's link, a Date value and
+  a day on a month's page still open the day's page. Not built: Select All
+  and a selection's actions past the days around the view (the windowed
+  page's limit, §11.3).
 - **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
   and "Today, Friday, 25 September" for today. A row, a crumb or a tab reads
   "2026", "September", "Friday, 25 September": Aleph's labels, from the
@@ -1352,7 +1367,7 @@ tags, values, or a link to it.
 
 Dates typed in words are read in the @ menu (§11, "The @ menu") and in a Date value's
 picker, which takes "amanhã 15h" or "next friday 2pm-3pm" in a field above
-its month (DT2). Not built: a continuous-scroll calendar.
+its month (DT2).
 
 ### 6.5 Tags
 
@@ -2291,7 +2306,8 @@ of 200 top-level rows or more renders through a window (VZ1,
 `docs/plans/virtualization.md`): the rows around the view are mounted,
 the focused row's and the dragged rows' top-level entries stay mounted
 whatever the scroll, and a focus asked for a row off the window scrolls
-its entry in.
+its entry in. The continuous calendar (§6.4) windows its days the same
+way, each day one entry.
 
 ### 11.4 Keyboard Model
 

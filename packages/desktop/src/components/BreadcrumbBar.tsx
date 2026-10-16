@@ -5,7 +5,7 @@ import { ANCHOR_LABELS,
   displayTagName,
   type CalendarLevel,
 } from '@aleph/shared'
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { useBlock } from '../hooks/useBlock.js'
 import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
 import { anchorSection } from '../lib/sections.js'
@@ -74,6 +74,13 @@ interface BreadcrumbBarProps {
   hoistedBlockId: string
   // Pops back to the ancestor at the given stack index.
   onNavigate: (index: number) => void
+  /**
+   * The page lists days with no title of its own, the continuous calendar
+   * (VZ2): the trail reads its rows from the start, and its first is a day.
+   */
+  days?: boolean | undefined
+  /** On the trail's line, at its right end: the continuous calendar's day controls. */
+  trailing?: ReactNode
 }
 
 /**
@@ -86,9 +93,9 @@ interface BreadcrumbBarProps {
  * title, then by each row of the page's outline you scroll into. A section
  * starts it as its icon.
  */
-export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, onNavigate }: BreadcrumbBarProps) {
+export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, onNavigate, days = false, trailing }: BreadcrumbBarProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
-  const { stuck, titleOut, rows } = useStickyTrail(wrapRef, hoistedBlockId)
+  const { stuck, titleOut, rows } = useStickyTrail(wrapRef, hoistedBlockId, days)
   // Each crumb keeps its index in the stack, so onNavigate pops the right
   // ancestor.
   const visible = hoistStack
@@ -121,22 +128,26 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
         ]
       : []),
     ...rows.map((r, i) =>
-      crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => scrollToRow(wrapRef.current, r.rowKey), false),
+      days
+        // The days' list: its first row is a day, and the rows in it are rows.
+        ? <Crumb key={r.rowKey} blockId={r.blockId} rootId={rootId} calendarLevel={i === 0 ? 'day' : null} onClick={() => scrollToRow(wrapRef.current, r.rowKey)} />
+        : crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => scrollToRow(wrapRef.current, r.rowKey), false),
     ),
   ]
-  const shown = crumbs.length > 0
+  const shown = crumbs.length > 0 || trailing != null
 
   return (
     // With no path, the trail takes no room in the page until it holds
     // something, so the page sits as it did.
     <div
       ref={wrapRef}
-      className={visible.length > 0 ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'}
+      className={visible.length > 0 || trailing != null ? 'sticky-trail' : 'sticky-trail sticky-trail--floating'}
       data-stuck={stuck && shown ? 'true' : undefined}
     >
-      {shown && (
+      {crumbs.length > 0 && (
         <CrumbPath>{crumbs}</CrumbPath>
       )}
+      {trailing != null && <div className="sticky-trail-trailing">{trailing}</div>}
     </div>
   )
 }

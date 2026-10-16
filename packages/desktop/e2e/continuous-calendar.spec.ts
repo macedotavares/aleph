@@ -1,0 +1,282 @@
+// The continuous calendar (VZ2, docs/plans/virtualization.md): with
+// Settings › Calendar › Continuous scrolling on, the Calendar is every day in
+// one list, newest first, today's heading at the trail's line. Each day is
+// its row, open as a heading, with its rows, a + row, its Walks and its
+// References; a date with no day shows its heading and a + row, and writing
+// there makes the day. The day controls sit on the trail's line.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { launchWith } from './workspace.js'
+import type { Page } from 'playwright'
+
+const STAMP = '[2026-10-06 Tue 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** The date `offset` days from today, on the test's clock. */
+function dated(offset: number) {
+  const d = new Date()
+  d.setHours(12, 0, 0, 0)
+  d.setDate(d.getDate() + offset)
+  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), weekday: DAYS[d.getDay()]! }
+}
+
+/** A day's name as its heading reads it: "Friday, 16 October". */
+function dayName(offset: number): string {
+  const t = dated(offset)
+  return `${t.weekday}, ${t.d} ${MONTHS[t.m - 1]}`
+}
+
+/** A datetree holding these days, each with its rows. */
+function calendar(days: Array<{ offset: number; rows: string[] }>): string {
+  const byYear = new Map<number, Map<number, string[]>>()
+  for (const { offset, rows } of [...days].sort((a, b) => a.offset - b.offset)) {
+    const t = dated(offset)
+    const months = byYear.get(t.y) ?? new Map<number, string[]>()
+    byYear.set(t.y, months)
+    const list = months.get(t.m) ?? []
+    months.set(t.m, list)
+    list.push(`***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}\n${rows.map((r) => `****** ${r}\n`).join('')}`)
+  }
+  let out = ''
+  for (const [y, months] of [...byYear].sort((a, b) => a[0] - b[0])) {
+    out += `*** ${y}\n`
+    for (const [m, list] of [...months].sort((a, b) => a[0] - b[0])) out += `**** ${y}-${pad(m)} ${MONTHS[m - 1]}\n${list.join('')}`
+  }
+  return out
+}
+
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
+** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}${calendar([
+  { offset: 0, rows: ['today one', 'today two'] },
+  { offset: -1, rows: ['yesterday one'] },
+  { offset: -5, rows: ['five days ago'] },
+  { offset: 1, rows: ['tomorrow one'] },
+])}`
+
+/** The heading of the day at the trail's line. */
+const dayAtLine = (page: Page) =>
+  page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>('.app-main')!
+    const trail = document.querySelector<HTMLElement>('.sticky-trail')
+    const line = trail?.dataset.stuck === 'true'
+      ? trail.getBoundingClientRect().bottom
+      : scroller.getBoundingClientRect().top + (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0)
+    const at = [...document.querySelectorAll<HTMLElement>('.day-stream .outline-window-item:not(.is-pinned-away)')]
+      .find((el) => el.getBoundingClientRect().bottom > line + 1)
+    return at?.querySelector('.day-heading-label')?.textContent ?? null
+  })
+
+/** The headings around the line, in the list's order. */
+const headings = (page: Page) =>
+  page.locator('.day-stream .outline-window-item .day-heading-label').allTextContents()
+
+/**
+ * A press on a control by where it is: a locator's click scrolls its target
+ * into view first, and the trail's buttons sit in the scroller's top padding.
+ */
+async function press(page: Page, label: string) {
+  const box = (await page.locator('.sticky-trail .calendar-nav-btn', { hasText: label }).boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+async function continuous(page: Page) {
+  await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+  await page.reload()
+  await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+  await expect(page.locator('.day-stream')).toBeVisible()
+  await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+}
+
+test('the setting turns the Calendar into one list of days, newest first, today at the line', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    // Paged, as before: today's own page.
+    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayName(0)}`)
+    await page.keyboard.press('Meta+,')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Calendar' }).click()
+    await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    // Tomorrow above today, yesterday below, each day's rows under its heading.
+    const names = await headings(page)
+    const at = names.indexOf(`Today, ${dayName(0)}`)
+    expect(names[at - 1]).toBe(dayName(1))
+    expect(names[at + 1]).toBe(dayName(-1))
+    const today = page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(0) }) })
+    await expect(today.locator('.block-editor-input')).toHaveText(['today one', 'today two'])
+    // A day with nothing written shows its heading, muted, and a + row.
+    await expect(page.locator('.day-stream-day.is-empty .day-heading-label', { hasText: dayName(-2) })).toBeVisible()
+
+    // Off again: today's page.
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Calendar' }).click()
+    await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.day-stream')).toHaveCount(0)
+    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayName(0)}`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('writing under a day with nothing in it makes the day, as its datetree heading', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    const empty = page.locator('.day-stream-day.is-empty', { has: page.locator('.day-heading-label', { hasText: dayName(-2) }) })
+    await empty.locator('.outline-item-add-row').click()
+    await page.keyboard.type('written on an empty day')
+    await expect(page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(-2) }) })
+      .locator('.block-editor-input')).toHaveText(['written on an empty day'])
+    const t = dated(-2)
+    const heading = `***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}`
+    await expect.poll(() => {
+      const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+      const at = text.indexOf(heading)
+      return at >= 0 && text.slice(at).split('\n').slice(0, 8).some((l) => l === '****** written on an empty day')
+    }, { timeout: 5000 }).toBe(true)
+    // Scrolling past days makes none.
+    const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8').match(/^\*{5} \d{4}-/gmu)?.length
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 3000 })
+    await page.waitForTimeout(1500)
+    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8').match(/^\*{5} \d{4}-/gmu)?.length).toBe(before)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Previous day, Next day and Today move the day at the line, and the trail names the day', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    await press(page, 'Previous day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    await press(page, 'Previous day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-2))
+    await press(page, 'Next day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    await press(page, 'Next day')
+    await press(page, 'Next day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(1))
+    // Far down, then Today. A scroll set from a script is no user's, so it
+    // waits for the glide to end; a wheel or a press would end it.
+    await page.waitForTimeout(600)
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 6000 })
+    await expect.poll(() => dayAtLine(page)).not.toBe(dayName(1))
+    await press(page, 'Today')
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    // Into today's rows, its heading gone under the trail: the trail names the day.
+    await page.waitForTimeout(600)
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 110 })
+    await expect(page.locator('.sticky-trail .crumbs')).toHaveText(dayName(0))
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the picker lands on a date beyond the list', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    const box = (await page.locator('.sticky-trail .calendar-nav-pick').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const picker = page.locator('.calendar-date-picker')
+    await expect(picker).toBeVisible()
+    // Fourteen months on is past the list's year beyond tomorrow.
+    for (let i = 0; i < 14; i++) await picker.getByRole('button', { name: 'Next month' }).click()
+    await picker.locator('.calendar-date-picker-cell', { hasText: /^1$/ }).first().click()
+    const target = new Date()
+    target.setDate(1)
+    target.setMonth(target.getMonth() + 14)
+    await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row opened from a day walks the calendar path, and Back lands on the day', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    await press(page, 'Previous day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    await page.locator('.block-editor-input', { hasText: 'yesterday one' }).click()
+    await page.keyboard.press('Meta+Period')
+    await expect(page.locator('.hoist-title')).toHaveText('yesterday one')
+    const t = dated(-1)
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Calendar', String(t.y), MONTHS[t.m - 1]!, dayName(-1)])
+    const back = (await page.locator('button[aria-label="Back"]').first().boundingBox())!
+    await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+  } finally {
+    await ws.close()
+  }
+})
+
+test('↓ walks from a day’s last row into the day below', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    await page.locator('.block-editor-input', { hasText: 'today two' }).click()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('.block-editor-input:focus')).toHaveText('yesterday one')
+    // A row there stays the day's: Shift+Tab leaves it where it is.
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(-1) }) })
+      .locator('.block-editor-input')).toHaveText(['yesterday one'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row dragged into another day moves there; between two days it stays', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await continuous(page)
+    const rowOf = (text: string) => page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: text }) }).first()
+    const dayRows = (offset: number) =>
+      page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(offset) }) }).locator('.block-editor-input')
+
+    // At the rows' own depth, after yesterday's row: it moves into yesterday.
+    let bullet = (await rowOf('today two').locator('.outline-item-bullet').first().boundingBox())!
+    let target = (await rowOf('yesterday one').boundingBox())!
+    await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(bullet.x + bullet.width / 2, target.y + target.height - 2, { steps: 10 })
+    await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
+    await page.mouse.up()
+    await expect(dayRows(-1)).toHaveText(['yesterday one', 'today two'])
+    await expect(dayRows(0)).toHaveText(['today one'])
+    // Left of the rows' bullets, between today and yesterday: under Calendar itself, refused.
+    bullet = (await rowOf('today one').locator('.outline-item-bullet').first().boundingBox())!
+    target = (await rowOf('yesterday one').boundingBox())!
+    await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(bullet.x - 40, target.y + target.height - 2, { steps: 10 })
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+    await expect(dayRows(0)).toHaveText(['today one'])
+    await expect(dayRows(-1)).toHaveText(['yesterday one', 'today two'])
+
+  } finally {
+    await ws.close()
+  }
+})

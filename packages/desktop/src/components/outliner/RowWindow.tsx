@@ -1,5 +1,5 @@
-import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } from '@tanstack/react-virtual'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import { ROW_WANTED_EVENT, useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { outlineScroller } from '../../lib/edge-scroll.js'
 import { OVERSCAN_ROWS, ROW_ESTIMATE_PX, windowIndexes } from '../../lib/row-window.js'
@@ -15,6 +15,24 @@ import { RowsModel } from '../../lib/visible-rows.js'
 // focused row's, the dragged rows') outside that range renders at its own
 // offset, positioned absolutely, off screen by construction, and comes back
 // into flow as the range reaches it.
+//
+// The continuous calendar (VZ2) windows its days with it too: a day is an
+// entry, taller than a row, so the estimate and the overscan are the
+// caller's, and the calendar moves the view through `handle`.
+
+/** What a caller can ask of the window. */
+export interface RowWindowHandle {
+  /**
+   * The scroll offset that brings an entry's top to the scroller's top, from
+   * the heights measured and estimated so far: a caller sets it, then settles
+   * on the entry's own box once it mounts. The virtualizer's own
+   * `scrollToIndex` keeps re-aiming at its index as heights land, which
+   * fought every scroll after it.
+   */
+  offsetOf: (index: number) => number | null
+  /** The entries measured so far, to give back as `initialMeasurements` on a remount. */
+  snapshot: () => VirtualItem[]
+}
 
 interface RowWindowProps {
   /** The entries' keys, in order: a row's placement id, a group head's key. */
@@ -23,12 +41,21 @@ interface RowWindowProps {
   blockIds: readonly (string | null)[]
   /** The entry at `index`, the element the page renders without the window. */
   render: (index: number) => ReactNode
+  /** An entry's height before it is measured; a row's by default. */
+  estimate?: number | undefined
+  /** Entries rendered beyond each edge of the view. */
+  overscan?: number | undefined
+  /** Heights measured before a remount, so an offset lands where it did. */
+  initialMeasurements?: VirtualItem[] | undefined
+  /** The first and last entries in flow, as the scroll changes them. */
+  onShown?: ((first: number, last: number) => void) | undefined
+  handle?: Ref<RowWindowHandle> | undefined
 }
 
 /** How long a focus request for a block not yet listed waits for the list. */
 const WANTED_FOR_MS = 2000
 
-export function RowWindow({ keys, blockIds, render }: RowWindowProps) {
+export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, initialMeasurements, onShown, handle }: RowWindowProps) {
   const { containerRef, rows, pins } = useOutlinerContext()
   const listRef = useRef<HTMLDivElement>(null)
   // The list's offset from the scroller's top: the virtualizer's origin.
@@ -65,12 +92,17 @@ export function RowWindow({ keys, blockIds, render }: RowWindowProps) {
   const virtualizer = useVirtualizer({
     count: keys.length,
     getScrollElement,
-    estimateSize: () => ROW_ESTIMATE_PX,
-    overscan: OVERSCAN_ROWS,
+    estimateSize: () => estimate,
+    overscan,
     scrollMargin,
     getItemKey: (index) => keys[index] ?? index,
     rangeExtractor,
+    ...(initialMeasurements === undefined ? {} : { initialMeasurementsCache: initialMeasurements }),
   })
+  useImperativeHandle(handle, () => ({
+    offsetOf: (index) => virtualizer.getOffsetForIndex(index, 'start')?.[0] ?? null,
+    snapshot: () => virtualizer.takeSnapshot(),
+  }), [virtualizer])
 
   // The offset, measured as the list mounts and whenever the scroller's
   // content changes height: the title's tags, an opened properties table
@@ -137,6 +169,11 @@ export function RowWindow({ keys, blockIds, render }: RowWindowProps) {
   const items = virtualizer.getVirtualItems()
   const total = virtualizer.getTotalSize()
   const { first, last } = flowRef.current
+  const onShownRef = useRef(onShown)
+  onShownRef.current = onShown
+  useEffect(() => {
+    if (last >= first) onShownRef.current?.(first, last)
+  }, [first, last])
   let flowStart: number | null = null
   let flowEnd: number | null = null
   for (const item of items) {
