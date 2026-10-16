@@ -635,3 +635,73 @@ day, the picker beyond the range, a row's page and Back, ↓ across days and
 Shift+Tab staying, a drag into another day and one refused between days);
 `lib/day-stream.test.ts`; `calendar-order.test.ts` for the day list.
 
+
+## VZ3, the rows inside a day: the plan (2026-10-17)
+
+Your answer of 2026-10-16, the fourth of the four ways for the critical
+item (TASKS.md, Calendar & dates): window the rows inside a day, a stage
+of its own, planned first. VZ2's limit (Limits, above): "A day's rows
+render whole". After the first three ways, a day still mounts every open
+row it holds: with every branch of the measured fixture open, a day is
+136 rows, and each tall day that mounts as the view nears it takes up to
+114 ms of one frame. A page whose node holds thousands of open rows (a
+Library node, a project) does the same, the limit VZ1's Question 1 named
+for its option A.
+
+### What the window has to keep
+
+Everything stage 3 kept for the top level, at any depth: the rows in flow
+between two paddings, so the guides, hover, selection and the marquee
+read the DOM as before; the focused row and the dragged rows pinned
+mounted; the model (`RowsModel`) answering for rows not mounted, for
+keyboard navigation, selection moves and expand and collapse all;
+`OutlineItem` the one renderer (rule §10); the thread to the active row
+(D90), which runs from a list's top to the child on the path through CSS
+anchors, so its length follows the paddings; the collapse motion and
+arrivals (U3b); a day mounting at its full height from its first frame
+(VZ2).
+
+### Decide first
+
+1. **The shape.** Two ways, each with its cost:
+   - **Nested windows** (recommended): a children list longer than a
+     threshold renders through a window of its own, the same `RowWindow`,
+     inside its parent's `.outline-item-children`. Each entry is a child
+     row and its open subtree, as a top-level entry is today, so the
+     structure, the guides, the thread and the motion stay as they are,
+     and a deep tree windows at every level that is long. The fixture's
+     day (8 rows, each 4 with 3 under them) would mount the two or three
+     top rows in view with their subtrees, about 50 rows of 136. A row
+     whose own subtree is long windows inside itself. Nested windows share
+     one scroller, each with its offset (`scrollMargin`), measured as
+     stage 3 measures the page's. M–L.
+   - **Every row flattened**: the open tree as one list of rows with their
+     depth, every row an entry (VZ1's Question 1, option B). It covers
+     every shape exactly, and it reworks how `OutlineItem` renders its
+     children: the indentation, the guides, the thread, the collapse
+     motion and drag around a flat list. Several sessions, and the most
+     regression risk in the renderer, as VZ1 weighed it.
+2. **The reach.** Every page, wherever a long open list is (a Library
+   node, a project, a day of the continuous calendar), or the continuous
+   calendar's days alone. Recommended: every page, since the window is
+   the same and a long node on its own page slows as a day does.
+3. **The threshold.** Stage 3 windows a page from 200 top-level rows. A
+   nested list is shorter on screen: recommended, from 50 rows, measured
+   in the stage against the fixture and a 1,000-row node.
+
+### Measure first
+
+Where a tall day's mount spends its 114 ms now (React's render, the
+answers of its reads, layout), with the probe that measured the critical
+item (30 days of 136 open rows, every branch open), so the stage's payoff
+is known before code: a day mounting 50 rows of 136 saves the render's
+and the reads' share, the layout's being skipped already off screen.
+
+### Limits (as planned)
+
+- Select All, a selection's actions and the undo wash reach mounted rows,
+  as at the top level (VZ1 stage 3's limits).
+- The progressive expand and collapse (Cmd+Option+→ and ←) read the model;
+  rows under an unmounted entry are known to it only once their lists are
+  read. The Inbox's entry on them in the continuous calendar is looked at
+  first (TASKS.md, Calendar & dates).

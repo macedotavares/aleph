@@ -149,7 +149,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
-→ RB1 (→ RB2, only if RB1's evaluation asks for it)
+→ VZ3 → RB1 (→ RB2, only if RB1's evaluation asks for it)
 ```
 
 Rationale:
@@ -184,6 +184,12 @@ Rationale:
   - **W1 before W2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **VZ1 before VZ2** (✅ VZ1 shipped 2026-10-09, VZ2 2026-10-16; the
     rationale is archived).
+- **VZ3 before Related blocks** (added 2026-10-17): the fourth way of the
+  critical item, the continuous calendar slowing to a crawl with several
+  levels open (`TASKS.md`), at the author's word: window the rows inside a
+  day, a stage of its own, planned first
+  ([`plans/virtualization.md`](./plans/virtualization.md), VZ3). A critical
+  bug comes before the queue.
 - **Related blocks after the queue** (added 2026-10-16, at the author's
   word: "include this on the Phase 1 roadmap"). It stands on semantic
   search (S1–S4): the same model, vectors and search, so it waits for
