@@ -12,6 +12,7 @@ import { followSpellcheckAcrossWindows } from './lib/spellcheck.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { holdWebLinkClicks } from './lib/web-link-clicks.js'
+import { installCssGlyphs } from './lib/css-glyphs.js'
 // The code face, bundled (design-system D46): regular and medium, each in
 // subsets the browser loads only for the characters a page uses.
 import '@fontsource/ibm-plex-mono/400.css'
@@ -37,6 +38,9 @@ listenForGraphChanges()
 
 // A web link opens on Cmd+click alone, never by Chromium's own click.
 holdWebLinkClicks()
+
+// The icons CSS draws, as the web link's mark (lib/css-glyphs.ts).
+installCssGlyphs()
 
 // Quick capture's window loads the same page at `#capture` (W2,
 // docs/plans/tabs-and-windows.md): one row, on a clear window.

@@ -2747,6 +2747,24 @@ code.inline-code {
   cursor: inherit;
 }
 
+/* The mark after a web link, its label or its address (your answer,
+   2026-10-16): Fluent's `open`, drawn by CSS (D100), so it stays out of the
+   text the row saves, and a caret after the link stands after it. In the
+   link's ink, a step lighter, at the size of a lowercase letter, sitting
+   on the baseline. */
+.auto-link::after,
+.web-link::after {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.15em;
+  background-color: currentColor;
+  opacity: 0.7;
+  -webkit-mask: var(--glyph-open) center / contain no-repeat;
+  mask: var(--glyph-open) center / contain no-repeat;
+}
+
 /* Workspace setup — first-launch + missing-workspace screen */
 .workspace-setup {
   position: fixed;

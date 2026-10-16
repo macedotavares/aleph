@@ -277,7 +277,28 @@ export function editorPlaces(el: HTMLElement, node: Node, offset: number): Caret
   const { before, after } = placesAt(node, offset)
   if (!before && !after) return measureInMirror(el, '', 0, false, { left: 0, top: 0 })
   const lines = linesAt(node, el)
-  return { before: before && onLine(before, lines), after: after && onLine(after, lines) }
+  return pastWebLinkMark(node, offset, { before: before && onLine(before, lines), after: after && onLine(after, lines) })
+}
+
+/**
+ * At a labelled web link's end, the caret stands past its mark, the icon
+ * CSS draws after it (design-system D100, your answer of 2026-10-16), since
+ * what is typed there lands beside the link. The link's last box holds the
+ * mark. A bare address keeps its caret before the mark: typing at its end
+ * goes on with the address.
+ */
+function pastWebLinkMark(node: Node, offset: number, places: CaretPlaces): CaretPlaces {
+  const link = (node instanceof Element ? node : node.parentElement)?.closest('.web-link') ?? null
+  if (link === null) return places
+  const rest = document.createRange()
+  rest.selectNodeContents(link)
+  rest.setStart(node, offset)
+  if (rest.toString().replace(/\u200b/gu, '') !== '') return places
+  const rects = link.getClientRects()
+  const end = rects[rects.length - 1]
+  if (end === undefined) return places
+  const past = (b: CaretBox | null) => (b !== null && Math.abs(b.top + b.height / 2 - (end.top + end.height / 2)) < b.height / 2 ? { ...b, x: end.right } : b)
+  return { before: past(places.before), after: past(places.after) }
 }
 
 /** The caret's place in a pill or the + row: the slot marker `el` holds. */

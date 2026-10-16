@@ -189,6 +189,42 @@ test('an address pasted alone is a web link to itself, its label edited in place
   }
 })
 
+test('a web link, labelled or bare, shows its mark after it, and a caret at a labelled link’s end stands past it', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    // Fluent's `open`, drawn by CSS after the link: no text in the row.
+    const mark = (sel: string) =>
+      page.locator(sel).first().evaluate((el) => {
+        const after = getComputedStyle(el, '::after')
+        return { mask: after.maskImage.startsWith('url("data:image/svg+xml'), width: parseFloat(after.width) }
+      })
+    expect((await mark('a.web-link')).mask).toBe(true)
+    await expect(row(page, /^see/)).toHaveText('see the site now')
+    // A bare address takes it too, once it is a link.
+    await row(page, /^read/).click()
+    await page.keyboard.type(' at https://z.example.org then')
+    await expect(page.locator('.auto-link')).toHaveText('https://z.example.org')
+    expect((await mark('.auto-link')).mask).toBe(true)
+
+    // A click past the label's end: the caret stands after the mark.
+    const see = row(page, /^see/)
+    const end = (await textBox(see, 'the site')).end
+    await page.mouse.click(end.x + 2, end.y)
+    await page.waitForTimeout(150)
+    const at = await page.evaluate(() => ({
+      link: document.querySelector('a.web-link')!.getBoundingClientRect().right,
+      caret: document.querySelector('.drawn-caret')!.getBoundingClientRect(),
+    }))
+    expect(Math.abs(at.caret.left + at.caret.width / 2 - at.link)).toBeLessThanOrEqual(1.5)
+    await page.keyboard.type('!')
+    await saved(ws, '*** see [[https://example.com/a][the site]]! now')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the Link picker takes an address, opens on a link’s own, and takes it off', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
