@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, generateKeyBetween, readDayHeading } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import {
@@ -386,15 +386,27 @@ export function useOutlinerDnD({
       }
     }
 
+    /**
+     * Only a day holds rows: Calendar, a year and a month hold the calendar.
+     * A drop among calendar rows (between two days of the continuous
+     * calendar, or of a month's page) would land under Calendar or the
+     * month, and one into a year's or a month's row under it.
+     */
+    function intoCalendarLevel(target: { newParentId: string; newParentPlacementId: string | null }): boolean {
+      if (target.newParentId === DAYS_BLOCK_ID) return true
+      const rows = model.visible()
+      if (rows.some((r) => r.parentBlockId === target.newParentId && r.calendar)) return true
+      const parent = target.newParentPlacementId === null ? undefined : rows.find((r) => r.placementId === target.newParentPlacementId)
+      return parent !== undefined && parent.calendar && readDayHeading(parent.content) === null
+    }
+
     // The Library files itself (O7): a drag neither lands a row at its top
     // level nor takes one out of it. Reordering inside it is fine.
     function computeDropTarget(clientX: number, clientY: number): DropTarget | null {
       const target = computeDropTargetAnywhere(clientX, clientY)
       const state = stateRef.current
       if (!target || !state || target.kind !== 'placement' || target.invalid) return target
-      // Only a day holds rows: between two days of the continuous calendar
-      // (VZ2) a row would land under Calendar itself.
-      if (target.newParentId === DAYS_BLOCK_ID) return { ...target, invalid: true }
+      if (intoCalendarLevel(target)) return { ...target, invalid: true }
       const intoTop = target.newParentId === LIBRARY_BLOCK_ID
       const fromTop = state.startParentBlockIds.includes(LIBRARY_BLOCK_ID)
       const allFromTop = state.startParentBlockIds.every((p) => p === LIBRARY_BLOCK_ID)

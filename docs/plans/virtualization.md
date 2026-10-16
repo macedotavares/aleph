@@ -518,8 +518,8 @@ As planned, with what building it taught:
 - **Dragging**: rows under a day heading are the page's tree for a drop
   (`inPageTree`), though the heading itself is marked as no tree position;
   a drop whose parent would be Calendar itself, between two days, is
-  refused. A drop between two days on a month's page still lands under the
-  month, as before VZ2 (filed under Calendar & dates).
+  refused, and so, since the same night, is one between two days on a
+  month's page or into a year's or a month's row (`intoCalendarLevel`).
 - **The trail** reads a titleless page's rows from the start, names its
   first row as a day, and leaves out rows listed in a References or Walks
   section under a row.
