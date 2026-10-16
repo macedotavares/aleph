@@ -48,7 +48,7 @@ function setup() {
   noon.setDate(noon.getDate() - 1)
   noon.setHours(12, 0, 0, 0)
   let t = noon.getTime()
-  let prefs: Preferences = { recordWalks: true, keymap: {}, previewSites: {} }
+  let prefs: Preferences = { recordWalks: true, keymap: {}, previewSites: {}, previewReadAhead: true }
   const preferences: PreferenceStore = { get: () => prefs, set: p => { prefs = { ...prefs, ...p } } }
   const walks = createWalkLog(openWalksDb(dir), { preferences, now: () => t })
   const ctx: Ctx = { db, requestOrgSync: () => {}, walks }

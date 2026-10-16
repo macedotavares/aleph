@@ -141,6 +141,9 @@ declare global {
       getPreviewSites(): Promise<PreviewSites>
       setPreviewSite(site: string, answer: boolean | null): Promise<void>
       linkPreview(url: string): Promise<LinkPreview | null>
+      linkOffer(url: string): Promise<boolean>
+      getPreviewReadAhead(): Promise<boolean>
+      setPreviewReadAhead(on: boolean): Promise<void>
       onPreviewSitesChanged(callback: (sites: PreviewSites) => void): () => void
     }
   }
@@ -390,6 +393,32 @@ export function onPreviewSitesChanged(callback: (sites: PreviewSites) => void): 
   return typeof window.aleph === 'undefined' || typeof window.aleph.onPreviewSitesChanged !== 'function'
     ? () => {}
     : window.aleph.onPreviewSitesChanged(callback)
+}
+
+/**
+ * Whether to ask about a link's site (MD3): the main process reads its page
+ * first, unless Settings › Previews turns that off. Never under test.
+ */
+export async function linkOffer(url: string): Promise<boolean> {
+  try {
+    return await window.aleph.linkOffer(url)
+  } catch {
+    return false
+  }
+}
+
+/** Settings › Previews › Read pages before asking. */
+export async function getPreviewReadAhead(): Promise<boolean> {
+  try {
+    return await window.aleph.getPreviewReadAhead()
+  } catch {
+    return true
+  }
+}
+
+export async function setPreviewReadAhead(on: boolean): Promise<void> {
+  if (typeof window.aleph === 'undefined') return
+  await window.aleph.setPreviewReadAhead(on)
 }
 
 /** A link's preview, fetched by the main process for a site said yes to (MD3). */

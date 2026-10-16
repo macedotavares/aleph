@@ -611,11 +611,16 @@ that holds pills or chips puts their canonical syntax on the clipboard
   whatever its label, shows, under it, a YouTube or Vimeo
   player (YouTube's privacy-enhanced one), or any other page's card, a
   bookmark: its title, two lines of its description and its site, its
-  image on the right, a click opening the page. Nothing is fetched from a
-  site before a yes: its first link asks "Show previews from youtube.com?"
-  (Show, Don't show), once, and the answer is kept in app data and listed
-  in Settings › Previews, a switch per site, where it changes or is
-  forgotten (the trash beside it). The main
+  image on the right, a click opening the page. A site's first link asks
+  "Show previews from youtube.com?" (Show, Don't show), once the row is
+  left, never while it is typed, and only when the page has something to
+  show: the main process reads it first (2026-10-16), a player's site
+  known from its address; a site said no to is never read. Settings ›
+  Previews › Read pages before asking (on by default) turns the read off,
+  and then the question comes unread and nothing is fetched from a site
+  before a yes. The answer is kept in app data and listed in Settings ›
+  Previews, a switch per site, where it changes or is forgotten (the
+  trash beside it). Quick capture's draft shows no embed. The main
   process fetches a card's page and image (6 s, 1 MB and 2 MB at most) and
   hands the image over as data, so the window reaches no site but a
   player's; the file keeps the link alone.

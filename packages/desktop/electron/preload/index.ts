@@ -182,11 +182,14 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
 
-  /** Web embeds (MD3): each site's answer, and a link's preview. */
+  /** Web embeds (MD3): each site's answer, a link's preview, and whether to ask about it. */
   getPreviewSites: (): Promise<Record<string, boolean>> => ipcRenderer.invoke('aleph:get_preview_sites'),
   setPreviewSite: (site: string, answer: boolean | null): Promise<void> =>
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
+  linkOffer: (url: string): Promise<boolean> => ipcRenderer.invoke('aleph:link_offer', url),
+  getPreviewReadAhead: (): Promise<boolean> => ipcRenderer.invoke('aleph:get_preview_read_ahead'),
+  setPreviewReadAhead: (on: boolean): Promise<void> => ipcRenderer.invoke('aleph:set_preview_read_ahead', on),
   onPreviewSitesChanged(callback: (sites: Record<string, boolean>) => void): () => void {
     const listener = (_e: unknown, sites: Record<string, boolean>) => callback(sites)
     ipcRenderer.on('aleph:preview-sites-changed', listener)

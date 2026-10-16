@@ -5,8 +5,9 @@
 // Record walks (TR2, docs/plans/trails.md), since the main process records
 // half the walk log itself; the custom shortcuts (K2,
 // docs/plans/custom-shortcuts.md), which quick capture's global key (W2)
-// will read here; and each site's answer about web previews (MD3), which the
-// main process checks before it fetches anything.
+// will read here; and each site's answer about web previews (MD3), with
+// whether a link's page is read before its site is asked, which the main
+// process checks before it fetches anything.
 //
 // One store per app, shared: each keeps the file in memory, so a second one
 // would write back what it read before the other's change.
@@ -25,9 +26,15 @@ export interface Preferences {
   keymap: Keymap
   /** Settings › Previews (MD3): each site's answer to "Show previews from …?". */
   previewSites: PreviewSites
+  /**
+   * Settings › Previews › Read pages before asking: a link's page is read
+   * before its site is asked, so the question comes only with something to
+   * show (2026-10-16). On unless turned off.
+   */
+  previewReadAhead: boolean
 }
 
-const DEFAULTS: Preferences = { recordWalks: true, keymap: {}, previewSites: {} }
+const DEFAULTS: Preferences = { recordWalks: true, keymap: {}, previewSites: {}, previewReadAhead: true }
 
 /** The previews' answers as stored, entries that aren't yes or no dropped. */
 function readPreviewSites(raw: unknown): PreviewSites {
@@ -56,6 +63,7 @@ function read(appDataDir: string): Preferences {
       recordWalks: typeof raw['recordWalks'] === 'boolean' ? raw['recordWalks'] : DEFAULTS.recordWalks,
       keymap: readKeymap(raw['keymap']),
       previewSites: readPreviewSites(raw['previewSites']),
+      previewReadAhead: typeof raw['previewReadAhead'] === 'boolean' ? raw['previewReadAhead'] : DEFAULTS.previewReadAhead,
     }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.

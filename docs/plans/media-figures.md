@@ -24,7 +24,9 @@ apart.
 - MD3: a link to a video, a post or a page shows under its row as a player
   or a preview card; asked once per site ("Show previews from
   youtube.com?"), the answer kept in Settings; nothing is fetched before a
-  yes (2026-10-08).
+  yes (2026-10-08). Revised 2026-10-16: the page is read before the site is
+  asked, so the question comes only with something to show, a setting that
+  can be turned off (MD3, the offer after the commit, below).
 
 ## MD1 — the figures
 
@@ -315,8 +317,9 @@ two)":
 - **Asked once per site**, by host without `www.`: "Show previews from
   youtube.com?" under the row, Show or Don't show. Kept in app data
   (`previewSites`); Settings › Previews lists them, to change or forget.
-- **Nothing fetched before a yes**: the main process checks the answer
-  before it reads anything, reads a card's page and image itself (6 s, 1
+- **Nothing fetched before a yes** (until 2026-10-16: the page is now read
+  before the question, unless turned off; see MD3, the offer after the
+  commit): the main process checks the answer before it reads anything, reads a card's page and image itself (6 s, 1
   MB, 2 MB) and hands the image over as a data URL; a player's frame loads
   only once shown.
 - **The file** keeps the link alone.
@@ -416,3 +419,35 @@ As planned above, with these particulars:
 - Tests: `link-preview.test.ts` (shared), `e2e/web-embeds.spec.ts` (a local
   server stands in for the web, and counts that nothing is read before
   Show). The player was checked by hand against YouTube.
+
+### MD3, the offer after the commit (2026-10-16)
+
+Your Inbox of 2026-10-16: the offer showed while the address was still
+being typed, before Aleph knew whether the page had anything to show.
+Your answer: "Read first", behind a setting that can be turned off.
+
+- **After the commit**: the embed reads the row's text as of when it was
+  last left (`OutlineItem` holds the text its editor had on focus,
+  `editingFrom`), so nothing shows, and nothing is read, while a link is
+  typed or pasted; the offer comes once the row is left (Enter, the
+  arrows, a click away). An embed already showing stays while the row is
+  edited, and follows the new link once the row is left. Quick capture's
+  draft is always being edited, so it shows none: its commit is Enter,
+  which files it.
+- **Read first** (`linkOffer` in `link-preview.ts`, the `link_offer`
+  channel): for a site not yet answered, the main process reads the page
+  (the same read and cache as a card's, image included) and the question
+  shows only when the page has a title or a description; a video site's
+  player is known from the address, so it asks with no read. A site said
+  no to is never read. After Show, the card comes from the cache.
+- **The setting**: Settings › Previews › Read pages before asking, a
+  switch, on by default (`previewReadAhead` in `app-preferences.json`).
+  Off, the question shows once the row is left, the page unread, and
+  nothing is fetched from a site before a yes, as before. The page's lead
+  no longer promises that.
+- **Which links**: a link in Org's form alone on the row, whatever its
+  label, counts as an address does (`soleWebLink`), since a pasted
+  address is written as one (the same day).
+- Tests: `e2e/web-embeds.spec.ts` (the read before the question, a page
+  with nothing to show never asking, nothing shown or read while typing,
+  the setting off, an answer in one window reaching another).

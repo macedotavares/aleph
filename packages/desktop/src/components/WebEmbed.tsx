@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { playerUrlOf, previewSiteOf, readWebLinkAt, type LinkPreview } from '@aleph/shared'
-import { linkPreview, openUrl } from '../lib/ipc.js'
+import { linkOffer, linkPreview, openUrl } from '../lib/ipc.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { answerPreviewSite, usePreviewSites } from '../lib/preview-sites.js'
 
 // A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
 // text is one web link, a video site's player or a page's preview card.
-// Nothing is fetched from a site before a yes: the first link from one asks
-// "Show previews from youtube.com?", once, and the answer is kept, and
-// listed in Settings › Previews.
+// The first link from a site asks "Show previews from youtube.com?", once,
+// and the answer is kept, and listed in Settings › Previews. The question
+// comes once the row is left, with something to show: the main process
+// reads the page first, unless Settings › Previews turns that off, and then
+// nothing is fetched from a site before a yes (your answer, 2026-10-16).
 
 /**
  * The web link a row's whole text is, or null: an address, or one link in
@@ -63,6 +65,36 @@ function Preview({ url }: { url: string }) {
   return preview ? <Card preview={preview} /> : null
 }
 
+/** The question about a link's site, once the main process says there is something to show. */
+function Offer({ url, site }: { url: string; site: string }) {
+  const [offered, setOffered] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    setOffered(false)
+    void linkOffer(url).then(yes => {
+      if (!cancelled) setOffered(yes)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [url])
+  if (!offered) return null
+  return (
+    <div className="web-embed" contentEditable={false}>
+      <div className="web-embed-ask">
+        <span>Show previews from {site}?</span>
+        <button type="button" className="btn" onClick={() => void answerPreviewSite(site, true)}>
+          Show
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={() => void answerPreviewSite(site, false)}>
+          Don’t show
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** `content` is the row's text as of when it was last left, so nothing shows or is read while a link is typed. */
 export function WebEmbed({ content }: { content: string }) {
   const sites = usePreviewSites()
   const url = soleWebLink(content)
@@ -70,21 +102,10 @@ export function WebEmbed({ content }: { content: string }) {
   if (url === null || site === null) return null
   const answer = sites[site]
   if (answer === false) return null
+  if (answer !== true) return <Offer url={url} site={site} />
   return (
     <div className="web-embed" contentEditable={false}>
-      {answer === true ? (
-        <Preview url={url} />
-      ) : (
-        <div className="web-embed-ask">
-          <span>Show previews from {site}?</span>
-          <button type="button" className="btn" onClick={() => void answerPreviewSite(site, true)}>
-            Show
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => void answerPreviewSite(site, false)}>
-            Don’t show
-          </button>
-        </div>
-      )}
+      <Preview url={url} />
     </div>
   )
 }

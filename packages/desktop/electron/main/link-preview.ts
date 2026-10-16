@@ -1,9 +1,13 @@
-// Web embeds (MD3, docs/plans/media-figures.md): a link's preview, fetched
-// by the main process only for a site the person said yes to. A video site
-// is its player, which the renderer frames; any other page is read for its
-// title, description and image, the image fetched here too and handed over
-// as a data URL, so the renderer reaches no site itself. Kept for the
-// session.
+// Web embeds (MD3, docs/plans/media-figures.md): a link's preview, shown
+// only for a site the person said yes to. A video site is its player, which
+// the renderer frames; any other page is read for its title, description
+// and image, the image fetched here too and handed over as a data URL, so
+// the renderer reaches no site itself. Kept for the session.
+//
+// Before the site is asked, its page is read, so the question comes only
+// with something to show (your answer, 2026-10-16), unless Settings ›
+// Previews turns that off; then nothing is fetched before a yes. A site said
+// no to is never read.
 
 import { net } from 'electron'
 import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
@@ -97,10 +101,8 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   }
 }
 
-/** The preview of `url`, or null: a site not said yes to is never fetched. */
-export function linkPreview(preferences: PreferenceStore | null, url: string): Promise<LinkPreview | null> {
-  const site = previewSiteOf(url)
-  if (site === null || preferences?.get().previewSites[site] !== true) return Promise.resolve(null)
+/** The read of `url`, once for the session; a page with nothing to show is read again next time. */
+function cachedRead(url: string, site: string): Promise<LinkPreview | null> {
   let known = cache.get(url)
   if (known === undefined) {
     known = read(url, site)
@@ -110,4 +112,25 @@ export function linkPreview(preferences: PreferenceStore | null, url: string): P
     cache.set(url, known)
   }
   return known
+}
+
+/** The preview of `url`, or null: none for a site not said yes to. */
+export function linkPreview(preferences: PreferenceStore | null, url: string): Promise<LinkPreview | null> {
+  const site = previewSiteOf(url)
+  if (site === null || preferences?.get().previewSites[site] !== true) return Promise.resolve(null)
+  return cachedRead(url, site)
+}
+
+/**
+ * Whether to ask about `url`'s site: when its page has something to show,
+ * read first; or at once, when pages aren't read before a yes. Never for a
+ * site already answered.
+ */
+export async function linkOffer(preferences: PreferenceStore | null, url: string): Promise<boolean> {
+  const site = previewSiteOf(url)
+  if (site === null) return false
+  const prefs = preferences?.get()
+  if (prefs?.previewSites[site] !== undefined) return false
+  if (prefs?.previewReadAhead === false) return true
+  return (await cachedRead(url, site)) !== null
 }

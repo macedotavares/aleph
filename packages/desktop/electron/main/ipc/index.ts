@@ -12,7 +12,7 @@ import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
 import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
-import { linkPreview } from '../link-preview.js'
+import { linkOffer, linkPreview } from '../link-preview.js'
 import { asWindow } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
@@ -262,8 +262,9 @@ export function registerIpc(deps: IpcDeps): void {
     refreshCaptureKey()
   })
 
-  // Web embeds (MD3, docs/plans/media-figures.md): each site's answer, and a
-  // link's preview, fetched here only for a site said yes to.
+  // Web embeds (MD3, docs/plans/media-figures.md): each site's answer, a
+  // link's preview, shown only for a site said yes to, and whether to ask
+  // about a link, its page read first unless that is turned off.
   ipcMain.handle('aleph:get_preview_sites', () => deps.preferences?.get().previewSites ?? {})
   ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) => {
     if (typeof site !== 'string' || site === '') return
@@ -276,4 +277,9 @@ export function registerIpc(deps: IpcDeps): void {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:preview-sites-changed', next)
   })
   ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(deps.preferences ?? null, String(url)))
+  ipcMain.handle('aleph:link_offer', (_e, url: string) => linkOffer(deps.preferences ?? null, String(url)))
+  ipcMain.handle('aleph:get_preview_read_ahead', () => deps.preferences?.get().previewReadAhead ?? true)
+  ipcMain.handle('aleph:set_preview_read_ahead', (_e, on: boolean) => {
+    deps.preferences?.set({ previewReadAhead: on === true })
+  })
 }

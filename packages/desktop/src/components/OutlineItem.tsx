@@ -349,6 +349,10 @@ function OutlineItemRow({
   // reason. The cost is one extra `getBlock` per row on bumps; cheap.
   // Early, because the task state below reads it too (O8).
   const { block: liveBlock } = useBlock(item.block.id)
+  // The row's text when its editor took focus, held while it has it: a web
+  // embed reads the text as of the row's last commit, so nothing shows or
+  // is read while a link is typed (your answer, 2026-10-16).
+  const [editingFrom, setEditingFrom] = useState<string | null>(null)
   // A code block (C3, docs/plans/code-and-type.md): its kind, header and
   // code from one source, the live block once it has loaded, else the
   // row's list. Taken from both, the kind could flip before the text did,
@@ -2195,9 +2199,11 @@ function OutlineItemRow({
       onRemoveLink={removeLink}
     />
   ) : undefined
-  // A row whose whole text is one web link: its player or card (MD3).
+  // A row whose whole text is one web link: its player or card (MD3), as of
+  // when the row was last left.
+  const committedContent = editingFrom ?? liveBlockContent
   const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(liveBlockContent) !== null ? <WebEmbed content={liveBlockContent} /> : undefined
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} /> : undefined
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3050,8 +3056,8 @@ function OutlineItemRow({
               }}
               onBeforeInput={handleBeforeInput}
               onInput={handleInputWithCloneWarning}
-              onFocus={handleFocusWithCloneWarning}
-              onBlur={() => { clearChipSelection(); void handleBlur() }}
+              onFocus={() => { setEditingFrom(liveBlockContent); handleFocusWithCloneWarning() }}
+              onBlur={() => { setEditingFrom(null); clearChipSelection(); void handleBlur() }}
               onMouseDown={handleDivMouseDown}
               onDoubleClick={e => {
                 const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
