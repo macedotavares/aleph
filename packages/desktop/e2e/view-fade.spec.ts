@@ -116,7 +116,12 @@ test.describe('views cross-fade', () => {
       expect(frames.some((f) => f.fading)).toBe(false)
       const first = frames.find((f) => f.title === 'Bravo one')!
       expect(first.rows.map((r) => r.text)).toEqual(['b1', 'b2'])
-      expect(first.rows[0]!.opacity).toBeLessThan(0.6)
+      // Still fading in when the title first shows, and opaque by the end: a
+      // row that popped in would be opaque from its first frame. The fade
+      // runs on the clock, so a slow first frame after the hoist finds it
+      // further along (0.6 at worst seen), and a bound below that was a
+      // frame-timing race (TASKS.md, Tests & tooling, 2026-10-15).
+      expect(first.rows[0]!.opacity).toBeLessThan(1)
       expect(frames[frames.length - 1]!.rows.every((r) => r.opacity === 1)).toBe(true)
     } finally {
       await ws.close()
