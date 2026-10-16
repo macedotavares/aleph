@@ -187,8 +187,8 @@ Rationale:
 - **Related blocks after the queue** (added 2026-10-16, at the author's
   word: "include this on the Phase 1 roadmap"). It stands on semantic
   search (S1–S4): the same model, vectors and search, so it waits for
-  nothing else. Its Decide first questions come before its plan becomes
-  code (RB, below).
+  nothing else. Its Decide first questions were answered the same day
+  (RB, below).
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -551,6 +551,11 @@ computed from the stored vectors with no model call.
    caret, or a copy. Dismissals: none in v1, and any later one is a mark in
    the file. Siblings left out. No Related on a day's heading. The fifth,
    tags in the text the model reads, the code answers: they are.
+   **Your answers, 2026-10-16:** Link copies the link to the clipboard,
+   and nothing is written until it is pasted; no dismissals in v1; every
+   sibling left out, the brief's default, chosen knowing that the
+   Library's nodes are all siblings of each other, as are a day's rows, so
+   none of them suggests another; no Related on a day's heading.
 2. **A parent's vector.** The brief aggregates own-text vectors so a
    parent's heading isn't counted twice; the stored vectors each carry
    their parent's heading in their path. Three ways: aggregate the stored
@@ -558,18 +563,20 @@ computed from the stored vectors with no model call.
    embed own-text documents beside them, a second set of vectors the
    brief rules out; or embed a parent's subtree as one document (S1's
    `subtree` variant, still in `documentText`), a model call per edit under
-   it. Recommended: the first, judged in RB1's evaluation.
+   it. Recommended: the first, judged in RB1's evaluation. **Your answer,
+   2026-10-16:** the first, averaging the stored vectors.
 3. **Where a parent's vector lives.** The brief's table in the index would
    be emptied by every rebuild of the index. Computed per query from the
    stored vectors, it needs no storage and no invalidation; kept, it goes
    in `vectors.db`. Recommended: per query, until the 100 ms target at
-   50,000 blocks says otherwise.
+   50,000 blocks says otherwise. **Your answer, 2026-10-16:** per query,
+   kept in `vectors.db` only if RB1's measurement misses the target.
 
 #### Proposed stages
 
 | Stage | What | Size | Status |
 |---|---|---|---|
-| RB1 | The brief's Phase 1: the shared types and tunables, the query in the main process and the worker, the Related section (entries through `OutlineItem`, as References' are), the Link action, the tests, and the dev-only evaluation script with its tf-idf cosine and weighted Jaccard columns | L | Planned, waits for Decide first |
+| RB1 | The brief's Phase 1: the shared types and tunables, the query in the main process and the worker, the Related section (entries through `OutlineItem`, as References' are), the Link action, the tests, and the dev-only evaluation script with its tf-idf cosine and weighted Jaccard columns | L | Planned; Decide first answered 2026-10-16 |
 | RB2 | The lexical signal, built only if RB1's evaluation shows blocks built around a rare term missing the others that hold it. Cmd+F's keyword half (FTS5's BM25, `services/global-search.ts`) is there to weigh against the brief's tf-idf table | M | Gated on RB1 |
 
 ### Parked in phase 1

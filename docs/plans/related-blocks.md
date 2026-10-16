@@ -75,6 +75,28 @@ disagree, as its §0 asks.
    which gives §9.2's preview and breadcrumb. The anchor the brief calls
    `Days` is the Calendar.
 
+## Your answers (2026-10-16)
+
+The roadmap's Decide first, answered the day the brief was filed. They
+settle the brief where it left a choice, and override it where they differ.
+
+- **Link** (§9.3, §15.1) copies the related block's link to the
+  clipboard. Related writes nothing, and nothing reaches the file until the
+  link is pasted.
+- **Dismissals** (§15.2): none in v1.
+- **Siblings** (§15.4): every sibling is left out, the brief's default,
+  chosen knowing that the Library's nodes are all siblings of each other,
+  as are a day's rows, so none of them suggests another.
+- **Days** (§15.5): no Related on a day's heading. Rows inside a day get it.
+- **Tags in the text** (§15.3): already there, in S1's document (note 3).
+- **A parent's vector** (§6.3): its own stored vector plus a decayed mean
+  per level of its descendants' stored vectors, three levels, with no
+  model call. Each stored vector carries its parent's heading, so a
+  parent's heading weighs a little more; RB1's evaluation judges it.
+- **Where it lives** (§5): computed per query from the stored vectors, with
+  no table and no dirty queue. It is kept in `vectors.db` only if RB1's
+  measurement misses the 100 ms target at 50,000 blocks.
+
 ---
 
 ## The brief: Related Blocks — Feature Specification
