@@ -85,6 +85,26 @@ export function registerIpc(deps: IpcDeps): void {
     // Its writes name its window (W1): the others refresh what they show.
     asWindow(event.sender.id, () => invokeChannel(channel, given)))
 
+  // Several calls in one round trip (2026-10-16): what a page asks in one
+  // tick, each row's reads as it mounts, crosses once. Each call runs as
+  // `aleph:invoke` runs it, in order and under its window; the answers come
+  // back together, each failure its call's own.
+  ipcMain.handle('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown>]>) => {
+    const started = calls.map(([channel, given]) => {
+      try {
+        return Promise.resolve(asWindow(event.sender.id, () => invokeChannel(channel, given)))
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    })
+    const settled = await Promise.allSettled(started)
+    return settled.map((s) =>
+      s.status === 'fulfilled'
+        ? { ok: true, value: s.value }
+        : { ok: false, error: s.reason instanceof Error ? s.reason.message : String(s.reason) },
+    )
+  })
+
   const invokeChannel = (channel: string, given: Record<string, unknown>): unknown => {
     const handler = HANDLERS[channel]
     if (handler === undefined) throw new Error(`Unknown channel: ${channel}`)

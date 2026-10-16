@@ -189,6 +189,12 @@ test('a search node pinned and on Home runs its query once after a write', async
         if (channel === 'execute_search_query') g.runs.push(args.blockId ?? '')
         return inner(event, channel, args)
       })
+      // Calls made in one tick cross together.
+      const many = handlers.get('aleph:invoke_many')!
+      handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, { blockId?: string }]>) => {
+        for (const [channel, args] of calls) if (channel === 'execute_search_query') g.runs.push(args.blockId ?? '')
+        return many(event, calls)
+      })
     })
     const runs = () => app.evaluate(() => (globalThis as unknown as { runs: string[] }).runs.length)
     await homeEditor(page, 'Call the plumber').click()

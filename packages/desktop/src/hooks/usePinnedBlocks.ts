@@ -6,18 +6,36 @@ import { useTopicVersion } from '../contexts/DataVersion.js'
 
 const PINNED_TOPIC = `children:${FAVORITES_BLOCK_ID}`
 
+// One read per version, shared (2026-10-16): every row asks whether its
+// block is pinned (`useIsPinned`), and each read the whole list for itself,
+// one call a row as a page mounted.
+let shared: { version: number; read: Promise<BlockWithPlacement[]>; rows: BlockWithPlacement[] | null } | null = null
+
+function readPinned(version: number): { read: Promise<BlockWithPlacement[]>; rows: BlockWithPlacement[] | null } {
+  if (shared === null || shared.version !== version) {
+    const entry: { version: number; read: Promise<BlockWithPlacement[]>; rows: BlockWithPlacement[] | null } = {
+      version,
+      read: localDataService.getPinnedBlocks(),
+      rows: null,
+    }
+    entry.read.then((rows) => { entry.rows = rows }, () => { if (shared === entry) shared = null })
+    shared = entry
+  }
+  return shared
+}
+
 export function usePinnedBlocks() {
   const version = useTopicVersion(PINNED_TOPIC)
-  const [items, setItems] = useState<BlockWithPlacement[]>([])
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState<BlockWithPlacement[]>(() => readPinned(version).rows ?? [])
+  const [loading, setLoading] = useState(() => readPinned(version).rows === null)
 
   useEffect(() => {
     let cancelled = false
-    localDataService.getPinnedBlocks().then((rows) => {
+    readPinned(version).read.then((rows) => {
       if (cancelled) return
       setItems(rows)
       setLoading(false)
-    })
+    }, () => {})
     return () => {
       cancelled = true
     }

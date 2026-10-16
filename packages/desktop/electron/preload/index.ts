@@ -16,6 +16,10 @@ const api = {
   invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
     return ipcRenderer.invoke('aleph:invoke', channel, args ?? {}) as Promise<T>
   },
+  /** Several calls in one round trip, each answered as `invoke` answers it. */
+  invokeMany(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>> {
+    return ipcRenderer.invoke('aleph:invoke_many', calls)
+  },
 
   /**
    * Hear about every write the main process makes, whoever made it (see

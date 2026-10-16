@@ -94,6 +94,7 @@ declare global {
   interface Window {
     aleph: {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
+      invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>>
       onGraphChanged(callback: (change: { from: number[] }) => void): () => void
       onNewTab(callback: () => void): () => void
       onOpenBlock(callback: (blockId: string) => void): () => void
@@ -167,7 +168,52 @@ function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> 
   if (local !== undefined) return local as Promise<T>
   // A past version in view: the call answers from it (H2).
   const atVersion = historyScope()
-  return window.aleph.invoke<T>(channel, atVersion === null ? args : { ...(args ?? {}), atVersion })
+  return send<T>(channel, atVersion === null ? args : { ...(args ?? {}), atVersion })
+}
+
+// The calls made in one tick cross to the main process in one round trip
+// (2026-10-16): a page's rows each read their block, fields and counts as
+// they mount, seven calls a row, and a day of the continuous calendar
+// mounting a hundred rows sent seven hundred messages, whose answers each
+// rendered on their own. Batched, they run in the order made and come back
+// together. A call alone in its tick goes as it always did.
+interface Queued {
+  channel: string
+  args: Record<string, unknown>
+  resolve: (value: unknown) => void
+  reject: (reason: unknown) => void
+}
+
+let queued: Queued[] | null = null
+
+function send<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
+  if (typeof window.aleph.invokeMany !== 'function') return window.aleph.invoke<T>(channel, args)
+  return new Promise<T>((resolve, reject) => {
+    if (queued === null) {
+      queued = []
+      queueMicrotask(flush)
+    }
+    queued.push({ channel, args: args ?? {}, resolve: resolve as (value: unknown) => void, reject })
+  })
+}
+
+function flush(): void {
+  const calls = queued ?? []
+  queued = null
+  if (calls.length === 1) {
+    const only = calls[0]!
+    window.aleph.invoke(only.channel, only.args).then(only.resolve, only.reject)
+    return
+  }
+  window.aleph.invokeMany!(calls.map((c) => [c.channel, c.args])).then(
+    (answers) => calls.forEach((c, i) => {
+      const a = answers[i]
+      if (a?.ok === true) c.resolve(a.value)
+      // Worded as a lone call's failure reads.
+      else c.reject(new Error(`Error invoking remote method 'aleph:invoke': Error: ${a?.error ?? 'no answer'}`))
+    }),
+    (err: unknown) => calls.forEach((c) => c.reject(err)),
+  )
 }
 
 /** Called after any write in the main process. Returns the unsubscribe. */
