@@ -51,20 +51,23 @@ test('a link alone on a row asks once per site, fetches nothing before a yes, th
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
 ${drawer('md300000-0000-4000-a000-000000000001')}*** Read ${origin}/moss later
-${drawer('md300000-0000-4000-a000-000000000002')}`
+${drawer('md300000-0000-4000-a000-000000000002')}*** [[${origin}/moss][the moss guide]]
+${drawer('md300000-0000-4000-a000-000000000003')}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
     const ask = page.locator('.web-embed-ask')
-    // Only the row that is the link alone asks.
-    await expect(ask).toHaveCount(1)
-    await expect(ask).toContainText('Show previews from 127.0.0.1?')
+    // Only the rows that are a link alone ask: an address, or one in Org's
+    // form, as a pasted address is written.
+    await expect(ask).toHaveCount(2)
+    await expect(ask.first()).toContainText('Show previews from 127.0.0.1?')
     await page.waitForTimeout(500)
     expect(requests).toEqual([])
 
-    await ask.getByRole('button', { name: 'Show', exact: true }).click()
-    const card = page.locator('.web-embed-card')
+    await ask.first().getByRole('button', { name: 'Show', exact: true }).click()
+    const card = page.locator('.web-embed-card').first()
+    await expect(page.locator('.web-embed-card')).toHaveCount(2)
     await expect(card.locator('.web-embed-card-title')).toHaveText('A Field Guide to Moss')
     await expect(card.locator('.web-embed-card-description')).toHaveText('Forty kinds, and where they grow.')
     await expect(card.locator('.web-embed-card-site')).toHaveText('Moss Society')

@@ -607,7 +607,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   pulses. A hoisted PDF lists its clippings under References, wherever they
   are.
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
-  whose whole text is one web link shows, under it, a YouTube or Vimeo
+  whose whole text is one web link, an address or a link in Org's form
+  whatever its label, shows, under it, a YouTube or Vimeo
   player (YouTube's privacy-enhanced one), or any other page's card, a
   bookmark: its title, two lines of its description and its site, its
   image on the right, a click opening the page. Nothing is fetched from a
@@ -2635,7 +2636,11 @@ clone row duplicates as a copy.
   row, the hoisted title, a value cell, a note.
 - **Links**: `[[id:…][…]]` text pasted in is saved as typed, so it is a real
   link in the file, and a copy of text holding a pill or a chip keeps its
-  links (A3). Web addresses stay text. A web address pasted over a
+  links (A3). A web address pasted alone is a web link to itself, its
+  label the text as pasted and edited in place as any label (2026-10-16):
+  `[[https://…]]` in the file, Org's link with no description, or
+  `[[https://example.org][example.org]]` for an address with no scheme;
+  one holding a bracket stays text. A web address pasted over a
   selection links it (§5.2).
 
 Not built: reading `text/html` from other apps (Notion's or Docs' lists),

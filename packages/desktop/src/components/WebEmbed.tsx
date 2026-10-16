@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
+import { playerUrlOf, previewSiteOf, readWebLinkAt, type LinkPreview } from '@aleph/shared'
 import { linkPreview, openUrl } from '../lib/ipc.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { answerPreviewSite, usePreviewSites } from '../lib/preview-sites.js'
@@ -10,9 +10,15 @@ import { answerPreviewSite, usePreviewSites } from '../lib/preview-sites.js'
 // "Show previews from youtube.com?", once, and the answer is kept, and
 // listed in Settings › Previews.
 
-/** The web link a row's whole text is, or null. */
+/**
+ * The web link a row's whole text is, or null: an address, or one link in
+ * Org's form, as a pasted address is written (2026-10-16), whatever its label.
+ */
 export function soleWebLink(content: string): string | null {
-  const segments = splitUrlSegments(content.trim())
+  const trimmed = content.trim()
+  const web = readWebLinkAt(trimmed, 0)
+  if (web !== null) return web.end === trimmed.length ? web.href : null
+  const segments = splitUrlSegments(trimmed)
   return segments.length === 1 && segments[0]!.kind === 'url' ? normalizeAutoLinkUrl(segments[0]!.value) : null
 }
 

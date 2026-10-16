@@ -44,7 +44,7 @@ import { findTriggerQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
-import { ROWS_CLIPBOARD_MIME, pasteHasStructure } from '@aleph/shared'
+import { ROWS_CLIPBOARD_MIME, formatOrgWebLink, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -1363,8 +1363,13 @@ export function useBlockEditor({
             return
           }
         }
-        if (!inCode && (text.includes('[[id:') || text.includes('[[file:') || hasWebLink(text))) {
-          insertContentAtCursor(el, text)
+        // A web address alone lands as a web link to itself, its label the
+        // text as pasted, so the label is edited in place as any labelled
+        // link's (your answer, 2026-10-16). In the file it is Org's link,
+        // `[[url]]` when the label is the address (`formatOrgWebLink`).
+        const pasted = address !== null ? formatOrgWebLink(address, text.trim()) : text
+        if (!inCode && (pasted.includes('[[id:') || pasted.includes('[[file:') || hasWebLink(pasted))) {
+          insertContentAtCursor(el, pasted)
           if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
           const content = serializeEditorDOM(el)
           updateTextEdit(blockId, content, null)

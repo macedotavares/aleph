@@ -160,6 +160,35 @@ test('an address pasted over selected text links it, undone in one step', async 
   }
 })
 
+test('an address pasted alone is a web link to itself, its label edited in place', async () => {
+  const ws = await launchWith(SOURCE)
+  const { app, page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator('.outline-item-add-row').first().click()
+    await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveCount(1)
+    await app.evaluate(({ clipboard }) => clipboard.writeText('https://pasted.example.com/page'))
+    await page.keyboard.press('Meta+v')
+    // Org's link with no description: Emacs shows the address, as before.
+    await saved(ws, '*** [[https://pasted.example.com/page]]\n')
+    const pasted = page.locator('a.web-link', { hasText: 'https://pasted.example.com/page' })
+    await expect(pasted).toHaveCount(1)
+    // The label is the text as pasted, and takes typing inside it.
+    const box = await textBox(pasted, 'pasted')
+    await page.mouse.click(box.start.x - 1, box.start.y)
+    await page.keyboard.type('my ')
+    await saved(ws, '*** [[https://pasted.example.com/page][https://my pasted.example.com/page]]\n')
+    // With no scheme, the label keeps the text as pasted.
+    await page.locator('.outline-item-add-row').first().click()
+    await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveText('')
+    await app.evaluate(({ clipboard }) => clipboard.writeText('example.org'))
+    await page.keyboard.press('Meta+v')
+    await saved(ws, '*** [[https://example.org][example.org]]\n')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the Link picker takes an address, opens on a link’s own, and takes it off', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
