@@ -168,15 +168,31 @@ function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> 
   if (local !== undefined) return local as Promise<T>
   // A past version in view: the call answers from it (H2).
   const atVersion = historyScope()
-  return send<T>(channel, atVersion === null ? args : { ...(args ?? {}), atVersion })
+  // A past version's reads come from git, slower than the index's.
+  if (atVersion !== null) return window.aleph.invoke<T>(channel, { ...(args ?? {}), atVersion })
+  return BATCHED.has(channel) ? send<T>(channel, args) : window.aleph.invoke<T>(channel, args)
 }
 
-// The calls made in one tick cross to the main process in one round trip
-// (2026-10-16): a page's rows each read their block, fields and counts as
-// they mount, seven calls a row, and a day of the continuous calendar
-// mounting a hundred rows sent seven hundred messages, whose answers each
-// rendered on their own. Batched, they run in the order made and come back
-// together. A call alone in its tick goes as it always did.
+// The reads a row makes as it mounts cross to the main process in one round
+// trip per tick (2026-10-16): seven calls a row, and a day of the continuous
+// calendar mounting a hundred rows sent seven hundred messages, whose
+// answers each rendered on their own. Batched, they run in the order made
+// and come back together. Only these: each is a read of the index, answered
+// at once, so none holds the others back, as a search on the semantic
+// worker would. A call alone in its tick goes as it always did.
+const BATCHED = new Set([
+  'get_block',
+  'get_block_properties',
+  'get_rendering_count',
+  'get_place_count',
+  'get_reference_count',
+  'is_clone_placement',
+  'get_children',
+  'get_children_of',
+  'get_block_breadcrumbs',
+  'get_pinned_blocks',
+  'list_day_walks',
+])
 interface Queued {
   channel: string
   args: Record<string, unknown>
