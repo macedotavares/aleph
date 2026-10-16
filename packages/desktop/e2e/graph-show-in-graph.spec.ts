@@ -96,3 +96,42 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
     await ws.close()
   }
 })
+
+test('the graph takes in a write, made while it was hidden or while it shows', async () => {
+  // Your report, 2026-10-16: a row cloned into today showed in the graph
+  // only after a restart. The graph read its data again on its own topic,
+  // which Reset layout alone bumped.
+  const A = 'gs000000-0000-4000-a000-0000000000b1'
+  const B = 'gs000000-0000-4000-a000-0000000000b2'
+  const C = 'gs000000-0000-4000-a000-0000000000b3'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
+${drawer('gs000000-0000-4000-a000-0000000000a1')}*** Alpha
+${drawer(A)}*** Beta
+${drawer(B)}*** Gamma
+${drawer(C)}`)
+  try {
+    const { page } = ws
+    const link = (from: string, to: string, text: string) =>
+      page.evaluate(([id, content]) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph
+        .invoke('update_block', { id, content, blockType: null, labels: 'now' }), [from, `${text} [[id:${to}][x]]`])
+    const has = async (id: string) => (await waitForGraph(page)).nodes.some((n) => n.id === id)
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    expect(await has(A)).toBe(false)
+    // Written while the graph is hidden: there at the next show.
+    await gotoSection(page, 'Home')
+    await link(B, A, 'Beta')
+    await page.waitForTimeout(1500)
+    await gotoSection(page, 'Graph')
+    await expect.poll(() => has(A)).toBe(true)
+    expect(await has(B)).toBe(true)
+    // Written while it shows: there once the writes pause.
+    expect(await has(C)).toBe(false)
+    await link(C, A, 'Gamma')
+    await expect.poll(() => has(C), { timeout: 5000 }).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})

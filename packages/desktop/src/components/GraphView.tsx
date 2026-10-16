@@ -257,7 +257,7 @@ interface GraphViewProps {
 }
 
 export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps = {}) {
-  const { data, loading, error } = useGraphData()
+  const { data, loading, error } = useGraphData(shown)
   const shownRef = useRef(shown)
   shownRef.current = shown
   // Bumped when a deferred rebuild is due; the build effect depends on it.
