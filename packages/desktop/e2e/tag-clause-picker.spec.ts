@@ -1,7 +1,10 @@
 // A search node's tag clause, its picker (TASKS.md, Search, 2026-10-15):
 // the field shows its caret, which the field's own layer painted over in
-// every `PickerPopover`.
+// every `PickerPopover`; and a tag not made yet is offered last, as
+// "Create #name", which makes the tag and names it in the clause.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
@@ -62,6 +65,30 @@ test('the tag picker’s field shows the drawn caret', async () => {
     await openTagPicker(page)
     await page.keyboard.type('bo')
     expect(await caretPainted(page)).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the tag picker makes a tag it names, last in its list', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await openTagPicker(page)
+    await page.keyboard.type('meeting notes')
+    await expect(page.locator('.picker-item').last()).toHaveText('Create #meeting notes')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.search-clause-row').last().locator('.search-clause-chip')).toHaveText(['meeting notes'])
+    // The tag is a block under Tags, and the clause names it in the query.
+    await expect.poll(() => {
+      const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+      return /^\*\*\* meeting_notes$/mu.test(text) && /:QUERY: .*meeting_notes/u.test(text)
+    }, { timeout: 5000 }).toBe(true)
+    // The picker stays open with its query, the new tag picked in it; an
+    // existing tag offers no Create entry.
+    await expect(page.locator('.picker-item', { hasText: 'meeting notes' })).toHaveCount(1)
+    await page.locator('.picker-search').fill('book')
+    await expect(page.locator('.picker-item')).toHaveText(['book'])
   } finally {
     await ws.close()
   }

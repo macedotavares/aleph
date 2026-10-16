@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, displayTagName, formatDateValue, isThisNode, parseDateValue } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, displayTagName, formatDateValue, isThisNode, parseDateValue } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -282,6 +282,9 @@ export function SearchClauseRow({
 // Tag clause: an op select and the shared chip picker over every tag.
 // ---------------------------------------------------------------------------
 
+/** A picker entry that makes the tag it names. */
+const CREATE_TAG = 'create:'
+
 function TagClauseEditor({
   clause,
   allowedTags,
@@ -315,7 +318,25 @@ function TagClauseEditor({
   const load = async (query: string): Promise<PickerItem[]> => {
     const tags = await localDataService.searchTags(query)
     const shown = allowedTags ? tags.filter((t) => allowedTags.has(t) || clause.tags.includes(t)) : tags
-    return shown.map((t) => ({ id: t, label: displayTagName(t) }))
+    const items: PickerItem[] = shown.map((t) => ({ id: t, label: displayTagName(t) }))
+    // A tag not made yet, last, as the tag menu offers it: the clause can
+    // name a tag before any block carries it (TASKS.md, 2026-10-15). Not
+    // where a field clause narrows the tags to those binding its field,
+    // which a new tag binds none of.
+    const typed = canonicalTagName(query)
+    if (typed !== '' && allowedTags === null && !tags.includes(typed)) {
+      items.push({ id: `${CREATE_TAG}${typed}`, label: `Create #${displayTagName(typed)}` })
+    }
+    return items
+  }
+
+  const pick = async (item: PickerItem) => {
+    let tag = item.id
+    if (tag.startsWith(CREATE_TAG)) {
+      tag = tag.slice(CREATE_TAG.length)
+      await localDataService.getOrCreateTagBlock(tag)
+    }
+    await tryChange(clause.op, clause.not, [...clause.tags, tag])
   }
 
   return (
@@ -345,7 +366,7 @@ function TagClauseEditor({
           emptyText="No tags."
           selected={clause.tags.map((t) => ({ id: t, label: displayTagName(t) }))}
           load={load}
-          onPick={(item) => void tryChange(clause.op, clause.not, [...clause.tags, item.id])}
+          onPick={(item) => void pick(item)}
           onRemove={(item) => {
             setError(null)
             onChange({ tags: clause.tags.filter((t) => t !== item.id) })
