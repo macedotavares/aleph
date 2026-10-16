@@ -4,6 +4,12 @@
 // (`semantic/cmdf-graded.test.ts`): today's two lists put a right result
 // first in 10 of them, meaning alone in 17, meaning lifted by the query's
 // words in 19.
+//
+// A query found whole as a phrase lifts a result further, a block's own
+// text most, and a tag breaks a tie (TASKS.md, Search, 2026-10-15: "porque
+// é que deixei" put a sentence holding its words before the tagged node
+// named by them). Queries of one word take no phrase lift: their phrase is
+// their word, which the word lift counts already.
 
 /** A block either half found for the query. */
 export interface RankCandidate {
@@ -12,6 +18,13 @@ export interface RankCandidate {
   cosine: number | null
   /** The share of the query's words it holds (`sharedWordShare`). */
   words: number
+  /**
+   * The query found whole (`phraseRanges`): 1 in the block's own text, 0.5
+   * in its note alone, 0 nowhere or for a one-word query.
+   */
+  phrase: number
+  /** It carries a tag: between two results scoring the same, it goes first. */
+  tagged: boolean
   /** Named exactly what was typed, as its text or one of its other names: it comes first. */
   pinned: boolean
   /** Its place in the text search's list, or null where only meaning found it. */
@@ -20,6 +33,8 @@ export interface RankCandidate {
 
 /** How much holding every word of the query lifts a result's cosine. */
 export const WORD_LIFT = 0.1
+/** How much the query found whole in a block's own text lifts it. */
+export const PHRASE_LIFT = 0.1
 /** A result scoring further than this below the best is left out. */
 export const SCORE_MARGIN = 0.07
 
@@ -40,8 +55,9 @@ export function rankOneList(candidates: readonly RankCandidate[], limit: number)
     ranked = rest.filter((c) => c.textRank !== null).sort((a, b) => a.textRank! - b.textRank!)
   } else {
     const floor = Math.min(...cosines)
-    const score = (c: RankCandidate) => (c.cosine ?? floor) + WORD_LIFT * c.words
-    const sorted = [...rest].sort((a, b) => score(b) - score(a) || (a.textRank ?? Infinity) - (b.textRank ?? Infinity))
+    const score = (c: RankCandidate) => (c.cosine ?? floor) + WORD_LIFT * c.words + PHRASE_LIFT * c.phrase
+    const sorted = [...rest].sort((a, b) =>
+      score(b) - score(a) || Number(b.tagged) - Number(a.tagged) || (a.textRank ?? Infinity) - (b.textRank ?? Infinity))
     const best = sorted.length === 0 ? 0 : score(sorted[0]!)
     ranked = sorted.filter((c) => score(c) >= best - SCORE_MARGIN)
   }

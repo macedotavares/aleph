@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sameWord, sharedWordRanges, sharedWordShare } from './word-match.js'
+import { phraseRanges, sameWord, sharedWordRanges, sharedWordShare } from './word-match.js'
 
 describe('the words a result shares with a query', () => {
   it('match with accents and case ignored', () => {
@@ -43,7 +43,8 @@ describe('the words a result shares with a query', () => {
     expect(ranges.map(([s, e]) => text.slice(s, e))).toEqual(['Reuniões', 'reunião', 'outubro'])
     expect(sharedWordRanges(text, '')).toEqual([])
     // "a" and "de" say nothing beside "reunião"; alone, they are the query.
-    expect(sharedWordRanges('a reunião de equipa', 'a reunião').map(([s, e]) => 'a reunião de equipa'.slice(s, e))).toEqual(['reunião'])
+    expect(sharedWordRanges('a reunião de equipa', 'reunião de').map(([s, e]) => 'a reunião de equipa'.slice(s, e))).toEqual(['reunião de'])
+    expect(sharedWordRanges('a equipa da reunião', 'a reunião').map(([s, e]) => 'a equipa da reunião'.slice(s, e))).toEqual(['reunião'])
     expect(sharedWordRanges('a reunião de equipa', 'de').map(([s, e]) => 'a reunião de equipa'.slice(s, e))).toEqual(['de'])
     expect(sharedWordRanges('Plan the trip', 'planned trips').map(([s, e]) => 'Plan the trip'.slice(s, e))).toEqual(['trip'])
   })
@@ -56,3 +57,23 @@ describe('the share of the query a text holds', () => {
     expect(sharedWordShare('anything', 'a de em')).toBe(0)
   })
 })
+
+describe('the query found whole', () => {
+  const marked = (text: string, query: string) => sharedWordRanges(text, query).map(([s, e]) => text.slice(s, e))
+
+  it('is a run of its words in order, accents, case and a plural aside', () => {
+    const title = 'Porque é que deixei de organizar notas em pastas'
+    expect(phraseRanges(title, 'porque é que deixei').map(([s, e]) => title.slice(s, e))).toEqual(['Porque é que deixei'])
+    expect(phraseRanges(title, 'porque e que deixei')).toHaveLength(1)
+    expect(phraseRanges('organizar as notas', 'organizar notas')).toEqual([])
+    // A one-word query is no phrase: its word is its match.
+    expect(phraseRanges(title, 'pastas')).toEqual([])
+  })
+
+  it('is marked whole, its short words too, beside the words found alone', () => {
+    // Your words of 2026-10-15: the "é" was left out of the highlight.
+    expect(marked('Porque é que deixei de organizar notas em pastas', 'porque é que deixei')).toEqual(['Porque é que deixei'])
+    expect(marked('escrevo mais, porque deixei de ter dúvidas', 'porque é que deixei')).toEqual(['porque', 'deixei'])
+  })
+})
+

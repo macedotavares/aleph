@@ -58,17 +58,43 @@ function meaningfulWords(query: string): string[] {
 }
 
 /**
- * Where `text` holds one of `query`'s words: [start, end) offsets, in order.
- * Short words ("a", "no") count only in a query with nothing longer.
+ * Where `text` holds the whole of a query of two words or more, its words
+ * in order, accents, case and a plural aside, and nothing between them but
+ * what is no word ("Porque é que deixei" in "Porque é que deixei de…"):
+ * [start, end) offsets of each run, in order. A one-word query is no
+ * phrase; its word is its match (TASKS.md, Search, 2026-10-15).
  */
-export function sharedWordRanges(text: string, query: string): Array<[number, number]> {
-  const wanted = meaningfulWords(query)
-  if (wanted.length === 0) return []
+export function phraseRanges(text: string, query: string): Array<[number, number]> {
+  const wanted = [...query.matchAll(WORD)].map(m => m[0])
+  if (wanted.length < 2) return []
+  const words = [...text.matchAll(WORD)]
   const out: Array<[number, number]> = []
-  for (const m of text.matchAll(WORD)) {
-    if (wanted.some(w => sameWord(m[0], w))) out.push([m.index, m.index + m[0].length])
+  for (let i = 0; i + wanted.length <= words.length; i++) {
+    if (!wanted.every((w, k) => sameWord(words[i + k]![0], w))) continue
+    const first = words[i]!
+    const last = words[i + wanted.length - 1]!
+    out.push([first.index, last.index + last[0].length])
+    i += wanted.length - 1
   }
   return out
+}
+
+/**
+ * Where `text` holds one of `query`'s words: [start, end) offsets, in order.
+ * Short words ("a", "no") count only in a query with nothing longer, or
+ * inside the query found whole, which is marked whole, its short words too.
+ */
+export function sharedWordRanges(text: string, query: string): Array<[number, number]> {
+  const phrases = phraseRanges(text, query)
+  const wanted = meaningfulWords(query)
+  if (wanted.length === 0) return phrases
+  const out: Array<[number, number]> = [...phrases]
+  for (const m of text.matchAll(WORD)) {
+    const start = m.index
+    if (phrases.some(([a, b]) => start >= a && start < b)) continue
+    if (wanted.some(w => sameWord(m[0], w))) out.push([start, start + m[0].length])
+  }
+  return out.sort((x, y) => x[0] - y[0])
 }
 
 /**

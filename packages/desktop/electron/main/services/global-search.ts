@@ -6,7 +6,7 @@
 // merges it with the meaning index into Cmd+F's one list (2026-10-14).
 
 import { flattenOrgLabel } from '@aleph/org'
-import { CODE_KIND, sharedWordShare, type BlockWithPlacement, type SemanticHit } from '@aleph/shared'
+import { CODE_KIND, phraseRanges, sharedWordShare, type BlockWithPlacement, type SemanticHit } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { searchBlocks, searchRowsFor } from './blocks.js'
 import { nodesNamed } from './node-names.js'
@@ -139,16 +139,33 @@ export async function searchAll(ctx: Ctx, query: string, limit = 10): Promise<Bl
     (ctx.db
       .prepare('SELECT id, content, note, kind FROM blocks WHERE id IN (SELECT value FROM json_each(?))')
       .all(JSON.stringify(ids)) as Array<{ id: string; content: string; note: string; kind: string | null }>)
-      .map((b) => [b.id, `${b.kind === CODE_KIND ? b.content : flattenOrgLabel(b.content)} ${b.note}`]),
+      .map((b) => [b.id, { title: b.kind === CODE_KIND ? b.content : flattenOrgLabel(b.content), note: b.note }]),
   )
+  const tagged = new Set(
+    ctx.db
+      .prepare('SELECT DISTINCT block_id FROM block_tags WHERE block_id IN (SELECT value FROM json_each(?))')
+      .pluck()
+      .all(JSON.stringify(ids)) as string[],
+  )
+  const phrase = (id: string): number => {
+    const t = texts.get(id)
+    if (t === undefined) return 0
+    if (phraseRanges(t.title, query).length > 0) return 1
+    return phraseRanges(t.note, query).length > 0 ? 0.5 : 0
+  }
   const ranked = rankOneList(
-    ids.map((id) => ({
-      id,
-      cosine: cosine.get(id) ?? null,
-      words: sharedWordShare(texts.get(id) ?? '', query),
-      pinned: found.named.has(id),
-      textRank: textRank.get(id) ?? null,
-    })),
+    ids.map((id) => {
+      const t = texts.get(id)
+      return {
+        id,
+        cosine: cosine.get(id) ?? null,
+        words: sharedWordShare(t === undefined ? '' : `${t.title} ${t.note}`, query),
+        phrase: phrase(id),
+        tagged: tagged.has(id),
+        pinned: found.named.has(id),
+        textRank: textRank.get(id) ?? null,
+      }
+    }),
     limit * 2,
   )
   return searchRowsFor(ctx, ranked).slice(0, limit)

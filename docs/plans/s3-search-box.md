@@ -252,6 +252,18 @@ right ones.
 "estou exausto" brings four authors, "noisy neighbours" nothing near. The
 larger Granite measured in S1 was ruled out on its tokenizer's licence.
 
+**A phrase, and a tag** (2026-10-16, your search "porque é que deixei"
+of 2026-10-15): a query of two words or more found whole, its words in
+order, lifts a result by `PHRASE_LIFT` (0.1) in its own text and half that
+in its note alone, and a tag breaks a tie on score (`search-rank.ts`); the
+query found whole is marked as one run, its short words included
+(`phraseRanges`, `word-match.ts`). Replayed on the saved features of the
+last graded run (`eval-results/cmdf-graded.json`, the marked page itself
+not on disk), the 21 searches score as before: none is a phrase of two
+words or more that a result holds whole. A lift for one-word queries too
+cost 3 to 6 right results in the first ten, since their phrase is their
+word, which the word lift already counts.
+
 **Measuring it again**: `pnpm test:cmdf` with `ALEPH_GRADED` naming the
 marked page and `ALEPH_GRADED_WORKSPACE` the workspace it was made from
 (`semantic/cmdf-graded.test.ts`): the shipped `searchAll` over the app's

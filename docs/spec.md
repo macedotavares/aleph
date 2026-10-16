@@ -3359,10 +3359,14 @@ browser's find, with one list under the box (S3, one list since
   once the query has three characters.
 
 A block named exactly what was typed comes first. The rest rank by meaning,
-lifted by how many of the query's words they hold, a plural aside; up to 10,
-anything far below the best left out. Under three characters, or with no
-index, the text alone. While the index fills, a line above the list says how
-far it has got. Each result marks the words it shares with the query.
+lifted by how many of the query's words they hold, a plural aside, and
+further by a query of two words or more found whole in them, in their own
+text most (since 2026-10-16); between two that score the same, a tagged one
+first; up to 10, anything far below the best left out. Under three
+characters, or with no index, the text alone. While the index fills, a line
+above the list says how far it has got. Each result marks the words it
+shares with the query, and the query found whole as one run, its short
+words included.
 
 The arrow keys move through the list. Enter opens a result:
 it hoists to its block, or opens a tag's page. Opened while a row is being
