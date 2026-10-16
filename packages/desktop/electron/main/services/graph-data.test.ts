@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { getGraphData } from './graph.js'
+import { getGraphData, getGraphMembership } from './graph.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -93,6 +93,32 @@ describe('the graph', () => {
       getGraphData(ctx)
       const kept = ctx.db.prepare('SELECT node_id FROM graph_node_positions ORDER BY node_id').pluck().all()
       expect(kept).toEqual([ANA, ROLE, 'tag:person'].sort())
+    })
+  })
+
+  // Your word, 2026-10-16: "Show in Graph" on a plain row opened a graph
+  // that has no node for it. The menu offers it only for a block the graph
+  // draws, and a tag's own block focuses its tag's node.
+  it('lists the blocks the graph draws, a carried tag by its node, and no other', () => {
+    const PLAIN = 'fa000000-0000-4000-a000-000000000010'
+    const source = SOURCE.replace(
+      `*** Met on`,
+      `*** a plain row\n${drawer(PLAIN)}*** Met on`,
+    ).replace(`** Properties`, `*** unused\n** Properties`)
+    withCtx(source, ctx => {
+      const { nodeOf } = getGraphMembership(ctx)
+      const tagBlock = (name: string) =>
+        ctx.db.prepare("SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = '00000000-0000-0000-0000-000000000004' AND b.content = ?").pluck().get(name) as string
+      // Every block node of the graph, by its own id, and nothing more.
+      const blockNodes = getGraphData(ctx).nodes.filter(n => n.kind === 'block').map(n => n.id).sort()
+      expect(Object.entries(nodeOf).filter(([id, node]) => id === node).map(([id]) => id).sort()).toEqual(blockNodes)
+      expect(nodeOf[ANA]).toBe(ANA)
+      expect(nodeOf[DAY]).toBe(DAY)
+      // A tag's block, while some block carries it.
+      expect(nodeOf[tagBlock('person')]).toBe('tag:person')
+      expect(nodeOf[tagBlock('unused')]).toBeUndefined()
+      // In no graph: a plain row, the configuration, the anchors.
+      for (const id of [PLAIN, FIELDS, ROLE, '00000000-0000-0000-0000-000000000008']) expect(nodeOf[id]).toBeUndefined()
     })
   })
 })

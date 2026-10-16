@@ -21,6 +21,7 @@ import { turnIntoTrail, unmakeTrail } from '../services/trail.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useIsTagBlock } from './useTagColors.js'
 import { useHistory } from '../contexts/HistoryContext.js'
+import { graphNodeOf } from './useGraphMembership.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -41,7 +42,13 @@ import { useHistory } from '../contexts/HistoryContext.js'
 export interface BlockMenuActions {
   onPin?: (() => void) | undefined
   onUnpin?: (() => void) | undefined
-  onShowInGraph?: (() => void) | undefined
+  /**
+   * "Show in graph", read when a list asks: offered only for a block the
+   * graph draws (`graphNodeOf`), focusing its node, a tag's block its tag's.
+   * A getter, since the palette reads its entries after the row last
+   * rendered, once the membership is read.
+   */
+  showInGraph: () => (() => void) | undefined
   /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
   onCopyLink?: (() => void) | undefined
   /** The node's page as it was, version by version (H2, docs/plans/history.md). */
@@ -183,7 +190,12 @@ export function useBlockMenuActions(
           bump([PINNED_BUMP_TOPIC])
         }
       : undefined,
-    onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
+    showInGraph: () => {
+      if (protectedBlock) return undefined
+      const node = graphNodeOf(blockId)
+      if (node === null) return undefined
+      return () => navigateToGraphFocused(node ?? blockId)
+    },
     // Every block, a section's anchor included: its link opens its page.
     onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,

@@ -44,6 +44,7 @@ import type {
   SemanticStatus,
   CalendarPath,
   GraphData,
+  GraphMembership,
   GraphPosition,
   Placement,
   PropertyDefinition,
@@ -363,6 +364,8 @@ export interface LocalDataService {
   getBlockAncestors(blockId: string): Promise<string[]>
   getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs>
   getGraphData(): Promise<GraphData>
+  /** Which blocks the graph draws, as which node (a tag's block as its tag's). */
+  getGraphMembership(): Promise<GraphMembership>
   getGraphPositions(): Promise<GraphPosition[]>
   saveGraphPositions(positions: GraphPosition[]): Promise<void>
   clearGraphPositions(): Promise<void>
@@ -644,6 +647,7 @@ class ElectronLocalDataService implements LocalDataService {
   getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
   getGraphData() { return ipc.getGraphData() }
+  getGraphMembership() { return ipc.getGraphMembership() }
   getGraphPositions() { return ipc.getGraphPositions() }
   saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }
   clearGraphPositions() { return ipc.clearGraphPositions() }

@@ -3085,9 +3085,11 @@ One global graph.
   empty block reads "(empty)". On the canvas a label wraps onto at most two lines and ends in
   "…" past them; the tooltip holds the whole of it.
 
-"Show in graph" in the row menu opens the same graph framed on that node and
-its neighbours, with a ring around it for four seconds. A local graph with a
-chosen depth is not built.
+"Show in graph" in the row menu opens the same graph centred on that node,
+zoomed in until its label shows, and selects it, so its connections light
+up. It is offered only for a block the graph draws (2026-10-16): a plain row
+with no tag and no link has no node, and a tag's own row shows its tag's
+node. A local graph with a chosen depth is not built.
 
 ### 12.3 Edges
 

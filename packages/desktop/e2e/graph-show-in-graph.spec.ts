@@ -45,3 +45,54 @@ test('"Show in graph" centres the node, shows its label and selects it', async (
     await ws.close()
   }
 })
+
+test('"Show in graph" is offered for a block the graph draws alone; on a tag, its tag', async () => {
+  // Your word, 2026-10-16: "Show in Graph" on a plain row opened a graph
+  // with no node for it. A plain row isn't offered it, in the menu or the
+  // palette; a linked row is, and a tag's own row shows its tag's node.
+  const ANA = 'gs000000-0000-4000-a000-0000000000a1'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a plain row
+*** Ana  :person:
+${drawer(ANA)}*** knows [[id:${ANA}][Ana]]
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+`)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const menuOf = async (text: RegExp) => {
+      await page.locator('.block-editor-input', { hasText: text }).first().click({ button: 'right' })
+      await expect(page.locator('.block-context-menu-item').first()).toBeVisible()
+      const labels = await page.locator('.block-context-menu-item').allTextContents()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.block-context-menu-item')).toHaveCount(0)
+      return labels.map((l) => l.trim())
+    }
+    expect(await menuOf(/^a plain row$/)).not.toContain('Show in graph')
+    expect(await menuOf(/^knows /)).toContain('Show in graph')
+    expect(await menuOf(/^Ana$/)).toContain('Show in graph')
+
+    // The palette, with the caret in the row, says the same.
+    const paletteOf = async (text: RegExp) => {
+      await page.locator('.block-editor-input', { hasText: text }).first().click()
+      await page.keyboard.press('Meta+k')
+      await expect(page.locator('.palette-item-name').first()).toBeVisible()
+      const names = await page.locator('.palette-item-name').allTextContents()
+      await page.keyboard.press('Escape')
+      return names
+    }
+    expect(await paletteOf(/^a plain row$/)).not.toContain('Show in graph')
+    expect(await paletteOf(/^Ana$/)).toContain('Show in graph')
+
+    // A tag's row: the graph opens on its tag's node, selected.
+    await gotoSection(page, 'Tags')
+    await page.locator('.block-editor-input', { hasText: /^person$/ }).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
+    await waitForGraph(page)
+    await expect.poll(async () => (await graphNode(page, 'tag:person')).lit).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})

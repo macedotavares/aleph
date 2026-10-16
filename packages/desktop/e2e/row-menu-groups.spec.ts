@@ -52,6 +52,8 @@ test('the row menu groups its entries by theme, a divider after each group', asy
     await gotoSection(page, 'Home')
     const row = page.locator('.block-editor-input', { hasText: 'a plain row' }).first()
     await row.click({ button: 'right' })
+    // It opens once the graph's membership is read, a frame or two on.
+    await expect(page.locator('.block-context-menu')).toBeVisible()
     const menu = await drawn(page)
     const labels = menu.filter((m) => m !== '—')
     // Every entry offered belongs to a group, and the groups come in order.
@@ -61,6 +63,7 @@ test('the row menu groups its entries by theme, a divider after each group', asy
 
     // On a pill: its own entries lead, then the block's.
     await page.locator(`.block-editor-input .inline-link[data-link-id="${DUNE}"]`).first().click({ button: 'right' })
+    await expect(page.locator('.block-context-menu')).toBeVisible()
     const onPill = await drawn(page)
     expect(onPill.slice(0, 2)).toEqual(['Edit label', '—'])
     expect(onPill).toEqual(expected(onPill.filter((m) => m !== '—')))

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { Placement } from '@aleph/shared'
 import { BlockContextMenu, blockMenuEntries, type MenuExtra } from './BlockContextMenu.js'
 import { useProvideActions } from '../lib/action-registry.js'
@@ -7,6 +7,7 @@ import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
+import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
@@ -123,7 +124,7 @@ export function BlockMenu({
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
   // cell offering three of the seven entries.
-  const { otherNamesAllowed, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
+  const { otherNamesAllowed, showInGraph, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
     protectedBlock,
     kindFixed: kindFixed ?? false,
     onKindChanged,
@@ -142,6 +143,19 @@ export function BlockMenu({
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
   // The list's view (V1), under the rendering.
   const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
+
+  // The menu opens once the graph's membership is read, so "Show in graph"
+  // is there or not from its first frame (a read of a few milliseconds).
+  const [readFor, setReadFor] = useState<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (at === null) return
+    let live = true
+    void refreshGraphMembership().then(() => {
+      if (live) setReadFor(at)
+    })
+    return () => { live = false }
+  }, [at])
+  const menuAt = at !== null && readFor === at ? at : null
 
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
   // A pill's node, into one of the row's fields (FD1).
@@ -171,6 +185,7 @@ export function BlockMenu({
     onDelete: batch ? batch.delete : onDelete,
     deleteLabel: batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel,
     ...menuActions,
+    onShowInGraph: showInGraph(),
     extraItems,
     onMoveTo: batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo,
     batchCount: batch?.blockIds.length,
@@ -184,14 +199,14 @@ export function BlockMenu({
     const editor = editorRef.current
     const active = document.activeElement
     if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
-    return blockMenuEntries({ ...entryProps, onEditLinkLabel: undefined }).flatMap((e) =>
+    return blockMenuEntries({ ...entryProps, onShowInGraph: showInGraph(), onEditLinkLabel: undefined }).flatMap((e) =>
       e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
     )
   })
 
   return (
     <>
-      {at && <BlockContextMenu x={at.x} y={at.y} onClose={onClose} {...entryProps} />}
+      {menuAt && <BlockContextMenu x={menuAt.x} y={menuAt.y} onClose={onClose} {...entryProps} />}
       {batchMove && (
         <MoveToPicker
           anchorEl={batchMove.anchor}

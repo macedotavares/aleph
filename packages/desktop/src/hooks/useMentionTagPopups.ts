@@ -6,6 +6,7 @@ import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
 import { localDataService } from '../services/local-data-service.js'
 import { matchActions, type PaletteAction } from '../lib/actions.js'
 import { readActions } from '../lib/action-registry.js'
+import { refreshGraphMembership, useGraphMembershipVersion } from './useGraphMembership.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -103,9 +104,17 @@ export function useMentionTagPopups({
   // The palette's actions on the row (K1, docs/plans/command-palette.md),
   // read while the row holds the caret. None matching, the menu stays shut
   // and the keys stay the row's.
+  // The graph's membership is read as the menu opens; the list follows it.
+  const slashOpen = slashQuery !== null
+  useEffect(() => {
+    if (slashOpen) void refreshGraphMembership()
+  }, [slashOpen])
+  const membership = useGraphMembershipVersion(slashOpen)
   const slashResults = useMemo(
     () => (slashQuery === null ? [] : matchActions(readActions(['Row', 'Text']), slashQuery).slice(0, 12)),
-    [slashQuery],
+    // `membership` changes what the row's entries offer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slashQuery, membership],
   )
   const [selectedSlashIndex, setSelectedSlashIndex] = useState(0)
   useEffect(() => setSelectedSlashIndex(0), [slashResults])

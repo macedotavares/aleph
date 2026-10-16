@@ -53,6 +53,7 @@ import { CommandPalette } from './components/CommandPalette.js'
 import { SelectionToolbar } from './components/SelectionToolbar.js'
 import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
+import { refreshGraphMembership, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
 import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -822,6 +823,8 @@ export default function App() {
   useDrawnCaret()
   useSelectionAtoms()
   useRowFocusLog()
+  // A row's "Show in graph" for the palette, shortcuts and the toolbar.
+  useGraphMembershipUpkeep()
 
   useEffect(() => {
     workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {
@@ -861,6 +864,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       // Not over itself, nor over Cmd+F's box.
       if (document.querySelector('.global-search-modal') !== null) return
       setPalette({ back: capturePaletteReturn(), actions: readActions() })
+      // A row's "Show in graph" is offered from the graph's membership as
+      // last read; read it again for the next time.
+      void refreshGraphMembership()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)

@@ -59,6 +59,7 @@ import type {
   DeletedTag,
   TagUsage,
   GraphData,
+  GraphMembership,
   GraphPosition,
   MissingRequiredProp,
   Placement,
@@ -1148,6 +1149,10 @@ export async function getBlockBreadcrumbs(blockId: string): Promise<BlockBreadcr
 // Graph commands
 export async function getGraphData(): Promise<GraphData> {
   return invoke<GraphData>('get_graph_data')
+}
+
+export async function getGraphMembership(): Promise<GraphMembership> {
+  return invoke<GraphMembership>('get_graph_membership')
 }
 
 export async function getGraphPositions(): Promise<GraphPosition[]> {

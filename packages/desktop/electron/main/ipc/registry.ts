@@ -229,6 +229,7 @@ export const HANDLERS: Record<string, Handler> = {
 
   // --- graph ----------------------------------------------------------------
   get_graph_data: c => graph.getGraphData(c),
+  get_graph_membership: c => graph.getGraphMembership(c),
   get_graph_positions: c => graph.getGraphPositions(c),
   save_graph_positions: (c, x) =>
     graph.saveGraphPositions(c, a<GraphPosition[]>(x, 'positions')),

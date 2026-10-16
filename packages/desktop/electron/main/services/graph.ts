@@ -11,7 +11,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
-import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
+import type { GraphData, GraphEdge, GraphMembership, GraphNode, GraphPosition } from '@aleph/shared'
 import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { calendarDayDates } from './calendar-blocks.js'
@@ -231,7 +231,26 @@ interface PositionRow {
   y: number
 }
 
-export function getGraphData(ctx: Ctx): GraphData {
+/**
+ * What decides the graph's nodes and edges, read once: the graph itself
+ * (`getGraphData`) and its membership (`getGraphMembership`) share it, so
+ * "Show in graph" is offered for exactly the blocks the graph draws.
+ */
+interface GraphProjection {
+  blockFirstTag: Map<string, string>
+  tagSet: Set<string>
+  supertagEdges: Array<[string, string]>
+  blockContent: Map<string, string>
+  searchBlockIds: Set<string>
+  trailBlockIds: Set<string>
+  codeBlockIds: Set<string>
+  linkEdges: Array<[string, string]>
+  /** Tagged blocks, and every end of a kept link. */
+  blockNodeIds: Set<string>
+  trashed: Set<string>
+}
+
+function projectGraph(ctx: Ctx): GraphProjection {
   const conn = ctx.db
 
   // Trash IDs once — referenced repeatedly below as a set membership
@@ -400,6 +419,30 @@ export function getGraphData(ctx: Ctx): GraphData {
     blockNodeIds.add(a)
     blockNodeIds.add(b)
   }
+  return { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, trailBlockIds, codeBlockIds, linkEdges, blockNodeIds, trashed }
+}
+
+/**
+ * The blocks the graph draws, each with the node that stands for it: a block
+ * node, or for a tag's own block, its tag's node while some block carries
+ * the tag (the graph has no node for a tag no block carries).
+ */
+export function getGraphMembership(ctx: Ctx): GraphMembership {
+  const { blockNodeIds, tagSet, trashed } = projectGraph(ctx)
+  const nodeOf: Record<string, string> = {}
+  for (const id of blockNodeIds) nodeOf[id] = id
+  const tagBlocks = ctx.db
+    .prepare('SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?')
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  for (const { id, name } of tagBlocks) {
+    if (nodeOf[id] === undefined && !trashed.has(id) && tagSet.has(name)) nodeOf[id] = tagNodeId(name)
+  }
+  return { nodeOf }
+}
+
+export function getGraphData(ctx: Ctx): GraphData {
+  const conn = ctx.db
+  const { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, trailBlockIds, codeBlockIds, linkEdges, blockNodeIds } = projectGraph(ctx)
 
   // A day's name comes from its heading, as everywhere else ("Friday,
   // 25 September", docs/plans/datetree-names.md).

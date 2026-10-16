@@ -23,6 +23,16 @@ export interface GraphData {
   edges: GraphEdge[]
 }
 
+/**
+ * Which blocks the graph draws, and as which node: a block node by its own
+ * id, a tag's block by its tag's node (`tag:<name>`), while some block
+ * carries the tag. A block absent from it is in no graph, whatever the
+ * graph's switches say: "Show in graph" isn't offered for it.
+ */
+export interface GraphMembership {
+  nodeOf: Record<string, string>
+}
+
 export interface GraphPosition {
   nodeId: string
   x: number

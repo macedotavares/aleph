@@ -240,10 +240,11 @@ const persistedGraphState = {
 }
 
 interface GraphViewProps {
-  // When set, the build effect highlights the matching node and zooms the
-  // viewport to fit it + its 1-hop neighbours (entered via the outliner's
-  // "Show in graph" affordance). Treated as a one-shot: applied once per
-  // value, then user pan/zoom or a search supersedes it.
+  // When set, the build effect centres the matching node and selects it
+  // (entered via the outliner's "Show in graph", offered only for a node
+  // the graph draws: a block's id, or a tag's node, `tag:<name>`, for a
+  // tag's own block). Treated as a one-shot: applied once per value, then
+  // user pan/zoom or a search supersedes it.
   focusBlockId?: string | null
   /**
    * False while the view is kept mounted but another section is open

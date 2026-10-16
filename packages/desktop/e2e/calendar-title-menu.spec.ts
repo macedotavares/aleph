@@ -29,8 +29,9 @@ test('the day\'s title and the month\'s take the row\'s menu, with the entries a
     const menu = page.locator('.block-context-menu')
     await expect(menu).toBeVisible()
     const day = await labels(page)
-    expect(day).toEqual(expect.arrayContaining(['Pin to sidebar', 'History', 'Show in graph', 'View…']))
-    for (const gone of ['Move to…', 'Turn into search node', 'Turn into code block', 'Add tag', 'Duplicate']) {
+    expect(day).toEqual(expect.arrayContaining(['Pin to sidebar', 'History', 'View…']))
+    // No link reaches today, so the graph has no node for it (2026-10-16).
+    for (const gone of ['Move to…', 'Turn into search node', 'Turn into code block', 'Add tag', 'Duplicate', 'Show in graph']) {
       expect(day, JSON.stringify(day)).not.toContain(gone)
     }
     await expect(page.locator('.block-context-menu-item', { hasText: 'Delete block' })).toBeDisabled()
@@ -43,8 +44,10 @@ test('the day\'s title and the month\'s take the row\'s menu, with the entries a
     await title.click({ button: 'right' })
     await expect(menu).toBeVisible()
     const month = await labels(page)
-    expect(month).toEqual(expect.arrayContaining(['Pin to sidebar', 'History', 'Show in graph']))
+    expect(month).toEqual(expect.arrayContaining(['Pin to sidebar', 'History']))
+    // A month is no node of the graph.
     expect(month).not.toContain('Move to…')
+    expect(month).not.toContain('Show in graph')
     await page.keyboard.press('Escape')
 
     // The Calendar's own title has none.
