@@ -7,6 +7,16 @@ Older history: [`fixes-and-improvements.md`](./fixes-and-improvements.md), the
 backlog before 2026-09-25, and [`roadmap-shipped.md`](./roadmap-shipped.md), the
 shipped stage write-ups.
 
+## 2026-10-17, the night: Pinned's halo, a link label's end
+
+- [x] [BUG] Editing a pasted address's label is finicky. Filed 2026-10-16, in chat: "if i select the whole text and edit, it looses the link — i can only do it in a chunck and then delete the rest; caret jumps from the right of the icon directly to *before* the last letter in the label with one single left arrow press."
+  Claude, filing: two things, from the evening's work (a pasted address as a labelled link, c1015d0c; the mark after it, 9300a198). Typing over a selection of the whole label replaces the link with plain text, where typing inside a label changes it (your answer, 2026-10-14). That one is a plain fix: a selection inside the label, the whole of it included, takes the typing into the label. The caret is the other: at a link's end typing lands beside the link (the same answer, "at either edge lands beside it"), so the place between the last letter and the mark is no place the caret can stop, and both of the end's places draw after the mark. With the mark showing, the end has two places: before it, where typing would go on with the label, and after it, where typing lands beside. That revises your answer of 2026-10-14 for the end; the start, with no mark, keeps it. Your call.
+  Your answer, 2026-10-17: two places at the end, before the mark and after it.
+  Status: fixed 2026-10-17: in the editor a web link's label ends in a zero-width space, since Chromium moves typing out of an `<a>` only at its very end. Before it, the label's end, the caret stands before the mark and typing goes on with the label; after it, past the link, it stands after the mark and typing lands beside. ← from past the link stops before the mark, then before the last letter. A click on the mark lands past the link. Typing over the whole label keeps the link, the text its new label, a dead key's accent too. The file is as before (spec §5.2, design-system D100; `e2e/web-links.spec.ts`).
+- [x] [BUG] Pinned's rows redraw their bullets' halo each time the section opens. Filed 2026-10-16, from your Inbox ("items inside Pinned have their bullets' halo redrawn everytime the section is expanded.").
+  Claude, filing: from the evening's fold (`SidebarSection`, d306e1df): folding unmounts the rows, so each opening loads them again and their halo (the disc of a collapsed row with content, D30) comes in a moment after the bullet. The rows stay mounted while folded, hidden.
+  Status: fixed 2026-10-16: folded, Pinned's rows stay mounted and hidden (`SidebarSection`), so opening shows the same rows, their halos already drawn (`e2e/sidebar-sections.spec.ts` marks a halo and finds it after a fold and an opening).
+
 ## 2026-10-16, the evening: the calendar's trail, tabs, links and previews, and the autopilot
 
 - [x] [IMPROVEMENT] A web link's label shows an "external link" icon beside it. Filed 2026-10-14, from your Inbox ("Web Links: 1. add an "external link" icon next to the label").
