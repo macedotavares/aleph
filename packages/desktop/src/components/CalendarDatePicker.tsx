@@ -30,6 +30,10 @@ interface CalendarDatePickerProps {
   header?: ReactNode
   // Under the grid: a Date value's start, end and times.
   footer?: ReactNode
+  // Stays open while the view scrolls: its anchor holds still there (the
+  // continuous calendar's controls, on the sticky trail, VZ2), and the
+  // list's own settling scrolls, which closed it as it opened.
+  keepOnScroll?: boolean
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -57,6 +61,7 @@ export function CalendarDatePicker({
   onEnter,
   header,
   footer,
+  keepOnScroll = false,
 }: CalendarDatePickerProps) {
   const today = new Date()
   const initial = selected ?? today
@@ -78,7 +83,7 @@ export function CalendarDatePicker({
     return float({ getBoundingClientRect: () => anchorRect }, el).stop
   }, [anchorRect])
 
-  useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: true, ...(onEscape ? { onEscape } : {}) })
+  useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: !keepOnScroll, ...(onEscape ? { onEscape } : {}) })
 
   // Enter with the focus outside the picker (on nothing, after a press on
   // its blank surface) is heard as Escape is, before the page's own key

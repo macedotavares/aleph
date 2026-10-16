@@ -61,6 +61,7 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
           }}
           onClose={closePicker}
           triggerRef={pickerButtonRef}
+          keepOnScroll
         />
       )}
     </div>

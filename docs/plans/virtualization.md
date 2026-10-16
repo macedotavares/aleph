@@ -505,6 +505,10 @@ As planned, with what building it taught:
   into it (an anchor read as the list scrolls, kept with the range and the
   heights), a frame after mount: the outline's container takes its ref
   after the effects of the rows inside it.
+- **The picker** on the trail stays open as the view scrolls
+  (`keepOnScroll`): every other date picker closes on a scroll, and the
+  list's own settling and the heights landing scrolled it closed as it
+  opened (seen once in the full suite, 2026-10-16).
 - **The controls** keep focus where it was on a press. A note for probes:
   Playwright's `click()` scrolls its target into view first, counting the
   trail's top padding, which moved the view by a few days before every
