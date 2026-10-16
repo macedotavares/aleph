@@ -5159,6 +5159,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   margin-bottom: 4px;
 }
 
+/* The drawn caret (D47) comes after the field in its parent, and the field
+   stacks at 1 to stay over the list, with its opaque fill: on no layer of
+   its own, the caret painted under the field and never showed. */
+.picker-search ~ .drawn-caret {
+  z-index: 1;
+}
+
 .picker-item {
   display: flex;
   align-items: center;
