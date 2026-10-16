@@ -49,9 +49,12 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   const fitRef = useRef(fit)
   fitRef.current = fit
 
-  // After every render (the crumbs changed), and whenever the room or a
-  // crumb's width changes.
-  useLayoutEffect(() => fitRef.current())
+  // When the crumbs change, and whenever the room or a crumb's width
+  // changes. Each measure is a layout of the page, so a render that keeps
+  // the crumbs asks for none (the continuous calendar's trail renders as
+  // each row passes under its line, 2026-10-16).
+  const crumbKeys = items.map(i => (isValidElement(i) ? String(i.key) : '')).join('\u0000')
+  useLayoutEffect(() => fitRef.current(), [crumbKeys, compact])
   const observer = useRef<ResizeObserver | null>(null)
   useLayoutEffect(() => {
     const nav = navRef.current
@@ -61,7 +64,7 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
     ro.disconnect()
     ro.observe(nav)
     for (const slot of nav.querySelectorAll(':scope > .crumb-slot')) ro.observe(slot)
-  })
+  }, [crumbKeys])
   useLayoutEffect(() => () => observer.current?.disconnect(), [])
 
   const hidden = (i: number) => i >= 1 && i <= folded

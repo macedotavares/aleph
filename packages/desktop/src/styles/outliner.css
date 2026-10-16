@@ -5992,6 +5992,21 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
+/* A day off screen skips its layout and paint (your answer, 2026-10-16:
+   the list slowed to a crawl with several levels open): each one the window
+   keeps mounted was laid out again whenever anything on the page asked for
+   a layout, and with deep open days that was 80 ms a time, several times a
+   second while scrolling. A day mounts whole and records its height
+   (`auto`), and only once drawn (`data-drawn`, `RowWindow`) is it skipped,
+   standing at that height, so none grows as it comes into view. */
+.day-stream .outline-window-item {
+  contain-intrinsic-size: auto var(--day-estimate);
+}
+
+.day-stream .outline-window-item[data-drawn] {
+  content-visibility: auto;
+}
+
 /* The list's top (your answer, 2026-10-16): every day shows for a week
    ahead; past it, the days that exist, each under a line that says how
    far ahead it is, and the picker for the rest, offered at the top. */

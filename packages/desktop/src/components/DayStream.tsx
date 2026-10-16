@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
@@ -539,7 +539,9 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
 
   if (range === null || list === null) return null
   return (
-    <div className="day-stream">
+    // A day stands at the estimate (`--day-estimate`, outliner.css) only if
+    // it is skipped before any layout recorded its height.
+    <div className="day-stream" style={{ '--day-estimate': `${DAY_ESTIMATE_PX}px` } as CSSProperties}>
       <LaterDays after={range.top} onPick={goTo} />
       <RowWindow
         keys={keys}
@@ -548,6 +550,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         estimate={DAY_ESTIMATE_PX}
         overscan={DAY_OVERSCAN}
         keep={DAY_KEEP}
+        skipOffscreen
         initialMeasurements={initialMeasurements}
         onShown={onShown}
         handle={windowRef}

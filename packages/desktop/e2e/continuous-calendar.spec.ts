@@ -603,6 +603,11 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
     const mounts = await page.evaluate(() => (window as unknown as { __mounts: Mount[] }).__mounts)
     expect(mounts.length).toBeGreaterThan(40)
     expect(mounts.filter((m) => m.later !== null && m.later !== m.first)).toEqual([])
+    // Once drawn, a day off screen skips its layout and paint, at its height.
+    const skips = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.day-stream .outline-window-item')]
+      .map((el) => ({ drawn: el.dataset.drawn !== undefined, visibility: getComputedStyle(el).contentVisibility })))
+    expect(skips.length).toBeGreaterThan(0)
+    expect(skips.every((d) => d.drawn && d.visibility === 'auto')).toBe(true)
     // The cases came by, each whole in its first frame.
     expect(mounts.some((m) => m.references)).toBe(true)
     expect(mounts.some((m) => m.field)).toBe(true)

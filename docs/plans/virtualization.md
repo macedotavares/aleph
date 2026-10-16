@@ -565,6 +565,7 @@ As planned, with what building it taught:
   Playwright's `click()` scrolls its target into view first, counting the
   trail's top padding, which moved the view by a few days before every
   press; the specs press by coordinates.
+- **Several levels open** (your Inbox, 2026-10-16, critical: "slow down to a crawl"): measured on 30 days of 136 open rows, 1,939 rows mounted, scroll frames at 83 ms (95th percentile) with 98 long tasks. Nearly all of it was layout: every mounted day laid out again whenever the page asked for one, and the sticky trail's crumbs asked on every render (`CrumbPath`'s fit, now on a change of crumbs alone). A day the window has drawn now skips its layout and paint while off screen (`RowWindow`'s `skipOffscreen`, `content-visibility: auto` on `[data-drawn]`), two frames after it mounts, once its first layout recorded its height (`contain-intrinsic-size: auto`), so it stands at that height and never grows as it nears the view. Scroll frames at 17 ms, no long tasks. Next, by your answer: days mounted by distance, cheaper row mounts, then the rows inside a day windowed (VZ3).
 - **The wheel up** (your recording, 2026-10-16): scrolling up stalled at a
   day. A day mounting above the view first showed its name alone (its
   month's rows load anew for each mount), then its rows; the virtualizer

@@ -55,6 +55,12 @@ interface RowWindowProps {
   keep?: number | undefined
   /** Heights measured before a remount, so an offset lands where it did. */
   initialMeasurements?: VirtualItem[] | undefined
+  /**
+   * An entry, once drawn, skips its layout and paint while it is off
+   * screen (`data-drawn`, styled by the page): it mounts at its full height,
+   * as `keep` wants, and stands at that height while skipped.
+   */
+  skipOffscreen?: boolean | undefined
   /** The first and last entries in flow, as the scroll changes them. */
   onShown?: ((first: number, last: number) => void) | undefined
   handle?: Ref<RowWindowHandle> | undefined
@@ -63,7 +69,7 @@ interface RowWindowProps {
 /** How long a focus request for a block not yet listed waits for the list. */
 const WANTED_FOR_MS = 2000
 
-export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, initialMeasurements, onShown, handle }: RowWindowProps) {
+export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, initialMeasurements, skipOffscreen = false, onShown, handle }: RowWindowProps) {
   const { containerRef, rows, pins } = useOutlinerContext()
   const listRef = useRef<HTMLDivElement>(null)
   // The list's offset from the scroller's top: the virtualizer's origin.
@@ -224,6 +230,15 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
     if (flowStart === null) flowStart = item.start
     flowEnd = item.end
   }
+  // Marked drawn two frames after it mounts: the first lays it out whole
+  // and records its height (`contain-intrinsic-size: auto`), so it is never
+  // skipped before it has a height of its own to stand at.
+  const measure = virtualizer.measureElement
+  const entryRef = useCallback((el: HTMLDivElement | null) => {
+    measure(el)
+    if (el === null || !skipOffscreen || el.dataset.drawn !== undefined) return
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.drawn = '' }))
+  }, [measure, skipOffscreen])
   // An item's offsets count from the scroller's top; the paddings from the list's.
   const paddingTop = flowStart === null ? total : flowStart - scrollMargin
   const paddingBottom = flowEnd === null ? 0 : Math.max(0, total - (flowEnd - scrollMargin))
@@ -235,7 +250,7 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
           <div
             key={item.key}
             data-index={item.index}
-            ref={virtualizer.measureElement}
+            ref={entryRef}
             className={inFlow ? 'outline-window-item' : 'outline-window-item is-pinned-away'}
             style={inFlow ? undefined : { transform: `translateY(${item.start - scrollMargin}px)` }}
           >
