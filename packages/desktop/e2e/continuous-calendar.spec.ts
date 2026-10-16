@@ -210,7 +210,7 @@ test('ahead, every day for two weeks, then the days that exist under how far ahe
   }
 })
 
-test('a date picked past the two weeks opens its own page, and Back returns to the list', async () => {
+test('a date picked past the two weeks takes its place among the days ahead, in the list', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -224,12 +224,63 @@ test('a date picked past the two weeks opens its own page, and Back returns to t
     const target = new Date()
     target.setDate(1)
     target.setMonth(target.getMonth() + 3)
-    await expect(page.locator('.day-stream')).toHaveCount(0)
-    await expect(page.locator('.section-title')).toHaveText(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}`)
-    const back = (await page.locator('button[aria-label="Back"]').first().boundingBox())!
-    await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
     await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}`)
+    await expect(page.locator('.day-stream-ahead', { hasText: /months/ })).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('every way to a day opens it in the list: a link, a crumb, its name, a link in the list', async () => {
+  const YESTERDAY = 'dd000000-0000-4000-a000-000000000001'
+  const FIVE = 'dd000000-0000-4000-a000-000000000005'
+  const y = dated(-1)
+  const f = dated(-5)
+  const ws = await launchWith(ORG
+    .replace(`***** ${y.y}-${pad(y.m)}-${pad(y.d)} ${y.weekday}\n`, `***** ${y.y}-${pad(y.m)}-${pad(y.d)} ${y.weekday}\n${drawer(YESTERDAY)}`)
+    .replace(`***** ${f.y}-${pad(f.m)}-${pad(f.d)} ${f.weekday}\n`, `***** ${f.y}-${pad(f.m)}-${pad(f.d)} ${f.weekday}\n${drawer(FIVE)}`)
+    .replace('*** a home row\n', `*** a home row\n*** see [[id:${YESTERDAY}][${dayName(-1)}]]\n`)
+    .replace('****** today two\n', `****** today two\n****** back to [[id:${YESTERDAY}][yesterday]]\n****** further to [[id:${FIVE}][five days ago]]\n`))
+  const { page } = ws
+  try {
+    await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+    await page.reload()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    // A link from Home.
+    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator(`.inline-link[data-link-id="${YESTERDAY}"]`).first().click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    // A crumb: a row's page, then the day above it.
+    await press(page, 'Today')
     await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await page.locator('.block-editor-input', { hasText: 'yesterday one' }).click()
+    await page.keyboard.press('Meta+Period')
+    await expect(page.locator('.hoist-title')).toHaveText('yesterday one')
+    await page.locator('.breadcrumb-bar .crumb', { hasText: dayName(-1) }).click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    // Its name in the list keeps it there.
+    await page.locator('.day-heading-label', { hasText: dayName(-5) }).click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-5))
+    // A link in a row of the list: the list moves to the day.
+    await press(page, 'Today')
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await page.locator('.day-stream .block-editor-input', { hasText: 'back to' }).first()
+      .locator(`.inline-link[data-link-id="${YESTERDAY}"]`).click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    // And to another day than the one the view names.
+    await press(page, 'Today')
+    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await page.locator('.day-stream .block-editor-input', { hasText: 'further to' }).first()
+      .locator(`.inline-link[data-link-id="${FIVE}"]`).click()
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-5))
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
   } finally {
     await ws.close()
   }

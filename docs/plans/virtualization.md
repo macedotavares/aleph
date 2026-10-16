@@ -502,15 +502,34 @@ As planned, with what building it taught:
 - **The line** is the sticky trail's bottom edge. The scroller's
   `scroll-padding-top` sits 8 px lower, and a day placed there left the
   trail reading the day above.
+- **Every way to a day** (your word, 2026-10-16: "when continuous scroll
+  is enabled, *every* path to a day node should display it within the
+  rolling calendar"), which reverses the choice that a day's link opens
+  its page: `ViewBody` renders the one list (`Outliner` with `stream`) for
+  the Calendar's own view, its root and every view of a day
+  (`isCalendarDayView`: the path Calendar › year › month, as the outline
+  knows a day), the day the view names its landing (`landingDayId`). The
+  list handles each new view once: a way to a day lands on it, the
+  Calendar's own on today, and Back and Forward keep their offset. One
+  outliner for all of them, so going to another day only scrolls: a hoist
+  from a row in the list (a link, a Date value's bullet) only navigates,
+  and the list's outliner keeps its page. The list moves under one view,
+  so a way to the day the view already names, after a scroll took the
+  list elsewhere, is a repeat the navigation used to drop; it now says so
+  (`VIEW_AGAIN_EVENT`) and the list goes back to the day. A day's
+  name in the list scrolls to it; a date past the two weeks has its day
+  made and joins the days ahead. The effect that moved a calendar page to
+  the list when the mode was turned on went with it: a day's view is the
+  list now, and a year's or a month's page stays a page.
 - **The future, capped** (your answer, 2026-10-16: "cap future dates at 2
   weeks or something. after that, nudge the user into using the calendar
   picker"): the range's top is two weeks after today (`FUTURE_DAYS`), and
   above it the list holds the days further ahead that exist, newest first
   (`dayList`, `entryIndex`), each under a line saying how far ahead it is
   (`aheadLabel`); the list's top offers "Later days: pick a date". A date
-  the list doesn't hold ahead of the two weeks opens its own page (made if
-  needed, as a step makes one on the paged calendar), and Back returns to
-  the list; Next day from the two weeks' last day grows the range by that
+  the list doesn't hold ahead of the two weeks has its day made (as a step
+  makes one on the paged calendar) and joins the days ahead (since the
+  same day, Every way to a day, above); Next day from the two weeks' last day grows the range by that
   day. Placing and settling aim at a date and look its entry up at each
   frame: a list reopened from its kept range has no far days until the days
   are read, and their arrival moves every index below them; the list

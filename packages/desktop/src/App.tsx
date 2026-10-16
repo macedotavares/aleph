@@ -29,6 +29,7 @@ import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { readCalendarContinuous, useCalendarContinuous } from './hooks/useCalendarView.js'
+import { isCalendarDayView } from './contexts/NavigationContext.js'
 import { CALENDAR_TODAY_EVENT } from './components/DayStream.js'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -390,19 +391,8 @@ function GraphBackdrop() {
   )
 }
 
+/** The paged Calendar: today's page. The continuous mode is `ViewBody`'s. */
 function CalendarSection() {
-  // In the continuous mode (VZ2) the Calendar opens on its own page, every
-  // day in one list, and makes no day by opening: today's shows as a
-  // heading until something is written there.
-  const { continuous } = useCalendarContinuous()
-  return continuous ? (
-    <Outliner key={`stream:${DAYS_BLOCK_ID}`} rootId={DAYS_BLOCK_ID} />
-  ) : (
-    <CalendarDayPage />
-  )
-}
-
-function CalendarDayPage() {
   const [calendarPath, setCalendarPath] = useState<{ dayId: string; monthId: string; yearId: string } | null>(null)
 
   useEffect(() => {
@@ -688,8 +678,30 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
  */
 function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
   let body: React.ReactNode
+  // In the continuous mode (VZ2) the Calendar's own view, its root, and
+  // every view of a day are the one list, landing on the day the view names
+  // (your word, 2026-10-16: "every path to a day node should display it
+  // within the rolling calendar"). One outliner for all of them, so a link
+  // to another day while the list shows only scrolls it. A past version
+  // keeps its pages.
+  const { continuous } = useCalendarContinuous()
+  const historyOpen = useHistory().state !== null
+  const dayView = view.type === 'block' && isCalendarDayView(view)
+  const calendarList =
+    (view.type === 'section' && view.section === 'calendar') ||
+    (view.type === 'block' && view.blockId === DAYS_BLOCK_ID) ||
+    dayView
 
-  if (view.type === 'block') {
+  if (continuous && !historyOpen && calendarList) {
+    body = (
+      <Outliner
+        key={`stream:${DAYS_BLOCK_ID}`}
+        rootId={DAYS_BLOCK_ID}
+        stream
+        landingDayId={dayView ? (view as Extract<AppView, { type: 'block' }>).blockId : null}
+      />
+    )
+  } else if (view.type === 'block') {
     body = (
       <Outliner
         key={`root:${view.rootId}`}

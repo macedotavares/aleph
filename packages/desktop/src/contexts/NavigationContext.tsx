@@ -157,6 +157,22 @@ export function jumpPathFrom(stack: string[]): number {
 }
 
 /** A section's landing view. */
+/**
+ * A view of a calendar day: its path runs Calendar › year › month, as every
+ * day's does, which is how the outline knows a day (`getBlockRole`).
+ */
+/**
+ * A way to the view already open: no new view, and the event says it was
+ * asked for again, with the view as its detail. The continuous calendar's
+ * list moves under one view, so a link to the day it last landed on, after
+ * a scroll took it elsewhere, brings it back (VZ2).
+ */
+export const VIEW_AGAIN_EVENT = 'aleph:view-again'
+
+export function isCalendarDayView(view: AppView): boolean {
+  return view.type === 'block' && view.hoistStack.length === 3 && view.hoistStack[0] === DAYS_BLOCK_ID
+}
+
 function sectionRoot(section: Section): AppView {
   return { type: 'section', section }
 }
@@ -324,7 +340,10 @@ export function NavigationProvider({
   // stack — matches browser/Finder semantics. No-op if the target is the
   // same view (prevents duplicate history entries from re-clicking).
   const pushView = useCallback((next: AppView, via: WalkVia, opts?: { fade?: boolean }) => {
-    if (isSameView(viewRef.current, next)) return
+    if (isSameView(viewRef.current, next)) {
+      window.dispatchEvent(new CustomEvent<AppView>(VIEW_AGAIN_EVENT, { detail: next }))
+      return
+    }
     const apply = () => {
       const current = viewRef.current
       if (isSameView(current, next)) return

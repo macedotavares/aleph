@@ -1329,21 +1329,21 @@ tags, values, or a link to it.
   the trail, two weeks of days ahead above it. Past those two weeks the list
   holds only the days that exist, each under a line saying how far ahead it
   is ("In 4 weeks"), and its top offers "Later days: pick a date"; a date
-  picked there, or past the two weeks from the trail's picker, opens its
-  own page, and Back returns to the list (since 2026-10-16). Next day from
-  the two weeks' last day grows the list by that day. The sidebar's Calendar and Cmd+2 open
-  it, whatever day's page was open in the section last; turned on while a
-  calendar page shows, it opens on that page's day. Each day is its row, open, in a
-  heading's dress: its name (a click opens its page), its fields, its rows,
-  a + row, its Walks and its References, as its page shows them. A date with
-  no day shows its heading, muted, and a + row; writing there makes the
-  day. Previous day, Today, Next day and the picker sit on the sticky
-  trail's line and count from the day at it; the trail names the day once
-  its heading has scrolled under. The list grows into the past as it nears
-  its end, and to any date picked beyond it. A day's link, a Date value and
-  a day on a month's page still open the day's page. Not built: Select All
-  and a selection's actions past the days around the view (the windowed
-  page's limit, §11.3).
+  picked past the two weeks, there or from the trail's picker, has its day
+  made and takes its place among them. Next day from the two weeks' last
+  day grows the list by that day. Every way to a day shows it in the list:
+  a link or a mention, a Date value, a crumb, a day on a month's page, a
+  pin, the graph, the sidebar's Calendar and Cmd+2 (today), and Back and
+  Forward into a day's view; one list serves them, so a way to another day
+  only scrolls it. Each day is its row, open, in a heading's dress: its name
+  (a click brings it under the trail), its fields, its rows, a + row, its
+  Walks and its References. A date with no day shows its heading, muted,
+  and a + row; writing there makes the day. Previous day, Today, Next day
+  and the picker sit on the sticky trail's line and count from the day at
+  it; the trail names the day once its heading has scrolled under. The list
+  grows into the past as it nears its end. A past version (H2) keeps the
+  day's page. Not built: Select All and a selection's actions past the days
+  around the view (the windowed page's limit, §11.3).
 - **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
   and "Today, Friday, 25 September" for today. A row, a crumb or a tab reads
   "2026", "September", "Friday, 25 September": Aleph's labels, from the

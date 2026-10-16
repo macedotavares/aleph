@@ -4,7 +4,7 @@ import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyB
 import { useChildren } from '../hooks/useChildren.js'
 import { useCalendarDays } from '../hooks/useCalendarDays.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { VIEW_AGAIN_EVENT, isCalendarDayView, useNavigationContext, type AppView } from '../contexts/NavigationContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -83,17 +83,6 @@ interface Anchor {
  */
 let kept: { range: DayRange; measurements: VirtualItem[]; anchor: Anchor | null } | null = null
 
-/** A date the next list to open lands on, once, in place of today. */
-let landing: string | null = null
-
-/**
- * The next list to open lands on `iso`: the day whose page showed when the
- * continuous mode was turned on.
- */
-export function landStreamAt(iso: string): void {
-  landing = iso
-}
-
 /** How long a glide to a near day runs: the motion language's slow step. */
 const GLIDE_MS = MOTION.flow * 1000
 
@@ -129,11 +118,17 @@ interface DayStreamProps {
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
   handle: Ref<DayStreamHandle>
+  /**
+   * The day the view names: every way to a day lands here in the continuous
+   * mode (your word, 2026-10-16: "every path to a day node should display
+   * it within the rolling calendar"). Null for the Calendar's own view.
+   */
+  landingDayId: string | null
 }
 
-export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProps) {
+export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }: DayStreamProps) {
   const { days, refresh } = useCalendarDays()
-  const { lastMove, crossFade } = useNavigationContext()
+  const { view, lastMove, crossFade } = useNavigationContext()
   const { containerRef } = useOutlinerContext()
   const windowRef = useRef<RowWindowHandle>(null)
   const today = useMemo(() => isoOf(new Date()), [])
@@ -144,6 +139,9 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
     for (const day of days ?? []) if (!map.has(day.iso)) map.set(day.iso, day)
     return map
   }, [days])
+
+  // Each day's date by its block, every copy of a date included.
+  const dateOfDay = useMemo(() => new Map((days ?? []).map((d) => [d.blockId, d.iso])), [days])
 
   const [range, setRange] = useState<DayRange | null>(() => kept?.range ?? null)
   useEffect(() => {
@@ -348,14 +346,24 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
   // Opened anew, the list shows today's heading under the trail; arrived by
   // Back or Forward, the day the view stood on, as deep in it as it was.
   const placed = useRef(false)
+  // The view whose day the list landed on, and the day the days were read
+  // again for.
+  const handledView = useRef<AppView | null>(null)
+  const refreshedFor = useRef<string | null>(null)
   useLayoutEffect(() => {
     // Placed once the days are read: the days ahead of the two weeks come
     // with them, and move every index below them.
     if (range === null || list === null || days === null || placed.current) return
+    // A day just made (a date picked far ahead) is read again before landing.
+    if (landingDayId !== null && !dateOfDay.has(landingDayId) && refreshedFor.current !== landingDayId) {
+      refreshedFor.current = landingDayId
+      void refresh()
+      return
+    }
     placed.current = true
+    handledView.current = view
     const anchor = lastMove !== 'push' ? kept?.anchor ?? null : null
-    const land = landing
-    landing = null
+    const land = landingDayId !== null && (lastMove === 'push' || anchor === null) ? dateOfDay.get(landingDayId) ?? null : null
     // Asked for further back than the list reaches, the list grows to it first.
     if (land !== null && land < range.bottom) {
       pending.current = land
@@ -368,7 +376,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
     // A frame on: the outline's container, which finds the scroller, takes
     // its ref after the effects of the rows inside it.
     requestAnimationFrame(() => place(at.iso, at.offset))
-  }, [range, list, days, lastMove, today, place])
+  }, [range, list, days, dateOfDay, landingDayId, lastMove, today, place, refresh, view])
 
   /**
    * The date of the day at the trail's line; while a jump is under way, the
@@ -380,12 +388,18 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
     return readAnchor()?.iso ?? today
   }, [readAnchor, today])
 
-  /** A day's own page, made if needed, as a step or a link opens it. */
-  const openDayPage = useCallback(async (iso: string) => {
+  /**
+   * A date ahead of the two weeks the list doesn't hold: its day, made if
+   * needed as a step makes one, takes its place among the days ahead.
+   */
+  const makeDay = useCallback(async (iso: string) => {
     const [y, m, d] = dateParts(iso)
-    const path = await localDataService.getOrCreateDate(y, m, d)
-    onHoist(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId])
-  }, [onHoist])
+    await localDataService.getOrCreateDate(y, m, d)
+    await refresh()
+    pending.current = iso
+    aimRef.current = { iso, until: performance.now() + GLIDE_MS + 200 }
+    setRange((r) => (r === null ? r : { ...r }))
+  }, [refresh])
 
   /** A date's heading under the trail: gliding to a mounted one, a fade to a far one. */
   const goTo = useCallback((iso: string, opts?: { step?: boolean }) => {
@@ -405,10 +419,31 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
       setRange(rangeHolding(r, iso))
       return
     }
-    // Ahead of the two weeks, a day the list doesn't hold opens its own page,
-    // as a day's link does; Back returns to the list.
-    void openDayPage(iso)
-  }, [jump, openDayPage])
+    // Ahead of the two weeks, a date the list doesn't hold: its day joins
+    // the days ahead, and the list lands on it.
+    void makeDay(iso)
+  }, [jump, makeDay])
+
+  // A new view while the list shows: a way to a day (a link, a crumb, the
+  // graph) lands on it, and the Calendar's own (the sidebar, Today) on
+  // today. Back and Forward keep the offset they give back.
+  useEffect(() => {
+    if (!placed.current || handledView.current === view) return
+    if (lastMove !== 'push') {
+      handledView.current = view
+      return
+    }
+    const iso = landingDayId === null ? isoOf(new Date()) : dateOfDay.get(landingDayId)
+    if (iso === undefined) {
+      if (refreshedFor.current !== landingDayId) {
+        refreshedFor.current = landingDayId
+        void refresh()
+      }
+      return
+    }
+    handledView.current = view
+    goTo(iso)
+  }, [view, landingDayId, lastMove, dateOfDay, goTo, refresh])
 
 
   const daysRef = useRef(days)
@@ -427,6 +462,21 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
     return () => window.removeEventListener(CALENDAR_TODAY_EVENT, onToday)
   }, [goTo])
 
+  // The day the view names, asked for again after the list moved off it (a
+  // link, a pin, a search): the list goes back to it.
+  const dateOfDayRef = useRef(dateOfDay)
+  dateOfDayRef.current = dateOfDay
+  useEffect(() => {
+    const onAgain = (e: Event) => {
+      const again = (e as CustomEvent<AppView>).detail
+      if (again.type !== 'block' || !isCalendarDayView(again)) return
+      const iso = dateOfDayRef.current.get(again.blockId)
+      if (iso !== undefined) goTo(iso)
+    }
+    window.addEventListener(VIEW_AGAIN_EVENT, onAgain)
+    return () => window.removeEventListener(VIEW_AGAIN_EVENT, onAgain)
+  }, [goTo])
+
   // Near the bottom, a year more of the past.
   const onShown = useCallback((_first: number, last: number) => {
     const far = listRef.current?.far.length ?? 0
@@ -440,7 +490,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
     const shown = day === undefined ? (
       <EmptyDay iso={iso} today={iso === today} refresh={refresh} />
     ) : (
-      <StreamDay day={day} today={iso === today} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} />
+      <StreamDay day={day} today={iso === today} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} onOpen={goTo} />
     )
     // A day past the two weeks says how far ahead it is, over its heading.
     return index < list.far.length ? (
@@ -449,7 +499,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle }: DayStreamProp
         {shown}
       </>
     ) : shown
-  }, [list, byDate, today, refresh, onHoist, onNavigateAbsolute])
+  }, [list, byDate, today, refresh, onHoist, onNavigateAbsolute, goTo])
 
   if (range === null || list === null) return null
   return (
@@ -518,16 +568,19 @@ interface StreamDayProps {
   today: boolean
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
+  /** The day's name pressed: its heading under the trail. */
+  onOpen: (iso: string) => void
 }
 
 /** A day in the list: its row, from its month's children, open as a heading. */
-const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsolute }: StreamDayProps) {
+const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsolute, onOpen }: StreamDayProps) {
   const { items } = useChildren(day.monthId)
   const index = items.findIndex((i) => i.block.id === day.blockId)
   const item = index < 0 ? undefined : items[index]
   const ancestorIds = useMemo(() => [DAYS_BLOCK_ID, day.yearId, day.monthId], [day.yearId, day.monthId])
   const name = dayName(day.iso, item?.block.content ?? null, today)
-  // A click on the day's name opens its page, as a group head's opens its node.
+  // A click on the day's name brings its heading under the trail: a day is
+  // shown in the list, wherever it is reached from.
   const overrides = useMemo(() => ({
     dayHeading: true,
     structural: false,
@@ -537,11 +590,11 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
     task: false,
     referenceCount: false,
     contentCell: (
-      <button type="button" className="day-heading-label" onClick={() => onHoist(day.blockId, ancestorIds)}>
+      <button type="button" className="day-heading-label" onClick={() => onOpen(day.iso)}>
         {name}
       </button>
     ),
-  }), [name, onHoist, day.blockId, ancestorIds])
+  }), [name, onOpen, day.iso])
   const foot = useMemo(
     () => <DayFoot day={day} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} />,
     [day, onHoist, onNavigateAbsolute],
@@ -571,7 +624,7 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
 })
 
 /** After a day's rows: its + row, its Walks and its References, as on its page. */
-function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'today'>) {
+function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'today' | 'onOpen'>) {
   const { items } = useChildren(day.blockId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()

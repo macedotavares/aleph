@@ -78,8 +78,7 @@ import { useTrailKeys } from '../hooks/useTrailKeys.js'
 import { TrailBar } from './TrailBar.js'
 import { CameBy } from './CameBy.js'
 import { DayWalks } from './DayWalks.js'
-import { DayStream, landStreamAt, type DayStreamHandle } from './DayStream.js'
-import { isoOf } from '../lib/day-stream.js'
+import { DayStream, type DayStreamHandle } from './DayStream.js'
 import { DayControls } from './DayControls.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -902,6 +901,13 @@ interface OutlinerProps {
   /** Where the path starts in `initialHoistStack` (`AppView`'s `pathFrom`). */
   initialPathFrom?: number | undefined
   title?: string | undefined
+  /**
+   * The continuous calendar's own outliner (VZ2): it stays on the Calendar's
+   * list whatever day the view names, and lands the list on that day.
+   */
+  stream?: boolean | undefined
+  /** The day the view names, for the list to land on; null for none. */
+  landingDayId?: string | null | undefined
 }
 
 interface OutlinerInnerProps {
@@ -1384,8 +1390,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // Marquee selection, selection actions, and outliner keyboard shortcuts
 // now live in `components/outliner/canvasHooks.ts`. They're invoked by
 // `OutlinerShell` so every top-level outline view gets them by default.
-export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPathFrom, title }: OutlinerProps) {
-  const { view, navigateToBlock, navigateToSection, navigateBack, crossFade } = useNavigationContext()
+export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPathFrom, title, stream = false, landingDayId = null }: OutlinerProps) {
+  const { view, navigateToBlock, navigateBack, crossFade } = useNavigationContext()
   const { primeChildren, bump } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
@@ -1421,6 +1427,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // so it isn't remounted on in-section hoist changes. The same block can
   // come back with another path: walked to, then jumped to by a link.
   useEffect(() => {
+    // The list stays the list: the day a view names is where it lands.
+    if (stream) return
     if (view.type === 'block' && view.rootId === rootId) {
       if (
         view.blockId !== hoistedRef.current
@@ -1439,7 +1447,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         setPathFrom(initialPathFrom ?? 0)
       }
     }
-  }, [view, rootId, initialHoistId, initialHoistStack, initialPathFrom])
+  }, [view, rootId, initialHoistId, initialHoistStack, initialPathFrom, stream])
 
   const hoist = useCallback(
     async (requestedId: string, ancestorIds: string[], fullPath?: string[]) => {
@@ -1530,12 +1538,16 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         navigateToBlock(blockId, [], 0, via)
         return
       }
-      setHoistStack(newStack)
-      setPathFrom(newPathFrom)
-      setHoistedBlockId(blockId)
+      // The continuous calendar's list keeps its page: the view routes a day
+      // back to it, landed on the day, and anything else to its own page.
+      if (!stream) {
+        setHoistStack(newStack)
+        setPathFrom(newPathFrom)
+        setHoistedBlockId(blockId)
+      }
       navigateToBlock(blockId, newStack, newPathFrom, via)
     },
-    [navigateToBlock, primeChildren],
+    [navigateToBlock, primeChildren, stream],
   )
 
   const navigateTo = useCallback(async (index: number) => {
@@ -1616,24 +1628,11 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // The Calendar's own page in the continuous mode is every day in one list
   // (VZ2, docs/plans/virtualization.md); a past version keeps its pages.
   const { continuous } = useCalendarContinuous()
-  const dayStream = isCalendar && calendarDepth === 0 && continuous && !historyOpen
+  const dayStream = isCalendar && calendarDepth === 0 && (stream || continuous) && !historyOpen
   const dayStreamRef = useRef<DayStreamHandle>(null)
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3 && !dayStream
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle && !dayStream
   const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null)
-
-  // The continuous mode turned on while a calendar page shows here (a day's,
-  // a month's, a year's, reached by a step or a link): the view moves to the
-  // list, on the day it showed, or today. A section view switches by itself
-  // (`CalendarSection`), and a node's page stays what it is.
-  const wasContinuous = useRef(continuous)
-  useEffect(() => {
-    const turnedOn = continuous && !wasContinuous.current
-    wasContinuous.current = continuous
-    if (!turnedOn || view.type !== 'block' || !isCalendar || calendarDepth < 1 || calendarDepth > 3) return
-    if (dayDate !== null) landStreamAt(isoOf(dayDate))
-    navigateToSection('calendar')
-  }, [continuous, view.type, isCalendar, calendarDepth, dayDate, navigateToSection])
 
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
   // ancestors / fullPath needed — `hoist` resolves the canonical chain via
@@ -1742,7 +1741,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
         )}
         {dayStream ? (
-          <DayStream onHoist={hoist} onNavigateAbsolute={navigateAbsolute} handle={dayStreamRef} />
+          <DayStream onHoist={hoist} onNavigateAbsolute={navigateAbsolute} handle={dayStreamRef} landingDayId={landingDayId} />
         ) : (
           <OutlinerInner
             hoistedBlockId={hoistedBlockId}
