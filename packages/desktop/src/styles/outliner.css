@@ -3843,6 +3843,15 @@ code.inline-code {
   padding: 0 8px 10px;
 }
 
+/* Open, a rule above the group sets it apart from the rows over it (your
+   answer, 2026-10-16): a hairline on the sidebar's glass (D96), as wide as
+   the rows. */
+.sidebar-folded--open {
+  margin: 0 8px;
+  padding: var(--space-4) 0 10px;
+  border-top: 1px solid var(--rule-glass);
+}
+
 .sidebar-folded .sidebar-fold-toggle {
   align-self: flex-start;
   margin-top: var(--space-2);

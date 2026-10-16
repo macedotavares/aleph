@@ -340,7 +340,7 @@ function SidebarFolded() {
   // The section in view opens the group: its row shows where you are.
   const shown = open || (activeSection !== null && FOLDED_SECTIONS.includes(activeSection))
   return (
-    <div className="sidebar-folded">
+    <div className={shown ? 'sidebar-folded sidebar-folded--open' : 'sidebar-folded'}>
       {shown &&
         FOLDED_SECTIONS.map((s) => (
           <button

@@ -150,9 +150,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Claude, filing: a section head that folds (`DisclosureToggle`, D31), its state kept in app data as the outline's collapse state is, transient view state out of the file.
   Claude, 2026-10-16, autopilot: left for you, one look before code. The page's fold (`DisclosureToggle`: Properties, Search, References) draws its chevron at the head's left, always; a Mac sidebar's section shows its chevron at the head's right, on hover, and keeps the title where it is. Which one the sidebar takes is a design call for its surface, which you asked to look at with you (the bottom group's entry, beside this one).
   Your answer, 2026-10-16: the chevron at the head's right, on hover, as a Mac sidebar's; the title stays where it is.
-- [ ] [IMPROVEMENT] The sidebar's bottom group (Library, Tags, Properties, Trash) fuses with the sidebar; something should set it apart. Filed 2026-10-15, from your Inbox ("the sidebar's bottom flyout menu with Library etc. fuses with its background. there should be something making it a distinctive area.").
+- [x] [IMPROVEMENT] The sidebar's bottom group (Library, Tags, Properties, Trash) fuses with the sidebar; something should set it apart. Filed 2026-10-15, from your Inbox ("the sidebar's bottom flyout menu with Library etc. fuses with its background. there should be something making it a distinctive area.").
   Claude, filing: TV1 folded the four at the sidebar's bottom (2026-10-09). A rule above the group, or the group on `--surface-sunken`, is a design-system call for the sidebar; to look at with you in both themes.
   Your answer, 2026-10-16: a rule above the group.
+  Status: done 2026-10-16, autopilot: open, the group has a `--rule-glass` hairline over it (D96's glass divider), as wide as its rows, `--space-4` above Library; folded to its chevron, no rule (design-system D67; `e2e/home-and-library.spec.ts`). Checked in both themes in the hidden window, which can't draw the native material, so a look on your screen is the last check.
 
 ### App & settings
 

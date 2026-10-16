@@ -85,6 +85,8 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
     await gotoSection(page, 'Properties')
     await expect(page.locator('.section-title')).toHaveText('Properties')
     await expect(page.locator('.sidebar-folded .sidebar-item-label')).toHaveText(['Library', 'Tags', 'Properties', 'Trash'])
+    // Open, a rule above the group sets it apart.
+    await expect(page.locator('.sidebar-folded')).toHaveCSS('border-top-width', '1px')
     // The profile menu holds Settings alone.
     await page.locator('.titlebar-profile').click()
     await expect(page.locator('.app-menu-item[role="menuitem"]')).toHaveText(['Settings…'])
@@ -93,6 +95,7 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
     await gotoSection(page, 'Home')
     await page.locator('.sidebar-fold-toggle').click()
     await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
+    await expect(page.locator('.sidebar-folded')).toHaveCSS('border-top-width', '0px')
     await page.keyboard.press('Meta+4')
     await expect(page.locator('.section-title')).toHaveText('Library')
     await page.keyboard.press('Meta+5')
