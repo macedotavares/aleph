@@ -1,0 +1,521 @@
+# Related blocks (RB)
+
+<!-- register-lint: allow (the brief below is the author's text, quoted as written) -->
+
+Your feature specification, filed 2026-10-16 ("include this on the Phase 1
+roadmap"). The brief is kept below as written, its headings one level down,
+under notes from the codebase that correct it where the code has moved on;
+the brief itself asks that the code win for what exists. It names
+`docs/features/related-blocks.md` as its home; stage plans live in
+`docs/plans/`, so it is here. The roadmap's entry is
+[RB — Related blocks](../roadmap.md#rb--related-blocks), with the questions
+to answer before code.
+
+## Notes from the codebase (Claude, 2026-10-16)
+
+Read against the code on main the day the brief was filed. They fill the
+brief's Discovery Notes (at its end) and list where the brief and the code
+disagree, as its §0 asks.
+
+1. **The spec already has search by meaning.** The brief's §0 reads Draft
+   16 (pgvector, post-MVP); Draft 19 (2026-09-29) describes the local model
+   in §13.6, and S1 to S4 shipped between 2026-09-30 and 2026-10-04
+   (roadmap, S). §14's correction of the spec is done. Its section numbers
+   ("Referenced by" as §11.14, a new §11.15) predate Draft 19's; Related
+   takes the next free number when it is built.
+2. **The model and the store.** `packages/embeddings` runs
+   granite-embedding-97m-multilingual-r2 (int8 ONNX, 384 dimensions, no
+   prefixes) in a worker per workspace (`electron/main/semantic/worker.ts`,
+   a utility process). Vectors are f32 BLOBs, 1.5 KB a block, in
+   `vectors.db` beside `index.db` (`semantic/vector-store.ts`), a file no
+   rebuild touches, stamped with the model, the dimensions and a format; a
+   mismatch empties it. The worker holds them in an in-memory `VectorIndex`
+   searched by brute force (`index.search(vector, limit)`), which Cmd+F's
+   meaning half and search nodes' Meaning criterion use. Related's query is
+   that search, from a block's own vector.
+3. **The stored vector is already a context vector.** A block's document
+   (`services/semantic-documents.ts`, `documentText(doc, 'full')`, S1's
+   pick) is its parent and grandparent headings, then its heading, its note,
+   its tags (`#name`) and its fields (`key: values`). Anchors, calendar
+   years and months are left out of the path, and a day reads as its name.
+   So the brief's `v_ctx` (§6.2) exists, with the two ancestors
+   `breadcrumbAncestors: 2` asks for, and its open question 3 is answered:
+   tags are in the text. There is no own-text vector, the `v_content` of
+   §3. §6.3 aggregates own-text vectors so a parent's text isn't counted
+   again through its children's breadcrumbs; the stored vectors would count
+   it. A decision for before code (roadmap, Decide first).
+4. **Invalidation exists, by text hash.** Each pass (`semantic/indexer.ts`,
+   `runPass`) builds every document, embeds the ones whose hash changed,
+   and drops the vectors of blocks gone or left out: a parent's rename
+   changes its children's documents, and the hash catches it with no
+   bookkeeping. That covers the leaf side of §6.2 and §6.4 (the
+   `related_dirty` queue, the ancestor fan-out and its cap). A subtree
+   vector needs no model call, so it can be computed at query time from the
+   stored vectors (three levels of per-level means), with no table at all.
+5. **Where derived data lives.** §5's `related_vectors`, in the index with
+   `ON DELETE CASCADE`, would be emptied by every rebuild of the index (a
+   new build, an edit outside Aleph), which is why S2 put the vectors in
+   `vectors.db`. Anything Related stores goes there, or nowhere (computed
+   per query). Either way, no migration of the index.
+6. **The index already leaves blocks out.** Each document carries the
+   rules that exclude it (`excludedBy`, S1's: bare calendar days, container
+   headings, junk rows), and an excluded block has no vector. Related's
+   candidates and subtree levels inherit that, which covers part of §7's
+   step 3 and of §13.
+7. **No Rust.** The Tauri backend went with the Electron port
+   (2026-09-24). §8's `src-tauri/src/related/` is the main process and the
+   worker, in TypeScript. Its `src/services/related/` files hold logic, so
+   they go to `electron/main/services/` too: rule §2 keeps business logic
+   out of the renderer, whose `src/services/` holds the data service and the
+   undo history.
+8. **The panel.** "Referenced by" is the References section on a hoisted
+   page. Its entries render through `OutlineItem`, with the compact path
+   above the row (`EntryPath`, design-system D93), as rule §10 and
+   "everything is a node" want; Related's results are the same entries,
+   which gives §9.2's preview and breadcrumb. The anchor the brief calls
+   `Days` is the Calendar.
+
+---
+
+## The brief: Related Blocks — Feature Specification
+
+> Target: `docs/features/related-blocks.md` in the Aleph monorepo. Audience: Claude Code. Read `CLAUDE.md` and `docs/spec.md` first. Status: Draft 1. Applies to the private (local) graph only.
+
+---
+
+### 0. Read This First
+
+**`docs/spec.md` (Draft 16) is outdated.** It lists semantic search as post-MVP and describes it as pgvector-based. In reality, a **local embeddings model already powers search by meaning** in the desktop app. Before writing any code:
+
+1. Locate the existing embeddings pipeline (model loading, vector storage, text preprocessing, update triggers, similarity search).
+2. Record what you find in a short "Discovery notes" section at the end of this file (model name, vector dimension, storage table/format, where text is preprocessed, how/when vectors are updated).
+3. **Where this spec and the code disagree, the code wins for existing behaviour.** Flag the disagreement in your PR description. Do not silently reconcile.
+
+This feature must **reuse** the existing embeddings model and pipeline. It must not introduce a second model, a second inference path, or a parallel vector store for block content.
+
+---
+
+### 1. Summary
+
+Add a **Related** section to the block context UI. For any open or hoisted block, it shows other blocks in the private graph that are semantically similar but **not already structurally or explicitly connected** to it. It is a discovery surface for unlinked connections.
+
+Two ideas make it work well in an outliner:
+
+1. **Subtree-aware vectors.** Parent blocks are often just titles; their meaning lives in their descendants. A block's ranking vector therefore incorporates descendants to a bounded depth.
+2. **Context-aware leaf vectors.** Leaf blocks are often short and ambiguous. A leaf's ranking vector is computed from its text prefixed with a short ancestor breadcrumb.
+
+A lexical signal (tf-idf cosine) is a **gated Phase 2**, built only if evaluation shows embeddings miss exact-term matches (see section 12).
+
+#### 1.1 Goals
+
+- Show up to N related blocks for the current block, ranked by similarity.
+- Work for both leaf blocks and parent blocks (via subtree aggregation).
+- Be fully local, offline, deterministic given the same index state, and rebuildable from the org file.
+- Be suggestion-only: never mutate the org file except through an explicit user action.
+
+#### 1.2 Non-Goals (v1)
+
+- Persisted dismissals ("hide this suggestion"). See open questions.
+- Related for published/remote blocks or cross-workspace results.
+- Visual graph integration.
+- Cross-encoder re-ranking or any additional model.
+- Approximate nearest neighbour indexing (only if measurement demands it).
+- Explaining matches (shared terms) — arrives with Phase 2 if built.
+
+---
+
+### 2. Architectural Constraints (from CLAUDE.md)
+
+This feature must conform to every rule in `CLAUDE.md`. The ones that bite here:
+
+| Rule | Consequence for this feature |
+| --- | --- |
+| Org file is the source of truth | Embeddings and related-vectors are **derived**. Never written to the org file. Deleting SQLite must be recoverable by rebuild. |
+| Components never touch data directly | `RelatedPanel` renders only; calls `useRelatedBlocks`; hook calls the local service. |
+| One responsibility per file | Query logic, vector aggregation, indexing queue, hook, component are separate files. |
+| Shared types first | Define all types in `packages/shared/` **before** implementation. |
+| Rendering decoupled from querying | Related is a **query** (`RelatedQuery`) with a **renderer**. The query layer knows nothing about display. |
+| Migrations forward-only | Any schema change to the SQLite index is a new migration file. |
+| No hardcoded environment values | Tunables are named constants in one central config module in `packages/shared/` (the local layer has no env vars by design). |
+| No orphaned code | If an earlier prototype of related/similar blocks exists, remove it or reuse it; do not leave it dead. |
+
+---
+
+### 3. Terminology
+
+- **Content vector** (`v_content`): embedding of a block's own text only. This is the **existing** vector from the search-by-meaning pipeline. Reuse it; do not recompute.
+- **Context vector** (`v_ctx`): embedding of a leaf block's text prefixed with a short ancestor breadcrumb.
+- **Subtree vector** (`v_subtree`): a unit vector aggregating a parent block's own content vector and its descendants' content vectors, with depth decay.
+- **Rank vector** (`v_rank`): the vector used for Related ranking. `v_ctx` for leaves, `v_subtree` for blocks with children.
+- **Placement**: a block's position in the tree (see `placements` table in `docs/spec.md` §18.2).
+- **Structural relatives** of block B: its ancestors, descendants, and (configurable) siblings.
+
+All vectors are L2-normalised so cosine similarity equals dot product.
+
+---
+
+### 4. Shared Types (define first, in `packages/shared/src/related/`)
+
+```ts
+// types.ts
+export type RankVectorKind = 'ctx' | 'subtree';
+
+export interface RelatedQuery {
+  blockId: string;          // block to find relatives for
+  limit: number;            // max results (default from config)
+  excludeSiblings: boolean; // default from config
+}
+
+export interface RelatedResult {
+  blockId: string;
+  score: number;            // blended score in [0,1]; internal, not shown raw in UI
+  contentPreview: string;   // truncated plain text (links rendered as their label)
+  locationPath: PathSegment[]; // breadcrumb of the primary placement
+  matchKind: RankVectorKind;   // how the candidate was represented
+}
+
+export interface PathSegment {
+  blockId: string;
+  label: string;
+}
+
+export interface RelatedIndexStatus {
+  pendingBlocks: number;    // dirty queue length
+  modelId: string;
+  ready: boolean;
+}
+```
+
+```ts
+// config.ts — central tunables. No magic numbers elsewhere.
+export const RELATED_CONFIG = {
+  limit: 10,
+  candidateK: 50,               // top-K by cosine before filtering/collapsing
+  subtreeMaxDepth: 3,           // descendant levels included in v_subtree
+  subtreeDecay: 0.5,            // gamma, per level
+  breadcrumbAncestors: 2,       // nearest N ancestors prefixed to leaf text
+  breadcrumbMaxChars: 200,      // truncation of the breadcrumb prefix
+  minCandidateChars: 12,        // blocks shorter than this are not candidates
+  minScore: 0.0,                // tune after evaluation; do not guess a value
+  excludeSiblings: true,
+  maxDirtyFanOutPerEdit: 500,   // cap on descendants re-embedded for one ancestor edit
+  indexDebounceMs: 800,
+} as const;
+```
+
+The values above are **starting points, not validated**. Tuning is part of Phase 1 evaluation (section 12).
+
+---
+
+### 5. Data Model (SQLite, derived)
+
+Add one table via a **new forward-only migration**. Do not edit existing migrations.
+
+```sql
+CREATE TABLE related_vectors (
+  block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('ctx', 'subtree')),
+  vector      BLOB NOT NULL,       -- f32 little-endian, L2-normalised, dimension = model dim
+  input_hash  TEXT NOT NULL,       -- hash of composed input (see section 6.3)
+  model_id    TEXT NOT NULL,       -- embeddings model identifier
+  params_hash TEXT NOT NULL,       -- hash of the RELATED_CONFIG fields that affect the vector
+  updated_at  INTEGER NOT NULL     -- Unix ms
+);
+
+CREATE TABLE related_dirty (
+  block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
+  marked_at   INTEGER NOT NULL
+);
+```
+
+Notes:
+
+- One row per block. A block is either a leaf (`ctx`) or a parent (`subtree`); `kind` records which. When a leaf gains a child or a parent loses its last child, the row is marked dirty and recomputed with the other kind.
+- `related_vectors` is derived and disposable. If `model_id` or `params_hash` differ from current values, treat every row as stale and rebuild in the background.
+- Reuse the existing content-vector storage for `v_content`. Do not duplicate it. If it is not accessible through a clean interface, add an interface in the service layer rather than reaching into its table from new code.
+
+---
+
+### 6. Vector Computation
+
+#### 6.1 Text preprocessing (shared by ctx and breadcrumb)
+
+Reuse the existing preprocessing used for content vectors. In addition, for any text fed to the model by this feature:
+
+- Strip the `:PROPERTIES:` drawer and org tags.
+- Replace `[[id:uuid][label]]` links with `label`.
+- Collapse whitespace.
+- Empty result → block has no vector and is skipped everywhere in this feature.
+
+#### 6.2 Leaf blocks: `v_ctx`
+
+Input text:
+
+```
+{ancestor_n_text} › … › {ancestor_1_text} › {block_text}
+```
+
+- Use the nearest `breadcrumbAncestors` ancestors, **excluding** structural blocks (`Root`, `Library`, `Days`) and Day-node date headings.
+- Truncate the breadcrumb prefix to `breadcrumbMaxChars` (truncate from the far end, keep the nearest ancestors).
+- Embed the composed string with the existing model. Normalise.
+
+**Cost to be aware of:** the breadcrumb couples a leaf's vector to its ancestors' text. Editing an ancestor dirties its descendants within `breadcrumbAncestors` levels. Mitigations: `input_hash` check skips re-embedding when the composed text is unchanged, work is queued at low priority, and a single edit never dirties more than `maxDirtyFanOutPerEdit` blocks (the remainder is enqueued in subsequent batches, not dropped). If measurement shows this fan-out is a problem, the fallback is a blended vector `normalize(v_content + β·v_content(parent))` that needs no re-embedding. Do not implement the fallback unless evaluation requires it.
+
+#### 6.3 Parent blocks: `v_subtree`
+
+```
+v_subtree(b) = normalize( v_content(b) + Σ_{d=1..D} γ^d · mean( v_content(c) for c in level_d(b) ) )
+```
+
+- `D = subtreeMaxDepth`, `γ = subtreeDecay`.
+- `level_d(b)` = descendants of `b` at exactly depth `d`, **excluding** trashed blocks and blocks with no vector.
+- Per-level **mean** (not sum) so the number of children does not dominate. Known limitation: very large subtrees drift toward their centroid and become generic. Accept for v1; check during evaluation.
+- Aggregate **content vectors**, not ctx vectors, to avoid double-counting parent text via breadcrumbs.
+- Computed purely from stored vectors. **No model call**, so it is cheap and safe to recompute.
+- Traversal: breadth-first over placements, with a visited set keyed by `block_id`. Required even though embed cycles are prevented elsewhere, because one block can appear via multiple placements.
+- **Embed children:** a child block whose sole content is an ID link is a live embed. Resolve it to the target block and use the target's content vector at that level; descend into the target's children only within the remaining depth budget. *Confirm against how the current index represents embeds; adjust if it differs.*
+- **Children belong to the block, not the placement.** The subtree vector is identical wherever the block appears. Traverse from the block's canonical placement (under `Library` if promoted).
+
+#### 6.4 Invalidation
+
+Mark blocks dirty (insert into `related_dirty`) on these events, all emitted from the existing org-file → index sync path, never from components:
+
+| Event | Dirty set |
+| --- | --- |
+| Block content changed | the block; its ancestors within `max(subtreeMaxDepth, 0)` levels; its descendants within `breadcrumbAncestors` levels (their breadcrumb changed) |
+| Block created / moved / indented / outdented | the block, old and new ancestor chains (within depth), the block's descendants within `breadcrumbAncestors` |
+| Block trashed / restored / permanently deleted | ancestors within depth |
+| Child added/removed (leaf ↔ parent transition) | the block (kind flips) |
+| `model_id` or `params_hash` change | everything (background rebuild) |
+
+Processing:
+
+- Debounce by `indexDebounceMs`; process on commit points (block blur, after Enter/Tab as the editor already commits), **never mid-keystroke**. This must not touch the editor's write path or trigger re-renders of the focused block.
+- Idempotent and retriable. A crash mid-batch leaves rows dirty and the next run completes them.
+- Process in dependency order: ensure `v_content` exists (existing pipeline) → compute `v_ctx` for leaves → compute `v_subtree` for parents, deepest first.
+- Rebuild from scratch on first run after migration and whenever the SQLite index is rebuilt from the org file.
+
+---
+
+### 7. Query Semantics
+
+`getRelated(query: RelatedQuery): RelatedResult[]`
+
+1. Load `v_rank` for `query.blockId`. If none (empty block, still pending), return `[]`.
+2. Compute cosine (dot product) against all `related_vectors` rows. Brute force in the Rust backend; no ANN in v1. Take the top `candidateK`.
+3. **Exclude**:
+   - the block itself
+   - its ancestors and descendants (any depth)
+   - its siblings if `excludeSiblings`
+   - blocks it links to, and blocks that link to / embed it (existing backlinks), and clones of it (same block, other placements)
+   - trashed blocks
+   - structural blocks (`Root`, `Library`, `Days`) and Day-node heading blocks themselves (blocks *inside* a Day are fine)
+   - candidates with fewer than `minCandidateChars` characters of own text
+4. **Collapse** by `block_id`: multiple placements of one block yield one result, using its primary placement for `locationPath`.
+5. **Collapse ancestor/descendant pairs** among the results: if one result is an ancestor of another, keep the higher-scoring one.
+6. Drop results below `minScore`, sort descending, truncate to `limit`.
+
+Why step 3 matters: a block's ancestors always contain it in their subtree vector, so they would otherwise dominate. Related exists to surface **unlinked** connections; already-visible relationships are noise.
+
+#### 7.1 Hoisted views
+
+When a block is hoisted, Related is computed for the hoisted block using the same rule (its `v_subtree` if it has children). No separate "view-level" computation in v1.
+
+---
+
+### 8. Layering and Files
+
+Follow the repository's separation. Suggested structure (adapt names to existing conventions):
+
+```
+packages/shared/src/related/
+  types.ts
+  config.ts
+packages/desktop/src/services/related/
+  relatedService.ts        // getRelated(); calls IPC; no UI knowledge
+  relatedIndexer.ts        // dirty queue processing, ordering, debounce
+  vectorAggregation.ts     // pure functions: v_subtree math, normalisation
+  breadcrumb.ts            // pure function: compose ctx input text
+  relatedFilters.ts        // pure functions: exclusions, collapsing
+packages/desktop/src/hooks/
+  useRelatedBlocks.ts      // bridge: blockId -> results, loading, status
+packages/desktop/src/components/
+  RelatedPanel.tsx         // render only
+src-tauri/src/related/     // Rust: vector scan, BLOB (de)serialisation, dirty queue SQL
+```
+
+Rules:
+
+- Pure functions (`vectorAggregation`, `breadcrumb`, `relatedFilters`) take plain data and return plain data. They are the unit-test surface.
+- Rust handles the hot loop (dot products over BLOBs) and SQL. TypeScript handles orchestration and composition. If the embeddings model is invoked from TypeScript today, keep calling it from there via the existing abstraction.
+- The AI-provider abstraction rule (#8) applies to remote providers. The local embeddings model is accessed through whatever interface the search-by-meaning feature already uses; do not bypass it.
+
+---
+
+### 9. UI
+
+#### 9.1 Placement
+
+A collapsible **"Related"** section directly **below "Referenced by"** (spec §11.14) on any open or hoisted block. Same visual language as Backlinks.
+
+- Hidden entirely when there are no results (same as Backlinks).
+- Expanded/collapsed state persists per session (not per block).
+- Never renders a spinner that blocks the block; if the index is still building, show a muted "Indexing…" line.
+
+#### 9.2 Each result shows
+
+- Truncated content preview (links rendered as labels).
+- Location breadcrumb (`locationPath`), truncated in the middle if long.
+- **No raw similarity score.** Order conveys ranking.
+
+#### 9.3 Interactions
+
+- **Click** → navigate to the block (hoist, same as backlink navigation).
+- **"Link" action** (explicit, per result) → creates an explicit `[[id:uuid][label]]` link to the related block. **Default behaviour pending decision (see open questions):** append a new last child under the current block containing only that link. This goes through the normal block-creation path, so it enters undo history and is written to the org file by the standard write path. Related itself never writes.
+
+#### 9.4 Accessibility
+
+Section is keyboard reachable; each result is a focusable element; the Link action has a label.
+
+---
+
+### 10. Performance and Resource Targets
+
+These are **targets to verify**, not guarantees.
+
+- Query latency (p95) for a graph of \~50,000 blocks: under 100 ms from hook call to results. Measure on the developer's actual workspace and on a synthetic 50k/100k-block workspace.
+- Vector storage: `dimension × 4 bytes` per block. Report the actual number from the existing model's dimension in the PR.
+- Indexing must not cause dropped frames or typing latency. Run it off the UI thread and low priority.
+- Brute-force scan is the v1 approach. Introduce an ANN structure **only** if measurement shows the target is missed, and say so in the PR.
+
+---
+
+### 11. Tests
+
+Add to the critical-path test list in `CLAUDE.md`: **"Related index invalidation and ranking."**
+
+Unit (pure functions):
+
+- `v_subtree`: correct decay, per-level mean, normalisation, depth cap, empty levels, trashed/no-vector children skipped.
+- Visited set: one block reachable via two placements is counted once; no infinite loop on cyclic structure.
+- Embed child resolution within the remaining depth budget.
+- `breadcrumb`: nearest-ancestor selection, structural blocks excluded, truncation from the far end, link-to-label replacement.
+- Filters: each exclusion rule independently; sibling toggle; ancestor/descendant pair collapse keeps the higher score; clone collapse by `block_id`.
+
+Integration:
+
+- Edit a leaf → its ancestors within depth are dirtied and recomputed; ancestors beyond depth are not.
+- Edit an ancestor → descendants within `breadcrumbAncestors` are dirtied; unchanged composed text skips re-embedding (assert no model call).
+- Leaf gains a child → `kind` flips to `subtree`; last child removed → flips back.
+- Delete SQLite → rebuild from org file → identical `related_vectors` (within float tolerance) and identical results.
+- Change `model_id` or `params_hash` → full background rebuild; queries during rebuild return partial or empty results without error.
+- Crash mid-batch (simulate) → dirty rows survive; next run completes.
+- Fan-out cap: editing a parent with >`maxDirtyFanOutPerEdit` descendants enqueues the remainder rather than dropping it.
+- Editing a block while indexing runs never alters the focused block's DOM or cursor.
+
+---
+
+### 12. Evaluation and Phase Gating
+
+#### Phase 1 — Embeddings-only Related (build this)
+
+Everything in sections 4–11 except lexical scoring.
+
+**Evaluation step (required before declaring Phase 1 done).** Add a dev-only script (not shipped in the app bundle, not leaving dead code) that:
+
+1. Samples \~30 blocks from a real workspace, stratified: \~10 leaves, \~10 parents, \~10 containing a rare term (name, identifier, unusual word).
+2. Prints the top 10 related blocks for each, with scores, and which kind (`ctx`/`subtree`) each candidate used.
+3. Allows tuning `subtreeDecay`, `subtreeMaxDepth`, `breadcrumbAncestors`, `minScore` and re-running.
+4. Computes, **inside the script only** (in-memory tf-idf over the sampled workspace; no production table, no migration), two lexical rankings for the same sampled blocks and prints them as separate columns next to the dense ranking: **tf-idf cosine** and **weighted Jaccard**. This lets the developer judge both whether Phase 2 is needed and, if so, which similarity function to use. The same subtree aggregation and exclusion rules apply to all three rankings so the comparison is fair.
+
+The developer judges results by reading them. Report observations in the PR: where results were good, specifically **whether blocks built around a rare term failed to surface other blocks containing that term**, and, if so, whether tf-idf cosine or weighted Jaccard recovered them better.
+
+#### Phase 2 — Lexical signal (build ONLY if the evaluation shows the miss above)
+
+If and only if embeddings demonstrably miss exact-term matches, add a lexical term based on **cosine similarity over L2-normalised tf-idf vectors**:
+
+```
+score = α · cos_dense(v_a, v_b) + (1 − α) · cos_sparse(t_a, t_b)
+tf-idf weight:  w_t = (1 + ln tf_t) · idf_t        (sublinear tf)
+idf_t = ln((N + 1) / (df_t + 1)) + 1
+```
+
+**Why cosine, not Jaccard (decision rationale, keep in the PR description):**
+
+- Subtree aggregation makes parents much larger than leaves. Weighted Jaccard, `Σ min / Σ max`, penalises that size mismatch heavily, so a short leaf matching the core of a large parent scores low. Cosine is far more tolerant of it, which is the behaviour Related needs.
+- Aggregation interacts cleanly with cosine: sum the decayed term maps, L2-normalise, and the decay affects direction only. Jaccard is magnitude-sensitive, so aggregation would change scores directly.
+- A cosine on the sparse side is on a comparable scale to the dense cosine, which makes the α blend easier to tune than mixing a cosine with a Jaccard.
+- The sparse side becomes an inverted index plus dot products, the same computational shape as the dense scan.
+
+Weighted Jaccard, `wjaccard(a, b) = Σ_t min(a_t, b_t) / Σ_t max(a_t, b_t)`, is **not** the default. It is computed as a comparison column in the evaluation script (section 12) only. Switch to it only if evaluation shows it clearly outperforms cosine on the sampled blocks. Whether it does on this graph is unmeasured.
+
+Implementation:
+
+- Tokenisation: lowercase, Unicode NFKD with diacritics folded, split on non-letter/digit. Must work for Portuguese and English. Stopword handling: rely on idf; add an explicit list only if evaluation shows need.
+- `df_t` and `N` are computed over blocks and maintained incrementally via a derived `block_terms` table. Idf shifts globally as the corpus changes; define a recompute policy (e.g. recompute weights lazily when `N` has changed by more than a set fraction since the last full pass) and record it in discovery notes.
+- Subtree term vector = own terms + Σ γ^d · level-d term maps (per-level mean, as in section 6.3), then L2-normalised. Same depth/decay config.
+- Candidate set remains dense-cosine top-K; the sparse cosine re-ranks within it (plus, optionally, a small sparse-only candidate injection for rare-term queries — decide from evaluation).
+- Start `α = 0.7`; tune on the same evaluation script.
+- New derived table via a new migration; same dirty/invalidation machinery.
+
+If the evaluation does not show the miss, **do not build Phase 2.** Record the result in the PR so the decision is documented.
+
+---
+
+### 13. Edge Cases
+
+- **Empty or whitespace-only block:** no vector, never a candidate, no Related panel content.
+- **Block just edited, vector pending:** panel shows the last known result or the indexing line; never errors.
+- **Block with only a link as content (embed):** its rank vector is the target's; Related is computed for the target. Do not list the embed's own target as a result.
+- **Very large subtrees:** depth cap and per-level mean bound the cost. Log (debug level) when a traversal touches more than a configured node count, for evaluation.
+- **Promoted/Library blocks:** keyed by `block_id`; clones collapse to one result.
+- **Trash:** trashed blocks excluded from candidates and from subtree aggregation; restoring dirties the ancestors.
+- **Model change:** old vectors are never mixed with new ones; compare `model_id` on read.
+- **Multilingual content:** handled by the model. Do not language-detect or branch on language.
+
+---
+
+### 14. Spec and CLAUDE.md Updates (part of the work)
+
+- Add a **Section 11.15 "Related Blocks"** to `docs/spec.md` summarising this feature and linking here.
+- Correct the outdated semantic-search statements in `docs/spec.md` (§6.5 "Post-MVP: semantic vector matching", §16 Tier 3, §19 table) to reflect that local-embeddings semantic search exists. Describe what you found in discovery; do not guess.
+- Add "Related index invalidation and ranking" to the **Critical Paths That Must Have Tests** list in `CLAUDE.md` and in the canonical copy inside `docs/spec.md`.
+
+---
+
+### 15. Open Questions (stop and ask before deciding)
+
+1. **"Link" action target:** append as a last child of the current block (default above), insert at the cursor, or copy to clipboard? Choose before building 9.3.
+2. **Dismissals:** v1 has none. If wanted, they are user state and cannot live only in derived SQLite. Would need an org representation (e.g. a property). Out of scope until decided.
+3. **Supertags in text:** should tag names be added to the text fed to the model? Not in v1 unless discovery shows the existing pipeline already does it.
+4. **Siblings:** excluded by default. Confirm this matches how siblings are visually adjacent in the outliner.
+5. **Panel for Day nodes:** whether Related should appear on Day nodes at all (their vectors are aggregates of arbitrary captured content). Default: do not render Related on Day heading blocks.
+
+If any of these affects an architectural decision, stop and ask rather than choosing arbitrarily (per `CLAUDE.md`).
+
+---
+
+### 16. Implementation Order
+
+1. Discovery notes (section 0). Report findings before proceeding.
+2. Shared types and config (section 4).
+3. New migration for `related_vectors` and `related_dirty` (section 5).
+4. Pure functions + unit tests: `vectorAggregation`, `breadcrumb`, `relatedFilters`.
+5. Rust vector scan and SQL; indexer with dirty queue and invalidation hooks into the existing org → index sync.
+6. `relatedService`, `useRelatedBlocks`, `RelatedPanel`.
+7. Integration tests (section 11).
+8. Evaluation script and PR write-up (section 12). Decide on Phase 2 from evidence.
+9. Spec and CLAUDE.md updates (section 14).
+
+---
+
+### Discovery Notes
+
+*(Claude Code: fill in during step 1.)* Filled 2026-10-16 from the notes at the top of this file.
+
+- Embeddings model and identifier: granite-embedding-97m-multilingual-r2, int8 ONNX, in `packages/embeddings` (note 2).
+- Vector dimension and storage format/table: 384 dimensions, f32 BLOBs, the `vectors` table of `vectors.db` beside the index, outside every rebuild (notes 2, 5).
+- Text preprocessing location: `electron/main/services/semantic-documents.ts`, `listSemanticDocuments` and `documentText(doc, 'full')`: parent and grandparent, heading, note, tags, fields (note 3).
+- Update triggers and where they hook into org → index sync: passes of `electron/main/semantic/indexer.ts` (`runPass`), keyed by each document's text hash (note 4).
+- Existing similarity search code that can be reused: the worker's `VectorIndex.search` (`semantic/vector-store.ts`, `semantic/worker.ts`) (note 2).
+- Deviations between `docs/spec.md` and the code: none for search by meaning, which Draft 19 describes in §13.6; the brief's §0 read Draft 16 (note 1).

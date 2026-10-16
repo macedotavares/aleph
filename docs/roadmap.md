@@ -110,7 +110,7 @@ comparison with other tools has its decision, taken 2026-10-08 and 09: it
 joined this phase, waits for a later one, or is parked
 ([Gaps against other tools](#gaps-against-other-tools-2026-10-07)). The
 ones that joined are the queue's DT1 to VZ2, and seven small items beside
-it.
+it. Related blocks (RB1) joined after them on 2026-10-16.
 
 **Scope.**
 - Interaction polish: the rest of U1's plan
@@ -132,6 +132,9 @@ it.
   capture and split view (W1–W3), text settings (E2), and virtualization
   with the calendar's continuous scrolling (VZ1, VZ2). The answers are under
   each entry in `TASKS.md`.
+- Related blocks (RB1, RB2 if its evaluation asks), from the author's
+  feature specification of 2026-10-16
+  ([`plans/related-blocks.md`](./plans/related-blocks.md)).
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
 - The open backlog in `TASKS.md`. Its bugs and improvements belong to this
@@ -146,6 +149,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
+→ RB1 (→ RB2, only if RB1's evaluation asks for it)
 ```
 
 Rationale:
@@ -180,6 +184,11 @@ Rationale:
   - **W1 before W2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **VZ1 before VZ2** (✅ VZ1 shipped 2026-10-09, VZ2 2026-10-16; the
     rationale is archived).
+- **Related blocks after the queue** (added 2026-10-16, at the author's
+  word: "include this on the Phase 1 roadmap"). It stands on semantic
+  search (S1–S4): the same model, vectors and search, so it waits for
+  nothing else. Its Decide first questions come before its plan becomes
+  code (RB, below).
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -516,6 +525,52 @@ file alone. H3, time travel, was parked the same night.
 | H1 | The history store (✅ shipped 2026-10-08; its write-up is archived) | M | ✅ |
 | H2 | A node's history (✅ shipped 2026-10-08; its write-up is archived) | L | ✅ |
 | H3 | Time travel: the outline and search nodes as of a date. Parked 2026-10-08 | S–M | Parked |
+
+### RB — Related blocks
+
+The author's feature specification of 2026-10-16, kept whole in
+[`plans/related-blocks.md`](./plans/related-blocks.md) with notes from the
+codebase that correct it where the code has moved on. A **Related**
+section under References on a hoisted page lists the blocks closest to it
+in meaning that nothing ties to it yet: its ancestors, descendants,
+siblings, links, backlinks and clones are left out, so what remains are
+connections still to make. Suggestions only: nothing reaches the file
+but a link the person makes from one.
+
+It stands on semantic search (S1–S4): the same model, the stored vectors in
+`vectors.db`, the worker's brute-force search. A leaf ranks by its stored
+vector, which is already the brief's context vector (its parent and
+grandparent, tags and fields, S1's document). A parent ranks by its own
+vector and its descendants' to three levels, a mean per level, decayed,
+computed from the stored vectors with no model call.
+
+#### Decide first
+
+1. **The brief's open questions** (its §15). What "Link" makes: a last
+   child of the page holding the link (the brief's default), a link at the
+   caret, or a copy. Dismissals: none in v1, and any later one is a mark in
+   the file. Siblings left out. No Related on a day's heading. The fifth,
+   tags in the text the model reads, the code answers: they are.
+2. **A parent's vector.** The brief aggregates own-text vectors so a
+   parent's heading isn't counted twice; the stored vectors each carry
+   their parent's heading in their path. Three ways: aggregate the stored
+   vectors as they are, the parent counted again at each level, decayed;
+   embed own-text documents beside them, a second set of vectors the
+   brief rules out; or embed a parent's subtree as one document (S1's
+   `subtree` variant, still in `documentText`), a model call per edit under
+   it. Recommended: the first, judged in RB1's evaluation.
+3. **Where a parent's vector lives.** The brief's table in the index would
+   be emptied by every rebuild of the index. Computed per query from the
+   stored vectors, it needs no storage and no invalidation; kept, it goes
+   in `vectors.db`. Recommended: per query, until the 100 ms target at
+   50,000 blocks says otherwise.
+
+#### Proposed stages
+
+| Stage | What | Size | Status |
+|---|---|---|---|
+| RB1 | The brief's Phase 1: the shared types and tunables, the query in the main process and the worker, the Related section (entries through `OutlineItem`, as References' are), the Link action, the tests, and the dev-only evaluation script with its tf-idf cosine and weighted Jaccard columns | L | Planned, waits for Decide first |
+| RB2 | The lexical signal, built only if RB1's evaluation shows blocks built around a rare term missing the others that hold it. Cmd+F's keyword half (FTS5's BM25, `services/global-search.ts`) is there to weigh against the brief's tf-idf table | M | Gated on RB1 |
 
 ### Parked in phase 1
 
