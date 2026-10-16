@@ -2619,6 +2619,12 @@ code.inline-code {
 .pill-widget:focus .clone-pill {
   border-color: var(--accent-edge);
 }
+/* A tagged node's pill takes its tag's edge, as a link to it does
+   (`--link-edge`): the tint at `--tint-soft` over the surface (your word,
+   2026-10-16). The selected fill and a file's chip keep their own. */
+.pill-widget:focus .clone-pill[data-tinted]:not([data-selected="true"], [data-chip]) {
+  border-color: color-mix(in oklab, var(--pill-tint) var(--tint-soft), var(--surface));
+}
 
 /* Where the caret stands: an empty inline box the caret's width, at the
    active slot, only while the widget is focused. `useDrawnCaret` draws the

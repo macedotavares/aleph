@@ -306,3 +306,40 @@ test("a field's bullet in the Properties table takes the colour of the tag that 
     await ws.close()
   }
 })
+
+test("a tagged node's pill, its row active and the pill not selected, rings in its tag's colour", async () => {
+  const ANDRE = 'ab000000-0000-4000-a000-0000000000c1'
+  const PLAIN = 'ab000000-0000-4000-a000-0000000000c2'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** People
+${drawer('ab000000-0000-4000-a000-0000000000c3')}**** Bruno  :pessoa:
+${drawer(ANDRE)}**** Plain
+${drawer(PLAIN)}*** [[id:${ANDRE}][Bruno]]
+*** [[id:${PLAIN}][Plain]]
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
+:PROPERTIES:
+:ID: ab000000-0000-4000-a000-0000000000c4
+:COLOR: teal
+:END:
+`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const widgets = page.locator('.pill-widget')
+    await expect(widgets).toHaveCount(2)
+    // A press past the pill's end puts the caret after it, the pill not selected.
+    const ring = async (i: number) => {
+      const box = (await widgets.nth(i).boundingBox())!
+      await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2)
+      await expect(widgets.nth(i)).toHaveAttribute('data-slot', 'caretRight')
+      return widgets.nth(i).locator('.clone-pill').evaluate((el) => getComputedStyle(el).borderTopColor)
+    }
+    expect(await ring(0)).toBe(await resolve(page, 'color-mix(in oklab, var(--tag-teal) var(--tint-soft), var(--surface))'))
+    // An untagged node's keeps the accent's edge.
+    expect(await ring(1)).toBe(await resolve(page, 'var(--accent-edge)'))
+  } finally {
+    await ws.close()
+  }
+})
