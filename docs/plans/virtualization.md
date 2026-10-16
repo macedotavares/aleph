@@ -9,7 +9,8 @@ scrolling and live drag stand on its foundation.
 same day: the page's top-level rows (A), with `@tanstack/react-virtual`.
 Stage 1, the typing cost, shipped 2026-10-09; stage 2, the visible-rows
 model, and stage 3, the window over the top level, built the same day
-(all three below). VZ1 is shipped; VZ2 is next.** The spec listed the
+(all three below). VZ1 is shipped; VZ2 is next, planned 2026-10-16
+(the last section).** The spec listed the
 library as an open decision ("Open", the last section); the answer closes
 it and brings in the one dependency.
 
@@ -317,6 +318,145 @@ under the scroller's edge, on any page: a check on "in view" allows them.
    above.
 4. **VZ2, the continuous calendar**, on it: the days as one list, loaded
    as they near the screen, the day controls sticky with the trail
-   (ST1's band).
+   (ST1's band). Planned 2026-10-16 (below).
 
 Live drag and drop (Alongside, phase 1) waited for stage 3, and can start.
+
+## VZ2, the continuous calendar: the plan (2026-10-16, overnight)
+
+From `TASKS.md`, Calendar & dates, "Calendar continuous scrolling mode"
+(filed 2026-09-28): the days in one continuous page, as an alternative to
+a page per day, keeping Previous and Next day and the jump to a day, held
+at the top; the days loaded as they near the screen, so a workspace of
+years opens at once.
+
+### Your answers (2026-10-13)
+
+- Every day shows. A day with nothing in it shows as its heading, which
+  you can type under; typing makes it, as a day is made today.
+- Newest first: today at the top, the past below it, future days above.
+- The mode is a setting, in Settings › Calendar. No toggle in the day
+  controls.
+- Each day shows everything its page shows: its rows, its Walks, its
+  References.
+
+### The shape: each day is its row
+
+The month's page lists its days as rows (`OutlineItem`, role `calendar`,
+depth `day`), each opening onto the day's rows. The continuous calendar
+is that list across every month, newest first, each day open and dressed
+as a heading, with its Walks and References after its rows. Rule §10:
+the day stays the one row primitive, and the heading is a decoration,
+`dayHeading` on `Decoration` (`lib/decoration.ts`), beside the group
+head's `header`: the day's name at the heading's size, its bullet hidden,
+its rows under it with no indent and no guide, always open (a day in the
+list has no collapsed state).
+
+The alternative was a stack of day pages: the page's title, its list, its
+Walks and References, once per day. It shows the same things, but each
+day's heading would be the title's renderer (`CalendarTitle`), which the
+audit already files as a second renderer of the hoisted block (R12), so
+R12's debt would reach every day; and the day's rows would sit beside the
+day in the visible-rows model, where a row needs the day above it to
+read its place. As a row, the model nests them under it: its rows, its
+Walks (`RANK.walks`) and its References (`RANK.referencesAtRoot`)
+register under the day.
+
+What the day's row brings with it, unchanged: its menu (a day's: no move,
+no kind, no name, no delete), its fields (the row's properties table,
+where the page shows them above its list), its view (V1: the chip and the
+list's order, as on its page), its note, its count of references. Its
+`+` row is `belowSlotAppend`, the portal's way of giving a row an add row
+and keeping it open: the + after its rows, as on its page, the first
+keystroke there starting a row. Walks and References follow it.
+
+**A day with no block** (no heading in the file yet) shows a heading of
+the same look and the `+` row, and nothing else. A click or a keystroke
+there makes the day (`getOrCreateDate`) and its first row in one go, and
+the entry becomes the day's row. Scrolling past days makes nothing:
+the file gains a day only when you write in it.
+
+### The list
+
+- **Its range**: from a year before the earliest of today and the oldest
+  day in the workspace to a year after the latest of today and the newest
+  day, one entry per date. Near the bottom, the list grows by a year into
+  the past (appended, so nothing on screen moves). A date picked beyond
+  the top grows the top to it, and the view lands on it.
+- **Windowing**: `RowWindow` (VZ1, stage 3) over the dates, with two
+  props it takes from the caller: the estimate (a day: 120 px, measured
+  once mounted) and the overscan (two days each way). So a day mounts as
+  it nears the screen, and its rows load then (`useChildren` of its
+  month, shared by the month's days, then the day's own).
+- **Data**: one light read of every day there is, `listCalendarDays`: its
+  date, and the day's, month's and year's ids. Read again after each
+  write (`GRAPH_CHANGED_TOPIC`), so a day made anywhere (a picked date, a
+  capture, another window) takes its place. Each mounted day takes its
+  row from its month's children, as the month's page does.
+- **Back**: the list keeps its range and the days' measured heights
+  across a remount (the virtualizer's `initialMeasurementsCache`), so the
+  offset `useHistoryScroll` gives back lands on the same day.
+
+### Where it opens
+
+In the continuous mode the Calendar's own page is the list: the sidebar's
+Calendar, Today (Cmd+Shift+2, the palette) and the Calendar crumb open it
+at today, its heading just under the trail. A day's link, a Date value, a
+day in a month's list and the walks still open the day's page, as any
+node's link opens its page, with Previous and Next day there as now. The
+years list stays a year's crumb away (a day's page: Calendar › 2026 ›
+October). In the paged mode nothing changes.
+
+### The day controls
+
+On the sticky trail's line (ST1), at its right end: Previous day, Today,
+Next day and the picker, the day page's buttons, in the band at the top
+of the view. The day they count from is the one at the trail's line.
+Previous day goes to the day below it, Next day to the day above;
+Today and the picker to that day. A near day (mounted) is reached by a
+smooth scroll; a far one by a cross-fade, landing at once, so the days
+around it load as it shows. With Reduce Motion, every jump lands at once.
+The day's heading joins the trail as its first crumb once its own line
+has gone under it, so the line reads Calendar › Thursday, 16 October ›
+the rows you're in, the day controls at its end. Walks and References
+don't join the trail, as on a page.
+
+### The setting
+
+Settings › Calendar, one row: "Continuous scrolling", a Switch (yes/no
+is a Switch, D92), off by default. A view setting of this Mac, kept as
+the text settings are (`localStorage`, followed across windows by the
+`storage` event). The workspace settings entry (App & settings) may move
+it into the workspace's own settings later.
+
+### Choices made overnight
+
+These were open in the answers, and are yours to change:
+
+- Days as their rows (above), not a stack of day pages.
+- A day's link still opens the day's page; only the Calendar's own entry
+  points open the list.
+- The Calendar crumb on a day's page opens the list at today.
+- The controls on the trail's line, the day they count from the one at
+  the line.
+- Off by default.
+
+### Limits
+
+- Select All, the progressive expand and a selection's actions reach the
+  days around the view, the windowed page's limit (Outliner, VZ1 stage
+  3).
+- A day's rows render whole: rows under a row aren't windowed. A day of
+  hundreds of rows opens as a node of hundreds of rows does.
+
+### Tests
+
+- e2e (`e2e/continuous-calendar.spec.ts`): the setting on, the Calendar
+  opens on today's heading under the trail, yesterday below, tomorrow
+  above; typing under an empty day makes it, in the file as its datetree
+  heading; Previous day, Next day and Today move the day at the line; the
+  picker lands on a date beyond the range; a row's page opened and Back
+  lands on the same day; the trail names the day; the setting off, the
+  Calendar is today's page as before.
+- Unit: the range and the index of a date (`lib/day-stream.ts`), and
+  `listCalendarDays` over a datetree with a day Emacs wrote out of order.
