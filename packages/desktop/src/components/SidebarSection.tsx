@@ -44,7 +44,11 @@ export function SidebarSection({ id, title, children }: { id: string; title: str
           <Icon name={folded ? 'chevron_right' : 'chevron_down'} size={12} />
         </span>
       </button>
-      {!folded && children}
+      {/* Folded, the rows stay mounted, hidden: mounted again they would
+          read their state anew, and their bullets' halos came in late. */}
+      <div className="sidebar-section-body" hidden={folded}>
+        {children}
+      </div>
     </div>
   )
 }

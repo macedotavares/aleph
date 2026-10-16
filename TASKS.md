@@ -134,8 +134,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 - [ ] [FEATURE] The workspace picker shows the workspace's emoji, at the size of the sidebar's items. Filed 2026-10-15, from your Inbox ("related to previous one: show emoji in workspace picker. also, make the font size as big as the other items in the sidebar."). With the workspace settings (App & settings), which give it the emoji.
   Claude, 2026-10-16, autopilot: the size is done: the workspace's name is at the rows' size and leading (15px, `--leading-label`), its chevron centred on it. Left: the emoji, with the workspace settings.
-- [ ] [BUG] Pinned's rows redraw their bullets' halo each time the section opens. Filed 2026-10-16, from your Inbox ("items inside Pinned have their bullets' halo redrawn everytime the section is expanded.").
+- [x] [BUG] Pinned's rows redraw their bullets' halo each time the section opens. Filed 2026-10-16, from your Inbox ("items inside Pinned have their bullets' halo redrawn everytime the section is expanded.").
   Claude, filing: from the evening's fold (`SidebarSection`, d306e1df): folding unmounts the rows, so each opening loads them again and their halo (the disc of a collapsed row with content, D30) comes in a moment after the bullet. The rows stay mounted while folded, hidden.
+  Status: fixed 2026-10-16: folded, Pinned's rows stay mounted and hidden (`SidebarSection`), so opening shows the same rows, their halos already drawn (`e2e/sidebar-sections.spec.ts` marks a halo and finds it after a fold and an opening).
 - [ ] [FEATURE] Recent items in the sidebar. Filed 2026-10-15, from your Inbox.
   Claude, filing: the walk log (`walks.db`, TR2) records every node visited with its time, so Recent is a read of it, the last few distinct nodes; a section under Pinned, its rows through `OutlineItem`, as R4 wants Pinned's.
 
