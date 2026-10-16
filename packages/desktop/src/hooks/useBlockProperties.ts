@@ -14,16 +14,32 @@ import { bridgeBump } from '../services/data-version-bridge.js'
 // children are primed the same way (`primeChildren`). Read by the next
 // mount; dropped once a fresh read arrives, or after a moment unread.
 const PRIME_TTL_MS = 2000
-const primed = new Map<string, { properties: BlockProperty[]; at: number }>()
+/** A read ahead lasts longer, its version its guard (`preloadBlockProperties`). */
+const AHEAD_TTL_MS = 30_000
+const primed = new Map<string, { properties: BlockProperty[]; at: number; version?: number }>()
 
 export function primeBlockProperties(blockId: string, properties: BlockProperty[]): void {
   primed.set(blockId, { properties, at: performance.now() })
 }
 
-function primedFor(blockId: string): BlockProperty[] | null {
+/**
+ * A block's properties read ahead of its row's mount (the continuous
+ * calendar's days, `useDayPreload`), primed if no edit moved them while
+ * they were read. Returns them, for what their table shows to be read too.
+ */
+export async function preloadBlockProperties(blockId: string, versionOf: (topic: string) => number): Promise<BlockProperty[]> {
+  const topic = `properties:${blockId}`
+  const at = versionOf(topic)
+  const properties = await localDataService.getBlockProperties(blockId)
+  if (versionOf(topic) === at) primed.set(blockId, { properties, at: performance.now(), version: at })
+  return properties
+}
+
+/** The properties primed for a block, if still good at this version. */
+function primedFor(blockId: string, version: number): BlockProperty[] | null {
   const p = primed.get(blockId)
   if (p === undefined) return null
-  if (performance.now() - p.at > PRIME_TTL_MS) {
+  if (performance.now() - p.at > (p.version === undefined ? PRIME_TTL_MS : AHEAD_TTL_MS) || (p.version !== undefined && p.version !== version)) {
     primed.delete(blockId)
     return null
   }
@@ -38,19 +54,19 @@ export function useBlockProperties(blockId: string) {
   // another block (a hoist from one page to the next) shows nothing of the
   // last block's while it reads the new one's, or the primed read at once.
   const [read, setRead] = useState<{ blockId: string; properties: BlockProperty[] } | null>(() => {
-    const p = primedFor(blockId)
+    const p = primedFor(blockId, version)
     return p === null ? null : { blockId, properties: p }
   })
   const current = read?.blockId === blockId ? read.properties : null
-  const early = current === null ? primedFor(blockId) : null
+  const early = current === null ? primedFor(blockId, version) : null
   const properties = current ?? early ?? NONE
 
   // A table an edit changes lands with the rows' travel topic, so its rows
   // and those below slide as an outline's do; one that loads snaps.
   const land = useTravelLanding()
   const setProperties = useCallback((update: (prev: BlockProperty[]) => BlockProperty[]) => {
-    land(() => setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId) ?? []) })))
-  }, [blockId, land])
+    land(() => setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId, version) ?? []) })))
+  }, [blockId, land, version])
 
   /** The block and version of the last read, to tell an edit's read from a load. */
   const lastRead = useRef<{ blockId: string; version: number } | null>(null)

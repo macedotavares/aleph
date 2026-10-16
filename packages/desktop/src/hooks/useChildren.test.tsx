@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
+import { DataVersionProvider, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useChildren } from './useChildren.js'
 
@@ -238,5 +238,61 @@ describe('useChildren and the one-commit bump', () => {
     // Full from its first render, and never empty or fetched after.
     expect(new Set(seen)).toEqual(new Set(['primed']))
     expect(getChildren).not.toHaveBeenCalled()
+  })
+
+  // The continuous calendar's read ahead (`useDayPreload`): a month's list
+  // primed once serves each of its days as it mounts.
+  it('serves a shared prime to every list that mounts while it lasts', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    let prime: (key: string, items: BlockWithPlacement[], options?: PrimeOptions) => void = () => {}
+    const seen: string[] = []
+    function List({ name }: { name: string }) {
+      const a = useChildren('a')
+      seen.push(`${name}:${a.loading ? 'loading' : ids(a.items)}`)
+      return null
+    }
+    function Probe({ count }: { count: number }) {
+      prime = useDataVersion().primeChildren
+      return <>{Array.from({ length: count }, (_, i) => <List key={i} name={String(i)} />)}</>
+    }
+    const wrap = (count: number) => <DataVersionProvider fetchLists={fetchLists}><Probe count={count} /></DataVersionProvider>
+    const view = render(wrap(0))
+    prime('a', [row('primed')], { shared: true })
+    view.rerender(wrap(1))
+    await new Promise((r) => setTimeout(r, 10))
+    // A second list, a commit later: the first one kept it, and it's still there.
+    view.rerender(wrap(2))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(new Set(seen)).toEqual(new Set(['0:primed', '1:primed']))
+    expect(getChildren).not.toHaveBeenCalled()
+  })
+
+  it('refuses a prime read before the list changed', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    let prime: (key: string, items: BlockWithPlacement[], options?: PrimeOptions) => void = () => {}
+    let bump: (t?: string[]) => void = () => {}
+    let versionOf: (topic: string) => number = () => 0
+    const seen: string[] = []
+    function List() {
+      const a = useChildren('a')
+      seen.push(a.loading ? 'loading' : ids(a.items))
+      return null
+    }
+    function Probe({ open }: { open: boolean }) {
+      const data = useDataVersion()
+      prime = data.primeChildren
+      bump = data.bump
+      versionOf = useVersionReader()
+      return open ? <List /> : null
+    }
+    const wrap = (open: boolean) => <DataVersionProvider fetchLists={fetchLists}><Probe open={open} /></DataVersionProvider>
+    const view = render(wrap(false))
+    // Read, then an edit lands before the read is primed.
+    const readAt = versionOf(childrenTopic('a'))
+    await act(async () => { bump(['children:a']) })
+    prime('a', [row('before the edit')], { shared: true, readAt })
+    view.rerender(wrap(true))
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y'))
+    expect(seen).not.toContain('before the edit')
   })
 })

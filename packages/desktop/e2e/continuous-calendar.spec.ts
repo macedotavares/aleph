@@ -31,16 +31,16 @@ function dayName(offset: number): string {
   return `${t.weekday}, ${t.d} ${MONTHS[t.m - 1]}`
 }
 
-/** A datetree holding these days, each with its rows. */
-function calendar(days: Array<{ offset: number; rows: string[] }>): string {
+/** A datetree holding these days, each with its rows, and its ID if given. */
+function calendar(days: Array<{ offset: number; rows: string[]; id?: string }>): string {
   const byYear = new Map<number, Map<number, string[]>>()
-  for (const { offset, rows } of [...days].sort((a, b) => a.offset - b.offset)) {
+  for (const { offset, rows, id } of [...days].sort((a, b) => a.offset - b.offset)) {
     const t = dated(offset)
     const months = byYear.get(t.y) ?? new Map<number, string[]>()
     byYear.set(t.y, months)
     const list = months.get(t.m) ?? []
     months.set(t.m, list)
-    list.push(`***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}\n${rows.map((r) => `****** ${r}\n`).join('')}`)
+    list.push(`***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}\n${id === undefined ? '' : drawer(id)}${rows.map((r) => `****** ${r}\n`).join('')}`)
   }
   let out = ''
   for (const [y, months] of [...byYear].sort((a, b) => a[0] - b[0])) {
@@ -498,6 +498,100 @@ ${drawer('cc000000-0000-4000-a000-000000000002')}******* under two
     await row('under two').locator('.block-editor-input').first().click()
     expect(await row('today two').evaluate(drawn)).toMatchObject({ thread: true })
     expect(await day.evaluate(drawn)).toEqual({ thread: false, noteGuide: false })
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a day mounts at its full height from its first frame, scrolling either way', async () => {
+  // Filed 2026-10-16, from your recording of scrolling up: a day mounted at
+  // its name alone, then grew as its rows, fields and References arrived,
+  // and one growing across the top of the view stepped the view back. The
+  // days a few past the mounted ones are read ahead (`useDayPreload`).
+  const dayId = (n: number) => `dd000000-0000-4000-a000-0000000000${pad(n)}`
+  const STATUS = 'dd000000-0000-4000-a000-0000000000a1'
+  const VALUE = 'dd000000-0000-4000-a000-0000000000a2'
+  const days = Array.from({ length: 40 }, (_, i) => ({
+    offset: -i,
+    id: dayId(i),
+    rows: Array.from({ length: 1 + (i % 4) }, (_, k) => `day ${i} row ${k}`),
+  }))
+  // A row with rows under it, three days back; a row whose tag gives it a
+  // field, six back. Home mentions two days, for their References.
+  days[3]!.rows.push(`an open row\n${drawer('dd000000-0000-4000-a000-0000000000b1')}******* under it\n******* and again`)
+  days[6]!.rows.push(`a task  :task:\n:PROPERTIES:\n:ID: dd000000-0000-4000-a000-0000000000b2\n:CREATED: ${STAMP}\n:status: [[id:${VALUE}][doing]]\n:END:`)
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** see [[id:${dayId(12)}][that day]]
+*** and [[id:${dayId(25)}][another]]
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** doing
+${drawer(VALUE)}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}${calendar(days)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** task
+**** Fields
+:PROPERTIES:
+:ID: dd000000-0000-4000-a000-0000000000c1
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${STATUS}][status]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** status
+:PROPERTIES:
+:ID: ${STATUS}
+:CREATED: ${STAMP}
+:TYPE: text
+:MULTI: false
+:END:
+`)
+  const { page } = ws
+  try {
+    await continuous(page)
+    // Both rows opened: a row's fields show under it, as its rows do.
+    const row = (text: string) => page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) }) }).first()
+    await row('an open row').locator('.outline-item-bullet').first().click()
+    await expect(page.locator('.block-editor-input', { hasText: /^under it$/ })).toBeVisible()
+    await row('a task').locator('.outline-item-bullet').first().click()
+    await expect(row('a task').locator('.property-table')).toBeVisible()
+    // Each day as it mounts: its height in its first frame, and 400 ms on.
+    await page.evaluate(() => {
+      const w = window as unknown as { __mounts: Array<Record<string, unknown>> }
+      w.__mounts = []
+      new MutationObserver((changes) => {
+        for (const change of changes) for (const n of change.addedNodes) {
+          if (!(n instanceof HTMLElement) || !n.classList.contains('outline-window-item')) continue
+          const has = (sel: string) => n.querySelector(sel) !== null
+          const at = {
+            name: n.querySelector('.day-heading-label')?.textContent ?? '',
+            first: Math.round(n.getBoundingClientRect().height),
+            references: has('.references-section'),
+            field: has('.block-properties-item'),
+            open: [...n.querySelectorAll('.block-editor-input')].some((e) => e.textContent === 'under it'),
+          } as Record<string, unknown>
+          setTimeout(() => { at.later = n.isConnected ? Math.round(n.getBoundingClientRect().height) : null }, 400)
+          w.__mounts.push(at)
+        }
+      }).observe(document.querySelector('.day-stream .outline-window')!, { childList: true })
+    })
+    const step = async (by: number) => {
+      for (let k = 0; k < 30; k++) {
+        await page.evaluate((d) => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += d }, by)
+        await page.waitForTimeout(100)
+      }
+    }
+    await step(400)
+    await page.waitForTimeout(500)
+    await step(-400)
+    await page.waitForTimeout(600)
+    type Mount = { name: string; first: number; later: number | null; references: boolean; field: boolean; open: boolean }
+    const mounts = await page.evaluate(() => (window as unknown as { __mounts: Mount[] }).__mounts)
+    expect(mounts.length).toBeGreaterThan(40)
+    expect(mounts.filter((m) => m.later !== null && m.later !== m.first)).toEqual([])
+    // The cases came by, each whole in its first frame.
+    expect(mounts.some((m) => m.references)).toBe(true)
+    expect(mounts.some((m) => m.field)).toBe(true)
+    expect(mounts.some((m) => m.open)).toBe(true)
   } finally {
     await ws.close()
   }

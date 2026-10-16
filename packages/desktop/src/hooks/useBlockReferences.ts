@@ -11,6 +11,51 @@ interface PropertyPagination {
   total: number
 }
 
+/** The node and the place it is shown from: what a read is for. */
+function targetOf(blockId: string, currentParentId: string | null): string {
+  return `${blockId}\u0000${currentParentId ?? ''}`
+}
+
+function pagesOf(refs: BlockReferences, offset: number): Map<string, PropertyPagination> {
+  const pages = new Map<string, PropertyPagination>()
+  for (const group of refs.appearsAsProperty) {
+    pages.set(group.propertyId, { offset, entries: group.entries, total: group.total })
+  }
+  return pages
+}
+
+// A node's references read ahead of its section's mount (the continuous
+// calendar's days, `useDayPreload`), so the section shows in the first
+// frame. Read by the next mount while its topic hasn't moved; dropped once
+// a fresh read arrives, or after a while unread.
+const PRIME_TTL_MS = 30_000
+const primed = new Map<string, { references: BlockReferences; unlinked: UnlinkedMentions; at: number; version: number }>()
+
+function primedFor(target: string, version: number) {
+  const p = primed.get(target)
+  if (p === undefined) return null
+  if (performance.now() - p.at > PRIME_TTL_MS || p.version !== version) {
+    primed.delete(target)
+    return null
+  }
+  return p
+}
+
+/** The first page of every list, as a mount reads it, primed if no edit moved them meanwhile. */
+export async function preloadBlockReferences(
+  blockId: string,
+  currentParentId: string | null,
+  versionOf: (topic: string) => number,
+): Promise<void> {
+  const topic = `references:${blockId}`
+  const at = versionOf(topic)
+  const [references, unlinked] = await Promise.all([
+    localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0, currentParentId),
+    localDataService.getUnlinkedMentions(blockId, PAGE_SIZE, 0),
+  ])
+  if (versionOf(topic) === at) primed.set(targetOf(blockId, currentParentId), { references, unlinked, at: performance.now(), version: at })
+}
+
 export function useBlockReferences(blockId: string, currentParentId: string | null) {
   // Subscribe to a "references:<blockId>" topic so callers (e.g. the
   // "Link this" button on unlinked mentions) can trigger a refresh by
@@ -19,9 +64,12 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   const refsVersion = useTopicVersion(`references:${blockId}`)
   const land = useTravelLanding()
 
-  const [references, setReferences] = useState<BlockReferences | null>(null)
-  const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Read ahead, the lists show from the first render, and the mount's own
+  // read replaces them quietly.
+  const [start] = useState(() => primedFor(targetOf(blockId, currentParentId), refsVersion))
+  const [references, setReferences] = useState<BlockReferences | null>(start?.references ?? null)
+  const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(start?.unlinked ?? null)
+  const [loading, setLoading] = useState(start === null)
 
   // Pagination offsets for mentions and clones
   const [mentionsOffset, setMentionsOffset] = useState(PAGE_SIZE)
@@ -29,7 +77,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   const [unlinkedOffset, setUnlinkedOffset] = useState(PAGE_SIZE)
 
   // Per-property pagination: propertyId → { offset, entries, total }
-  const [propertyPages, setPropertyPages] = useState<Map<string, PropertyPagination>>(new Map())
+  const [propertyPages, setPropertyPages] = useState<Map<string, PropertyPagination>>(() => (start === null ? new Map() : pagesOf(start.references, PAGE_SIZE)))
 
   // How far each list has been paged, read by a refresh without making the
   // fetch depend on it.
@@ -40,7 +88,9 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     unlinked: unlinkedOffset,
     property: Math.max(PAGE_SIZE, ...[...propertyPages.values()].map((p) => p.offset)),
   }
-  const shownTarget = useRef<string | null>(null)
+  const shownTarget = useRef<string | null>(start === null ? null : targetOf(blockId, currentParentId))
+  // The read after a prime lands as a load, not as an edit's refresh.
+  const quiet = useRef(start !== null)
 
   // A new block (or placement) starts from the first page with nothing
   // shown. A refresh of the same one keeps what's on screen and swaps the
@@ -49,9 +99,10 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   // anywhere (a property value is a global bump) folded every row a user
   // had opened in the panel.
   useEffect(() => {
-    const target = `${blockId}\u0000${currentParentId ?? ''}`
+    const target = targetOf(blockId, currentParentId)
     const refresh = shownTarget.current === target
     shownTarget.current = target
+    const travels = refresh && !quiet.current
     const limits = refresh
       ? loaded.current
       : { mentions: PAGE_SIZE, clones: PAGE_SIZE, unlinked: PAGE_SIZE, property: PAGE_SIZE }
@@ -79,21 +130,16 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     ])
       .then(([refs, unlinked]) => {
         if (stale) return
-        const pages = new Map<string, PropertyPagination>()
-        for (const group of refs.appearsAsProperty) {
-          pages.set(group.propertyId, {
-            offset: limits.property,
-            entries: group.entries,
-            total: group.total,
-          })
-        }
+        primed.delete(target)
+        quiet.current = false
+        const pages = pagesOf(refs, limits.property)
         const update = () => {
           setReferences(refs)
           setUnlinkedMentions(unlinked)
           setPropertyPages(pages)
         }
         // A refresh of the lists on screen lets their rows travel.
-        if (refresh) land(update)
+        if (travels) land(update)
         else update()
       })
       .catch(() => {

@@ -3,6 +3,7 @@ import type { VirtualItem } from '@tanstack/react-virtual'
 import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useCalendarDays } from '../hooks/useCalendarDays.js'
+import { useDayPreload } from '../hooks/useDayPreload.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { VIEW_AGAIN_EVENT, isCalendarDayView, useNavigationContext, type AppView } from '../contexts/NavigationContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -52,6 +53,12 @@ const DAY_OVERSCAN = 5
 
 /** Days that mounted stay mounted until the view is this many days past them. */
 const DAY_KEEP = 8
+
+/**
+ * Days past each edge of the mounted ones whose rows, fields, Walks and
+ * References are read before they mount (`useDayPreload`).
+ */
+const DAY_READ_AHEAD = 4
 
 /** Today (Cmd+Shift+2, the palette) asked while the list shows. */
 export const CALENDAR_TODAY_EVENT = 'aleph:calendar-today'
@@ -175,6 +182,32 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
 
   const listRef = useRef(list)
   listRef.current = list
+  const byDateRef = useRef(byDate)
+  byDateRef.current = byDate
+
+  // The days a few past the mounted ones are read ahead, as the span moves
+  // and as the view scrolls, so each is fresh when it mounts.
+  const preload = useDayPreload()
+  const spanRef = useRef<{ first: number; last: number } | null>(null)
+  const mountedRef = useRef(new Set<string>())
+  const readAhead = useCallback(() => {
+    const span = spanRef.current
+    const l = listRef.current
+    if (span === null || l === null) return
+    const count = listCount(l)
+    const ahead: CalendarDay[] = []
+    const mounted = new Set<string>()
+    for (let i = span.first - DAY_READ_AHEAD; i <= span.last + DAY_READ_AHEAD; i++) {
+      if (i < 0 || i >= count) continue
+      const day = byDateRef.current.get(entryDate(l, i))
+      if (day === undefined) continue
+      if (i >= span.first && i <= span.last) mounted.add(day.blockId)
+      else ahead.push(day)
+    }
+    const unmounted = [...mountedRef.current].filter((id) => !mounted.has(id))
+    mountedRef.current = mounted
+    if (ahead.length > 0 || unmounted.length > 0) preload(ahead, unmounted)
+  }, [preload])
 
   /** A date's entry in the list as it is now, or null. */
   const indexOf = useCallback((iso: string): number | null => {
@@ -216,6 +249,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       frame = requestAnimationFrame(() => {
         frame = 0
         anchorRef.current = readAnchor() ?? anchorRef.current
+        readAhead()
       })
     }
     s.addEventListener('scroll', onScroll, { passive: true })
@@ -223,7 +257,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       s.removeEventListener('scroll', onScroll)
       if (frame !== 0) cancelAnimationFrame(frame)
     }
-  }, [scroller, readAnchor])
+  }, [scroller, readAnchor, readAhead])
 
   // Kept for the next mount, as the list unmounts.
   useEffect(() => () => {
@@ -478,10 +512,12 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   }, [goTo])
 
   // Near the bottom, a year more of the past.
-  const onShown = useCallback((_first: number, last: number) => {
+  const onShown = useCallback((first: number, last: number) => {
+    spanRef.current = { first, last }
+    readAhead()
     const far = listRef.current?.far.length ?? 0
     setRange((r) => (r === null ? r : rangeGrownDown(r, last - far)))
-  }, [])
+  }, [readAhead])
 
   const render = useCallback((index: number) => {
     if (list === null) return null

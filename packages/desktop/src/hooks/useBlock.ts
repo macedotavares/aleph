@@ -3,12 +3,41 @@ import type { Block } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 
+// A block read ahead of its row's mount (a field's value in the continuous
+// calendar's days, `useDayPreload`): a value's row waits for its block, and
+// a read ahead lets it show in the day's first frame. Read while the
+// block's topic hasn't moved; dropped once a fresh read arrives, or after a
+// while unread.
+const PRIME_TTL_MS = 30_000
+const primed = new Map<string, { block: Block; at: number; version: number }>()
+
+function primedBlock(id: string, version: number): Block | null {
+  const p = primed.get(id)
+  if (p === undefined) return null
+  if (performance.now() - p.at > PRIME_TTL_MS || p.version !== version) {
+    primed.delete(id)
+    return null
+  }
+  return p.block
+}
+
+/** A block, read ahead and primed if nothing moved it meanwhile. */
+export async function preloadBlock(id: string, versionOf: (topic: string) => number): Promise<void> {
+  const topic = `block:${id}`
+  const at = versionOf(topic)
+  const block = await localDataService.getBlock(id)
+  if (versionOf(topic) === at) primed.set(id, { block, at: performance.now(), version: at })
+}
+
 export function useBlock(id: string) {
   const version = useTopicVersion(`block:${id}`)
-  const [block, setBlock] = useState<Block | null>(null)
+  const [block, setBlock] = useState<Block | null>(() => primedBlock(id, version))
 
   const load = useCallback(() => {
-    localDataService.getBlock(id).then(setBlock).catch(() => setBlock(null))
+    localDataService.getBlock(id).then((b) => {
+      primed.delete(id)
+      setBlock(b)
+    }).catch(() => setBlock(null))
   }, [id, version])
 
   useEffect(() => {

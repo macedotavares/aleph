@@ -561,9 +561,41 @@ As planned, with what building it taught:
   wholly above the view, either way (its own rule, less the direction),
   and keeps entries that mounted until the view is `keep` entries past them
   (8 days), with 5 days of overscan, so a day loads before it shows and
-  stays loaded nearby. Left: a day with content loading while the wheel
-  climbs fast can step the view back a day once. `e2e/continuous-calendar.spec.ts`
-  climbs twenty days with rows.
+  stays loaded nearby. Left then: a day with content loading while the
+  wheel climbs fast could step the view back a day once, which the read
+  ahead (next) closes. `e2e/continuous-calendar.spec.ts` climbs twenty days
+  with rows.
+- **The read ahead** (same day, the item you agreed on): the four days past
+  each edge of the mounted ones have what they show read before they
+  mount (`hooks/useDayPreload.ts`), so a day mounts at its full height in
+  its first frame: before it, every day mounted at its name alone (53 px)
+  and grew as its month's rows, its rows, their fields, its Walks and
+  References came in, each a round trip after the last. A read takes the
+  months' and days' lists in one call, then each level of rows under the
+  days in one call, four levels and 400 rows at most, each row's fields,
+  each field value's block and the definitions their names come from, and
+  each day's Walks and References. Each is primed where its hook reads on
+  mount: lists through `primeChildren`, the rest beside their hooks
+  (`preloadBlockProperties`, `preloadBlock`, `preloadDayWalks`,
+  `preloadBlockReferences`). Two things make the primes fit a scroll. A
+  list's prime is *shared*: every list that mounts while it lasts reads
+  it, since each of a month's days takes its row from the month's list,
+  where a hoist's prime is spent by its first reader. And a read ahead
+  lasts 30 s, its guard the version its data is for: each notes its
+  topic's version before it reads, is dropped if the topic moved
+  meanwhile, and is refused at mount if it moved since, so an edit between
+  the read and the mount makes the list read fresh. A day is read again
+  after 20 s, for what moves with no topic (a clone's text edited
+  elsewhere), and when it leaves the mounted ones, since its mount spent
+  the primes its hooks drop on their own read. One read runs at a time and
+  the newest request waits in place of any older, so a fling through
+  months reads the days where it stops. Left out: images and PDF pages,
+  which measure once decoded, link previews, and a search node's results.
+  `e2e/continuous-calendar.spec.ts` scrolls forty days down and back up
+  with References, a field and an open row among them, and holds every day
+  at its first frame's height (it fails without the read ahead, each day
+  at 53 px first); `useChildren.test.tsx` holds a shared prime served to
+  two mounts and a prime read before an edit refused.
 - **Where it opens** (your look, 2026-10-16: "I turned on continuous
   calendar scroll, but I see no change"): the sidebar's Calendar and Cmd+2
   reopened the last page you had open in the section, a day's page after a

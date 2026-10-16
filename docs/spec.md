@@ -2314,7 +2314,8 @@ of 200 top-level rows or more renders through a window (VZ1,
 the focused row's and the dragged rows' top-level entries stay mounted
 whatever the scroll, and a focus asked for a row off the window scrolls
 its entry in. The continuous calendar (§6.4) windows its days the same
-way, each day one entry.
+way, each day one entry, and reads the days a few past the mounted ones
+ahead, so a day mounts with its rows, fields, Walks and References.
 
 ### 11.4 Keyboard Model
 

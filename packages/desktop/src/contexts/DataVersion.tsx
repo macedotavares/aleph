@@ -35,6 +35,22 @@ export interface BumpOptions {
   lazy?: boolean
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
+
+export interface PrimeOptions {
+  arrive?: boolean
+  /**
+   * A read ahead (`useDayPreload`): read by every list of that parent that
+   * mounts while the prime lasts, where a prime is otherwise spent by the
+   * first, since the continuous calendar's days take their rows from their
+   * month's list; and lasting `SHARED_PRIME_TTL_MS`, its version its guard.
+   */
+  shared?: boolean
+  /**
+   * The list's version when its rows were read (`getVersion`). A list that
+   * changed since takes no prime: its rows may be from before the change.
+   */
+  readAt?: number
+}
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
 
 interface DataVersionContextValue {
@@ -61,7 +77,7 @@ interface DataVersionContextValue {
    * they mount, as an edit's new rows do (the hoist's, under the title's
    * morph).
    */
-  primeChildren: (parentKey: string, items: BlockWithPlacement[], options?: { arrive?: boolean }) => void
+  primeChildren: (parentKey: string, items: BlockWithPlacement[], options?: PrimeOptions) => void
   /**
    * The list a bump or a prime left for this parent at this version, if any.
    * Read during render, so every `useChildren` a bump notifies shows its rows
@@ -115,6 +131,8 @@ interface Stash {
   version: number
   /** A bump's stash lives until its commit is over; a prime until kept, or briefly. */
   kind: 'bump' | 'prime'
+  /** A prime every mount reads while it lasts (`PrimeOptions.shared`). */
+  shared?: boolean
   /** When a prime was made, or which bump made the list. */
   at: number
 }
@@ -124,6 +142,20 @@ interface Stash {
  * frame or two; one left longer would show rows from before later edits.
  */
 const PRIME_TTL_MS = 1000
+
+/**
+ * How long a read ahead waits (`PrimeOptions.shared`): a pause in the
+ * scroll is longer than a hoist's frame, and an edit to the list since it
+ * was read drops it whatever its age.
+ */
+const SHARED_PRIME_TTL_MS = 30_000
+
+/** Past this many stashes, a prime sweeps out the primes no list read in time. */
+const SWEEP_AT = 256
+
+function primeLasts(s: Stash): number {
+  return s.shared === true ? SHARED_PRIME_TTL_MS : PRIME_TTL_MS
+}
 
 /**
  * How deep a bump follows rows that appear for the first time. A subtree an
@@ -304,31 +336,40 @@ export function DataVersionProvider({
     setBumpBridge(bump)
   }, [bump])
 
-  const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[], options?: { arrive?: boolean }) => {
+  const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[], options?: PrimeOptions) => {
+    const version = getVersion(CHILDREN_PREFIX + parentKey)
+    if (options?.readAt !== undefined && options.readAt !== version) return
     if (options?.arrive === true) {
       const ids = items.map((row) => row.placement.id)
       for (const id of ids) primedArrivals.current.add(id)
       // Read by the rows as they mount; gone with the prime if never read.
       setTimeout(() => { for (const id of ids) primedArrivals.current.delete(id) }, PRIME_TTL_MS)
     }
+    const now = performance.now()
     stashes.current.set(parentKey, {
       items,
-      version: getVersion(CHILDREN_PREFIX + parentKey),
+      version,
       kind: 'prime',
-      at: performance.now(),
+      at: now,
+      ...(options?.shared === true ? { shared: true } : {}),
     })
+    if (stashes.current.size > SWEEP_AT) {
+      for (const [key, s] of stashes.current) {
+        if (s.kind === 'prime' && now - s.at > primeLasts(s)) stashes.current.delete(key)
+      }
+    }
   }, [getVersion])
 
   const readChildren = useCallback((parentKey: string, version: number) => {
     const s = stashes.current.get(parentKey)
     if (s === undefined || s.version !== version) return undefined
-    if (s.kind === 'prime' && performance.now() - s.at > PRIME_TTL_MS) return undefined
+    if (s.kind === 'prime' && performance.now() - s.at > primeLasts(s)) return undefined
     return s.items
   }, [])
 
   const keptChildren = useCallback((parentKey: string) => {
     const s = stashes.current.get(parentKey)
-    if (s?.kind !== 'prime') return
+    if (s?.kind !== 'prime' || s.shared === true) return
     stashes.current.delete(parentKey)
     // Its rows have mounted, and read whether they arrive.
     for (const row of s.items) primedArrivals.current.delete(row.placement.id)
@@ -425,4 +466,18 @@ export function useDataVersion() {
     bump: ctx.bump,
     primeChildren: ctx.primeChildren,
   }
+}
+
+/**
+ * A topic's version, read when it's needed and not subscribed to: a read
+ * ahead notes the version its data is for, and drops the data if the topic
+ * moved while it read.
+ */
+export function useVersionReader(): (topic: string) => number {
+  return useContext(DataVersionContext).getVersion
+}
+
+/** A children list's topic, as `useChildren` subscribes to it. */
+export function childrenTopic(parentId: string | null): string {
+  return CHILDREN_PREFIX + (parentId ?? 'null')
 }
