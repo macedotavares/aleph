@@ -11,7 +11,7 @@ import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
-import { onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
+import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
 import { TabBar } from './components/TabBar.js'
 import { useViewTitle } from './hooks/useViewTitle.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
@@ -55,7 +55,7 @@ import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
-import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
+import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import { RowLayoutScope, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
 import './styles/outliner.css'
@@ -889,6 +889,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   }, [])
   // The person's keys, and the text actions they can run (K2).
   useCustomShortcuts()
+  useOutlineActions()
 
   const paletteRef = useRef(palette)
   paletteRef.current = palette
@@ -911,6 +912,10 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z', run: () => void historyStore.undo() },
     { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z', run: () => void historyStore.redo() },
     { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS, run: () => void openCapture() },
+    // What the menu holds, run as its items run.
+    { id: 'app.new-window', name: 'New window', group: 'App', keys: 'Mod+Shift+N', run: () => void newWindow() },
+    { id: 'app.select-all', name: 'Select all', group: 'App', keys: 'Mod+A', run: runSelectAll },
+    { id: 'app.paste-as-clones', name: 'Paste as clones', group: 'App', keys: 'Mod+Shift+V', run: () => { markPasteAsClones(); void triggerPaste() } },
   ])
   // The Edit menu's Select All and Paste as Clones, whose keys the menu
   // takes on macOS (docs/plans/rows-on-the-clipboard.md).

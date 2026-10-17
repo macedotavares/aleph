@@ -102,6 +102,7 @@ declare global {
       onCloseTab(callback: () => void): () => void
       windowId(): Promise<number>
       closeWindow(): Promise<void>
+      newWindow?(): Promise<void>
       openCapture(): Promise<void>
       captureReady(): Promise<boolean>
       captureDraft(): Promise<CaptureDraft | null>
@@ -267,6 +268,12 @@ export async function windowId(): Promise<number | null> {
   } catch {
     return null
   }
+}
+
+/** File › New Window, from the palette (W1); a no-op with no bridge. */
+export async function newWindow(): Promise<void> {
+  if (typeof window.aleph?.newWindow !== 'function') return
+  await window.aleph.newWindow()
 }
 
 export async function closeWindow(): Promise<void> {

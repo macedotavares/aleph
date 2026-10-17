@@ -52,6 +52,7 @@ const api = {
   takeOpenUrl: (): Promise<string | null> => ipcRenderer.invoke('aleph:take_open_url'),
   windowId: (): Promise<number> => ipcRenderer.invoke('aleph:window_id'),
   closeWindow: (): Promise<void> => ipcRenderer.invoke('aleph:close_window'),
+  newWindow: (): Promise<void> => ipcRenderer.invoke('aleph:new_window'),
 
   /**
    * Quick capture (W2): open it from any window; the capture window's own

@@ -319,6 +319,7 @@ function bootstrap(): void {
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),
+    newWindow: () => { createWindow({ primary: false }) },
   })
 }
 

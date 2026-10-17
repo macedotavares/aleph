@@ -93,3 +93,16 @@ is a path; the closing marker then styles the word.
   it has the palette.
 - Tests: `actions.test.ts`, `trigger-query.test.ts`,
   `e2e/command-palette.spec.ts`.
+
+### Every command with keys (2026-10-17)
+
+Your Inbox of 2026-10-17: "global expand/collapse and other commands (why
+not everything that already has a shortcut?) should be added to the
+command palette". The keys that had no entry now have one, in the catalog
+(`lib/action-catalog.ts`, so Settings › Shortcuts lists them too) and in
+the palette: Expand a level and Collapse a level (Cmd+Option+→ and ←) and
+Up a level (Cmd+Shift+.), which press their keys wherever focus is while an
+outline shows (`useOutlineActions`), so keys given them in Settings press
+them too; Delete this row (Cmd+Shift+⌫), with the row's actions; and New
+window, Select all and Paste as clones, which the app menu holds (fixed),
+run as its items run (New window through `aleph:new_window`).

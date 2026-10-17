@@ -48,6 +48,32 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
   }
 })
 
+test('every command with keys is in the palette: a level of the outline expands from it', async () => {
+  // Your Inbox, 2026-10-17: "why not everything that already has a shortcut?"
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Project
+${drawer('kp000000-0000-4000-a000-000000000011')}**** A step
+${drawer('kp000000-0000-4000-a000-000000000012')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+k')
+    for (const [name, keys] of [
+      ['Expand a level', '⌥⌘→'], ['Collapse a level', '⌥⌘←'], ['Up a level', '⇧⌘.'],
+      ['New window', '⇧⌘N'], ['Select all', '⌘A'], ['Paste as clones', '⇧⌘V'],
+    ] as const) {
+      await expect(palette(ws).locator('.palette-item', { hasText: name }).locator('.palette-item-keys')).toHaveText(keys)
+    }
+    await page.keyboard.type('expand a level')
+    await expect(palette(ws).locator('.global-search-item--selected')).toContainText('Expand a level')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.block-editor-input', { hasText: /^A step$/ })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a row’s action runs on the row the palette opened over, and Bold on its selection', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws

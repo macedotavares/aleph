@@ -47,6 +47,8 @@ export interface IpcDeps {
   switchWorkspace: (dir: string) => void
   /** The app's preferences, the custom shortcuts among them (K2). */
   preferences?: PreferenceStore
+  /** File › New Window's, for the palette (W1). */
+  newWindow?: () => void
 }
 
 /** The absolute file a renderer-supplied relPath may touch: inside the
@@ -151,6 +153,7 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:close_window', event => {
     BrowserWindow.fromWebContents(event.sender)?.close()
   })
+  ipcMain.handle('aleph:new_window', () => deps.newWindow?.())
   // The aleph:// link the app was launched with, or one that came before a
   // window could hear it (../url-scheme.ts); the window asks once on mount.
   ipcMain.handle('aleph:take_open_url', () => takeOpenUrl())

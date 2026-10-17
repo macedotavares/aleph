@@ -63,6 +63,7 @@ export function useCustomShortcuts(): void {
           key('row.open', 'Open the row', 'Row', 'Mod+.'),
           key('row.expand', 'Expand', 'Row', 'Mod+ArrowDown'),
           key('row.collapse', 'Collapse', 'Row', 'Mod+ArrowUp'),
+          key('row.delete-instance', 'Delete this row', 'Row', 'Mod+Shift+Backspace'),
         ]
       : []
     return [
@@ -74,6 +75,24 @@ export function useCustomShortcuts(): void {
       key('text.code', 'Inline code', 'Text', 'Mod+E'),
       key('text.highlight', 'Highlight', 'Text', 'Mod+Shift+H'),
       ...selectionActions(el),
+    ]
+  })
+}
+
+/**
+ * The outline's own actions, wherever focus is while an outline shows:
+ * each presses its keys, so it does what they do (`outliner/canvasHooks.ts`
+ * takes them), and keys given it in Settings press them too.
+ */
+export function useOutlineActions(): void {
+  useProvideActions('outline', () => {
+    if (document.querySelector('.outline-item-row') === null) return []
+    const press = (keys: string) => () => pressKeys(document.activeElement ?? document.body, keys)
+    const key = (id: string, name: string, group: 'Row' | 'Go to', keys: string): PaletteAction => ({ id, name, group, keys, run: press(keys) })
+    return [
+      key('outline.expand-level', 'Expand a level', 'Row', 'Mod+Alt+ArrowRight'),
+      key('outline.collapse-level', 'Collapse a level', 'Row', 'Mod+Alt+ArrowLeft'),
+      key('go.up-level', 'Up a level', 'Go to', 'Mod+Shift+.'),
     ]
   })
 }
