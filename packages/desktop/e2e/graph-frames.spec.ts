@@ -6,8 +6,11 @@
 // put a GPU layer on every element and ran Chromium out of tile memory
 // (2026-09-30); this spec was the layer count's guard. The graph is drawn
 // on one canvas now, and this holds its frames to the budget: a zoom burst
-// and a round of hover hops on 300 nodes each keep a p95 frame under
-// 18 ms, and no frame runs past 100 ms.
+// and a round of hover hops on 300 nodes each keep a p95 frame within 1 ms
+// of the same page at rest, measured in the run (18 ms at the least), and no
+// frame runs past 100 ms. The hidden window's frame clock alone ran at a p95
+// of 18.4 ms on some runs, locked screen or not, past a fixed 18 (your
+// answer, 2026-10-18: the budget follows the page at rest).
 
 import { expect, test, type Page } from '@playwright/test'
 import { graphScene, waitForGraph, zoomTo } from './graph.js'
@@ -56,6 +59,10 @@ test('a zoom burst and hover hops on 300 nodes keep their frames in budget', asy
 
     const canvas = (await page.locator('.graph-canvas').boundingBox())!
     await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
+    // The page at rest, for the budget: what the frame clock gives with
+    // nothing to draw.
+    const idle = p95(await frames(page, 2000))
+    const budget = Math.max(18, idle + 1)
     // In to the limit and back out, as fast as the input comes.
     await page.keyboard.down('Control')
     const zooming = frames(page, 3000)
@@ -64,7 +71,7 @@ test('a zoom burst and hover hops on 300 nodes keep their frames in budget', asy
     await page.keyboard.up('Control')
     const zoom = await zooming
     expect(zoom.length).toBeGreaterThan(60)
-    expect(p95(zoom), `zoom p95 of ${zoom.length} frames`).toBeLessThan(18)
+    expect(p95(zoom), `zoom p95 of ${zoom.length} frames, at rest ${idle.toFixed(1)}`).toBeLessThan(budget)
     expect(Math.max(...zoom)).toBeLessThan(100)
 
     // In to 4x, and from node to node, long enough on each for the
@@ -82,7 +89,7 @@ test('a zoom burst and hover hops on 300 nodes keep their frames in budget', asy
       await page.waitForTimeout(350)
     }
     const hover = await hovering
-    expect(p95(hover), `hover p95 of ${hover.length} frames`).toBeLessThan(18)
+    expect(p95(hover), `hover p95 of ${hover.length} frames, at rest ${idle.toFixed(1)}`).toBeLessThan(budget)
     expect(Math.max(...hover)).toBeLessThan(100)
   } finally {
     await ws.close()
