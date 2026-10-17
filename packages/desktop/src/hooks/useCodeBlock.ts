@@ -39,19 +39,25 @@ export function useCodeBlock(
 
   // Into code or out of it: the editor's DOM takes the other shape. The
   // attribute that says which (`data-code`) is on the element by now.
+  //
+  // The text it writes is the row's as read with the kind, which can be
+  // behind the block: two Cmd+Z, the second putting the code back before
+  // the first's row landed, had the code written into the editor first and
+  // the read's empty text written over it (2026-10-17). So the text follows
+  // the block's next read too, unless typed into meanwhile.
   const wasCode = useRef(isCode)
+  const reshapedTo = useRef<string | null>(null)
   useLayoutEffect(() => {
-    if (wasCode.current === isCode) return
-    wasCode.current = isCode
     const el = divRef.current
+    if (wasCode.current === isCode) {
+      const wrote = reshapedTo.current
+      reshapedTo.current = null
+      if (el && wrote !== null && content !== wrote && serializeEditorDOM(el) === wrote) writeFromBlock(el, content)
+      return
+    }
+    wasCode.current = isCode
     if (!el) return
-    const focused = document.activeElement === el
-    setEditorContent(el, content)
-    // Written from the block, not typed: a typing run opened on the text
-    // before starts from this one.
-    const blockId = el.dataset.blockId
-    if (blockId) restartTextEdit(blockId, serializeEditorDOM(el))
-    if (focused) setCursorAtEnd(el)
+    reshapedTo.current = writeFromBlock(el, content)
   }, [isCode, content, divRef])
 
   // Colours, now and after every change to the text.
@@ -102,4 +108,17 @@ export function useCodeBlock(
     label: bundled?.label ?? named ?? CODE_LANGUAGES.find(l => l.id === detectedId)?.label ?? null,
     detected: named === null && detectedId !== null,
   }
+}
+
+/** The block's text into its editor, in the editor's shape now; returns the text as the editor holds it. */
+function writeFromBlock(el: HTMLDivElement, content: string): string {
+  const focused = document.activeElement === el
+  setEditorContent(el, content)
+  // Written from the block, not typed: a typing run opened on the text
+  // before starts from this one.
+  const held = serializeEditorDOM(el)
+  const blockId = el.dataset.blockId
+  if (blockId) restartTextEdit(blockId, held)
+  if (focused) setCursorAtEnd(el)
+  return held
 }
