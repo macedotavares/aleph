@@ -229,6 +229,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
 
   // --- placements -----------------------------------------------------------
   get_children: READ,
+  get_child_under: READ,
   get_children_of: READ,
   create_placement: { target: x => ({ block: str(x['blockId']), parent: str(x['parentId']) }) },
   move_placement: placed('placementId', x => ({ to: x['newParentId'] })),

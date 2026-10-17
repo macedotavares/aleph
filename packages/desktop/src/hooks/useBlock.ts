@@ -34,6 +34,12 @@ export function useBlock(id: string) {
   const [block, setBlock] = useState<Block | null>(() => primedBlock(id, version))
 
   const load = useCallback(() => {
+    // An empty id is a caller with no block to read (a page that is no
+    // tag's, no day), which asked the main process for one and got an error.
+    if (id === '') {
+      setBlock(null)
+      return
+    }
     localDataService.getBlock(id).then((b) => {
       primed.delete(id)
       setBlock(b)

@@ -159,6 +159,8 @@ export interface LocalDataService {
   /** Its text and other names at once, relabelling nothing: undo of Make main. */
   restoreNames(id: string, content: string, names: string[]): Promise<NodeNames>
   getChildren(parentId: string | null): Promise<BlockWithPlacement[]>
+  /** One block's row under `parentId`, as its children list it, without listing them; null if it has no place there. */
+  getChildUnder(parentId: string, blockId: string): Promise<BlockWithPlacement | null>
   /** Several parents' children in one round trip, in the order asked. */
   getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
   createPlacement(
@@ -439,6 +441,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.updateBlock(id, content, blockType, opts)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
+  getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
     const call = touchesLibrary(ipc.createPlacement(blockId, parentId, position, isReference), blockId)

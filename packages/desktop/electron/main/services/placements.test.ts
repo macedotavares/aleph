@@ -20,6 +20,8 @@ import type { Ctx } from './context.js'
 import {
   canonicalParents,
   convertToClone,
+  getChildren,
+  getChildUnder,
   isWholeWordMatch,
   movePlacement,
   pickCanonicalPlacement,
@@ -290,5 +292,24 @@ describe('movePlacement and cycles', () => {
   it('lets a block move anywhere else', () => {
     const moved = movePlacement(ctx, 'pB', 'D', 'a1')
     expect(moved.parentId).toBe('D')
+  })
+})
+
+describe('getChildUnder', () => {
+  it('reads the row getChildren lists for the block, and null where it has no place', () => {
+    insertBlock('parent', 'Parent')
+    insertBlock('a', 'A, mentioning [[id:b][B]]')
+    insertBlock('b', 'B')
+    insertBlock('elsewhere', 'Elsewhere')
+    insertPlacement('pp', 'parent', null, 'a0', 0)
+    insertPlacement('pa', 'a', 'parent', 'a0', 0)
+    insertPlacement('pb', 'b', 'parent', 'a1', 0)
+    insertPlacement('pe', 'elsewhere', null, 'a1', 0)
+    // A second place for B: its counts and clone mark come with the row.
+    insertPlacement('pb2', 'b', 'elsewhere', 'a0', 1)
+    const listed = getChildren(ctx, 'parent')
+    expect(getChildUnder(ctx, 'parent', 'b')).toEqual(listed.find((r) => r.block.id === 'b'))
+    expect(getChildUnder(ctx, 'parent', 'a')).toEqual(listed.find((r) => r.block.id === 'a'))
+    expect(getChildUnder(ctx, 'parent', 'elsewhere')).toBeNull()
   })
 })

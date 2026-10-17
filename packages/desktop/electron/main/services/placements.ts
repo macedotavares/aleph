@@ -505,6 +505,40 @@ type ChildRow = [
 ]
 
 export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
+  const items = childRows(ctx, parentId, null)
+  // The Library's own rows say which are orphans (./library-filing.ts).
+  if (parentId === LIBRARY_BLOCK_ID) {
+    const orphans = libraryOrphans(ctx.db)
+    for (const item of items) if (orphans.has(item.block.id)) item.orphan = true
+  }
+
+  // One FTS query for the whole set instead of N. This is the Library hot
+  // path; with hundreds of children the saving is the user-visible
+  // difference between row data appearing progressively and landing in one
+  // frame.
+  finishRows(ctx, items)
+  // Each row's own view, for its chip; and this list in its parent's view
+  // (V1, docs/plans/views.md), still in your order.
+  attachViews(ctx.db, items.map((i) => i.block))
+  return parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
+}
+
+/**
+ * `blockId`'s row under `parentId`, as `getChildren` lists it, read alone;
+ * null when the block has no placement there. The hoisted title's row in its
+ * parent view: found by listing the parent, a page in the Library waited
+ * 156 ms for every Library row (2026-10-17). It carries no orphan mark,
+ * which reads the whole Library.
+ */
+export function getChildUnder(ctx: Ctx, parentId: string, blockId: string): BlockWithPlacement | null {
+  const items = childRows(ctx, parentId, blockId).slice(0, 1)
+  finishRows(ctx, items)
+  attachViews(ctx.db, items.map((i) => i.block))
+  return items[0] ?? null
+}
+
+/** The rows under `parentId` in your order, every one or `blockId`'s alone, before `finishRows`. */
+function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): BlockWithPlacement[] {
   // A trashed block's rows go with it, so they are left out everywhere a
   // page lists; under a trashed parent they are that block's, listed for the
   // Trash to open (TV1, docs/plans/trash-view.md). Nothing else lists a
@@ -533,20 +567,18 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
                 b.code_header
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
-         WHERE p.parent_id IS ?
+         WHERE p.parent_id IS ?${blockId === null ? '' : ' AND p.block_id = ?'}
          AND (b.id NOT IN (SELECT block_id FROM trash) OR ? IN (SELECT block_id FROM trash))
          ORDER BY p.position ASC`,
     parentId,
+    ...(blockId === null ? [] : [blockId]),
     parentId,
   ) as ChildRow[]
 
-  // The Library's own rows say which are orphans (./library-filing.ts).
-  const orphans = parentId === LIBRARY_BLOCK_ID ? libraryOrphans(ctx.db) : null
-  const items: BlockWithPlacement[] = rows.map((row) => {
+  return rows.map((row) => {
     const placementCount = row[10]
     const propValueRefs = row[11]
     return {
-      ...(orphans?.has(row[0]) ? { orphan: true } : {}),
       block: toBlock({
         id: row[0],
         content: row[1],
@@ -574,16 +606,6 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
       ancestors: [],
     }
   })
-
-  // One FTS query for the whole set instead of N. This is the Library hot
-  // path; with hundreds of children the saving is the user-visible
-  // difference between row data appearing progressively and landing in one
-  // frame.
-  finishRows(ctx, items)
-  // Each row's own view, for its chip; and this list in its parent's view
-  // (V1, docs/plans/views.md), still in your order.
-  attachViews(ctx.db, items.map((i) => i.block))
-  return parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
 }
 
 /**

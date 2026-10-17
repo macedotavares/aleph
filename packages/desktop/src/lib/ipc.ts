@@ -189,6 +189,7 @@ const BATCHED = new Set([
   'get_reference_count',
   'is_clone_placement',
   'get_children',
+  'get_child_under',
   'get_children_of',
   'get_block_breadcrumbs',
   'get_pinned_blocks',
@@ -629,6 +630,10 @@ export async function getChildren(
   parentId: string | null,
 ): Promise<BlockWithPlacement[]> {
   return invoke<BlockWithPlacement[]>('get_children', { parentId })
+}
+
+export async function getChildUnder(parentId: string, blockId: string): Promise<BlockWithPlacement | null> {
+  return invoke<BlockWithPlacement | null>('get_child_under', { parentId, blockId })
 }
 
 export async function getChildrenOf(
