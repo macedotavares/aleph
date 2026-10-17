@@ -2624,8 +2624,8 @@ function OutlineItemRow({
   // a new tab or the side pane, as on a link (W1, W3).
   const openElsewhere = useOpenElsewhere()
   const openPillElsewhere = useCallback(
-    (e: ReactMouseEvent) => openElsewhere(item.block.id, e),
-    [openElsewhere, item.block.id],
+    (e: ReactMouseEvent) => openElsewhere(item.block.id, e, ancestorIds),
+    [openElsewhere, item.block.id, ancestorIds],
   )
   // Combined mouseDown: auto-link Cmd-click wins first (it only fires with
   // the modifier and won't be confused with inline-link hoist). Falls
@@ -2796,6 +2796,7 @@ function OutlineItemRow({
     onClose: closeMenu,
     anchorRef: menuRowRef,
     blockId: item.block.id,
+    ancestorIds,
     blockKind: isCodeKind ? CODE_KIND : (item.block.kind ?? null),
     protectedBlock: PROTECTED_IDS.has(item.block.id),
     // Where the row shows its list, "View…" sets how (V1).

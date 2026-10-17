@@ -76,6 +76,54 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
   }
 })
 
+test('a tab shows as active from the press, while the page fades to it', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Project').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
+    // The bar's active tab, read at the click and a frame on: the press is
+    // answered at once, where the bar waited for the page (your recording,
+    // 2026-10-17).
+    const home = (await page.locator('.titlebar-tab', { hasText: 'Home' }).boundingBox())!
+    const seen = page.evaluate(() => new Promise<string[]>((resolve) => {
+      const read = () => document.querySelector('.titlebar-tab.is-active .titlebar-tab-title')?.textContent ?? ''
+      document.addEventListener('click', () => {
+        const at = [read()]
+        requestAnimationFrame(() => { at.push(read()); resolve(at) })
+      }, { once: true })
+    }))
+    await page.mouse.click(home.x + 12, home.y + home.height / 2)
+    expect(await seen).toEqual(['Home', 'Home'])
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row opened in a new tab keeps the path it has where it stands', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Project').click()
+    await page.keyboard.press('Meta+Period')
+    await expect(page.locator('.hoist-title')).toHaveCount(1)
+    await expect(page.locator('.hoist-title')).toHaveText('Project')
+    // From its row menu: the step walked to, Home › Project above it, as a
+    // hoist from here would show it (your Inbox, 2026-10-17).
+    await text(page, 'A step').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('A step')
+    await expect(page.locator('.hoist-title')).toHaveCount(1)
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home', 'Project'])
+  } finally {
+    await ws.close()
+  }
+})
+
 test("the File menu's New Tab (Cmd+T) opens the search box too, and Cmd+Shift+T tags a row", async () => {
   const ws = await launchWith(SOURCE)
   try {

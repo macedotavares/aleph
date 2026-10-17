@@ -30,6 +30,8 @@ interface BlockMenuProps {
   /** What the pickers open under, once the menu itself has closed. */
   anchorRef: React.RefObject<HTMLElement | null>
   blockId: string
+  /** The row's ancestors on its page: Open in new tab walks them, as a hoist does. */
+  ancestorIds?: readonly string[] | undefined
   blockKind: string | null
   /**
    * The placement this rendering stands for. Move to… moves it; null hides
@@ -94,6 +96,7 @@ export function BlockMenu({
   onClose,
   anchorRef,
   blockId,
+  ancestorIds,
   blockKind,
   movablePlacement,
   onMoved,
@@ -177,7 +180,7 @@ export function BlockMenu({
     // A node's names belong to one block too.
     onOtherNames: batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current),
     onView: batch || listView !== true ? undefined : () => setViewAnchor(anchorRef.current),
-    onOpenInNewTab: batch ? undefined : () => void openInNewTab(blockId),
+    onOpenInNewTab: batch ? undefined : () => void openInNewTab(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available ? undefined : () => void sidePane.openToSide(blockId),
     hasCheckbox,
     canDelete,

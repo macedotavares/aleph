@@ -69,6 +69,16 @@ split panes follow on the tab model.
   run on the row's keydown (`runAddTagKeys` in `OutlineItem`), so Cmd+T
   is New tab's; a binding the person gave Add tag still wins, and one of
   Cmd+T keeps Cmd+T tagging until it is reset in Settings › Shortcuts.
+- **A new tab keeps a row's path, and the bar answers at the press**
+  (2026-10-17, your Inbox and recording). "Open in new tab", Cmd+click on
+  a pill row and Cmd+double-click on a bullet pass the row's ancestors, so
+  the tab opens the view the same gesture opens in place, the row walked to
+  with its path (`openInNewTab`'s `ancestorIds`); a link and a search
+  result are jumps, as a click on them is. A switch runs in the view's
+  fade, which shows the old page until the new one is ready, and the bar's
+  active tab waited inside it, 0.2 to 0.5 s from the press: the bar's tabs
+  and the one shown are drawn before the fade starts (`shownTabId`, ahead
+  of `activeTabId`), so the fade's starting picture has them.
 - Review (2026-10-09), the theme across windows: a dark window and a
   second set to light left the first's page dark with its sidebar light,
   since `useTheme` kept the preference per window (`localStorage`, read

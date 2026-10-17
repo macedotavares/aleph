@@ -18,14 +18,15 @@ export interface OpenKeys {
  * belongs to the in-place portal, and Shift asks for nothing where no side
  * pane opens (quick capture's window).
  */
-export function useOpenElsewhere(): (blockId: string, keys: OpenKeys) => boolean {
+export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => boolean {
   const { openInNewTab } = useNavigationContext()
   const sidePane = useSidePane()
   return useCallback(
-    (blockId: string, keys: OpenKeys) => {
+    (blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => {
       if (keys.altKey) return false
+      // A row's own (a pill row, a bullet) walks its path; a link jumps.
       if (keys.metaKey) {
-        void openInNewTab(blockId)
+        void openInNewTab(blockId, ancestorIds)
         return true
       }
       if (keys.shiftKey && sidePane.available) {

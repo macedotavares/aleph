@@ -23,7 +23,7 @@ function Tab({ tab, active, onSwitch, onClose }: { tab: TabSummary; active: bool
 }
 
 export function TabBar() {
-  const { tabs, activeTabId, switchTab, closeTab } = useNavigationContext()
+  const { tabs, shownTabId, switchTab, closeTab } = useNavigationContext()
   if (tabs.length < 2) return null
   return (
     <div className="titlebar-tabs" role="tablist" aria-label="Tabs">
@@ -31,7 +31,7 @@ export function TabBar() {
         <Tab
           key={t.id}
           tab={t}
-          active={t.id === activeTabId}
+          active={t.id === shownTabId}
           onSwitch={() => switchTab(t.id)}
           onClose={() => closeTab(t.id)}
         />

@@ -83,7 +83,18 @@ interface NavigationContextValue {
    */
   tabs: TabSummary[]
   activeTabId: string
-  openInNewTab: (blockId: string) => Promise<void>
+  /**
+   * The tab the bar shows as active: the one switched to from the press
+   * on, while the page fades to it (2026-10-17).
+   */
+  shownTabId: string
+  /**
+   * Opens a block in a new tab. From a row, `ancestorIds` are its ancestors
+   * on the page, and the tab opens the view the same gesture opens in place:
+   * the row walked to, its path kept (2026-10-17). With none, a link's or a
+   * search's, it is a jump, with no path.
+   */
+  openInNewTab: (blockId: string, ancestorIds?: readonly string[]) => Promise<void>
   switchTab: (id: string) => void
   closeTab: (id?: string) => void
   /** The next tab (1) or the one before (-1), wrapping. */
@@ -493,6 +504,12 @@ export function NavigationProvider({
     { id: newTabId(), view, back: [], forward: [], sections: {} },
   ])
   const [activeTabId, setActiveTabId] = useState(() => tabs[0]!.id)
+  // The bar's active tab ahead of the page's: a switch runs in the view's
+  // fade, which shows the old page until the new one is ready, and the bar,
+  // inside that update, waited too, 0.2 to 0.5 s from the press (your
+  // recording, 2026-10-17). Drawn before the fade starts, it is the fade's
+  // starting picture.
+  const [aheadTabId, setAheadTabId] = useState<string | null>(null)
   const tabsRef = useRef(tabs)
   tabsRef.current = tabs
   const activeTabRef = useRef(activeTabId)
@@ -509,9 +526,15 @@ export function NavigationProvider({
 
   /** Shows `target` and keeps `all` as the tabs. */
   const showTab = useCallback((all: TabState[], target: TabState) => {
+    // The bar first, the tabs and the one shown, so a press answers at once.
+    flushSync(() => {
+      setTabs(all)
+      setAheadTabId(target.id)
+    })
     const apply = () => {
       viaRef.current = 'tab'
       setTabs(all)
+      setAheadTabId(null)
       setActiveTabId(target.id)
       activeTabRef.current = target.id
       setBack(target.back)
@@ -540,7 +563,15 @@ export function NavigationProvider({
     showTab([...all.slice(0, at + 1), tab, ...all.slice(at + 1)], tab)
   }, [withActive, showTab])
 
-  const openInNewTab = useCallback(async (blockId: string) => {
+  const openInNewTab = useCallback(async (blockId: string, ancestorIds: readonly string[] = []) => {
+    if (ancestorIds.length > 0 && !ancestorIds.includes(blockId)) {
+      const here = viewRef.current
+      const opens = blockView(blockId, [...ancestorIds], here.type === 'block' ? here.pathFrom : 0)
+      if (opens !== null) {
+        openTab(opens)
+        return
+      }
+    }
     let stack: string[]
     try {
       stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
@@ -605,6 +636,7 @@ export function NavigationProvider({
     crossFade,
     tabs: tabSummaries,
     activeTabId,
+    shownTabId: aheadTabId ?? activeTabId,
     openInNewTab,
     switchTab,
     closeTab,
@@ -612,7 +644,7 @@ export function NavigationProvider({
   }), [
     view, lastMove, activeSection, navigateToSection,
     navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
-    canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, openInNewTab, switchTab,
+    canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
     closeTab, cycleTab,
   ])
 

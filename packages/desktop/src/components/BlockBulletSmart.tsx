@@ -14,7 +14,7 @@ interface BlockBulletSmartProps {
   glyph: BulletGlyph
   onHoist: (blockId: string, ancestorIds: string[]) => void | Promise<void>
   // A double click with Cmd or Shift opens the block elsewhere. Forwarded to BlockBullet.
-  onOpenElsewhere?: ((blockId: string, keys: OpenKeys) => boolean) | undefined
+  onOpenElsewhere?: ((blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => boolean) | undefined
   tinted?: boolean
   // True when the block was seeded by a tag template — bullet is rendered
   // in the template's tag colour so the user can spot template content at
@@ -59,7 +59,7 @@ export function BlockBulletSmart({
       glyph={glyph}
       onToggleCollapse={toggle}
       onHoist={() => onHoist(blockId, ancestorIds)}
-      onOpenElsewhere={onOpenElsewhere && ((keys) => onOpenElsewhere(blockId, keys))}
+      onOpenElsewhere={onOpenElsewhere && ((keys) => onOpenElsewhere(blockId, keys, ancestorIds))}
       tinted={tinted}
       templated={templated}
       tint={tint}
