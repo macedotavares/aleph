@@ -106,7 +106,8 @@
     },
     "dark_theme": {
       "20": [
-        "regular"
+        "regular",
+        "filled"
       ]
     },
     "delete": {
@@ -116,6 +117,10 @@
       ]
     },
     "directions": {
+      "16": [
+        "regular",
+        "filled"
+      ],
       "20": [
         "regular"
       ]
@@ -150,13 +155,18 @@
     },
     "folder_open": {
       "16": [
-        "regular"
+        "regular",
+        "filled"
       ],
       "24": [
         "regular"
       ]
     },
     "globe": {
+      "16": [
+        "regular",
+        "filled"
+      ],
       "20": [
         "regular"
       ]
@@ -173,6 +183,10 @@
       ]
     },
     "keyboard": {
+      "16": [
+        "regular",
+        "filled"
+      ],
       "20": [
         "regular"
       ]

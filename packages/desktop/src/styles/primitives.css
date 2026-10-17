@@ -1386,13 +1386,14 @@
   cursor: grabbing;
 }
 
-/* The section rail reuses the app menu's rows. It paints nothing of its
-   own, so the window's glass shows here and only here: the page beside it
-   is solid (D98, from D78's one surface of glass). */
+/* The section rail takes the app sidebar's rows (`.sidebar-item`, 2026-10-17),
+   spaced as the sidebar's list is. It paints nothing of its own, so the
+   window's glass shows here and only here: the page beside it is solid
+   (D98, from D78's one surface of glass). */
 .settings-pane-nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 1px;
   min-height: 0;
   padding: 0 var(--space-4) var(--space-5);
   overflow-y: auto;

@@ -78,6 +78,32 @@ test.describe('settings appearance', () => {
     }
   })
 
+  test('the rail’s rows are the app sidebar’s: its icons, its selected row', async () => {
+    // Your Inbox, 2026-10-17: Settings' rail follows the app's sidebar.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await openSettings(page)
+      const rows = page.locator('.settings-pane-nav .sidebar-item')
+      await expect(rows).toHaveText(['Appearance', 'Storage', 'Calendar', 'Trails', 'Shortcuts', 'Previews'])
+      await expect(page.locator('.settings-pane-nav .sidebar-item--active')).toHaveText('Appearance')
+      await expect(page.locator('.settings-pane-nav .app-menu-item')).toHaveCount(0)
+      // The sidebar's icon size and colour, and the selected fill.
+      const look = await page.evaluate(() => {
+        const rail = document.querySelector('.settings-pane-nav .sidebar-item--active .sidebar-item-icon')!
+        const side = document.querySelector('.sidebar .sidebar-item-icon')!
+        const rs = getComputedStyle(rail), ss = getComputedStyle(side)
+        return { size: [rs.fontSize, ss.fontSize], color: [rs.color, ss.color] }
+      })
+      expect(look.size[0]).toBe(look.size[1])
+      expect(look.color[0]).toBe(look.color[1])
+      await rows.filter({ hasText: 'Calendar' }).click()
+      await expect(page.locator('.settings-pane-nav .sidebar-item--active')).toHaveText('Calendar')
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('the accent strip bottoms out on a colour, never grey', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws

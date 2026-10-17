@@ -86,7 +86,7 @@ ${drawer('md300000-0000-4000-a000-000000000004')}`
 
     // Kept, and listed in Settings › Previews.
     await page.keyboard.press('Meta+,')
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Previews' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
     await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['Read pages before asking', '127.0.0.1'])
     await page.getByRole('switch', { name: 'Show previews from 127.0.0.1' }).click()
     await page.keyboard.press('Escape')
@@ -120,7 +120,7 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
 
     // Off: a site asks at once, its page unread.
     await page.keyboard.press('Meta+,')
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Previews' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
     const readFirst = page.getByRole('switch', { name: 'Read pages before asking' })
     await expect(readFirst).toHaveAttribute('aria-checked', 'true')
     await readFirst.click()

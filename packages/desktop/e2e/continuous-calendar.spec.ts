@@ -104,7 +104,7 @@ test('the setting turns the Calendar into one list of days, newest first, today 
     await expect(page.locator('.section-title')).toHaveText(`Today, ${dayName(0)}`)
     await page.keyboard.press('Meta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Calendar' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toBeVisible()
@@ -121,7 +121,7 @@ test('the setting turns the Calendar into one list of days, newest first, today 
 
     // Off again: today's page.
     await page.keyboard.press('Meta+,')
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Calendar' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toHaveCount(0)
@@ -398,7 +398,7 @@ test('turned on from a day’s page, the list opens on that day; the sidebar’s
     await page.locator('.calendar-nav-btn', { hasText: 'Previous day' }).click()
     await expect(page.locator('.section-title')).toHaveText(dayName(-1))
     await page.keyboard.press('Meta+,')
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Calendar' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toBeVisible()

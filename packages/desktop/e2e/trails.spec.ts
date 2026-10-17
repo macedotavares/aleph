@@ -174,7 +174,7 @@ test('Settings › Trails picks the trail tag, which goes on the trails there ar
     // No tag's own settings carry it any more.
     await page.keyboard.press('Meta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Trails' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Trails' }).click()
     const button = page.locator('.settings-trail-tag')
     await expect(button).toHaveText('None')
 
@@ -210,7 +210,7 @@ test('Settings › Trails picks the trail tag, which goes on the trails there ar
     await page.keyboard.press('Meta+z')
     await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading +:claim:\n/)
     await page.keyboard.press('Meta+,')
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Trails' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Trails' }).click()
     await expect(page.locator('.settings-trail-tag .block-tag')).toHaveText(/claim/)
   } finally {
     await ws.close()

@@ -21,7 +21,7 @@ const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), '
 async function openShortcuts(page: Page): Promise<void> {
   await page.keyboard.press('Meta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
-  await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Shortcuts' }).click()
+  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Shortcuts' }).click()
 }
 
 /** Select the row's last word, `count` characters. */

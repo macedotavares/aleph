@@ -35,13 +35,17 @@ type SectionId = 'appearance' | 'storage' | 'calendar' | 'trails' | 'shortcuts' 
 /* The rail, in order. A new section is an entry here and a component built
    from SettingsLayout's primitives (design-system D92); its icon is Fluent's,
    at the size the manifest draws it. */
-const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: ReactElement }> = [
-  { id: 'appearance', label: 'Appearance', icon: <Icon name="dark_theme" size={20} className="app-menu-icon" /> },
-  { id: 'storage', label: 'Storage', icon: <Icon name="folder_open" size={24} className="app-menu-icon" /> },
-  { id: 'calendar', label: 'Calendar', icon: <Icon name="calendar_ltr" size={20} className="app-menu-icon" /> },
-  { id: 'trails', label: 'Trails', icon: <Icon name="directions" size={20} className="app-menu-icon" /> },
-  { id: 'shortcuts', label: 'Shortcuts', icon: <Icon name="keyboard" size={20} className="app-menu-icon" /> },
-  { id: 'previews', label: 'Previews', icon: <Icon name="globe" size={20} className="app-menu-icon" /> },
+// The rail's rows are the app sidebar's (your Inbox, 2026-10-17): its
+// accent icons at its size, filled for the section in view, its selected
+// fill and weight, no hover wash. Fluent draws no 16px dark_theme: the next
+// size up.
+const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boolean) => ReactElement }> = [
+  { id: 'appearance', label: 'Appearance', icon: (on) => <Icon name="dark_theme" size={20} filled={on} /> },
+  { id: 'storage', label: 'Storage', icon: (on) => <Icon name="folder_open" size={16} filled={on} /> },
+  { id: 'calendar', label: 'Calendar', icon: (on) => <Icon name="calendar_ltr" size={16} filled={on} /> },
+  { id: 'trails', label: 'Trails', icon: (on) => <Icon name="directions" size={16} filled={on} /> },
+  { id: 'shortcuts', label: 'Shortcuts', icon: (on) => <Icon name="keyboard" size={16} filled={on} /> },
+  { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
 ]
 
 export function SettingsPane({ onClose }: { onClose: () => void }) {
@@ -124,12 +128,12 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
           <button
             key={id}
             type="button"
-            className={section === id ? 'app-menu-item is-selected' : 'app-menu-item'}
+            className={section === id ? 'sidebar-item sidebar-item--active' : 'sidebar-item'}
             aria-current={section === id ? 'page' : undefined}
             onClick={() => setSection(id)}
           >
-            {icon}
-            {label}
+            <span className="sidebar-item-icon">{icon(section === id)}</span>
+            <span className="sidebar-item-label">{label}</span>
           </button>
         ))}
       </nav>

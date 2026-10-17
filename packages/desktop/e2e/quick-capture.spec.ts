@@ -181,7 +181,7 @@ test('the global key is held, and Settings › Shortcuts gives it others', async
     await gotoSection(page, 'Home')
     await page.keyboard.press('Meta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
-    await page.locator('.settings-pane-nav .app-menu-item', { hasText: 'Shortcuts' }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Shortcuts' }).click()
     const keys = page.getByLabel('Quick capture keys')
     await expect(keys).toHaveText('⌃⌥Space')
 
