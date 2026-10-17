@@ -1525,6 +1525,14 @@ export function useFocusKeeper(
         remember(t)
         suspended = false
         viewRef.current.changed = false
+        // Focus is back: the next loss waits its own 60 ms. A restore left
+        // pending from a loss that came back (the mention list opening) fired
+        // a few ms into a pick's swap, before the picked value's row had
+        // mounted, and put the caret on the row above (2026-10-17).
+        if (timer !== null) {
+          window.clearTimeout(timer)
+          timer = null
+        }
       }
     }
     function onFocusOut() {
