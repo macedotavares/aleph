@@ -2645,6 +2645,11 @@ function OutlineItemRow({
       // other file opens in its OS default app. Atomic like a pill, so the
       // press never moves the caret into it.
       const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
+      // A press on the text leaves a selected chip: the click that opened a
+      // figure selected it, and while selected it hides the caret, so the
+      // press seemed to do nothing until the row was left (your Inbox,
+      // 2026-10-17).
+      if (chip === null && e.button === 0) clearChipSelection()
       if (chip?.dataset['filePath']) {
         if (chip.dataset['renaming'] === 'true') return
         // Primary button only: a right-click is the row's context menu,

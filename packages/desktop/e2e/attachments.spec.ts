@@ -122,6 +122,34 @@ test('a pasted image is a chip whose figure opens as it lands and collapses on t
   }
 })
 
+test('after a chip opens its figure, a click on the row’s text puts the caret there', async () => {
+  // Your Inbox, 2026-10-17: the click that opens a figure selects its chip,
+  // and a selected chip hid the caret, so a click on the text seemed to do
+  // nothing until the row was left.
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** see the pic [[file:assets/pic.png][pic.png]]
+${drawer('at000000-0000-4000-a000-0000000000f1')}`)
+  const { page } = ws
+  try {
+    mkdirSync(join(ws.dir, 'assets'), { recursive: true })
+    writeFileSync(join(ws.dir, 'assets', 'pic.png'), Buffer.from(PNG_BASE64, 'base64'))
+    await page.reload()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    await gotoSection(page, 'Home')
+    await page.locator('.file-chip').click()
+    await expect(page.locator('.attachment-previews img, .attachment-image')).not.toHaveCount(0)
+    await expect(page.locator('.file-chip[data-selected]')).toHaveCount(1)
+    const text = (await page.locator('.block-editor-input', { hasText: /^see the pic/ }).boundingBox())!
+    await page.mouse.click(text.x + 20, text.y + 10)
+    await expect(page.locator('.file-chip[data-selected]')).toHaveCount(0)
+    await page.keyboard.type('X')
+    await expect.poll(() => orgText(ws.dir)).toContain('*** seeX the pic [[file:assets/pic.png][pic.png]]')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a file dropped on a row appends at the end, with the drop-on highlight', async () => {
   const ws = await launchWith(ORG)
   try {
