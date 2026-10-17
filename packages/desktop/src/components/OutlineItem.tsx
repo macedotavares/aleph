@@ -2236,6 +2236,19 @@ function OutlineItemRow({
   // The fields its list shows (`:SHOW:`), at the row's end: after its tags,
   // inside their group, so the two wrap together and stay pushed right.
   const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} /> : null
+  // A clipping's mark (MD2b): before its tags, or pushed right where it has
+  // none, placed as the reference count is, before it.
+  const quoteTools = isQuoteKind && decoration.editors ? (
+    <QuoteBlockTools
+      blockId={item.block.id}
+      clipPlace={codeSource.clipPlace}
+      clipDocument={codeSource.clipDocument}
+      ancestorIds={ancestorIds}
+      onOpen={(hostId, path, label) =>
+        setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
+      }
+    />
+  ) : null
   // A search result's path, above it, when its search node shows paths
   // (docs/plans/views.md, `:SHOW:`): where the node lives, a crumb opening
   // that place, as a References entry's path does.
@@ -3134,6 +3147,9 @@ function OutlineItemRow({
           )}
           {shownTags.length > 0 && (
             <div className="block-tags">
+              {/* A clipping's mark before its tags, so they end where every
+                  row's tags end (your Inbox, 2026-10-17). */}
+              {quoteTools}
               {shownTags.map((tag) => (
                 <TagChip
                   key={tag}
@@ -3192,19 +3208,8 @@ function OutlineItemRow({
               onClose={closeSelectionMention}
             />
           )}
-          {isQuoteKind && decoration.editors && (
-            // A clipping's mark (MD2b), placed as the reference count is,
-            // before it.
-            <QuoteBlockTools
-              blockId={item.block.id}
-              clipPlace={codeSource.clipPlace}
-              clipDocument={codeSource.clipDocument}
-              ancestorIds={ancestorIds}
-              onOpen={(hostId, path, label) =>
-                setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
-              }
-            />
-          )}
+          {/* With no tags, a clipping's mark stands alone, pushed right. */}
+          {shownTags.length === 0 && quoteTools}
           {decoration.referenceCount && badgeCount > 1 && item.placement && (
             <BlockReferenceBadge
               placementId={item.placement.id}

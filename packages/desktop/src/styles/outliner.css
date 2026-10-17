@@ -460,6 +460,22 @@ body.outliner-dnd-active * {
   background: linear-gradient(var(--surface-active), var(--surface-active)) 0 0 / 1px 100% no-repeat;
 }
 
+/* And beside the row's own text, from under its bullet: text that runs to
+   several lines (a clipping's passage, a long row) left the guide starting
+   under its last line, short of the bullet (your Inbox, 2026-10-17). From
+   where the thread to the active row starts (D90), clear of the widest
+   glyph's box. */
+.outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 1px;
+  top: calc(var(--row-first-line-center) + 8px);
+  bottom: -1px;
+  background: var(--surface-active);
+  pointer-events: none;
+}
+
 /* Images last under the text reach into the row's 1px bottom margin too,
    so the line meets the children's without a break. */
 .outline-item:not(.block-properties-item):has(> .outline-item-children) > .outline-item-row > .attachment-previews:last-child {
@@ -2088,6 +2104,13 @@ code.inline-code {
 /* A clipping's mark (MD2b): an arrow at the row's right that opens the PDF
    at the clipping's place, placed as the reference count is (the first
    line's centre, a 20px box pushed right), before it. */
+/* Before a clipping's tags, inside their group: the group lines up with
+   the first text line and pushes right, so the mark takes neither. */
+.block-tags > .quote-page-mark {
+  margin: 0;
+  align-self: center;
+}
+
 .quote-page-mark {
   display: inline-flex;
   align-items: center;
