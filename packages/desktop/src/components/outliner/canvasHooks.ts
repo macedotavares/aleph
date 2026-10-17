@@ -1212,13 +1212,16 @@ export function useOutlinerShortcuts(
         })
         .map(r => r.depth)
       const maxDepth = Math.max(...(visibleDepths.length > 0 ? visibleDepths : depths))
+      // A row that stays open whatever its state says (a day in the
+      // continuous calendar) is no level to open or close: its key is also
+      // the day's row on its month's page, which a press here would fold.
       if (direction === 'expand') {
         // Open every row at the deepest currently-rendered level. Their
         // children — depth+1 — become visible. Setting collapsed=false on
         // a leaf is a no-op for visibility; the set entry sits harmlessly.
         const updates: Array<{ key: string; collapsed: boolean }> = []
         rows.forEach((row, i) => {
-          if (depths[i] !== maxDepth) return
+          if (depths[i] !== maxDepth || row.stayOpen) return
           const key = row.placementId
           if (key === null) return
           updates.push({ key, collapsed: false })
@@ -1232,7 +1235,7 @@ export function useOutlinerShortcuts(
         let targetDepth = -1
         for (let d = maxDepth; d >= 0; d--) {
           const someExpanded = rows.some(
-            (row, i) => depths[i] === d && row.open,
+            (row, i) => depths[i] === d && row.open && !row.stayOpen,
           )
           if (someExpanded) { targetDepth = d; break }
         }
@@ -1240,7 +1243,7 @@ export function useOutlinerShortcuts(
         const updates: Array<{ key: string; collapsed: boolean }> = []
         rows.forEach((row, i) => {
           if (depths[i] !== targetDepth) return
-          if (!row.open) return
+          if (!row.open || row.stayOpen) return
           const key = row.placementId
           if (key === null) return
           updates.push({ key, collapsed: true })

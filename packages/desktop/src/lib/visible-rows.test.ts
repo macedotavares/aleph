@@ -13,6 +13,7 @@ function facts(key: string, extra: Partial<RowFacts> = {}): RowFacts {
     notTreePosition: false,
     hidden: false,
     calendar: false,
+    stayOpen: false,
     task: null,
     content: key,
     ...extra,

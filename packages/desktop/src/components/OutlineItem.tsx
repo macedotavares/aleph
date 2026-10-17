@@ -2967,6 +2967,7 @@ function OutlineItemRow({
       text={item.block.content}
       // A day heading (VZ2) is the day, in the main render for its slots.
       calendar={isCalendarBlock || decoration.dayHeading === true}
+      stayOpen={decoration.dayHeading === true}
       pillMode={isPill || isVirtualPill}
       {...(decoration.dayHeading === true ? { itemClassName: 'is-day-heading' } : {})}
       {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true || decoration.dayHeading === true

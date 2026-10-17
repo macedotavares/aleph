@@ -59,6 +59,8 @@ export interface RowFacts {
   hidden: boolean
   /** A calendar year, month or day. */
   calendar: boolean
+  /** Open whatever its collapse state says: a day in the continuous calendar, its rows the day. No level to close. */
+  stayOpen: boolean
   task: TaskState | null
   /** The block's content, as stored. */
   content: string

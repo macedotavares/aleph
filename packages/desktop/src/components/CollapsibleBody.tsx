@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ContextType, ReactNode } from 'react'
+import { AnimatePresence, motion, PresenceContext } from 'motion/react'
 import { tween } from '../lib/motion.js'
 import { RevealGateProvider, useRevealGate } from '../contexts/RevealGate.js'
 
@@ -62,6 +62,7 @@ function Body({ className, clipAlways, opening, children }: {
 }) {
   const [moving, setMoving] = useState(opening)
   const { ready, gate } = useRevealGate(opening)
+  const present = useStaysPresent()
   return (
     <motion.div
       className={className}
@@ -73,7 +74,31 @@ function Body({ className, clipAlways, opening, children }: {
       onAnimationStart={() => setMoving(true)}
       onAnimationComplete={() => setMoving(false)}
     >
-      <RevealGateProvider value={gate}>{children}</RevealGateProvider>
+      <PresenceContext.Provider value={present}>
+        <RevealGateProvider value={gate}>{children}</RevealGateProvider>
+      </PresenceContext.Provider>
     </motion.div>
   )
 }
+
+// What the body's content is told of its presence: present, with nothing to
+// wait for. AnimatePresence keeps a leaving body until every motion element
+// inside it with a layout or an exit says it's done, and a row's `layoutId`
+// hands that to the row it shares the id with: a clone's rows are its
+// source's, so with both open, a clone collapsed waited on a twin that never
+// leaves. Its body stayed mounted at zero height, its rows still in the
+// outline, and Cmd+Opt+← stopped at it every press (2026-10-17). The body
+// leaves when its own tween ends. `initial` is passed on, so rows that mount
+// with a body at rest still skip their entrance.
+function useStaysPresent(): ContextType<typeof PresenceContext> {
+  const outer = useContext(PresenceContext)
+  const id = outer?.id
+  const initial = outer?.initial
+  const custom: unknown = outer?.custom
+  return useMemo(
+    () => (id === undefined ? null : { id, ...(initial === undefined ? {} : { initial }), custom, isPresent: true, register: () => noop }),
+    [id, initial, custom],
+  )
+}
+
+function noop(): void {}
