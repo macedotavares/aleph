@@ -149,7 +149,7 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
-→ VZ3 → RB1 (→ RB2, only if RB1's evaluation asks for it)
+→ LR1 → VZ3 → RB1 (→ RB2, only if RB1's evaluation asks for it)
 → TQ0 → TQ1 → TQ2 → TQ3 → TQ4
 ```
 
@@ -185,6 +185,12 @@ Rationale:
   - **W1 before W2** (✅ both shipped 2026-10-09; the rationale is archived).
   - **VZ1 before VZ2** (✅ VZ1 shipped 2026-10-09, VZ2 2026-10-16; the
     rationale is archived).
+- **LR1 first** (added 2026-10-19, at the author's word): the backlog
+  moves from `TASKS.md` into the workspace, where Claude reads and writes
+  it from outside while Aleph runs, so live reload comes first, out of
+  phase 2's list. Phase 2's capture filing (M2) builds on its watcher
+  ([`plans/live-reload.md`](./plans/live-reload.md); the move,
+  [`plans/backlog-in-aleph.md`](./plans/backlog-in-aleph.md)).
 - **VZ3 before Related blocks** (added 2026-10-17): the fourth way of the
   critical item, the continuous calendar slowing to a crawl with several
   levels open (`TASKS.md`), at the author's word: window the rows inside a
@@ -681,9 +687,8 @@ nothing else.
   stack see a filed capture like any other change.
 - **Live reload is the neighbour.** The desktop reads the org file once, at
   launch (`org-sync/load.ts`). Filing a capture while the app is open needs
-  a watcher on the synced folder, which the `TASKS.md` item "Live reload"
-  also needs, with the same gotchas: watch the directory, ignore Aleph's own
-  writes, debounce.
+  a watcher on the synced folder: LR1's, built in phase 1 since 2026-10-19
+  ([`plans/live-reload.md`](./plans/live-reload.md)).
 - **Every block has a stable ID** since 2026-09-29, so the phone can
   remember any row (recents, the place it was reading) across a reload.
 - **The day may have no node yet.** The desktop makes it as it makes Today.
@@ -741,8 +746,8 @@ nothing else.
 
 **Waiting for this phase** (from the decision round of 2026-10-08 and 09,
 each with its answers in `TASKS.md`):
-- **Live reload**, built with M2's watcher: edits made outside Aleph
-  arrive while it runs.
+- **Live reload** moved to phase 1 as LR1 on 2026-10-19; M2 files
+  captures through its watcher.
 - **Where a block came from** (`:ORIGIN:`, F6), with the phone's captures,
   the first origin worth marking.
 
