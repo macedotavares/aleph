@@ -423,6 +423,11 @@ As above, with these facts from the build:
   isn't counted.
 - **The scratch load** runs on the main process: a fraction of a second at
   today's 2,900 blocks. A worker waits for a workspace where it shows.
+- **A link followed in a past page** (2026-10-18, your Inbox): the bar
+  takes the node it opened, its versions and its place among them (the
+  node's newest version at or before the one on screen), so Older and
+  Newer step that page. They opened the first node again. A ghost row's
+  page keeps the bar's node.
 - **No row moves** in a past page: every row's drag is off
   (`data-dnd-disabled`), and Cmd+Z does nothing while a version is in view.
 - Tests: `version-page.test.ts` (6), `restore.test.ts` (8),

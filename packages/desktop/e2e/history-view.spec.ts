@@ -126,3 +126,66 @@ test('each row left is a version of its own, there when History opens', async ()
     await ws.close()
   }
 })
+
+// A link in a past page opens its node at the same version, and the bar
+// takes that node's versions: Older and Newer step the page in view, where
+// they took you back to the node History opened on (your Inbox, 2026-10-18).
+const OTHER = 'h2000000-0000-4000-a000-000000000010'
+const LINKED = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Project
+${drawer(PROJECT)}**** see [[id:${OTHER}][Other]]
+${drawer('h2000000-0000-4000-a000-000000000011')}*** Other
+${drawer(OTHER)}**** a note
+${drawer('h2000000-0000-4000-a000-000000000012')}`
+
+test('a link followed in a past page: Older and Newer step the page it opened', async () => {
+  const ws = await launchWith(LINKED)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await row(page, 'Other').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toContainText('Other')
+    // Two versions of Other, each its row left.
+    await row(page, 'a note').locator('.block-editor-input').click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' one')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1_500)
+    await row(page, 'a note one').locator('.block-editor-input').click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' two')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1_500)
+
+    // History on Project, then its link to Other.
+    await page.locator('.breadcrumb-bar .crumb', { hasText: 'Home' }).first().click()
+    await row(page, 'Project').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    await expect(page.locator('.hoist-title')).toContainText('Project')
+    // Other as it was at Project's version, from before its two edits.
+    await page.locator('.inline-link', { hasText: 'Other' }).first().click()
+    const title = page.locator('.hoist-title').last()
+    await expect(title).toHaveText('Other')
+    await expect(row(page, 'a note')).toBeVisible()
+
+    // Newer and Older now walk Other's own versions (the open's rewrite of
+    // the file among them), and stay on Other.
+    const newer = page.locator('.history-bar .btn', { hasText: 'Newer' })
+    const newest = row(page, 'a note one two')
+    for (let i = 0; i < 6 && !(await newest.isVisible()); i++) {
+      // Other's list comes a moment after its page: Project's had no newer.
+      await expect(newer).toBeEnabled()
+      await newer.click()
+      await expect(title).toHaveText('Other')
+      await page.waitForTimeout(300)
+    }
+    await expect(newest).toBeVisible()
+    await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
+    await expect(row(page, 'a note one')).toBeVisible()
+    await expect(title).toHaveText('Other')
+  } finally {
+    await ws.close()
+  }
+})

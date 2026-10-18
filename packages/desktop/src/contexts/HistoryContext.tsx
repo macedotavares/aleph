@@ -164,6 +164,32 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     requestAnimationFrame(() => requestAnimationFrame(() => markTouched({ blocks: receipt.blocks, placements: [] })))
   }, [leave, nodeInView])
 
+  // A link in a past page opens its node at the same version (H2). The bar
+  // takes that node's versions, so Older and Newer step the page in view,
+  // where they opened the first node again (your Inbox, 2026-10-18). It
+  // stands at the node's newest version at or before the one on screen,
+  // which shows the page as it is shown.
+  useEffect(() => {
+    const s = stateRef.current
+    if (s === null || view.type !== 'block' || view.blockId.startsWith(GHOST_PREFIX) || view.blockId === s.node) return
+    const node = view.blockId
+    const shown = s.versions[s.index]
+    let cancelled = false
+    void localDataService.historyVersions(node).then((versions) => {
+      const now = stateRef.current
+      if (cancelled || now === null || now.node !== s.node || versions.length === 0) return
+      let at = shown === undefined ? 0 : versions.findIndex((v) => v.commit === shown.commit)
+      if (at === -1 && shown !== undefined) {
+        at = versions.findIndex((v) => v.at <= shown.at)
+        if (at === -1) at = versions.length - 1
+      }
+      const next = { ...now, node, versions, index: at }
+      stateRef.current = next
+      setState(next)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [view])
+
   // A workspace switch or a reload leaves no scope behind.
   useEffect(() => () => setHistoryScope(null), [])
 
