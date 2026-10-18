@@ -191,8 +191,6 @@ function sectionRoot(section: Section): AppView {
   return { type: 'section', section }
 }
 
-const isGraph = (v: AppView) => v.type === 'section' && v.section === 'graph'
-
 /** The browser's view transitions, where it has them (not jsdom). */
 type StartViewTransition = (update: () => Promise<void>) => { finished: Promise<void>; skipTransition: () => void }
 
@@ -296,9 +294,10 @@ export function NavigationProvider({
   // fades the picture into it: the new view arrives whole, in one step.
   // Only the main column takes part (`.app-main`, named while a fade runs;
   // primitives.css), and the page under the fade takes clicks. A hoist and
-  // an unhoist keep their morph and don't fade; the graph keeps its own
-  // fade, so a switch into or out of it doesn't either. Nor does a switch
-  // under the Settings window: a fade's pictures draw above the whole
+  // an unhoist keep their morph and don't fade. A switch into or out of the
+  // graph fades as any other does: the old view's picture holds the canvas,
+  // a fixed child of the main column (TASKS.md, 2026-10-18). A switch
+  // under the Settings window doesn't fade: a fade's pictures draw above the whole
   // window, so they covered it, and its frosted glass can't blur a picture
   // of its own. Behind it the view switches at once (TASKS.md, 2026-10-08).
   const viewGate = useMemo(() => createViewGate(), [])
@@ -368,7 +367,7 @@ export function NavigationProvider({
       setView(next)
       viewRef.current = next
     }
-    if (opts?.fade === true && !isGraph(viewRef.current) && !isGraph(next)) crossFade(apply)
+    if (opts?.fade === true) crossFade(apply)
     else apply()
   }, [crossFade])
 
@@ -472,8 +471,7 @@ export function NavigationProvider({
         return b.slice(0, -1)
       })
     }
-    if (!isGraph(viewRef.current) && !isGraph(target)) crossFade(apply)
-    else apply()
+    crossFade(apply)
   }, [crossFade])
 
   const navigateForward = useCallback(() => {
@@ -492,8 +490,7 @@ export function NavigationProvider({
         return f.slice(1)
       })
     }
-    if (!isGraph(viewRef.current) && !isGraph(target)) crossFade(apply)
-    else apply()
+    crossFade(apply)
   }, [crossFade])
 
   // Tabs (W1, docs/plans/tabs-and-windows.md). The active tab's state is
@@ -553,8 +550,7 @@ export function NavigationProvider({
       viewRef.current = target.view
       sectionViewsRef.current = target.sections
     }
-    if (!isGraph(viewRef.current) && !isGraph(target.view)) crossFade(apply)
-    else apply()
+    crossFade(apply)
   }, [crossFade])
 
   const switchTab = useCallback((id: string) => {

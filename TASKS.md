@@ -141,8 +141,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 ### Graph
 
-- [ ] [BUG] Entering and leaving the Graph has no transition: the graph and the section opened after it appear at once. Filed 2026-10-18, from your Inbox ("Related to previous. There's no transition when entering or leaving the Graph View. both the graph canvas and the section opened after it render abruptly.").
+- [x] [BUG] Entering and leaving the Graph has no transition: the graph and the section opened after it appear at once. Filed 2026-10-18, from your Inbox ("Related to previous. There's no transition when entering or leaving the Graph View. both the graph canvas and the section opened after it render abruptly.").
   Claude, filing: every other section switch cross-fades (design-system D45, `crossFade` in `NavigationContext.tsx`). The graph is a fixed child of `.app-main`, anchored to the window, and a canvas shows in the fade only if the picture of the old view holds it. To find first: whether no fade runs to and from the Graph, or one runs without the canvas in it.
+  Status: fixed 2026-10-18, autopilot. Measured first: into the Graph, the old view went in one frame and the graph alone faded, on an ease-out that was 82% there in 83 ms; out of it nothing faded, the graph hid and the next view showed in the same frame. Now a switch into or out of the Graph cross-fades as any other does, over `slow`: the old view's picture holds the canvas (checked by frozen mid-fade screenshots both ways). The graph's own fade is its first build's alone, which lands under the view fade when the build is quick (design-system D45; `e2e/view-fade.spec.ts`).
 
 ### Calendar & dates
 

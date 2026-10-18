@@ -2,8 +2,9 @@
 // item 4; design-system D45). A section switch, Back and Forward, and the
 // Calendar's days fade a picture of the old view into the new one, which
 // has loaded by then: no frame shows a view with no rows, or nothing at all,
-// where one did. A hoist keeps its morph and fades its rows in instead; the
-// graph keeps its own fade.
+// where one did. A hoist keeps its morph and fades its rows in instead. A
+// switch into the graph and out of it fades too (TASKS.md, 2026-10-18); the
+// graph's own fade is its first build's alone.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -35,6 +36,8 @@ interface Frame {
   fading: boolean
   /** The fade's length, read off the main view's group while it runs. */
   duration: number | null
+  /** The graph's own fade (its first build) runs. */
+  graphFade: boolean
 }
 
 /** Records the main view on every frame for `ms` while `gesture` runs. */
@@ -51,7 +54,8 @@ async function record(page: Page, ms: number, gesture: () => Promise<void>): Pro
       const fades = document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true)
       const group = fades.find((a) => (a.effect as KeyframeEffect).pseudoElement === '::view-transition-group(main-view)')
       const duration = group === undefined ? null : Number(group.effect!.getTiming().duration)
-      out.push({ title, rows, fading: fades.length > 0, duration })
+      const graphFade = document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'aleph-fade-in' && ((a.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('graph-view') === true)
+      out.push({ title, rows, fading: fades.length > 0, duration, graphFade })
       if (performance.now() - start < ms) requestAnimationFrame(tick)
       else resolve(out)
     }
@@ -134,16 +138,30 @@ test.describe('views cross-fade', () => {
     }
   })
 
-  test('a switch into the graph and out of it runs no fade of the view', async () => {
+  // The old view's picture holds the graph's canvas, a fixed child of the
+  // main column, so the graph fades out as a view does (TASKS.md, 2026-10-18).
+  test('a switch into the graph and out of it fades, and the graph’s own fade is its first build’s', async () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
-      const into = await record(page, 700, () => sidebar(page, 'Graph').click())
-      expect(into.some((f) => f.fading)).toBe(false)
-      await expect(page.locator('.graph-view')).toBeVisible()
-      const out = await record(page, 700, () => sidebar(page, 'Home').click())
-      expect(out.some((f) => f.fading)).toBe(false)
+      await record(page, 700, () => sidebar(page, 'Graph').click())
+      await expect(page.locator('.graph-view:not(.graph-view--loading)')).toBeVisible()
+      await page.waitForTimeout(400)
+      for (let visit = 0; visit < 2; visit++) {
+        const out = await record(page, 700, () => sidebar(page, 'Home').click())
+        expect(out.some((f) => f.fading)).toBe(true)
+        expect(out.find((f) => f.duration !== null)?.duration).toBe(280)
+        expect(out[out.length - 1]!.fading).toBe(false)
+        await page.waitForTimeout(200)
+        // The kept scene comes back under the view's fade alone: its own
+        // was its first build's.
+        const into = await record(page, 700, () => sidebar(page, 'Graph').click())
+        expect(into.some((f) => f.fading)).toBe(true)
+        expect(into.some((f) => f.graphFade)).toBe(false)
+        expect(into[into.length - 1]!.fading).toBe(false)
+        await page.waitForTimeout(200)
+      }
     } finally {
       await ws.close()
     }

@@ -167,7 +167,12 @@
   pointer-events: none;
 }
 
-.graph-keeper[data-showing='true'] .graph-view:not(.graph-view--loading) {
+/* The first build fades in once it has a scene, a build slower than the
+   view's fade included; one that lands inside it fades in under it, a
+   little later than a view would. Every later open is the kept scene,
+   which arrives under the view fade alone (D45, TASKS.md 2026-10-18): the
+   rule doesn't follow the keeper's state, so it doesn't run again. */
+.graph-keeper .graph-view:not(.graph-view--loading) {
   animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
 }
 
