@@ -4,8 +4,9 @@ From `TASKS.md`, Properties & tags: "Build tagged row text from fields.
 Like Tana. grill me with questions and plan." (`[ASK FIRST]`, filed
 2026-10-10), with your answers of 2026-10-13.
 
-**Status: planned 2026-10-16, overnight. Waits for your go-ahead; three
-questions below (Questions).**
+**Status: planned 2026-10-16, overnight. Moved to phase 3, the first
+release, at your word (2026-10-18); three questions below (Questions)
+wait until then.**
 
 ## Your answers (2026-10-13)
 

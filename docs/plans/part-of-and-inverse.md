@@ -97,6 +97,11 @@ The section folds on the disclosure's tween, as a References group does
 4. **The search clause's depth control**: a number field in the clause
    (recommended), or a few fixed choices (1, 3, all).
 
+**Your answers, 2026-10-18**: (1) the direct parts, each opening to its
+own; (2) a named field's holders move out of References into the
+section; (3) a part-of field's section is "Parts" until you name it;
+(4) the depth is a number typed in the clause, empty for the whole chain.
+
 ## Tests
 
 - Org: `:INVERSE:` and `:PART_OF:` read and written, only when set.

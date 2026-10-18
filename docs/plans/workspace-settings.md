@@ -83,6 +83,12 @@ SettingsLayout's rows (D92).
 4. **Where the name shows**: the switcher, the recent workspaces' menu and
    the window's title (recommended), or the switcher alone.
 
+**Your answers, 2026-10-18**: (1) global keys stay this Mac's, and the rest
+of the keymap is the workspace's; (2) Record walks stays this Mac's;
+(3) a workspace with no `.aleph/` starts from this Mac's settings as they
+stand when it first opens; (4) the name shows in the switcher, the recent
+workspaces' menu and the window's title.
+
 ## Tests
 
 - `workspace-settings.test.ts`: read with defaults, a write read back, a

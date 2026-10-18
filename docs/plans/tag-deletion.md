@@ -227,6 +227,11 @@ keeps everything.
    unedited: trashed as any other (recommended, your answer read
    literally), or kept because the block keeps a tag it had.
 
+**Your answers, 2026-10-18**: (1) a field of the same name and another
+type leaves its values as ad-hoc keys, as for a field `next` lacks;
+(2) an unedited copy of `old`'s Template is trashed on a block that also
+carries `next`, as on any other.
+
 ### Tests
 
 `blocks.test.ts`: each step on its own (carriers with and without

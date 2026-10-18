@@ -738,6 +738,10 @@ load as their rows mount. Three ways:
      when any entry is open. Cheap, and it windows short lists all over
      every page, where a window costs more than it saves.
 
+**Your answer, 2026-10-18**: the main process counts. "From 50 rows"
+is a list's entries and their open subtrees, answered with the list's
+children from the open keys the renderer sends.
+
 ### Limits (as planned)
 
 - Select All, a selection's actions and the undo wash reach mounted rows,
