@@ -1359,8 +1359,8 @@ tags, values, or a link to it.
   it, Previous and Next as their chevrons alone, so the path has the room;
   the trail names the day once its heading has scrolled under. The list
   grows into the past as it nears its end. A past version (H2) keeps the
-  day's page. Not built: Select All and a selection's actions past the days
-  around the view (the windowed page's limit, §11.3).
+  day's page. Select All covers the day the caret is in, every row of it,
+  and no other day; with no caret it selects nothing (§11.4, Cmd+A).
 - **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
   and "Today, Friday, 25 September" for today. A row, a crumb or a tab reads
   "2026", "September", "Friday, 25 September": Aleph's labels, from the
@@ -2339,6 +2339,11 @@ whatever the scroll, and a focus asked for a row off the window scrolls
 its entry in. The continuous calendar (§6.4) windows its days the same
 way, each day one entry, and reads the days a few past the mounted ones
 ahead, so a day mounts with its rows, fields, Walks and References.
+A selection reaches the top-level rows the window leaves out: Select All,
+Delete, Move to…, Copy and Cut, Duplicate and the task cycle act on every
+selected row, mounted or not, and a selected row shows selected as the
+view reaches it (2026-10-18, `docs/plans/select-all-windowed.md`). Rows
+under an unmounted top-level row join once VZ3 windows every depth.
 
 ### 11.4 Keyboard Model
 
@@ -2399,7 +2404,7 @@ Ctrl+click is a right-click.
 | Key or gesture | Does |
 |---|---|
 | Shift+↑ / ↓ | Extend the text selection. At the start or end of the text, the next press selects the row; after that each press grows or shrinks the selection by a row. On a pill, the row is selected at once. |
-| Cmd+A | Select the row's text; each press after that widens the selection a step: the row's siblings, their parent, the parent's siblings, and so on up to every row of the page, References and the Properties table left out. A selected row paints with its open children. An empty row starts at the siblings; with rows selected, the steps start from them and keep them; with nothing focused or selected, every row at once. On a pill, the first press selects the pill. The Edit menu's Select All carries it, since the menu takes the key on macOS. |
+| Cmd+A | Select the row's text; each press after that widens the selection a step: the row's siblings, their parent, the parent's siblings, and so on up to every row of the page, References and the Properties table left out, rows a window leaves out included. In the continuous calendar the ladder stops at the day the caret is in. A selected row paints with its open children. An empty row starts at the siblings; with rows selected, the steps start from them and keep them; with nothing focused or selected, every row at once (in the continuous calendar, nothing). On a pill, the first press selects the pill. The Edit menu's Select All carries it, since the menu takes the key on macOS. |
 | Shift+click | Select the range from the anchor, across levels. |
 | Cmd+click | Add or remove a row. |
 | Drag from empty space, or out of a row's text | A marquee; Cmd+drag adds one. |

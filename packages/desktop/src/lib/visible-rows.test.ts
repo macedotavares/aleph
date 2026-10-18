@@ -220,4 +220,22 @@ describe('RowsModel', () => {
     expect(RowsModel.topOf(rows[2]!).key).toBe('c')
     expect(RowsModel.topOf(c).key).toBe('c')
   })
+
+  it('known(): a windowed list’s rows the window left out, with their facts and no element, in their places (docs/plans/select-all-windowed.md)', () => {
+    const { m, row } = build()
+    row('b', null)
+    const id = m.newId()
+    const listed = new Map(['a', 'b', 'c'].map((k) => [k, facts(k, { content: `${k} as listed` })]))
+    m.setList(id, null, [RANK.children], ['a', 'b', 'c'], listed)
+    // On screen: the mounted row alone.
+    expect(m.visible().map((r) => r.key)).toEqual(['b'])
+    const known = m.known()
+    expect(known.map((r) => [r.key, r.el === null, r.listAt])).toEqual([['a', true, 0], ['b', false, 1], ['c', true, 2]])
+    // A mounted row wins over its list's facts.
+    expect(known[1]!.content).toBe('b')
+    expect(known[0]!.content).toBe('a as listed')
+    // A list with no facts names its unmounted keys and nothing more.
+    m.setList(id, null, [RANK.children], ['a', 'b', 'c'])
+    expect(m.known().map((r) => r.key)).toEqual(['b'])
+  })
 })

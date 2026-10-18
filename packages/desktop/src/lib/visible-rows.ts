@@ -90,6 +90,17 @@ export interface VisibleRow extends RowFacts {
   open: boolean
 }
 
+/**
+ * A row of the outline mounted or not: a visible row, or a row a list
+ * names and gives the facts of while the window leaves it out, with no
+ * element (`known()`, docs/plans/select-all-windowed.md). Nothing is
+ * known under it.
+ */
+export interface KnownRow extends Omit<VisibleRow, 'el' | 'parent'> {
+  el: HTMLElement | null
+  parent: KnownRow | null
+}
+
 /** A focusable in the order that is no row: the title, an add row. */
 export interface VisibleStop {
   kind: 'stop'
@@ -120,6 +131,8 @@ interface List {
   parent: number | null
   rank: Rank
   keys: readonly string[]
+  /** What its rows would register, for the keys the window leaves out. */
+  facts: ReadonlyMap<string, RowFacts> | null
 }
 
 function byRank(a: List, b: List): number {
@@ -132,6 +145,7 @@ export class RowsModel {
   private lists = new Map<number, List>()
   private listsByParent = new Map<number | null, List[]>()
   private cache: { all: VisibleEntry[]; emitted: Set<number> } | null = null
+  private knownCache: KnownRow[] | null = null
   private nextId = 1
 
   /** A fresh instance id, for a row, a stop or a list. */
@@ -147,6 +161,7 @@ export class RowsModel {
     this.entries.set(id, entry)
     this.index(entry)
     this.cache = null
+    this.knownCache = null
   }
 
   removeEntry(id: number): void {
@@ -155,13 +170,24 @@ export class RowsModel {
     this.entries.delete(id)
     this.unindex(prev)
     this.cache = null
+    this.knownCache = null
   }
 
-  /** The keys a site renders under `parent`, in order, at `rank`. */
-  setList(id: number, parent: number | null, rank: Rank, keys: readonly string[]): void {
+  /**
+   * The keys a site renders under `parent`, in order, at `rank`, and, from a
+   * site that windows them, what each row would register (`facts`), so a
+   * row left out is known all the same (`known()`).
+   */
+  setList(
+    id: number,
+    parent: number | null,
+    rank: Rank,
+    keys: readonly string[],
+    facts: ReadonlyMap<string, RowFacts> | null = null,
+  ): void {
     const prev = this.lists.get(id)
     if (prev !== undefined) this.unlist(prev)
-    const list: List = { id, parent, rank, keys }
+    const list: List = { id, parent, rank, keys, facts }
     this.lists.set(id, list)
     let under = this.listsByParent.get(parent)
     if (under === undefined) {
@@ -170,6 +196,7 @@ export class RowsModel {
     }
     under.push(list)
     this.cache = null
+    this.knownCache = null
   }
 
   removeList(id: number): void {
@@ -178,6 +205,7 @@ export class RowsModel {
     this.lists.delete(id)
     this.unlist(prev)
     this.cache = null
+    this.knownCache = null
   }
 
   /** Every entry on screen, in order: rows, hidden rows and stops. */
@@ -189,6 +217,65 @@ export class RowsModel {
   visible(): VisibleRow[] {
     const out: VisibleRow[] = []
     for (const e of this.all()) if (e.kind === 'row' && !e.hidden) out.push(e)
+    return out
+  }
+
+  /**
+   * The rows of the outline, mounted or not (no stop, no hidden row): the
+   * visible rows, and in their places the rows a list names and gives the
+   * facts of while the window leaves them out, with no element. What a
+   * selection reads (docs/plans/select-all-windowed.md); the keyboard,
+   * focus and geometry read `visible()`.
+   */
+  known(): KnownRow[] {
+    if (this.knownCache !== null) return this.knownCache
+    const out: KnownRow[] = []
+    const mounted = new Map<number, VisibleRow>()
+    for (const e of this.all()) if (e.kind === 'row') mounted.set(e.instance, e)
+    let ghost = -1
+    const under = (parentId: number | null, parent: KnownRow | null, refs0: boolean, props0: boolean, depth: number) => {
+      const lists = this.listsByParent.get(parentId)
+      if (lists === undefined) return
+      const registered = this.byParent.get(parentId)
+      const seen = new Set<string>()
+      for (const list of [...lists].sort(byRank)) {
+        const section = list.rank[0]
+        const refs = refs0 || section === RANK.references || section === RANK.referencesAtRoot
+        const props = props0 || section === RANK.properties
+        for (let at = 0; at < list.keys.length; at++) {
+          const key = list.keys[at]!
+          if (seen.has(key)) continue
+          const reg = registered?.get(key)?.[0]
+          if (reg !== undefined && reg.el !== null) {
+            seen.add(key)
+            const row = mounted.get(reg.id)
+            if (row === undefined) continue
+            const known: KnownRow = { ...row, parent }
+            if (!row.hidden) out.push(known)
+            under(reg.id, known, refs, props, depth + 1)
+            continue
+          }
+          const facts = list.facts?.get(key)
+          if (facts === undefined || facts.hidden) continue
+          seen.add(key)
+          out.push({
+            ...facts,
+            kind: 'row',
+            el: null,
+            instance: ghost--,
+            depth,
+            parent,
+            listKeys: list.keys,
+            listAt: at,
+            inReferences: refs,
+            inProperties: props,
+            open: false,
+          })
+        }
+      }
+    }
+    under(null, null, false, false, 0)
+    this.knownCache = out
     return out
   }
 

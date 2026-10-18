@@ -154,4 +154,17 @@ describe('widenedSelection', () => {
     set = widenedSelection(withTable, set)
     expect(keys(set)).toEqual(['a', 'a1', 'value:v1', 'value:v2'])
   })
+
+  it('in the continuous calendar, the ladder stops at the caret’s day: every row of it, no other day', () => {
+    const days = tree([node('day1', [node('x', [node('x1')]), node('y')]), node('day2', [node('z')])])
+    for (const d of ['day1', 'day2']) (find(days, d) as unknown as { stayOpen: boolean }).stayOpen = true
+    let set = widenedSelection(days, new Set(), find(days, 'x1'))
+    expect(keys(set)).toEqual(['x1'])
+    set = widenedSelection(days, set)
+    expect(keys(set)).toEqual(['x', 'x1'])
+    set = widenedSelection(days, set)
+    expect(keys(set)).toEqual(['x', 'x1', 'y'])
+    set = widenedSelection(days, set)
+    expect(keys(set)).toEqual(['x', 'x1', 'y'])
+  })
 })

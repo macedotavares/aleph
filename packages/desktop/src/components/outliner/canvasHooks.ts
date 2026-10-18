@@ -18,7 +18,7 @@ import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
 import { focusedRowKey, pageRows, rangeKeys, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
-import { ROW_FOCUSABLE, RowsModel, type VisibleRow } from '../../lib/visible-rows.js'
+import { ROW_FOCUSABLE, RowsModel, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText } from '../../lib/render-links.js'
 import {
   historyStore,
@@ -449,8 +449,8 @@ export function useSelectionActions(
       // - every other row → deleteRendering, where the main process decides
       //   between detaching this placement and trashing the node
       const valueIds: string[] = []
-      const renderings: VisibleRow[] = []
-      const libraryRows: VisibleRow[] = []
+      const renderings: KnownRow[] = []
+      const libraryRows: KnownRow[] = []
       // A selected row inside a selected row goes with it: deleting both
       // would remove the child twice (O3).
       topMostSelected(model, keys).forEach((row) => {
@@ -479,13 +479,21 @@ export function useSelectionActions(
                 await rawLocalDataService.removePropertyValue(valueId)
               }
             }
+            // Each parent's rows read once: Select All on a long page makes
+            // a selection of hundreds under one parent.
+            const positions = new Map<string, Map<string, string>>()
             for (const row of renderings) {
               const placementId = row.placementId!
               const parentId = row.parentBlockId
-              const position = parentId === null
-                ? ''
-                : (await localDataService.getChildren(parentId)).find((c) => c.placement.id === placementId)
-                    ?.placement.position ?? ''
+              let position = ''
+              if (parentId !== null) {
+                let under = positions.get(parentId)
+                if (under === undefined) {
+                  under = new Map((await localDataService.getChildren(parentId)).map((c) => [c.placement.id, c.placement.position]))
+                  positions.set(parentId, under)
+                }
+                position = under.get(placementId) ?? ''
+              }
               await recordDeleteRendering(placementId, row.blockId!, parentId, position)
             }
             for (const row of libraryRows) await recordDissolveLibraryNode(row.blockId!)
@@ -512,8 +520,8 @@ export function useSelectionActions(
       // The model's order is the visual order; for "up" we process
       // top-to-bottom so a group of contiguous selected siblings migrates
       // upward as a unit. For "down" we reverse so the group migrates
-      // downward as a unit.
-      const rows = model.visible()
+      // downward as a unit. The rows a window leaves out move too.
+      const rows = model.known()
       let selectedRows = rows.filter((r) => ids.has(r.key))
       if (direction === 'down') selectedRows = selectedRows.reverse()
 
@@ -594,7 +602,7 @@ export function useSelectionActions(
 
     // Tree rows of the selection a structural batch acts on: top-most, with
     // a placement (a value row has none), in visible order.
-    function structuralRows(): VisibleRow[] {
+    function structuralRows(): KnownRow[] {
       return topMostSelected(model, selectedIdsRef.current).filter(
         (r) => r.placementId !== null && r.parentBlockId !== null && r.propertyValueId === null,
       )
@@ -617,7 +625,7 @@ export function useSelectionActions(
           return list
         },
         /** The row left `fromId` for `toId`, at `position`. */
-        moved(row: VisibleRow, fromId: string, toId: string, position: string) {
+        moved(row: KnownRow, fromId: string, toId: string, position: string) {
           const from = lists.get(fromId)
           const idx = from?.findIndex((c) => c.placement.id === row.placementId) ?? -1
           const entry = idx === -1 ? undefined : from!.splice(idx, 1)[0]
@@ -773,7 +781,7 @@ export function useSelectionActions(
     async function toggleSelectedTasks() {
       const keys = selectedIdsRef.current
       const states = new Map<string, TaskState | null>()
-      for (const row of model.visible()) {
+      for (const row of model.known()) {
         if (!keys.has(row.key) || row.blockId === null || row.placementId === null || row.propertyValueId !== null) continue
         states.set(row.blockId, row.task)
       }
@@ -798,14 +806,15 @@ export function useSelectionActions(
       const rows = structuralRows().filter((r) => !r.libraryEntry && !r.notTreePosition)
       const last = rows[rows.length - 1]
       if (last === undefined) {
-        ringRowBell(topMostSelected(model, selectedIdsRef.current)[0]?.el)
+        // On the first selected row on screen: one the window left out has no element to ring.
+        ringRowBell(topMostSelected(model, selectedIdsRef.current).find((r) => r.el !== null)?.el)
         return
       }
       const result = await rowsClipboardRef.current.duplicate(
         rows.map((r) => ({ placementId: r.placementId!, blockId: r.blockId! })),
       )
       if (result === null || result.rows.length === 0) {
-        ringRowBell(last.el)
+        ringRowBell(last.el ?? undefined)
         return
       }
       anchorRef.current = result.rows[0]!.placementId
@@ -823,7 +832,7 @@ export function useSelectionActions(
     // the row it started from, stays; the far end moves. Shift+↑/↓ from
     // the edge of a row's text starts it (`useKeyboardRowSelection`).
     function extendSelection(dir: -1 | 1) {
-      const rows = model.visible()
+      const rows = model.known()
       const keys = rows.map((r) => r.key)
       const selected = keys.flatMap((k, i) => (selectedIdsRef.current.has(k) ? [i] : []))
       const first = selected[0]
@@ -836,7 +845,7 @@ export function useSelectionActions(
       if (next < 0 || next >= keys.length) return
       anchorRef.current = keys[anchor]!
       setSelectedIds(new Set(keys.slice(Math.min(anchor, next), Math.max(anchor, next) + 1)))
-      rows[next]!.el.scrollIntoView({ block: 'nearest' })
+      rows[next]!.el?.scrollIntoView({ block: 'nearest' })
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -915,8 +924,11 @@ export function useSelectionActions(
       return out
     }
 
+    // On the first selected row on screen, else the page's first: a row the
+    // window left out has no element to ring.
     function bellAtSelection(): void {
-      ringRowBell(topMostSelected(model, selectedIdsRef.current)[0]?.el)
+      const selected = topMostSelected(model, selectedIdsRef.current)
+      ringRowBell(selected.find((r) => r.el !== null)?.el ?? model.visible()[0]?.el)
     }
 
     function onCopyOrCut(e: ClipboardEvent) {
@@ -1005,7 +1017,7 @@ export function useSelectionActions(
     }
 
     /** Make `keys` the selection, in place of any text selection or focus. */
-    function selectRows(rows: readonly VisibleRow[], keys: Set<string>): void {
+    function selectRows(rows: readonly KnownRow[], keys: Set<string>): void {
       if (keys.size === 0) return
       const active = document.activeElement as HTMLElement | null
       active?.blur()
@@ -1014,9 +1026,15 @@ export function useSelectionActions(
       setSelectedIds(keys)
     }
 
-    /** Every row of the page, References and the Properties table left out. */
+    /**
+     * Every row of the page, mounted or not, References and the Properties
+     * table left out. The continuous calendar's page is its days, which are
+     * no rows to select: with no row to start from, nothing (your answer,
+     * 2026-10-18).
+     */
     function selectEveryRow(): void {
-      const rows = model.visible()
+      const rows = model.known()
+      if (rows.some((r) => r.stayOpen)) return
       selectRows(rows, new Set(pageRows(rows).map((r) => r.key)))
     }
 
@@ -1025,8 +1043,8 @@ export function useSelectionActions(
      * from `from`, the row whose text or pill the first press selected, else
      * from the selected rows.
      */
-    function selectWidened(from: VisibleRow | null): void {
-      const rows = model.visible()
+    function selectWidened(from: KnownRow | null): void {
+      const rows = model.known()
       const keys = widenedSelection(rows, selectedIdsRef.current, from)
       // Nothing to start from (a pill in no row): every row at once.
       if (keys.size === 0) selectEveryRow()

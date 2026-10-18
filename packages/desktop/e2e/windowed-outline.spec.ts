@@ -211,3 +211,60 @@ test('the sticky trail names a row whose children are in view on a long page', a
     await ws.close()
   }
 })
+
+/** A menu item's click, as the OS sends it for the item's key: Playwright's Meta+A goes straight to the page. */
+async function clickMenu(ws: Workspace, label: string): Promise<void> {
+  await ws.app.evaluate(({ Menu }, l) => {
+    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+      for (const item of items) {
+        if (item.label === l) return item
+        const inner = item.submenu ? find(item.submenu.items) : undefined
+        if (inner) return inner
+      }
+      return undefined
+    }
+    const item = find(Menu.getApplicationMenu()?.items ?? [])
+    if (!item) throw new Error(`no menu item ${l}`)
+    item.click()
+  }, label)
+}
+
+// Select All reaches the rows the window leaves out (TASKS.md, Outliner;
+// docs/plans/select-all-windowed.md): every row of the page is selected,
+// a Delete takes them all and one undo brings them all back, and a copy
+// holds them all.
+test('Select All on a windowed page selects every row, mounted or not, and Delete and Copy act on all of them', async () => {
+  const ws = await launchWith(source())
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(editor(page, 'Row 1')).toBeVisible()
+    expect(await mounted(page)).toBeLessThan(N / 2)
+    await clickEnd(page, 'Row 1')
+    // The row's text, then its siblings: the page's every row.
+    await clickMenu(ws, 'Select All')
+    await clickMenu(ws, 'Select All')
+    await expect(row(page, rowId(1))).toHaveClass(/is-selected/)
+    // The last row, mounted only once scrolled to, is selected too.
+    await scrollToEnd(page, `Row ${N}`)
+    await expect(row(page, rowId(N))).toHaveClass(/is-selected/)
+
+    // Copy holds every row.
+    await page.keyboard.press('Meta+c')
+    await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`Row ${N}`)
+    const copied = await ws.app.evaluate(({ clipboard }) => clipboard.readText())
+    expect(copied).toContain('Row 1\n')
+    expect(copied).toContain(`Row ${N}`)
+    expect(copied.match(/^\* Row \d+/gmu)?.length ?? 0).toBe(N - 1)
+
+    // Delete takes them all; one undo brings them all back.
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => readOrg(ws).includes('*** Row 1\n')).toBe(false)
+    expect(readOrg(ws)).not.toContain(`*** Row ${N}\n`)
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => readOrg(ws).includes(`*** Row ${N}\n`)).toBe(true)
+    expect(readOrg(ws)).toContain('*** Row 1\n')
+  } finally {
+    await ws.close()
+  }
+})

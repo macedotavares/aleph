@@ -616,3 +616,45 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
     await ws.close()
   }
 })
+
+// Select All on the continuous calendar (TASKS.md, Outliner, your answer of
+// 2026-10-18; docs/plans/select-all-windowed.md): it covers the day the
+// caret is in, every row of it, and no other day; with no caret, nothing.
+test('Select All covers the caret’s day and no other; with no caret it selects nothing', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const selectAll = () =>
+    ws.app.evaluate(({ Menu }) => {
+      const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+        for (const item of items) {
+          if (item.label === 'Select All') return item
+          const inner = item.submenu ? find(item.submenu.items) : undefined
+          if (inner) return inner
+        }
+        return undefined
+      }
+      find(Menu.getApplicationMenu()?.items ?? [])!.click()
+    })
+  const selected = () => page.locator('.day-stream .outline-item-row.is-selected .block-editor-input').allTextContents()
+  try {
+    await continuous(page)
+    const one = page.locator('.block-editor-input', { hasText: /^today one$/ })
+    const box = (await one.boundingBox())!
+    await one.click({ position: { x: box.width - 2, y: box.height / 2 } })
+    await selectAll()
+    await selectAll()
+    await expect.poll(selected).toEqual(['today one', 'today two'])
+    await selectAll()
+    await page.waitForTimeout(200)
+    expect(await selected()).toEqual(['today one', 'today two'])
+
+    await page.keyboard.press('Escape')
+    await expect.poll(selected).toEqual([])
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await selectAll()
+    await page.waitForTimeout(200)
+    expect(await page.locator('.outline-item-row.is-selected').count()).toBe(0)
+  } finally {
+    await ws.close()
+  }
+})

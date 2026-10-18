@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, type RefObject } from 'react'
 import { useOutlinerContext } from './OutlinerContext.js'
-import type { Rank, RowsModel } from '../lib/visible-rows.js'
+import type { Rank, RowFacts, RowsModel } from '../lib/visible-rows.js'
 
 // How the renderers feed the visible-rows model (`lib/visible-rows.ts`,
 // VZ1 stage 2). A row registers itself in `BlockRowShell`; a site that
@@ -36,8 +36,10 @@ export function useRowInstance(): number {
 /**
  * The keys this site renders under the current row, in order, at `rank`
  * among the row's sections (`RANK`). An empty list says nothing is shown.
+ * A site that windows its rows gives their `facts` too, so a row the window
+ * leaves out is known to a selection (docs/plans/select-all-windowed.md).
  */
-export function useRowList(rank: Rank, keys: readonly string[]): void {
+export function useRowList(rank: Rank, keys: readonly string[], facts: ReadonlyMap<string, RowFacts> | null = null): void {
   const { rows } = useOutlinerContext()
   const parent = useContext(RowParentContext)
   const id = useRowInstance()
@@ -45,8 +47,8 @@ export function useRowList(rank: Rank, keys: readonly string[]): void {
   // Keys hold no newline, so one string tells a change.
   const joined = keys.join('\n')
   useLayoutEffect(() => {
-    rows.setList(id, parent, index === undefined ? [section] : [section, index], joined === '' ? [] : joined.split('\n'))
-  }, [rows, id, parent, section, index, joined])
+    rows.setList(id, parent, index === undefined ? [section] : [section, index], joined === '' ? [] : joined.split('\n'), facts)
+  }, [rows, id, parent, section, index, joined, facts])
   useLayoutEffect(() => () => rows.removeList(id), [rows, id])
 }
 

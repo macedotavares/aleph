@@ -236,7 +236,10 @@ Known limits, filed under Outliner: Select All, the progressive expand
 and collapse, a selection's actions and the undo wash reach the mounted
 rows, which on a windowed page are the rows around the view. The model
 lists every top-level key, so the next step, if it is wanted, is rows the
-model knows without an element.
+model knows without an element. Done 2026-10-18 for Select All and a
+selection's actions (`docs/plans/select-all-windowed.md`: the page's list
+gives its rows' facts, and `known()` walks them); the undo wash and the
+progressive expand stay on mounted rows.
 
 Measured (packaged app, headless, the shape of the table above: a Home of
 N plain rows opened from Calendar; "open" from the click to the first row

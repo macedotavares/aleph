@@ -1,14 +1,15 @@
-import type { RowsModel, VisibleRow } from './visible-rows.js'
+import type { KnownRow, RowsModel } from './visible-rows.js'
 
 // The reads selection needs, in one place (O3), from the visible-rows model
 // (`lib/visible-rows.ts`, VZ1 stage 2): the rows on screen in order, each
 // knowing the row it sits under, so the tree is read from what the outline
 // renders. They read the DOM before this, `.outline-item-row` elements in
 // document order and `.closest('.outline-item')` for a parent, which a row
-// has to be mounted to answer.
+// has to be mounted to answer. A selection reaches the rows a window leaves
+// out too, through `known()` (docs/plans/select-all-windowed.md).
 
 /** Keys of every visible row from `from` to `to`, inclusive, either way round. */
-export function rangeKeys(rows: readonly VisibleRow[], from: string, to: string): string[] {
+export function rangeKeys(rows: readonly KnownRow[], from: string, to: string): string[] {
   const keys = rows.map((r) => r.key)
   const a = keys.indexOf(from)
   const b = keys.indexOf(to)
@@ -21,12 +22,12 @@ export function rangeKeys(rows: readonly VisibleRow[], from: string, to: string)
  * The selected rows no selected row contains, in visible order. A child of
  * a selected row moves and deletes with it, so it is left out.
  */
-export function topMostSelected(rows: RowsModel, keys: ReadonlySet<string>): VisibleRow[] {
-  return topMostOf(rows.visible(), keys)
+export function topMostSelected(rows: RowsModel, keys: ReadonlySet<string>): KnownRow[] {
+  return topMostOf(rows.known(), keys)
 }
 
 /** `topMostSelected` over rows already read from the model. */
-export function topMostOf(rows: readonly VisibleRow[], keys: ReadonlySet<string>): VisibleRow[] {
+export function topMostOf<R extends KnownRow>(rows: readonly R[], keys: ReadonlySet<string>): R[] {
   return rows.filter((row) => {
     if (!keys.has(row.key)) return false
     for (let up = row.parent; up !== null; up = up.parent) {
@@ -37,7 +38,7 @@ export function topMostOf(rows: readonly VisibleRow[], keys: ReadonlySet<string>
 }
 
 /** The rows of the page itself: References and the Properties tables left out. */
-export function pageRows(rows: readonly VisibleRow[]): VisibleRow[] {
+export function pageRows<R extends KnownRow>(rows: readonly R[]): R[] {
   return rows.filter((row) => !row.inReferences && !row.inProperties)
 }
 
@@ -46,7 +47,7 @@ export function pageRows(rows: readonly VisibleRow[]): VisibleRow[] {
  * section, so a selected row paints with its open children, as a range
  * does, and a tree row's table and References stay out.
  */
-function withBranches(rows: readonly VisibleRow[], seeds: ReadonlySet<string>): Set<string> {
+function withBranches(rows: readonly KnownRow[], seeds: ReadonlySet<string>): Set<string> {
   const out = new Set<string>()
   for (const row of rows) {
     if (seeds.has(row.key)) {
@@ -74,9 +75,9 @@ function withBranches(rows: readonly VisibleRow[], seeds: ReadonlySet<string>): 
  * selected row paints with its branch. Returns the keys to select.
  */
 export function widenedSelection(
-  rows: readonly VisibleRow[],
+  rows: readonly KnownRow[],
   selected: ReadonlySet<string>,
-  from: VisibleRow | null = null,
+  from: KnownRow | null = null,
 ): Set<string> {
   const start = from !== null ? [from] : topMostOf(rows, selected)
   const seeds = new Set(selected)
@@ -93,12 +94,27 @@ export function widenedSelection(
   // Every list selected already: the parents.
   for (const row of start) {
     if (row.parent === null) {
+      // A day of the continuous calendar is the page's top and no row.
+      if (row.stayOpen) continue
       for (const r of pageRows(rows)) seeds.add(r.key)
       return withBranches(rows, seeds)
+    }
+    // A day of the continuous calendar stays open and is no row to select:
+    // the ladder's top is every row of the day the caret is in, and goes no
+    // further (your answer, 2026-10-18).
+    if (row.parent.stayOpen) {
+      for (const r of pageRows(rows)) if (under(r, row.parent.key)) seeds.add(r.key)
+      continue
     }
     seeds.add(row.parent.key)
   }
   return withBranches(rows, seeds)
+}
+
+/** Whether `row` sits under the row keyed `key`, at any depth. */
+function under(row: KnownRow, key: string): boolean {
+  for (let up = row.parent; up !== null; up = up.parent) if (up.key === key) return true
+  return false
 }
 
 /** The key of the row whose editor has focus, if any. */

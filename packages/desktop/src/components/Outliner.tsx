@@ -51,6 +51,8 @@ import { ViewChip } from './ViewChip.js'
 import { PageViewButton } from './PageViewButton.js'
 import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
 import { WINDOW_FROM } from '../lib/row-window.js'
+import { entryRowFacts } from '../lib/row-facts.js'
+import type { RowFacts } from '../lib/visible-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
@@ -1093,13 +1095,27 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // The page's rows in the view's order, for the visible-rows model
   // (`lib/visible-rows.ts`); an empty outline's add row is a stop after them.
   const entries = useMemo(() => viewEntries(items), [items])
-  useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId))
-  const addStopKey = `stop:add:${hoistedBlockId}`
-  useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
   // A long page renders its top level through a window (VZ1, stage 3,
   // `RowWindow`): the same entries, the rows around the view mounted. A
   // tag page interleaves its add rows with its entries, and holds a few.
   const windowed = !isTagPage && entries.length >= WINDOW_FROM
+  // On a windowed page, what each entry's row would register, so a
+  // selection reaches the rows the window leaves out
+  // (docs/plans/select-all-windowed.md).
+  const ancestorKey = hoistStack.join('/')
+  const entryFacts = useMemo(() => {
+    if (!windowed) return null
+    const ancestorIds = [...(ancestorKey === '' ? [] : ancestorKey.split('/')), hoistedBlockId]
+    const facts = new Map<string, RowFacts>()
+    for (const entry of entries) {
+      if (entry.kind !== 'row') continue
+      facts.set(entry.item.placement.id, entryRowFacts(entry.item, hoistedBlockId, ancestorIds, hoistedBlock?.kind ?? null))
+    }
+    return facts
+  }, [windowed, entries, hoistedBlockId, ancestorKey, hoistedBlock?.kind])
+  useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts)
+  const addStopKey = `stop:add:${hoistedBlockId}`
+  useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
   const windowKeys = useMemo(
     () => entries.map((e) => (e.kind === 'row' ? e.item.placement.id : `group:${e.group.key}`)),
     [entries],
