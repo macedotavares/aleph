@@ -3063,9 +3063,15 @@ function OutlineItemRow({
                 <PillWidget
                   content={liveBlockContent}
                   blockId={item.block.id}
-                  onAddText={(char: string, side: 'left' | 'right') =>
-                    char === '#' ? openTagInputOnPillTarget() : void onReifyOnTypeRow(char, side)
-                  }
+                  onAddText={(char: string, side: 'left' | 'right') => {
+                    // A space typed first is the one the first letter brings
+                    // with it anyway (\`reifiedPillContent\`): taken as the
+                    // row's first character it went in with that one, and
+                    // both were lost (TASKS.md, Outliner, 2026-10-18).
+                    if (char.trim() === '') return
+                    if (char === '#') openTagInputOnPillTarget()
+                    else void onReifyOnTypeRow(char, side)
+                  }}
                   onEditCanonical={handlePillDoubleClick}
                   onDetach={onDeleteRow}
                   onEnterSibling={(side) =>

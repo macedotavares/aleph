@@ -2,6 +2,8 @@
 // row: a first child, and the checkbox (TASKS.md, filed 2026-09-29). They
 // fell to the plain Enter and made a sibling.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { CLONE_ROW, gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
@@ -71,6 +73,24 @@ test('keys typed at once after Shift+Enter on a pill land in its new child', asy
     // No text came beside the pill: the row holds its link alone (the
     // clone's row is a wrapper now, the clone rule's).
     await expect(item.locator(':scope > .outline-item-row')).not.toContainText('typed at once')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A space typed first beside a pill is the space the first letter brings
+// anyway (TASKS.md, Outliner, 2026-10-18): it went in with it and both
+// were lost, the text glued to the link.
+test('a space typed first beside a pill keeps one space between the link and the text', async () => {
+  const ws = await launchWith(CLONE_ROW)
+  try {
+    const { page } = ws
+    const pill = await selectPill(page)
+    const box = (await pill.locator('.clone-pill').boundingBox())!
+    await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
+    await expect(pill).toHaveAttribute('data-slot', 'caretRight')
+    await page.keyboard.type(' still here')
+    await expect.poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toMatch(/\]\] still here\n/)
   } finally {
     await ws.close()
   }

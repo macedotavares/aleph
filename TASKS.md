@@ -115,7 +115,8 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 - [x] [BUG] Keys typed right after Shift+Enter on a pill reach the pill and reify it, before the new child row has the caret. Filed 2026-10-18 by Claude, autopilot, found testing the clipping's row: select a clone pill (or a clipping), press Shift+Enter and type at once; the text lands beside the pill, making the row a wrapper around it, and the child stays empty. The + row holds the keys typed before its row exists (`lib/held-keys.ts`, 07b842cb); Shift+Enter on a pill makes its child the same way and holds none.
   Status: fixed 2026-10-18, autopilot: a pill's Shift+Enter holds the keys typed before the new child's editor has focus and types them into it, as the + row does (`lib/held-keys.ts`). Failed 2 of 2 before, 5 of 5 after (`e2e/pill-modified-enter.spec.ts`).
-- [ ] [BUG] A space typed first beside a pill is lost, and the space the first key brings with it too: the row reads "[[link]]text", glued. Filed 2026-10-18 by Claude, autopilot: click beside a clone pill (or a clipping), type " contradicts Smith"; the file holds `[[id:…][…]]contradicts Smith`. Typed with a letter first, the separating space comes as designed (`reifiedPillContent`).
+- [x] [BUG] A space typed first beside a pill is lost, and the space the first key brings with it too: the row reads "[[link]]text", glued. Filed 2026-10-18 by Claude, autopilot: click beside a clone pill (or a clipping), type " contradicts Smith"; the file holds `[[id:…][…]]contradicts Smith`. Typed with a letter first, the separating space comes as designed (`reifiedPillContent`).
+  Status: fixed 2026-10-18, autopilot: a space typed first beside a pill is taken as the separating space the first letter brings anyway, and does nothing on its own; "[[link]] still here" keeps its one space (`e2e/pill-modified-enter.spec.ts`).
 
 ### Properties & tags
 
