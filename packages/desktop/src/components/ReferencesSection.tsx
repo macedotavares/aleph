@@ -1,6 +1,7 @@
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { useState, useCallback } from 'react'
+import { createContext, useCallback, useContext } from 'react'
+import { useRememberedState } from '../hooks/useRememberedState.js'
 import { motion } from 'motion/react'
 import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
@@ -21,6 +22,9 @@ import { SPRING } from '../lib/motion.js'
 // ---------------------------------------------------------------------------
 // ReferencesSection — master container
 // ---------------------------------------------------------------------------
+
+/** What the section's groups remember their open state under: its block's. */
+const RememberUnder = createContext<string | null>(null)
 
 interface ReferencesSectionProps {
   /**
@@ -102,8 +106,11 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
 
   // Give the references panel its own collapse state — blocks listed here
   // default collapsed, user toggles don't leak into the main outliner's state.
+  // Kept for the session by the block, with which groups are open
+  // (`useRememberedState`): the page comes back with them as left.
   return (
-    <CollapseProvider storageKey={null} defaultCollapsed>
+    <RememberUnder.Provider value={`references:${blockId}`}>
+    <CollapseProvider key={blockId} storageKey={null} rememberAs={`references:${blockId}`} defaultCollapsed>
       <ExpansionDepthBoundary>
       {/* One piece with the rows above it: in the commit of an edit that
           moves it, the heading and its rows travel together. Left out, the
@@ -228,6 +235,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
       </motion.div>
       </ExpansionDepthBoundary>
     </CollapseProvider>
+    </RememberUnder.Provider>
   )
 }
 
@@ -267,7 +275,8 @@ function ReferenceSubsection({
   onToggle,
   onLinkMention,
 }: ReferenceSubsectionProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded)
+  const under = useContext(RememberUnder)
+  const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:${title}`, defaultExpanded)
   // The entries' rows while open, for the visible-rows model.
   useRowList([rank, index], expanded ? entries.map((e) => e.placement.id) : [])
 
@@ -335,7 +344,8 @@ function ClonedInSubsection({
   onHoist,
   onNavigateAbsolute,
 }: ClonedInSubsectionProps) {
-  const [expanded, setExpanded] = useState(true)
+  const under = useContext(RememberUnder)
+  const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:cloned`, true)
   // The parents' rows while open, for the visible-rows model.
   useRowList([rank, index], expanded ? entries.map((e) => e.parentPlacement.id) : [])
   const handleToggle = useCallback(() => setExpanded((e) => !e), [])

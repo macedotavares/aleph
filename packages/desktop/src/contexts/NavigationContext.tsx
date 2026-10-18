@@ -42,8 +42,11 @@ export type AppView =
       pathFrom: number
     }
 
-/** How the current view was reached: Back and Forward give back its scroll. */
-export type NavigationMove = 'push' | 'back' | 'forward'
+/**
+ * How the current view was reached: Back, Forward and a return to a tab give
+ * back its scroll.
+ */
+export type NavigationMove = 'push' | 'back' | 'forward' | 'tab'
 
 /** The jumps: a gesture with no "from" in the outline, by where it started. */
 export type JumpVia = Extract<WalkVia, 'link' | 'search' | 'pin' | 'graph-node' | 'clause' | 'random'>
@@ -509,6 +512,11 @@ export function NavigationProvider({
   tabsRef.current = tabs
   const activeTabRef = useRef(activeTabId)
   activeTabRef.current = activeTabId
+  // The tab a switch is on its way to, from the press: a key pressed during
+  // the fade steps on from it. Counted from the page still on screen, a
+  // second Ctrl+Tab landed on the tab the first had pressed (2026-10-18).
+  const aheadRef = useRef(aheadTabId)
+  aheadRef.current = aheadTabId
 
   /** Every tab, the active one as it is now. */
   const withActive = useCallback((): TabState[] => {
@@ -519,8 +527,12 @@ export function NavigationProvider({
     )
   }, [])
 
-  /** Shows `target` and keeps `all` as the tabs. */
-  const showTab = useCallback((all: TabState[], target: TabState) => {
+  /**
+   * Shows `target` and keeps `all` as the tabs. A tab returned to is a
+   * return, as Back is: its page as it was left (2026-10-18); a new one is a
+   * new view.
+   */
+  const showTab = useCallback((all: TabState[], target: TabState, move: NavigationMove = 'tab') => {
     // The bar first, the tabs and the one shown, so a press answers at once.
     flushSync(() => {
       setTabs(all)
@@ -534,7 +546,7 @@ export function NavigationProvider({
       activeTabRef.current = target.id
       setBack(target.back)
       setForward(target.forward)
-      setLastMove('push')
+      setLastMove(move)
       setView(target.view)
       viewRef.current = target.view
       sectionViewsRef.current = target.sections
@@ -544,7 +556,7 @@ export function NavigationProvider({
   }, [crossFade])
 
   const switchTab = useCallback((id: string) => {
-    if (id === activeTabRef.current) return
+    if (id === (aheadRef.current ?? activeTabRef.current)) return
     const all = withActive()
     const target = all.find(t => t.id === id)
     if (target) showTab(all, target)
@@ -555,7 +567,7 @@ export function NavigationProvider({
     const all = withActive()
     const tab: TabState = { id: newTabId(), view: opens, back: [], forward: [], sections: {} }
     const at = all.findIndex(t => t.id === activeTabRef.current)
-    showTab([...all.slice(0, at + 1), tab, ...all.slice(at + 1)], tab)
+    showTab([...all.slice(0, at + 1), tab, ...all.slice(at + 1)], tab, 'push')
   }, [withActive, showTab])
 
   const openInNewTab = useCallback(async (blockId: string, ancestorIds: readonly string[] = []) => {
@@ -598,7 +610,7 @@ export function NavigationProvider({
   const cycleTab = useCallback((step: 1 | -1) => {
     const all = tabsRef.current
     if (all.length <= 1) return
-    const at = all.findIndex(t => t.id === activeTabRef.current)
+    const at = all.findIndex(t => t.id === (aheadRef.current ?? activeTabRef.current))
     switchTab(all[(at + step + all.length) % all.length]!.id)
   }, [switchTab])
 

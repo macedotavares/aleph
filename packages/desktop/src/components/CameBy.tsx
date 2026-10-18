@@ -7,7 +7,8 @@
 // space taken, when there are none. Read as the page opens, and held while
 // you stay (`useCameBy`).
 
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
+import { useRememberedState } from '../hooks/useRememberedState.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useCameBy } from '../hooks/useWalks.js'
@@ -23,7 +24,7 @@ interface CameByProps {
 
 export function CameBy({ blockId, onHoist }: CameByProps) {
   const walks = useCameBy(blockId)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useRememberedState(`came-by:${blockId}`, false)
   if (walks === null || walks.length === 0) return null
   const parts = cameByParts(walks.map(w => ({
     stops: w.steps.filter(s => s.stop).length,
@@ -50,7 +51,7 @@ export function CameBy({ blockId, onHoist }: CameByProps) {
             from the page's own below it. Its own collapse state, as
             References has: a row opened here stays closed elsewhere. */}
         <div className="came-by-frame">
-          <CollapseProvider storageKey={null} defaultCollapsed>
+          <CollapseProvider storageKey={null} rememberAs={`came-by:${blockId}`} defaultCollapsed>
             <ExpansionDepthBoundary>
               {walks.map(w => (
                 <WalkEntry

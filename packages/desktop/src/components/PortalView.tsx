@@ -128,7 +128,7 @@ export function PortalView({
           properties followed). A fresh row per target, with its own collapse
           state. Not keyed by `linkId`: the old target stays on screen until
           the new one loads, and a row remounted then seeds the old text. */}
-      <CollapseProvider key={target.item.block.id} storageKey={null}>
+      <CollapseProvider key={target.item.block.id} storageKey={null} rememberAs={`portal:${target.item.block.id}`}>
         <ExpansionDepthBoundary>
         <OutlineItem
           item={target.item}

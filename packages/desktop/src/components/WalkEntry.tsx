@@ -12,6 +12,7 @@
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useRememberedState } from '../hooks/useRememberedState.js'
 import type { BlockWithPlacement, ShownWalk } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { WALKS_TOPIC } from '../hooks/useWalks.js'
@@ -93,7 +94,7 @@ function OpenWalk({ walk, index, dated, initiallyOpen, onHoist, onKept, onDiscar
   onKept: (trail: BlockWithPlacement, stops: number) => void
   onDiscarded: () => void
 }) {
-  const [open, setOpen] = useState(initiallyOpen)
+  const [open, setOpen] = useRememberedState(`walk:${choiceKey(walk)}`, initiallyOpen)
   // The steps shown, for the visible-rows model: rows of this walk, under no row.
   useRowList([RANK.walks, index], open ? walk.steps.map(s => s.row.placement.id) : [])
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => choices.get(choiceKey(walk)) ?? new Map())

@@ -70,8 +70,8 @@ export function OutlinerShell({
 }: OutlinerShellProps) {
   return (
     <CollapseProvider storageKey={collapseStorageKey} defaultCollapsed={defaultCollapsed ?? false}>
-      <PortalProvider>
-        <ReferencesProvider>
+      <PortalProvider rememberAs={collapseStorageKey}>
+        <ReferencesProvider rememberAs={collapseStorageKey}>
           <SelectionProvider>
             <ShellInner
               hoistedBlockId={hoistedBlockId}

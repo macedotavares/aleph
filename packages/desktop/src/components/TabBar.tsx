@@ -8,14 +8,25 @@ import { requestNewTab } from '../lib/new-tab.js'
 // a click shows it, its × closes it, + opens one on today's page. Cmd+T,
 // Cmd+W and Ctrl+Tab do the same from the keyboard.
 
+// The whole tab takes the press: its title is only as tall as its text, and a
+// press above it, below it or in the tab's padding did nothing (2026-10-18).
+// The title stays the button the keyboard reaches, its click the tab's.
 function Tab({ tab, active, onSwitch, onClose }: { tab: TabSummary; active: boolean; onSwitch: () => void; onClose: () => void }) {
   const title = useViewTitle(tab.view)
   return (
-    <div className={active ? 'titlebar-tab is-active' : 'titlebar-tab'} role="tab" aria-selected={active}>
-      <button type="button" className="titlebar-tab-title" onClick={onSwitch} title={title}>
+    <div className={active ? 'titlebar-tab is-active' : 'titlebar-tab'} role="tab" aria-selected={active} onClick={onSwitch}>
+      <button type="button" className="titlebar-tab-title" title={title}>
         {title}
       </button>
-      <button type="button" className="titlebar-tab-close" onClick={onClose} aria-label={`Close ${title}`}>
+      <button
+        type="button"
+        className="titlebar-tab-close"
+        onClick={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
+        aria-label={`Close ${title}`}
+      >
         <Icon name="dismiss" size={12} />
       </button>
     </div>

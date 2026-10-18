@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { reportWalk } from '../services/walks.js'
+import { useRememberedState } from '../hooks/useRememberedState.js'
 
 // Portal view: an in-place editable peek into a block referenced by a link
 // pill. Keyed by *host placement id* (not block id) so the same canonical
@@ -30,8 +31,10 @@ interface PortalContextValue {
 
 const PortalContext = createContext<PortalContextValue | null>(null)
 
-export function PortalProvider({ children }: { children: ReactNode }) {
-  const [portals, setPortals] = useState<ReadonlyMap<string, string>>(() => new Map())
+// Kept for the session per outline, as a row's References are
+// (`ReferencesContext`): a page that mounts again shows its portals open.
+export function PortalProvider({ children, rememberAs = null }: { children: ReactNode; rememberAs?: string | null }) {
+  const [portals, setPortals] = useRememberedState<ReadonlyMap<string, string>>(rememberAs === null ? null : `portals:${rememberAs}`, () => new Map())
 
   const openPortal = useCallback((hostPlacementId: string, linkBlockId: string) => {
     setPortals((prev) => {

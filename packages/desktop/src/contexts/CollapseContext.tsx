@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { rememberedSet } from '../hooks/useRememberedState.js'
 
 const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
 
@@ -100,6 +101,10 @@ interface CollapseProviderProps {
   // state that doesn't survive a refresh (useful for contextual panels
   // like References).
   storageKey?: string | null
+  // With no storage, what to remember the state under for the session
+  // (`useRememberedState`): a panel's rows open as they were left when the
+  // page comes back. Mount the provider again (a `key`) when it changes.
+  rememberAs?: string | null
   // When true, blocks default to collapsed and the stored set tracks
   // *expanded* keys instead. Keys with their own fixed default —
   // `propvalue:`, `cycle:`, `searchpanel:`, `:props` — ignore this; see
@@ -110,10 +115,13 @@ interface CollapseProviderProps {
 export function CollapseProvider({
   children,
   storageKey,
+  rememberAs = null,
   defaultCollapsed = false,
 }: CollapseProviderProps) {
   const persistenceKey = storageKey === undefined ? DEFAULT_STORAGE_KEY : storageKey
-  const setRef = useRef(persistenceKey ? loadCollapsed(persistenceKey) : new Set<string>())
+  const setRef = useRef(
+    persistenceKey ? loadCollapsed(persistenceKey) : rememberAs !== null ? rememberedSet(`collapse:${rememberAs}`) : new Set<string>(),
+  )
   const [tick, setTick] = useState(0)
 
   const isCollapsed = useCallback((key: string) => {

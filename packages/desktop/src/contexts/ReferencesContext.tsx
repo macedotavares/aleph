@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo } from 'react'
 import type { ReactNode } from 'react'
+import { useRememberedState } from '../hooks/useRememberedState.js'
 
 // Inline references panel: same content as the prior popover-rendered
 // ReferencesSection, but expanded directly under the host row (the way
@@ -7,9 +8,10 @@ import type { ReactNode } from 'react'
 // row's *placement id*, so a clone block can have one inline panel
 // open at one rendering and closed at another.
 //
-// State is ephemeral by design: navigating / hoisting unmounts the
-// provider and resets every panel back to closed, matching how portals
-// behave. The badge button is the only affordance for opening/closing.
+// Kept for the session per outline (`rememberAs`, the outline's own key):
+// a page whose shell mounts again, a tab switched back to or a section come
+// back to, shows its panels as it was left (2026-10-18). The badge button is
+// the only affordance for opening/closing.
 interface ReferencesContextValue {
   // True when the row's references panel is currently expanded.
   isOpen(placementId: string): boolean
@@ -25,8 +27,8 @@ interface ReferencesContextValue {
 
 const ReferencesContext = createContext<ReferencesContextValue | null>(null)
 
-export function ReferencesProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+export function ReferencesProvider({ children, rememberAs = null }: { children: ReactNode; rememberAs?: string | null }) {
+  const [open, setOpen] = useRememberedState<ReadonlySet<string>>(rememberAs === null ? null : `references:${rememberAs}`, () => new Set())
 
   const isOpen = useCallback(
     (placementId: string) => open.has(placementId),

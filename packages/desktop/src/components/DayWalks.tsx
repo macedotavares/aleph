@@ -23,8 +23,10 @@ export function DayWalks({ date, onHoist }: DayWalksProps) {
   const walks = useDayWalks(date)
   const travel = useRowTravel()
   if (walks === null || walks.length === 0) return null
+  // The day's walks keep their rows' open state for the session, as References do.
+  const day = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`
   return (
-    <CollapseProvider storageKey={null} defaultCollapsed>
+    <CollapseProvider key={day} storageKey={null} rememberAs={`walks:${day}`} defaultCollapsed>
       <ExpansionDepthBoundary>
         {/* One piece with the rows above it, as References is. */}
         <motion.div className="references-section day-walks" layout="position" layoutDependency={travel} transition={SPRING.row}>

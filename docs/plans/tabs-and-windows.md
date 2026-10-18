@@ -79,6 +79,18 @@ split panes follow on the tab model.
   active tab waited inside it, 0.2 to 0.5 s from the press: the bar's tabs
   and the one shown are drawn before the fade starts (`shownTabId`, ahead
   of `activeTabId`), so the fade's starting picture has them.
+- **A tab switched back to is as it was left** (2026-10-18, your Inbox). A
+  return to a tab is a return, as Back is (`NavigationMove` `'tab'`): the
+  page takes its scroll back (`useHistoryScroll`), held for 3 s or until
+  you scroll, press or type, with the browser's scroll anchoring off
+  meanwhile, since rows still arriving above it moved it on. What a page has
+  open is kept for the session (`useRememberedState`): a row's References
+  and a link's portal per outline (under the outline's collapse key), and
+  under their host a References section's groups and rows, a portal's rows,
+  Came by and a day's walks (`CollapseProvider`'s `rememberAs`). Two tabs
+  on one section share them, as they share the rows open by their arrows.
+  The whole tab takes the press, its × its own, and a Ctrl+Tab during a
+  switch's fade steps on from the tab pressed (`aheadRef`).
 - Review (2026-10-09), the theme across windows: a dark window and a
   second set to light left the first's page dark with its sidebar light,
   since `useTheme` kept the preference per window (`localStorage`, read

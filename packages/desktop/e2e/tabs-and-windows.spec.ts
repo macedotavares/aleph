@@ -44,6 +44,13 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(text(page, 'Notes')).toBeVisible()
 
+    // Anywhere on a tab shows it: its corner, clear of its title's text.
+    const other = (await page.locator('.titlebar-tab').nth(1).boundingBox())!
+    await page.mouse.click(other.x + 3, other.y + 3)
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
+    await page.keyboard.press('Control+Tab')
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+
     // + opens the search box, as Arc's new tab does; Escape leaves no tab.
     const search = page.locator('.global-search-modal')
     await page.locator('.titlebar-tab-new').click()
@@ -183,6 +190,69 @@ test('a second window sees what the first writes', async () => {
     await expect.poll(() => theme(page)).toBe('light')
     await expect.poll(() => theme(second)).toBe('light')
     await expect(second.getByRole('radio', { name: 'Light' })).toBeChecked()
+  } finally {
+    await ws.close()
+  }
+})
+
+// A tab switched back to is as it was left (your Inbox, 2026-10-18): its
+// scroll, the rows open on it, a row's References open, with a page from
+// another section in the tab between, which unmounts the first.
+const id = (n: number) => `w1000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
+let filler = ''
+for (let i = 10; i < 70; i++) filler += `*** filler row ${i}\n${drawer(id(i))}`
+const KEPT = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** alpha
+${drawer(id(1))}**** alpha's child
+${drawer(id(2))}*** beta
+${drawer(id(3))}*** mentions [[id:${id(3)}][beta]]
+${drawer(id(4))}${filler}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** far node  :t:
+${drawer(id(7))}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** t
+${drawer(id(9))}`
+
+test('a tab switched back to keeps its scroll, its open rows and a row’s References', async () => {
+  const ws = await launchWith(KEPT)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'alpha').click()
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(text(page, "alpha's child")).toBeVisible()
+    await page.locator('.outline-item-row', { has: text(page, 'beta') }).locator('.block-reference-count').first().click()
+    await expect(page.locator('.block-reference-count.is-active')).toHaveCount(1)
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 600 })
+    await page.waitForTimeout(300)
+    // The offset as the tab is left: the panel just opened may still settle it a few px.
+    const scrollTop = () => page.evaluate(() => Math.round(document.querySelector<HTMLElement>('.app-main')!.scrollTop))
+    const left = await scrollTop()
+    expect(left).toBeGreaterThan(500)
+
+    // File › New Tab, to a node in the Library: Home's page unmounts.
+    await app.evaluate(({ Menu }) => {
+      const find = (items: Electron.MenuItem[]): Electron.MenuItem | null => {
+        for (const i of items) {
+          if (i.label === 'New Tab') return i
+          if (i.submenu) { const f = find(i.submenu.items); if (f) return f }
+        }
+        return null
+      }
+      find(Menu.getApplicationMenu()!.items)!.click()
+    })
+    await expect(page.locator('.global-search-modal')).toBeVisible()
+    await page.keyboard.type('far node')
+    await expect(page.locator('.global-search-modal')).toContainText('far node')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.hoist-title')).toHaveText('far node')
+
+    const first = (await page.locator('.titlebar-tab').first().boundingBox())!
+    await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2)
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(text(page, "alpha's child")).toBeVisible()
+    await expect(page.locator('.block-reference-count.is-active')).toHaveCount(1)
+    await expect.poll(scrollTop).toBe(left)
   } finally {
     await ws.close()
   }
