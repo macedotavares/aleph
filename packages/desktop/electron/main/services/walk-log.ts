@@ -46,6 +46,11 @@ export interface WalkLog {
    * `fromId` up, when given, which a reader that keeps the rest asks for.
    */
   events(since: number, fromId?: number): LoggedEvent[]
+  /**
+   * The views' nodes, the latest first, up to `limit`, with ids below
+   * `beforeId` when given: what Recent reads (TASKS.md, Sidebar).
+   */
+  recentViews(limit: number, beforeId?: number): Array<{ id: number; block: string }>
   /** The walks kept as trails (TR3), the latest first. */
   keptWalks(): KeptWalk[]
   /** Remember a walk kept as a trail. */
@@ -86,6 +91,9 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
   db.prepare('DELETE FROM kept_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
   db.prepare('DELETE FROM discarded_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
   const readEvents = db.prepare('SELECT id, at, kind, block, page, detail FROM walk_events WHERE at >= ? AND id >= ? ORDER BY at, id')
+  const readViews = db.prepare(
+    "SELECT id, block FROM walk_events WHERE kind = 'view' AND block IS NOT NULL AND id < ? ORDER BY id DESC LIMIT ?",
+  )
 
   /** The node of the last view: the page on screen. */
   let page: string | null = null
@@ -253,6 +261,10 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
       return rows.map(r => ({ ...r, detail: r.detail === null ? null : (JSON.parse(r.detail) as Record<string, unknown>) }))
     },
 
+    recentViews(limit, beforeId) {
+      if (!open) return []
+      return readViews.all(beforeId ?? Number.MAX_SAFE_INTEGER, limit) as Array<{ id: number; block: string }>
+    },
     keptWalks() {
       if (!open) return []
       // Newest first: a walk kept again, after an undo, reads by its latest trail.

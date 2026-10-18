@@ -3314,6 +3314,16 @@ view is not built.
   opens its node with no breadcrumbs (§11.12). Deleting a node's last place
   outside the Library takes its pin too, in the same undo step (since
   2026-10-06). Reordering pins by dragging waits on audit item R4.
+- **Recent** (2026-10-18): the last nodes opened, five by default, the
+  page in view included, the latest first, in Pinned's rows; the
+  sections' anchors and the calendar's years, months and days are left
+  out, and so is a node in the Trash. It reads the walk log (§ trails,
+  TR2), so with Record walks off it keeps what it had. It folds as Pinned
+  does and hides while empty. **Settings › Sidebar** sets how many it
+  lists (3, 5, 10 or 15), shows or hides Pinned and Recent, and which
+  comes first. The settings are the workspace's, kept beside its index in
+  app data (`sidebar.json`) until workspace settings move them into its
+  `.aleph/` folder.
 - **Folded at its bottom**: Library, Tags, Properties and Trash, behind a
   chevron button (TV1, 2026-10-09; Tags and Properties each a row since
   2026-10-14). Open or shut is remembered on this machine, and the group

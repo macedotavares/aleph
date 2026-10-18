@@ -49,7 +49,7 @@ export type AppView =
 export type NavigationMove = 'push' | 'back' | 'forward' | 'tab'
 
 /** The jumps: a gesture with no "from" in the outline, by where it started. */
-export type JumpVia = Extract<WalkVia, 'link' | 'search' | 'pin' | 'graph-node' | 'clause' | 'random'>
+export type JumpVia = Extract<WalkVia, 'link' | 'search' | 'pin' | 'recent' | 'graph-node' | 'clause' | 'random'>
 
 interface NavigationContextValue {
   view: AppView

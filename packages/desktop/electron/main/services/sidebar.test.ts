@@ -1,0 +1,81 @@
+// The sidebar's Recent and its settings (TASKS.md, Sidebar, 2026-10-18).
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DEFAULT_SIDEBAR_SETTINGS, readSidebarSettings } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { openWalksDb } from '../db/walks/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import type { Preferences, PreferenceStore } from '../preferences.js'
+import type { Ctx } from './context.js'
+import { getSidebarSettings, recentNodes, setSidebarSettings } from './sidebar.js'
+import { trashBlock } from './trash.js'
+import { createWalkLog } from './walk-log.js'
+
+const STAMP = '[2026-10-18 Sun 10:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const HOME = '00000000-0000-0000-0000-000000000008'
+const DAY = 'rc000000-0000-4000-a000-0000000000d1'
+const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((x) => `rc000000-0000-4000-a000-00000000000${x}`)
+
+const SOURCE =
+  `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+  `** Home\n${drawer(HOME)}` +
+  `*** Alpha\n${drawer(A!)}*** Bravo\n${drawer(B!)}*** Charlie\n${drawer(C!)}*** Delta\n${drawer(D!)}` +
+  `** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}` +
+  `*** 2026\n**** 2026-10 October\n***** 2026-10-18 Sunday\n${drawer(DAY)}`
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-sidebar-'))
+  try {
+    const db = openDatabase(dir)
+    const prefs: Preferences = { recordWalks: true, keymap: {}, previewSites: {}, previewReadAhead: true }
+    const preferences: PreferenceStore = { get: () => prefs, set: () => {} }
+    const walks = createWalkLog(openWalksDb(dir), { preferences })
+    try {
+      loadWorkspace(db, SOURCE)
+      return fn({ db, requestOrgSync: () => {}, walks, indexDir: dir })
+    } finally {
+      walks.close()
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const view = (ctx: Ctx, block: string) => ctx.walks!.report({ kind: 'view', at: Date.now(), via: 'link', block })
+
+describe('Recent', () => {
+  it('lists the last nodes opened, distinct, the latest first; anchors, days and the trashed left out', () => {
+    withCtx((ctx) => {
+      for (const id of [A!, B!, A!, HOME, DAY, C!, D!]) view(ctx, id)
+      trashBlock(ctx, C!)
+      expect(recentNodes(ctx, 3).map((r) => r.block.id)).toEqual([D, A, B])
+      expect(recentNodes(ctx, 10).map((r) => r.block.id)).toEqual([D, A, B])
+      expect(recentNodes(ctx, 1).map((r) => r.block.id)).toEqual([D])
+    })
+  })
+})
+
+describe('the sidebar settings', () => {
+  it('default when none are kept, and read back as kept, beside the index', () => {
+    withCtx((ctx) => {
+      expect(getSidebarSettings(ctx)).toEqual(DEFAULT_SIDEBAR_SETTINGS)
+      const kept = setSidebarSettings(ctx, { recentCount: 10, sections: [{ id: 'recent', shown: true }, { id: 'pinned', shown: false }] })
+      expect(getSidebarSettings(ctx)).toEqual(kept)
+      expect(kept.sections.map((s) => s.id)).toEqual(['recent', 'pinned'])
+      writeFileSync(join(ctx.indexDir!, 'sidebar.json'), 'not json', 'utf8')
+      expect(getSidebarSettings(ctx)).toEqual(DEFAULT_SIDEBAR_SETTINGS)
+    })
+  })
+
+  it('reads what it understands: a bad count goes back to five, a missing list joins the end, shown', () => {
+    expect(readSidebarSettings({ recentCount: 0, sections: [{ id: 'recent', shown: false }, { id: 'bogus', shown: true }] })).toEqual({
+      recentCount: 5,
+      sections: [{ id: 'recent', shown: false }, { id: 'pinned', shown: true }],
+    })
+  })
+})

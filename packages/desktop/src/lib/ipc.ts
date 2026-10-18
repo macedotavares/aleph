@@ -71,6 +71,7 @@ import type {
   TagColor,
   TrailTag,
   ClippingsTag,
+  SidebarSettings,
   TagSchemaProperty,
   ThemePreference,
   UnlinkedMentions,
@@ -935,6 +936,20 @@ export async function getRecordWalks(): Promise<boolean> {
 
 export async function setRecordWalks(on: boolean): Promise<void> {
   return invoke<void>('set_record_walks', { on })
+}
+
+/** The last `limit` distinct nodes opened, the latest first: the sidebar's Recent. */
+export async function listRecentNodes(limit: number): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('list_recent_nodes', { limit })
+}
+
+/** The workspace's sidebar settings (Settings › Sidebar). */
+export async function getSidebarSettings(): Promise<SidebarSettings> {
+  return invoke<SidebarSettings>('get_sidebar_settings')
+}
+
+export async function setSidebarSettings(settings: SidebarSettings): Promise<SidebarSettings> {
+  return invoke<SidebarSettings>('set_sidebar_settings', { settings })
 }
 
 /** The walks a day's Walks section lists, newest first (TR3). */

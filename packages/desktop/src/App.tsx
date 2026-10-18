@@ -8,7 +8,8 @@ import { GlobalSearch } from './components/GlobalSearch.js'
 import { captureInsertTarget, type InsertTarget } from './lib/insert-link.js'
 import { formattingEditor, hasTextSelection } from './lib/text-commands.js'
 import { selectedText } from './lib/editor-dom.js'
-import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
+import { SidebarPinnedSection, SidebarRecentSection } from './components/SidebarPinnedTree.js'
+import { useSidebarSettings } from './hooks/useSidebarSettings.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
@@ -296,7 +297,7 @@ function Sidebar({
             </button>
           )
         })}
-        <SidebarPinnedSection />
+        <SidebarLists />
       </div>
       <SidebarFolded />
       {open && (
@@ -372,6 +373,24 @@ function SidebarFolded() {
         <Icon name={shown ? 'chevron_down' : 'chevron_up'} size={16} />
       </button>
     </div>
+  )
+}
+
+/**
+ * The sidebar's lists under its sections, Pinned and Recent, in the order
+ * and shown or hidden as Settings › Sidebar sets them (TASKS.md, Sidebar,
+ * 2026-10-18). Each hides itself while it has nothing to list.
+ */
+function SidebarLists() {
+  const { settings, loaded } = useSidebarSettings()
+  if (!loaded) return null
+  return (
+    <>
+      {settings.sections.map(({ id, shown }) => {
+        if (!shown) return null
+        return id === 'pinned' ? <SidebarPinnedSection key={id} /> : <SidebarRecentSection key={id} count={settings.recentCount} />
+      })}
+    </>
   )
 }
 

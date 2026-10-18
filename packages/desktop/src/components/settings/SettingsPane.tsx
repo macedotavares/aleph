@@ -11,6 +11,7 @@ import { CalendarSettingsSection } from './CalendarSettingsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
 import { PdfsSection } from './PdfsSection.js'
+import { SidebarSettingsSection } from './SidebarSettingsSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -31,7 +32,7 @@ import { PdfsSection } from './PdfsSection.js'
  * setting, applied and kept the moment it is chosen, as it was in the menu.
  */
 
-type SectionId = 'appearance' | 'storage' | 'calendar' | 'trails' | 'pdfs' | 'shortcuts' | 'previews'
+type SectionId = 'appearance' | 'sidebar' | 'storage' | 'calendar' | 'trails' | 'pdfs' | 'shortcuts' | 'previews'
 
 /* The rail, in order. A new section is an entry here and a component built
    from SettingsLayout's primitives (design-system D92); its icon is Fluent's,
@@ -42,6 +43,7 @@ type SectionId = 'appearance' | 'storage' | 'calendar' | 'trails' | 'pdfs' | 'sh
 // size up.
 const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boolean) => ReactElement }> = [
   { id: 'appearance', label: 'Appearance', icon: (on) => <Icon name="dark_theme" size={20} filled={on} /> },
+  { id: 'sidebar', label: 'Sidebar', icon: (on) => <Icon name="panel_left" size={16} filled={on} /> },
   { id: 'storage', label: 'Storage', icon: (on) => <Icon name="folder_open" size={16} filled={on} /> },
   { id: 'calendar', label: 'Calendar', icon: (on) => <Icon name="calendar_ltr" size={16} filled={on} /> },
   { id: 'trails', label: 'Trails', icon: (on) => <Icon name="directions" size={16} filled={on} /> },
@@ -146,6 +148,8 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
         <div className="settings-pane-content">
           {section === 'appearance' ? (
             <AppearanceSection draft={draft} />
+          ) : section === 'sidebar' ? (
+            <SidebarSettingsSection />
           ) : section === 'storage' ? (
             <StorageSection />
           ) : section === 'calendar' ? (

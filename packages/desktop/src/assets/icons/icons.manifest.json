@@ -242,6 +242,12 @@
         "regular"
       ]
     },
+    "panel_left": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "panel_left_contract": {
       "20": [
         "regular"

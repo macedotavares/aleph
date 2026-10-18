@@ -10,6 +10,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
+import { useRecentNodes } from '../hooks/useRecentNodes.js'
 import { SidebarSection } from './SidebarSection.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -24,7 +25,9 @@ function collapseKey(blockId: string) {
   return `sidebar-pinned:${blockId}`
 }
 
-function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth: number; isRoot: boolean }) {
+// A node in the sidebar's lists: Pinned, and Recent (TASKS.md, Sidebar,
+// 2026-10-18), whose rows open their node by the way they were reached.
+function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPlacement; depth: number; isRoot: boolean; via?: 'pin' | 'recent' }) {
   const { isCollapsed, toggleCollapsed } = useCollapseContext()
   const { jumpToBlock } = useNavigationContext()
   const { bump } = useDataVersion()
@@ -102,17 +105,17 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   // A pin opens its node as a jump: where it lives, with no path, so
   // Pinned is never a breadcrumb (docs/plans/library-out-of-paths.md, §1).
   const navigate = useCallback(() => {
-    void jumpToBlock(block.block.id, 'pin')
-  }, [block.block.id, jumpToBlock])
+    void jumpToBlock(block.block.id, via)
+  }, [block.block.id, jumpToBlock, via])
 
   // Unpin is only meaningful at the top level of the sidebar tree —
   // descendant rows are rendered through their parent's pin and don't
   // have their own placement under Favorites to remove.
   const handleContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    if (!isRoot) return
+    if (!isRoot || via !== 'pin') return
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-  }, [isRoot])
+  }, [isRoot, via])
 
   const closeMenu = useCallback(() => setMenuPos(null), [])
 
@@ -151,6 +154,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
           block={child}
           depth={depth + 1}
           isRoot={false}
+          via={via}
         />
       ))}
       {menuPos && (
@@ -178,6 +182,27 @@ export function SidebarPinnedSection() {
       <SidebarSection id="pinned" title="Pinned">
         {items.map((item) => (
           <PinnedNode key={item.placement.id} block={item} depth={0} isRoot />
+        ))}
+      </SidebarSection>
+    </CollapseProvider>
+  )
+}
+
+const RECENT_COLLAPSE_KEY = 'aleph:sidebar-recent-expanded'
+
+/**
+ * The sidebar's Recent (TASKS.md, Sidebar, your answers of 2026-10-18): the
+ * last nodes opened, the page in view included, the latest first, drawn as
+ * Pinned's rows are, and folding as Pinned does. Hidden while empty.
+ */
+export function SidebarRecentSection({ count }: { count: number }) {
+  const items = useRecentNodes(count)
+  if (items.length === 0) return null
+  return (
+    <CollapseProvider storageKey={RECENT_COLLAPSE_KEY} defaultCollapsed>
+      <SidebarSection id="recent" title="Recent">
+        {items.map((item) => (
+          <PinnedNode key={item.block.id} block={item} depth={0} isRoot via="recent" />
         ))}
       </SidebarSection>
     </CollapseProvider>

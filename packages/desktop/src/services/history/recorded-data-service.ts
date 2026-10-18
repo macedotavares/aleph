@@ -1,4 +1,4 @@
-import type { Clipping } from '@aleph/shared'
+import type { Clipping, SidebarSettings } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -490,6 +490,9 @@ export class RecordedLocalDataService implements LocalDataService {
   recordWalkEvent(report: WalkReport) { return this.raw.recordWalkEvent(report) }
   getRecordWalks() { return this.raw.getRecordWalks() }
   setRecordWalks(on: boolean) { return this.raw.setRecordWalks(on) }
+  listRecentNodes(limit: number) { return this.raw.listRecentNodes(limit) }
+  getSidebarSettings() { return this.raw.getSidebarSettings() }
+  setSidebarSettings(settings: SidebarSettings) { return this.raw.setSidebarSettings(settings) }
   // Walks are read from the log. The log's notes of a walk kept or
   // discarded are steps of history: an undone Keep, or Discard, offers the
   // walk again (`services/trail.ts`).

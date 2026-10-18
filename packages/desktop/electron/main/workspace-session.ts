@@ -508,6 +508,7 @@ export function createWorkspaceSession(
         ...(semantic === null ? {} : { semantic }),
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
+        indexDir: dir,
         ...(walks === null ? {} : { walks }),
         ...(history === null
           ? {}

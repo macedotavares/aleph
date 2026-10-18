@@ -37,6 +37,12 @@ export interface Ctx {
   workspace?: string
   /** The open workspace's walk log (TR2, docs/plans/trails.md); absent in tests. */
   walks?: WalkLog
+  /**
+   * The workspace's folder in app data, beside its index: what is the
+   * workspace's and no part of the file (the sidebar's settings). Absent in
+   * tests.
+   */
+  indexDir?: string
   /** The open workspace's history (H1, docs/plans/history.md); absent without git. */
   history?: WorkspaceHistory
   /** The versions a node's history has open for reading (H2). */

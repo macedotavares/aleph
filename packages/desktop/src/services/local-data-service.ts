@@ -56,6 +56,7 @@ import type {
   TagColor,
   TrailTag,
   ClippingsTag,
+  SidebarSettings,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -215,6 +216,10 @@ export interface LocalDataService {
   /** Settings › Trails › Record walks. */
   getRecordWalks(): Promise<boolean>
   setRecordWalks(on: boolean): Promise<void>
+  /** The last `limit` distinct nodes opened, the latest first (the sidebar's Recent). */
+  listRecentNodes(limit: number): Promise<BlockWithPlacement[]>
+  getSidebarSettings(): Promise<SidebarSettings>
+  setSidebarSettings(settings: SidebarSettings): Promise<SidebarSettings>
   /** The walks a day's Walks section lists, newest first (TR3). */
   listDayWalks(year: number, month: number, day: number): Promise<ShownWalk[]>
   /** A node's Came by: the walks to it, newest first. */
@@ -510,6 +515,9 @@ class ElectronLocalDataService implements LocalDataService {
   recordWalkEvent(report: WalkReport) { return ipc.recordWalkEvent(report) }
   getRecordWalks() { return ipc.getRecordWalks() }
   setRecordWalks(on: boolean) { return ipc.setRecordWalks(on) }
+  listRecentNodes(limit: number) { return ipc.listRecentNodes(limit) }
+  getSidebarSettings() { return ipc.getSidebarSettings() }
+  setSidebarSettings(settings: SidebarSettings) { return ipc.setSidebarSettings(settings) }
   listDayWalks(year: number, month: number, day: number) { return ipc.listDayWalks(year, month, day) }
   listWalksTo(blockId: string) { return ipc.listWalksTo(blockId) }
   rememberKeptWalk(kept: KeptWalk) { return ipc.rememberKeptWalk(kept) }

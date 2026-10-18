@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, BlockView, CaptureDraft, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, WalkReport } from '@aleph/shared'
+import type { BlockKind, BlockView, CaptureDraft, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, SidebarSettings, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -41,6 +41,7 @@ import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
 import * as walks from '../services/walks.js'
+import * as sidebar from '../services/sidebar.js'
 import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
 import * as fieldMentions from '../services/field-mentions.js'
@@ -278,6 +279,9 @@ export const HANDLERS: Record<string, Handler> = {
   record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),
   get_record_walks: c => c.walks?.isRecording() ?? false,
   set_record_walks: (c, x) => c.walks?.setRecording(a<boolean>(x, 'on')),
+  list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
+  get_sidebar_settings: c => sidebar.getSidebarSettings(c),
+  set_sidebar_settings: (c, x) => sidebar.setSidebarSettings(c, a<SidebarSettings>(x, 'settings')),
   // --- walks read from it (TR3) ------------------------------------------------
   list_day_walks: (c, x) => walks.dayWalks(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
   list_walks_to: (c, x) => walks.walksTo(c, a(x, 'blockId')),

@@ -24,6 +24,8 @@ export type WalkVia =
   | 'search'
   /** A pinned node in the sidebar. */
   | 'pin'
+  /** A node in the sidebar's Recent. */
+  | 'recent'
   /** A node in the graph. */
   | 'graph-node'
   /** A node a search node's clause names. */

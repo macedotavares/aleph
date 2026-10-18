@@ -166,9 +166,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 - [ ] [FEATURE] The workspace picker shows the workspace's emoji, at the size of the sidebar's items. Filed 2026-10-15, from your Inbox ("related to previous one: show emoji in workspace picker. also, make the font size as big as the other items in the sidebar."). With the workspace settings (App & settings), which give it the emoji.
   Claude, 2026-10-16, autopilot: the size is done: the workspace's name is at the rows' size and leading (15px, `--leading-label`), its chevron centred on it. Left: the emoji, with the workspace settings.
-- [ ] [FEATURE] Recent items in the sidebar. Filed 2026-10-15, from your Inbox.
+- [x] [FEATURE] Recent items in the sidebar. Filed 2026-10-15, from your Inbox.
   Claude, filing: the walk log (`walks.db`, TR2) records every node visited with its time, so Recent is a read of it, the last few distinct nodes; a section under Pinned, its rows through `OutlineItem`, as R4 wants Pinned's.
   Your answers, 2026-10-18: joins phase 1. The last five distinct nodes opened, the page in view included, days left out; it folds as Pinned does. A new Settings page, Sidebar, sets how many (5 by default) and shows, hides and reorders Pinned and Recent, the two sections it covers for now (others may join later). The sidebar's settings are the workspace's: in app data until workspace settings land, then in its `.aleph/` folder.
+  Status: done 2026-10-18, autopilot: Recent under Pinned, the last five distinct nodes opened, the page in view included, the latest first, drawn in Pinned's rows and folding as Pinned does; the sections' anchors, the calendar's days (and years and months) and nodes in the Trash left out. It reads the walk log, so with Record walks off it holds what it had. Settings › Sidebar, a new page, sets how many (3, 5, 10 or 15), shows or hides Pinned and Recent, and which comes first. The settings are the workspace's, in `sidebar.json` beside its index in app data, ready to move into `.aleph/`. The rows share Pinned's `PinnedNode`, so R4 takes both lists to `OutlineItem` together (`sidebar.test.ts`, `e2e/sidebar-recent.spec.ts`).
 
 ### App & settings
 
