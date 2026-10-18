@@ -689,6 +689,13 @@ arrivals (U3b); a day mounting at its full height from its first frame
    nested list is shorter on screen: recommended, from 50 rows, measured
    in the stage against the fixture and a 1,000-row node.
 
+**Your answers, 2026-10-18**: nested windows; every page; from 50 rows to
+start, measured in the stage. And before VZ3, as its own PR: Select All
+and a selection's actions reach the unmounted rows of a windowed page's
+top level (TASKS.md, Outliner), so VZ3's first limit below becomes that
+fix extended to every depth. The expansion guard (TASKS.md, Outliner)
+comes after VZ3, its threshold measured on VZ3's build.
+
 ### Measure first
 
 Where a tall day's mount spends its 114 ms now (React's render, the
