@@ -587,11 +587,12 @@ computed from the stored vectors with no model call.
 
 ### Parked in phase 1
 
-- **T5, inverse relations** (the former Part 1 Stage 5), parked 2026-09-27.
-  The item and what would bring it back are in `TASKS.md`, Parked; the old
-  write-up is in the archive. Stays parked, at the author's word
-  (2026-10-08), though FD's "this node" clause is what its first shape
-  needs.
+- **T5, inverse relations** (the former Part 1 Stage 5), parked 2026-09-27,
+  out of Parked 2026-10-18 at the author's word: it joins phase 1 with the
+  part-of field, one plan ([`plans/part-of-and-inverse.md`](./plans/part-of-and-inverse.md)),
+  every question answered the same day, and "Edges named by their field"
+  (F4's graph half) follows it, planned first. The items are in `TASKS.md`,
+  Properties & tags and Graph.
 - **T8, the table view in search nodes**, parked 2026-09-29: more
   planning than it's worth now, and not a priority. The author wants views
   that apply anywhere in the outline, the table among them, so the stage

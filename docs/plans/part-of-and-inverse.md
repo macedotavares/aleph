@@ -23,8 +23,9 @@ Planned 2026-10-18 by the autopilot; questions at the end.
 
 ## In the file
 
-Two keys on a field's definition, after `:SET_BY:`, each written only when
-set, so a definition without them gains no line (CLAUDE.md, rule 1):
+Two keys on a field's definition, last in its drawer (after `:DEFAULT:`),
+each written only when set, so a definition without them gains no line
+(CLAUDE.md, rule 1):
 
 - `:INVERSE: People`: the name the pointed-at node lists its holders under.
 - `:PART_OF: t`: the holder is part of its value. A part-of field's
@@ -43,8 +44,8 @@ writes them (the definition's row is already a writer table), and
 
 ## On the definition
 
-Two settings rows on a node-valued field (type Node, or any field whose
-values are nodes), after Multiple, in the definition's rows
+Two settings rows on a node-valued field (type `search-result`, fixed
+options included), after Multiple, in the definition's rows
 (`PropertySettingsRows`, D13):
 
 - **Listed on the value as** · a name, or None: a text value edited in
@@ -69,11 +70,14 @@ to its own parts, so the chain reads as an outline (question 1).
 ## In search
 
 A clause **Part of** · a node · within N levels (3 by default, a number in
-the clause): the blocks whose part-of values reach the node through at
-most N links, read with a recursive query over `block_property_values` on
-the part-of fields. A clause with no depth set goes through the whole
-chain, cycles cut by a visited set. The clause lives with the field
-clauses (`SearchClauseRow`).
+the clause, as the time clause's "within N days" has one), a relation
+clause beside `descendant-of`: `{ kind: 'relation', relation: 'part-of',
+target, depth? }`, so `:QUERY:` holds it as it holds the others. It matches
+the blocks whose part-of values reach the node through at most N links,
+read with a recursive query over `block_property_values` on the part-of
+fields. A clause with no depth set goes through the whole chain, cycles
+cut by a visited set. It sits with the relation clauses in
+`SearchClauseRow`.
 
 ## In the graph
 
@@ -101,6 +105,14 @@ The section folds on the disclosure's tween, as a References group does
 own; (2) a named field's holders move out of References into the
 section; (3) a part-of field's section is "Parts" until you name it;
 (4) the depth is a number typed in the clause, empty for the whole chain.
+
+**Your answers, 2026-10-18, second round**: two fields with one name make
+one section, their holders together (`#pessoa`'s and `#contractor`'s
+`company`, both "People", one People on Lardo); a part opened from a
+whole's Parts shows what any row opened shows, its fields with its own
+Parts among them, then its rows; the switch's line names every tag the
+field is on, "A #city or #region is part of its Country", and "A block"
+when it is on none.
 
 ## Tests
 

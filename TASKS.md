@@ -124,6 +124,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Your answer, 2026-10-18: joins phase 1, planned first, with inverse relations below.
   Claude, 2026-10-18, autopilot: planned with inverse relations below, not built: [`docs/plans/part-of-and-inverse.md`](docs/plans/part-of-and-inverse.md), two keys on the definition (`:INVERSE:`, `:PART_OF: t`), a named section under Properties, a Part of clause with a depth. Four questions there before code.
   Your answers, 2026-10-18: the whole lists its direct parts, each opening to its own; a named field's holders move out of References into the section; a part-of field's section is "Parts" until you name it; the clause's depth is a number typed in it, empty for the whole chain.
+  Your answers, 2026-10-18, second round: two fields with one name make one section, their holders together; a part opened from a whole's Parts shows its fields, its own Parts among them, and its rows, as any row opened; the switch's line names every tag the field is on ("A #city or #region is part of its Country"), "A block" with none. Ready to build: the plan's corrections are in it (the rows show on `search-result` fields; the keys go last in the drawer; the clause is a relation clause, `part-of`, with a depth).
 - [ ] [FEATURE] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
   Claude, 2026-10-09, autopilot: FD2 built what the first shape needed, a "this node" value and Template copies that carry a search node's query: a search node "company is this node" in #empresa's Template lists, on each company, the people whose company it is. Only the choice is left.
   Claude, 2026-10-07: Notion users know this as a two-way relation, a property that shows on both ends.
@@ -135,6 +136,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 ### Search
 
 ### Graph
+
+- [ ] [FEATURE] Edges named by their field: a value's edge carries its field's name (on hover, and as a label once zoomed in), points from the block to the value, and can be filtered by field. Today every link draws as the same plain, undirected line (spec §12.3). F4's graph half, filed 2026-10-05 with "Turn a mention into a field value" (Properties & tags).
+  Parked 2026-10-08, at your word, with the local graph and graph filters (Parked), since a filter by field is one of them. Brings it back: those coming back.
+  Your answer, 2026-10-18: out of Parked, joins phase 1 with inverse relations, planned first by the autopilot, after the part-of field. The local graph and the other graph filters stay parked; the plan settles where the filter by field lives without them.
 
 ### Calendar & dates
 
@@ -228,9 +233,6 @@ Deferred on purpose, each with what would bring it back.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
   Claude, 2026-09-28: no read-only view shows a number value today; every value cell is an editor. This needs a display form in cells that aren't focused, formatted for the OS locale, swapped for the raw form on focus, and the formatted text must never be saved. M. Worth it now?
   Parked 2026-10-08, at your word. Brings it back: a read-only view that shows numbers, such as group labels (Sort, filter and group) or T8's tables.
-
-- [ ] [FEATURE] Edges named by their field: a value's edge carries its field's name (on hover, and as a label once zoomed in), points from the block to the value, and can be filtered by field. Today every link draws as the same plain, undirected line (spec §12.3). F4's graph half, filed 2026-10-05 with "Turn a mention into a field value" (Properties & tags).
-  Parked 2026-10-08, at your word, with the local graph and graph filters (Parked), since a filter by field is one of them. Brings it back: those coming back.
 
 - [ ] [FEATURE] Cover images: an image across the top of a hoisted page, as Notion's covers are. Attachments already bring images in (spec §4.2a). Filed 2026-10-07, from the comparison with other tools.
   Parked 2026-10-08, at your word: a page decoration with little use in an outline. Brings it back: a page you want to dress.
