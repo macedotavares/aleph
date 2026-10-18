@@ -147,3 +147,92 @@ End-to-end, in a new `e2e/tag-deletion.spec.ts`:
 - Cmd+Z restores it, with its schema bindings and its blocks' values.
 - The org file loses the `:album:` markers on every carrier and the
   `*** album` heading under Tags, and nothing else moves.
+
+---
+
+## Replace with another tag (planned 2026-10-18, autopilot)
+
+TASKS.md, Properties & tags: "When a tag in use is deleted, the warning
+offers to replace it with another tag." Your answers settle what a replace
+does: it merges as a rename does (2026-10-08), the old tag's Template
+copies nobody edited go with it and the new tag's Template is copied on
+(2026-10-18), and the rest as a rename does it (Claude's note of
+2026-10-18).
+
+### What it does, in one write
+
+`replaceTag(ctx, old, next)` in `services/blocks.ts`, one transaction:
+
+1. **Carriers.** Each block carrying `old` carries `next` in its place,
+   its `block_tags` row kept where it lacked `next` (its time stays), and
+   dropped where it had both.
+2. **Template copies.** A copy of `old`'s Template under a carrier
+   (`template_tag = old`) whose text still equals its source's (the
+   "unedited" test template sync already uses, `blocks.ts`) is trashed; an
+   edited one stays, its `template_tag` cleared, the row's own now. Then
+   each carrier that lacked `next` gets `next`'s Template seeded, as
+   `addTag` seeds it (`broadcastTemplate`).
+3. **Fields.** Values are kept by definition. For each field `old` binds,
+   by name: where `next` binds a definition of that name, each carrier's
+   values move to it (`block_property_values` re-keyed to the carrier's
+   row for the new definition); a definition both tags bind needs no
+   move. A field `next` lacks keeps its values as ad-hoc keys, as a
+   delete leaves them (`source = 'trashed'`, Ad-hoc keys).
+4. **Saved queries**: rewritten as a rename rewrites them
+   (`rewriteSavedQueries(db, 'tag', 'tags', old, next)`), a list that held
+   both keeping one.
+5. **Lineage.** A tag that extends `old` extends `next` (`tag_extends`
+   re-pointed), unless that is `next` itself or would close a loop, which
+   drops the link; `next` keeps the tags it extends.
+6. **Links.** A link to `old`'s block, in any block's text or a value's
+   ref, points at `next`'s block, its label `next`'s name.
+7. **Marks.** `:TRAILS:`, `:CLIPPINGS:` and a tag's `:CHILDREN:` naming
+   `old` move to `next` (a mark is one tag at most, so `old` holding it
+   means no other tag does); `old`'s own `:CHILDREN:` setting goes to
+   `next` unless `next` has one. `old`'s colour and task setting go with
+   it, and the boxes reconcile (`reconcileBoxes`, T9).
+8. **The old tag's block** is trashed with its `Fields` and `Template`, as
+   `deleteTag` trashes them, and the carriers are refiled
+   (`reconcileLibraryFiling`).
+
+### Undo
+
+One step. The call returns a receipt of every row it changed, as they
+were (the carriers' tag rows, the copies trashed and the ones cleared,
+the seeded copies' ids, the values re-keyed, the queries' JSON, the
+lineage and mark rows, each relinked text, the trash rows), and
+`undoReplaceTag(receipt)` puts them back; `redoReplaceTag(receipt)`
+replays with the same ids, as a paste's receipt does
+(`docs/plans/rows-on-the-clipboard.md`). A new command kind,
+`replaceTag`, in the history store.
+
+### The warning
+
+The delete's dialog gains **Replace with…** beside Delete: a press opens
+the tag picker (D21) anchored to it, the tags but `old`, typing a new
+name offering "Create #name"; a pick turns the dialog's confirm into
+"Replace with #name" and its text into what the replace does ("Its 12
+blocks take #name; 2 search nodes filter on #name instead"). Cancel
+keeps everything.
+
+### Questions before code
+
+1. **A field of the same name and another type** (a `date` that is a Date
+   on `old` and Text on `next`): move the values as they are written,
+   which a Text field shows as typed and a Date field reads where it can;
+   or leave them as ad-hoc keys, as for a field `next` lacks.
+   Recommended: leave them ad-hoc, since a value read under another type
+   can change meaning.
+2. **A copy of `old`'s Template on a block that also carries `next`**,
+   unedited: trashed as any other (recommended, your answer read
+   literally), or kept because the block keeps a tag it had.
+
+### Tests
+
+`blocks.test.ts`: each step on its own (carriers with and without
+`next`, copies edited and not, a field moved, one left ad-hoc, a query
+rewritten, a lineage link re-pointed and one dropped, a link relabelled,
+a mark moved), the receipt's undo equal to the state before and its redo
+to the state after; `org-writer.test.ts`'s random walk gains a replace.
+`e2e/tag-deletion.spec.ts`: Replace with… from the Tags page, the file
+and the outline after, one undo back.
