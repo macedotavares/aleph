@@ -1,0 +1,109 @@
+# The part-of field, and inverse relations
+
+Two TASKS.md items under Properties & tags, planned as one at your word
+(2026-10-18): T5, inverse relations, parked since 2026-09-27; and a field
+whose value is the whole its holder is part of, Tana's "part of".
+
+## Your answers
+
+- **Inverse relations** (2026-10-16): a node that property values point at
+  shows what points at it, under a name: a section under Properties, the
+  name set on the definition (`:INVERSE: People`), unfiltered. (T5's second
+  shape; the first, a search node in the pointed-at tag's Template, stays
+  possible with what FD2 built.)
+- **Part of** (2026-10-16): it chains (a district of Lisbon is part of
+  Portugal); the whole lists its parts in a section under Properties, T5's
+  shape, which T5 takes with it; a search clause finds parts through the
+  chain to a depth the clause sets, 3 by default (a clause with no depth
+  to set goes through the whole chain); in the graph, as any field value's
+  edge.
+- Both join phase 1, one plan (2026-10-18).
+
+Planned 2026-10-18 by the autopilot; questions at the end.
+
+## In the file
+
+Two keys on a field's definition, after `:SET_BY:`, each written only when
+set, so a definition without them gains no line (CLAUDE.md, rule 1):
+
+- `:INVERSE: People`: the name the pointed-at node lists its holders under.
+- `:PART_OF: t`: the holder is part of its value. A part-of field's
+  inverse name defaults to "Parts" when `:INVERSE:` is unset.
+
+Emacs reads both as plain properties of the definition's heading. Nothing
+changes on the holders' or the values' headings: the relation is the value
+already in the file.
+
+## In the index
+
+`property_definitions` gains `inverse_name TEXT` and `part_of INTEGER NOT
+NULL DEFAULT 0`, a forward migration; the load reads the keys, the writer
+writes them (the definition's row is already a writer table), and
+`org-writer.test.ts` and `kept-index.test.ts` hold both.
+
+## On the definition
+
+Two settings rows on a node-valued field (type Node, or any field whose
+values are nodes), after Multiple, in the definition's rows
+(`PropertySettingsRows`, D13):
+
+- **Listed on the value as** · a name, or None: a text value edited in
+  place, as a field's name is.
+- **Holder is part of this** · On or Off, its line built from the field and
+  its tag as a sentence reads ("A #city is part of its Country"), which
+  speaks from the holder's side, where Tana's naming confused (your
+  Inbox, 2026-10-16).
+
+## On the pointed-at node
+
+Under its Properties, a section per named relation that points at it:
+"People" with the holders' rows, through `OutlineItem` as References'
+entries are (rule §10; the compact path above each, D93), folding as a
+References group folds. The holders of a field with a name move out of
+References' "Appears as company" into the section, so no holder is listed
+twice; a field with no name stays in References as today.
+
+A part-of field's section lists the direct parts; each part's row opens
+to its own parts, so the chain reads as an outline (question 1).
+
+## In search
+
+A clause **Part of** · a node · within N levels (3 by default, a number in
+the clause): the blocks whose part-of values reach the node through at
+most N links, read with a recursive query over `block_property_values` on
+the part-of fields. A clause with no depth set goes through the whole
+chain, cycles cut by a visited set. The clause lives with the field
+clauses (`SearchClauseRow`).
+
+## In the graph
+
+As any field value's edge, already drawn (spec §12.3). Named edges wait
+with the parked "Edges named by their field".
+
+## Motion
+
+The section folds on the disclosure's tween, as a References group does
+(motion rule 2); nothing else moves.
+
+## Questions before code
+
+1. **The whole's list of parts**: direct parts, each opening to its own
+   (recommended: the outline is the chain), or every part down the chain
+   in one flat list.
+2. **A named field's holders in References**: moved into the section
+   (recommended), or listed in both places.
+3. **A part-of field's default name**: "Parts" (recommended), or none
+   until you name it, its holders staying in References meanwhile.
+4. **The search clause's depth control**: a number field in the clause
+   (recommended), or a few fixed choices (1, 3, all).
+
+## Tests
+
+- Org: `:INVERSE:` and `:PART_OF:` read and written, only when set.
+- `property-definitions` service: the settings set and cleared; the
+  section's query (holders by named field, unfiltered); the chain query
+  with a depth, a cycle and a clone.
+- `e2e/inverse-relations.spec.ts`: Lardo's "People" from `#pessoa`'s
+  `company`; a #city's Country part-of, Portugal listing Lisbon and,
+  opened, its district; the Part of clause at depth 1 and 3; the file
+  after each.
