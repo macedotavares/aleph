@@ -880,6 +880,11 @@ export async function listFileNodes(): Promise<FileNode[]> {
   return invoke<FileNode[]>('list_file_nodes')
 }
 
+/** Every live clipping's id: what draws a link to one with its mark. */
+export async function listClippingIds(): Promise<string[]> {
+  return invoke<string[]>('list_clipping_ids')
+}
+
 /** Every live block that carries a tag, with its tags (docs/plans/clones-pills-links.md). */
 export async function listTaggedBlocks(): Promise<TaggedBlock[]> {
   return invoke<TaggedBlock[]>('list_tagged_blocks')

@@ -44,3 +44,51 @@ test('a clipping’s arrow comes before its tags, and its guide starts under its
     await ws.close()
   }
 })
+
+test('a link to a clipping ends in a quote mark, outside its line; a link to anything else has none', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a passage worth keeping
+${drawer('cr000000-0000-4000-a000-000000000002', ':KIND: quote\n:NOTER_PAGE: 3\n')}*** plain node
+${drawer('cr000000-0000-4000-a000-000000000003')}*** see [[id:cr000000-0000-4000-a000-000000000002][a passage worth keeping]] beside [[id:cr000000-0000-4000-a000-000000000003][plain node]]
+${drawer('cr000000-0000-4000-a000-000000000004')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const editor = page.locator('.block-editor-input', { hasText: /^see/ })
+    await expect(editor).toBeVisible()
+    const read = () => editor.evaluate((el) => {
+      const links = [...el.querySelectorAll<HTMLElement>('.inline-link')]
+      return links.map((a) => {
+        const after = getComputedStyle(a, '::after')
+        const range = document.createRange()
+        range.selectNodeContents(a)
+        return {
+          text: a.textContent,
+          content: after.content,
+          mask: after.maskImage.includes('svg'),
+          // The line is the link's border: it spans the text alone.
+          lineWidth: a.getBoundingClientRect().width,
+          textWidth: [...a.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).reduce((w, n) => {
+            const r = document.createRange()
+            r.selectNodeContents(n)
+            return w + r.getBoundingClientRect().width
+          }, 0),
+          room: parseFloat(getComputedStyle(a).marginRight),
+        }
+      })
+    })
+    const [clip, plain] = await read()
+    expect(clip!.text).toBe('a passage worth keeping')
+    expect(clip!.content).toBe('""')
+    expect(clip!.mask).toBe(true)
+    expect(Math.abs(clip!.lineWidth - clip!.textWidth)).toBeLessThanOrEqual(1)
+    expect(clip!.room).toBeGreaterThan(8)
+    expect(plain!.content).toBe('none')
+    expect(plain!.room).toBe(0)
+    // The row saves the link alone: no mark in its text.
+    await expect(editor).toHaveText('see a passage worth keeping beside plain node')
+  } finally {
+    await ws.close()
+  }
+})

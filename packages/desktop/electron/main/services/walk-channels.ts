@@ -156,6 +156,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   list_tag_colors: READ,
   list_tagged_blocks: READ,
   list_file_nodes: READ,
+  list_clipping_ids: READ,
   list_calendar_days: READ,
   file_node_for: READ,
   set_tag_color: on('tagId', x => ({ color: x['color'] })),

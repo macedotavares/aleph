@@ -32,6 +32,7 @@ import {
 import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
 import { fileNodeOf } from './file-nodes.js'
+import { isClipping } from './clipping-ids.js'
 
 /** A URL link's tooltip: a plain click edits it, so say how it opens. */
 export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'
@@ -494,7 +495,8 @@ export function emphasisRuns<T extends { em: Emphasis[] }>(items: readonly T[], 
 export function linkHtml(id: string, label: string): string {
   const node = fileNodeOf(id)
   if (node !== undefined) return fileChipHtml(node.path, node.label, id)
-  return `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(id)}">${escapeHtml(label)}</span>`
+  const clipping = isClipping(id) ? ' data-clipping=""' : ''
+  return `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(id)}"${clipping}>${escapeHtml(label)}</span>`
 }
 
 /**

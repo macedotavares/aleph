@@ -2733,6 +2733,11 @@ code.inline-code {
   padding: 1px 3px;
   margin: 0 1px 0 -4px;
 }
+/* A clone pill is the node, no link to it: a clipping's draws no quote mark. */
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link::after,
+.outline-item-row.is-virtual-pill > .block-editor-input > .inline-link::after {
+  content: none;
+}
 
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
 .outline-item-row.is-virtual-pill > .block-editor-input:focus > .inline-link {
@@ -2791,6 +2796,29 @@ code.inline-code {
    text the row saves, and a caret after the link stands after it. In the
    link's ink, a step lighter, at the size of a lowercase letter, sitting
    on the baseline. */
+/* A link to a clipping ends in a quote mark (TASKS.md, 2026-10-18), Fluent's
+   `text_quote`, the PDF viewer's Clip glyph, drawn as a web link's mark is
+   (D100): the same size, gap and ink, outside the link's line. The line is
+   the link's border, so the mark stands in the link's right margin, its
+   own margins summing to nothing: the line stops at the text. A mark only:
+   a press on it is a press on the link. `data-clipping` is set where the
+   link is drawn (lib/clipping-ids.ts). */
+.inline-link[data-clipping] {
+  margin-right: 0.85em;
+}
+.inline-link[data-clipping]::after {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.15em;
+  margin-right: -0.85em;
+  background-color: currentColor;
+  opacity: 0.7;
+  -webkit-mask: var(--glyph-text_quote) center / contain no-repeat;
+  mask: var(--glyph-text_quote) center / contain no-repeat;
+}
+
 .auto-link::after,
 .web-link::after {
   content: '';

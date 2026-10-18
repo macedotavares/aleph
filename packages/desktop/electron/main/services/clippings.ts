@@ -50,6 +50,17 @@ export function clipPosition(siblings: readonly SiblingPlace[], place: NoterPlac
   return generateKeyBetween(siblings[siblings.length - 1]?.position ?? null, null)
 }
 
+/** Every live clipping: a quote block with a place in its PDF. What draws a link to one with its mark. */
+export function listClippingIds(ctx: Ctx): string[] {
+  const rows = ctx.db
+    .prepare(
+      `SELECT id FROM blocks WHERE kind = '${QUOTE_KIND}' AND clip_place IS NOT NULL ` +
+        `AND id NOT IN (SELECT block_id FROM trash) ORDER BY id`,
+    )
+    .all() as Array<{ id: string }>
+  return rows.map((r) => r.id)
+}
+
 /**
  * Make the quote block for a passage clipped at `place` (a `:NOTER_PAGE:`
  * value) from the PDF at `path`, under `hostId`, the row whose PDF was

@@ -237,6 +237,8 @@ export interface LocalDataService {
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
   listFileNodes(): Promise<FileNode[]>
+  /** Every live clipping's id: a link to one ends in a quote mark. */
+  listClippingIds(): Promise<string[]>
   /** Every calendar day with its date: what draws a year after a link to a day outside this year. */
   listCalendarDays(): Promise<CalendarDay[]>
   /** The file node a row holding `path` alone stands for (the oldest other one), or null. */
@@ -490,6 +492,7 @@ class ElectronLocalDataService implements LocalDataService {
   listTagColors() { return ipc.listTagColors() }
   listTaggedBlocks() { return ipc.listTaggedBlocks() }
   listFileNodes() { return ipc.listFileNodes() }
+  listClippingIds() { return ipc.listClippingIds() }
   listCalendarDays() { return ipc.listCalendarDays() }
   fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }

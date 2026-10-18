@@ -47,6 +47,7 @@ import {
 } from '@aleph/shared'
 import { AUTO_LINK_HINT, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
 import { fileNodeOf } from './file-nodes.js'
+import { isClipping } from './clipping-ids.js'
 
 // Zero-width space. Appended after a trailing pill so the browser has a
 // text node to anchor the caret against — without it, moving the cursor
@@ -353,6 +354,8 @@ function buildPill(id: string, label: string): HTMLSpanElement {
   const span = document.createElement('span')
   span.className = 'inline-link'
   span.dataset.linkId = id
+  // A link to a clipping ends in a quote mark (outliner.css).
+  if (isClipping(id)) span.dataset.clipping = ''
   span.contentEditable = 'false'
   span.textContent = label
   return span
