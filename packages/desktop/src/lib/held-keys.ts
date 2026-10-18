@@ -11,6 +11,12 @@
 // insertion. Keys still pending when no such editor arrives in time are
 // dropped: typing them anywhere else would edit a block the user did not
 // choose.
+//
+// Text that arrives with no key of its own (an input with no keydown: an
+// accented letter as Playwright types it, dictation, the emoji panel) is
+// held with them, in the order it came: let through, it landed before the
+// keys held ahead of it, and "@Luísa" went in as "í@Lusa", its @ no longer
+// starting a word (TASKS.md, Tests & tooling, 2026-10-18).
 
 import { typesCharacter } from './keys.js'
 
@@ -28,14 +34,25 @@ export async function typeHeldKeysInto(
     e.stopPropagation()
     held.push(e.key)
   }
+  const holdText = (e: InputEvent) => {
+    if (e.inputType !== 'insertText' || !e.data || !e.cancelable) return
+    e.preventDefault()
+    e.stopPropagation()
+    held.push(e.data)
+  }
+  const release = () => {
+    window.removeEventListener('keydown', hold, true)
+    window.removeEventListener('beforeinput', holdText, true)
+  }
   window.addEventListener('keydown', hold, true)
+  window.addEventListener('beforeinput', holdText, true)
   try {
     await work()
     const editor = await focusedEditor(accepts)
-    window.removeEventListener('keydown', hold, true)
+    release()
     if (editor && held.length > 0) document.execCommand('insertText', false, held.join(''))
   } finally {
-    window.removeEventListener('keydown', hold, true)
+    release()
   }
 }
 
