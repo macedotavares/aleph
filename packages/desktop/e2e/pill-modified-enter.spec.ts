@@ -54,3 +54,24 @@ test('Cmd+Enter on a pill gives the row its checkbox, and no new row', async () 
     await ws.close()
   }
 })
+
+// Keys typed at once after Shift+Enter land in the new child, not beside
+// the pill (TASKS.md, Outliner, 2026-10-18): the child's row mounts a few
+// frames after the key, and the keys typed meanwhile wait for it.
+test('keys typed at once after Shift+Enter on a pill land in its new child', async () => {
+  const ws = await launchWith(CLONE_ROW)
+  try {
+    const { page } = ws
+    const pill = await selectPill(page)
+    const key = await page.locator('.outline-item-row[data-row-key]').filter({ has: pill }).first().getAttribute('data-row-key')
+    const item = page.locator('.outline-item').filter({ has: page.locator(`.outline-item-row[data-row-key="${key}"]`) }).first()
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('typed at once')
+    await expect(item.locator('.outline-item-children .block-editor-input:focus')).toHaveText('typed at once')
+    // No text came beside the pill: the row holds its link alone (the
+    // clone's row is a wrapper now, the clone rule's).
+    await expect(item.locator(':scope > .outline-item-row')).not.toContainText('typed at once')
+  } finally {
+    await ws.close()
+  }
+})

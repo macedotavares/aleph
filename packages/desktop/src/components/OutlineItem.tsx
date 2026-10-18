@@ -1569,6 +1569,16 @@ function OutlineItemRow({
   const onShiftEnterRow = rowGestures?.onShiftEnter
     ? () => rowGestures.onShiftEnter!(rowContextRef.current)
     : handleShiftEnter
+  // On a pill the new child's row mounts a few frames after the key, and the
+  // pill keeps the keyboard till then: keys typed meanwhile wait for the
+  // child's editor (\`lib/held-keys.ts\`), where they made the pill's row a
+  // wrapper around it (TASKS.md, Outliner, 2026-10-18).
+  const onPillShiftEnter = useCallback(() => {
+    void typeHeldKeysInto(
+      (editor) => editor.dataset.blockId !== undefined && editor.dataset.blockId !== item.block.id,
+      async () => { await onShiftEnterRow() },
+    )
+  }, [onShiftEnterRow, item.block.id])
 
   // A code block's colours, language and editor shape (C3).
   const codeLanguage = useCodeBlock(divRef, isCodeKind, codeHeader, codeSource.content)
@@ -3065,7 +3075,7 @@ function OutlineItemRow({
                   onPrevCell={rowGestures?.onPrevCell}
                   onMove={(direction) => (direction === 'up' ? onMoveUpRow() : onMoveDownRow())}
                   onAltEnter={openNote}
-                  onShiftEnter={onShiftEnterRow}
+                  onShiftEnter={onPillShiftEnter}
                   onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
                   onOpenElsewhere={openPillElsewhere}
