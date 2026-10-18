@@ -251,6 +251,9 @@ two)":
    double-click edits its text, two Backspaces delete it; typing beside it
    does nothing. Tab and Shift+Tab, the moves, Enter for a sibling,
    Alt+Enter for a note stay the row's. The left rule stays on the pill.
+   *Revised 2026-10-18* (TASKS.md, your answers): the quote pill works as
+   a clone pill, the caret beside it and typing beside it making the row a
+   block that links the clipping, which files in the Library.
 3. **The clipping carries its PDF.** `:NOTER_DOCUMENT:` in the clipping's
    own drawer, after `:NOTER_PAGE:` (org-noter honours the key on any
    heading); `blocks.clip_document`. The mark opens the PDF from it
@@ -407,7 +410,12 @@ As planned above, with these particulars:
   title's corner (D94); Settings › PDFs › Clippings picks the tag every new
   clipping takes, `:CLIPPINGS: on` on that tag's drawer (`tag_clippings`,
   index v5), added by `clipPassage` in the clipping's own write
-  (`clippings.test.ts`, `e2e/clippings-tag.spec.ts`).
+  (`clippings.test.ts`, `e2e/clippings-tag.spec.ts`); and the quote row
+  works as a clone pill: a click beside it puts the caret there, Enter by
+  side, Shift+Enter a first child, and typing beside it reifies the row
+  into a block holding the link and the text, as a clone pill's does
+  (`reifyPlacementToWrapper`), the clipping filed in the Library with its
+  rows and its PDF (`e2e/clipping-row.spec.ts`).
 
 ### MD3, as built (2026-10-09)
 

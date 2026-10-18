@@ -1887,9 +1887,13 @@ function OutlineItemRow({
   // a node with two or more such places. A value cell has no placement and
   // keeps the count.
   const isCloneRendering = item.placement ? liveIsClone : liveRenderingCount > 1
-  // A quote block is a pill too (MD2b): one click selects it whole, Enter
-  // or a double-click edits its text, two Backspaces delete it, and typing
-  // beside it does nothing, so editing a clipping is meant.
+  // A quote block is a pill too (MD2b), and works as a clone pill does
+  // (TASKS.md, Outliner, your answers of 2026-10-18; spec §7.4): a click
+  // beside it puts the caret there, Enter makes a sibling on the caret's
+  // side, a double-click edits the passage, Shift+Enter makes its first
+  // child, two Backspaces delete it, and typing beside it makes the row a
+  // new block holding the link and the typed text, the clipping filed in
+  // the Library with its rows and its PDF.
   const isPill = asClonePill || (isCloneRendering && decoration.pillable) || isQuoteKind
   // The badge shows every counted place but this one. A Library entry isn't
   // counted (library-home-clones.md, D3), so on a row in the Library every
@@ -3049,14 +3053,9 @@ function OutlineItemRow({
                 <PillWidget
                   content={liveBlockContent}
                   blockId={item.block.id}
-                  // A quote pill takes no typing beside it (MD2b): without
-                  // the handler the widget is read-only at rest.
-                  {...(isQuoteKind
-                    ? {}
-                    : {
-                        onAddText: (char: string, side: 'left' | 'right') =>
-                          char === '#' ? openTagInputOnPillTarget() : void onReifyOnTypeRow(char, side),
-                      })}
+                  onAddText={(char: string, side: 'left' | 'right') =>
+                    char === '#' ? openTagInputOnPillTarget() : void onReifyOnTypeRow(char, side)
+                  }
                   onEditCanonical={handlePillDoubleClick}
                   onDetach={onDeleteRow}
                   onEnterSibling={(side) =>

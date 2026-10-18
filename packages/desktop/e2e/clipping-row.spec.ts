@@ -3,7 +3,7 @@
 // under it from under its bullet, beside its passage, however many lines
 // the passage runs to (your Inbox, 2026-10-17).
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -126,6 +126,58 @@ ${drawer('cr000000-0000-4000-a000-000000000007')}`)
     await expect(page.locator('.pdf-viewer')).toBeVisible()
     await expect(page.locator('.pdf-viewer-page-input')).toHaveValue('2')
     await expect(page.locator('.page[data-page-number="2"] .pdf-clip-box.is-current').first()).toBeAttached({ timeout: 20_000 })
+  } finally {
+    await ws.close()
+  }
+})
+
+// A clipping's row works as a clone pill's (TASKS.md, Outliner, your answers
+// of 2026-10-18): the caret beside it, Enter by its side, Shift+Enter a first
+// child, and typing beside it making the row a block that links the
+// clipping, which files in the Library with its PDF.
+test('a clipping’s row takes the caret beside it, Enter by side, Shift+Enter a child, and typing makes a link to it', async () => {
+  const PDF_ROW = 'cr000000-0000-4000-a000-000000000010'
+  const CLIP = 'cr000000-0000-4000-a000-000000000011'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Reading the paper
+${drawer(PDF_ROW)}*** the passage that matters
+${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\n')}`)
+  const { page } = ws
+  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  try {
+    await gotoSection(page, 'Home')
+    const clipRow = page.locator('.outline-item-row.is-quote-block').first()
+    const pill = clipRow.locator('.clone-pill').first()
+    await expect(pill).toBeVisible()
+    // Shift+Enter, the pill selected: its first child.
+    await pill.click()
+    await expect(clipRow.locator('.clone-pill[data-selected="true"]')).toBeVisible()
+    await page.keyboard.press('Shift+Enter')
+    const clipItem = page.locator('.outline-item', { has: clipRow }).first()
+    await expect(clipItem.locator('.outline-item-children .block-editor-input:focus')).toHaveCount(1)
+    await page.keyboard.type('a thought under it')
+    await expect.poll(org).toMatch(/#\+end_quote\n\*\*\*\* a thought under it\n/)
+
+    // A click beside it puts the caret on its right; Enter makes the row after it.
+    const box = (await pill.boundingBox())!
+    await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
+    await expect(clipRow.locator('.pill-widget')).toHaveAttribute('data-slot', 'caretRight')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+    await page.keyboard.type('after the clipping')
+    await expect.poll(org).toMatch(/\*\*\* after the clipping\n/)
+
+    // Typing beside it: the row is a block linking the clipping, and the
+    // clipping files in the Library with its row and its PDF.
+    // The space between them comes with the first key, as beside any pill.
+    await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
+    await page.keyboard.type('contradicts Smith')
+    await expect.poll(org).toContain(`[[id:${CLIP}][the passage that matters]] contradicts Smith\n`)
+    const library = org().split('** Library')[1]!.split('\n** ')[0]!
+    expect(library).toContain(`:ID: ${CLIP}`)
+    expect(library).toContain(':NOTER_DOCUMENT: assets/paper.pdf')
+    expect(library).toContain('a thought under it')
   } finally {
     await ws.close()
   }

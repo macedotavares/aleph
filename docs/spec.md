@@ -598,8 +598,13 @@ that holds pills or chips puts their canonical syntax on the clipboard
   `:NOTER_DOCUMENT:` too, set when the first clipping is made under it, so
   `M-x org-noter` in Emacs opens the PDF beside the notes; each clipping
   carries the same key, so it keeps its PDF wherever it is moved (MD2b,
-  the same day). The quote row is a pill: one click selects it whole, Enter
-  or a double-click edits its text, two Backspaces delete it; its passage
+  the same day). The quote row is a pill that works as a clone pill (§7.4,
+  2026-10-18): a click on it selects it whole and a click beside it puts
+  the caret there, Enter makes a sibling on the caret's side, a
+  double-click edits the passage, Shift+Enter makes its first child, two
+  Backspaces delete it, and typing beside it makes the row a new block
+  holding the link and the text, the clipping filed in the Library with
+  its rows and its PDF, still among the PDF's Clippings; its passage
   sits in from a left rule, and an arrow at its right, beside the
   reference count, opens the viewer at the clipping's place, wherever the
   row is. Every clipping of a PDF is marked on its page whenever the viewer

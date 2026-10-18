@@ -70,8 +70,8 @@ test('a passage selected in the viewer becomes a quote pill under the PDF, in pa
     await expect(quotes.nth(0).locator('.pill-widget')).toBeVisible()
     await expect(quotes.nth(0).locator('.quote-page-mark')).toHaveAttribute('aria-label', 'Open paper.pdf at page 1')
 
-    // A pill: one click selects it whole, a double-click edits its text.
-    await quotes.nth(0).locator('.pill-widget').click()
+    // A pill: one click on it selects it whole, a double-click edits its text.
+    await quotes.nth(0).locator('.clone-pill').click()
     await expect(quotes.nth(0).locator('.clone-pill[data-selected="true"]')).toBeVisible()
     await quotes.nth(0).locator('.pill-widget').dblclick()
     await expect(quotes.nth(0).locator('.block-editor-input[contenteditable="true"]')).toBeVisible()
