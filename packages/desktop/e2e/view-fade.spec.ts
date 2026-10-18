@@ -33,6 +33,8 @@ interface Frame {
   title: string
   rows: Array<{ text: string; opacity: number }>
   fading: boolean
+  /** The fade's length, read off the main view's group while it runs. */
+  duration: number | null
 }
 
 /** Records the main view on every frame for `ms` while `gesture` runs. */
@@ -46,8 +48,10 @@ async function record(page: Page, ms: number, gesture: () => Promise<void>): Pro
         text: (row.querySelector('.block-editor-input')?.textContent ?? '').trim(),
         opacity: Math.round(parseFloat(getComputedStyle(row.closest('.outline-item')!).opacity) * 100) / 100,
       }))
-      const fading = document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true)
-      out.push({ title, rows, fading })
+      const fades = document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true)
+      const group = fades.find((a) => (a.effect as KeyframeEffect).pseudoElement === '::view-transition-group(main-view)')
+      const duration = group === undefined ? null : Number(group.effect!.getTiming().duration)
+      out.push({ title, rows, fading: fades.length > 0, duration })
       if (performance.now() - start < ms) requestAnimationFrame(tick)
       else resolve(out)
     }
@@ -67,6 +71,8 @@ function arrivesWhole(frames: Frame[], titles: [string, string]) {
   expect(frames[0]!.title).toContain(titles[0])
   expect(frames[frames.length - 1]!.title).toContain(titles[1])
   expect(frames.some((f) => f.fading)).toBe(true)
+  // Over `slow`, long enough to be seen (TASKS.md, 2026-10-18).
+  expect(frames.find((f) => f.duration !== null)?.duration).toBe(280)
   expect(frames[frames.length - 1]!.fading).toBe(false)
 }
 
@@ -78,13 +84,13 @@ test.describe('views cross-fade', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
-      arrivesWhole(await record(page, 500, () => sidebar(page, 'Calendar').click()), ['Home', 'Today'])
+      arrivesWhole(await record(page, 700, () => sidebar(page, 'Calendar').click()), ['Home', 'Today'])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 500, () => sidebar(page, 'Home').click()), ['Today', 'Home'])
+      arrivesWhole(await record(page, 700, () => sidebar(page, 'Home').click()), ['Today', 'Home'])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 500, () => page.keyboard.press('Meta+[')), ['Home', 'Today'])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+[')), ['Home', 'Today'])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 500, () => page.keyboard.press('Meta+]')), ['Today', 'Home'])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+]')), ['Today', 'Home'])
     } finally {
       await ws.close()
     }
@@ -96,7 +102,7 @@ test.describe('views cross-fade', () => {
       const { page } = ws
       await gotoSection(page, 'Calendar')
       await expect(page.locator('.block-editor-input', { hasText: "Today's note" })).toBeVisible()
-      const frames = await record(page, 500, () => page.locator('button', { hasText: 'Next day' }).click())
+      const frames = await record(page, 700, () => page.locator('button', { hasText: 'Next day' }).click())
       // The next day is empty: its title changes, and no frame is blank.
       for (const f of frames) expect(f.title).not.toBe('')
       expect(frames.some((f) => f.fading)).toBe(true)
@@ -111,7 +117,7 @@ test.describe('views cross-fade', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
-      const frames = await record(page, 500, () =>
+      const frames = await record(page, 700, () =>
         page.locator(`.outline-item-row[data-row-block-id="${BRAVO}"] .outline-item-bullet`).first().dblclick())
       expect(frames.some((f) => f.fading)).toBe(false)
       const first = frames.find((f) => f.title === 'Bravo one')!
@@ -133,10 +139,10 @@ test.describe('views cross-fade', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
-      const into = await record(page, 500, () => sidebar(page, 'Graph').click())
+      const into = await record(page, 700, () => sidebar(page, 'Graph').click())
       expect(into.some((f) => f.fading)).toBe(false)
       await expect(page.locator('.graph-view')).toBeVisible()
-      const out = await record(page, 500, () => sidebar(page, 'Home').click())
+      const out = await record(page, 700, () => sidebar(page, 'Home').click())
       expect(out.some((f) => f.fading)).toBe(false)
     } finally {
       await ws.close()
@@ -152,14 +158,14 @@ test.describe('views cross-fade', () => {
       await gotoSection(page, 'Home')
       await page.keyboard.press('Meta+,')
       await expect(page.locator('.settings-pane')).toBeVisible()
-      const frames = await record(page, 500, () => sidebar(page, 'Calendar').click())
+      const frames = await record(page, 700, () => sidebar(page, 'Calendar').click())
       expect(frames.some((f) => f.fading)).toBe(false)
       await expect(page.locator('.block-editor-input', { hasText: "Today's note" })).toBeVisible()
       await expect(page.locator('.settings-pane')).toBeVisible()
       // Closed, a switch fades again.
       await page.keyboard.press('Escape')
       await expect(page.locator('.settings-pane')).toHaveCount(0)
-      const after = await record(page, 500, () => sidebar(page, 'Home').click())
+      const after = await record(page, 700, () => sidebar(page, 'Home').click())
       expect(after.some((f) => f.fading)).toBe(true)
     } finally {
       await ws.close()

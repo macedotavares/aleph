@@ -4127,7 +4127,9 @@ code.inline-code {
   pointer-events: none;
 }
 ::view-transition-group(main-view) {
-  animation-duration: var(--motion-base);
+  /* `slow`, long enough to be seen (TASKS.md, 2026-10-18); reduced motion
+     maps it to `quick` (tokens.css). */
+  animation-duration: var(--motion-slow);
   animation-timing-function: var(--ease-out);
   /* The pictures draw above the whole window, the frosted band included:
      cut at the band, so a scrolled view's rows don't show over it, crisp. */
