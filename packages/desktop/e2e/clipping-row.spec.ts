@@ -1,7 +1,7 @@
-// A clipping's row (MD2b, design-system D94): its page arrow before its
-// tags, so they end where every row's tags end, and the guide of what is
-// under it from under its bullet, beside its passage, however many lines
-// the passage runs to (your Inbox, 2026-10-17).
+// A clipping's row (MD2b, design-system D94): its page arrow after its
+// passage's last word (TASKS.md, Outliner, 2026-10-18), and the guide of
+// what is under it from under its bullet, beside its passage, however many
+// lines the passage runs to (your Inbox, 2026-10-17).
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,17 +19,32 @@ ${drawer('cr000000-0000-4000-a000-000000000001', ':KIND: quote\n:NOTER_PAGE: 3\n
 ${drawer('00000000-0000-0000-0000-000000000004')}*** clip
 ${drawer('cr000000-0000-4000-a000-0000000000c1', ':COLOR: red\n')}`
 
-test('a clipping’s arrow comes before its tags, and its guide starts under its bullet', async () => {
+/** Where a pill's text ends: the right edge, top and bottom of its last line. */
+const pillEnd = (pill: import('@playwright/test').Locator) => pill.evaluate((el) => {
+  const rects = [...el.getClientRects()].filter((r) => r.width > 0)
+  const last = rects[rects.length - 1]!
+  return { right: last.right, top: last.top, bottom: last.bottom, lines: rects.length }
+})
+
+test('a clipping’s arrow follows its passage’s last word, and its guide starts under its bullet', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
     const clip = page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row.is-quote-block') }).first()
     const row = clip.locator(':scope > .outline-item-row')
-    // The arrow first in the tags' group, the tag after it.
-    await expect(row.locator('.block-tags > .quote-page-mark')).toHaveCount(1)
-    const order = await row.locator('.block-tags').evaluate((g) => [...g.children].map((c) => c.className.split(' ')[0]))
-    expect(order[0]).toBe('quote-page-mark')
+    // The arrow is the pill's, after its last line; the tags stand alone at the right.
+    const arrow = row.locator('.pill-widget .pill-widget-after > .quote-page-mark')
+    await expect(arrow).toHaveCount(1)
+    await expect(row.locator('.block-tags > .quote-page-mark')).toHaveCount(0)
+    await expect(row.locator('.block-tags .block-tag')).toHaveCount(1)
+    const end = await pillEnd(row.locator('.clone-pill'))
+    expect(end.lines).toBe(2)
+    const a = (await arrow.boundingBox())!
+    expect(a.x).toBeGreaterThan(end.right)
+    expect(a.x).toBeLessThan(end.right + 12)
+    expect(a.y + a.height / 2).toBeGreaterThan(end.top)
+    expect(a.y + a.height / 2).toBeLessThan(end.bottom)
     // Opened, the guide runs from under the bullet, beside the passage.
     await clip.locator('.outline-item-bullet').first().click()
     await expect(page.locator('.block-editor-input', { hasText: /^under the clip$/ })).toBeVisible()
@@ -43,6 +58,29 @@ test('a clipping’s arrow comes before its tags, and its guide starts under its
     expect(guide.height).toBeGreaterThan(40)
     expect(guide.top).toBeGreaterThan(guide.bulletCenter)
     expect(guide.top).toBeLessThan(guide.bulletCenter + 12)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a press beside a wrapped clipping’s last line puts the caret after it; a press on its text selects it', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator('.outline-item-row.is-quote-block').first()
+    const widget = row.locator('.pill-widget')
+    const end = await pillEnd(row.locator('.clone-pill'))
+    expect(end.lines).toBe(2)
+    // Right of the last line, past the arrow: the caret after the pill.
+    // The pill's box is as wide as its first line, so this press selected it.
+    await page.mouse.click(end.right + 60, (end.top + end.bottom) / 2)
+    await expect(widget).toBeFocused()
+    await expect(widget).toHaveAttribute('data-slot', 'caretRight')
+    // On the text of its first line: the pill.
+    const pill = (await row.locator('.clone-pill').boundingBox())!
+    await page.mouse.click(pill.x + 40, pill.y + 8)
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
   } finally {
     await ws.close()
   }

@@ -2251,9 +2251,10 @@ function OutlineItemRow({
   // The fields its list shows (`:SHOW:`), at the row's end: after its tags,
   // inside their group, so the two wrap together and stay pushed right.
   const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} /> : null
-  // A clipping's mark (MD2b): before its tags, or pushed right where it has
-  // none, placed as the reference count is, before it.
-  const quoteTools = isQuoteKind && decoration.editors ? (
+  // A clipping's mark (MD2b): after its passage, carried by the pill, so it
+  // follows the passage's last word, as on the clipping's page (TASKS.md,
+  // Outliner, 2026-10-18). A quote made by hand has no place to open.
+  const quoteTools = isQuoteKind && decoration.editors && noterPage(codeSource.clipPlace) !== null ? (
     <QuoteBlockTools
       blockId={item.block.id}
       clipPlace={codeSource.clipPlace}
@@ -3089,6 +3090,7 @@ function OutlineItemRow({
                   onChipClick={clickCloneChip}
                   onChipRename={renameChip}
                   chipOpen={cloneChipOpen}
+                  after={quoteTools ?? undefined}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
               </div>
@@ -3170,9 +3172,6 @@ function OutlineItemRow({
           )}
           {shownTags.length > 0 && (
             <div className="block-tags">
-              {/* A clipping's mark before its tags, so they end where every
-                  row's tags end (your Inbox, 2026-10-17). */}
-              {quoteTools}
               {shownTags.map((tag) => (
                 <TagChip
                   key={tag}
@@ -3231,8 +3230,6 @@ function OutlineItemRow({
               onClose={closeSelectionMention}
             />
           )}
-          {/* With no tags, a clipping's mark stands alone, pushed right. */}
-          {shownTags.length === 0 && quoteTools}
           {decoration.referenceCount && badgeCount > 1 && item.placement && (
             <BlockReferenceBadge
               placementId={item.placement.id}

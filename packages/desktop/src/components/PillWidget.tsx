@@ -21,6 +21,37 @@ import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 // materializes the space in stored content.
 type Slot = 'caretLeft' | 'selected' | 'caretRight'
 
+type LineBox = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>
+
+/**
+ * The slot a press at (x, y) takes, from the pill's boxes, one per line. A
+ * wrapped pill's bounding box is as wide as its widest line, so a press
+ * right of a shorter last line fell inside it and selected the pill, and
+ * only a press beside the first line put the caret there (TASKS.md,
+ * Outliner, 2026-10-18). The press reads the line at its height, or the
+ * nearest: left of the first line is the left slot, right of any line the
+ * right one.
+ */
+export function slotAt(lines: readonly LineBox[], x: number, y: number): Slot {
+  let at = -1
+  let nearest = Infinity
+  lines.forEach((line, i) => {
+    const off = y < line.top ? line.top - y : y > line.bottom ? y - line.bottom : 0
+    if (off < nearest) {
+      nearest = off
+      at = i
+    }
+  })
+  const line = lines[at]
+  if (line === undefined) return 'selected'
+  if (at === 0 && x < line.left) return 'caretLeft'
+  if (x > line.right) return 'caretRight'
+  return 'selected'
+}
+
+/** The pill's boxes, one per line it runs over. */
+const lineBoxes = (pill: HTMLElement): DOMRect[] => [...pill.getClientRects()].filter((r) => r.width > 0)
+
 export interface PillWidgetProps {
   // Canonical content the pill displays (rendered via renderLinksHTML).
   content: string
@@ -147,12 +178,15 @@ export function PillWidget({
     let enter = el.dataset.enterSlot
     const enterX = el.dataset.enterX
     delete el.dataset.enterX
-    const pill = pillRef.current?.getBoundingClientRect()
-    if (!readOnly && enterX !== undefined && pill && (enter === 'left' || enter === 'right')) {
+    const lines = pillRef.current ? lineBoxes(pillRef.current) : []
+    const first = lines[0]
+    const last = lines[lines.length - 1]
+    if (!readOnly && enterX !== undefined && first && last && (enter === 'left' || enter === 'right')) {
       const x = Number(enterX)
-      // A control after the pill is attached to it: the right caret stands after both.
-      const right = (el.querySelector('[data-pill-after]') ?? pillRef.current)!.getBoundingClientRect().right
-      enter = Math.abs(x - pill.left) <= Math.abs(x - right) ? 'left' : 'right'
+      // A control after the pill is attached to it: the right caret stands
+      // after both, at the end of the pill's last line.
+      const right = el.querySelector('[data-pill-after]')?.getBoundingClientRect().right ?? last.right
+      enter = Math.abs(x - first.left) <= Math.abs(x - right) ? 'left' : 'right'
       keepVerticalGoal({ node: el, offset: enter === 'left' ? 0 : 1 }, x)
     }
     if (readOnly) setSlot('selected')
@@ -173,7 +207,7 @@ export function PillWidget({
   }, [])
   useEffect(() => cancelPendingLink, [cancelPendingLink])
 
-  // Click maps to a slot by comparing the click x to the pill's box.
+  // Click maps to a slot by comparing the click to the pill's line beside it (`slotAt`).
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
     // The control after the pill takes its own press.
     if ((e.target as HTMLElement).closest('[data-pill-after]')) return
@@ -239,10 +273,7 @@ export function PillWidget({
     if (readOnly) { setSlot('selected'); return }
     const pill = pillRef.current
     if (!pill) return
-    const rect = pill.getBoundingClientRect()
-    if (e.clientX < rect.left) setSlot('caretLeft')
-    else if (e.clientX > rect.right) setSlot('caretRight')
-    else setSlot('selected')
+    setSlot(slotAt(lineBoxes(pill), e.clientX, e.clientY))
   }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick])
 
   // The chip is drawn from the content's HTML, so its open mark is set on it
@@ -255,6 +286,8 @@ export function PillWidget({
   }, [chipOpen, content])
 
   const handleDoubleClick = useCallback((e: ReactMouseEvent) => {
+    // The control after the pill keeps its own presses, a double one too.
+    if ((e.target as HTMLElement).closest('[data-pill-after]')) return
     const chip = onChipRename ? (e.target as HTMLElement).closest<HTMLElement>('.file-chip[data-file-path]') : null
     if (chip && onChipRename) {
       onChipRename(chip)

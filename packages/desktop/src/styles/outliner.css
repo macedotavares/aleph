@@ -2117,23 +2117,14 @@ code.inline-code {
   padding-left: var(--space-3);
 }
 
-/* A clipping's mark (MD2b): an arrow at the row's right that opens the PDF
-   at the clipping's place, placed as the reference count is (the first
-   line's centre, a 20px box pushed right), before it. */
-/* Before a clipping's tags, inside their group: the group lines up with
-   the first text line and pushes right, so the mark takes neither. */
-.block-tags > .quote-page-mark {
-  margin: 0;
-  align-self: center;
-}
-
+/* A clipping's mark (MD2b): an arrow after the passage, carried by its pill
+   (`.pill-widget-after`), so it follows the passage's last word, as on the
+   clipping's page (TASKS.md, Outliner, 2026-10-18). */
 .quote-page-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
-  margin-top: calc(var(--row-first-line-center) - 10px);
-  margin-left: auto;
+  margin: 0 0 0 var(--space-2);
   height: 20px;
   width: 20px;
   padding: 0;
@@ -2158,11 +2149,6 @@ code.inline-code {
 .quote-page-mark.is-missing {
   color: var(--ink-ghost);
   cursor: default;
-}
-
-/* Beside the reference count, which keeps the right edge. */
-.quote-page-mark + .block-reference-count {
-  margin-left: 4px;
 }
 
 /* Sixteen languages and Auto: the picker scrolls in a short window. */

@@ -53,8 +53,10 @@ const slot = (): string | null =>
  * "inside" the pill and the three slots collapse into one.
  */
 function measurePill(left: number, right: number): void {
-  pill().getBoundingClientRect = () =>
-    ({ left, right, top: 0, bottom: 20, width: right - left, height: 20, x: left, y: 0 }) as DOMRect
+  const box = { left, right, top: 0, bottom: 20, width: right - left, height: 20, x: left, y: 0 } as DOMRect
+  pill().getBoundingClientRect = () => box
+  // One line: the press reads the pill's box per line (`slotAt`).
+  pill().getClientRects = () => [box] as unknown as DOMRectList
 }
 
 describe('clicking inside a clone pill', () => {

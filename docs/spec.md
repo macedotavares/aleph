@@ -605,9 +605,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   Backspaces delete it, and typing beside it makes the row a new block
   holding the link and the text, the clipping filed in the Library with
   its rows and its PDF, still among the PDF's Clippings; its passage
-  sits in from a left rule, and an arrow at its right, beside the
-  reference count, opens the viewer at the clipping's place, wherever the
-  row is. Every clipping of a PDF is marked on its page whenever the viewer
+  sits in from a left rule, and an arrow after its last word opens the
+  viewer at the clipping's place, wherever the row is; a press beside any
+  line of a wrapped passage puts the caret beside it. Every clipping of a PDF is marked on its page whenever the viewer
   opens it, its passage found in the text layer; the clipping opened on
   pulses. A hoisted PDF lists its clippings under References, wherever they
   are. A link to a clipping ends in a quote mark, and a clipping's own page
