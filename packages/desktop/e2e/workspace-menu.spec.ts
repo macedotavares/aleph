@@ -39,6 +39,9 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
     const titles = await page.locator('.workspace-menu [title]').evaluateAll(els => els.map(e => e.getAttribute('title')))
     expect(titles.filter(t => t?.includes('/'))).toEqual([])
 
+    // The menu grows from its anchor (`aleph-pop`): measured mid-growth, the
+    // two boxes come from two frames of it and stand a few pixels apart.
+    await page.locator('.workspace-menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     const tick = (await rows.nth(0).locator('.app-menu-check').boundingBox())!
     const cross = (await rows.nth(1).locator('.recent-workspace-forget').boundingBox())!
     expect(tick.x + tick.width / 2).toBeCloseTo(cross.x + cross.width / 2, 0)
