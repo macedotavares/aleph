@@ -98,8 +98,9 @@ ${drawer('00000000-0000-0000-0000-000000000008')}${MANY}`)
     await expect(editor(page, 'r250')).toHaveCount(0)
     await editor(page, 'r0').click()
     await runCollapseAll(page)
-    await toBottom()
-    await expect(editor(page, 'r250')).toBeVisible()
+    // One jump can stop short of the end: in 2 runs of 6 the view stood
+    // near r215, the window mounting r193 to r237, so it jumps until r250 is in.
+    await expect.poll(async () => { await toBottom(); return editor(page, 'r250').isVisible() }).toBe(true)
     await expect(editor(page, 'r250 child')).toHaveCount(0)
   } finally {
     await ws.close()
