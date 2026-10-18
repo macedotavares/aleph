@@ -694,8 +694,8 @@ function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'tod
   return (
     <>
       {items.length === 0
-        ? <AddBlockRow onAdd={append} onType={type} arrowStop stopKey={stopKey} />
-        : <AddBlockRow onAdd={append} />}
+        ? <AddBlockRow onAdd={append} onType={type} arrowStop stopKey={stopKey} makesRow />
+        : <AddBlockRow onAdd={append} makesRow />}
       <DayWalks date={date} onHoist={onHoist} />
       <ReferencesSection
         blockId={day.blockId}
@@ -738,6 +738,7 @@ const EmptyDay = memo(function EmptyDay({ iso, today, refresh }: EmptyDayProps) 
   return (
     <div className="day-stream-day is-empty">
       <div className="day-heading-label">{dayName(iso, null, today)}</div>
+      {/* Its click holds the keys already (`add`): no `makesRow`. */}
       <AddBlockRow onAdd={add} onType={type} arrowStop stopKey={emptyDayKey(iso)} />
     </div>
   )

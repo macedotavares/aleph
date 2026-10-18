@@ -153,7 +153,7 @@ export function PortalView({
           // Always show an "add child" row at the bottom of the portal —
           // it's the affordance that makes the panel useful for childless,
           // property-less nodes (where it'd otherwise be a no-op view).
-          belowSlotAppend={<AddBlockRow onAdd={handleAddChild} />}
+          belowSlotAppend={<AddBlockRow onAdd={handleAddChild} makesRow />}
         />
         </ExpansionDepthBoundary>
       </CollapseProvider>

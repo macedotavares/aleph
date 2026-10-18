@@ -1138,8 +1138,8 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         // With no rows, the + is where the caret goes from the title: an
         // arrow stop that takes the first keystroke.
         items.length === 0
-          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop stopKey={addStopKey} onAttachFiles={handleAttachFiles} />
-          : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} />
+          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop stopKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
+          : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
       )}
     </>
   )

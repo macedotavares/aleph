@@ -6,6 +6,7 @@ import { motion } from 'motion/react'
 import type { SavedAsset } from '@aleph/shared'
 import { SPRING } from '../lib/motion.js'
 import { typesCharacter } from '../lib/keys.js'
+import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowTravel } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -77,7 +78,17 @@ interface AddBlockRowProps {
    * outline's end.
    */
   onAttachFiles?: ((saved: SavedAsset[]) => void | Promise<void>) | undefined
+  /**
+   * A click makes a row in the outline and puts the caret in it: what is
+   * typed meanwhile is held for that row (`lib/held-keys.ts`). Typed on the
+   * page while the row was being made, the first key started a row of its
+   * own, the focus keeper's at the page's end (2026-10-18).
+   */
+  makesRow?: boolean | undefined
 }
+
+/** A row's own editor, the one a made row puts the caret in: no title. */
+const isRowEditor = (el: HTMLElement) => el.dataset.blockId !== undefined && el.dataset.titleRow === undefined
 
 // Affordance for "create a new block at the end of this list". Mirrors the
 // outline-item-row layout so the + bullet sits in the same column as sibling
@@ -85,7 +96,7 @@ interface AddBlockRowProps {
 // `layout="position"` and `layoutDependency` match BlockRowShell, so when a
 // click inserts a block above it the "+" slides down with the sibling rows,
 // and it stays put when anything else moves it.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles, stopKey }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles, stopKey, makesRow = false }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   // A typable row is a keyboard stop in the visible-rows model, listed by
@@ -175,7 +186,12 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation()
-          void onAdd()
+          if (makesRow) {
+            // The row it makes: the press keeps the caret where it was, in a
+            // row whose editor isn't the new one's.
+            const before = document.activeElement
+            void typeHeldKeysInto((el) => isRowEditor(el) && el !== before, async () => { await onAdd() })
+          } else void onAdd()
         }}
         onContextMenu={
           onAttachFiles === undefined
