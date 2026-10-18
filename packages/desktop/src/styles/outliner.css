@@ -6286,6 +6286,8 @@ button.day-heading-label:hover {
    showing takes the sidebar's selected fill and full ink; its × shows on
    the tab under the pointer and on the active one. */
 .titlebar-tabs {
+  /* A closing tab leaves popped out of the row, placed against it. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -6307,6 +6309,8 @@ button.day-heading-label:hover {
   border-radius: var(--radius-sm);
   color: var(--ink-muted);
   flex: 0 1 auto;
+  /* Its fill and ink as it turns active or comes under the pointer (motion rule 6). */
+  transition: background-color var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
 
 .titlebar-tab:hover {

@@ -257,3 +257,47 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
     await ws.close()
   }
 })
+
+// A tab's motion (design-system D73, motion rules 4 to 6): a tab that comes
+// fades in, one that goes fades out while the tabs after it move up at once.
+test('a tab fades in as it comes, and the tabs after a closed one move up as it fades', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Project').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    // Each tab's opacity and left edge on every frame for `ms`.
+    const frames = (ms: number) => page.evaluate((ms) => new Promise<Array<Array<[number, number]>>>((resolve) => {
+      const out: Array<Array<[number, number]>> = []
+      const end = performance.now() + ms
+      const tick = () => {
+        out.push([...document.querySelectorAll<HTMLElement>('.titlebar-tab')].map((e) => [+getComputedStyle(e).opacity, Math.round(e.getBoundingClientRect().x)]))
+        if (performance.now() < end) requestAnimationFrame(tick)
+        else resolve(out)
+      }
+      requestAnimationFrame(tick)
+    }), ms)
+
+    // Back on Home's tab, whose Notes opens the third, after it.
+    await page.keyboard.press('Control+Tab')
+    await expect(text(page, 'Notes')).toBeVisible()
+    await page.waitForTimeout(400)
+    let sampled = frames(600)
+    await text(page, 'Notes').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+    // Three tabs, the new one after Home: on some frame it is part-way in.
+    expect((await sampled).some((f) => f.length === 3 && f[1]![0] > 0.05 && f[1]![0] < 0.95)).toBe(true)
+    await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+
+    const last = (await page.locator('.titlebar-tab').nth(2).boundingBox())!.x
+    sampled = frames(500)
+    await page.locator('.titlebar-tab').nth(1).locator('.titlebar-tab-close').click({ force: true })
+    // While Notes fades, Project is already on its way left.
+    expect((await sampled).some((f) => f.length === 3 && f[1]![0] < 0.9 && f[1]![0] > 0 && f[2]![1] < last - 2)).toBe(true)
+    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+  } finally {
+    await ws.close()
+  }
+})

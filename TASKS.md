@@ -169,8 +169,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [x] [BUG] A press on a tab outside its title's text did nothing: above and below the title, and in the tab's padding. Filed 2026-10-18, from your Inbox ("Not every point in div.titlebar-tab is clickable.").
   Claude, filing: the tab is 32 px tall and its title button only as tall as its text. In progress the same night: the whole tab takes the press, its × its own.
   Status: fixed 2026-10-18: the whole tab takes the press, its × its own; the title stays the button the keyboard reaches (`e2e/tabs-and-windows.spec.ts` presses a tab's corner).
-- [ ] [IMPROVEMENT] A tab changes its look with a transition: its fill as it turns active, a tab arriving and leaving. Filed 2026-10-18, from your Inbox (part of "related to previous item: tabs change appearance abruptly too. I'm sure some transition could be implemented without making it feel sluggish.").
+- [x] [IMPROVEMENT] A tab changes its look with a transition: its fill as it turns active, a tab arriving and leaving. Filed 2026-10-18, from your Inbox (part of "related to previous item: tabs change appearance abruptly too. I'm sure some transition could be implemented without making it feel sluggish.").
   Claude, filing: by motion rule 6 a selected state changes instantly or over `quick` (120 ms), and by rule 4 an entrance takes `base`, an exit `quick`. The active fill can fade over `quick`, a new tab arrive at `base` and a closed one leave at `quick`, the tabs beside them moving on the row spring (rule 5).
+  Status: done 2026-10-18, autopilot: as filed, checked frame by frame in the hidden app: the fill fades over 120 ms at a switch (the view's fade doesn't stall it), a new tab fades in over 180 ms while the tabs after it slide aside, a closed one fades over 120 ms while the tabs after it slide in at once (design-system D73; `e2e/tabs-and-windows.spec.ts`). The bar's first two tabs still appear with it, at once.
 
 ### Styling
 
