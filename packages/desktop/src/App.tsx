@@ -794,7 +794,7 @@ function SidePane({ onClose }: { onClose: () => void }) {
   const title = useViewTitle(view)
   const scope = useHistory().state?.opened?.scope ?? 'today'
   useEffect(() => {
-    register({ jumpToBlock: (id) => jumpToBlock(id, 'link'), back: navigateBack, forward: navigateForward })
+    register({ jumpToBlock: async (id) => { await jumpToBlock(id, 'link') }, back: navigateBack, forward: navigateForward })
   }, [register, jumpToBlock, navigateBack, navigateForward])
   useEffect(() => () => register(null), [register])
   return (

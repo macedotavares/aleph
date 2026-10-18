@@ -428,6 +428,19 @@ As above, with these facts from the build:
   node's newest version at or before the one on screen), so Older and
   Newer step that page. They opened the first node again. A ghost row's
   page keeps the bar's node.
+- **A past version's days and path** (2026-10-18, your report and
+  answers). Its copy of the index finds a day and never makes one
+  (`Ctx.pastVersion`): Previous day, Today and Next day had made days there,
+  pages nothing real holds, whose history was one version long and which
+  Close couldn't open. On a day's page the buttons and the picker reach
+  only the days the version holds (`list_calendar_days`, read from it), the
+  rest greyed out. A path's ancestor the version doesn't hold yet keeps its
+  name of today (`history_today_block`), faded and leading nowhere, where it
+  read "…" and opened an empty page. Close lands on a live page always: the
+  page in view, else the node History opened on, else Home. Opening History
+  saves what waits and commits it first (`settleVersion`), so the newest
+  version is the page as you left it. The bar places itself by the version
+  on screen (`shown`), not by its last label.
 - **No row moves** in a past page: every row's drag is off
   (`data-dnd-disabled`), and Cmd+Z does nothing while a version is in view.
 - Tests: `version-page.test.ts` (6), `restore.test.ts` (8),

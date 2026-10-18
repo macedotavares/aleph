@@ -30,6 +30,12 @@ export interface HistoryState {
   /** The version in view, 0 the newest. */
   index: number
   opened: OpenedVersion | null
+  /**
+   * The version on screen, as it was opened: the bar's list can change
+   * under it (a link followed to another page), and the page still shows
+   * this one.
+   */
+  shown: { commit: string; at: number } | null
 }
 
 interface HistoryContextValue {
@@ -84,7 +90,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state)
   stateRef.current = state
   const { bump: bumpNow } = useDataVersion()
-  const { jumpToBlock: jumpNow, view } = useNavigationContext()
+  const { jumpToBlock: jumpNow, navigateToSection: navigateToSectionNow, view } = useNavigationContext()
   const viewRef = useRef(view)
   viewRef.current = view
   // Read through refs, so the actions stay the same functions for the session.
@@ -93,6 +99,9 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   const bumpRef = useRef(bumpNow)
   bumpRef.current = bumpNow
   const jumpToBlock = useCallback((id: string, via: 'link') => jumpRef.current(id, via), [])
+  const sectionRef = useRef(navigateToSectionNow)
+  sectionRef.current = navigateToSectionNow
+  const navigateToSection = useCallback((section: 'home') => sectionRef.current(section), [])
   const bump = useCallback(() => bumpRef.current(), [])
 
   /** The node in view: what Restore restores and Close returns to. */
@@ -112,7 +121,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       const opened = await localDataService.historyOpen(version.commit, s.node)
       if (opened === null) return
       setHistoryScope(opened.scope)
-      setState({ ...s, index, opened })
+      setState({ ...s, index, opened, shown: { commit: version.commit, at: version.at } })
       document.documentElement.dataset['history'] = 'open'
       // Every list reads again, from the version.
       bump()
@@ -124,7 +133,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   const openHistory = useCallback(
     async (blockId: string) => {
       const versions = await localDataService.historyVersions(blockId)
-      const next: HistoryState = { node: blockId, versions, index: 0, opened: null }
+      const next: HistoryState = { node: blockId, versions, index: 0, opened: null, shown: null }
       stateRef.current = next
       setState(next)
       if (versions.length > 0) await show(0)
@@ -142,14 +151,16 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       stateRef.current = null
       await localDataService.historyClose().catch(() => {})
       bump()
+      // A live page, always: the page in view, else the node the history
+      // opened on, else Home. A node the past held and today doesn't has
+      // no page, and the jump to it went nowhere, leaving the past page's
+      // view on screen with nothing behind it (2026-10-18).
       const target = blockId ?? s?.node ?? null
-      if (target === null) return
-      await jumpToBlock(target, 'link').catch(async () => {
-        // A node the past held and today doesn't: back to the history's own.
-        if (s !== null && s.node !== target) await jumpToBlock(s.node, 'link').catch(() => {})
-      })
+      if (target !== null && (await jumpToBlock(target, 'link').catch(() => false))) return
+      if (s !== null && s.node !== target && (await jumpToBlock(s.node, 'link').catch(() => false))) return
+      navigateToSection('home')
     },
-    [bump, jumpToBlock],
+    [bump, jumpToBlock, navigateToSection],
   )
 
   const close = useCallback(() => leave(nodeInView()), [leave, nodeInView])
@@ -173,7 +184,8 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     const s = stateRef.current
     if (s === null || view.type !== 'block' || view.blockId.startsWith(GHOST_PREFIX) || view.blockId === s.node) return
     const node = view.blockId
-    const shown = s.versions[s.index]
+    // The version on screen, which the list may no longer name.
+    const shown = s.shown ?? s.versions[s.index]
     let cancelled = false
     void localDataService.historyVersions(node).then((versions) => {
       const now = stateRef.current

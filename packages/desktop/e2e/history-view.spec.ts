@@ -189,3 +189,91 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
     await ws.close()
   }
 })
+
+// A past version's days (your answers, 2026-10-18): its path names an
+// ancestor it doesn't hold by its name today, faded and leading nowhere; on
+// a day's page Previous day, Next day, Today and the picker reach only the
+// days it holds, the rest greyed out, and none is made; Close lands on a
+// live page.
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const dayAt = (offset: number) => {
+  const d = new Date()
+  d.setHours(12, 0, 0, 0)
+  d.setDate(d.getDate() + offset)
+  return d
+}
+const dayHeading = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${DAY_NAMES[d.getDay()]}`
+const dayLabel = (d: Date) => `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`
+
+test('a past version reaches only its own days, names what it lacks by today’s name, and Close lands on a live page', async () => {
+  // Two days ago, and today's month: today's day is made as the Calendar
+  // opens, after history starts, as yours was (two days ago may sit in the
+  // month before).
+  const before = dayAt(-2)
+  const today = dayAt(0)
+  const year = (d: Date) => `*** ${d.getFullYear()}\n${drawer(`h3000000-0000-4000-a000-00000000${d.getFullYear()}`)}`
+  const month = (d: Date, id: string) => `**** ${d.getFullYear()}-${pad2(d.getMonth() + 1)} ${MONTH_NAMES[d.getMonth()]}\n${drawer(id)}`
+  const sameMonth = before.getMonth() === today.getMonth()
+  const CAL = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}${year(today)}${sameMonth ? '' : month(before, 'h3000000-0000-4000-a000-000000000020')}${sameMonth ? '' : `***** ${dayHeading(before)}\n${drawer('h3000000-0000-4000-a000-000000000021')}****** two days ago\n${drawer('h3000000-0000-4000-a000-000000000022')}`}${month(today, 'h3000000-0000-4000-a000-000000000010')}${sameMonth ? `***** ${dayHeading(before)}\n${drawer('h3000000-0000-4000-a000-000000000021')}****** two days ago\n${drawer('h3000000-0000-4000-a000-000000000022')}` : ''}`
+  const ws = await launchWith(CAL)
+  try {
+    const { page } = ws
+    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayLabel(today)}`)
+    // A row made now: no version before this one holds it.
+    await page.locator('.outline-item-add-row').last().click()
+    await page.keyboard.type('made now')
+    // The keys wait for the new row; leaving it saves its version.
+    await expect(page.locator('.block-editor-input:focus')).toHaveText('made now')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1_500)
+    await row(page, 'made now').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    const older = page.locator('.history-bar .btn', { hasText: 'Older' })
+    while (await older.isEnabled()) {
+      await older.click()
+      await page.waitForTimeout(400)
+    }
+    await expect(page.locator('.history-bar-note')).toHaveText('Not in this version')
+
+    // History starts: today's day isn't in it yet. Its crumb keeps its name.
+    const absent = page.locator('.breadcrumb-bar .crumb--absent')
+    await expect(absent).toHaveText(dayLabel(today))
+    await expect(page.locator('.breadcrumb-bar button.crumb', { hasText: dayLabel(today) })).toHaveCount(0)
+
+    // A version that holds today's day: its page, its days.
+    const newer = page.locator('.history-bar .btn', { hasText: 'Newer' })
+    while (await page.locator('.history-bar-note').count()) {
+      await newer.click()
+      await page.waitForTimeout(400)
+    }
+    await page.locator('.breadcrumb-bar button.crumb').last().click()
+    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayLabel(today)}`)
+    const nav = (label: string) => page.locator('.calendar-nav .calendar-nav-btn', { hasText: label })
+    await expect(nav('Next day')).toBeDisabled()
+    await expect(nav('Today')).toBeDisabled()
+    // Previous day passes over yesterday, which the version doesn't hold.
+    await nav('Previous day').click()
+    await expect(page.locator('.section-title')).toHaveText(dayLabel(before))
+    await expect(nav('Previous day')).toBeDisabled()
+    await page.locator('.calendar-nav-pick').click()
+    const yesterday = dayAt(-1)
+    if (yesterday.getMonth() === before.getMonth()) {
+      await expect(page.locator('.calendar-date-picker-cell:not(.is-empty)', { hasText: new RegExp(`^${yesterday.getDate()}$`) })).toHaveClass(/is-absent/)
+    }
+    await page.keyboard.press('Escape')
+
+    // Close: a live page, its title there.
+    await page.locator('.history-bar .btn', { hasText: 'Close' }).click()
+    await expect(page.locator('.history-bar')).toHaveCount(0)
+    await expect(page.locator('.section-title')).toHaveText(dayLabel(before))
+    await expect(page.locator('.outliner .block-editor-input', { hasText: 'two days ago' })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

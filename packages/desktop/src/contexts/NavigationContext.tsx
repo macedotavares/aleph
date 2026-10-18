@@ -68,7 +68,8 @@ interface NavigationContextValue {
    * Opens a block from a gesture with no "from" in the outline: where it
    * lives, with no path. Back returns to the page you left.
    */
-  jumpToBlock: (blockId: string, via: JumpVia) => Promise<void>
+  /** Opens a block as a jump; false when it has no page (gone, or trashed). */
+  jumpToBlock: (blockId: string, via: JumpVia) => Promise<boolean>
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -426,7 +427,7 @@ export function NavigationProvider({
     if (next !== null) pushView(next, via)
   }, [pushView])
 
-  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia) => {
+  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia): Promise<boolean> => {
     let stack: string[]
     // A node with one place outside the Library and the pins opens through
     // it, with that place as the trail, tagged or not; one with several
@@ -438,7 +439,7 @@ export function NavigationProvider({
       sole = crumbs.solePlace !== undefined && crumbs.solePlace.length > 0
       stack = sole ? crumbs.solePlace! : crumbs.ancestors
     } catch {
-      return // In the trash, or gone: nowhere to open it.
+      return false // In the trash, or gone: nowhere to open it.
     }
     // The page's children and properties, read before it opens, so its
     // outline and Properties section land together, as on a hoist.
@@ -446,6 +447,7 @@ export function NavigationProvider({
     // A section's own anchor opens the section.
     if (stack.length === 0) navigateToBlock(blockId, [], 0, via)
     else navigateToBlock(blockId, stack, sole ? 0 : jumpPathFrom(stack), via)
+    return true
   }, [navigateToBlock, prefetchPage])
 
   // The stacks as of the last render, to choose whether a step fades.

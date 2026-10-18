@@ -124,7 +124,7 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
  * can't open. A section's crumb shows the section's icon in place of its
  * name (ST1), the name kept for the tooltip and screen readers.
  */
-export function CrumbItem({ label, onClick, section }: { label: string; onClick?: () => void; section?: Section | null }) {
+export function CrumbItem({ label, onClick, section, absent = false }: { label: string; onClick?: () => void; section?: Section | null; absent?: boolean }) {
   const shown = section
     ? <><SectionIcon section={section} /><span className="crumb-label-hidden">{label}</span></>
     : label.length > 30 ? label.slice(0, 30) + '…' : label
@@ -134,7 +134,12 @@ export function CrumbItem({ label, onClick, section }: { label: string; onClick?
       {onClick ? (
         <button className={className} onClick={onClick} title={label}>{shown}</button>
       ) : (
-        <span className={`${className} crumb--static`} title={label}>{shown}</span>
+        <span
+          className={`${className} crumb--static${absent ? ' crumb--absent' : ''}`}
+          title={absent ? `${label}: not in this version` : label}
+        >
+          {shown}
+        </span>
       )}
       <span className="crumb-sep"><Icon name="chevron_right" size={12} /></span>
     </span>

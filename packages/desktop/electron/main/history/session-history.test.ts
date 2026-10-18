@@ -141,6 +141,18 @@ describe('a session’s history', () => {
     expect(headText()).toContain('Saved before the row was left')
   })
 
+  it('opening History saves what waits and commits it first', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    await settled(s)
+    const before = subjects().length
+    updateBlock(s.getCtx()!, NOTE, 'Typed just before History opened', null)
+    // No second passes: the save is still waiting when History asks.
+    await s.getCtx()!.settleVersion!()
+    expect(subjects()).toHaveLength(before + 1)
+    expect(headText()).toContain('Typed just before History opened')
+  })
+
   it('commits every ten minutes of unbroken editing', async () => {
     vi.useFakeTimers()
     const s = start()

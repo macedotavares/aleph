@@ -55,6 +55,8 @@ export function subtreeIds(db: Database, rootId: string): Set<string> {
 /** `blockId`'s versions, newest first, with what each changed under it as it is now. */
 export async function nodeVersions(ctx: Ctx, blockId: string): Promise<NodeVersion[]> {
   if (ctx.history === undefined) return []
+  // The edit just made is a version before the list is read.
+  await ctx.settleVersion?.()
   const entries = await ctx.history.versionsOf(blockId)
   const under = subtreeIds(ctx.db, blockId)
   under.delete(blockId)

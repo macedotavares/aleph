@@ -32,6 +32,8 @@ export async function preloadBlock(id: string, versionOf: (topic: string) => num
 export function useBlock(id: string) {
   const version = useTopicVersion(`block:${id}`)
   const [block, setBlock] = useState<Block | null>(() => primedBlock(id, version))
+  // The read came back with no block: gone, or not in the past version in view.
+  const [missing, setMissing] = useState(false)
 
   const load = useCallback(() => {
     // An empty id is a caller with no block to read (a page that is no
@@ -43,12 +45,16 @@ export function useBlock(id: string) {
     localDataService.getBlock(id).then((b) => {
       primed.delete(id)
       setBlock(b)
-    }).catch(() => setBlock(null))
+      setMissing(false)
+    }).catch(() => {
+      setBlock(null)
+      setMissing(true)
+    })
   }, [id, version])
 
   useEffect(() => {
     load()
   }, [load])
 
-  return { block, reload: load }
+  return { block, reload: load, missing }
 }

@@ -42,10 +42,20 @@ export interface Ctx {
   /** The versions a node's history has open for reading (H2). */
   versions?: VersionIndexes
   /**
+   * The index is a past version's copy (H2): Aleph's upkeep runs on it, but
+   * a day is found, never made, so a page can't exist there alone.
+   */
+  pastVersion?: true
+  /**
    * You left a row: what you wrote becomes a version, at the save it waits
    * for, or now when nothing waits (docs/plans/history.md, When it commits).
    */
   cutVersion?: () => void
+  /**
+   * History is opening: a save still waiting goes now, and what the saves
+   * wrote becomes a version, so the newest version is the page as you left it.
+   */
+  settleVersion?: () => Promise<void>
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

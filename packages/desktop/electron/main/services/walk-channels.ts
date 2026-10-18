@@ -308,6 +308,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   history_open: READ,
   history_close: UPKEEP,
   history_cut: UPKEEP,
+  history_today_block: READ,
   history_restore: on('blockId'),
   history_undo_restore: RECEIPT,
   history_redo_restore: RECEIPT,

@@ -1,7 +1,7 @@
 import { useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useHistory } from '../contexts/HistoryContext.js'
+import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
 import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
@@ -15,7 +15,7 @@ import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
-import type { SearchQuery, WalkVia } from '@aleph/shared'
+import type { CalendarDay, SearchQuery, WalkVia } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -1210,6 +1210,11 @@ function PageViewLine({ blockId, parentBlockId }: { blockId: string; parentBlock
   )
 }
 
+/** A date as the calendar's days are keyed: \`2026-10-18\`. */
+function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }: CalendarTitleProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const addFirstChild = useAddFirstChild(hoistedBlockId)
@@ -1242,6 +1247,31 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     const path = await localDataService.getOrCreateDate(year, month, day)
     onNavigateToDate(path)
   }, [onNavigateToDate])
+
+  // In a past version the buttons and the picker reach only the days it
+  // holds, read from it, so nothing is made: getting a day made one in the
+  // version's copy, a page that exists nowhere, its history one version long
+  // (your answer, 2026-10-18). The days it lacks are greyed out.
+  const inPast = useHistoryInView()
+  const [pastDays, setPastDays] = useState<Map<string, CalendarDay> | null>(null)
+  useEffect(() => {
+    if (!inPast) return
+    let cancelled = false
+    void localDataService.listCalendarDays().then((days) => {
+      if (!cancelled) setPastDays(new Map(days.map((d) => [d.iso, d])))
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [inPast])
+  const pastIsos = useMemo(() => (pastDays === null ? [] : [...pastDays.keys()].sort()), [pastDays])
+  const currentIso = currentDate ? isoDate(currentDate) : null
+  const pastPrev = currentIso === null ? undefined : pastIsos.filter((iso) => iso < currentIso).at(-1)
+  const pastNext = currentIso === null ? undefined : pastIsos.find((iso) => iso > currentIso)
+  const pastToday = pastDays?.has(isoDate(new Date())) === true
+  const goToPastDay = useCallback((iso: string | undefined) => {
+    const day = iso === undefined ? undefined : pastDays?.get(iso)
+    if (day === undefined || !onNavigateToDate) return
+    onNavigateToDate({ dayId: day.blockId, monthId: day.monthId, yearId: day.yearId })
+  }, [pastDays, onNavigateToDate])
 
   // Anchor + open-state for the date-picker popover. We capture the button's
   // bounding rect at click-time so the picker can position itself relative
@@ -1350,17 +1380,29 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
       {showNav && (
         <div className="calendar-nav">
           {isDay && (
-            <button className="calendar-nav-btn" onClick={() => navigateByOffset(-1)}>Previous day</button>
+            <button
+              className="calendar-nav-btn"
+              disabled={inPast && pastPrev === undefined}
+              onClick={() => (inPast ? goToPastDay(pastPrev) : void navigateByOffset(-1))}
+            >
+              Previous day
+            </button>
           )}
           <button
             className="calendar-nav-btn calendar-nav-today"
-            onClick={navigateToToday}
-            disabled={isViewingToday}
+            onClick={() => (inPast ? goToPastDay(isoDate(new Date())) : void navigateToToday())}
+            disabled={isViewingToday || (inPast && !pastToday)}
           >
             Today
           </button>
           {isDay && (
-            <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
+            <button
+              className="calendar-nav-btn"
+              disabled={inPast && pastNext === undefined}
+              onClick={() => (inPast ? goToPastDay(pastNext) : void navigateByOffset(1))}
+            >
+              Next day
+            </button>
           )}
           <button
             ref={pickerButtonRef}
@@ -1377,9 +1419,11 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
         <CalendarDatePicker
           anchorRect={pickerAnchor}
           selected={currentDate}
+          {...(inPast ? { isDayOpen: (y: number, m: number, d: number) => pastDays?.has(isoDate(new Date(y, m - 1, d))) === true } : {})}
           onPick={(y, m, d) => {
             closePicker()
-            void navigateToDate(y, m, d)
+            if (inPast) goToPastDay(isoDate(new Date(y, m - 1, d)))
+            else void navigateToDate(y, m, d)
           }}
           onClose={closePicker}
           triggerRef={pickerButtonRef}

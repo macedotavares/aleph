@@ -501,6 +501,7 @@ export class RecordedLocalDataService implements LocalDataService {
   historyOpen(commit: string, blockId: string) { return this.raw.historyOpen(commit, blockId) }
   historyClose() { return this.raw.historyClose() }
   historyCut() { return this.raw.historyCut() }
+  historyTodayBlock(id: string) { return this.raw.historyTodayBlock(id) }
   // One undo step (H2): the receipt holds the rows before and after.
   async restoreVersion(scope: string, blockId: string) {
     const receipt = await this.raw.restoreVersion(scope, blockId)

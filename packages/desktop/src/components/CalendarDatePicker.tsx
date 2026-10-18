@@ -34,6 +34,9 @@ interface CalendarDatePickerProps {
   // continuous calendar's controls, on the sticky trail, VZ2), and the
   // list's own settling scrolls, which closed it as it opened.
   keepOnScroll?: boolean
+  // Which days can be picked; the rest are greyed out (a past version's
+  // days, 2026-10-18). Every day when absent.
+  isDayOpen?: (year: number, month: number, day: number) => boolean
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -62,6 +65,7 @@ export function CalendarDatePicker({
   header,
   footer,
   keepOnScroll = false,
+  isDayOpen,
 }: CalendarDatePickerProps) {
   const today = new Date()
   const initial = selected ?? today
@@ -199,11 +203,13 @@ export function CalendarDatePicker({
           const isSelected =
             (!!selected && isSameDay(cellDate, selected)) || (!!rangeEnd && isSameDay(cellDate, rangeEnd))
           const inRange = !!selected && !!rangeEnd && cellDate > selected && cellDate < rangeEnd
+          const open = isDayOpen?.(viewYear, viewMonth + 1, cell.day) ?? true
           const cls = [
             'calendar-date-picker-cell',
             isToday ? 'is-today' : '',
             isSelected ? 'is-selected' : '',
             inRange ? 'is-in-range' : '',
+            open ? '' : 'is-absent',
           ].filter(Boolean).join(' ')
           const count = dayCounts.get(cell.day) ?? 0
           const density = densityFor(count)
@@ -212,6 +218,7 @@ export function CalendarDatePicker({
               key={i}
               type="button"
               className={cls}
+              disabled={!open}
               onClick={() => onPick(viewYear, viewMonth + 1, cell.day)}
             >
               <span className="calendar-date-picker-cell-num">{cell.day}</span>

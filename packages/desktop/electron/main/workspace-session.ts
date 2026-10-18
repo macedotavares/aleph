@@ -285,6 +285,20 @@ export function createWorkspaceSession(
       history.commitPending()
     }
 
+    // History opening lists what you just wrote: a save still waiting goes
+    // now (unless an outside edit waits on a question), and its version is
+    // committed before the list is read.
+    const settleVersion = async () => {
+      if (history === null || discarded) return
+      if (timer !== null && !asking && outsideQuestion() === null) {
+        clearTimeout(timer)
+        timer = null
+        save()
+      }
+      history.commitPending()
+      await history.settled()
+    }
+
     /** Render what changed and write it. */
     const save = () => {
       const start = performance.now()
@@ -490,6 +504,7 @@ export function createWorkspaceSession(
         db,
         requestOrgSync,
         cutVersion,
+        settleVersion,
         ...(semantic === null ? {} : { semantic }),
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),

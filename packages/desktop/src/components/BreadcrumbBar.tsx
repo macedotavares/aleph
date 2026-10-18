@@ -5,8 +5,11 @@ import { ANCHOR_LABELS,
   displayTagName,
   type CalendarLevel,
 } from '@aleph/shared'
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Block } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
+import { useHistoryInView } from '../contexts/HistoryContext.js'
+import { localDataService } from '../services/local-data-service.js'
 import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
 import { anchorSection } from '../lib/sections.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
@@ -27,8 +30,29 @@ interface CrumbProps {
   isTag?: boolean
 }
 
+/**
+ * A crumb's block as it is today, when the past version in view doesn't hold
+ * it yet: the path keeps its name, faded, and leads nowhere, where it read
+ * "…" and opened an empty page (your answer, 2026-10-18).
+ */
+function useTodayBlock(blockId: string | null): Block | null {
+  const [today, setToday] = useState<Block | null>(null)
+  useEffect(() => {
+    if (blockId === null) return
+    let cancelled = false
+    void localDataService.historyTodayBlock(blockId).then((b) => {
+      if (!cancelled) setToday(b)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [blockId])
+  return blockId === null ? null : today
+}
+
 function Crumb({ blockId, rootId, calendarLevel, isTag = false, onClick }: CrumbProps) {
-  const { block } = useBlock(blockId)
+  const { block: shown, missing } = useBlock(blockId)
+  const absent = useHistoryInView() && missing && blockId !== rootId
+  const today = useTodayBlock(absent ? blockId : null)
+  const block = shown ?? today
   const raw = block?.content?.trim() || '…'
 
   let label: string
@@ -59,6 +83,7 @@ function Crumb({ blockId, rootId, calendarLevel, isTag = false, onClick }: Crumb
     }
   }
 
+  if (absent) return <CrumbItem label={label} absent />
   return <CrumbItem label={label} section={blockId === rootId ? anchorSection(rootId) : null} onClick={onClick} />
 }
 

@@ -770,6 +770,13 @@ body.outliner-dnd-active * {
   color: var(--ink-faint);
 }
 
+/* In a past version, a place the version doesn't hold yet: named as it is
+   today, faded, leading nowhere (D62). */
+.crumb--absent,
+.crumb--absent:hover {
+  color: var(--ink-ghost);
+}
+
 /* Walking a trail (`TrailBar.tsx`, TR1): under a stop's path, Previous,
    the trail's name with the stop's place on it, and Next. The name is a
    crumb: it opens the trail's page. */
@@ -4336,6 +4343,14 @@ code.inline-code {
 
 .calendar-date-picker-cell.is-empty:hover {
   background: none;
+}
+
+/* A day a past version doesn't hold: greyed out, not picked (D62). */
+.calendar-date-picker-grid .calendar-date-picker-cell.is-absent,
+.calendar-date-picker-grid .calendar-date-picker-cell.is-absent:hover {
+  color: var(--ink-ghost);
+  background: none;
+  cursor: default;
 }
 
 .calendar-date-picker-cell.is-today {

@@ -227,6 +227,8 @@ export interface LocalDataService {
   historyClose(): Promise<void>
   /** A row was left: what was written in it becomes a version of the history, sent after its last save. */
   historyCut(): Promise<void>
+  /** A block as it is today, while a past version is in view; null when gone. */
+  historyTodayBlock(id: string): Promise<Block | null>
   /** Restore the node's page from the version in `scope`, inside the page. */
   restoreVersion(scope: string, blockId: string): Promise<RestoreReceipt>
   undoRestoreVersion(receipt: RestoreReceipt): Promise<void>
@@ -505,6 +507,7 @@ class ElectronLocalDataService implements LocalDataService {
   historyOpen(commit: string, blockId: string) { return ipc.historyOpen(commit, blockId) }
   historyClose() { return ipc.historyClose() }
   historyCut() { return ipc.historyCut() }
+  historyTodayBlock(id: string) { return ipc.historyTodayBlock(id) }
   restoreVersion(scope: string, blockId: string) { return touchesLibrary(ipc.historyRestore(scope, blockId)) }
   undoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyUndoRestore(receipt)) }
   redoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyRedoRestore(receipt)) }

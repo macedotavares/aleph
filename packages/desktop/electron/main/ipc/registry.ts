@@ -286,6 +286,16 @@ export const HANDLERS: Record<string, Handler> = {
   history_open: (c, x) => c.versions?.openVersion(a(x, 'commit'), a(x, 'blockId')) ?? null,
   history_close: c => c.versions?.closeAll(),
   history_cut: c => c.cutVersion?.(),
+  // A block as it is today, read while a past version is in view (history_
+  // calls answer from the live workspace): a past page's path names an
+  // ancestor the version doesn't hold by its name today. Null when gone.
+  history_today_block: (c, x) => {
+    try {
+      return blocks.getBlock(c, a(x, 'id'))
+    } catch {
+      return null
+    }
+  },
   history_restore: (c, x) => {
     if (c.versions === undefined) throw new Error('No history in this session')
     const version = c.versions.cleanDb(a(x, 'scope'))

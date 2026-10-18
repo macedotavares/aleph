@@ -89,6 +89,6 @@ export class VersionIndexes {
     runMigrations(db)
     seedIfNeeded(db)
     this.load(db, text)
-    return { db, requestOrgSync: () => {}, workspace: this.workspace }
+    return { db, requestOrgSync: () => {}, workspace: this.workspace, pastVersion: true }
   }
 }

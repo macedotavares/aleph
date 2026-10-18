@@ -3457,8 +3457,13 @@ export function getOrCreateToday(ctx: Ctx): CalendarPath {
  * sidebar's Today button) shouldn't trigger lazy creation as a side effect.
  */
 export function peekToday(ctx: Ctx): CalendarPath | null {
+  return findDate(ctx, ...localToday())
+}
+
+/** A date's year, month and day blocks, if all three exist; nothing is made. */
+function findDate(ctx: Ctx, year: number, month: number, day: number): CalendarPath | null {
   const { db } = ctx
-  const [yearText, monthText, dayText] = calendarHeadings(...localToday())
+  const [yearText, monthText, dayText] = calendarHeadings(year, month, day)
 
   const yearId = findCalendarChild(db, DAYS_BLOCK_ID, 1, yearText)
   if (yearId === null) {
@@ -3497,6 +3502,14 @@ export function getOrCreateDate(
   month: number,
   day: number,
 ): CalendarPath {
+  // In a past version a day is found, never made: made there it was a page
+  // nothing real holds, which a step through the history then landed on
+  // with no way on, and Close couldn't open (2026-10-18).
+  if (ctx.pastVersion === true) {
+    const found = findDate(ctx, year, month, day)
+    if (found === null) throw AppError.notFound(`${year}-${month}-${day}, not in this version`)
+    return found
+  }
   const now = nowMs()
   const [yearText, monthText, dayText] = calendarHeadings(year, month, day)
 
