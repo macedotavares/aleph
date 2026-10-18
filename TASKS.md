@@ -15,6 +15,9 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
+- [BUG] the top bar of pdf viewer all but completely fuses with the chrome behind it.
+- [BUG] '/Users/migueltavares/Desktop/Screenshot 2026-10-18 at 22.38.59.png' why does one clipping have a regular bullet and the other a diamond? None of them show references when hoisted.
+
 ## Next up
 
 **[CRITICAL]** ✅ 2026-10-17: the continuous calendar slowing Aleph to a crawl with several levels open (Calendar & dates), three of its four ways built; the fourth, VZ3, is item 21 below, its questions answered 2026-10-18.
@@ -94,6 +97,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 - [ ] [BUG] A row under a node the Library holds opens with no path from Recent: the page of "Helena: Usam, mas de outra maneira…", a row of "Kickoff Aurora — transcrição", shows Calendar › 2026 › February › Tuesday, 10 February › Kickoff Aurora — transcrição when walked to, and nothing above its title when opened from Recent. Filed 2026-10-18, from your Inbox, with a screenshot of the page with its path ("when opened from the Recents sidebar section, this page loses its breadcrumbs. check for related issues that may have gone unnoticed so far.").
   Claude, filing, from your file (read only): the row has one place, under Kickoff, and Kickoff, tagged #reunião, lives in the Library with a link line under Tuesday, 10 February. Recent opens a node as Pinned, Cmd+F and a link do (`jumpToBlock`), through its one place outside the Library and the pins (your answer of 2026-10-08, `docs/plans/library-out-of-paths.md`); the row's own place is in the Library, under Kickoff, so it likely finds none and opens with no path; not reproduced yet. The lead: the sole place should be read through the nearest ancestor the Library holds, Kickoff's place under the day. Every way that jumps would show the same, which answers "related issues"; to check each (Recent, Pinned, Cmd+F, a link, the palette, History's Close) with a row under a Library node, and one under a node with two places outside it, which keeps no path by that answer.
+
+- [ ] [BUG] The PDF viewer's top bar all but fuses with the chrome behind it. Filed 2026-10-18, from your Inbox ("the top bar of pdf viewer all but completely fuses with the chrome behind it.").
+  Claude, filing: the bar (`.pdf-viewer-toolbar`, design-system D94) is `--surface` over a `--rule`, the sheet sitting on the lightbox's frosted backdrop over the window. To look at first, by screenshot in both themes and with your chrome colours: which edge goes, the bar against the backdrop around the sheet or against the pages below it.
 
 ### Properties & tags
 
