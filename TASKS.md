@@ -179,8 +179,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [FEATURE] Icons: an emoji or an icon on a node or a tag, shown beside its title and in its pills, as Notion's page icons are. A tag has a colour today. Filed 2026-10-07, from the comparison with other tools.
   Claude, 2026-10-07, filing: in the file, a drawer key (`:ICON:`), written only when set.
   Your answer, 2026-10-08: waits for phase 3, the first release: a Notion switcher's habit, designed then with the tag colours.
-- [ ] [IMPROVEMENT] Motion is part of every new piece of UI from its plan on, so no polish pass has to find it missing later. Filed 2026-10-18, from your Inbox (part of the tabs entry: "Update DESIGN.md so that this sort of polish is baked into every new feature's UI. I don't want to do huge regular UI-polish passes just because you forgot about it.").
+- [x] [IMPROVEMENT] Motion is part of every new piece of UI from its plan on, so no polish pass has to find it missing later. Filed 2026-10-18, from your Inbox (part of the tabs entry: "Update DESIGN.md so that this sort of polish is baked into every new feature's UI. I don't want to do huge regular UI-polish passes just because you forgot about it.").
   Claude, filing: the doc is `docs/design-system.md` (there's no DESIGN.md); its seven motion rules exist, and nothing asks a new feature to apply them. Two places to make them bind: a line in the design system's Motion section that every state a new UI shows or changes names its rule and its token, and a step in CLAUDE.md's "Before writing any code" for a UI change (its plan lists its states and their motion), with a check in the stage's review.
+  Status: done 2026-10-18, autopilot: the design system's Motion section now asks every new piece of UI to name its states and each one's rule and token, built and checked with it, and CLAUDE.md's "Before Writing Any Code" has the step (6), so every session reads it before a UI change.
 
 ### Org file & data integrity
 

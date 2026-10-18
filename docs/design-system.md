@@ -297,6 +297,15 @@ rule N".
 7. **Reduced motion keeps the meaning.** Travel and scale stop. Fades stay,
    at `quick`, since a dissolve still says what changed.
 
+**Every new piece of UI names its motion** (your word, 2026-10-18: polish is
+built in, never a later pass). Its plan, or its commit when it has no plan,
+lists each state it shows or changes (appearing, leaving, opening and
+closing, selected, hovered, moving) with the rule above and the token below
+each one takes; a state that changes at once says so, by rule 2 or 6. The
+build has every one of them, and its check looks at them: frames sampled
+while it moves, a screenshot of each state. A disclosure is a
+`CollapsibleBody`; a fill or a colour that changes tweens on `quick`.
+
 | Token | CSS | JS (`lib/motion.ts`) | For |
 |---|---|---|---|
 | quick | `--motion-quick` 120ms | `MOTION.quick` | Ambient state, exits, fades |

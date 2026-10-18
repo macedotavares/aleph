@@ -314,6 +314,10 @@ This extends the AI sandbox (spec §2, §16) to every outside source.
 3. Check that your approach conforms to all architectural rules above.
 4. Define shared types in `packages/shared/` before writing any implementation.
 5. If the task is ambiguous or has architectural implications, stop and ask.
+6. For anything the user sees, list its states and the motion each takes
+   (`docs/design-system.md`, Motion: every new piece of UI names its
+   motion) in its plan, or its commit when it has none, and build them
+   with it.
 
 ---
 
