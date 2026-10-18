@@ -1273,9 +1273,13 @@ body.outliner-dnd-active * {
 }
 
 /* A search result's path above it (`:SHOW: path`), its labels lined up with
-   the row's text as a References entry's are. */
+   the row's text and held to its row as a References entry's are (D101). */
 .row-path .crumbs--compact {
   padding: 2px 0 0 21px;
+  margin-bottom: calc(-1 * var(--space-2));
+}
+.outline-item + .outline-item > .row-path {
+  margin-top: var(--space-3);
 }
 
 /* Tag pills */
@@ -4885,12 +4889,21 @@ code.inline-code {
   margin-bottom: 2px;
 }
 
+/* An entry reads as one piece, its path with its row (your Inbox,
+   2026-10-18; design-system D101): the path sits tight on the row it leads
+   to, and a gap sets each entry apart from the one above. Measured before:
+   24px from a path to its row, 26.5px from that row to the next path. */
+.references-entry + .references-entry {
+  margin-top: var(--space-3);
+}
+
 .references-entry .crumbs--compact {
   /* Left padding lines the crumb LABELS up with the row's content text.
      The row's text begins 24px into the entry (toggle 20 + gap 4); the
      crumb's own 3px padding is its hover background, invisible at rest,
      so the bar starts 3px short of the text column. */
   padding: 2px 0 0 21px;
+  margin-bottom: calc(-1 * var(--space-2));
 }
 
 .references-load-more {
