@@ -3887,16 +3887,17 @@ code.inline-code {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 1px;
   padding: 0 8px 10px;
 }
 
 /* Open, a rule above the group sets it apart from the rows over it (your
    answer, 2026-10-16): a hairline on the sidebar's glass (D96), as wide as
-   the rows. */
-.sidebar-folded--open {
-  margin: 0 8px;
-  padding: var(--space-4) 0 10px;
+   the rows. It is the group's own, so it grows and folds with it. */
+.sidebar-folded-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: var(--space-4);
   border-top: 1px solid var(--rule-glass);
 }
 

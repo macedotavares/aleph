@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
+import { CollapsibleBody } from './components/CollapsibleBody.js'
 import { useHoldReveal } from './contexts/RevealGate.js'
 import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
@@ -341,19 +342,24 @@ function SidebarFolded() {
   // The section in view opens the group: its row shows where you are.
   const shown = open || (activeSection !== null && FOLDED_SECTIONS.includes(activeSection))
   return (
-    <div className={shown ? 'sidebar-folded sidebar-folded--open' : 'sidebar-folded'}>
-      {shown &&
-        FOLDED_SECTIONS.map((s) => (
-          <button
-            key={s}
-            className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
-            onClick={() => navigateToSection(s)}
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
-            <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
-          </button>
-        ))}
+    <div className="sidebar-folded">
+      {/* It opens and folds on the disclosure's tween (motion rule 2), its
+          rule above it with it. */}
+      <CollapsibleBody open={shown} className="sidebar-folded-body">
+        <div className="sidebar-folded-items">
+          {FOLDED_SECTIONS.map((s) => (
+            <button
+              key={s}
+              className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
+              onClick={() => navigateToSection(s)}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
+              <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
+            </button>
+          ))}
+        </div>
+      </CollapsibleBody>
       <button
         type="button"
         className="titlebar-btn sidebar-fold-toggle"

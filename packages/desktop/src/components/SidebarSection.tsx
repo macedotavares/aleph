@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { Icon } from './Icon.js'
 
 // A section of the sidebar under its main ones (Pinned, and what comes),
@@ -44,11 +45,12 @@ export function SidebarSection({ id, title, children }: { id: string; title: str
           <Icon name={folded ? 'chevron_right' : 'chevron_down'} size={12} />
         </span>
       </button>
-      {/* Folded, the rows stay mounted, hidden: mounted again they would
-          read their state anew, and their bullets' halos came in late. */}
-      <div className="sidebar-section-body" hidden={folded}>
+      {/* It folds on the disclosure's tween (motion rule 2), and folded, the
+          rows stay mounted: mounted again they would read their state anew,
+          and their bullets' halos came in late. */}
+      <CollapsibleBody open={!folded} className="sidebar-section-body" keepMounted>
         {children}
-      </div>
+      </CollapsibleBody>
     </div>
   )
 }

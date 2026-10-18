@@ -61,3 +61,52 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
     await ws.close()
   }
 })
+
+// Folding is motion rule 2's: the body shrinks and grows on the disclosure's
+// tween (your Inbox, 2026-10-18), Pinned's and the bottom group's alike.
+test('Pinned and the bottom group fold on a tween, through heights between', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    // Heights of `selector` on every frame for `ms`, from now.
+    const heights = (selector: string, ms: number) =>
+      page.evaluate(({ selector, ms }) => new Promise<number[]>((resolve) => {
+        const out: number[] = []
+        const end = performance.now() + ms
+        const tick = () => {
+          const el = document.querySelector(selector)
+          out.push(el === null ? 0 : Math.round(el.getBoundingClientRect().height))
+          if (performance.now() < end) requestAnimationFrame(tick)
+          else resolve(out)
+        }
+        requestAnimationFrame(tick)
+      }), { selector, ms })
+    const between = (h: number[]) => {
+      const top = Math.max(...h)
+      return h.filter((x) => x > 2 && x < top - 2).length
+    }
+
+    const head = page.locator('.sidebar-section-head', { hasText: 'Pinned' })
+    let sampled = heights('.sidebar-section-body', 600)
+    await head.click()
+    expect(between(await sampled)).toBeGreaterThan(2)
+    await expect(page.locator('.sidebar-pinned-title')).toBeHidden()
+    sampled = heights('.sidebar-section-body', 600)
+    await head.click()
+    expect(between(await sampled)).toBeGreaterThan(2)
+    await expect(page.locator('.sidebar-pinned-title')).toBeVisible()
+
+    const fold = page.locator('.sidebar-fold-toggle')
+    sampled = heights('.sidebar-folded-body', 600)
+    await fold.click()
+    expect(between(await sampled)).toBeGreaterThan(2)
+    await expect(page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })).toBeVisible()
+    sampled = heights('.sidebar-folded-body', 600)
+    await fold.click()
+    expect(between(await sampled)).toBeGreaterThan(2)
+    await expect(page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

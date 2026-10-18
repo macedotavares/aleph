@@ -14,6 +14,12 @@ interface CollapsibleBodyProps {
    * past its edge (the References breadcrumbs') still shows once it's open.
    */
   clipAlways?: boolean
+  /**
+   * Shut, the body stays mounted, its height and opacity at 0 and inert, so
+   * what it holds keeps its state: Pinned's rows, whose halos came in late
+   * when they mounted again (235d4ebc).
+   */
+  keepMounted?: boolean
 }
 
 // What a disclosure opens: a row's children, the Properties and Search
@@ -26,11 +32,12 @@ interface CollapsibleBodyProps {
 // Mounted with its host, it appears at full size (`initial={false}`): only
 // `open` animates. Opening, it grows once what it reveals has loaded
 // (`RevealGate`), so the grow measures the whole of it.
-export function CollapsibleBody({ open, className, children, clipAlways = false }: CollapsibleBodyProps) {
+export function CollapsibleBody({ open, className, children, clipAlways = false, keepMounted = false }: CollapsibleBodyProps) {
   // A body that mounts after this has rendered once is opening, and starts
   // clipped at zero height; one mounted with its host starts at rest.
   const rendered = useRef(false)
   useEffect(() => { rendered.current = true }, [])
+  if (keepMounted) return <KeptBody open={open} className={className} clipAlways={clipAlways}>{children}</KeptBody>
   return (
     <AnimatePresence initial={false}>
       {open && (
@@ -77,6 +84,47 @@ function Body({ className, clipAlways, opening, children }: {
       <PresenceContext.Provider value={present}>
         <RevealGateProvider value={gate}>{children}</RevealGateProvider>
       </PresenceContext.Provider>
+    </motion.div>
+  )
+}
+
+// A body that stays mounted shut (`keepMounted`): the same tween, from the
+// height it has. What it holds is mounted already, so nothing gates the grow.
+function KeptBody({ open, className, clipAlways, children }: {
+  open: boolean
+  className: string
+  clipAlways: boolean
+  children: ReactNode
+}) {
+  const [moving, setMoving] = useState(false)
+  // Shut and done shrinking: hidden, so nothing in it reads as on screen or
+  // takes the pointer. Opening shows it at once.
+  const [shutAtRest, setShutAtRest] = useState(!open)
+  useEffect(() => {
+    if (open) setShutAtRest(false)
+  }, [open])
+  const ref = useRef<HTMLDivElement>(null)
+  // Shut, out of the focus order and the accessibility tree.
+  useEffect(() => {
+    ref.current?.toggleAttribute('inert', !open)
+  }, [open])
+  const style = clipAlways || moving || !open ? CLIP : {}
+  return (
+    <motion.div
+      ref={ref}
+      className={className}
+      initial={false}
+      animate={open ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
+      transition={tween()}
+      style={!open && shutAtRest ? { ...style, visibility: 'hidden' } : style}
+      aria-hidden={open ? undefined : true}
+      onAnimationStart={() => setMoving(true)}
+      onAnimationComplete={() => {
+        setMoving(false)
+        if (!open) setShutAtRest(true)
+      }}
+    >
+      {children}
     </motion.div>
   )
 }
