@@ -14,28 +14,17 @@ conflicts with what's built or planned, or following it would harm the
 product or its development, use judgement and ask. Never justify a change
 by "the spec says so".
 
-**The backlog is `TASKS.md` at the repo root.** It is the one file the
-user writes bugs and ideas in, and the only place items live. It has:
-
-- an **Inbox** of raw entries, in whatever form the user wrote them;
-- **Next up**: any `[CRITICAL]` bug, then the current phase's queue from
-  `docs/roadmap.md`, with the items each stage takes;
-- open items grouped by area, each tagged `[BUG]`, `[IMPROVEMENT]`,
-  `[FEATURE]`, `[QUESTION]` or `[CHORE]`;
-- **Parked** items, each with what would bring it back.
-
-When the user asks "what's next?", file the Inbox first: move each entry
-under its area (or a stage), split an entry that holds two things, keep the
-user's facts and repro steps, and flag any entry that conflicts with an
-earlier decision or a recorded trade-off. Then answer with the first
-unchecked item under Next up, and say which one you're picking up before
-you start. When an item ships, check it and add a one-line `Status:` note
-under it in the same commit as the implementation. Checked items move to
-`docs/archive/done.md` at the next filing, once the user has seen them.
-
-An item also tagged `[ASK FIRST]` waits for the user. Raise it, wait for
-their go-ahead, and plan it with them (in `docs/plans/` when it needs a
-plan) before writing code. The backlog autopilot never takes one.
+**The backlog is `TASKS.md` at the repo root**, the one file the user
+writes bugs and ideas in, and the only place items live. The `backlog`
+skill (`~/.claude/skills/backlog/`) is its routine: filing the Inbox,
+"what's next?", answers written under their items, `[ASK FIRST]` items
+planned with the user, ticking a shipped item with a `Status:` line in the
+implementation's commit, and archiving to `docs/archive/done.md`. The user
+edits TASKS.md while you work: read `git diff TASKS.md` in a step of its
+own before staging it, and stage only your own edits. Aleph's own part:
+Next up's queue is the current phase's stages from `docs/roadmap.md`, each
+naming the items it takes, and "what's next?" checks the two ledgers below
+alongside it.
 
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
