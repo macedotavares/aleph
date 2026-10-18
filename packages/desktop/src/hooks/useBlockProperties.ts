@@ -8,6 +8,7 @@ import {
 import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
+import { historyScope } from '../lib/history-scope.js'
 
 // Properties read ahead of a page switch (a hoist, a crumb, a jump), so a
 // page's Properties section lands in the same frame as its outline, whose
@@ -16,10 +17,12 @@ import { bridgeBump } from '../services/data-version-bridge.js'
 const PRIME_TTL_MS = 2000
 /** A read ahead lasts longer, its version its guard (`preloadBlockProperties`). */
 const AHEAD_TTL_MS = 30_000
-const primed = new Map<string, { properties: BlockProperty[]; at: number; version?: number }>()
+// Each with the version of a node's history it was read from (H2): read in
+// another, it is another version's (as `DataVersion`'s lists).
+const primed = new Map<string, { properties: BlockProperty[]; at: number; version?: number; scope: string | null }>()
 
 export function primeBlockProperties(blockId: string, properties: BlockProperty[]): void {
-  primed.set(blockId, { properties, at: performance.now() })
+  primed.set(blockId, { properties, at: performance.now(), scope: historyScope() })
 }
 
 /**
@@ -30,8 +33,9 @@ export function primeBlockProperties(blockId: string, properties: BlockProperty[
 export async function preloadBlockProperties(blockId: string, versionOf: (topic: string) => number): Promise<BlockProperty[]> {
   const topic = `properties:${blockId}`
   const at = versionOf(topic)
+  const scope = historyScope()
   const properties = await localDataService.getBlockProperties(blockId)
-  if (versionOf(topic) === at) primed.set(blockId, { properties, at: performance.now(), version: at })
+  if (versionOf(topic) === at && historyScope() === scope) primed.set(blockId, { properties, at: performance.now(), version: at, scope })
   return properties
 }
 
@@ -39,7 +43,7 @@ export async function preloadBlockProperties(blockId: string, versionOf: (topic:
 function primedFor(blockId: string, version: number): BlockProperty[] | null {
   const p = primed.get(blockId)
   if (p === undefined) return null
-  if (performance.now() - p.at > (p.version === undefined ? PRIME_TTL_MS : AHEAD_TTL_MS) || (p.version !== undefined && p.version !== version)) {
+  if (performance.now() - p.at > (p.version === undefined ? PRIME_TTL_MS : AHEAD_TTL_MS) || (p.version !== undefined && p.version !== version) || p.scope !== historyScope()) {
     primed.delete(blockId)
     return null
   }

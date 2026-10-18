@@ -233,6 +233,8 @@ export function createWorkspaceSession(
     let asking = false
     /** The file is being loaded in place of the index: nothing more is written. */
     let discarded = false
+    /** A row was left with its edit still to be saved: that save cuts a version. */
+    let cutAtSave = false
 
     // A save that differs from a full render is a bug in the writer: it is
     // written down where it can be found, and the full render is written.
@@ -264,9 +266,23 @@ export function createWorkspaceSession(
       semantic?.changed()
       if (history !== null) {
         history.saved(text)
-        if (history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
+        if (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
       }
+      cutAtSave = false
       scheduleIdleCheck()
+    }
+
+    // Leaving a row cuts a version (your answer, 2026-10-18): its edit is in
+    // the index already, the window sends its last save first. A save still
+    // waiting takes the cut; with none, what the saves wrote is committed now.
+    // A text the last version holds commits nothing.
+    const cutVersion = () => {
+      if (history === null || discarded) return
+      if (dirty || timer !== null) {
+        cutAtSave = true
+        return
+      }
+      history.commitPending()
     }
 
     /** Render what changed and write it. */
@@ -473,6 +489,7 @@ export function createWorkspaceSession(
       ctx: {
         db,
         requestOrgSync,
+        cutVersion,
         ...(semantic === null ? {} : { semantic }),
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),

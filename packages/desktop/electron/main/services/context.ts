@@ -41,6 +41,11 @@ export interface Ctx {
   history?: WorkspaceHistory
   /** The versions a node's history has open for reading (H2). */
   versions?: VersionIndexes
+  /**
+   * You left a row: what you wrote becomes a version, at the save it waits
+   * for, or now when nothing waits (docs/plans/history.md, When it commits).
+   */
+  cutVersion?: () => void
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

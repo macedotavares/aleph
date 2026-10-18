@@ -92,3 +92,37 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     await ws.close()
   }
 })
+
+// A row left is a version (your answer, 2026-10-18): two rows edited one
+// after the other are two versions, there as soon as History opens, with no
+// quit and no thirty seconds of quiet.
+test('each row left is a version of its own, there when History opens', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await openProject(page)
+    await row(page, 'Budget').locator('.block-editor-input').click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' for Q4')
+    // Leaving Budget for Kickoff cuts Budget's version at the save after it.
+    await row(page, 'Kickoff').locator('.block-editor-input').click()
+    await page.waitForTimeout(1_500)
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.type(' call')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1_500)
+
+    // History from the title's menu, on the page still open.
+    await page.locator('.hoist-title').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    // The newest version changed Kickoff alone; the one before it, Budget.
+    await expect(row(page, 'Kickoff call')).toHaveClass(/is-history-changed/)
+    await expect(row(page, 'Budget for Q4')).not.toHaveClass(/is-history-changed/)
+    await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
+    await expect(row(page, 'Kickoff')).toBeVisible()
+    await expect(row(page, 'Budget for Q4')).toHaveClass(/is-history-changed/)
+  } finally {
+    await ws.close()
+  }
+})

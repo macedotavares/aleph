@@ -15,6 +15,12 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
+- [IMPROVEMENT] '/Users/migueltavares/Desktop/Screenshot 2026-10-18 at 00.38.11.png' the spacing in references needs tweaking. it's hard to tell what belongs with what: breadcrumbs are too far from the rows they lead to, and too close from rows above. the screenshot is from a hoisted row's page, but i believe this applies in a few more places.
+- [BUG] Tab switching loses scroll position and row expansion states (and maybe more stuff). ensure the views i return to are exactly as i left them.
+- [BUG] expanding and collapsing sidebar sections (Pinned and the bottom items) is missing an animation. I'm filing this as a bug, because there should be rules already enforcing this type of UI polish, especially in simple, cheap cases like this.
+- [BUG] Not every point in div.titlebar-tab is clickable.
+- [IMPROVEMENT] Progressive expansion: introduce some guardrails that stop Aleph before it performs an expansion that would reveal too many items, enough to slow it down considerably. Tell the user why, and offer them an alternative.
+
 ## Next up
 
 **[CRITICAL]** ✅ 2026-10-17: the continuous calendar slowing Aleph to a crawl with several levels open (Calendar & dates), three of its four ways built; the fourth, VZ3, is item 21 below, waiting for your answers.
@@ -165,8 +171,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 ### Org file & data integrity
 
-- [ ] [BUG] History misses edits: rows edited on today, then History opened, and not every version is there. Filed 2026-10-18, from your Inbox ("History isn't working as expected. Aleph is supposed to commit any change to a row as soon as it blurs. However, i've been editing rows on today, navigating away and opening history to check, and not every version has been recorded.").
+- [x] [BUG] History misses edits: rows edited on today, then History opened, and not every version is there. Filed 2026-10-18, from your Inbox ("History isn't working as expected. Aleph is supposed to commit any change to a row as soon as it blurs. However, i've been editing rows on today, navigating away and opening history to check, and not every version has been recorded.").
   Claude, filing: meets H1's rule ([`docs/plans/history.md`](docs/plans/history.md), When it commits, 2026-10-08): a version is committed 30 s after the last save, every 10 minutes during unbroken editing, and at quit; a row's blur commits nothing. The walk log of 2026-10-18 has every write of your session in the history: the six from 00:27:25 to 00:27:43 are one version (00:28:29), the one at 00:28:40 the next, the one at 00:30:49 the last. A bug inside the rule: opening History lists the commits alone, so for about 31 s after an edit the page it opens lacks that edit. One question before code: a version at every row's blur, or the rule kept with History committing what waits as it opens.
+  Your answer, 2026-10-18: a version per row left.
+  Status: fixed 2026-10-18. Leaving a row, the page's title or a note cuts a version: at the save the edit waits for (about a second), or at once when the edit is saved already; a row left with nothing new cuts none ([`docs/plans/history.md`](docs/plans/history.md), When it commits). Found on the way: Older pressed just after History opened showed the newer version's text, so a version looked missing. Opening History jumps to the page already open, whose list read ahead was never taken, and the step's page took it; a list read ahead or refreshed now keeps the version it was read from, and a page of another version never takes it (`e2e/history-view.spec.ts`, two rows edited, two versions, Older at once).
 - [ ] [IMPROVEMENT] Older and Newer step through the versions of the page in view, after a link in a past page opened another node. Filed 2026-10-18, from your Inbox (item 1 of 3: "Currently users can open history on one row and navigate to others, but once they click "older" or "newer", they're taken back to the initial one. If this is a fundamental limitation of how history is kept (per-row), then i think it's better to simply lock the view on that row's outline and don't allow anything other than expanding or collapsing its rows").
   Claude, filing: the store allows it. A version is a commit of the whole file, and a node's list is the commits that touched it or anything under it (`nodeVersions`), which any node has. The bar keeps the list of the node it opened on, so a step opens that node again. H2's "Links stay in the past" stands: a link in a past page opens its node at the same version, and the bar would take that node's list.
 - [ ] [IMPROVEMENT] The history bar sits at the page's top, above the breadcrumbs. Filed 2026-10-18, from your Inbox (item 2 of 3: "The history toolbar should sit at the top of the page, above breadcrumbs.").

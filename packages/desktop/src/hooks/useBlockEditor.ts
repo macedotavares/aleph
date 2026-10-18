@@ -803,6 +803,9 @@ export function useBlockEditor({
     }
     settleLabels()
     flushTextEdit()
+    // Leaving the row cuts a version of the history, after the save above,
+    // which IPC keeps first (docs/plans/history.md, When it commits).
+    void rawLocalDataService.historyCut().catch(() => {})
     // A menu open on the row closes with it. Nothing else could once the
     // row has lost the keys: Escape reaches the editor alone. A click on a
     // suggestion keeps the focus here (its button prevents the mousedown),

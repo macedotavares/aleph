@@ -285,6 +285,7 @@ export const HANDLERS: Record<string, Handler> = {
   history_versions: (c, x) => nodeHistory.nodeVersions(c, a(x, 'blockId')),
   history_open: (c, x) => c.versions?.openVersion(a(x, 'commit'), a(x, 'blockId')) ?? null,
   history_close: c => c.versions?.closeAll(),
+  history_cut: c => c.cutVersion?.(),
   history_restore: (c, x) => {
     if (c.versions === undefined) throw new Error('No history in this session')
     const version = c.versions.cleanDb(a(x, 'scope'))

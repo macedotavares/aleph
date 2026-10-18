@@ -2020,7 +2020,8 @@ Designed, and in no phase yet.
   (`workspaces/<key>/history.git`), committing the org file's text from
   memory, with no work tree: the folder gains no `.git`, git never reads or
   writes it, and the user never sees git. A version is committed at every
-  open, 30 s after the last save, every 10 minutes of unbroken editing,
+  open, when a row is left (at the save its edit waits for, since
+  2026-10-18), 30 s after the last save, every 10 minutes of unbroken editing,
   around an edit made outside Aleph, and at quit and at a switch. Each
   names its writer, Aleph or an edit outside it, and the blocks and pages it
   changed; a block's versions are the commits that name it, kept with no

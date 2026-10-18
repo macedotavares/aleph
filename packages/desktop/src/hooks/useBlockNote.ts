@@ -52,6 +52,8 @@ export function useBlockNote(blockId: string) {
     // so a trailing space typed and left behind is not an undo step.
     if (stored !== null) updateNoteEdit(blockId, stored)
     flushTextEdit()
+    // Leaving the note cuts a version of the history, as leaving a row does.
+    void rawLocalDataService.historyCut().catch(() => {})
   }, [blockId, flush])
 
   return { begin, change, end }

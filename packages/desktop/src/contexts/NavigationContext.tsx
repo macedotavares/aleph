@@ -15,7 +15,7 @@ import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
 import { reportWalk } from '../services/walks.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
-import { primeBlockProperties } from '../hooks/useBlockProperties.js'
+import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
@@ -263,7 +263,7 @@ export function NavigationProvider({
   initialVia?: WalkVia
   fade?: boolean
 }) {
-  const { primeChildren } = useDataVersion()
+  const prefetchPage = usePrefetchPage()
   const [back, setBack] = useState<AppView[]>([])
   const [forward, setForward] = useState<AppView[]>([])
   const [view, setView] = useState<AppView>(() => initialView ?? { type: 'section', section: 'calendar' })
@@ -439,16 +439,11 @@ export function NavigationProvider({
     }
     // The page's children and properties, read before it opens, so its
     // outline and Properties section land together, as on a hoist.
-    const [children, properties] = await Promise.allSettled([
-      localDataService.getChildren(blockId),
-      localDataService.getBlockProperties(blockId),
-    ])
-    if (children.status === 'fulfilled') primeChildren(blockId, children.value)
-    if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
+    await prefetchPage(blockId)
     // A section's own anchor opens the section.
     if (stack.length === 0) navigateToBlock(blockId, [], 0, via)
     else navigateToBlock(blockId, stack, sole ? 0 : jumpPathFrom(stack), via)
-  }, [navigateToBlock, primeChildren])
+  }, [navigateToBlock, prefetchPage])
 
   // The stacks as of the last render, to choose whether a step fades.
   const backRef = useRef(back)

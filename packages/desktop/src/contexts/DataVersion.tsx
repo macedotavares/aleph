@@ -5,6 +5,7 @@ import { setBumpBridge } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
 import { snapshotRowLayouts } from '../lib/row-layout-group.js'
+import { historyScope } from '../lib/history-scope.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -135,6 +136,13 @@ interface Stash {
   shared?: boolean
   /** When a prime was made, or which bump made the list. */
   at: number
+  /**
+   * The version of a node's history it was read from (H2), null for today.
+   * Read in another, it's another version's list: a jump's prime that no
+   * page took, its page already open, filled the next version's page as a
+   * step remounted it, and a row's editor takes its text once (2026-10-18).
+   */
+  scope: string | null
 }
 
 /**
@@ -282,6 +290,8 @@ export function DataVersionProvider({
     }
     for (const key of keys) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
     const notified = new Set(keys)
+    // The version of a node's history the lists are read from (`Stash.scope`).
+    const scopeAt = historyScope()
     fetchWithNewRows(keys).then(
       ({ keys: fetched, lists }) => {
         settle()
@@ -304,6 +314,7 @@ export function DataVersionProvider({
             version: getVersion(CHILDREN_PREFIX + key) + (global || notified.has(key) ? 1 : 0),
             kind: 'bump',
             at,
+            scope: scopeAt,
           })
         })
         notify(toNotify)
@@ -351,6 +362,7 @@ export function DataVersionProvider({
       version,
       kind: 'prime',
       at: now,
+      scope: historyScope(),
       ...(options?.shared === true ? { shared: true } : {}),
     })
     if (stashes.current.size > SWEEP_AT) {
@@ -362,7 +374,7 @@ export function DataVersionProvider({
 
   const readChildren = useCallback((parentKey: string, version: number) => {
     const s = stashes.current.get(parentKey)
-    if (s === undefined || s.version !== version) return undefined
+    if (s === undefined || s.version !== version || s.scope !== historyScope()) return undefined
     if (s.kind === 'prime' && performance.now() - s.at > primeLasts(s)) return undefined
     return s.items
   }, [])

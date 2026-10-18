@@ -1332,6 +1332,10 @@ export function historyOpen(commit: string, blockId: string): Promise<OpenedVers
   return invoke<OpenedVersion | null>('history_open', { commit, blockId })
 }
 
+export function historyCut(): Promise<void> {
+  return invoke<void>('history_cut')
+}
+
 export function historyClose(): Promise<void> {
   return invoke<void>('history_close')
 }

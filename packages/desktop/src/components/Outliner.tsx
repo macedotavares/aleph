@@ -10,7 +10,7 @@ import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-m
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
-import { primeBlockProperties } from '../hooks/useBlockProperties.js'
+import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -401,6 +401,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     }
     settleLabels()
     flushTextEdit()
+    // Leaving the title cuts a version of the history, as leaving a row does.
+    void rawLocalDataService.historyCut().catch(() => {})
     // The tag menu closes with the title: Escape reaches the editor alone.
     if (tagAnchorRef.current !== -1) closeTag()
     // Sent after the pending save, and IPC keeps the order, so the stored
@@ -1392,7 +1394,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // `OutlinerShell` so every top-level outline view gets them by default.
 export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPathFrom, title, stream = false, landingDayId = null }: OutlinerProps) {
   const { view, navigateToBlock, navigateBack, crossFade } = useNavigationContext()
-  const { primeChildren, bump } = useDataVersion()
+  const { bump } = useDataVersion()
+  const prefetchPage = usePrefetchPage()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
@@ -1517,12 +1520,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       // pushed the rows down a few frames in. The rows fade in over `base`
       // while the title flies (D45). Best-effort: without a prime, that part
       // fills in a moment later.
-      const [children, properties] = await Promise.allSettled([
-        localDataService.getChildren(blockId),
-        localDataService.getBlockProperties(blockId),
-      ])
-      if (children.status === 'fulfilled') primeChildren(blockId, children.value, { arrive: true })
-      if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
+      await prefetchPage(blockId, { arrive: true })
       // The title flies in from the row's text (`lib/hoist-morph.ts`). A
       // bullet records the row it belongs to; a hoist from the keyboard
       // falls back to the first rendering of the block. Read now, before
@@ -1547,7 +1545,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       }
       navigateToBlock(blockId, newStack, newPathFrom, via)
     },
-    [navigateToBlock, primeChildren, stream],
+    [navigateToBlock, prefetchPage, stream],
   )
 
   const navigateTo = useCallback(async (index: number) => {
@@ -1558,13 +1556,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     // Prefetch the destination's children and properties: the page has them
     // when the view flips, and the row the title flies back into is found
     // among the children.
-    const [children, properties] = await Promise.allSettled([
-      localDataService.getChildren(ancestor),
-      localDataService.getBlockProperties(ancestor),
-    ])
-    const destChildren = children.status === 'fulfilled' ? children.value : null
-    if (destChildren !== null) primeChildren(ancestor, destChildren)
-    if (properties.status === 'fulfilled') primeBlockProperties(ancestor, properties.value)
+    const destChildren = await prefetchPage(ancestor)
     // On unhoist the title flies back into its row: whichever row of the
     // destination view renders the block that was hoisted. The title's box
     // is recorded under that row's key (`lib/hoist-morph.ts`), read now,
@@ -1578,7 +1570,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     setPathFrom(newPathFrom)
     setHoistedBlockId(ancestor)
     navigateToBlock(ancestor, newStack, newPathFrom, 'up')
-  }, [navigateToBlock, primeChildren, bump])
+  }, [navigateToBlock, prefetchPage, bump])
 
   // A day to the next, or Today: the view cross-fades, as a section
   // switch does (`crossFade`), and the new day arrives whole.
@@ -1605,12 +1597,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const trailWalk = useTrailWalk(hoistStack, hoistedBlockId)
   const historyOpen = useHistory().state !== null
   const openStop = useCallback(async (stopId: string, stack: string[]) => {
-    const [children, properties] = await Promise.allSettled([
-      localDataService.getChildren(stopId),
-      localDataService.getBlockProperties(stopId),
-    ])
-    if (children.status === 'fulfilled') primeChildren(stopId, children.value)
-    if (properties.status === 'fulfilled') primeBlockProperties(stopId, properties.value)
+    await prefetchPage(stopId)
     const newPathFrom = Math.min(pathFromRef.current, stack.length)
     crossFade(() => {
       setHoistStack(stack)
@@ -1618,7 +1605,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       setHoistedBlockId(stopId)
       navigateToBlock(stopId, stack, newPathFrom, 'trail')
     })
-  }, [navigateToBlock, primeChildren, crossFade])
+  }, [navigateToBlock, prefetchPage, crossFade])
   useTrailKeys(trailWalk, hoistStack, hoistedBlockId, openStop)
 
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block

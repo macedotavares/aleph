@@ -31,7 +31,7 @@ Taken as proposed, with no objection the same day:
 - **When it commits**: 30 s after the last save, at quit, before a workspace
   switch, before an edit made outside Aleph is loaded or written over, and
   at every open, before the open writes. Every 10 minutes during unbroken
-  editing.
+  editing. Since 2026-10-18, also when a row is left (your answer, below).
 - **No work tree.** Aleph commits the text it holds in memory, through
   git's plumbing, so git never reads or writes the workspace folder. This
   revises the roadmap's "the workspace folder as its work tree".
@@ -209,12 +209,16 @@ quiet moment; H1 moves it to a worker if the packaged app shows a stall.
 | Every open, before the open writes | the file as found, when it differs from HEAD | `outside` when it changed outside Aleph; `aleph` otherwise (a crash before the last commit) |
 | An outside edit at launch, answered **Load** | Aleph's version (the kept index, rendered), then the file's | `aleph`, then `outside` |
 | An outside edit at a save or at quit | the same, in the order the answer leaves it: the version that loses, then the one kept | both |
+| A row left (a row's editor, the title or a note loses focus) | the last text Aleph wrote: at the save the row's edit waits for, or at once when none waits; nothing when it equals the last version | `aleph` |
 | 30 s after the last save | the last text Aleph wrote | `aleph` |
 | Every 10 minutes while saves keep coming | the last text Aleph wrote | `aleph` |
 | A switch and quit | the last text Aleph wrote, synchronously | `aleph` |
 
 A save hands its text to the history (`saved(text)`), which keeps the
-latest one. The 30-second commit rides the idle check's timer, after the
+latest one. A row left cuts a version (your answer of 2026-10-18: "Aleph is
+supposed to commit any change to a row as soon as it blurs"): the window
+sends `history_cut` after the row's last save, and the session commits at
+the save that edit waits for, or at once when nothing waits. The 30-second commit rides the idle check's timer, after the
 check, which may write a corrected text. Commits run in order, one at a
 time, in child processes; quit kills a repack in progress and commits with
 `spawnSync`, a few milliseconds on today's file.

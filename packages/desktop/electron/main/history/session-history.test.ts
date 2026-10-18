@@ -1,7 +1,8 @@
 // When a session commits (H1, docs/plans/history.md, "When it commits"):
-// the file as found at every open, what the saves wrote after a quiet
-// stretch or ten minutes of unbroken editing, the last of it at close, and
-// an outside edit's two versions in the order the answer leaves them.
+// the file as found at every open, what the saves wrote when a row is left,
+// after a quiet stretch or ten minutes of unbroken editing, the last of it at
+// close, and an outside edit's two versions in the order the answer leaves
+// them.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -106,6 +107,38 @@ describe('a session’s history', () => {
     await settled(s)
     expect(subjects()[0]).toBe('1 block changed')
     expect(headText()).toContain('Typed in Aleph')
+  })
+
+  it('a row left cuts a version at the save its edit waits for', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    await settled(s)
+    const before = subjects().length
+    updateBlock(s.getCtx()!, NOTE, 'Typed, then the row left', null)
+    s.getCtx()!.cutVersion!()
+    await vi.advanceTimersByTimeAsync(1_500)
+    await settled(s)
+    expect(subjects()).toHaveLength(before + 1)
+    expect(headText()).toContain('Typed, then the row left')
+    // Left again with nothing new: no version.
+    s.getCtx()!.cutVersion!()
+    await settled(s)
+    expect(subjects()).toHaveLength(before + 1)
+  })
+
+  it('a row left after its save cuts the version at once', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    await settled(s)
+    const before = subjects().length
+    updateBlock(s.getCtx()!, NOTE, 'Saved before the row was left', null)
+    await vi.advanceTimersByTimeAsync(1_500)
+    await settled(s)
+    expect(subjects()).toHaveLength(before)
+    s.getCtx()!.cutVersion!()
+    await settled(s)
+    expect(subjects()).toHaveLength(before + 1)
+    expect(headText()).toContain('Saved before the row was left')
   })
 
   it('commits every ten minutes of unbroken editing', async () => {
