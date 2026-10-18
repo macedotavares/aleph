@@ -301,3 +301,43 @@ test('a tab fades in as it comes, and the tabs after a closed one move up as it 
     await ws.close()
   }
 })
+
+// A tab drags to a new place (TASKS.md, App & settings, 2026-10-18): the
+// others move aside as it passes, the order holds after the drop, and the
+// press that dragged shows nothing; a click still does.
+test('a tab drags to a new place, and the drag is no click', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    for (const name of ['Project', 'Notes']) {
+      await text(page, name).click({ button: 'right' })
+      await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+      await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText(name)
+      await page.locator('.titlebar-tab', { hasText: 'Home' }).click()
+      await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+    }
+    await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+
+    // Project, pressed and dragged past Home: first.
+    const project = (await page.locator('.titlebar-tab', { hasText: 'Project' }).boundingBox())!
+    const home = (await page.locator('.titlebar-tab', { hasText: 'Home' }).boundingBox())!
+    await page.mouse.move(project.x + project.width / 2, project.y + project.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(home.x + 4, home.y + home.height / 2, { steps: 20 })
+    await expect(tabs(page)).toHaveText(['Project', 'Home', 'Notes'])
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+    await expect(tabs(page)).toHaveText(['Project', 'Home', 'Notes'])
+    // The drag showed nothing: Home is still the tab shown.
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    // Ctrl+Tab follows the new order, and a click still shows a tab.
+    await page.keyboard.press('Control+Tab')
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notes')
+    await page.locator('.titlebar-tab', { hasText: 'Project' }).click()
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
+  } finally {
+    await ws.close()
+  }
+})

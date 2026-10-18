@@ -106,6 +106,14 @@ split panes follow on the tab model.
   value back as it applies ends the round. The spec test sets Dark in the
   second window and Light back in the first.
 
+### Since: tabs reorder by dragging (2026-10-18)
+
+A tab drags to a new place along the bar (TASKS.md, App & settings, your
+answer of 2026-10-18: it joins phase 1). The order is the window's, for
+the session, as the tabs are: `reorderTabs` in `NavigationContext`, and
+the bar's tabs are motion's `Reorder` items, held inside the bar. The
+press that drags is no click. Motion in design-system D73.
+
 ## W2 — quick capture
 
 - **The key** is Ctrl+Option+Space, a global key the main process holds,

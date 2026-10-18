@@ -183,9 +183,10 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
   Your answer, 2026-10-16: only clippings made after it's set take the tag.
   Your answer, 2026-10-18: on a new Settings page, PDFs, in its Clippings group, with room for the viewer's later settings.
   Status: done 2026-10-18, autopilot: Settings › PDFs, its Clippings group, picks a default tag or none, from the tags or typed as a new one; every clipping made after the choice takes it in the write that makes it, and the clippings already made keep their tags. One undo step in the outline, as the trail tag's. The file keeps it as `:CLIPPINGS: on` on the tag's drawer, after `:TRAILS:` (index v5, `tag_clippings`). The row is the trail tag's, now one `DefaultTagRow` for both pages. A tagged clipping files in the Library as any tagged node does, its row under the PDF a link to it (`clippings.test.ts`, `e2e/clippings-tag.spec.ts`).
-- [ ] [FEATURE] Tabs reorder by dragging. Filed 2026-10-16, from your Inbox ("Tabs: 1. allow drag reordering").
+- [x] [FEATURE] Tabs reorder by dragging. Filed 2026-10-16, from your Inbox ("Tabs: 1. allow drag reordering").
   Claude, filing: the tab bar (`TabBar.tsx`, W1, [`docs/plans/tabs-and-windows.md`](docs/plans/tabs-and-windows.md)) has no drag; the order is the window's, for the session. A spec can drive the drag over CDP, as the outline's are; a real drag on an unlocked screen is the check A8 still waits on.
   Your answer, 2026-10-18: joins phase 1.
+  Status: done 2026-10-18, autopilot: a tab pressed and moved follows the pointer along the bar, held inside it, the others moving aside on the row spring as it passes them; let go, it settles in its place, and the order holds for the window's session (Ctrl+Tab follows it). The press that drags shows nothing; a click still shows a tab. Checked by a drag over CDP and a mid-drag screenshot; a real drag on your screen is the check A8 still waits on (design-system D73; `e2e/tabs-and-windows.spec.ts`).
 
 ### Styling
 

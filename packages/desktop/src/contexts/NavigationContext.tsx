@@ -103,6 +103,8 @@ interface NavigationContextValue {
   closeTab: (id?: string) => void
   /** The next tab (1) or the one before (-1), wrapping. */
   cycleTab: (step: 1 | -1) => void
+  /** The tabs in a new order, dragged in the bar: the same tabs, by id. */
+  reorderTabs: (ids: string[]) => void
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
@@ -612,6 +614,17 @@ export function NavigationProvider({
     switchTab(all[(at + step + all.length) % all.length]!.id)
   }, [switchTab])
 
+  // A tab dragged in the bar (TASKS.md, App & settings, 2026-10-18): the
+  // order is the window's, for the session, as the tabs are.
+  const reorderTabs = useCallback((ids: string[]) => {
+    setTabs(prev => {
+      if (ids.length !== prev.length) return prev
+      const byId = new Map(prev.map(t => [t.id, t]))
+      const next = ids.map(id => byId.get(id))
+      return next.every((t): t is TabState => t !== undefined) ? next : prev
+    })
+  }, [])
+
   // The tab bar's list: the active tab as it is now.
   const tabSummaries = useMemo<TabSummary[]>(
     () => tabs.map(t => ({ id: t.id, view: t.id === activeTabId ? view : t.view })),
@@ -646,11 +659,12 @@ export function NavigationProvider({
     switchTab,
     closeTab,
     cycleTab,
+    reorderTabs,
   }), [
     view, lastMove, activeSection, navigateToSection,
     navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
-    closeTab, cycleTab,
+    closeTab, cycleTab, reorderTabs,
   ])
 
   return (

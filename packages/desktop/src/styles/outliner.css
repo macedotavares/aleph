@@ -6374,6 +6374,15 @@ button.day-heading-label:hover {
   overflow: hidden;
 }
 
+/* The tabs themselves, the list a tab drags along (\`Reorder.Group\`). */
+.titlebar-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
 .titlebar-tab {
   display: flex;
   align-items: center;
