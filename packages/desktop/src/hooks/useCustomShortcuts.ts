@@ -4,6 +4,7 @@ import { readActions, useProvideActions } from '../lib/action-registry.js'
 import { catalogAction } from '../lib/action-catalog.js'
 import { currentOverrides, eventMatches, isRecordingKeys, loadKeymap } from '../lib/keymap.js'
 import { formattingEditor, hasTextSelection, runTextCommand, takesLinks, type TextCommand } from '../lib/text-commands.js'
+import { collapseAll } from '../lib/collapse-all.js'
 
 /**
  * Custom shortcuts (K2, docs/plans/custom-shortcuts.md), in every window
@@ -92,6 +93,7 @@ export function useOutlineActions(): void {
     return [
       key('outline.expand-level', 'Expand a level', 'Row', 'Mod+Alt+ArrowRight'),
       key('outline.collapse-level', 'Collapse a level', 'Row', 'Mod+Alt+ArrowLeft'),
+      { id: 'outline.collapse-all', name: 'Collapse all', group: 'Row', run: collapseAll },
       key('go.up-level', 'Up a level', 'Go to', 'Mod+Shift+.'),
     ]
   })

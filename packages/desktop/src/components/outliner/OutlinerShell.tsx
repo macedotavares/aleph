@@ -187,7 +187,7 @@ function ShellCanvasWithDnD({
   useRowsHandle(containerRef)
   const { rect, active } = useMarqueeSelection(containerRef)
   const deleteDialog = useSelectionActions(containerRef, hoistedBlockId)
-  useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
+  useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop, hoistedBlockId)
   useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
   const fileDrop = useFileDrop({ containerRef, hoistedBlockId })

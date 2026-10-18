@@ -95,6 +95,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return this.raw.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
+  placementsUnder(rootId: string, placementIds: string[]) { return this.raw.placementsUnder(rootId, placementIds) }
   getBlockReferences(
     blockId: string,
     mentionsLimit: number, mentionsOffset: number,

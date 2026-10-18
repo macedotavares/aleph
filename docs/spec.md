@@ -2234,7 +2234,12 @@ it; a selection of rows shows none.
 
 Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
 Cmd+Opt+← expand or collapse one level at a time across the view; Cmd+.
-hoists and Cmd+Shift+. goes up a level. Moving a collapsed row moves its
+hoists and Cmd+Shift+. goes up a level. Collapse all, on the palette with
+no keys of its own (Settings › Shortcuts can give it some), folds every row
+of the page in front, a hoisted row's, a day's or the continuous
+calendar's, mounted or not, so a row opened after shows its rows closed;
+the continuous calendar's days stay open, and another page's rows keep
+their state (2026-10-18). Moving a collapsed row moves its
 hidden children. Deleting one removes them too, with no prompt; undo brings
 them back whole.
 

@@ -38,6 +38,7 @@ import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
+import { COLLAPSE_ALL_EVENT } from '../../lib/collapse-all.js'
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
 // drag; rows whose bounding box intersects the rectangle become selected.
@@ -1125,16 +1126,21 @@ function readValuePreState(
 //   of the line, as in every other Mac text field.
 //   Cmd/Ctrl+.             → hoist into the focused row
 //   Cmd/Ctrl+Shift+.       → unhoist (one level up the breadcrumb stack)
+//   Collapse All           → the palette's command (`lib/collapse-all.ts`):
+//                            every row of the page, mounted or not
 export function useOutlinerShortcuts(
   containerRef: React.RefObject<HTMLDivElement>,
   onHoistFocused: (blockId: string, within: string[] | null, row: HTMLElement) => void,
   onUnhoist: () => void,
+  // The page's own block, whose rows Collapse All folds beyond the ones on
+  // screen; none for an outline with no page (it folds the rows on screen).
+  pageId: string | null = null,
 ) {
-  const { setManyCollapsed } = useCollapseContext()
+  const { setManyCollapsed, openKeys } = useCollapseContext()
   // The rows on screen, in order, with their depth (`lib/visible-rows.ts`).
   const { rows: model } = useOutlinerContext()
-  const ctxRef = useRef({ setManyCollapsed, onHoistFocused, onUnhoist })
-  ctxRef.current = { setManyCollapsed, onHoistFocused, onUnhoist }
+  const ctxRef = useRef({ setManyCollapsed, openKeys, onHoistFocused, onUnhoist, pageId })
+  ctxRef.current = { setManyCollapsed, openKeys, onHoistFocused, onUnhoist, pageId }
 
   useEffect(() => {
     const container = containerRef.current
@@ -1249,43 +1255,74 @@ export function useOutlinerShortcuts(
           updates.push({ key, collapsed: true })
         })
         if (updates.length === 0) return
-
-        // Capture an ancestor placement-id chain of the currently focused
-        // editor BEFORE the collapse. If the focused row gets hidden by
-        // the rerender, we'll walk this chain after the next frame and
-        // refocus the closest still-rendered ancestor — otherwise the
-        // user is left with no focus and no way to keep navigating via
-        // keyboard.
-        const focusedEditor = (() => {
-          const a = document.activeElement
-          if (!(a instanceof HTMLElement)) return null
-          if (!container!.contains(a)) return null
-          return a.closest<HTMLElement>('.block-editor-input') ?? null
-        })()
-        // The focused row's ancestors, nearest first: a row that stays
-        // rendered keeps its element.
-        const focusedNow = focusedRow()
-        const ancestors = focusedNow === null ? [] : RowsModel.ancestors(focusedNow).reverse()
-
-        ctxRef.current.setManyCollapsed(updates)
-
-        if (focusedEditor && ancestors.length > 0) {
-          requestAnimationFrame(() => {
-            if (focusedEditor.isConnected) return
-            // The focused row itself is gone; the deepest ancestor still
-            // rendered takes the caret.
-            for (const up of ancestors) {
-              if (!up.el.isConnected) continue
-              const editor = up.el.querySelector<HTMLElement>('.block-editor-input')
-              if (editor) {
-                editor.focus()
-                return
-              }
-            }
-          })
-        }
+        collapseKeepingFocus(updates)
       }
     }
+
+    // Fold `updates` in one write. Capture an ancestor chain of the
+    // focused editor BEFORE the collapse: if the focused row gets hidden
+    // by the rerender, we walk this chain after the next frame and refocus
+    // the closest still-rendered ancestor — otherwise the user is left
+    // with no focus and no way to keep navigating via keyboard.
+    function collapseKeepingFocus(updates: Array<{ key: string; collapsed: boolean }>) {
+      const focusedEditor = (() => {
+        const a = document.activeElement
+        if (!(a instanceof HTMLElement)) return null
+        if (!container!.contains(a)) return null
+        return a.closest<HTMLElement>('.block-editor-input') ?? null
+      })()
+      // The focused row's ancestors, nearest first: a row that stays
+      // rendered keeps its element.
+      const focusedNow = focusedRow()
+      const ancestors = focusedNow === null ? [] : RowsModel.ancestors(focusedNow).reverse()
+
+      ctxRef.current.setManyCollapsed(updates)
+
+      if (focusedEditor && ancestors.length > 0) {
+        requestAnimationFrame(() => {
+          if (focusedEditor.isConnected) return
+          // The focused row itself is gone; the deepest ancestor still
+          // rendered takes the caret.
+          for (const up of ancestors) {
+            if (!up.el.isConnected) continue
+            const editor = up.el.querySelector<HTMLElement>('.block-editor-input')
+            if (editor) {
+              editor.focus()
+              return
+            }
+          }
+        })
+      }
+    }
+
+    // Collapse All: every open row on screen, and every row the store holds
+    // open in the page, mounted or not, as the main process reads the
+    // page's rows (`placementsUnder`), so a row opened later shows its own
+    // rows closed. A row that stays open (a day of the continuous calendar)
+    // stays open; one write, as the levels' keys are.
+    async function collapseAll() {
+      const keep = new Set<string>()
+      const keys = new Set<string>()
+      for (const row of rowsInContainer()) {
+        if (row.placementId === null) continue
+        if (row.stayOpen) keep.add(row.placementId)
+        else if (row.open) keys.add(row.placementId)
+      }
+      const { pageId, openKeys } = ctxRef.current
+      if (pageId !== null) {
+        // A placement's key is its id alone; the other keys name panels.
+        const stored = openKeys().filter((key) => !key.includes(':'))
+        try {
+          for (const key of await localDataService.placementsUnder(pageId, stored)) keys.add(key)
+        } catch {
+          // The rows on screen fold all the same.
+        }
+      }
+      const updates = [...keys].filter((key) => !keep.has(key)).map((key) => ({ key, collapsed: true }))
+      if (updates.length > 0) collapseKeepingFocus(updates)
+    }
+    const onCollapseAll = () => { void collapseAll() }
+    container.addEventListener(COLLAPSE_ALL_EVENT, onCollapseAll)
 
     function hoistFocused() {
       // A selected chip opens its file's page, as a jump: no path, as a
@@ -1357,7 +1394,10 @@ export function useOutlinerShortcuts(
     }
 
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      container.removeEventListener(COLLAPSE_ALL_EVENT, onCollapseAll)
+    }
   }, [containerRef, model])
 }
 

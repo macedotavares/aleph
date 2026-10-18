@@ -643,6 +643,11 @@ export async function getChildrenOf(
   return invoke<BlockWithPlacement[][]>('get_children_of', { parentIds })
 }
 
+/** Which of `placementIds` sit in the page of `rootId`, mounted or not (Collapse All). */
+export async function placementsUnder(rootId: string, placementIds: string[]): Promise<string[]> {
+  return invoke<string[]>('placements_under', { rootId, placementIds })
+}
+
 export async function createPlacement(
   blockId: string,
   parentId: string | null,

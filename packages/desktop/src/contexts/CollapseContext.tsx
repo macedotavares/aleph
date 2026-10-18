@@ -90,6 +90,10 @@ interface CollapseContextValue {
   // by the keyboard shortcuts ("collapse all", "progressive expand", etc.)
   // so the localStorage write and the rerender happen once per command.
   setManyCollapsed: (updates: Array<{ key: string; collapsed: boolean }>) => void
+  // The keys the store holds open, mounted or not: what Collapse All folds
+  // beyond the rows on screen. A key open by default, never touched, isn't
+  // in the store and isn't listed.
+  openKeys: () => string[]
 }
 
 const CollapseContext = createContext<CollapseContextValue | null>(null)
@@ -177,14 +181,19 @@ export function CollapseProvider({
     [defaultCollapsed, persistenceKey],
   )
 
+  const openKeys = useCallback(
+    () => [...setRef.current].filter((key) => tracksExpandedKeys(key, defaultCollapsed)),
+    [defaultCollapsed],
+  )
+
   // One value per change of the set: every row reads this context, and a
   // value written anew on each render of the provider (a page re-rendering
   // around it) ran every row again (VZ1, stage 1). `tick` keeps the rows
   // reading `isCollapsed` again after a change.
   const value = useMemo(
-    () => ({ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed }),
+    () => ({ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, openKeys }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, tick],
+    [isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, openKeys, tick],
   )
   return (
     <CollapseContext.Provider value={value}>

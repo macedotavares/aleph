@@ -33,6 +33,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   // Inbox, 2026-10-17: every command with keys in the palette).
   { id: 'outline.expand-level', name: 'Expand a level', group: 'Row', keys: 'Mod+Alt+ArrowRight' },
   { id: 'outline.collapse-level', name: 'Collapse a level', group: 'Row', keys: 'Mod+Alt+ArrowLeft' },
+  // The whole view at once, no keys of its own (your answers, 2026-10-18).
+  { id: 'outline.collapse-all', name: 'Collapse all', group: 'Row' },
   { id: 'row.delete-instance', name: 'Delete this row', group: 'Row', keys: 'Mod+Shift+Backspace' },
   { id: 'row.note', name: 'Add or edit note', group: 'Row', keys: 'Alt+Enter' },
   { id: 'row.checkbox', name: 'Add or remove checkbox', group: 'Row', keys: 'Mod+Enter' },

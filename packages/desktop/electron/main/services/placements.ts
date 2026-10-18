@@ -29,7 +29,7 @@ import type {
   ReferenceEntry,
   UnlinkedMentions,
 } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
+import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -2398,3 +2398,33 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
   finishRows(ctx, items)
   return items
 }
+
+/**
+ * Which of `placementIds` sit in the page of `rootId`: under the page's own
+ * block, or under any row below it, through any of a row's places, as the
+ * outline draws children wherever their row shows. What Collapse All folds
+ * beyond the rows on screen (TASKS.md, Outliner, 2026-10-18). The continuous
+ * calendar's page is its days, which stay open: there, a row counts under a
+ * day, and the years, months and days themselves don't.
+ */
+export function placementsUnder(ctx: Ctx, rootId: string, placementIds: readonly string[]): string[] {
+  if (placementIds.length === 0) return []
+  const seed =
+    rootId === DAYS_BLOCK_ID
+      ? 'SELECT d.block_id FROM placements y JOIN placements m ON m.parent_id = y.block_id ' +
+        'JOIN placements d ON d.parent_id = m.block_id WHERE y.parent_id = @root'
+      : 'SELECT @root'
+  // One walk for the lot: the page's blocks, then each placement's parent.
+  const blocks = new Set(
+    ctx.db
+      .prepare(`WITH RECURSIVE down(id) AS (${seed} UNION SELECT p.block_id FROM placements p JOIN down ON p.parent_id = down.id) SELECT id FROM down`)
+      .pluck()
+      .all({ root: rootId }) as string[],
+  )
+  const parentOf = ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck()
+  return placementIds.filter((id) => {
+    const parent = parentOf.get(id) as string | null | undefined
+    return parent != null && blocks.has(parent)
+  })
+}
+

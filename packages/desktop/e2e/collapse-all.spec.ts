@@ -1,0 +1,140 @@
+// Collapse All (TASKS.md, Outliner, your answers of 2026-10-18): the
+// palette's command, no keys of its own, folds every row of the view in
+// front, mounted or not; a row opened after shows its own rows closed. Rows
+// on another page of the section keep their state, and the continuous
+// calendar's days stay open.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-10-18 Sun 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const pad = (n: number) => String(n).padStart(2, '0')
+
+const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
+const row = (page: Page, text: string) =>
+  page.locator('.outline-item-row[data-row-key]', { has: editor(page, text) }).first()
+const bullet = (page: Page, text: string) => row(page, text).locator('.outline-item-bullet').first()
+
+async function runCollapseAll(page: Page): Promise<void> {
+  await page.keyboard.press('Meta+k')
+  const palette = page.getByRole('dialog', { name: 'Actions' })
+  await expect(palette).toBeVisible()
+  await page.keyboard.type('Collapse all')
+  await expect(palette.locator('.palette-item', { hasText: 'Collapse all' }).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(palette).toHaveCount(0)
+}
+
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+${drawer('ca000000-0000-4000-a000-000000000001')}**** Alpha one
+${drawer('ca000000-0000-4000-a000-000000000002')}***** Alpha one deep
+${drawer('ca000000-0000-4000-a000-000000000003')}*** Bravo
+${drawer('ca000000-0000-4000-a000-000000000004')}**** Bravo one
+${drawer('ca000000-0000-4000-a000-000000000005')}***** Bravo one deep
+${drawer('ca000000-0000-4000-a000-000000000006')}*** Charlie
+${drawer('ca000000-0000-4000-a000-000000000007')}`
+
+test('Collapse all folds every row of the page, the deeper ones too, and leaves another page alone', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await bullet(page, 'Alpha').click()
+    await bullet(page, 'Alpha one').click()
+    await expect(editor(page, 'Alpha one deep')).toBeVisible()
+    await bullet(page, 'Bravo').click()
+    await expect(editor(page, 'Bravo one')).toBeVisible()
+
+    await editor(page, 'Charlie').click()
+    await runCollapseAll(page)
+    await expect(editor(page, 'Alpha one')).toHaveCount(0)
+    await expect(editor(page, 'Bravo one')).toHaveCount(0)
+    // Alpha opened again: Alpha one is closed too.
+    await bullet(page, 'Alpha').click()
+    await expect(editor(page, 'Alpha one')).toBeVisible()
+    await expect(editor(page, 'Alpha one deep')).toHaveCount(0)
+
+    // On Bravo's own page, Collapse all folds Bravo's rows alone: Alpha,
+    // open on Home's page, stays open.
+    await bullet(page, 'Bravo').dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Bravo')
+    await bullet(page, 'Bravo one').click()
+    await expect(editor(page, 'Bravo one deep')).toBeVisible()
+    await editor(page, 'Bravo one').click()
+    await runCollapseAll(page)
+    await expect(editor(page, 'Bravo one deep')).toHaveCount(0)
+    await expect(editor(page, 'Bravo one')).toBeFocused()
+    await page.keyboard.press('Meta+Shift+.')
+    await expect(editor(page, 'Alpha one')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+const MANY = Array.from({ length: 260 }, (_, i) =>
+  `*** r${i}\n${drawer(`cb000000-0000-4000-a000-${String(i).padStart(12, '0')}`)}${i === 250 ? `**** r${i} child\n${drawer('cc000000-0000-4000-a000-000000000001')}` : ''}`,
+).join('')
+
+test('on a windowed page, a row the window has left unmounted folds too', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}${MANY}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const toBottom = () => page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 1e9 })
+    const toTop = () => page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 0 })
+    await toBottom()
+    await expect(editor(page, 'r250')).toBeVisible()
+    await bullet(page, 'r250').click()
+    await expect(editor(page, 'r250 child')).toBeVisible()
+    await toTop()
+    await expect(editor(page, 'r250')).toHaveCount(0)
+    await editor(page, 'r0').click()
+    await runCollapseAll(page)
+    await toBottom()
+    await expect(editor(page, 'r250')).toBeVisible()
+    await expect(editor(page, 'r250 child')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('in the continuous calendar, the days stay open and the rows in them fold', async () => {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = d.getMonth() + 1
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
+** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** ${y}
+**** ${y}-${pad(m)} ${MONTHS[m - 1]}
+***** ${y}-${pad(m)}-${pad(d.getDate())} ${DAYS[d.getDay()]}
+****** today one
+${drawer('cd000000-0000-4000-a000-000000000001')}******* under today one
+${drawer('cd000000-0000-4000-a000-000000000002')}****** today two
+${drawer('cd000000-0000-4000-a000-000000000003')}`)
+  const { page } = ws
+  try {
+    await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+    await page.reload()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    await expect(page.locator('.day-stream')).toBeVisible()
+    await bullet(page, 'today one').click()
+    await expect(editor(page, 'under today one')).toBeVisible()
+    await editor(page, 'today two').click()
+    await runCollapseAll(page)
+    await expect(editor(page, 'under today one')).toHaveCount(0)
+    await expect(editor(page, 'today one')).toBeVisible()
+    await expect(editor(page, 'today two')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
