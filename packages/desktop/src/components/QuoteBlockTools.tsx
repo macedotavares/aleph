@@ -15,6 +15,8 @@ interface QuoteBlockToolsProps {
   ancestorIds: readonly string[]
   /** Open the PDF at the clipping's place; `hostId` is the row further clips land under. */
   onOpen: (hostId: string, path: string, label: string) => void
+  /** In the corner of the clipping's page title, sized as the corner's buttons. */
+  title?: boolean
 }
 
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
@@ -27,9 +29,10 @@ const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
  * finds it up the tree, the nearest row above whose text holds one. The
  * host for further clips is the nearest row above holding that PDF, else
  * the PDF's file node, else the row's parent. With no PDF to be found, the
- * tooltip says so and nothing opens.
+ * tooltip says so and nothing opens. On the clipping's own page it stands
+ * in the title's top-right corner (`title`).
  */
-export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds, onOpen }: QuoteBlockToolsProps) {
+export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds, onOpen, title = false }: QuoteBlockToolsProps) {
   const [missing, setMissing] = useState(false)
   const place = noterPage(clipPlace)
   if (place === null) return null
@@ -68,7 +71,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
   return (
     <button
       type="button"
-      className={missing ? 'quote-page-mark is-missing' : 'quote-page-mark'}
+      className={['quote-page-mark', title ? 'quote-page-mark--title' : null, missing ? 'is-missing' : null].filter(Boolean).join(' ')}
       title={label}
       aria-label={label}
       // The caret stays where it is, and the press is the button's alone.
@@ -81,7 +84,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
         void open()
       }}
     >
-      <Icon name="arrow_up_right" size={16} />
+      <Icon name="arrow_up_right" size={title ? 20 : 16} />
     </button>
   )
 }

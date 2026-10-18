@@ -3,8 +3,11 @@
 // under it from under its bullet, beside its passage, however many lines
 // the passage runs to (your Inbox, 2026-10-17).
 
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { pdfOf } from './pdf-fixture.js'
 
 const STAMP = '[2026-10-17 Sat 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -88,6 +91,41 @@ ${drawer('cr000000-0000-4000-a000-000000000004')}`)
     expect(plain!.room).toBe(0)
     // The row saves the link alone: no mark in its text.
     await expect(editor).toHaveText('see a passage worth keeping beside plain node')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a clipping’s own page holds the arrow to its place in the PDF, in the title’s corner', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[file:assets/paper.pdf][paper.pdf]]
+${drawer('cr000000-0000-4000-a000-000000000005')}*** Second page has more words
+${drawer('cr000000-0000-4000-a000-000000000006', ':KIND: quote\n:NOTER_PAGE: (2 . 0.0707)\n:NOTER_DOCUMENT: assets/paper.pdf\n')}**** a thought under it
+${drawer('cr000000-0000-4000-a000-000000000007')}`)
+  const { page } = ws
+  try {
+    const assets = join(ws.dir, 'assets')
+    mkdirSync(assets, { recursive: true })
+    writeFileSync(join(assets, 'paper.pdf'), pdfOf([['Hello from the first page'], ['Second page has more words']]))
+    await gotoSection(page, 'Home')
+    const clip = page.locator('.outline-item-row.is-quote-block').first()
+    await expect(clip).toBeVisible()
+    await clip.locator('.outline-item-bullet').first().dblclick()
+    const wrapper = page.locator('.hoist-title-wrapper')
+    const arrow = wrapper.locator(':scope > .quote-page-mark--title')
+    await expect(arrow).toBeVisible()
+    await expect(arrow).toHaveAttribute('aria-label', 'Open paper.pdf at page 2')
+    // The corner is the arrow's: no View button beside it, and the title keeps clear of it.
+    await expect(wrapper.locator(':scope > .page-view-button')).toHaveCount(0)
+    const [a, w] = [(await arrow.boundingBox())!, (await wrapper.boundingBox())!]
+    expect(Math.abs(a.x + a.width - (w.x + w.width))).toBeLessThanOrEqual(1)
+    expect(a.width).toBe(32)
+    // A press opens the viewer at the passage's page.
+    await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
+    await expect(page.locator('.pdf-viewer')).toBeVisible()
+    await expect(page.locator('.pdf-viewer-page-input')).toHaveValue('2')
+    await expect(page.locator('.page[data-page-number="2"] .pdf-clip-box.is-current').first()).toBeAttached({ timeout: 20_000 })
   } finally {
     await ws.close()
   }

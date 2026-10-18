@@ -4,7 +4,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -72,6 +72,8 @@ import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { FileNodeBody, FileNodeTitle } from './FileNodePage.js'
+import { QuoteBlockTools } from './QuoteBlockTools.js'
+import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { parseSoleFileLink, parseSoleLink, untitledLabel } from '../lib/render-links.js'
 import { useTrailWalk } from '../hooks/useTrailWalk.js'
 import { useTrailKeys } from '../hooks/useTrailKeys.js'
@@ -212,6 +214,11 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // A hoisted code block (C3) shows its code, coloured and read-only: it is
   // edited as its row, where Enter, Tab and the rest are the code's.
   const isCode = block?.kind === 'code'
+  // A clipping's page (MD2b): the arrow to its place in the PDF takes the
+  // title's top-right corner, as a code block's tools take it (TASKS.md,
+  // 2026-10-18), and opens the viewer there with its passage.
+  const clipping = block?.kind === QUOTE_KIND && noterPage(block.clipPlace) !== null
+  const [clipPdf, setClipPdf] = useState<{ path: string; label: string; hostId: string } | null>(null)
   const codeLanguage = useCodeBlock(ref, isCode, block?.codeHeader ?? null, block?.content ?? '')
   // A tag, a field's definition and the containers under them list in the
   // schema's order: no View button, no "View…" (2026-10-11).
@@ -758,9 +765,29 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           />
         )}
       </BlockTitleText>
-      {hasMenu && !isCode && takesView && (
+      {clipping && (
+        <QuoteBlockTools
+          title
+          blockId={blockId}
+          clipPlace={block?.clipPlace}
+          clipDocument={block?.clipDocument}
+          ancestorIds={ancestorIds}
+          onOpen={(hostId, path, label) => setClipPdf({ hostId, path, label })}
+        />
+      )}
+      {clipPdf !== null && (
+        <AttachmentLightbox
+          path={clipPdf.path}
+          label={clipPdf.label}
+          hostId={clipPdf.hostId}
+          place={noterPage(block?.clipPlace) ?? undefined}
+          passage={block?.content}
+          onClose={() => setClipPdf(null)}
+        />
+      )}
+      {hasMenu && !isCode && !clipping && takesView && (
         // View… one click away (V1 review); a code block's page keeps this
-        // corner for its tools.
+        // corner for its tools, and a clipping's for its arrow.
         <PageViewButton blockId={blockId} parentBlockId={parentId ?? null} view={block?.view} />
       )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}

@@ -6009,6 +6009,25 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   max-width: calc(100% - 32px - var(--space-3));
 }
 
+/* A clipping's page: the arrow to its place in the PDF takes the corner the
+   View button takes on other pages, as a code block's tools do (TASKS.md,
+   2026-10-18), sized as the corner's buttons. Shown at rest, as the row's
+   arrow is: it is the page's one way to the PDF. */
+.hoist-title-wrapper > .quote-page-mark--title {
+  position: absolute;
+  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
+  right: 0;
+  margin: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  font-size: var(--icon-lg);
+}
+
+.hoist-title-wrapper:has(> .quote-page-mark--title) > .hoist-title-morph {
+  max-width: calc(100% - 32px - var(--space-3));
+}
+
 /* Home's, the Library's and a day's title hold the View button the same
    way (TASKS.md, 2026-10-11). */
 .section-title-wrapper {

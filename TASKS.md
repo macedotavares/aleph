@@ -104,8 +104,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [x] [IMPROVEMENT] A link to a clipping ends in a quote mark, as a web link ends in its mark. Filed 2026-10-18, from your Inbox (the clipping entry above: "When turned into links, they should have an identifying icon, implemented just like the one for web links."), split from it, since a mention made with @ links a clipping today.
   Your answers, 2026-10-18: Fluent's `text_quote`, the viewer's Clip glyph, drawn by CSS as D100's mark is; a mark only, with no click of its own: the link opens the clipping's page, whose title holds the way to the PDF (the bug below).
   Status: done 2026-10-18, autopilot: Fluent's `text_quote` after the link, drawn by CSS at the web link mark's size and ink, outside the link's line; a press on it is a press on the link. Links in rows, References and results alike; a clone pill of a clipping draws none (design-system D102; `e2e/clipping-row.spec.ts`).
-- [ ] [BUG] A clipping's own page has no way to its place in the PDF. Filed 2026-10-18, from your Inbox ("Hoisted clippings give the user no way to open their original location in the PDF.").
+- [x] [BUG] A clipping's own page has no way to its place in the PDF. Filed 2026-10-18, from your Inbox ("Hoisted clippings give the user no way to open their original location in the PDF.").
   Claude, filing: the arrow that opens the viewer at the passage (`QuoteBlockTools`, design-system D94) is drawn on the clipping's row alone; hoisted, the clipping is its title, which has none. The title takes the arrow in its top-right corner, as a code block's page keeps that corner for its tools (D69).
+  Status: fixed 2026-10-18, autopilot: the arrow stands in the title's top-right corner, at rest, sized as the corner's buttons, and opens the viewer at the passage, its mark current; View… gives the corner up there and stays on the title's menu (design-system D94; `e2e/clipping-row.spec.ts`).
 
 ### Properties & tags
 
