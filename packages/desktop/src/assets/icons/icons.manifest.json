@@ -136,6 +136,11 @@
         "regular"
       ]
     },
+    "document": {
+      "16": [
+        "filled"
+      ]
+    },
     "document_multiple": {
       "16": [
         "regular"
@@ -222,6 +227,11 @@
         "regular"
       ]
     },
+    "music_note_2": {
+      "16": [
+        "filled"
+      ]
+    },
     "open": {
       "12": [
         "regular"
@@ -245,6 +255,11 @@
     "person_circle": {
       "20": [
         "regular"
+      ]
+    },
+    "play": {
+      "16": [
+        "filled"
       ]
     },
     "re_order_dots_vertical": {

@@ -76,11 +76,12 @@ test('a clone of an image selects as the chip, with no pill around it', async ()
     const look = await widget.locator('.clone-pill').evaluate((el) => {
       const pill = getComputedStyle(el)
       const chip = getComputedStyle(el.querySelector('.file-chip')!)
-      return { ring: pill.borderTopColor, pillFill: pill.backgroundColor, chipFill: chip.backgroundColor }
+      return { ring: pill.borderTopColor, pillFill: pill.backgroundColor, chipRing: chip.outlineStyle === 'none' ? 0 : parseFloat(chip.outlineWidth) }
     })
     expect(look.ring).toBe('rgba(0, 0, 0, 0)')
     expect(look.pillFill).toBe('rgba(0, 0, 0, 0)')
-    expect(look.chipFill).not.toBe('rgba(0, 0, 0, 0)')
+    // Selected as a chip is (design-system D40): its 2px ring.
+    expect(look.chipRing).toBe(2)
   } finally {
     await ws.close()
   }

@@ -210,14 +210,23 @@ describe('file links', () => {
     expect(contentToPlainText(content)).toBe('before shot.png after')
   })
 
-  it('render as a chip, with a thumbnail only for an image', () => {
+  it('render as a chip that starts with its kind: a picture, a first page, a frame, or a mark', () => {
     const html = renderLinksHTML(content)
     expect(html).toContain('class="file-chip"')
     expect(html).toContain('data-file-path="assets/shot.png"')
-    expect(html).toContain('aleph-asset://workspace/assets/shot.png')
+    expect(html).toContain('<img class="file-chip-thumb" src="aleph-asset://workspace/assets/shot.png"')
     const pdf = renderLinksHTML('[[file:assets/report.pdf][report.pdf]]')
-    expect(pdf).toContain('class="file-chip"')
-    expect(pdf).not.toContain('file-chip-thumb')
+    expect(pdf).toContain('file-chip-thumb--pdf" data-thumb-for="assets/report.pdf"')
+    const video = renderLinksHTML('[[file:assets/clip.mp4][clip.mp4]]')
+    expect(video).toContain('<video src="aleph-asset://workspace/assets/clip.mp4#t=0.1"')
+    expect(renderLinksHTML('[[file:assets/tone.wav][tone.wav]]')).toContain('file-chip-mark--audio')
+    expect(renderLinksHTML('[[file:assets/notes.txt][notes.txt]]')).toContain('file-chip-mark--file')
+    // None of it is text: a chip's text is its label, which the row saves.
+    for (const [chip, label] of [[pdf, 'report.pdf'], [video, 'clip.mp4']] as const) {
+      const holder = document.createElement('div')
+      holder.innerHTML = chip
+      expect(holder.textContent).toBe(label)
+    }
   })
 
   it('are no sole-link pill: a row holding only a file link stays a row', () => {

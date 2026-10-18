@@ -8,12 +8,22 @@ import { FLUENT_ICONS } from '../assets/icons/fluent-icons.js'
 // `Icon` draws, set on the root as an image, `--glyph-<name>`, for a mask
 // painted in the text's colour.
 
-const CSS_GLYPHS = [['open', 12], ['text_quote', 16]] as const
+// A filled drawing is `--glyph-<name>-filled`: a file chip's mark of its
+// kind is solid (TASKS.md, Outliner, 2026-10-18).
+const CSS_GLYPHS = [
+  ['open', 12, 'regular'],
+  ['text_quote', 16, 'regular'],
+  ['document', 16, 'filled'],
+  ['document_pdf', 16, 'filled'],
+  ['music_note_2', 16, 'filled'],
+  ['play', 16, 'filled'],
+] as const
 
 export function installCssGlyphs(root: HTMLElement = document.documentElement): void {
-  for (const [name, size] of CSS_GLYPHS) {
-    const paths: readonly string[] = (FLUENT_ICONS[name] as Record<number, { regular: readonly string[] }>)[size]!.regular
+  for (const [name, size, variant] of CSS_GLYPHS) {
+    const drawings = (FLUENT_ICONS[name] as Record<number, Partial<Record<'regular' | 'filled', readonly string[]>>>)[size]!
+    const paths = drawings[variant]!
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`
-    root.style.setProperty(`--glyph-${name}`, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
+    root.style.setProperty(`--glyph-${name}${variant === 'filled' ? '-filled' : ''}`, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
   }
 }

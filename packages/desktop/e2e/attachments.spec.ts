@@ -645,17 +645,26 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     await expect(page.locator('.attachment-image')).toHaveCount(2)
     await expect(chips).toHaveCount(2)
 
-    // Open and selected are two looks (design-system D40): selected is the
-    // fill, open or not; stepping off leaves the open chip tinted.
-    const look = () => workshop.evaluate(el => getComputedStyle(el).backgroundColor)
-    const filled = await look()
+    // Open and selected are two looks (design-system D40, revised
+    // 2026-10-18): open is the accent's fill, selected a 2px ring a hairline
+    // off the chip, open or not; stepping off leaves the open chip filled,
+    // its ring gone.
+    const look = () => workshop.evaluate(el => {
+      const s = getComputedStyle(el)
+      return { fill: s.backgroundColor, ring: s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth), gap: parseFloat(s.outlineOffset) }
+    })
+    const selected = await look()
+    expect(selected.ring).toBe(2)
+    expect(selected.gap).toBe(1)
     await page.keyboard.press('ArrowRight')
     await expect(workshop).not.toHaveAttribute('data-selected', 'true')
     await expect(workshop).toHaveAttribute('data-open', 'true')
-    expect(await look()).not.toBe(filled)
+    const open = await look()
+    expect(open.fill).toBe(selected.fill)
+    expect(open.ring).toBe(0)
     await page.keyboard.press('ArrowLeft')
     await expect(workshop).toHaveAttribute('data-selected', 'true')
-    expect(await look()).toBe(filled)
+    expect(await look()).toEqual(selected)
 
     // Enter again folds the figure (eu's stays, as it landed); collapsed
     // means deselected, the click's own rule.

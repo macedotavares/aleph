@@ -17,8 +17,8 @@ import {
   UNTITLED_TRAIL_LABEL,
   codeTitle,
   emphasisKey,
+  figureKindOf,
   formatOrgFileLink,
-  isImageFileName,
   readStyled,
   readWebLinkAt,
   unescapeOrgLabel,
@@ -33,6 +33,7 @@ import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
+import { pdfChipThumb } from './chip-thumbs.js'
 
 /** A URL link's tooltip: a plain click edits it, so say how it opens. */
 export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'
@@ -550,13 +551,38 @@ export function assetUrl(relPath: string): string {
   return `aleph-asset://workspace/${relPath.split('/').map(encodeURIComponent).join('/')}`
 }
 
+/**
+ * What a chip starts with (TASKS.md, Outliner, your answers of 2026-10-18):
+ * an image's own picture; a PDF's first page, its mark until that is drawn
+ * (`lib/chip-thumbs.ts`); a video's first frame with a play mark on it; and
+ * for audio and every other file, a solid mark of its kind in the
+ * thumbnail's place. None holds text, so the chip's text stays its label.
+ */
+function chipLead(path: string): string {
+  const url = escapeHtml(assetUrl(path))
+  switch (figureKindOf(path)) {
+    case 'image':
+      return `<img class="file-chip-thumb" src="${url}" alt="" draggable="false">`
+    case 'pdf': {
+      const page = pdfChipThumb(path, assetUrl(path))
+      const style = page === null ? '' : ` style="background-image: url(&quot;${page}&quot;)"`
+      return `<span class="file-chip-thumb file-chip-thumb--pdf" data-thumb-for="${escapeHtml(path)}"${style}></span>`
+    }
+    case 'video':
+      // `#t=` shows that frame where the video would show a black one.
+      return `<span class="file-chip-thumb file-chip-thumb--video"><video src="${url}#t=0.1" muted preload="metadata" tabindex="-1"></video></span>`
+    case 'audio':
+      return '<span class="file-chip-mark file-chip-mark--audio"></span>'
+    default:
+      return '<span class="file-chip-mark file-chip-mark--file"></span>'
+  }
+}
+
 /** An attachment drawn in text: a chip with the file's name, and a small
  * thumbnail when it is an image (docs/plans/attachments.md). Atomic in the
  * editor, as a pill is. */
 export function fileChipHtml(path: string, label: string, linkId?: string): string {
-  const thumb = isImageFileName(path)
-    ? `<img class="file-chip-thumb" src="${escapeHtml(assetUrl(path))}" alt="" draggable="false">`
-    : ''
+  const thumb = chipLead(path)
   // A mention of a file node is the node's chip, and keeps the link's id.
   const link = linkId === undefined ? '' : ` data-link-id="${escapeHtml(linkId)}"`
   return `<span class="file-chip" contenteditable="false" data-file-path="${escapeHtml(path)}"${link}>${thumb}<span class="file-chip-label">${escapeHtml(label)}</span></span>`
