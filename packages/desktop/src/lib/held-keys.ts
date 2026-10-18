@@ -17,6 +17,11 @@
 // held with them, in the order it came: let through, it landed before the
 // keys held ahead of it, and "@Luísa" went in as "í@Lusa", its @ no longer
 // starting a word (TASKS.md, Tests & tooling, 2026-10-18).
+//
+// A form field focus moves to while the hold lasts (the search box, a
+// picker's search) takes what is typed into it: the hold outlives the new
+// editor's focus by as long as the work behind it takes, and "bacalhau"
+// filled into Cmd+F right after a + row press was held and dropped.
 
 import { typesCharacter } from './keys.js'
 
@@ -28,14 +33,19 @@ export async function typeHeldKeysInto(
   first = '',
 ): Promise<void> {
   const held: string[] = first === '' ? [] : [first]
+  const origin = document.activeElement
+  const inField = () => {
+    const el = document.activeElement
+    return el !== origin && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
+  }
   const hold = (e: KeyboardEvent) => {
-    if (!typesCharacter(e)) return
+    if (!typesCharacter(e) || inField()) return
     e.preventDefault()
     e.stopPropagation()
     held.push(e.key)
   }
   const holdText = (e: InputEvent) => {
-    if (e.inputType !== 'insertText' || !e.data || !e.cancelable) return
+    if (e.inputType !== 'insertText' || !e.data || !e.cancelable || inField()) return
     e.preventDefault()
     e.stopPropagation()
     held.push(e.data)
