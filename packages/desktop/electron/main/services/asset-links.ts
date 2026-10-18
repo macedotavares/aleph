@@ -13,6 +13,11 @@ import { rewriteMentionLabels } from './labels.js'
 /** A whole text that is one `[[file:…]]` link: its path and label. */
 const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
 
+/** The path of the file a file node holds (its whole text one file link), or null. */
+export function soleFilePath(content: string): string | null {
+  return SOLE_FILE_LINK.exec(content.trim())?.[1] ?? null
+}
+
 /**
  * Every live file node: a block whose whole text is one file link, with no
  * kind of its own. What the renderer draws a mention of as a chip.

@@ -13,8 +13,10 @@
 //
 // Down to one place outside, an untagged node's Library entry goes and it
 // lives on where it is. Deleting a node's last place outside the Library
-// trashes it, unless it is tagged (it stays in the Library) or a property
-// value uses it (it lives on as that value).
+// trashes it, unless it is tagged (it stays in the Library), a property
+// value uses it (it lives on as that value), text elsewhere mentions it, or,
+// for a PDF's row, a clipping elsewhere names its PDF (it stays in the
+// Library).
 //
 // Everything that writes a Library placement lives here and writes SQL
 // directly; the user-facing services refuse a write into the Library
@@ -23,13 +25,14 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, type Placement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, QUOTE_KIND, type Placement } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
 import { notCode } from './code-blocks.js'
+import { soleFilePath } from './asset-links.js'
 
 const PLUCK = { pluck: true }
 
@@ -184,7 +187,17 @@ function linkedFromContent(db: Database, blockId: string, live: Set<string>, lin
  * from inside goes wherever the subtree goes, so it keeps nothing alive.
  */
 function mentionedFromOutside(db: Database, blockId: string, live: Set<string>): boolean {
-  const below = new Set(
+  const below = subtreeOf(db, blockId)
+  const rows = db
+    .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
+    .pluck()
+    .all(blockId, blockId) as string[]
+  return rows.some(id => live.has(id) && !below.has(id))
+}
+
+/** Every row under it, at any depth, through any placement. */
+function subtreeOf(db: Database, blockId: string): Set<string> {
+  return new Set(
     db
       .prepare(
         'WITH RECURSIVE below(id) AS (' +
@@ -195,16 +208,41 @@ function mentionedFromOutside(db: Database, blockId: string, live: Set<string>):
       .pluck()
       .all(blockId) as string[],
   )
-  const rows = db
-    .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
-    .pluck()
-    .all(blockId, blockId) as string[]
-  return rows.some(id => live.has(id) && !below.has(id))
 }
 
-/** Content links, property values, and saved searches that name it. */
+/**
+ * The live clippings of the PDF a file node holds (its whole text the PDF's
+ * link): a clipping names its PDF by `:NOTER_DOCUMENT:`, and the PDF's row
+ * lists them as its Clippings, so they keep the row as a mention does
+ * (TASKS.md, 2026-10-18). The row the clippings were made under carries the
+ * key too, so only quote blocks count. None for any other node.
+ */
+function clippingsOfFile(db: Database, blockId: string, live: Set<string>): string[] {
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(blockId) as string | undefined
+  const path = content === undefined ? null : soleFilePath(content)
+  if (path === null) return []
+  const ids = statement(db, 'SELECT id FROM blocks WHERE clip_document = ? AND kind = ?', PLUCK).all(path, QUOTE_KIND) as string[]
+  return ids.filter(id => live.has(id))
+}
+
+/**
+ * A clipping of its PDF outlives the delete: it has a place outside the
+ * row's own subtree (the Library, for a tagged one; another day), so the
+ * PDF's row is kept for it.
+ */
+function clippedFromOutside(db: Database, blockId: string, live: Set<string>): boolean {
+  const clippings = clippingsOfFile(db, blockId, live)
+  if (clippings.length === 0) return false
+  const inside = subtreeOf(db, blockId)
+  inside.add(blockId)
+  const parentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', PLUCK)
+  return clippings.some(id => (parentsOf.all(id) as string[]).some(pid => !inside.has(pid) && live.has(pid)))
+}
+
+/** Content links, property values, saved searches and clippings that name it. */
 function isReferenced(db: Database, blockId: string, live: Set<string>): boolean {
   if (linkedFromContent(db, blockId, live)) return true
+  if (clippingsOfFile(db, blockId, live).length > 0) return true
   const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', PLUCK).get(
     blockId,
   ) as number
@@ -393,10 +431,11 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
 /**
  * What deleting one rendering does, decided here once: another place
  * remains, or the node is tagged, or a property value uses it, or text
- * elsewhere mentions it → only this placement goes, and the filing rule keeps
- * the node in the Library; otherwise this was its last place and the node is
- * trashed. A node left without text goes whatever mentions it: an empty
- * link target would only be clutter.
+ * elsewhere mentions it, or it is a PDF's row a clipping elsewhere names →
+ * only this placement goes, and the filing rule keeps the node in the
+ * Library; otherwise this was its last place and the node is trashed. A node
+ * left without text goes whatever mentions it: an empty link target would
+ * only be clutter.
  */
 export function deleteDecision(
   db: Database,
@@ -418,6 +457,7 @@ export function deleteDecision(
     .get(p.block_id) as number
   const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
-  const keep = remaining > 0 || isTagged(db, p.block_id) || values > 0 || mentioned
+  const keep = remaining > 0 || isTagged(db, p.block_id) || values > 0 || mentioned ||
+    clippedFromOutside(db, p.block_id, live)
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }

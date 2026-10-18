@@ -340,6 +340,59 @@ describe('deleteRendering', () => {
     })
   })
 
+  // A clipping names its PDF by `:NOTER_DOCUMENT:`, which the PDF's row
+  // lists as its Clippings: one that outlives the delete keeps the row in
+  // the Library, as a mention from outside does (TASKS.md, 2026-10-18).
+  describe('a PDF row its clippings name', () => {
+    const PDF = 'ee000000-0000-4000-a000-000000000009'
+    const UNDER = 'ee000000-0000-4000-a000-00000000000a'
+    const ELSEWHERE = 'ee000000-0000-4000-a000-00000000000b'
+    const clip = (id: string, passage: string) =>
+      `${drawer(id, ':KIND: quote\n:NOTER_PAGE: 3\n:NOTER_DOCUMENT: assets/paper.pdf\n')}#+begin_quote\n${passage}\n#+end_quote\n`
+    const withPdf = (elsewhere: string) =>
+      SOURCE.replace(
+        '*** Task\n',
+        `*** [[file:assets/paper.pdf][paper.pdf]]\n${drawer(PDF, ':NOTER_DOCUMENT: assets/paper.pdf\n')}` +
+          `**** \n${clip(UNDER, 'a passage under it')}${elsewhere}*** Task\n`,
+      )
+
+    it('files the row in the Library, its clippings under it, when a clipping lives on elsewhere', () => {
+      withCtx(ctx => {
+        expect(deleteRendering(ctx, placementUnder(ctx, PDF, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
+        expect(inLibrary(ctx, PDF)).toBe(true)
+        expect(isTrashed(ctx, PDF)).toBe(false)
+        expect(getChildren(ctx, PDF).map(c => c.block.id)).toEqual([UNDER])
+        expect(libraryOrphans(ctx.db).has(PDF)).toBe(false)
+      }, withPdf(`*** \n${clip(ELSEWHERE, 'a passage kept on Home')}`))
+    })
+
+    it('counts a tagged clipping filed in the Library, linked under the row', () => {
+      const source = withPdf(`**** [[id:${ELSEWHERE}][a tagged passage]]\n`).replace(
+        '** Properties\n',
+        `*** :person:\n${clip(ELSEWHERE, 'a tagged passage')}** Properties\n`,
+      )
+      withCtx(ctx => {
+        expect(inLibrary(ctx, ELSEWHERE)).toBe(true)
+        expect(deleteRendering(ctx, placementUnder(ctx, PDF, HOME)).kind).toBe('detached')
+        expect(inLibrary(ctx, PDF)).toBe(true)
+      }, source)
+    })
+
+    it('trashes the row when its clippings are all under it', () => {
+      withCtx(ctx => {
+        expect(deleteRendering(ctx, placementUnder(ctx, PDF, HOME))).toEqual({ kind: 'trashed' })
+        expect(isTrashed(ctx, PDF)).toBe(true)
+      }, withPdf(''))
+    })
+
+    it('trashes the row once its PDF link is erased from its text', () => {
+      withCtx(ctx => {
+        updateBlock(ctx, PDF, '', null)
+        expect(deleteRendering(ctx, placementUnder(ctx, PDF, HOME))).toEqual({ kind: 'trashed' })
+      }, withPdf(`*** \n${clip(ELSEWHERE, 'a passage kept on Home')}`))
+    })
+  })
+
   it('refuses a Library row: that is a dissolve', () => {
     withCtx(ctx => {
       expect(() => deleteRendering(ctx, placementUnder(ctx, LONELY, LIBRARY))).toThrow(/dissolve/)

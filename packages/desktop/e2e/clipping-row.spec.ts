@@ -270,3 +270,37 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     await ws.close()
   }
 })
+
+// A clipping that lives on keeps its PDF's row: deleted from its day, the
+// row files in the Library with what is under it (TASKS.md, 2026-10-18).
+test('a PDF row deleted while a clipping of it lives elsewhere files in the Library, its clipping under it', async () => {
+  const quote = (id: string, passage: string) =>
+    `${drawer(id, ':KIND: quote\n:NOTER_PAGE: 1\n:NOTER_DOCUMENT: assets/paper.pdf\n')}#+begin_quote\n${passage}\n#+end_quote\n`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[file:assets/paper.pdf][paper.pdf]]
+${drawer('cr000000-0000-4000-a000-000000000010', ':NOTER_DOCUMENT: assets/paper.pdf\n')}**** 
+${quote('cr000000-0000-4000-a000-000000000011', 'a passage under it')}*** 
+${quote('cr000000-0000-4000-a000-000000000012', 'a passage kept on Home')}*** Notes
+${drawer('cr000000-0000-4000-a000-000000000013')}`)
+  const { page } = ws
+  try {
+    const assets = join(ws.dir, 'assets')
+    mkdirSync(assets, { recursive: true })
+    writeFileSync(join(assets, 'paper.pdf'), pdfOf([['Hello from the first page']]))
+    await gotoSection(page, 'Home')
+    // The caret past the chip, then the row's delete.
+    const row = page.locator('.block-editor-input', { has: page.locator('.file-chip') }).first()
+    const box = (await row.boundingBox())!
+    await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
+    await expect(row).toBeFocused()
+    await page.keyboard.press('Meta+Shift+Backspace')
+    await expect(page.locator('.block-editor-input .file-chip')).toHaveCount(0)
+    const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    await expect.poll(org).toMatch(/\n\*\* Library\n[\s\S]*\n\*\*\* \[\[file:assets\/paper\.pdf\]\[paper\.pdf\]\]\n[\s\S]*a passage under it/)
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.file-chip', { hasText: 'paper.pdf' }).first()).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
