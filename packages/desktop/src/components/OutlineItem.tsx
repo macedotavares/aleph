@@ -893,14 +893,15 @@ function OutlineItemRow({
   const handleRowsPaste = useCallback(
     async ({ payload, text, asClones, at }: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => {
       const placement = item.placement
-      if (placement === null) return
+      if (placement === null) return false
       const result = await rowsClipboard.paste({ target: { kind: at, placementId: placement.id }, payload, text, asClones })
       if (result === null || result.rows.length === 0) {
         ringRowBell(divRef.current)
-        return
+        return false
       }
       if (result.refused > 0) ringRowBell(divRef.current)
       if (result.lastBlockId !== null) ctx.requestFocus(result.lastBlockId)
+      return true
     },
     [item.placement, rowsClipboard, ctx],
   )

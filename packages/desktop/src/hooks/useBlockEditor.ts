@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { attachRelabel, beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   anchorComposition,
   applyCodeEdit,
@@ -39,13 +39,13 @@ import {
   typeOverWebLinkEnd,
   unlinkSelection,
 } from '../lib/editor-dom.js'
-import { asWebAddress, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
+import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
-import { ROWS_CLIPBOARD_MIME, formatOrgWebLink, pasteHasStructure } from '@aleph/shared'
+import { ROWS_CLIPBOARD_MIME, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -110,7 +110,8 @@ interface UseBlockEditorProps {
   // as whole rows and the row's text stays as it is: after the row, before
   // it from the row's start, in its place when it is empty. Absent where a
   // surface takes no rows; the paste then goes the old way.
-  onRowsPaste?: ((params: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => void) | undefined
+  /** Rows pasted beside this one; resolves whether any landed. */
+  onRowsPaste?: ((params: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => Promise<boolean> | void) | undefined
   // Cmd+D: a copy of the row right after it, the caret on the copy at
   // `caret`. Absent where a row can't be copied; the key rings the bell.
   onDuplicate?: ((caret: number) => void) | undefined
@@ -1301,6 +1302,68 @@ export function useBlockEditor({
     [divRef],
   )
 
+  // An `aleph://` address pasted alone names a node (TASKS.md, Outliner,
+  // your answers of 2026-10-16 and 18). It lands first as the address, as
+  // a plain paste leaves it, a step of its own; then it becomes the link
+  // to the node, the node's name its label (over selected text, the text),
+  // or, pasted as clones, a clone of the node where Paste as Clones puts
+  // rows: the row itself when it's empty, a row before or after it
+  // otherwise. Cmd+Z right after takes the second step back and leaves the
+  // address. A node the address no longer names (gone, or in the Trash)
+  // leaves it an address, and so does a selection a link can't hold.
+  const pasteNodeAddress = useCallback(
+    async (el: HTMLElement, address: string, nodeId: string, asClones: boolean) => {
+      closeTypingRun()
+      const before = serializeEditorDOM(el)
+      const visible = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
+      const at = visible.trim() === '' ? 'replace' : getCursorOffset(el) === 0 ? 'before' : 'after'
+      const range = getSelectionRange(el)
+      const selected = range !== null && range.start !== range.end ? range : null
+      const label = selected === null ? null : selected.label.trim() !== '' && selectionTakesLink(el) ? selected.label : undefined
+      const start = selected?.start ?? getCursorOffset(el)
+      document.execCommand('insertText', false, address)
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      const typed = serializeEditorDOM(el)
+      updateTextEdit(blockId, typed, null)
+      settleTextEdit(blockId, typed)
+      void saveContent(typed)
+      if (label === undefined) return
+      const name = await nodeName(nodeId)
+      // Typing that landed meanwhile keeps the address as it is.
+      if (name === null || serializeEditorDOM(el) !== typed) return
+      const rowsPaste = handlersRef.current.onRowsPaste
+      if (asClones && rowsPaste && !singleRowRef.current) {
+        // One step: the clone, and the row's text as it was. An empty row
+        // the clone takes the place of is empty again first, as the main
+        // process takes only an empty row's place; its text change is
+        // recorded once the clone is in. A clone refused (the node under
+        // this parent already, or the parent inside it) leaves the address.
+        await historyStore.batch('paste-rows', async () => {
+          if (at === 'replace') await rawLocalDataService.updateBlock(blockId, before, null)
+          const placed = await rowsPaste({ payload: null, text: formatOrgLink(nodeId, name, 'ref'), asClones: true, at })
+          if (placed !== true) {
+            if (at === 'replace') await rawLocalDataService.updateBlock(blockId, typed, null)
+            return
+          }
+          setEditorContent(el, before)
+          if (at === 'replace') {
+            historyStore.run({ kind: 'updateBlock', blockId, before: typed, after: before, beforeKind: null, afterKind: null }, blockId)
+          } else {
+            await localDataService.updateBlock(blockId, before, null)
+          }
+        }, blockId)
+        return
+      }
+      setCursorAt(el, start + address.length)
+      insertPillAtCursor(el, nodeId, label ?? name, start)
+      const linked = serializeEditorDOM(el)
+      updateTextEdit(blockId, linked, null)
+      settleTextEdit(blockId, linked)
+      void saveContent(linked)
+    },
+    [blockId, closeTypingRun, saveContent],
+  )
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       const el = divRef.current
@@ -1352,6 +1415,11 @@ export function useBlockEditor({
         // lands live (A3), persisted the way a picked mention is. Inside
         // code it is text, as everything typed there is (C2).
         const inCode = caretInInlineCode(el, getCursorOffset(el))
+        const nodeId = inCode ? null : parseBlockUrl(text.trim())
+        if (nodeId !== null) {
+          void pasteNodeAddress(el, text.trim(), nodeId, asClones)
+          return
+        }
         // A web address over selected text links the text to it, as in
         // Notion and Obsidian; over a selection inside a link it is the
         // link's new address. A selection a link can't hold takes it as text.
@@ -1411,7 +1479,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine)))
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, codeChanged],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, codeChanged, pasteNodeAddress],
   )
 
   // A block holds one line, so contentEditable's own paragraph and line
@@ -1490,4 +1558,24 @@ export function useBlockEditor({
     unlinkSelectionMention,
     closeSelectionMention,
   }
+}
+
+/** The name a link to `id` takes, as a mention's: its text as plain text; null when no live node has it. */
+async function nodeName(id: string): Promise<string | null> {
+  try {
+    if (await localDataService.isBlockTrashed(id)) return null
+    const name = contentToPlainText((await localDataService.getBlock(id)).content).trim()
+    return name === '' ? null : name
+  } catch {
+    return null
+  }
+}
+
+/** Whether the selection in `el` is plain text a link can take: no link, chip or code in it or around it. */
+function selectionTakesLink(el: HTMLElement): boolean {
+  if (serializeSelection(el) !== null) return false
+  const range = window.getSelection()?.getRangeAt(0)
+  if (!range) return false
+  const inside = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.web-link, .inline-link, .file-chip, code') != null
+  return !inside(range.startContainer) && !inside(range.endContainer) && !(range.cloneContents().querySelector?.('code') ?? null)
 }

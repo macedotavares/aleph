@@ -2495,6 +2495,15 @@ and writes nothing. A link that launched the app opens its node once the
 window is up (`packages/shared/src/url-scheme.ts`). This is the first part
 of the API, the rest of which is parked (TASKS.md, "An API").
 
+Pasted alone into a row, an address links the node it names, as a mention:
+`[[id:…][name]]`, the node's name as its label, or the selected text over
+a selection a link can take. Paste as Clones makes a clone of the node
+where it places rows: the row itself when it's empty, a row before or
+after it otherwise. Cmd+Z right after either leaves the address as text,
+as a plain paste leaves it. An address no live node has stays text, and
+so does one pasted into a note (2026-10-18, `useBlockEditor.ts`,
+`pasteNodeAddress`).
+
 ### 11.5 Split and Merge Semantics
 
 Split and merge are string operations on the row's text, with links intact:
