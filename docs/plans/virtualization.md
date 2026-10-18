@@ -707,6 +707,37 @@ item (30 days of 136 open rows, every branch open), so the stage's payoff
 is known before code: a day mounting 50 rows of 136 saves the render's
 and the reads' share, the layout's being skipped already off screen.
 
+**Measured (2026-10-18, autopilot,** packaged app, headless, a trace over
+a scroll down the list): 30 days of 136 rows each (8 rows, each with 4
+under it, each of those with 3), every branch open, 4,113 placements under
+Calendar. Up to 970 rows mounted at once; 11 long tasks over the scroll,
+the longest 270 ms, then 262, 151, 130, 91 ms. Of the 1,308 ms they take,
+style recalculation (`UpdateLayoutTree`) is 409 ms (31%), layout 23 ms,
+paint 17 ms and the rest of the drawing about 20 ms: the remaining 840 ms
+or so (64%) is script, React mounting the rows and their hooks. The
+longest: 62 ms of style, 8 of layout, the rest script. So a day mounting
+part of its rows saves in proportion on both of the large shares; layout
+is already skipped off screen (VZ2's `skipOffscreen`).
+
+**A question before code (2026-10-18, autopilot).** "From 50 rows" counts
+the rows under a list, its entries and their open subtrees: the fixture's
+day is a list of 8 entries, each 17 rows, which an entry count of 50
+would never window, and the shape above ("about 50 rows of 136") windows
+it. Nothing the renderer holds counts a list's open subtree before the
+list mounts: a row carries no count of its children, and a page's lists
+load as their rows mount. Three ways:
+   - **The main process counts** (recommended): with the list's children
+     it answers each child's open rows, from the open keys the renderer
+     sends with the read (the collapse store's keys under the list's
+     parent), a recursive count bounded at the threshold. One read, as
+     now; exact for a page and for a day alike.
+   - **The renderer counts from what it has read**: exact where the lists
+     are read already (the continuous calendar's read ahead takes four
+     levels), and blind on a page's first mount, the case it is for.
+   - **Entries, with a lower bar**: window a list of 8 or more entries
+     when any entry is open. Cheap, and it windows short lists all over
+     every page, where a window costs more than it saves.
+
 ### Limits (as planned)
 
 - Select All, a selection's actions and the undo wash reach mounted rows,
