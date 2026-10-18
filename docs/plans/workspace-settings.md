@@ -1,0 +1,95 @@
+# Workspace settings
+
+TASKS.md, App & settings: settings kept in the workspace folder and carried
+with it, as Obsidian keeps `.obsidian/`, and Settings gaining the
+workspace's own options, an emoji and a name. And Sidebar: the workspace
+picker shows the workspace's emoji (its size is done, 2026-10-16).
+
+Your answers: a hidden `.aleph/` folder; the workspace's name stands apart
+from its folder's, the folder and its sync staying put; the colours, the
+text settings, Calendar and Previews, and the shortcuts belong to the
+workspace, and the theme stays this Mac's (2026-10-16). It joins phase 1,
+planned first, and the Sidebar page's settings move into `.aleph/` with it
+(2026-10-18).
+
+Planned 2026-10-18 by the autopilot; questions at the end.
+
+## What lives where today
+
+| Setting | Kept in | Goes to |
+| --- | --- | --- |
+| Theme (Settings › Appearance) | `localStorage` `aleph.theme` | stays this Mac's |
+| Colours: the chrome and the accent (Appearance) | `localStorage` `aleph.appearance` | `.aleph/` |
+| Text: face, size, width (Appearance › Text, E2) | `localStorage` `aleph.textSettings` | `.aleph/` |
+| Calendar: continuous scrolling (VZ2) | `localStorage` `aleph.calendarContinuous` | `.aleph/` |
+| Previews: each site's answer, read ahead (MD3) | `app-preferences.json` | `.aleph/` |
+| Shortcuts (K2) | `app-preferences.json` `keymap` | `.aleph/`, but see question 1 |
+| Record walks (TR2) | `app-preferences.json` | see question 2 |
+| Sidebar: Recent's count, the lists (2026-10-18) | `sidebar.json` beside the index | `.aleph/` |
+| The trail tag, the clippings tag | the tag's drawer in the file | stays in the file |
+| The workspace's name and emoji | none: the name is the folder's | `.aleph/` (new) |
+
+The tags' marks stay in the org file, where Emacs and the phone read them.
+
+## The shape
+
+- **`.aleph/settings.json`** in the workspace folder, one file:
+  `{ name, emoji, appearance, text, calendar, previews, shortcuts,
+  sidebar }`, each key written only when it differs from the default, as
+  the drawer keys are. One file keeps a sync's conflicts to one place; a
+  write goes to a temporary file renamed over it, so a sync never reads
+  half of one.
+- **The main process owns it** (`electron/main/workspace-settings.ts`):
+  read as the workspace opens, written on a change, sent to every window
+  with the workspace's status, and to all of them on a change, as the
+  theme crosses windows today (`settings-across-windows`). The renderer's
+  hooks (`useAppearance`, `useTextSettings`, `useCalendarView`, the
+  previews' and the keymap's) read it from there in place of
+  `localStorage` and `app-preferences.json`; the colours and the text
+  apply before the outline paints, since the window waits for the
+  workspace already.
+- **The folder stays the user's**: `.aleph/` holds no database and no lock
+  (`docs/plans/workspace-vault.md`). The history repo leaves it out of
+  every version (its `info/exclude`), since settings are no part of what
+  you wrote; the Emacs test is untouched, Emacs never opens it.
+- **The name and the emoji**: Settings gains a Workspace page first in the
+  rail: Name (a text field, the folder's name as its placeholder) and Emoji
+  (macOS's character picker on a button, or none). The switcher shows the
+  emoji and the name; the recent workspaces' menu reads each one's
+  `.aleph/settings.json` for theirs; the window's title takes the name.
+  Renaming never touches the folder.
+- **A file changed by a sync** while Aleph runs is read again on the
+  window's next focus, as the walk log's attention reads focus, and the
+  windows take it.
+
+## Motion
+
+None new: a setting applies as it does now (the colours and the text at
+once, the theme's cross-fade unchanged). The Workspace page is built from
+SettingsLayout's rows (D92).
+
+## Questions before code
+
+1. **The shortcuts' global keys.** Quick capture's key works in every app,
+   with or without a workspace window in front. Recommended: global keys
+   stay this Mac's, the rest of the keymap is the workspace's.
+2. **Record walks.** Not among the settings you listed; the log itself
+   stays in app data, per workspace. Recommended: the Mac's, a privacy
+   choice about this computer.
+3. **A workspace with no `.aleph/` yet** (every one today, and a folder
+   made elsewhere): it starts from this Mac's settings as they stand when
+   it first opens (recommended, so nothing changes on screen the day this
+   ships), or from the defaults.
+4. **Where the name shows**: the switcher, the recent workspaces' menu and
+   the window's title (recommended), or the switcher alone.
+
+## Tests
+
+- `workspace-settings.test.ts`: read with defaults, a write read back, a
+  half-written or foreign file read as defaults, the temporary file's
+  rename, a key at its default not written.
+- `e2e/workspace-settings.spec.ts`: a colour set in one workspace and not
+  in another after a switch; the name and the emoji in the switcher and
+  the title; a second window taking a change; the settings surviving a
+  relaunch, and a copy of the folder carrying them to a new key.
+- The history's spec: `.aleph/` in no version.
