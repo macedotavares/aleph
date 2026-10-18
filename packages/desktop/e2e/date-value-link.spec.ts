@@ -292,7 +292,9 @@ test("a Date value's block reads as its day: in the graph, and as a page", async
     const { page } = ws
     await gotoSection(page, 'Graph')
     const scene = await waitForSettled(page)
-    const value = scene.nodes.find(n => n.label.lines.join(' ') === 'Thursday, 24 September')
+    // The Calendar's own day goes by the same name, in the scene's order:
+    // found by name alone, the day opened its page half the time.
+    const value = scene.nodes.find(n => n.id !== DAY && n.label.lines.join(' ') === 'Thursday, 24 September')
     expect(value, 'the value block, named by its day').toBeDefined()
     expect(scene.nodes.some(n => n.label.lines.join(' ').includes('<2026'))).toBe(false)
 
