@@ -41,6 +41,34 @@ it('counts the folder and lists what nothing names', () => {
   }
 })
 
+// A clipping names its PDF by `:NOTER_DOCUMENT:` alone: with the PDF's row
+// gone, Clean up took the file and the clipping's viewer opened blank
+// (TASKS.md, 2026-10-18).
+it('counts a PDF a clipping names as used, with no link to it left', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    writeFileSync(join(assets, 'paper.pdf'), Buffer.alloc(30))
+    writeFileSync(join(assets, 'orphan.png'), Buffer.alloc(40))
+    const db = openDatabase(root)
+    try {
+      loadWorkspace(
+        db,
+        `* Root\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:CREATED: ${STAMP}\n:END:\n` +
+          `** Library\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:CREATED: ${STAMP}\n:END:\n` +
+          `*** a passage kept\n:PROPERTIES:\n:ID: aa000000-0000-4000-a000-000000000002\n:CREATED: ${STAMP}\n` +
+          `:KIND: quote\n:NOTER_PAGE: 3\n:NOTER_DOCUMENT: assets/paper.pdf\n:END:\n`,
+      )
+      expect(assetStorageStats(root, db).unused).toEqual([{ name: 'orphan.png', bytes: 40 }])
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 describe('without the folder', () => {
   it('is zero of everything', () => {
     const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))

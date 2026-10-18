@@ -95,7 +95,9 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
 }
 
 /** Every `assets/…` path the workspace names: block content and property
- *  values both carry `[[file:…]]` links (a value may be a literal line). */
+ *  values both carry `[[file:…]]` links (a value may be a literal line), and
+ *  a clipping names its PDF by `:NOTER_DOCUMENT:` alone, so a PDF whose row
+ *  is gone is still its clippings' (TASKS.md, 2026-10-18). */
 export function usedAssetPaths(db: Database): Set<string> {
   const used = new Set<string>()
   const collect = (text: string) => {
@@ -114,6 +116,12 @@ export function usedAssetPaths(db: Database): Set<string> {
     .pluck()
     .all() as string[]) {
     collect(row)
+  }
+  for (const path of db
+    .prepare('SELECT DISTINCT clip_document FROM blocks WHERE clip_document IS NOT NULL')
+    .pluck()
+    .all() as string[]) {
+    used.add(path)
   }
   return used
 }
