@@ -30,7 +30,7 @@ Your answers, 2026-10-19:
     Open
       Outliner                 one node per area
         <the outcome sentence> #bug, Flags: Critical
-          Filed 2026-10-18, from your Inbox ("…")
+          (note) Filed 2026-10-18, from your Inbox ("…")
           Claude, filing: …
           Your answer, 2026-10-19: …
     Parked
@@ -38,6 +38,7 @@ Your answers, 2026-10-19:
     Done
       2026-10-19, <the batch>  shipped items, moved at each filing
     Waiting on you             search nodes
+    Phase 1
     Open bugs
     Shipped this week
 ```
@@ -55,13 +56,13 @@ its own colour.
 | Plan | text | the plan's path in the repo |
 | Commit | text, several values | the commits that shipped it |
 | Brings it back | text | on a parked item, what brings it back |
+| Waits for | number | the phase an item waits for, 2 to 5 |
 
-**An item** is a row whose text is the outcome sentence. Its children are
-rows, in order: the Filed line with your words, then each note with its
-label, as in `TASKS.md` (`Claude, filing:`, `Your answer, <date>:`,
-`Claude, <date>:`, `Status:`). A note holds one line (rows hold the rest),
-so each `TASKS.md` note line is one row. A ported item's `:CREATED:` is its
-Filed date.
+**An item** is a row whose text is the outcome sentence. Its note (the
+line Opt+Enter adds) is the Filed line with your words. Its children are
+rows, in order, each with its label, as in `TASKS.md` (`Claude, filing:`,
+`Your answer, <date>:`, `Claude, <date>:`, `Status:`): each `TASKS.md`
+note line becomes one row. A ported item's `:CREATED:` is its Filed date.
 
 **Text.** Backticks become inline code (`~code~` in the file, C2), bold
 becomes Org's `*bold*` (E1), and a Markdown link to a plan becomes the
@@ -75,8 +76,9 @@ Library.
 **Done** holds shipped items under a dated row per filing, as
 `docs/archive/done.md` holds them under dated headings.
 
-**Views.** Three search nodes under ✅ Tasks: Waiting on you (a
-`#question`, or Flags holding Ask first, open), Open bugs (`#bug`, open,
+**Views.** Four search nodes under ✅ Tasks: Waiting on you (a
+`#question`, or Flags holding Ask first, open), Phase 1 (open, Waits for
+empty), Open bugs (`#bug`, open,
 grouped by area where V1's grouping reaches it, sorted by date otherwise),
 Shipped this week (`#backlog`, done, changed in the last 7 days).
 
@@ -129,19 +131,13 @@ pointer: where the backlog lives, its `aleph://` link, and the archive.
 2. The port, after LR1, so the first filing after it lands live.
 3. The script and the watch, with the port.
 
-## Decide first
+## Decide first, answered 2026-10-19
 
-1. **Tag names.** Recommended: English, `#backlog`, `#bug`,
-   `#improvement`, `#feature`, `#question`, `#chore`, as the items and the
-   repo are. The other way: Portuguese, as the workspace's other tags are
-   (`#tarefa`, `#projecto`, `#reunião`).
-2. **The Filed line.** Recommended: the first child row, so your words
-   stay under the item. The other way: fields (Filed, a date; Source;
-   Your words), searchable, with the quote in a field.
-3. **Items waiting for a later phase.** Many open items carry "waits for
-   phase 3". Recommended: a Waits for field (phase 2 to 5), so "phase 1's
-   open items" is a search node. The other way: the answer row alone, as
-   today.
-4. **Done's shape.** Recommended: a dated row per filing, as `done.md`
-   has. The other way: shipped items flat under Done, with Shipped this
-   week as the view.
+1. **Tag names**: English, `#backlog`, `#bug`, `#improvement`,
+   `#feature`, `#question`, `#chore`.
+2. **The Filed line**: the item's note, the one line Opt+Enter adds under
+   a row, so your words sit with the item without being a row of it. A
+   note holds one line and no links, which the Filed line fits; a link in
+   your words stays text there.
+3. **Items waiting for a later phase**: a Waits for field.
+4. **Done's shape**: a dated row per filing.

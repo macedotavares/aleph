@@ -104,24 +104,37 @@ and the merged one (`aleph`).
 
 ### A conflict
 
-The one heading changed on both sides. Decide first, question 3.
+The one heading changed on both sides: Aleph's text stays on it, and the
+file's version goes beside it as a copy with a fresh ID, its first child
+row saying "Changed outside Aleph at <time>; Aleph's edit kept above". The
+toast says so. Nothing waits for an answer.
 
 ### What the rule becomes
 
 CLAUDE.md's "never loaded or written over without asking" becomes: never
 written over; loaded without asking when nothing of Aleph's is lost, merged
 when Aleph holds unsaved edits, and a conflict settled as question 3 says.
-Launch and quit keep today's behaviour, since a file changed while Aleph
-was closed meets an index that holds no unsaved edit: a launch with a
-changed file loads it, as the alert's default does now. Decide first,
-question 4.
+A file changed while Aleph was closed meets an index with no unsaved
+edit, so a launch loads it without asking, as the alert's default did,
+and History records it. Quit writes what is pending through the same
+merge. The alert and its recovery files go.
 
 ## States and motion
 
-The window's content changes under the user. Whatever the notice is
-(question 2): rows that change take the save's own motion, none; a row
-added or removed outside appears or goes as a row moved by another tab
-does (design-system Motion); the page never flashes or reloads.
+The window's content changes under the user. Rows whose text changes
+take no motion, as a save takes none; a row added or removed outside
+appears or goes as a row moved by another tab does (design-system
+Motion); the page never flashes or reloads.
+
+The toast, a new primitive with a design-system entry:
+
+- **Hidden**: nothing on screen.
+- **Shown**: at the bottom centre of the window, "Updated from the file:
+  3 headings", or "… 1 kept beside yours" after a conflict. It rises 8 px
+  and fades in over `fast`.
+- **Leaving**: after 3 s it fades out over `slow`; a second reload while
+  it shows replaces its text in place and restarts the 3 s.
+- **Reduce Motion**: it fades, with no rise.
 
 ## Tests
 
@@ -136,22 +149,18 @@ does (design-system Motion); the page never flashes or reloads.
 - e2e: a row typed in Aleph and a heading appended to the file in the same
   second both survive, the caret where it was.
 
-## Decide first
+## Decide first, answered 2026-10-19
 
-1. **Undo across a reload.** Recommended: the undo history stays, and an
-   entry whose blocks changed outside is dropped when reached, with the
-   bell, so an undo never reverts an edit made outside. The other way:
-   the history clears at every reload, which a backlog filed every few
-   minutes would keep empty.
-2. **The notice.** Recommended: a quiet toast, "Updated from the file:
-   3 headings", for 3 s, the toast primitive the expansion guard needs
-   (Outliner, `TASKS.md`), built here first. The other way: nothing on
-   screen, and History records each reload.
-3. **A heading changed on both sides.** Recommended: Aleph's text stays,
-   and the file's version of that heading goes beside it as a copy marked
-   in its first child row, so nothing is lost and nothing waits; the toast
-   says so. The other way: today's alert, Load the File or Keep Aleph's
-   Version, for the whole file.
-4. **A file changed while Aleph was closed.** Recommended: the launch
-   loads it without asking, as the alert's default, and History records
-   it; the alert goes. The other way: the launch keeps asking.
+1. **Undo across a reload**: the undo history stays, and an entry whose
+   blocks changed outside is dropped when reached, with the bell, so an
+   undo never reverts an edit made outside.
+2. **The notice**: a quiet toast, "Updated from the file: 3 headings",
+   for 3 s. The toast is a new primitive, built here first with a
+   design-system entry for your judgement; the expansion guard
+   (Outliner, `TASKS.md`) takes it after.
+3. **A heading changed on both sides**: Aleph's text stays, and the file's
+   version of that heading goes beside it as a copy, its first child row
+   saying where it came from, so nothing is lost and nothing waits; the
+   toast says so.
+4. **A file changed while Aleph was closed**: the launch loads it without
+   asking, and History records it as an edit made outside. The alert goes.
