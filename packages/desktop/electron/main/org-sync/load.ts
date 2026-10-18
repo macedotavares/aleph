@@ -123,6 +123,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'tag_extends',
       'tag_tasks',
       'tag_trails',
+      'tag_clippings',
       'placements',
       'blocks',
       'org_preamble',
@@ -445,6 +446,7 @@ function loadBlockTree(
   )
   const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
   const insertTagTrails = db.prepare('INSERT OR IGNORE INTO tag_trails (tag_id) VALUES (?)')
+  const insertTagClippings = db.prepare('INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
   const insertProp = db.prepare(
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -659,6 +661,8 @@ function loadBlockTree(
       // Whether it joins every new trail (docs/plans/trails.md, TR1), kept
       // on a block directly under Tags.
       if (parentId === TAGS_BLOCK_ID && block.tagTrails) insertTagTrails.run(blockId)
+      // And every new clipping (Settings › PDFs).
+      if (parentId === TAGS_BLOCK_ID && block.tagClippings) insertTagClippings.run(blockId)
     }
 
     // Group drawer values by key: Aleph writes one line per value, and a

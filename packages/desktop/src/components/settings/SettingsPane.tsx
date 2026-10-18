@@ -10,6 +10,7 @@ import { TrailsSection } from './TrailsSection.js'
 import { CalendarSettingsSection } from './CalendarSettingsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
+import { PdfsSection } from './PdfsSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -30,7 +31,7 @@ import { PreviewsSection } from './PreviewsSection.js'
  * setting, applied and kept the moment it is chosen, as it was in the menu.
  */
 
-type SectionId = 'appearance' | 'storage' | 'calendar' | 'trails' | 'shortcuts' | 'previews'
+type SectionId = 'appearance' | 'storage' | 'calendar' | 'trails' | 'pdfs' | 'shortcuts' | 'previews'
 
 /* The rail, in order. A new section is an entry here and a component built
    from SettingsLayout's primitives (design-system D92); its icon is Fluent's,
@@ -44,6 +45,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boo
   { id: 'storage', label: 'Storage', icon: (on) => <Icon name="folder_open" size={16} filled={on} /> },
   { id: 'calendar', label: 'Calendar', icon: (on) => <Icon name="calendar_ltr" size={16} filled={on} /> },
   { id: 'trails', label: 'Trails', icon: (on) => <Icon name="directions" size={16} filled={on} /> },
+  { id: 'pdfs', label: 'PDFs', icon: (on) => <Icon name="document_pdf" size={16} filled={on} /> },
   { id: 'shortcuts', label: 'Shortcuts', icon: (on) => <Icon name="keyboard" size={16} filled={on} /> },
   { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
 ]
@@ -150,6 +152,8 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             <CalendarSettingsSection />
           ) : section === 'trails' ? (
             <TrailsSection />
+          ) : section === 'pdfs' ? (
+            <PdfsSection />
           ) : section === 'shortcuts' ? (
             <ShortcutsSection />
           ) : (

@@ -55,6 +55,7 @@ import type {
   BlockView,
   TagColor,
   TrailTag,
+  ClippingsTag,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -202,6 +203,9 @@ export interface LocalDataService {
   /** The workspace's trail tag, or null (docs/plans/trails.md, TR1). */
   getTrailTag(): Promise<TrailTag | null>
   setTrailTag(tagId: string | null): Promise<void>
+  /** The tag every new clipping takes (Settings › PDFs), or null. */
+  getClippingsTag(): Promise<ClippingsTag | null>
+  setClippingsTag(tagId: string | null): Promise<void>
   /** The live trails that don't carry the tag. */
   listTrailsWithoutTag(tagId: string): Promise<string[]>
   /** An event for the walk log (TR2, docs/plans/trails.md). */
@@ -498,6 +502,8 @@ class ElectronLocalDataService implements LocalDataService {
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTrailTag() { return ipc.getTrailTag() }
   setTrailTag(tagId: string | null) { return ipc.setTrailTag(tagId) }
+  getClippingsTag() { return ipc.getClippingsTag() }
+  setClippingsTag(tagId: string | null) { return ipc.setClippingsTag(tagId) }
   recordWalkEvent(report: WalkReport) { return ipc.recordWalkEvent(report) }
   getRecordWalks() { return ipc.getRecordWalks() }
   setRecordWalks(on: boolean) { return ipc.setRecordWalks(on) }

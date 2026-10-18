@@ -251,6 +251,13 @@ export interface TrailTag {
   name: string
 }
 
+/**
+ * The tag every new clipping from a PDF takes (Settings › PDFs, TASKS.md
+ * 2026-10-18), kept as `:CLIPPINGS: on` on the tag's own drawer: the trail
+ * tag's shape.
+ */
+export type ClippingsTag = TrailTag
+
 export interface BlockTag {
   blockId: string
   tag: string

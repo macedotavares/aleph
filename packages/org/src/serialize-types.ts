@@ -137,6 +137,11 @@ export interface SerializeData {
    * (docs/plans/trails.md, TR1). Written by the tag-block writer alone.
    */
   tagTrails: Set<string>
+  /**
+   * Tag block ids whose tag joins every new clipping, written
+   * `:CLIPPINGS: on` (Settings › PDFs). Written by the tag-block writer alone.
+   */
+  tagClippings: Set<string>
   /** The lines before the first heading, each ending in a newline, or ''. */
   preamble: string
 }
@@ -173,6 +178,7 @@ export function emptySerializeData(): SerializeData {
     tagExtends: new Map(),
     tagTasks: new Map(),
     tagTrails: new Set(),
+    tagClippings: new Set(),
     preamble: '',
   }
 }

@@ -125,6 +125,8 @@ export type Command =
   | { kind: 'setDateValue'; valueId: string; before: string; after: string; repeat?: DateRepeatChange }
   // The workspace's trail tag chosen, or cleared (docs/plans/trails.md, TR1).
   | { kind: 'setTrailTag'; before: string | null; after: string | null }
+  // The workspace's clippings tag chosen, or cleared (Settings › PDFs).
+  | { kind: 'setClippingsTag'; before: string | null; after: string | null }
   // The walk log's note that a walk was kept as a trail (TR3): undo forgets
   // it, so an undone Keep offers the walk again.
   | { kind: 'keepWalk'; kept: KeptWalk }

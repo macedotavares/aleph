@@ -60,6 +60,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
         blocks.add(c.propertyId)
         break
       case 'setTrailTag':
+      case 'setClippingsTag':
         for (const id of [c.before, c.after]) if (id !== null) blocks.add(id)
         break
       case 'setTagColor':

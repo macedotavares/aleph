@@ -291,6 +291,9 @@ function renderTag(tagBlockId: string, data: SerializeData): string {
   // Whether it joins every new trail, after its task setting, written only
   // when on (docs/plans/trails.md, TR1).
   if (data.tagTrails.has(tagBlockId)) out.push(':TRAILS: on\n')
+  // Whether it joins every new clipping, after the trails' key, written
+  // only when on (Settings › PDFs).
+  if (data.tagClippings.has(tagBlockId)) out.push(':CLIPPINGS: on\n')
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
   return out.join('')

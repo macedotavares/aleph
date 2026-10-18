@@ -402,6 +402,12 @@ As planned above, with these particulars:
   kept index's clipping cases, and the writer's random walk clips too;
   `e2e/pdf-annotation.spec.ts`; `e2e/media-figures.spec.ts` opens the
   viewer. Design entry D94.
+- Since (2026-10-18, TASKS.md): a link to a clipping ends in a quote mark
+  (design-system D102); a clipping's own page holds the arrow in its
+  title's corner (D94); Settings › PDFs › Clippings picks the tag every new
+  clipping takes, `:CLIPPINGS: on` on that tag's drawer (`tag_clippings`,
+  index v5), added by `clipPassage` in the clipping's own write
+  (`clippings.test.ts`, `e2e/clippings-tag.spec.ts`).
 
 ### MD3, as built (2026-10-09)
 

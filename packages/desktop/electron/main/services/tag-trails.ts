@@ -15,44 +15,17 @@
 import { FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { TRAIL_KIND, type TrailTag } from '@aleph/shared'
 import { isSchemaBlock } from './schema-blocks.js'
-import { AppError, nowMs, type Ctx } from './context.js'
-
-function assertTag(ctx: Ctx, tagId: string): void {
-  const isTag = ctx.db
-    .prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)')
-    .pluck()
-    .get(tagId, TAGS_BLOCK_ID) as number
-  if (isTag !== 1) throw AppError.notFound(tagId)
-}
+import type { Ctx } from './context.js'
+import { assertTag, getMarkedTag, setMarkedTag } from './tag-marks.js'
 
 /** The trail tag, or null: the first live tag under Tags with the key. */
 export function getTrailTag(ctx: Ctx): TrailTag | null {
-  const row = ctx.db
-    .prepare(
-      'SELECT b.id AS tagId, b.content AS name FROM tag_trails t JOIN blocks b ON b.id = t.tag_id ' +
-        'JOIN placements p ON p.block_id = t.tag_id ' +
-        "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash) " +
-        'ORDER BY p.position ASC LIMIT 1',
-    )
-    .get(TAGS_BLOCK_ID) as TrailTag | undefined
-  return row ?? null
+  return getMarkedTag(ctx, 'tag_trails')
 }
 
 /** Choose the trail tag, or none. Every other tag loses the key. */
 export function setTrailTag(ctx: Ctx, tagId: string | null): void {
-  if (tagId !== null) assertTag(ctx, tagId)
-  const had = ctx.db.prepare('SELECT tag_id FROM tag_trails').pluck().all() as string[]
-  const after = tagId === null ? [] : [tagId]
-  if (had.length === after.length && had.every(id => after.includes(id))) return
-  const now = nowMs()
-  ctx.db.transaction(() => {
-    ctx.db.prepare('DELETE FROM tag_trails').run()
-    if (tagId !== null) ctx.db.prepare('INSERT INTO tag_trails (tag_id) VALUES (?)').run(tagId)
-    // Each tag whose drawer gains or loses the key is edited.
-    const touch = ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?')
-    for (const id of new Set([...had, ...after])) touch.run(now, id)
-  })()
-  ctx.requestOrgSync()
+  setMarkedTag(ctx, 'tag_trails', tagId)
 }
 
 /**

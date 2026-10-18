@@ -543,6 +543,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'setTagColor':
     case 'setDateValue':
     case 'setTrailTag':
+    case 'setClippingsTag':
     case 'keepWalk':
     case 'discardWalk':
       return null
@@ -766,6 +767,10 @@ async function applyCommand(
     }
     case 'setTrailTag': {
       await svc.setTrailTag(dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setClippingsTag': {
+      await svc.setClippingsTag(dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'keepWalk': {

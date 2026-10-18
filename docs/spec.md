@@ -605,7 +605,13 @@ that holds pills or chips puts their canonical syntax on the clipboard
   row is. Every clipping of a PDF is marked on its page whenever the viewer
   opens it, its passage found in the text layer; the clipping opened on
   pulses. A hoisted PDF lists its clippings under References, wherever they
-  are.
+  are. A link to a clipping ends in a quote mark, and a clipping's own page
+  holds the arrow in its title's top-right corner (2026-10-18). Settings ›
+  PDFs › Clippings picks a default tag, or none, which every clipping made
+  after the choice takes as it is made; the clippings already made keep
+  their tags. It applies at once and is one undo step in the outline. The
+  file keeps it as `:CLIPPINGS: on` on that tag's drawer, after
+  `:TRAILS:`, as the trail tag is kept (2026-10-18).
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
   whose whole text is one web link, an address or a link in Org's form
   whatever its label, shows, under it, a YouTube or Vimeo

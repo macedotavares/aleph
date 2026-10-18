@@ -134,6 +134,13 @@ export interface OrgBlock {
    */
   tagTrails: boolean
   /**
+   * `:CLIPPINGS: on`, a tag block's setting that adds the tag to every new
+   * clipping from a PDF (Settings › PDFs, TASKS.md 2026-10-18). Any other
+   * value reads as off. Read on any heading; the loader keeps it only on a
+   * block directly under Tags, and the writer emits it only there.
+   */
+  tagClippings: boolean
+  /**
    * The body lines under the heading, as the block's note (O6): unescaped and
    * normalised by `normalizeNote`. Empty when there are none.
    */
@@ -200,6 +207,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_DONE',
   'TASK_TODO',
   'TRAILS',
+  'CLIPPINGS',
   'LAST_REPEAT',
   // A clipping's place, and the PDF it came from (MD2, MD2b,
   // docs/plans/media-figures.md): read as the block's own, and derived at

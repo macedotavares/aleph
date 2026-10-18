@@ -10,8 +10,9 @@ import { BASELINE_SCHEMA, BASELINE_VERSION } from '../schema.js'
 import { v2 } from './v2.js'
 import { v3 } from './v3.js'
 import { v4 } from './v4.js'
+import { v5 } from './v5.js'
 
-const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4]
+const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5]
 
 /** The version this build's index has once every migration has run. */
 export const INDEX_VERSION = BASELINE_VERSION + MIGRATIONS.length

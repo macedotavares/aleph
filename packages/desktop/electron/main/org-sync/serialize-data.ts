@@ -147,6 +147,7 @@ interface Globals {
   tagExtends: Map<string, string[]>
   tagTasks: SerializeData['tagTasks']
   tagTrails: Set<string>
+  tagClippings: Set<string>
   preamble: string
 }
 
@@ -865,6 +866,7 @@ export class SerializeModel {
     d.tagExtends = g.tagExtends
     d.tagTasks = g.tagTasks
     d.tagTrails = g.tagTrails
+    d.tagClippings = g.tagClippings
     d.preamble = g.preamble
   }
 
@@ -919,6 +921,9 @@ export class SerializeModel {
     diff(before.tagTasks, after.tagTasks)
     for (const id of new Set([...before.tagTrails, ...after.tagTrails])) {
       if (before.tagTrails.has(id) !== after.tagTrails.has(id)) dirty.add(id)
+    }
+    for (const id of new Set([...before.tagClippings, ...after.tagClippings])) {
+      if (before.tagClippings.has(id) !== after.tagClippings.has(id)) dirty.add(id)
     }
 
     this.setGlobals(after)
@@ -1104,6 +1109,16 @@ function readGlobals(db: Database): Globals {
       .pluck()
       .all(TAGS_BLOCK_ID) as string[],
   )
+  // And every new clipping (Settings › PDFs).
+  const tagClippings = new Set(
+    db
+      .prepare(
+        'SELECT t.tag_id FROM tag_clippings t JOIN placements p ON p.block_id = t.tag_id ' +
+          'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
+      )
+      .pluck()
+      .all(TAGS_BLOCK_ID) as string[],
+  )
 
   return {
     propDefs,
@@ -1115,6 +1130,7 @@ function readGlobals(db: Database): Globals {
     tagExtends,
     tagTasks,
     tagTrails,
+    tagClippings,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }

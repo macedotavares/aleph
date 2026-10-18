@@ -11,7 +11,8 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { createBlock, getBlock } from './blocks.js'
+import { createBlock, getBlock, getBlockTags, getOrCreateTagBlock } from './blocks.js'
+import { getClippingsTag, setClippingsTag } from './tag-clippings.js'
 import { clipPassage, clipPosition, listClippings } from './clippings.js'
 import { getBlockReferences, getChildren } from './placements.js'
 import { duplicateRows } from './paste-rows.js'
@@ -121,6 +122,24 @@ describe('a clipping in the index', () => {
       expect(refs.clippings.map(e => e.block.content)).toEqual(['Clipped from the row amid text.', 'Under the PDF.', 'An older clipping.'])
       expect(refs.clippings[0]!.block.clipDocument).toBe('assets/paper.pdf')
       expect(getBlockReferences(ctx, NOTE, 50, 0, 50, 0, 50, 0, null).clippings).toEqual([])
+    })
+  })
+
+  it('takes the clippings tag chosen before it, which the file carries on the tag (Settings › PDFs)', () => {
+    withCtx(ctx => {
+      const before = clipPassage(ctx, PAPER, 'Made before the choice.', '(1 . 0.1)', 'assets/paper.pdf')
+      const tagId = getOrCreateTagBlock(ctx, 'quote')
+      setClippingsTag(ctx, tagId)
+      expect(getClippingsTag(ctx)).toEqual({ tagId, name: 'quote' })
+      const after = clipPassage(ctx, PAPER, 'Made after it.', '(1 . 0.2)', 'assets/paper.pdf')
+      expect(getBlockTags(ctx, after.block.id).map(t => t.tag)).toEqual(['quote'])
+      expect(getBlockTags(ctx, before.block.id)).toEqual([])
+      const text = serializeWorkspace(ctx.db)
+      expect(text).toMatch(new RegExp(`\\* quote\\n:PROPERTIES:\\n:ID: ${tagId}\\n(?::[A-Z]+: [^\\n]+\\n)*:CLIPPINGS: on\\n:END:\\n`, 'u'))
+      setClippingsTag(ctx, null)
+      expect(getClippingsTag(ctx)).toBeNull()
+      expect(getBlockTags(ctx, clipPassage(ctx, PAPER, 'Made once it is cleared.', '(1 . 0.3)', 'assets/paper.pdf').block.id)).toEqual([])
+      expect(serializeWorkspace(ctx.db)).not.toContain(':CLIPPINGS:')
     })
   })
 

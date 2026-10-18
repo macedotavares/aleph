@@ -26,8 +26,12 @@ const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|co
 describe('Settings sections', () => {
   it('finds the sections', () => {
     expect(sections).toEqual(
-      expect.arrayContaining(['AppearanceSection.tsx', 'PreviewsSection.tsx', 'ShortcutsSection.tsx', 'StorageSection.tsx', 'TrailsSection.tsx']),
+      expect.arrayContaining(['AppearanceSection.tsx', 'PdfsSection.tsx', 'PreviewsSection.tsx', 'ShortcutsSection.tsx', 'StorageSection.tsx', 'TrailsSection.tsx']),
     )
+  })
+
+  it('builds the shared default-tag row from SettingsRow', () => {
+    expect(readFileSync(join(DIR, 'DefaultTagRow.tsx'), 'utf8')).toMatch(/<SettingsRow\b/)
   })
 
   for (const file of sections) {
@@ -36,7 +40,8 @@ describe('Settings sections', () => {
     it(`${file} is a SettingsPage of groups and rows`, () => {
       expect(source).toMatch(/from '\.\/SettingsLayout\.js'/)
       expect(source).toMatch(/<SettingsPage\b/)
-      expect(source).toMatch(/<SettingsRow\b/)
+      // A row of its own, or a shared row built on it (`DefaultTagRow`).
+      expect(source).toMatch(/<(SettingsRow|DefaultTagRow)\b/)
     })
 
     it(`${file} draws no row, label or note of its own`, () => {

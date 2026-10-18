@@ -13,7 +13,8 @@ import {
   type Clipping,
   type NoterPlace,
 } from '@aleph/shared'
-import { createBlock } from './blocks.js'
+import { addTag, createBlock } from './blocks.js'
+import { getClippingsTag } from './tag-clippings.js'
 import { AppError, type Ctx } from './context.js'
 
 /** A child of the host as the order reads it: its position key, and its place when it is a clipping. */
@@ -105,6 +106,9 @@ export function clipPassage(ctx: Ctx, hostId: string, passage: string, place: st
     db.prepare(
       'UPDATE blocks SET clip_document = ? WHERE id = ? AND clip_document IS NULL AND instr(content, ?) > 0',
     ).run(document, hostId, `[[file:${document}]`)
+    // The workspace's clippings tag, chosen in Settings › PDFs.
+    const tag = getClippingsTag(ctx)
+    if (tag !== null) addTag(ctx, block.block.id, tag.name)
     return block
   })()
   ctx.requestOrgSync()

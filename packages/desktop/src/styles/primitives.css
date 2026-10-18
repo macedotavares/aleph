@@ -1772,7 +1772,7 @@
   transform: translateX(12px);
 }
 
-/* Settings › Trails (TR1): the tag button holds the tag's own chip. */
-.settings-trail-tag {
+/* A default tag in Settings (Trails, PDFs): the button holds the tag's own chip. */
+.settings-default-tag {
   padding: 0 var(--space-3);
 }

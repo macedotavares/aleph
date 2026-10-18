@@ -22,6 +22,7 @@ import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as tagTrails from '../services/tag-trails.js'
+import * as tagClippings from '../services/tag-clippings.js'
 import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
@@ -97,6 +98,8 @@ export const HANDLERS: Record<string, Handler> = {
   get_trail_tag: c => tagTrails.getTrailTag(c),
   set_trail_tag: (c, x) => tagTrails.setTrailTag(c, a<string | null>(x, 'tagId')),
   list_trails_without_tag: (c, x) => tagTrails.trailsWithoutTag(c, a(x, 'tagId')),
+  get_clippings_tag: c => tagClippings.getClippingsTag(c),
+  set_clippings_tag: (c, x) => tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),

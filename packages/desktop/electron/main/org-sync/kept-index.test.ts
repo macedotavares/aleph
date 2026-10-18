@@ -137,6 +137,7 @@ function snapshot(db: Database) {
     ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_tasks ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_trails ORDER BY 1'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_clippings ORDER BY 1'),
     ...all<Record<string, unknown>>(
       'SELECT id, type, multi, values_mode, suggest_saved FROM property_definitions ORDER BY 1',
     ),

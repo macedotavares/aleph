@@ -70,6 +70,7 @@ import type {
   SearchQuery,
   TagColor,
   TrailTag,
+  ClippingsTag,
   TagSchemaProperty,
   ThemePreference,
   UnlinkedMentions,
@@ -906,6 +907,15 @@ export async function getTrailTag(): Promise<TrailTag | null> {
 
 export async function setTrailTag(tagId: string | null): Promise<void> {
   return invoke<void>('set_trail_tag', { tagId })
+}
+
+/** The tag every new clipping takes, or null (Settings › PDFs). */
+export async function getClippingsTag(): Promise<ClippingsTag | null> {
+  return invoke<ClippingsTag | null>('get_clippings_tag')
+}
+
+export async function setClippingsTag(tagId: string | null): Promise<void> {
+  return invoke<void>('set_clippings_tag', { tagId })
 }
 
 /** An event for the walk log (TR2, docs/plans/trails.md). Nothing comes back. */

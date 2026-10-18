@@ -483,6 +483,7 @@ export class RecordedLocalDataService implements LocalDataService {
     }
   }
   getTrailTag() { return this.raw.getTrailTag() }
+  getClippingsTag() { return this.raw.getClippingsTag() }
   listTrailsWithoutTag(tagId: string) { return this.raw.listTrailsWithoutTag(tagId) }
   // The walk log and its switch are no undo steps.
   recordWalkEvent(report: WalkReport) { return this.raw.recordWalkEvent(report) }
@@ -519,6 +520,11 @@ export class RecordedLocalDataService implements LocalDataService {
     const before = (await this.raw.getTrailTag())?.tagId ?? null
     await this.raw.setTrailTag(tagId)
     if (before !== tagId) historyStore.run({ kind: 'setTrailTag', before, after: tagId })
+  }
+  async setClippingsTag(tagId: string | null) {
+    const before = (await this.raw.getClippingsTag())?.tagId ?? null
+    await this.raw.setClippingsTag(tagId)
+    if (before !== tagId) historyStore.run({ kind: 'setClippingsTag', before, after: tagId })
   }
   getTagExtends(tagId: string) { return this.raw.getTagExtends(tagId) }
   // Recorded by `recordSetTagExtends`, which has the receipt.

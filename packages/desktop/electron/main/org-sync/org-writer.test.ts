@@ -43,6 +43,7 @@ import type { PasteReceipt } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
 import { setTrailTag } from '../services/tag-trails.js'
+import { setClippingsTag } from '../services/tag-clippings.js'
 import { settleLabels } from '../services/labels.js'
 import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
@@ -276,6 +277,10 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('the trail tag')
       setTrailTag(ctx, null)
       check('no trail tag')
+      setClippingsTag(ctx, TASK)
+      check('the clippings tag')
+      setClippingsTag(ctx, null)
+      check('no clippings tag')
       setTagExtends(ctx, NOTE_TAG, [])
       check('extends cleared')
       setTagExtends(ctx, NOTE_TAG, ['task'])
@@ -539,6 +544,7 @@ describe('a random walk over the same operations', () => {
         () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'status']) }),
         () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
         () => setTrailTag(ctx, random() < 0.5 ? TASK : null),
+        () => setClippingsTag(ctx, random() < 0.5 ? TASK : null),
         // Trails (TR1): a kind like any other, on a row and off it.
         () => setBlockKind(ctx, pick(live()), pick(['trail', null] as const)),
         () => hideBlockField(ctx, pick(live()), STATUS),

@@ -143,6 +143,7 @@ interface Accum {
   extends: string[]
   tagTask: OrgTagTask | null
   tagTrails: boolean
+  tagClippings: boolean
   noteLines: string[]
   task: TaskState | null
   closedAt: number | null
@@ -205,6 +206,7 @@ function emptyAccum(): Accum {
     extends: [],
     tagTask: null,
     tagTrails: false,
+    tagClippings: false,
     noteLines: [],
     task: null,
     closedAt: null,
@@ -276,6 +278,7 @@ export function parse(content: string): OrgBlock[] {
       extends: cur.extends,
       tagTask: cur.tagTask,
       tagTrails: cur.tagTrails,
+      tagClippings: cur.tagClippings,
       note: normalizeNote(noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
@@ -443,6 +446,9 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':TRAILS:')) {
         // A tag block's "New trails" setting (docs/plans/trails.md, TR1).
         cur.tagTrails = t.slice(':TRAILS:'.length).trim() === 'on'
+      } else if (t.startsWith(':CLIPPINGS:')) {
+        // A tag block's "New clippings" setting (Settings › PDFs).
+        cur.tagClippings = t.slice(':CLIPPINGS:'.length).trim() === 'on'
       } else if (/^:TASK(_FIELD|_DONE|_TODO)?:/u.test(t)) {
         // A tag block's task setting (docs/plans/t9-tag-driven-tasks.md).
         const key = t.slice(1, t.indexOf(':', 1))
