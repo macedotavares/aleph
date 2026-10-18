@@ -103,6 +103,9 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [QUESTION] A clipping's own page shows nothing under References. Filed 2026-10-18, from the same entry ("None of them show references when hoisted.").
   Claude, filing: by the current rules both pages are right. Nothing links "Standardised products…"; the one other place of "Solutions could be…" is Sunday, the page it was opened from, which Cloned in leaves out, as it leaves out the Library (`docs/plans/library-home-clones.md`, D3). A clipping names its PDF by path, so its page doesn't list the PDF either, and this PDF's row is gone. To settle with you: what a clipping's page should list under References, its PDF's row ("Clipped from"), the other clippings of the same PDF, or both.
 
+- [ ] [FEATURE] [ASK FIRST] Trail queries: "connect X to Y", paths through the graph between two nodes, ranked, a few that differ, each hop saying why it exists, meaning hops marked apart; a result kept as a trail, the question saved as a block. Filed 2026-10-18, from your Inbox ("Read this plan written by a Claude session: /Users/migueltavares/Desktop/trail-queries-brief.md → it was a less powerful model with no access to the current repo, so use it as a basis to write your own plan, and prepare to grill me with questions about this.").
+  Claude, filing: planned from the brief against the code, [`docs/plans/trail-queries.md`](docs/plans/trail-queries.md). It meets three earlier decisions: typed relations are fields (2026-10-05), which the brief's `#relation` definitions would reverse; the day's Walks and Came by (TR3, your answers of 2026-10-07), which the brief removes; and Related's vectors (RB1), which its meaning hops need. Eight questions at the plan's end.
+
 ### Properties & tags
 
 - [ ] [FEATURE] [ASK FIRST] "Build tagged row text from fields. Like Tana. grill me with questions and plan." Filed 2026-10-10, from your Inbox.
