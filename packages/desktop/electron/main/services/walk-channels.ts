@@ -165,6 +165,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   list_trails_without_tag: READ,
   get_clippings_tag: READ,
   set_clippings_tag: on('tagId'),
+  get_tag_child_tag: READ,
+  set_tag_child_tag: on('tagId'),
   get_tag_extends: READ,
   set_tag_extends: on('tagId'),
   get_inherited_tag_fields: READ,

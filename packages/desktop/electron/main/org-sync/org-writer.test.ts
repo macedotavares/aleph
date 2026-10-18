@@ -44,6 +44,7 @@ import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
 import { setTrailTag } from '../services/tag-trails.js'
 import { setClippingsTag } from '../services/tag-clippings.js'
+import { setTagChildTag } from '../services/tag-children.js'
 import { settleLabels } from '../services/labels.js'
 import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
@@ -281,6 +282,10 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('the clippings tag')
       setClippingsTag(ctx, null)
       check('no clippings tag')
+      setTagChildTag(ctx, TASK, NOTE_TAG)
+      check('a child tag')
+      setTagChildTag(ctx, TASK, null)
+      check('no child tag')
       setTagExtends(ctx, NOTE_TAG, [])
       check('extends cleared')
       setTagExtends(ctx, NOTE_TAG, ['task'])
@@ -545,6 +550,7 @@ describe('a random walk over the same operations', () => {
         () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
         () => setTrailTag(ctx, random() < 0.5 ? TASK : null),
         () => setClippingsTag(ctx, random() < 0.5 ? TASK : null),
+        () => setTagChildTag(ctx, TASK, random() < 0.5 ? NOTE_TAG : null),
         // Trails (TR1): a kind like any other, on a row and off it.
         () => setBlockKind(ctx, pick(live()), pick(['trail', null] as const)),
         () => hideBlockField(ctx, pick(live()), STATUS),

@@ -63,6 +63,7 @@ import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-containers.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { applyChildTags } from './tag-children.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 
@@ -272,6 +273,9 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
     const added = addTag(ctx, blockId, tag)
     if (added.tagBlockCreated !== null) receipt.tagBlocks.push(added.tagBlockCreated)
   }
+  // A row made under a block takes that block's child tags (tag-children.ts):
+  // the rows pasted at the top, not a clone placed, nor what came under them.
+  for (const row of receipt.created) applyChildTags(ctx, slot.parentId, row.blockId)
   if (run.touched.length > 0) reconcileLibraryFiling(ctx, ...run.touched)
   // Rows pasted into a tag's Template reach every block the tag is on.
   let tag: [string, string] | null = null

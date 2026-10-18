@@ -93,6 +93,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     templateSourceId: null,
     color: null,
     extends: [],
+    tagChildren: null,
     tagTask: null,
     tagTrails: false,
     tagClippings: false,

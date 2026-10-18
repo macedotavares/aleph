@@ -46,6 +46,7 @@ import { blockLabel } from '../services/code-blocks.js'
 import { namesColumn, normalizeNames } from '../services/names.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
+import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -124,6 +125,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'tag_tasks',
       'tag_trails',
       'tag_clippings',
+      'tag_children',
       'placements',
       'blocks',
       'org_preamble',
@@ -204,6 +206,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
 
     const pendingExtends: PendingExtends[] = []
     const pendingTagTasks: PropLookups['pendingTagTasks'] = []
+    const pendingChildren: PendingChildren[] = []
     loadBlockTree(db, blocks, now, {
       propDefIds,
       propDefNames,
@@ -212,9 +215,10 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       propDefIdByBlock,
       pendingExtends,
       pendingTagTasks,
+      pendingChildren,
     })
 
-    runRepairPasses(db, now, trashedSet, opts, pendingExtends, pendingTagTasks)
+    runRepairPasses(db, now, trashedSet, opts, pendingExtends, pendingTagTasks, pendingChildren)
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 
@@ -414,6 +418,8 @@ interface PropLookups {
   pendingExtends: PendingExtends[]
   /** Filled by the tree pass: each tag heading's task keys, as read (T9). */
   pendingTagTasks: Array<{ tagId: string; task: OrgTagTask }>
+  /** Each tag block's `:CHILDREN:`, resolved once every tag is loaded. */
+  pendingChildren: PendingChildren[]
 }
 
 function loadBlockTree(
@@ -663,6 +669,10 @@ function loadBlockTree(
       if (parentId === TAGS_BLOCK_ID && block.tagTrails) insertTagTrails.run(blockId)
       // And every new clipping (Settings › PDFs).
       if (parentId === TAGS_BLOCK_ID && block.tagClippings) insertTagClippings.run(blockId)
+      // The tag its blocks' new children take, by name, resolved after.
+      if (parentId === TAGS_BLOCK_ID && block.tagChildren !== null) {
+        lookups.pendingChildren.push({ tagId: blockId, name: block.tagChildren })
+      }
     }
 
     // Group drawer values by key: Aleph writes one line per value, and a
@@ -944,6 +954,7 @@ function runRepairPasses(
   opts: LoadOptions,
   pendingExtends: PendingExtends[],
   pendingTagTasks: PropLookups['pendingTagTasks'],
+  pendingChildren: PendingChildren[],
 ): void {
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file.
@@ -954,6 +965,8 @@ function runRepairPasses(
   //     3b', so a tag an `:EXTENDS:` brought into being takes a colour. Links
   //     that would close a cycle are dropped.
   loadTagExtends(db, pendingExtends, now)
+  // And each tag's child tag, by its name, the same way.
+  loadTagChildren(db, pendingChildren, now)
   // 1b. Each tag's task setting (T9): the mode word, and the field and its
   //     two options by the ids their links carry. A mode other than `on`
   //     or `off` reads as none.

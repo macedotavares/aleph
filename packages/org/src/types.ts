@@ -119,6 +119,13 @@ export interface OrgBlock {
    */
   extends: string[]
   /**
+   * `:CHILDREN:`, the tag a row made under a block carrying this tag takes
+   * (TASKS.md, Properties & tags, 2026-10-18), by name. Read on any
+   * heading; the loader keeps it only on a block directly under Tags, and
+   * the writer emits it only there.
+   */
+  tagChildren: string | null
+  /**
    * `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`, a tag block's task
    * setting (docs/plans/t9-tag-driven-tasks.md), each as written: the mode
    * word, and the three links. Null when the heading carries none of them.
@@ -202,6 +209,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'TEMPLATE_SOURCE',
   'COLOR',
   'EXTENDS',
+  'CHILDREN',
   'TASK',
   'TASK_FIELD',
   'TASK_DONE',

@@ -206,6 +206,9 @@ export interface LocalDataService {
   /** The workspace's trail tag, or null (docs/plans/trails.md, TR1). */
   getTrailTag(): Promise<TrailTag | null>
   setTrailTag(tagId: string | null): Promise<void>
+  /** The tag a tag's blocks' new children take, or null. */
+  getTagChildTag(tagId: string): Promise<TrailTag | null>
+  setTagChildTag(tagId: string, childId: string | null): Promise<void>
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
   setClippingsTag(tagId: string | null): Promise<void>
@@ -510,6 +513,8 @@ class ElectronLocalDataService implements LocalDataService {
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTrailTag() { return ipc.getTrailTag() }
   setTrailTag(tagId: string | null) { return ipc.setTrailTag(tagId) }
+  getTagChildTag(tagId: string) { return ipc.getTagChildTag(tagId) }
+  setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
   getClippingsTag() { return ipc.getClippingsTag() }
   setClippingsTag(tagId: string | null) { return ipc.setClippingsTag(tagId) }
   recordWalkEvent(report: WalkReport) { return ipc.recordWalkEvent(report) }

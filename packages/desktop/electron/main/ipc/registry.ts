@@ -23,6 +23,7 @@ import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as tagTrails from '../services/tag-trails.js'
 import * as tagClippings from '../services/tag-clippings.js'
+import * as tagChildren from '../services/tag-children.js'
 import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
@@ -68,8 +69,13 @@ export const HANDLERS: Record<string, Handler> = {
   get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
   is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
   link_unlinked_mention: (c, x) => blocks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
-  create_block: (c, x) =>
-    blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position')),
+  // A row you make (Enter, the + row, a line pasted as text) takes the
+  // child tags of the block it is made under (tag-children.ts).
+  create_block: (c, x) => {
+    const made = blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'))
+    const took = tagChildren.applyChildTags(c, a<string | null>(x, 'parentId'), made.block.id)
+    return took.length === 0 ? made : { ...made, tags: [...(made.tags ?? []), ...took] }
+  },
   update_block: (c, x) =>
     blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), { labels: a<'now' | 'later' | 'keep' | undefined>(x, 'labels') ?? 'now' }),
   settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
@@ -101,6 +107,8 @@ export const HANDLERS: Record<string, Handler> = {
   list_trails_without_tag: (c, x) => tagTrails.trailsWithoutTag(c, a(x, 'tagId')),
   get_clippings_tag: c => tagClippings.getClippingsTag(c),
   set_clippings_tag: (c, x) => tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')),
+  get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
+  set_tag_child_tag: (c, x) => tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),

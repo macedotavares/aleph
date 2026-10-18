@@ -555,6 +555,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'renameTag':
       return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
     case 'setTagExtends':
+    case 'setTagChildTag':
     case 'setTagTask':
     case 'restoreTaskBoxes':
     case 'fillFieldDefault':
@@ -771,6 +772,10 @@ async function applyCommand(
     }
     case 'setClippingsTag': {
       await svc.setClippingsTag(dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setTagChildTag': {
+      await svc.setTagChildTag(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'keepWalk': {

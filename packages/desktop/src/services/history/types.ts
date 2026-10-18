@@ -127,6 +127,8 @@ export type Command =
   | { kind: 'setTrailTag'; before: string | null; after: string | null }
   // The workspace's clippings tag chosen, or cleared (Settings › PDFs).
   | { kind: 'setClippingsTag'; before: string | null; after: string | null }
+  // A tag's default tag for children chosen, or cleared (Properties & tags).
+  | { kind: 'setTagChildTag'; tagId: string; before: string | null; after: string | null }
   // The walk log's note that a walk was kept as a trail (TR3): undo forgets
   // it, so an undone Keep offers the walk again.
   | { kind: 'keepWalk'; kept: KeptWalk }

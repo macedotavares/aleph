@@ -127,6 +127,12 @@ export interface SerializeData {
    */
   tagExtends: Map<string, string[]>
   /**
+   * Tag block id -> the name of the tag its blocks' new children take,
+   * written `:CHILDREN:` after `:EXTENDS:`. Written by the tag-block writer
+   * alone; a tag with none is absent.
+   */
+  tagChildren: Map<string, string>
+  /**
    * Tag block id -> its task setting as drawer values, links already written
    * with their current labels (docs/plans/t9-tag-driven-tasks.md). Written by
    * the tag-block writer alone; a tag with no setting is absent.
@@ -176,6 +182,7 @@ export function emptySerializeData(): SerializeData {
     lastRepeat: new Map(),
     tagColors: new Map(),
     tagExtends: new Map(),
+    tagChildren: new Map(),
     tagTasks: new Map(),
     tagTrails: new Set(),
     tagClippings: new Set(),

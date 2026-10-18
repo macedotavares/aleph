@@ -915,6 +915,15 @@ export async function setTrailTag(tagId: string | null): Promise<void> {
   return invoke<void>('set_trail_tag', { tagId })
 }
 
+/** The tag a tag's blocks' new children take, or null (Properties & tags). */
+export async function getTagChildTag(tagId: string): Promise<TrailTag | null> {
+  return invoke<TrailTag | null>('get_tag_child_tag', { tagId })
+}
+
+export async function setTagChildTag(tagId: string, childId: string | null): Promise<void> {
+  return invoke<void>('set_tag_child_tag', { tagId, childId })
+}
+
 /** The tag every new clipping takes, or null (Settings › PDFs). */
 export async function getClippingsTag(): Promise<ClippingsTag | null> {
   return invoke<ClippingsTag | null>('get_clippings_tag')

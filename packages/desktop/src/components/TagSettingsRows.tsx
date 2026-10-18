@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { TAG_COLOR_NAMES, displayTagName, type TagColorName, type TagTaskInfo, type TagTaskSetting } from '@aleph/shared'
+import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, type TagColorName, type TagTaskInfo, type TagTaskSetting, type TrailTag } from '@aleph/shared'
 import { useTagColors } from '../hooks/useTagColors.js'
-import { useTagExtends } from '../hooks/useTagExtends.js'
+import { useTagExtends, useWriteFresh } from '../hooks/useTagExtends.js'
 import { useTagTask } from '../hooks/useTagTask.js'
 import { localDataService } from '../services/local-data-service.js'
 import { tagTintVar } from '../lib/tag-tint.js'
@@ -100,6 +100,73 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
           onClose={() => setOpen(false)}
           placeholder="search tags"
           emptyText="No other tags."
+        />
+      )}
+    </div>
+  )
+}
+
+const NO_CHILD: TrailTag | null = null
+const readChildTag = (tagId: string) => localDataService.getTagChildTag(tagId)
+
+/**
+ * The tag a row made under one of this tag's blocks takes (TASKS.md,
+ * Properties & tags, 2026-10-18): one tag or none, picked from the tags or
+ * typed as a new one, as Extends picks. The rows already there keep their
+ * tags. One undo step (`setTagChildTag`).
+ */
+function ChildrenRow({ tagId }: { tagId: string }) {
+  const child = useWriteFresh(tagId, NO_CHILD, readChildTag)
+  const [open, setOpen] = useState(false)
+  const valueRef = useRef<HTMLButtonElement>(null)
+
+  const load = async (query: string): Promise<PickerItem[]> => {
+    const names = await localDataService.searchTags(query.trim())
+    const items: PickerItem[] = names.map(t => ({ id: `tag:${t}`, label: `#${displayTagName(t)}` }))
+    const typed = canonicalTagName(query)
+    if (typed !== '' && !names.includes(typed)) items.push({ id: `create:${typed}`, label: `Create #${displayTagName(typed)}` })
+    if (child !== null && query.trim() === '') items.unshift({ id: 'none', label: 'None' })
+    return items
+  }
+
+  const pick = async (item: PickerItem) => {
+    setOpen(false)
+    if (item.id === 'none') {
+      await localDataService.setTagChildTag(tagId, null)
+      return
+    }
+    const name = item.id.slice(item.id.indexOf(':') + 1)
+    const childId = await localDataService.getOrCreateTagBlock(name)
+    await localDataService.setTagChildTag(tagId, childId)
+  }
+
+  return (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">Children</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <button
+        type="button"
+        ref={valueRef}
+        className="settings-row-value settings-row-value--tags"
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
+        onMouseDown={(e) => e.stopPropagation()}
+        aria-haspopup="listbox"
+        aria-label={`Children: ${child === null ? 'None' : `#${displayTagName(child.name)}`}`}
+        title="The tag a row made under this tag's blocks takes"
+      >
+        {child === null ? 'None' : <TagChip tag={child.name} readOnly />}
+      </button>
+      {open && (
+        <PickerPopover
+          anchorEl={valueRef.current}
+          trigger={valueRef.current}
+          load={load}
+          isSelected={(item) => child !== null && item.id === `tag:${child.name}`}
+          onPick={(item) => { void pick(item) }}
+          onClose={() => setOpen(false)}
+          placeholder="search or create a tag"
+          emptyText="No tags yet. Type a name to create one."
         />
       )}
     </div>
@@ -208,6 +275,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
         onPick={(next) => (next === null ? undefined : setColor(tagId, next))}
       />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
+      {tag !== undefined && <ChildrenRow tagId={tagId} />}
       {tag !== undefined && <TaskRows tagId={tagId} />}
     </div>
   )

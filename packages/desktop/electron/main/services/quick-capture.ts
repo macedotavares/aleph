@@ -7,6 +7,7 @@ import { generateKeyBetween, isBlankDraft, type BlockWithPlacement, type Capture
 import type { Ctx } from './context.js'
 import { addTag, createBlock, getOrCreateToday, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { getChildren } from './placements.js'
+import { applyChildTags } from './tag-children.js'
 
 /**
  * The draft as a row at the end of today, today made if needed, in one
@@ -27,6 +28,8 @@ export function fileCapture(ctx: Ctx, draft: CaptureDraft): BlockWithPlacement |
     const id = made.block.id
     if (draft.content.trim() !== '') updateBlock(ctx, id, draft.content, null)
     for (const tag of draft.tags) addTag(ctx, id, tag)
+    // Captured under the day: the day's child tags, as a row made there takes them.
+    applyChildTags(ctx, dayId, id)
     if (draft.note.trim() !== '') setBlockNote(ctx, id, draft.note)
     if (draft.task !== null) setTaskState(ctx, id, draft.task)
     return getChildren(ctx, dayId).find((c) => c.block.id === id) ?? made

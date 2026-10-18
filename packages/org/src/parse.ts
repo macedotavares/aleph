@@ -141,6 +141,7 @@ interface Accum {
   templateSourceId: string | null
   color: string | null
   extends: string[]
+  tagChildren: string | null
   tagTask: OrgTagTask | null
   tagTrails: boolean
   tagClippings: boolean
@@ -204,6 +205,7 @@ function emptyAccum(): Accum {
     templateSourceId: null,
     color: null,
     extends: [],
+    tagChildren: null,
     tagTask: null,
     tagTrails: false,
     tagClippings: false,
@@ -276,6 +278,7 @@ export function parse(content: string): OrgBlock[] {
       templateSourceId: cur.templateSourceId,
       color: cur.color,
       extends: cur.extends,
+      tagChildren: cur.tagChildren,
       tagTask: cur.tagTask,
       tagTrails: cur.tagTrails,
       tagClippings: cur.tagClippings,
@@ -458,6 +461,9 @@ export function parse(content: string): OrgBlock[] {
         else if (key === 'TASK_FIELD') task.field = value
         else if (key === 'TASK_DONE') task.done = value
         else task.todo = value
+      } else if (t.startsWith(':CHILDREN:')) {
+        // The tag a tag block's new children take (Properties & tags).
+        cur.tagChildren = emptyToNull(t.slice(':CHILDREN:'.length).trim().split(/\s+/u)[0] ?? '')
       } else if (t.startsWith(':EXTENDS:')) {
         // The tags a tag block extends (docs/plans/t7-tag-inheritance.md).
         cur.extends = t

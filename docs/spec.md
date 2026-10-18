@@ -967,6 +967,14 @@ tag waits for its name, then moves into the Template, whatever the name
 ("Fields" and "Template" included); named rows, drags and pastes go into
 the Template at once. No row becomes a container by its name or a menu.
 
+**Children.** A tag names one tag, or none, that a row made under one of
+its blocks takes, set on a `◦ Children` settings row under Extends and kept
+on the tag block as `:CHILDREN: task`, by name, after `:EXTENDS:`
+(2026-10-18). Rows made by Enter and the + row, and rows pasted or captured
+under the block, take it; a row Tabbed, moved or cloned there doesn't, nor
+the rows already there when it's set, nor rows below the direct children.
+The setting is the tag's own: a tag that extends it doesn't take it on.
+
 **Inheritance.** A tag extends other tags, set on a `◦ Extends` settings row
 under its Colour row, and kept on the tag block as `:EXTENDS: task`, by name,
 several space-separated. A child tag has its parents' fields and templates,
@@ -3722,8 +3730,8 @@ A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
-QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
-TASK_FIELD TASK_DONE TASK_TODO TRAILS`, case-sensitive. `:ALIASES:` separates names
+QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
+TASK_FIELD TASK_DONE TASK_TODO TRAILS CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four
 forms (with or without the time, RFC 3339, epoch milliseconds) and are

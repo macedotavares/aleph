@@ -148,6 +148,7 @@ interface Globals {
   tagTasks: SerializeData['tagTasks']
   tagTrails: Set<string>
   tagClippings: Set<string>
+  tagChildren: Map<string, string>
   preamble: string
 }
 
@@ -867,6 +868,7 @@ export class SerializeModel {
     d.tagTasks = g.tagTasks
     d.tagTrails = g.tagTrails
     d.tagClippings = g.tagClippings
+    d.tagChildren = g.tagChildren
     d.preamble = g.preamble
   }
 
@@ -918,6 +920,7 @@ export class SerializeModel {
     diff(before.requiredByContainer, after.requiredByContainer)
     diff(before.tagColors, after.tagColors)
     diff(before.tagExtends, after.tagExtends)
+    diff(before.tagChildren, after.tagChildren)
     diff(before.tagTasks, after.tagTasks)
     for (const id of new Set([...before.tagTrails, ...after.tagTrails])) {
       if (before.tagTrails.has(id) !== after.tagTrails.has(id)) dirty.add(id)
@@ -1120,6 +1123,21 @@ function readGlobals(db: Database): Globals {
       .all(TAGS_BLOCK_ID) as string[],
   )
 
+  // The tag each tag's new children take (Properties & tags), by its name at
+  // this save, on the live tag blocks.
+  const tagChildren = new Map(
+    (
+      db
+        .prepare(
+          'SELECT c.tag_id AS tagId, child.content AS name FROM tag_children c ' +
+            'JOIN blocks child ON child.id = c.child_id JOIN placements p ON p.block_id = c.tag_id ' +
+            "WHERE p.parent_id = ? AND child.content != '' " +
+            'AND c.tag_id NOT IN (SELECT block_id FROM trash) AND c.child_id NOT IN (SELECT block_id FROM trash)',
+        )
+        .all(TAGS_BLOCK_ID) as Array<{ tagId: string; name: string }>
+    ).map((r) => [r.tagId, r.name] as const),
+  )
+
   return {
     propDefs,
     propDefNames,
@@ -1131,6 +1149,7 @@ function readGlobals(db: Database): Globals {
     tagTasks,
     tagTrails,
     tagClippings,
+    tagChildren,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }

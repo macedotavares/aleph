@@ -279,6 +279,9 @@ function renderTag(tagBlockId: string, data: SerializeData): string {
   // (docs/plans/t7-tag-inheritance.md).
   const parents = data.tagExtends.get(tagBlockId) ?? []
   if (parents.length > 0) out.push(`:EXTENDS: ${parents.join(' ')}\n`)
+  // The tag its blocks' new children take, after the tags it extends.
+  const children = data.tagChildren.get(tagBlockId)
+  if (children !== undefined && children !== '') out.push(`:CHILDREN: ${children}\n`)
   // Its task setting, after the tags it extends
   // (docs/plans/t9-tag-driven-tasks.md).
   const task = data.tagTasks.get(tagBlockId)
