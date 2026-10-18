@@ -823,12 +823,17 @@ body.outliner-dnd-active * {
 /* A node's history (`HistoryBar.tsx`, H2, design-system D62): above a page
    shown as it was, Older, the version's date and what made it, Newer, then
    Restore and Close. The date opens the list of every version, by day. */
+/* Framed in the accent above the page's path (D62, revised 2026-10-18): a
+   past page can't pass for today, even after time away from the window. */
 .history-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding: 0 0 var(--space-4) 0;
+  margin: 0 0 var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
   font-size: var(--type-caption-size);
   color: var(--ink-faint);
 }

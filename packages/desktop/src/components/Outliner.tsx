@@ -1680,6 +1680,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         onHoistFocused={hoistFocusedBlock}
         onUnhoist={unhoistOneLevel}
       >
+        {/* A past page's bar first, above its path (your Inbox, 2026-10-18). */}
+        {historyOpen && <HistoryBar />}
         <BreadcrumbBar
           hoistStack={hoistStack}
           pathFrom={pathFrom}
@@ -1689,7 +1691,6 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           days={dayStream}
           trailing={dayStream ? <DayControls stream={dayStreamRef} /> : undefined}
         />
-        {historyOpen && <HistoryBar />}
         {trailWalk.walk !== null && (
           <TrailBar
             walk={trailWalk.walk}
