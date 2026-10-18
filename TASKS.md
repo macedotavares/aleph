@@ -15,9 +15,6 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
-- [BUG] the top bar of pdf viewer all but completely fuses with the chrome behind it.
-- [BUG] '/Users/migueltavares/Desktop/Screenshot 2026-10-18 at 22.38.59.png' why does one clipping have a regular bullet and the other a diamond? None of them show references when hoisted.
-
 ## Next up
 
 **[CRITICAL]** ✅ 2026-10-17: the continuous calendar slowing Aleph to a crawl with several levels open (Calendar & dates), three of its four ways built; the fourth, VZ3, is item 21 below, its questions answered 2026-10-18.
@@ -100,6 +97,11 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 
 - [ ] [BUG] The PDF viewer's top bar all but fuses with the chrome behind it. Filed 2026-10-18, from your Inbox ("the top bar of pdf viewer all but completely fuses with the chrome behind it.").
   Claude, filing: the bar (`.pdf-viewer-toolbar`, design-system D94) is `--surface` over a `--rule`, the sheet sitting on the lightbox's frosted backdrop over the window. To look at first, by screenshot in both themes and with your chrome colours: which edge goes, the bar against the backdrop around the sheet or against the pages below it.
+
+- [ ] [BUG] A clipping typed beside and brought back to its link alone is left a clone: its home moves to the Library, a `[[ref:…]]` line stays where it was, and its bullet turns into a diamond. Filed 2026-10-18, from your Inbox, with a screenshot of two clippings under Sunday 18 October, one with a plain bullet and one with a diamond ("why does one clipping have a regular bullet and the other a diamond?").
+  Claude, filing, from the walk log and History (read only): "Solutions could be productised…" lived under Sunday until 22:17:40, when text typed beside it made the row a new block holding the link and the text, and the clipping filed in the Library (your answers of 2026-10-18). At 22:17:44 the row was back to the link alone and became a clone line, whose node keeps its home in the Library (`docs/plans/library-home-clones.md`, D5). The two undos at 22:17:49 took back a second typing beside it, not the first. "Standardised products…" has its one place under Sunday, so its bullet is plain. The lead: a row brought back to the link alone, whose node that same typing filed in the Library, puts the node back in its place, as before the typing, and so does an undo of the typing.
+- [ ] [QUESTION] A clipping's own page shows nothing under References. Filed 2026-10-18, from the same entry ("None of them show references when hoisted.").
+  Claude, filing: by the current rules both pages are right. Nothing links "Standardised products…"; the one other place of "Solutions could be…" is Sunday, the page it was opened from, which Cloned in leaves out, as it leaves out the Library (`docs/plans/library-home-clones.md`, D3). A clipping names its PDF by path, so its page doesn't list the PDF either, and this PDF's row is gone. To settle with you: what a clipping's page should list under References, its PDF's row ("Clipped from"), the other clippings of the same PDF, or both.
 
 ### Properties & tags
 
