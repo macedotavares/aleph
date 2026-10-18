@@ -1,185 +1,213 @@
-# Trail queries: connect X to Y
+# Trails, again: connect X to Y
 
 TASKS.md, Outliner (2026-10-18, your Inbox): a brief written in another
 Claude session, with no access to this repository
-(`~/Desktop/trail-queries-brief.md`), to read as a basis for a plan of our
-own, and questions for you.
+(`~/Desktop/trail-queries-brief.md`), read as a basis for a plan of our
+own, and your answers to four rounds of questions the same evening.
 
-**Status: planned 2026-10-18, questions at the end. Nothing is built.**
+**Status: planned 2026-10-18, every question answered. Phase 1, after
+RB1. Nothing is built.**
 
-## The brief, in one paragraph
+## The idea
 
-Walks measure activity: the day's Walks and Came by offer paths made while
+Walks measure activity: the day's Walks and Came by offered paths made while
 doing routine work, and nothing in the log tells an important path from
-routine capture. So the trail's main door becomes a
-question the user asks, "show me trails that connect X to Y": paths through
-the graph between two nodes, ranked, a few that differ, each hop saying why
-it exists, inferred hops (meaning) marked apart from explicit ones. A result
-can be pinned as a trail, and the question saved as a block that re-runs.
-Later: typed relations with named inverses, a concept for Y in place of a
-node, the blocks bridging X and Y, and a logic layer that reads a path of
-"entails" and "incompatible with" as a derived claim.
+routine capture. So a trail starts from a question you ask, "connect X to
+Y": paths through the graph between two nodes, ranked, a few that differ,
+each hop saying why it exists, meaning hops marked apart from explicit ones.
+You keep the path that reads right; the trail holds it, with its reasons,
+in the file.
 
-## What Aleph has already
+## Your answers (2026-10-18)
 
-- **Trails** (TR1, `docs/plans/trails.md`): a node of kind `trail`, its
-  children its stops, walked with Cmd+Opt+↑/↓, its junctions in References.
-  A trail kept from a walk lands on today's day with its stops as clones.
-- **Walks** (TR2, TR3): every visit logged in `walks.db`; the day's Walks
-  section and the Came by line offer them; Keep makes a trail, Discard drops
-  one. Recent (2026-10-18) reads the same log.
-- **Typed relations are fields** (your decision, 2026-10-05, the roadmap's
-  decisions log): a relation is a field of type `search-result`, its name
-  the relation's name, and `[[id:…]]` gains no relation slot. Inverse names
-  and the part-of field are planned and answered
-  ([`part-of-and-inverse.md`](./part-of-and-inverse.md)): `:INVERSE:` on the
-  definition names the relation from the other end.
-- **The graph** (`services/graph.ts`) projects nodes and two edge kinds,
-  link and tag, on the fly from the index; field values draw as links.
-- **Meaning**: the semantic index runs in a utility process over
-  `vectors.db` (S2), and the search clause "meaning" reads it. Related
-  (RB1, after VZ3) adds a parent's vector as a decayed mean of its
-  descendants', computed per query.
-- **Search nodes**: a query saved as a block (`:KIND: search`, `:QUERY:`),
-  its results rendered as rows; rule §7 keeps the query apart from how its
-  results draw.
-- **The pickers**: the @ menu and the block picker (D21) choose a node.
+- **Start fresh.** The current Trails (TR1, TR2's walks as trails, TR3) go
+  completely, with no trace left in the code, the app or the docs, before
+  the new trail is built. The old implementation does not shape the new one.
+- **The activity log stays**: the walk log, renamed, without its trail-only
+  parts; Recent and the new trails' ranking read it. Its switch moves to
+  Settings › Storage, "Record activity".
+- **Your five old trails are deleted** from showoff.org ("My first trail –
+  Using AI for work", "My second trail – Work-Shaped Objects", "novo
+  trail", "BlueHosting AB Test Prep", the one under "Acme"), with their
+  stop lines and the `#trail` tag, by a one-off script outside the app.
+- **Typed relations are fields**, as decided on 2026-10-05: a hop through a
+  field reads the field's name forward and its `:INVERSE:` name back
+  ([`part-of-and-inverse.md`](./part-of-and-inverse.md)). No `#relation`
+  definitions, no `:REL+:`.
+- **A new kind, `:KIND: trail`**, dedicated to this: one trail node holds
+  the question and the path you kept.
+- **A kept path's reasons are in the file**, each stop's row reading the
+  hop into it, then the stop; the first stop reads "from → X", so no stop
+  is a clone (2026-10-19).
+- **It lands on today's day.**
+- **A day is never a stop in the middle.**
+- **Phase 1, after RB1**: the meaning hops reuse its vectors.
+- **The concept for Y and the bridging blocks** are a stage of this plan,
+  TQ4. **The logic layer** (derived claims over strict relations) is parked.
 
-## Where the brief meets what we decided
+## TQ0 — The old Trails go
 
-1. **Typed relations.** The brief's Phase 4 makes relation definitions
-   Library blocks tagged `#relation`, each assertion a `:REL+:` line on the
-   source. That reverses 2026-10-05: in Aleph the relation is the field.
-   `#reunião`'s `projecto` field is a typed relation from a meeting to its
-   project; its `:INVERSE:` name ("Reuniões") reads it from the project.
-   This plan takes the fields as the relations, and the brief's Phase 4
-   becomes the part-of and inverse plan, already answered (question 1).
-2. **The passive surfaces.** The brief removes the day's Walks and Came by,
-   which you asked for on 2026-10-07 (TR3), and keeps the log as a ranking
-   signal. Recent reads the log too, so the log stays either way
-   (question 2).
-3. **The logic layer** (the brief's Phase 6) is speculative by its own
-   word, needs relations with roles, and its composition table is to be
-   proven by a truth-table test before it's trusted. With relations as
-   fields, a role would be a field setting (question 4).
+Everything TR1 to TR3 built, except the log itself:
 
-## The shape, in Aleph's terms
+- **The trail node of TR1**: `:KIND: trail` as it reads now (the parser,
+  serializer and loader cases, `org/src/trail.test.ts`), walking with
+  Cmd+Opt+↑/↓ and its bar (`lib/trail-walk.ts`, `useTrailWalk`), the
+  junction chip in References, the trail bullet, the Kind clause's "trail",
+  and the trail tag: `:TRAILS: on`, the `tag_trails` table (a new migration
+  drops it; migrations go forward only), `services/tag-trails.ts`,
+  Settings › Trails. `tag-marks.ts` and `DefaultTagRow` stay for the
+  clippings tag.
+- **TR3**: the day's Walks section, Came by, Keep and Discard, the walk
+  rules and facts (`walk-rules`, `walk-facts`), `kept_walks` and
+  `discarded_walks` (a new migration of the log drops them), the replay
+  script (`scripts/walks.ts`, `pnpm walks`) and the `keepWalk` command.
+- **The log** becomes the activity log: `walks.db` renamed (the file moved
+  at the next open, its rows kept), its types and services renamed with it,
+  "Record walks" becoming "Record activity" in Settings › Storage. Recent
+  reads it as before.
+- **The specs and tests** of all of the above, and the e2e lists that name
+  the Trails page.
+- **The docs**: spec §11's trails and walks sections, CLAUDE.md rule 1's
+  `:TRAILS: on`, the roadmap's TR rows (marked removed, with the date),
+  `docs/plans/trails.md` to `docs/archive/` (frozen history, as the other
+  retired plans). TASKS.md's Next up keeps TR1–TR3's lines as history,
+  with "removed 2026-10-18".
+- **Your file**: `scripts/oneoff/delete-old-trails.ts`, run once and kept
+  out of the app, lists what it removes (each trail heading with what is
+  under it: its stop lines, and any comment rows written inside it), then,
+  on your go-ahead, writes showoff.org without them and without `#trail`.
+  The nodes the stops pointed at stay where they live. Run with Aleph
+  closed; the History keeps the version before.
 
-### The question
+The name `trail` and the word stay free for TQ1.
 
-**Connect…** on a row's menu, on the title's, and in the palette, takes the
-row as X and opens the block picker for Y. Y can be any node; a concept
-(text, resolved through meaning) comes in a later stage (question 6).
+## The new trail
+
+### Asking
+
+**Connect…** on a row's menu, the title's menu and the palette takes the row
+as X and opens the block picker (D21) for Y. The answer opens as a page.
 
 ### The graph it walks
 
 One edge reader in the main process, `services/trail-graph.ts`, over the
-index as it stands, with no table of its own at first (the graph service
-builds its edges on the fly already); a derived table only if the
-measurement asks for one, rebuilt as the index is. Its edges, each with a
-cost (one module of constants, tuned by the evaluation below):
+index as it stands; a derived table only if measuring asks for one, rebuilt
+as the index is. Each edge has a cost, all in one module, tuned by the
+evaluation:
 
-| Edge | Reads | Label forward / back | Cost to start |
+| Edge | Reads | Reason forward / back | Cost to start |
 | --- | --- | --- | --- |
-| A field value | `block_property_values` | the field's name / its `:INVERSE:` name, or "is the <field> of" | 0.5 |
+| A field value | `block_property_values` | the field's name / its `:INVERSE:` name, else "is the *field* of" | 0.5 |
 | A link in text | `[[id:…]]`, a clone pill | "mentions" / "mentioned in" | 1.0 |
 | A clone | two placements of one node | "also under" | 1.0 |
 | A shared tag | `block_tags` | "both #tag" | 2.0 |
 | Parent and child | `placements` | "under" / "holds" | 3.0 |
-| Meaning | `vectors.db`, top-k above a threshold | "close in meaning" (with its score) | 1.5 + k·(1 − cos) |
+| Meaning (TQ2) | `vectors.db`, top-k above a threshold | "close in meaning", with its score | 1.5 + k·(1 − cos) |
 
-Never an intermediate stop: Root and the anchors (Home, Library, Calendar,
+Never a stop in the middle: Root and the anchors (Home, Library, Calendar,
 Tags, Properties, Favorites), a year, month or day, a tag node, a Fields or
-Template container (question 8 asks about a weak "same day" hop). Every
-other stop's cost grows with its degree, `1 + ln(1 + degree)`, swappable.
-X and Y are never excluded.
+Template container. Every other stop's cost grows with its degree,
+`1 + ln(1 + degree)`, swappable. X and Y themselves are never left out.
 
 ### The search
 
 Bidirectional Dijkstra between X and Y, up to 6 hops; up to 5 results that
-differ, by penalising the edges of each path found before the next search
-(the k shortest paths are near-copies of each other); ties broken by
-block id, so a question answers the same each time. A walk that went from
-one stop to the next lowers that edge's cost a little: the log ranks, it
-proposes nothing. Where it runs (the main process, or the semantic worker,
-which holds the vectors) is decided by measuring the first stage on your
-workspace.
+differ, by penalising each found path's edges before the next search (the k
+shortest paths are near-copies of each other); ties broken by block id, so
+a question answers the same each time. A hop you walked recently (the
+activity log) costs a little less: the log ranks and proposes nothing.
+Where it runs, the main process or the semantic worker that holds the
+vectors, is decided by measuring TQ1 on your workspace.
 
-### The answer
+### The answer page
 
-A page, as a search node's results are (rule §10: every stop an
-`OutlineItem`): each result a group, "Trail 1 · 4 stops · all explicit", its
-stops as rows, and between two rows the hop's label as a decoration, the
-meaning hops drawn apart (dashed, with their score). Per hop, Dismiss runs
-the question again without that edge. With no explicit path, the page says
-so and shows the best inferred one, marked. Per result: **Keep as trail**
-and **Open stop**; per question: **Save**.
+As a search node's results are drawn, every stop an `OutlineItem` (rule
+§10): each result a group, "4 stops · all explicit", its stops as rows,
+between two rows the hop's reason as a decoration, meaning hops drawn apart
+(dashed, with their score). Per hop, Dismiss asks again without that edge.
+With no explicit path, the page says so and shows the best inferred one,
+marked. Per result, **Keep**.
 
-### What reaches the file
+### The trail in the file
 
-- **Keep as trail** makes a trail node (TR1) on today's day, as Keep does
-  for a walk: its stops as clones, in order, so References shows the
-  junctions as for any trail. The hop labels are not stored: a stop is a
-  clone of the node, and a note or text on it would be the node's own. The
-  trail's page shows each hop's reason as it reads now (question 5).
-- **Save** writes the question as a block (question 3): from, to and the
-  parameters in its drawer, read again on open, saying when its answer
-  changed since the last view.
+Keep makes one trail node on today's day, holding the question and the
+path:
 
-### Stages
+```org
+***** Kickoff Aurora → CardAvantaj App
+:PROPERTIES:
+:ID: …
+:CREATED: …
+:UPDATED: …
+:KIND: trail
+:FROM: [[id:…][Kickoff Aurora]]
+:TO: [[id:…][CardAvantaj App]]
+:END:
+****** from → [[id:…][Kickoff Aurora]]
+****** projecto → [[id:…][CardAvantaj App]]
+****** mentioned in → [[id:…][Notas da semana]]
+```
 
-- **TQ0, the audit** (no change): the walk log's readers, what the
-  passive surfaces share with Recent and Keep, the graph service's edges,
-  and how the worker exposes the vectors. Measured: the edge count on your
-  workspace, and a first search's time.
-- **TQ1, explicit paths**: shared types, the edge reader, the search, the
-  costs, hubs, diversity, determinism, IPC, Connect… and the page. Tests.
-- **TQ2, meaning hops**: top-k neighbours from the vectors (RB1's parent
-  vectors, so after RB1), the threshold, the marking, "no explicit path".
-  The evaluation script.
-- **TQ3, keeping**: Keep as trail, Save and its re-run, Dismiss; and the
-  passive surfaces as you decide (question 2), their code gone with them.
-- Later, per your answers: the concept for Y and the bridging blocks
-  (question 6); the logic layer (question 4).
+Its heading is X → Y, editable as any row's. `:FROM:` and `:TO:` keep the
+question; a parameter appears only when it differs from its default
+(`:HOPS:`, `:RESULTS:`, `:MEANING: off`), as every drawer key does. Every
+stop is a row of its own: the reason, an arrow, the stop's link, the first
+one reading "from" (your answer, 2026-10-19). A row holding a link alone
+would be a placement line (CLAUDE.md, rule 2), a clone of the stop, which
+would send it to the Library. The reasons are as they read when kept and
+never change; Emacs shows the whole path. The stops show the trail under
+Mentioned in.
 
-### The evaluation
+On the trail's page the kept path reads as its rows, and **Answer again**
+runs the question live beside it, saying which results differ from the
+kept one. Keep from there replaces the path, one undo step.
+
+## Stages
+
+- **TQ0, the old Trails go** (above), and the one-off script for your file.
+- **TQ1, explicit paths**: shared types first, the edge reader, the search,
+  costs, hubs, diversity, determinism, IPC, Connect… and the answer page.
+  Measured on your workspace: the edge count and a question's time.
+- **TQ2, meaning hops**: top-k neighbours from the vectors with RB1's
+  parent vectors, the threshold, the marking, "no explicit path". The
+  evaluation script.
+- **TQ3, the trail**: Keep, the trail node and its file shape (parser,
+  serializer, loader, the writer's triggers and `org-writer.test.ts`,
+  `kept-index.test.ts`), its page, Answer again, Dismiss, the Kind clause's
+  "trail" for the new kind.
+- **TQ4, the variants**, planned in detail after TQ3: Y as a concept, read
+  through meaning, and the blocks bridging X and Y that nothing links yet.
+
+## The evaluation
 
 Path quality is judged by reading: `scripts/trail-eval.ts` runs a list of
-(X, Y) pairs you choose on your workspace and prints each result's hops,
+(X, Y) pairs you choose from your notes and prints each result's hops,
 kinds and costs, side by side for a few parameter sets. You pick the set
-that reads best; it becomes the default. Your test workspaces are no
-evidence for this (your word): the pairs come from your real notes.
+that reads best, and it becomes the default. The pairs come from your real
+notes; the test workspaces are no evidence for this.
 
 ## Motion
 
-The page's groups fold on the disclosure's tween (motion rule 2); a result
-arriving fades in as rows do; Dismiss takes the result out with the row
-exit and the new answer comes in the same way. Nothing new.
+The answer page's groups fold on the disclosure's tween (motion rule 2); a
+result arriving fades in as rows do; Dismiss takes the result out with the
+row exit and brings the new answer in the same way. Keep lands the trail on
+today's day as a new row arrives. Nothing new.
 
 ## Tests
 
-The brief's list, kept: hubs never intermediate; the degree penalty
-choosing a specific connector over a busy one; results differing in more
-than one hop; no path and "no explicit path", X equal to Y, disconnected
-nodes; cycles and the hop cap; the same question giving the same answer; a
-kept trail unchanged when the graph changes; a field value's label from
-each end. And the logic layer's truth-table test, if it comes.
+- TQ0: no `trail` left in the parser, the index or the renderer but the
+  word itself; the migrations; the log's rename keeps its rows; Recent
+  reads it after the rename.
+- The brief's list: hubs never in the middle; the degree penalty choosing a
+  specific connector over a busy one; results differing in more than one
+  hop; no path and "no explicit path", X equal to Y, disconnected nodes;
+  cycles and the hop cap; the same question giving the same answer; a kept
+  trail unchanged when the graph changes; a field value's reason from each
+  end.
+- The trail's file shape round-trips, read in batch Emacs too.
 
-## Questions before code
+## Parked
 
-1. **Typed relations**: fields, as decided on 2026-10-05 (recommended), or
-   the brief's `#relation` definitions with `:REL+:` lines.
-2. **The day's Walks and Came by**: removed as the brief says, kept as
-   they are, or kept until trail queries have been used for a while.
-3. **A saved question** is a search node whose query is a connection
-   (recommended: one way to save a view, and its answer re-runs as a
-   search's does), or a trail node holding the question.
-4. **The logic layer**: parked (recommended), or planned after the typed
-   relations ship.
-5. **A kept trail's hop labels**: read live on the trail's page
-   (recommended), or written into the file as text beside each stop, which
-   makes each stop a block of its own and no longer a clone.
-6. **The concept for Y and the bridging blocks**: a stage of this plan, or
-   later.
-7. **The phase**: phase 1, after RB1, or a later phase.
-8. **Days**: never a stop (the brief), or a weak hop "the same day".
+- **The logic layer** (the brief's Phase 6): a role on a field (entails,
+  incompatible with…) and derived claims along strict paths, with its
+  truth-table test. Brings it back: typed relations and trails in use.

@@ -150,6 +150,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
 → VZ3 → RB1 (→ RB2, only if RB1's evaluation asks for it)
+→ TQ0 → TQ1 → TQ2 → TQ3 → TQ4
 ```
 
 Rationale:
@@ -195,6 +196,10 @@ Rationale:
   search (S1–S4): the same model, vectors and search, so it waits for
   nothing else. Its Decide first questions were answered the same day
   (RB, below).
+- **Trails, again, after Related blocks** (added 2026-10-18, at the
+  author's word): TQ0 removes TR1 to TR3 before anything new is built, and
+  TQ2's meaning hops read RB1's vectors, parents' included, so RB1 goes
+  first (TQ, below).
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -516,6 +521,12 @@ clean a walk up stay pliable, tuned on the author's own walks.
 | TR2 | Recording (✅ shipped 2026-10-07; its write-up is archived) | S, then two weeks of use | ✅ |
 | TR3 | Came by and Keep (✅ shipped 2026-10-07; its write-up is archived) | M | ✅ |
 
+**To be removed in TQ0** (2026-10-18, the author's word: "let's completely
+remove the current implementation of Trails and start fresh"): walks
+measured activity and surfaced routine paths. Everything TR1 to TR3 built
+goes, but the log, which stays as the activity log that Recent reads. The
+new trail is TQ, below.
+
 ### H — History
 
 Versioning, from [Unscheduled](#versioning-and-history), joined phase 1 on
@@ -584,6 +595,25 @@ computed from the stored vectors with no model call.
 |---|---|---|---|
 | RB1 | The brief's Phase 1: the shared types and tunables, the query in the main process and the worker, the Related section (entries through `OutlineItem`, as References' are), the Link action, the tests, and the dev-only evaluation script with its tf-idf cosine and weighted Jaccard columns | L | Planned; Decide first answered 2026-10-16 |
 | RB2 | The lexical signal, built only if RB1's evaluation shows blocks built around a rare term missing the others that hold it. Cmd+F's keyword half (FTS5's BM25, `services/global-search.ts`) is there to weigh against the brief's tf-idf table | M | Gated on RB1 |
+
+### TQ — Trails, again
+
+A trail starts from a question, "connect X to Y": the paths through the
+graph between two nodes, ranked, a few that differ, each hop saying why it
+exists; the one you keep is a trail node on today's day, the question in
+its drawer and each stop a row reading the hop into it. Planned from a
+brief written in another session, with the author's answers of 2026-10-18
+and 19 ([`plans/trail-queries.md`](./plans/trail-queries.md)): typed
+relations stay fields, a day is never a stop in the middle, and the logic
+layer the brief proposed is parked.
+
+| Stage | What | Size | Status |
+|---|---|---|---|
+| TQ0 | TR1 to TR3 removed, the walk log renamed the activity log, and a one-off script deleting the author's five old trails | M | Planned |
+| TQ1 | Explicit paths: the edge reader, the search, hubs and costs, Connect… and the answer page | L | Planned |
+| TQ2 | Meaning hops from RB1's vectors, and the evaluation script | M | After RB1 |
+| TQ3 | The trail node, its file shape, Keep, Answer again and Dismiss | M | Planned |
+| TQ4 | Y as a concept, and the blocks bridging X and Y | M | Planned in detail after TQ3 |
 
 ### Parked in phase 1
 
