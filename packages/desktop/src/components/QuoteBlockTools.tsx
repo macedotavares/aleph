@@ -15,7 +15,7 @@ interface QuoteBlockToolsProps {
   ancestorIds: readonly string[]
   /** Open the PDF at the clipping's place; `hostId` is the row further clips land under. */
   onOpen: (hostId: string, path: string, label: string) => void
-  /** In the corner of the clipping's page title, sized as the corner's buttons. */
+  /** After the passage on the clipping's own page, sized to the title's text. */
   title?: boolean
 }
 
@@ -29,8 +29,8 @@ const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
  * finds it up the tree, the nearest row above whose text holds one. The
  * host for further clips is the nearest row above holding that PDF, else
  * the PDF's file node, else the row's parent. With no PDF to be found, the
- * tooltip says so and nothing opens. On the clipping's own page it stands
- * in the title's top-right corner (`title`).
+ * tooltip says so and nothing opens. On the clipping's own page it follows
+ * the passage's last word in the title (`title`).
  */
 export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds, onOpen, title = false }: QuoteBlockToolsProps) {
   const [missing, setMissing] = useState(false)

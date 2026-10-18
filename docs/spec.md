@@ -611,7 +611,7 @@ that holds pills or chips puts their canonical syntax on the clipboard
   opens it, its passage found in the text layer; the clipping opened on
   pulses. A hoisted PDF lists its clippings under References, wherever they
   are. A link to a clipping ends in a quote mark, and a clipping's own page
-  holds the arrow in its title's top-right corner (2026-10-18). Settings ›
+  holds the arrow after the passage in its title (2026-10-18). Settings ›
   PDFs › Clippings picks a default tag, or none, which every clipping made
   after the choice takes as it is made; the clippings already made keep
   their tags. It applies at once and is one undo step in the outline. The

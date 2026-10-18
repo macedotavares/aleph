@@ -96,7 +96,16 @@ ${drawer('cr000000-0000-4000-a000-000000000004')}`)
   }
 })
 
-test('a clipping’s own page holds the arrow to its place in the PDF, in the title’s corner', async () => {
+/** Where a title's text ends: the right edge, top and bottom of its last line. */
+const lastLine = (title: import('@playwright/test').Locator) => title.evaluate((el) => {
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+  const last = rects[rects.length - 1]!
+  return { right: last.right, top: last.top, bottom: last.bottom, lines: new Set(rects.map((r) => Math.round(r.top))).size }
+})
+
+test('a clipping’s own page holds the arrow to its place in the PDF after its passage, and View in the corner', async () => {
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** [[file:assets/paper.pdf][paper.pdf]]
@@ -113,19 +122,60 @@ ${drawer('cr000000-0000-4000-a000-000000000007')}`)
     await expect(clip).toBeVisible()
     await clip.locator('.outline-item-bullet').first().dblclick()
     const wrapper = page.locator('.hoist-title-wrapper')
-    const arrow = wrapper.locator(':scope > .quote-page-mark--title')
+    const arrow = wrapper.locator('.hoist-title-morph > .quote-page-mark--title')
     await expect(arrow).toBeVisible()
     await expect(arrow).toHaveAttribute('aria-label', 'Open paper.pdf at page 2')
-    // The corner is the arrow's: no View button beside it, and the title keeps clear of it.
-    await expect(wrapper.locator(':scope > .page-view-button')).toHaveCount(0)
-    const [a, w] = [(await arrow.boundingBox())!, (await wrapper.boundingBox())!]
-    expect(Math.abs(a.x + a.width - (w.x + w.width))).toBeLessThanOrEqual(1)
-    expect(a.width).toBe(32)
+    // The arrow follows the passage's last word, on its line; the corner
+    // keeps the View button.
+    const end = await lastLine(wrapper.locator('.hoist-title'))
+    const a = (await arrow.boundingBox())!
+    expect(a.x).toBeGreaterThan(end.right)
+    expect(a.x).toBeLessThan(end.right + 12)
+    expect(a.y + a.height / 2).toBeGreaterThan(end.top)
+    expect(a.y + a.height / 2).toBeLessThan(end.bottom)
+    await expect(wrapper.locator(':scope > .page-view-button')).toHaveCount(1)
     // A press opens the viewer at the passage's page.
     await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2)
     await expect(page.locator('.pdf-viewer')).toBeVisible()
     await expect(page.locator('.pdf-viewer-page-input')).toHaveValue('2')
     await expect(page.locator('.page[data-page-number="2"] .pdf-clip-box.is-current').first()).toBeAttached({ timeout: 20_000 })
+  } finally {
+    await ws.close()
+  }
+})
+
+test('on a long passage’s page, the arrow ends the last line, and a press past it puts the caret at the end', async () => {
+  const passage = 'the archive is not a place but a practice of keeping, and what it keeps is chosen by whoever keeps it, so every archive answers a question someone asked'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${passage}
+${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator('.outline-item-row.is-quote-block .outline-item-bullet').first().dblclick()
+    const title = page.locator('.hoist-title')
+    await expect(title).toHaveText(passage)
+    const arrow = page.locator('.hoist-title-morph > .quote-page-mark--title')
+    await expect(arrow).toBeVisible()
+    const end = await lastLine(title)
+    expect(end.lines).toBeGreaterThan(1)
+    const a = (await arrow.boundingBox())!
+    expect(a.x).toBeGreaterThan(end.right)
+    expect(a.y + a.height / 2).toBeGreaterThan(end.top)
+    expect(a.y + a.height / 2).toBeLessThan(end.bottom)
+    // Past the arrow on the last line is the morph's: the caret goes to the end.
+    const morph = (await page.locator('.hoist-title-morph').boundingBox())!
+    expect(morph.x + morph.width).toBeGreaterThan(a.x + a.width + 24)
+    await page.mouse.click(a.x + a.width + 16, a.y + a.height / 2)
+    await expect(title).toBeFocused()
+    expect(await title.evaluate((el) => {
+      const sel = window.getSelection()!
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      range.setEnd(sel.focusNode!, sel.focusOffset)
+      return range.toString().length
+    })).toBe(passage.length)
   } finally {
     await ws.close()
   }

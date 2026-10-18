@@ -681,7 +681,11 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         // caret at the end, as a click past the end of a row does. The press
         // is the title's: the marquee, a document listener, would otherwise
         // take it for a press on whitespace and blur the title again.
-        if (e.target !== e.currentTarget) return
+        // A clipping's title flows inline before its arrow, so a press right
+        // of one of its lines lands on the morph: the caret goes to the
+        // place nearest the press, as on the line itself.
+        const onMorph = clipping && e.target instanceof HTMLElement && e.target.classList.contains('hoist-title-morph')
+        if (e.target !== e.currentTarget && !onMorph) return
         const el = ref.current
         if (!el) return
         const box = el.getBoundingClientRect()
@@ -689,7 +693,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         e.preventDefault()
         e.stopPropagation()
         el.focus()
-        setCursorAtEnd(el)
+        const at = onMorph ? document.caretRangeFromPoint(e.clientX, e.clientY) : null
+        const selection = window.getSelection()
+        if (at !== null && selection !== null && el.contains(at.startContainer)) {
+          selection.removeAllRanges()
+          selection.addRange(at)
+        } else setCursorAtEnd(el)
       }}
     >
       <BlockTitleText
@@ -766,17 +775,19 @@ const HoistTitle = React.forwardRef(function HoistTitle({
             onPickerOpenChange={setLanguagePickerOpen}
           />
         )}
+        {clipping && (
+          // After the passage's last word, as the row has it after the
+          // passage; the corner keeps View, as on every page.
+          <QuoteBlockTools
+            title
+            blockId={blockId}
+            clipPlace={block?.clipPlace}
+            clipDocument={block?.clipDocument}
+            ancestorIds={ancestorIds}
+            onOpen={(hostId, path, label) => setClipPdf({ hostId, path, label })}
+          />
+        )}
       </BlockTitleText>
-      {clipping && (
-        <QuoteBlockTools
-          title
-          blockId={blockId}
-          clipPlace={block?.clipPlace}
-          clipDocument={block?.clipDocument}
-          ancestorIds={ancestorIds}
-          onOpen={(hostId, path, label) => setClipPdf({ hostId, path, label })}
-        />
-      )}
       {clipPdf !== null && (
         <AttachmentLightbox
           path={clipPdf.path}
@@ -787,9 +798,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onClose={() => setClipPdf(null)}
         />
       )}
-      {hasMenu && !isCode && !clipping && takesView && (
+      {hasMenu && !isCode && takesView && (
         // View… one click away (V1 review); a code block's page keeps this
-        // corner for its tools, and a clipping's for its arrow.
+        // corner for its tools.
         <PageViewButton blockId={blockId} parentBlockId={parentId ?? null} view={block?.view} />
       )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}

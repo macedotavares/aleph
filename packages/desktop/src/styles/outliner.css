@@ -6069,23 +6069,28 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   max-width: calc(100% - 32px - var(--space-3));
 }
 
-/* A clipping's page: the arrow to its place in the PDF takes the corner the
-   View button takes on other pages, as a code block's tools do (TASKS.md,
-   2026-10-18), sized as the corner's buttons. Shown at rest, as the row's
-   arrow is: it is the page's one way to the PDF. */
-.hoist-title-wrapper > .quote-page-mark--title {
-  position: absolute;
-  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
-  right: 0;
-  margin: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  font-size: var(--icon-lg);
+/* A clipping's page: the arrow to its place in the PDF follows the
+   passage's last word, as on its row it follows the passage, and the
+   corner keeps the View button every page has (TASKS.md, 2026-10-18). The
+   title flows inline for it, the morph keeping the title's 12px below.
+   Shown at rest, as the row's arrow is: it is the page's one way to the
+   PDF. */
+.hoist-title-morph:has(> .quote-page-mark--title) {
+  padding-bottom: 12px;
 }
 
-.hoist-title-wrapper:has(> .quote-page-mark--title) > .hoist-title-morph {
-  max-width: calc(100% - 32px - var(--space-3));
+.hoist-title-morph > .hoist-title:has(~ .quote-page-mark--title) {
+  display: inline;
+  margin: 0;
+}
+
+.hoist-title-morph > .quote-page-mark--title {
+  vertical-align: middle;
+  margin: 0 0 0 var(--space-2);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  font-size: var(--icon-lg);
 }
 
 /* Home's, the Library's and a day's title hold the View button the same

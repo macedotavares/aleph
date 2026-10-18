@@ -15,6 +15,9 @@ behind Next up, and each stage's design notes, live in
 
 ## Inbox
 
+- [BUG] when a clipping is longer than one line, i have to click besides the first one to place the caret in that row.
+- [IMPROVEMENT] clipping rows: place the arrow inline after the passage; same as title
+
 ## Next up
 
 **[CRITICAL]** ✅ 2026-10-17: the continuous calendar slowing Aleph to a crawl with several levels open (Calendar & dates), three of its four ways built; the fourth, VZ3, is item 21 below, its questions answered 2026-10-18.
@@ -115,6 +118,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [x] [BUG] A clipping's own page has no way to its place in the PDF. Filed 2026-10-18, from your Inbox ("Hoisted clippings give the user no way to open their original location in the PDF.").
   Claude, filing: the arrow that opens the viewer at the passage (`QuoteBlockTools`, design-system D94) is drawn on the clipping's row alone; hoisted, the clipping is its title, which has none. The title takes the arrow in its top-right corner, as a code block's page keeps that corner for its tools (D69).
   Status: fixed 2026-10-18, autopilot: the arrow stands in the title's top-right corner, at rest, sized as the corner's buttons, and opens the viewer at the passage, its mark current; View… gives the corner up there and stays on the title's menu (design-system D94; `e2e/clipping-row.spec.ts`).
+  Revised 2026-10-18, at your word ("isn't that the place where View options would (should) be?"): the arrow follows the passage's last word in the title, as on the row it follows the passage, and View is back in the corner (design-system D94; `e2e/clipping-row.spec.ts`).
 
 - [x] [BUG] Keys typed right after Shift+Enter on a pill reach the pill and reify it, before the new child row has the caret. Filed 2026-10-18 by Claude, autopilot, found testing the clipping's row: select a clone pill (or a clipping), press Shift+Enter and type at once; the text lands beside the pill, making the row a wrapper around it, and the child stays empty. The + row holds the keys typed before its row exists (`lib/held-keys.ts`, 07b842cb); Shift+Enter on a pill makes its child the same way and holds none.
   Status: fixed 2026-10-18, autopilot: a pill's Shift+Enter holds the keys typed before the new child's editor has focus and types them into it, as the + row does (`lib/held-keys.ts`). Failed 2 of 2 before, 5 of 5 after (`e2e/pill-modified-enter.spec.ts`).
