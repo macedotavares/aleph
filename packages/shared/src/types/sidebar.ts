@@ -1,7 +1,8 @@
 // The sidebar's settings (TASKS.md, Sidebar, your answers of 2026-10-18):
-// Settings › Sidebar sets how many nodes Recent lists, and shows, hides and
-// orders the sections under the main ones, Pinned and Recent for now
-// (others may join later). They are the workspace's: kept beside its index
+// Settings › Sidebar sets how many nodes Recent lists, and shows or hides
+// the sections under the main ones, Pinned and Recent for now (others will
+// join). Their order is kept here, set by dragging on the sidebar later
+// (TASKS.md, Sidebar, 2026-10-19). They are the workspace's: kept beside its index
 // in app data until workspace settings land, then in its `.aleph/` folder.
 
 export type SidebarSectionId = 'pinned' | 'recent'

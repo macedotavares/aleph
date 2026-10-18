@@ -161,6 +161,11 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [FEATURE] The workspace picker shows the workspace's emoji, at the size of the sidebar's items. Filed 2026-10-15, from your Inbox ("related to previous one: show emoji in workspace picker. also, make the font size as big as the other items in the sidebar."). With the workspace settings (App & settings), which give it the emoji.
   Claude, 2026-10-16, autopilot: the size is done: the workspace's name is at the rows' size and leading (15px, `--leading-label`), its chevron centred on it. Left: the emoji, with the workspace settings.
 
+- [x] [IMPROVEMENT] Settings › Sidebar keeps the lists' visibility switches alone: its Order row goes. Filed 2026-10-19, from your Inbox, with a screenshot of the row's "Pinned first / Recent first" control ("The Sidebar settings: This UI choice you made is terrible. I told you that other sections will be added eventually, so the way to reorder them should never be a toggle. Let's remove that part and only the visibility toggles.").
+  Status: done 2026-10-19: the Order row is gone, the Lists group holding a switch per list; the stored settings keep the lists in order, which the drag below will set (`e2e/sidebar-recent.spec.ts`).
+- [ ] [FEATURE] The sidebar's sections reorder by dragging them on the sidebar itself. Filed 2026-10-19, from the same entry ("Reordering will be done on the sidebar directly, via drag and drop. for later.").
+  Claude, filing: the order is kept already, in the workspace's sidebar settings (`sections`, in order), so the drag writes it. It meets the pinned nodes' drag above, which waits for R4.
+
 ### App & settings
 
 - [ ] [FEATURE] Workspace settings, kept in the workspace folder and carried with it, as Obsidian keeps `.obsidian/`: Settings gains the workspace's own options, an emoji and a name. Filed 2026-10-15, from your Inbox ("Workspace settings. I've said in another task that i want settings to be persisted per workspace, and carried along with the folder, like in obsidian. Now i want Settings to include some options about the workspace itself. 1. allow users to pick an emoji; 2. allow users to rename the workspace.").

@@ -3329,8 +3329,8 @@ view is not built.
   out, and so is a node in the Trash. It reads the walk log (§ trails,
   TR2), so with Record walks off it keeps what it had. It folds as Pinned
   does and hides while empty. **Settings › Sidebar** sets how many it
-  lists (3, 5, 10 or 15), shows or hides Pinned and Recent, and which
-  comes first. The settings are the workspace's, kept beside its index in
+  lists (3, 5, 10 or 15), and shows or hides Pinned and Recent; their
+  order will be set on the sidebar itself, by dragging. The settings are the workspace's, kept beside its index in
   app data (`sidebar.json`) until workspace settings move them into its
   `.aleph/` folder.
 - **Folded at its bottom**: Library, Tags, Properties and Trash, behind a

@@ -1,7 +1,7 @@
 // The sidebar's Recent and Settings › Sidebar (TASKS.md, Sidebar, your
 // answers of 2026-10-18): the last nodes opened, the page in view
 // included, the latest first, sections' anchors and days left out; how
-// many it lists, and which list shows, in what order.
+// many it lists, and which list shows.
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -53,7 +53,7 @@ test('Recent lists the nodes opened last, the latest first, and its rows open th
   }
 })
 
-test('Settings › Sidebar sets how many Recent lists, hides a list, and puts Recent first', async () => {
+test('Settings › Sidebar sets how many Recent lists and hides a list', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -64,8 +64,6 @@ test('Settings › Sidebar sets how many Recent lists, hides a list, and puts Re
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Sidebar' }).click()
     await page.getByRole('radio', { name: '3' }).click()
-    await page.getByRole('radio', { name: 'Recent first' }).click()
-    await expect.poll(() => titles(page)).toEqual(['Recent', 'Pinned'])
     await page.getByRole('switch', { name: 'Show Pinned' }).click()
     await expect.poll(() => titles(page)).toEqual(['Recent'])
     await page.keyboard.press('Escape')
