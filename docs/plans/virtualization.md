@@ -750,3 +750,47 @@ children from the open keys the renderer sends.
   rows under an unmounted entry are known to it only once their lists are
   read. The Inbox's entry on them in the continuous calendar is looked at
   first (TASKS.md, Calendar & dates).
+
+### VZ3, the autopilot's attempt (2026-10-19): stopped, kept on a branch
+
+Built from your answers and stopped; the work is on the local branch
+`vz3-nested-windows` (one commit, off main), so the next attempt starts
+from it.
+
+- **The count**: each window's open keys are mirrored in the main process
+  (`open-rows.ts`, said from the collapse store's first render, ahead of
+  the rows' reads), and each child of a children read carries `openBelow`,
+  the rows open under it, bounded. A list knows its size the moment its
+  children arrive, the calendar's read-ahead included. Counts are taken at
+  the read: rows opened later count at the list's next mount, so a list
+  decides once, when it first shows, and never switches while it shows
+  (a switch remounts every row, the one being edited included).
+- **The window**: `useNestedWindow` puts a list showing 50 rows or more
+  through a `RowWindow` of its own; a page's top level windows from 200
+  entries as before, or once its open rows reach 50. Pins became ancestor
+  chains (`RowsModel.chainOf`) with a focus owner per window, so each
+  window keeps its entry on the focused row's path. Entries carrying
+  subtrees need overscan and keep in pixels: eight entries of 17 rows each
+  were the whole list.
+- **Found on the way**: tanstack's virtualizer scrolls its element to its
+  initial offset when it attaches (`_willUpdate`, 0 by default), so a
+  window mounting mid-scroll sends the page to the top; a nested window
+  needs `initialOffset` from the scroller and a `scrollToFn` that acts only
+  for a reveal. A day mounting again from estimates of 24 px a row (rows
+  measure about 29) came up shorter than it was, and the window above
+  pulled the scroll back; measurements kept across a remount and a
+  session row height (`rowHeights`) were tried for it.
+- **What stopped it**: in the continuous calendar with nested windows in
+  the days (30 days of 136 open rows, the fixture of Measure first), the
+  scroll still jumps to 0 now and then: no scroll call (every scroll
+  method and setter trapped), no error, the page height unchanged, and
+  two frames before it the outer window unmounts days in bulk. Bisected
+  to the nested windows; the outer window's scroll corrections and a
+  forced layout inside a skipped day were ruled out. And the probe's long
+  tasks varied more from run to run than between the builds, so the
+  payoff wasn't shown either.
+- **The probes**, on the branch in `scripts/vz3-probes`: `measure.spec.ts`
+  (the fixture, a scroll down the list, long tasks, rows mounted, each
+  jump with its frame) and `probe.spec.ts` (a 136-row page, opened, left
+  and opened again). Run from a scratch folder with `node_modules` linked
+  (memory: scratch e2e probes).
