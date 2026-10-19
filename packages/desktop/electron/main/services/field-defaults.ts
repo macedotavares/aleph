@@ -75,8 +75,10 @@ function writeDefault(ctx: Ctx, r: ReturnType<typeof reads>, blockId: string, pr
     const date = resolveSystemVariable(variable.id, {
       createdAt: block.created_at,
       updatedAt: block.updated_at,
+      closedAt: null,
       now: new Date(now),
     })
+    if (date === null) return null
     const value = addPropertyValue(ctx, field, '', valueBlock(ctx, '', now))
     setDatePropertyValue(ctx, value.id, formatDateValue(date))
     return value.id

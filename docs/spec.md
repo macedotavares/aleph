@@ -907,13 +907,14 @@ on 2026-10-11). Not built: number display in the system's locale.
 
 **System variables** (`docs/plans/system-variables.md`, 2026-10-13) are
 values Aleph knows without the user typing them: Block created, Last
-edited, Today and Now, one table in `shared/src/system-variables.ts`. A
-Date field's **Set by** row is You, Block created or Last edited: set by a
-variable, the field shows its value for the block, read only, and writes
-no value, since the drawer already holds `:CREATED:` and `:UPDATED:`; it
-has no Multi or Default, and the property clause leaves it out, as the
-Created and Edited clauses read those times. A Date's Default copies a
-variable.
+edited, Task done, Today and Now, one table in `shared/src/system-variables.ts`. A
+Date field's **Set by** row is You, Block created, Last edited or Task
+done: set by a variable, the field shows its value for the block, read
+only, and writes no value, since the drawer already holds `:CREATED:` and
+`:UPDATED:`, and a done task its `CLOSED:` line (Task done is empty while
+the task is open, 2026-10-19); it has no Multi or Default, and the
+property clause leaves it out, as the Created, Edited and Done clauses read
+those times. A Date's Default copies a variable.
 
 Blocks themselves have no type. What a block's text holds (a date, a link,
 a number) is read for search, in `blocks.type` (FD3, §6.7).

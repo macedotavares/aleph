@@ -16,6 +16,7 @@ A value Aleph knows without the user typing it, named once in
 |---|---|---|---|---|
 | `created` | Block created | a date with its time | ✓ | ✓ |
 | `edited` | Last edited | a date with its time | ✓ | |
+| `done` | Task done | a date with its time, or nothing | ✓ | |
 | `today` | Today | a date | | ✓ |
 | `now` | Now | a date with its time | | ✓ |
 
@@ -60,7 +61,7 @@ reason to keep a shape):
   tag goes on. The `{…}` syntax keeps a typed word from being read as a
   variable.
 - More variables: the block's tags, its parent, its author once the
-  published graph has authors, the day a task was done.
+  published graph has authors. (The day a task was done is built, below.)
 - A search clause on a live field reads as the variable's own clause: a
   field set by Block created compares as Created does.
 
@@ -70,3 +71,19 @@ reason to keep a shape):
   the time, `today` the day; a field set by a variable takes no default.
 - E2E: Set by · Block created shows the block's time read only and writes
   nothing to the block; Default · Now writes a stamp with a time.
+
+## Task done (2026-10-19)
+
+Built for the backlog in the workspace, where `#tarefa` gains a `concluída`
+field set by it: the moment the block's task was ticked, its `CLOSED:`
+line (`blocks.closed_at`), empty while the task is open or the block is
+no task. Live only: copied as a default it would always be empty, since a
+tag goes on an open task. `:SET_BY: done` on the definition; the block
+carries `closedAt` beside `task` from `getBlock` and `getChildren`, so the
+cell paints with its row. A search reads the same time through the Done
+clause.
+
+Checks: `system-variables.test.ts` (the value, and none while open),
+`field-defaults.test.ts` (`:SET_BY: done` read and written, `closedAt` on a
+tick and gone on an untick), `e2e/field-defaults.spec.ts` (the cell empty,
+then the day of the tick, then empty again).

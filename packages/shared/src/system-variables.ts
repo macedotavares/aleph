@@ -6,7 +6,7 @@
 import type { DateValue } from './date-value.js'
 import type { PrimitiveType } from './types/block.js'
 
-export type SystemVariableId = 'created' | 'edited' | 'today' | 'now'
+export type SystemVariableId = 'created' | 'edited' | 'done' | 'today' | 'now'
 
 export interface SystemVariable {
   id: SystemVariableId
@@ -23,6 +23,9 @@ export const SYSTEM_VARIABLES: readonly SystemVariable[] = [
   { id: 'created', label: 'Block created', type: 'date', live: true, copies: true },
   // Copied once it would be the moment the tag went on, which Now says.
   { id: 'edited', label: 'Last edited', type: 'date', live: true, copies: false },
+  // When the block's task was ticked: its CLOSED line. Copied once it would
+  // be empty, since a tag goes on an open task.
+  { id: 'done', label: 'Task done', type: 'date', live: true, copies: false },
   // Live it would be every block's today, which says nothing about the block.
   { id: 'today', label: 'Today', type: 'date', live: false, copies: true },
   { id: 'now', label: 'Now', type: 'date', live: false, copies: true },
@@ -46,6 +49,8 @@ export function defaultVariablesFor(type: PrimitiveType): SystemVariable[] {
 export interface SystemVariableContext {
   createdAt: number
   updatedAt: number
+  /** When its task was ticked; null while it's open, or no task. */
+  closedAt: number | null
   now: Date
 }
 
@@ -56,13 +61,15 @@ function moment(d: Date): DateValue {
   }
 }
 
-/** A variable's value for one block, now. */
-export function resolveSystemVariable(id: SystemVariableId, ctx: SystemVariableContext): DateValue {
+/** A variable's value for one block, now; null when the block has none (an open task's done). */
+export function resolveSystemVariable(id: SystemVariableId, ctx: SystemVariableContext): DateValue | null {
   switch (id) {
     case 'created':
       return moment(new Date(ctx.createdAt))
     case 'edited':
       return moment(new Date(ctx.updatedAt))
+    case 'done':
+      return ctx.closedAt === null ? null : moment(new Date(ctx.closedAt))
     case 'now':
       return moment(ctx.now)
     case 'today': {

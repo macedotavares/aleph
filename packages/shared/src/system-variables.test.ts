@@ -5,6 +5,7 @@ describe('system variables', () => {
   const ctx = {
     createdAt: new Date(2026, 8, 1, 8, 5).getTime(),
     updatedAt: new Date(2026, 9, 12, 17, 30).getTime(),
+    closedAt: new Date(2026, 9, 12, 18, 0).getTime(),
     now: new Date(2026, 9, 13, 11, 45),
   }
 
@@ -15,8 +16,13 @@ describe('system variables', () => {
     expect(resolveSystemVariable('today', ctx)).toEqual({ start: { y: 2026, m: 10, d: 13, time: null }, end: null })
   })
 
+  it('reads when a task was done, and nothing while it is open', () => {
+    expect(resolveSystemVariable('done', ctx)).toEqual({ start: { y: 2026, m: 10, d: 12, time: { h: 18, min: 0 } }, end: null })
+    expect(resolveSystemVariable('done', { ...ctx, closedAt: null })).toBeNull()
+  })
+
   it('offers each use only what means something there', () => {
-    expect(liveVariablesFor('date').map(v => v.id)).toEqual(['created', 'edited'])
+    expect(liveVariablesFor('date').map(v => v.id)).toEqual(['created', 'edited', 'done'])
     expect(defaultVariablesFor('date').map(v => v.id)).toEqual(['created', 'today', 'now'])
     expect(liveVariablesFor('text')).toEqual([])
   })

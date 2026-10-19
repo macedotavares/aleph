@@ -255,3 +255,38 @@ test('an undo takes a field’s Set by back', async () => {
     await ws.close()
   }
 })
+
+// Task done (2026-10-19, the backlog in the workspace): a Date set by it
+// shows when the block's task was ticked, empty while it is open.
+test('a Date set by Task done shows the tick, and goes empty on an untick', async () => {
+  const SHIP = id(30)
+  const DONE_AT = id(31)
+  const source =
+    h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+    h(3, 'TODO Ship it  :tarefa:', SHIP) +
+    h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+    h(3, 'tarefa', id(32), ':TASK: on\n') +
+    h(4, 'Fields', id(33), ':KIND: fields\n') +
+    `***** [[ref:${DONE_AT}][feito]]\n` +
+    h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+    h(3, 'feito', DONE_AT, ':TYPE: date\n:MULTI: false\n:SET_BY: done\n')
+  const ws = await launchWith(source)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator(`.outline-item-row[data-row-block-id="${SHIP}"]`).first()
+    await row.locator('.outline-item-bullet').first().click()
+    const cell = page.locator(`.property-field-system[data-field-property-id="${DONE_AT}"]`)
+    await expect(cell).toHaveText('')
+    await row.locator('.task-checkbox').first().click()
+    const d = new Date()
+    const month = d.toLocaleString('en-GB', { month: 'long' })
+    await expect(cell).toContainText(`${d.getDate()} ${month}`)
+    await expect.poll(() => drawerOf(ws, SHIP)).not.toContain(':feito:')
+    await row.locator('.task-checkbox').first().click()
+    await expect(cell).toHaveText('')
+  } finally {
+    await ws.close()
+  }
+})

@@ -12,7 +12,8 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag, getBlockProperties, getPropertyDefinition, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { addTag, getBlock, getBlockProperties, getPropertyDefinition, removePropertyValue, setTaskState, updatePropertyDefinition } from './blocks.js'
+import { getChildren } from './placements.js'
 import { countFieldDefaultFill, fillFieldDefault } from './field-defaults.js'
 import { trashBlock } from './trash.js'
 
@@ -20,6 +21,7 @@ const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `df000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const HOME = '00000000-0000-0000-0000-000000000008'
 const ROW = id(1)
 const OTHER = id(2)
 const STAGE = id(10)
@@ -129,6 +131,22 @@ describe('a field set by a system variable', () => {
       const file = serializeWorkspace(ctx.db)
       expect(file).toContain(`:ID: ${MADE}\n`)
       expect(file).toMatch(/\* criado\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: created\n/)
+    }))
+
+  it('reads :SET_BY: done, and the block carries when its task was ticked', () =>
+    withWorkspace((ctx) => {
+      updatePropertyDefinition(ctx, WHEN, { setBy: 'done' })
+      expect(serializeWorkspace(ctx.db)).toMatch(/\* quando\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: done\n/)
+      withWorkspace((again) => {
+        expect(getPropertyDefinition(again, WHEN)).toMatchObject({ setBy: 'done' })
+      }, serializeWorkspace(ctx.db))
+      expect(getBlock(ctx, ROW).closedAt).toBeUndefined()
+      setTaskState(ctx, ROW, 'done')
+      const closed = ctx.db.prepare('SELECT closed_at FROM blocks WHERE id = ?').pluck().get(ROW) as number
+      expect(getBlock(ctx, ROW).closedAt).toBe(closed)
+      expect(getChildren(ctx, HOME).find((c) => c.block.id === ROW)?.block.closedAt).toBe(closed)
+      setTaskState(ctx, ROW, 'todo')
+      expect(getBlock(ctx, ROW).closedAt).toBeUndefined()
     }))
 
   it('takes no default, and goes with a type it cannot fill', () =>

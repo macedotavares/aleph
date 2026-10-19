@@ -1289,7 +1289,7 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document, closed_at FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
@@ -1307,6 +1307,8 @@ export function getBlock(ctx: Ctx, id: string): Block {
   if (note !== '') block.note = note
   const task = row[7] as string | null
   if (task === 'todo' || task === 'done') block.task = task
+  const closedAt = row[12] as number | null
+  if (task === 'done' && closedAt !== null) block.closedAt = closedAt
   const codeHeader = row[8] as string | null
   if (codeHeader !== null && codeHeader !== '') block.codeHeader = codeHeader
   // A clipping's place (MD2) and its PDF (MD2b).

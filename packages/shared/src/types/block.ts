@@ -126,6 +126,10 @@ export interface Block {
   // Absent on a plain block. Carried by `getBlock` and `getChildren`, like
   // the note.
   task?: TaskState
+  // When a done task was ticked (O8b): its `CLOSED:` line, in Unix ms.
+  // Absent while it's open. Carried with `task`; a field set by Task done
+  // shows it (docs/plans/system-variables.md).
+  closedAt?: number
   // A code block's header (C3): what follows `#+begin_src` in the file, the
   // language first, then any switches and header arguments Emacs added, as
   // written. Absent when the block names no language, which the app then

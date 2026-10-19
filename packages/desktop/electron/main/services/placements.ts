@@ -483,7 +483,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
 // b.id, b.content, b.type, b.created_at, b.updated_at,
 // p.id, p.block_id, p.parent_id, p.position, p.created_at,
 // placement_count, prop_value_refs, b.kind, tags_csv, p.is_reference,
-// b.template_tag, b.note, b.task_state, b.code_header
+// b.template_tag, b.note, b.task_state, b.code_header, b.closed_at
 type ChildRow = [
   string,
   string,
@@ -504,6 +504,7 @@ type ChildRow = [
   string,
   string | null,
   string | null,
+  number | null,
 ]
 
 export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
@@ -566,7 +567,8 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
                 b.template_tag,
                 b.note,
                 b.task_state,
-                b.code_header
+                b.code_header,
+                b.closed_at
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?${blockId === null ? '' : ' AND p.block_id = ?'}
@@ -592,6 +594,7 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
         note: row[16],
         task_state: row[17],
         code_header: row[18],
+        closed_at: row[19],
       }),
       placement: toPlacement({
         id: row[5],

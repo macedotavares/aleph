@@ -46,16 +46,17 @@ function firstLine(note: string | undefined): string | undefined {
  */
 function SystemFieldValue({ property }: { property: BlockProperty }) {
   const { block } = useBlock(property.blockId)
-  const label =
+  const value =
     block === null || block === undefined || property.propertySetBy === null
-      ? ''
-      : dateValueLabel(
-          resolveSystemVariable(property.propertySetBy, {
-            createdAt: block.createdAt,
-            updatedAt: block.updatedAt,
-            now: new Date(),
-          }),
-        )
+      ? null
+      : resolveSystemVariable(property.propertySetBy, {
+          createdAt: block.createdAt,
+          updatedAt: block.updatedAt,
+          closedAt: block.closedAt ?? null,
+          now: new Date(),
+        })
+  // An open task's Task done has no value: the cell stays empty.
+  const label = value === null ? '' : dateValueLabel(value)
   return (
     <div className="property-field-values property-field-system" data-field-property-id={property.propertyId ?? undefined}>
       <span className="property-field-system-time">{label}</span>
