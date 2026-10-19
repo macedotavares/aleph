@@ -150,8 +150,8 @@ Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
 U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅ → H1 ✅ → H2 ✅
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
-→ LR1 ✅ → VZ3 → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
-→ TQ0 → TQ1 → TQ2 → TQ3 → TQ4
+→ LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
+→ TQ0 → TQ1 → TQ2 → TQ3 → TQ4 → VZ3
 ```
 
 Rationale:
@@ -195,6 +195,11 @@ Rationale:
   day, a stage of its own, planned first
   ([`plans/virtualization.md`](./plans/virtualization.md), VZ3). A critical
   bug comes before the queue.
+  Moved after TQ4 on 2026-10-19, at the author's word: the critical item
+  closed with VZ2 (scroll frames at 17 ms), and the attempt that night
+  stopped on a scroll that jumps to the top, kept on the branch
+  `vz3-nested-windows`. The expansion guard goes ahead of it, its
+  threshold measured on today's build and again once VZ3 lands.
 - **Related blocks after the queue** (✅ RB1 shipped 2026-10-19, ahead of
   VZ3, whose attempt that night stopped on a finding for the author and
   which RB1 doesn't stand on; the rationale is archived). RB2 waits on

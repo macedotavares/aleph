@@ -794,3 +794,7 @@ from it.
   jump with its frame) and `probe.spec.ts` (a 136-row page, opened, left
   and opened again). Run from a scratch folder with `node_modules` linked
   (memory: scratch e2e probes).
+
+**Your answer, 2026-10-19**: TQ first, VZ3 after TQ4, the branch kept.
+The expansion guard goes ahead of VZ3, its threshold measured on today's
+build and again once VZ3 lands.
