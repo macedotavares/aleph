@@ -17,6 +17,7 @@ import {
   formatOrgLink,
   QUOTE_KIND,
   noterPage,
+  inverseSectionName,
 } from '@aleph/shared'
 import type {
   AncestorEntry,
@@ -1629,12 +1630,12 @@ function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
   })
 }
 
-/** Each definition with an inverse name, by its id. */
+/** Each definition with an inverse name, by its id: its own, or "Parts" for a part-of field. */
 function inverseNamesOf(ctx: Ctx): Map<string, string> {
   const rows = ctx.db
-    .prepare("SELECT id, inverse_name FROM property_definitions WHERE inverse_name IS NOT NULL AND inverse_name != ''")
-    .all() as Array<{ id: string; inverse_name: string }>
-  return new Map(rows.map((r) => [r.id, r.inverse_name]))
+    .prepare("SELECT id, inverse_name, part_of FROM property_definitions WHERE (inverse_name IS NOT NULL AND inverse_name != '') OR part_of = 1")
+    .all() as Array<{ id: string; inverse_name: string | null; part_of: number }>
+  return new Map(rows.map((r) => [r.id, inverseSectionName({ inverseName: r.inverse_name || null, partOf: r.part_of !== 0 })!]))
 }
 
 /**

@@ -31,6 +31,8 @@ export interface PropertyDef {
   setBy?: string | null
   /** The name its values' nodes list the holders under. Written only when set, last. */
   inverseName?: string | null
+  /** A holder is part of its value. Written only when on, last. */
+  partOf?: boolean
   createdAt: number
   /** The last edit; the created time when absent. */
   updatedAt?: number

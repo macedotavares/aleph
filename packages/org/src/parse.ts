@@ -130,6 +130,7 @@ interface Accum {
   propDefault: string | null
   propSetBy: string | null
   propInverse: string | null
+  propPartOf: boolean
   requiredIds: string[]
   hiddenKeys: string[]
   kind: string | null
@@ -195,6 +196,7 @@ function emptyAccum(): Accum {
     propDefault: null,
     propSetBy: null,
     propInverse: null,
+    propPartOf: false,
     requiredIds: [],
     hiddenKeys: [],
     kind: null,
@@ -269,6 +271,7 @@ export function parse(content: string): OrgBlock[] {
       propDefault: cur.propDefault,
       propSetBy: cur.propSetBy,
       propInverse: cur.propInverse,
+      propPartOf: cur.propPartOf,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
@@ -408,6 +411,9 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':INVERSE:')) {
         // The name its values' nodes list the holders under.
         cur.propInverse = emptyToNull(t.slice(':INVERSE:'.length))
+      } else if (t.startsWith(':PART_OF:')) {
+        // A holder is part of its value (docs/plans/part-of-and-inverse.md).
+        cur.propPartOf = t.slice(':PART_OF:'.length).trim() === 't'
       } else if (t.startsWith(':REQUIRED:')) {
         // Whitespace-separated drawer keys, on the Fields container. `required` is per-TAG, so the
         // container is its natural scope.

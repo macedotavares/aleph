@@ -254,6 +254,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData): string {
   if (def.defaultValue != null && def.defaultValue !== '') out.push(`:DEFAULT: ${def.defaultValue}\n`)
   // Inverse relations (docs/plans/part-of-and-inverse.md): last in the drawer.
   if (def.inverseName != null && def.inverseName !== '') out.push(`:INVERSE: ${def.inverseName}\n`)
+  if (def.partOf === true) out.push(':PART_OF: t\n')
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
   return out.join('')

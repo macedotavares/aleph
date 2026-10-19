@@ -404,6 +404,7 @@ const RELATIONS: Array<{ value: SearchRelation; label: string }> = [
   { value: 'links-to', label: 'links to' },
   { value: 'linked-from', label: 'linked from' },
   { value: 'references', label: 'references' },
+  { value: 'part-of', label: 'part of' },
 ]
 
 function RelationClauseEditor({
@@ -465,7 +466,7 @@ function RelationClauseEditor({
       {/* The picked node is a real outline row (rule §10, "everything is a
           node"): it wraps like any row, and its bullet, menu and editor
           work as they do in the outline. The query stores only its id. */}
-      <div className="search-clause-nodes">
+      <div className={`search-clause-nodes${clause.relation === 'part-of' ? ' search-clause-nodes--fit' : ''}`}>
         {isThisNode(clause.target) ? (
           // A word, not a node: it names one where the search runs.
           <span className="search-clause-this chip chip--muted">
@@ -516,6 +517,23 @@ function RelationClauseEditor({
           />
         )}
       </div>
+      {clause.relation === 'part-of' && (
+        // The chain's reach, typed as the time clause's days are; empty for
+        // the whole chain (Miguel's answer of 2026-10-18).
+        <span className="search-clause-depth">
+          <span className="search-clause-subject">within</span>
+          <input
+            type="number"
+            min={1}
+            className="search-clause-input search-clause-input-number"
+            aria-label="Levels"
+            placeholder="all"
+            value={clause.depth > 0 ? clause.depth : ''}
+            onChange={(e) => onChange({ depth: e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))) })}
+          />
+          <span className="search-clause-subject">{clause.depth === 1 ? 'level' : 'levels'}</span>
+        </span>
+      )}
     </div>
   )
 }

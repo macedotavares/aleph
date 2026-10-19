@@ -2,6 +2,8 @@
 // points at it under the name the field's definition gives, under its
 // Properties, and those holders leave References' "Appears as". The name is
 // set on the definition's rows, and written to its drawer as `:INVERSE:`.
+// A part-of field (`:PART_OF: t`) lists its holders as Parts, and the Part
+// of clause follows the chain.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -60,6 +62,103 @@ test('a node lists who points at it under the field’s name, and the name is se
     await expect(page.locator('.hoist-title')).toHaveText(['Lardo'])
     const places = page.locator('.inverse-relations-section .references-subsection', { hasText: 'Places' })
     await expect(places.locator('.block-editor-input', { hasText: /^The office$/ })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+const PT = 'ie000000-0000-4000-a000-000000000021'
+const LIS = 'ie000000-0000-4000-a000-000000000022'
+const ALF = 'ie000000-0000-4000-a000-000000000023'
+const RUA = 'ie000000-0000-4000-a000-000000000024'
+const PLACES = 'ie000000-0000-4000-a000-000000000025'
+const COUNTRY = 'ie000000-0000-4000-a000-000000000031'
+const field = (extra = '') => `:TYPE: search-result\n:MULTI: false\n${extra}`
+const PARTS_QUERY = JSON.stringify({ filter: { kind: 'relation', relation: 'part-of', target: PT, depth: 1 } })
+
+// Lisbon is a #city whose country is Portugal, a field not yet part-of;
+// Alfama's town is Lisbon and the street's bairro is Alfama, both part-of.
+const PARTS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Portugal
+${drawer(PT)}*** Lisbon  :city:
+${drawer(LIS, `:country: [[id:${PT}][Portugal]]\n`)}*** Alfama
+${drawer(ALF, `:town: [[id:${LIS}][Lisbon]]\n`)}*** Rua dos Remédios
+${drawer(RUA, `:bairro: [[id:${ALF}][Alfama]]\n`)}*** Places
+${drawer(PLACES, `:KIND: search\n:QUERY: ${PARTS_QUERY}\n`)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** city
+${drawer('ie000000-0000-4000-a000-000000000041')}**** Fields
+${drawer('ie000000-0000-4000-a000-000000000042', ':KIND: fields\n')}***** [[ref:${COUNTRY}][country]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** country
+${drawer(COUNTRY, field())}*** town
+${drawer('ie000000-0000-4000-a000-000000000032', field(':PART_OF: t\n'))}*** bairro
+${drawer('ie000000-0000-4000-a000-000000000033', field(':PART_OF: t\n'))}`
+
+test('a part-of field lists its holders as Parts, each opening to its own, and the Part of clause follows the chain', async () => {
+  const ws = await launchWith(PARTS)
+  const { page } = ws
+  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const queryOf = () => {
+    const text = org()
+    const at = text.indexOf(`:ID: ${PLACES}`)
+    return text.slice(at, text.indexOf(':END:', at))
+  }
+  // The rows the search node lists, by title: its panel's own rows aside.
+  const results = async () => {
+    await page.waitForTimeout(800)
+    return page.evaluate(() => {
+      const out = new Set<string>()
+      for (const el of document.querySelectorAll('.outline-item-row .block-editor-input')) {
+        if (el.closest('.search-setup-panel')) continue
+        const t = (el.textContent ?? '').trim()
+        if (t) out.add(t)
+      }
+      return [...out].sort()
+    })
+  }
+  try {
+    // The switch, its line naming the field's tag, writes `:PART_OF: t`.
+    await gotoSection(page, 'Properties')
+    const country = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^country$/ }) }).first()
+    await country.locator('.outline-item-bullet').first().click()
+    const line = page.locator('.settings-row', { hasText: 'A #city is part of its country' })
+    await expect(line.locator('.settings-row-value')).toHaveText('Off')
+    // With it off, the name's placeholder is None.
+    await expect(page.locator('.settings-row-input[aria-label="Listed on the value as"]')).toHaveAttribute('placeholder', 'None')
+    await line.locator('.settings-row-value').click()
+    await page.locator('.settings-popover-item', { hasText: 'On' }).click()
+    await expect.poll(org).toMatch(/\*\*\* country\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:PART_OF: t\n:END:\n/)
+    await expect(page.locator('.settings-row-input[aria-label="Listed on the value as"]')).toHaveAttribute('placeholder', 'Parts')
+
+    // Portugal lists Lisbon under Parts; Lisbon, opened, lists Alfama.
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${PT}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Portugal'])
+    const parts = page.locator('.inverse-relations-section .references-subsection', { hasText: 'Parts' }).first()
+    const lisbon = parts.locator(`.outline-item-row[data-row-block-id="${LIS}"]`).first()
+    await expect(lisbon).toBeVisible()
+    await lisbon.locator('.outline-item-toggle').first().click()
+    await expect(parts.locator(`.inverse-relations-section .outline-item-row[data-row-block-id="${ALF}"]`).first()).toBeVisible()
+
+    // The clause: one level, then three, then the whole chain.
+    while (await page.locator('.hoist-title').count() > 0) {
+      await page.locator('.breadcrumb-bar .crumb').first().click()
+      await page.waitForTimeout(200)
+    }
+    await page.locator(`.outline-item-row[data-row-block-id="${PLACES}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Places'])
+    const levels = page.locator('.search-clause-row input[aria-label="Levels"]')
+    await expect(levels).toHaveValue('1')
+    expect(await results()).toEqual(['Lisbon'])
+    await levels.fill('3')
+    await expect.poll(results).toEqual(['Alfama', 'Lisbon', 'Rua dos Remédios'])
+    await expect.poll(queryOf).toContain('"relation":"part-of","target":"' + PT + '","depth":3}')
+    await levels.fill('2')
+    await expect.poll(results).toEqual(['Alfama', 'Lisbon'])
+    await levels.fill('')
+    await expect.poll(results).toEqual(['Alfama', 'Lisbon', 'Rua dos Remédios'])
+    await expect.poll(queryOf).toContain('"relation":"part-of","target":"' + PT + '"}')
   } finally {
     await ws.close()
   }

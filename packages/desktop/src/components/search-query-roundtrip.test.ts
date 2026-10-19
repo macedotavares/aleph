@@ -161,6 +161,9 @@ describe('node, text and date clauses', () => {
         { kind: 'task', state: 'todo' },
         { kind: 'not', child: { kind: 'task', state: 'done' } },
         { kind: 'not', child: { kind: 'relation', relation: 'links-to', target: 'aa000000-0000-4000-a000-000000000002' } },
+        { kind: 'relation', relation: 'part-of', target: 'aa000000-0000-4000-a000-000000000003', depth: 1 },
+        // No depth: the whole chain.
+        { kind: 'relation', relation: 'part-of', target: 'aa000000-0000-4000-a000-000000000004' },
       ],
     },
   }
@@ -175,7 +178,7 @@ describe('node, text and date clauses', () => {
       {
         combinator: 'all',
         clauses: [
-          { id: 'a', kind: 'relation', relation: 'child-of', target: '', not: false },
+          { id: 'a', kind: 'relation', relation: 'child-of', target: '', depth: 3, not: false },
           { id: 'b', kind: 'text', text: '  ', exact: false, not: false },
           { id: 'c', kind: 'time', field: 'created', op: 'within', date: '', days: 0, not: false },
           { id: 'd', kind: 'time', field: 'created', op: 'after', date: '2026-09-01', days: 7, not: false },

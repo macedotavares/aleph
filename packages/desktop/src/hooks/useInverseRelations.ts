@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { InverseRelation } from '@aleph/shared'
+import { inverseSectionName, type InverseRelation } from '@aleph/shared'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 
-// Whether any field has an inverse name, read once per pause in the writes
+// Whether any field has an inverse name, or is a part-of field, read once per pause in the writes
 // and shared by every row: with none, which is every workspace until one is
 // named, no row asks for its sections.
 let named: { version: number; any: Promise<boolean> } | null = null
@@ -13,7 +13,7 @@ function anyNamed(version: number): Promise<boolean> {
     named = {
       version,
       any: localDataService.getPropertyDefinitions().then(
-        (defs) => defs.some((d) => d.inverseName !== null),
+        (defs) => defs.some((d) => inverseSectionName(d) !== null),
         () => false,
       ),
     }

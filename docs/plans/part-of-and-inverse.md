@@ -127,7 +127,7 @@ when it is on none.
 
 ## Inverse relations, as built (2026-10-19, autopilot)
 
-The first half, its own item in `TASKS.md`; the part-of field waits.
+The first half, its own item in `TASKS.md`.
 
 - **In the file**: `:INVERSE: People` last in a definition's drawer,
   written only when set (`packages/org`, parse, serialize, reserved keys).
@@ -152,3 +152,38 @@ The first half, its own item in `TASKS.md`; the part-of field waits.
   moves.
 - **Tests**: `inverse-relations.test.ts` (the section, two fields of one
   name, References without them, the file); `e2e/inverse-relations.spec.ts`.
+
+## The part-of field, as built (2026-10-19, autopilot)
+
+- **In the file**: `:PART_OF: t` after `:INVERSE:`, written only when on
+  (`packages/org`, parse, serialize, reserved keys).
+- **In the index**: `property_definitions.part_of`, migration v8; the load
+  reads it, the writer's data carries it. A definition also carries its
+  `onTags`, the tags whose `Fields` hold it, read with it, for the switch's
+  line.
+- **On the definition**: after "Listed on the value as", the switch's line,
+  "A #city is part of its country · Off", every tag named ("A #city or
+  #region", "A block" with none), On and Off picked as Suggest saved's are.
+  With it on, the name's field shows "Parts" where it showed "None". One
+  undo step.
+- **On the whole**: `inverseSectionName` (`@aleph/shared`) names a
+  definition's section, its own name or "Parts", for the read
+  (`getInverseRelations`, References) and for the rows' check alike. The
+  parts are the section's rows, and a part opened shows its own Parts: the
+  sections already show in an open row.
+- **In search**: `{ kind: 'relation', relation: 'part-of', target, depth? }`,
+  the select's "part of", then "within [N] levels" beside the node, on one
+  line, the node at its own width (`.search-clause-depth`). A new clause
+  holds 3; an empty field saves no depth, the whole chain. The query is a
+  recursive CTE over the part-of fields' values (`partOfSql`), ids alone
+  without a depth so a loop ends, with a level column under one; a holder
+  in the Trash ends its branch.
+- **In the graph**: unchanged, as planned.
+- **Motion**: none new; the sections fold as a References group folds.
+- **Tests**: `part-of.test.ts` (the key both ways, Parts and a named
+  field's own name, the clause at 1, 2, 3 and the whole chain, a loop, a
+  part with two places, the Trash); `search-query-roundtrip.test.ts` (the
+  clause with and without a depth); `e2e/inverse-relations.spec.ts` (the
+  switch, Portugal's Parts with Lisbon opening to Alfama, the clause at 1,
+  3, 2 and empty, the file after each); screenshots of the row and the
+  clause in both themes.

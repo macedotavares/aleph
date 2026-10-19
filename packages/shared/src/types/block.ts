@@ -281,6 +281,20 @@ export interface BlockTag {
  */
 export type ValuesMode = 'freeform' | 'fixed'
 
+/**
+ * The section a part-of field's values list its holders under until the
+ * field is given a name (Miguel's answer of 2026-10-18).
+ */
+export const PART_OF_SECTION_NAME = 'Parts'
+
+/**
+ * The name a field's values list its holders under: its own, "Parts" for a
+ * part-of field with none, or null, and they stay in References.
+ */
+export function inverseSectionName(def: { inverseName: string | null; partOf: boolean }): string | null {
+  return def.inverseName ?? (def.partOf ? PART_OF_SECTION_NAME : null)
+}
+
 export interface PropertyDefinition {
   id: string           // block ID (it's a real block under * Properties)
   name: string         // block content = human-readable name
@@ -315,6 +329,15 @@ export interface PropertyDefinition {
    */
   inverseName: string | null
   /**
+   * From `:PART_OF:`: a holder of the field is part of its value (a city of
+   * its country), which chains; the value lists its parts, under "Parts"
+   * until the field is given a name, and the Part of clause follows the
+   * chain (docs/plans/part-of-and-inverse.md).
+   */
+  partOf: boolean
+  /** The tags whose Fields hold it, by name: what the part-of switch's line names. */
+  onTags: string[]
+  /**
    * For `search-result`: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.
@@ -339,6 +362,8 @@ export interface PropertyDefinitionPatch {
   setBy?: SystemVariableId | null
   /** The name its values' nodes list the holders under; null clears it. */
   inverseName?: string | null
+  /** A holder is part of its value. */
+  partOf?: boolean
 }
 
 export interface TagSchemaProperty {

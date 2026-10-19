@@ -67,7 +67,14 @@ export type FilterNode =
       op: PropertyOp
       values: TypedValue[]
     }
-  | { kind: 'relation'; relation: SearchRelation; target: string }
+  | {
+      kind: 'relation'
+      relation: SearchRelation
+      target: string
+      // `part-of` alone: how many part-of links the chain may take, 1 for
+      // the direct parts; absent for the whole chain.
+      depth?: number
+    }
   | {
       kind: 'text'
       text: string
@@ -126,6 +133,8 @@ export type FilterNode =
 // the block itself, so a block cloned under X is a child of X. The link
 // relations match the References panel: `references` is links, the parents
 // of X's placements ("cloned in") and property values pointing at X.
+// `part-of` follows the part-of fields' values to X, through the chain
+// (docs/plans/part-of-and-inverse.md).
 export type SearchRelation =
   | 'child-of'
   | 'parent-of'
@@ -134,6 +143,7 @@ export type SearchRelation =
   | 'links-to'
   | 'linked-from'
   | 'references'
+  | 'part-of'
 
 // `done` is when a task was ticked (O8b), kept as Org's `CLOSED:` line; a
 // block that isn't a done task has no such time and never matches.
@@ -209,6 +219,9 @@ export function resolveThisNodes(
 
 /** A meaning clause's window when it names none: the N closest blocks. */
 export const MEANING_DEFAULT_COUNT = 25
+
+/** A new Part of clause's depth: three links, a district of a city of a country's region. */
+export const PART_OF_DEFAULT_DEPTH = 3
 
 /** Whether any meaning clause sits in the tree (the executor and the
  * results hook both ask, to take the semantic path only when needed). */

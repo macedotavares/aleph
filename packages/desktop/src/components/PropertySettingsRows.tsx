@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
-import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
-import { capabilitiesFor, defaultVariablesFor, liveVariablesFor, type SystemVariableId } from '@aleph/shared'
+import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, defaultVariablesFor, liveVariablesFor, type SystemVariableId } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -64,7 +64,7 @@ const VALUES_CHOICES: Choice<ValuesMode>[] = [
   { value: 'fixed', label: 'Fixed options' },
 ]
 
-const SUGGEST_CHOICES: Choice<boolean>[] = [
+const ON_OFF_CHOICES: Choice<boolean>[] = [
   { value: true, label: 'On' },
   { value: false, label: 'Off' },
 ]
@@ -304,7 +304,28 @@ function DefaultRow({
  * company. Typed in place, as the Default; empty for None, the holders
  * staying in References.
  */
-function InverseNameRow({ value, onSet }: { value: string | null; onSet: (next: string | null) => Promise<void> }) {
+/**
+ * The part-of switch's line, spoken from the holder's side: "A #city or
+ * #region is part of its Country", every tag the field is on named, and "A
+ * block" when it is on none (Miguel's answers of 2026-10-18).
+ */
+export function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags'>): string {
+  const tags = def.onTags.map((t) => `#${t}`)
+  const holder =
+    tags.length === 0 ? 'block' : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(', ')} or ${tags[tags.length - 1]!}`
+  return `A ${holder} is part of its ${contentToPlainText(def.name)}`
+}
+
+function InverseNameRow({
+  value,
+  partOf,
+  onSet,
+}: {
+  value: string | null
+  /** A part-of field lists its holders as Parts while it has no name. */
+  partOf: boolean
+  onSet: (next: string | null) => Promise<void>
+}) {
   const [draft, setDraft] = useState(value ?? '')
   useEffect(() => setDraft(value ?? ''), [value])
   const commit = () => {
@@ -319,7 +340,7 @@ function InverseNameRow({ value, onSet }: { value: string | null; onSet: (next: 
       <input
         className="settings-row-input"
         aria-label="Listed on the value as"
-        placeholder="None"
+        placeholder={partOf ? PART_OF_SECTION_NAME : 'None'}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -400,8 +421,17 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
         />
       )}
       {(def.type === 'search-result' || (caps.options && def.valuesMode === 'fixed')) && (
-        // A field whose values are nodes: they can list who points at them.
-        <InverseNameRow value={def.inverseName} onSet={(inverseName) => patch({ inverseName })} />
+        // A field whose values are nodes: they can list who points at them,
+        // and its holder can be part of its value.
+        <>
+          <InverseNameRow value={def.inverseName} partOf={def.partOf} onSet={(inverseName) => patch({ inverseName })} />
+          <SettingRow
+            label={partOfLine(def)}
+            value={def.partOf}
+            choices={ON_OFF_CHOICES}
+            onPick={(partOf) => patch({ partOf })}
+          />
+        </>
       )}
       {caps.options && (
         <SettingRow
@@ -415,7 +445,7 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
         <SettingRow
           label="Suggest saved"
           value={def.suggestSaved}
-          choices={SUGGEST_CHOICES}
+          choices={ON_OFF_CHOICES}
           onPick={(suggestSaved) => patch({ suggestSaved })}
         />
       )}

@@ -80,6 +80,8 @@ export interface OrgBlock {
    * holders under (inverse relations, docs/plans/part-of-and-inverse.md).
    */
   propInverse: string | null
+  /** `:PART_OF: t`: a holder of the definition's field is part of its value. */
+  propPartOf: boolean
   /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
    * of the required fields (`rating`).
@@ -205,6 +207,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'DEFAULT',
   'SET_BY',
   'INVERSE',
+  'PART_OF',
   'KIND',
   'QUERY',
   'SORT',

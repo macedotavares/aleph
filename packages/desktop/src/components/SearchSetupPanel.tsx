@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
-import { MEANING_DEFAULT_COUNT, tagFilterParts } from '@aleph/shared'
+import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
@@ -38,7 +38,15 @@ export type ClauseDraft =
        */
       unresolvedKey?: string
     }
-  | { id: string; kind: 'relation'; relation: SearchRelation; target: string; not: boolean }
+  | {
+      id: string
+      kind: 'relation'
+      relation: SearchRelation
+      target: string
+      /** Part of's levels; 0, an empty field, for the whole chain. */
+      depth: number
+      not: boolean
+    }
   | { id: string; kind: 'text'; text: string; exact: boolean; not: boolean }
   // A meaning clause offers no Not (decided with S4: "far in meaning" has
   // no edge a user could predict), so its draft keeps `not` false.
@@ -81,7 +89,12 @@ function clauseToFilter(
     inner = { kind: 'tag', op: c.op, tags: takesTags ? c.tags : [] }
   } else if (c.kind === 'relation') {
     if (!c.target) return null
-    inner = { kind: 'relation', relation: c.relation, target: c.target }
+    inner = {
+      kind: 'relation',
+      relation: c.relation,
+      target: c.target,
+      ...(c.relation === 'part-of' && c.depth >= 1 ? { depth: Math.floor(c.depth) } : {}),
+    }
   } else if (c.kind === 'text') {
     if (c.text.trim() === '') return null
     inner = { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
@@ -182,7 +195,10 @@ function filterToClause(
     return { id: nextDraftId(), kind: 'tag', op, tags, not }
   }
   if (inner.kind === 'relation') {
-    return { id: nextDraftId(), kind: 'relation', relation: inner.relation, target: inner.target, not }
+    // A stored Part of with no depth goes through the whole chain; another
+    // relation keeps the default, for a switch to Part of.
+    const depth = inner.relation === 'part-of' ? (inner.depth ?? 0) : PART_OF_DEFAULT_DEPTH
+    return { id: nextDraftId(), kind: 'relation', relation: inner.relation, target: inner.target, depth, not }
   }
   if (inner.kind === 'text') {
     return { id: nextDraftId(), kind: 'text', text: inner.text, exact: inner.exact ?? false, not }
@@ -757,7 +773,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               </DashedAddButton>
               <DashedAddButton
                 onClick={() =>
-                  addClause({ id: nextDraftId(), kind: 'relation', relation: 'child-of', target: '', not: false })
+                  addClause({ id: nextDraftId(), kind: 'relation', relation: 'child-of', target: '', depth: PART_OF_DEFAULT_DEPTH, not: false })
                 }
               >
                 + Node

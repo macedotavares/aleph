@@ -2915,6 +2915,8 @@ export function createPropertyDefinition(
     defaultValue: null,
     setBy: null,
     inverseName: null,
+    partOf: false,
+    onTags: [],
     sourceTag: null,
     hasSource: false,
     createdAt: now,
@@ -2953,6 +2955,7 @@ export function updatePropertyDefinition(
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved
   const defaultValue = patch.defaultValue !== undefined ? patch.defaultValue : before.defaultValue
   const inverseName = patch.inverseName !== undefined ? (patch.inverseName?.trim() || null) : before.inverseName
+  const partOf = patch.partOf ?? before.partOf
   // A variable that can't fill the type goes with the type: a Text field
   // isn't set by Block created.
   const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType as PrimitiveType)
@@ -2963,8 +2966,8 @@ export function updatePropertyDefinition(
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
     'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, ' +
-      'default_value = ?, set_by = ?, inverse_name = ?, updated_at = ? WHERE id = ?',
-  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, inverseName, now, id)
+      'default_value = ?, set_by = ?, inverse_name = ?, part_of = ?, updated_at = ? WHERE id = ?',
+  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, inverseName, partOf ? 1 : 0, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
   // anything. `boolean` already defines its two values, a `date` is picked
@@ -3000,6 +3003,8 @@ export function updatePropertyDefinition(
     defaultValue: defaultValue === '' ? null : defaultValue,
     setBy,
     inverseName,
+    partOf,
+    onTags: before.onTags,
     ...sourceOf(ctx, id, propType as PrimitiveType),
     createdAt: before.createdAt,
     updatedAt: now,
@@ -3378,7 +3383,8 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const rows = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
-      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name ' +
+      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, ' +
+      `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -3397,6 +3403,8 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       defaultValue: (row[8] as string | null) ?? null,
       setBy: liveVariable(row[9], row[2] as PrimitiveType),
       inverseName: (row[10] as string | null) ?? null,
+      partOf: (row[11] as number) !== 0,
+      onTags: JSON.parse(row[12] as string) as string[],
       createdAt: row[6] as number,
       updatedAt: row[7] as number,
     }
@@ -3407,7 +3415,8 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
   const row = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
-      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name ' +
+      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, ' +
+      `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',
@@ -3427,6 +3436,8 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     defaultValue: (row[8] as string | null) ?? null,
     setBy: liveVariable(row[9], row[2] as PrimitiveType),
     inverseName: (row[10] as string | null) ?? null,
+    partOf: (row[11] as number) !== 0,
+    onTags: JSON.parse(row[12] as string) as string[],
     createdAt: row[6] as number,
     updatedAt: row[7] as number,
   }

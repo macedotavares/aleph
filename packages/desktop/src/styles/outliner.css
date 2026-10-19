@@ -5240,6 +5240,20 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   min-width: 0;
 }
 
+/* Part of's depth follows its node: the node takes its own width, and
+   "within N levels" stays on one line beside it, or wraps whole. */
+.search-clause-nodes--fit {
+  flex: 0 1 auto;
+}
+
+.search-clause-depth {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  white-space: nowrap;
+}
+
 .search-clause-missing {
   display: block;
   line-height: var(--control-height);

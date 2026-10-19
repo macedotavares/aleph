@@ -1059,8 +1059,15 @@ than the accent, so a page of tagged rows stays readable
 set on its definition's rows and kept as `:INVERSE: People` last in its
 drawer. The node its values point at lists the holders under that name, in
 a section under its Properties, each a row, two fields of one name in one
-section; the holders leave References' "Appears as". Not built yet: the
-part-of field, which chains.
+section; the holders leave References' "Appears as".
+
+**The part-of field** (since 2026-10-19, same plan): the same rows offer a
+switch whose line speaks from the holder's side, "A #city is part of its
+country", naming every tag whose `Fields` hold the field ("A block" with
+none), kept as `:PART_OF: t` after `:INVERSE:`. A part-of field's values
+list their holders under "Parts" until the field is given a name; each part
+opens to its own fields and Parts, so the chain reads as an outline. The
+search's Part of clause follows the chain (§6.7).
 
 ### 5.5 Properties
 
@@ -1494,7 +1501,11 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   offered as `Use "42"`. Under "Match all" with a tag clause, the property
   list narrows to the fields the tags bind.
 - **Node**: child of, parent of, descendant of, ancestor of, links to,
-  linked from, references, against a picked node. Clones count; pins don't.
+  linked from, references, part of, against a picked node. Clones count; pins don't.
+  Part of follows the part-of fields' values to the node "within N levels",
+  3 for a new clause, 1 for the direct parts, the field left empty for the
+  whole chain (`"depth"` in the `:QUERY:` JSON, absent for the whole
+  chain); a part in the Trash ends its branch.
   The picker offers "This node" and "This node's parent" first (FD2,
   2026-10-09, `docs/plans/fields.md`): the block the search node sits
   under (its first place's parent), and that block's parent, read where it

@@ -232,7 +232,7 @@ export function translate(node: FilterNode, params: string[], meaning?: MeaningR
       }
     }
     case 'relation':
-      return relationSql(node.relation, node.target, params)
+      return relationSql(node.relation, node.target, params, node.depth)
     case 'text':
       return textSql(node.text, node.exact ?? false, params)
     case 'time':
@@ -414,7 +414,7 @@ const PARENT_OF_SQL = 'EXISTS (SELECT 1 FROM placements rp WHERE rp.parent_id = 
  * is an anchor, never a result, and the picker never offers it as X.
  * The recursive CTEs use UNION, which drops repeats, so a cycle ends.
  */
-function relationSql(relation: SearchRelation, target: string, params: string[]): string {
+function relationSql(relation: SearchRelation, target: string, params: string[], depth?: number): string {
   switch (relation) {
     case 'child-of':
       params.push(target)
@@ -457,7 +457,38 @@ function relationSql(relation: SearchRelation, target: string, params: string[])
         `WHERE bp.block_id = b.id AND (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})))`
       return `(${links} OR ${clones} OR ${values})`
     }
+    case 'part-of':
+      return partOfSql(target, params, depth)
   }
+}
+
+/**
+ * The blocks whose part-of values reach the bound block through at most
+ * `depth` links, or through any number when it is unset (Miguel's answers of
+ * 2026-10-16 and 2026-10-18). A value names the block itself, so a clone
+ * changes nothing; a part in the Trash ends its branch of the chain. Without
+ * a depth the CTE holds ids alone, and UNION drops a repeat, so a cycle
+ * ends; with one, the depth does. Binds one `?`.
+ */
+function partOfSql(target: string, params: string[], depth?: number): string {
+  const holders =
+    'JOIN block_properties bp ON bp.id = bpv.property_id ' +
+    'JOIN property_definitions pd ON pd.id = bp.property_id AND pd.part_of = 1 ' +
+    'WHERE bp.block_id NOT IN (SELECT block_id FROM trash)'
+  params.push(target)
+  // A number, so it can sit in the text; anything else is the whole chain.
+  const levels = typeof depth === 'number' && depth >= 1 ? Math.floor(depth) : null
+  const whole = levels === null
+  const level = whole ? '' : ', level'
+  const first = whole ? '' : ', 1'
+  const next = whole ? '' : ', parts.level + 1'
+  const bound = whole ? '' : ` AND parts.level < ${levels}`
+  return (
+    `b.id IN (WITH RECURSIVE parts(id${level}) AS (` +
+    `SELECT bp.block_id${first} FROM block_property_values bpv ${holders} AND bpv.ref_block_id = ? ` +
+    `UNION SELECT bp.block_id${next} FROM parts JOIN block_property_values bpv ON bpv.ref_block_id = parts.id ${holders}${bound}` +
+    ') SELECT id FROM parts)'
+  )
 }
 
 /** Every word, each a prefix, in the global search's FTS form. */
