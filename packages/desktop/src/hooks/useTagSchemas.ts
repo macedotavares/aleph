@@ -6,8 +6,11 @@ export type TagSchemaMap = Map<string, Set<string>>
 
 // Resolve a list of tags to a Map<tag, Set<propertyId>> describing each
 // tag's schema. Re-fetches when the tag set changes or when DataVersion
-// bumps, so live edits to a tag's schema propagate.
-export function useTagSchemas(tags: string[]): {
+// bumps, so live edits to a tag's schema propagate. `inherited` adds the
+// fields each tag has through the tags it extends (T7): what a block with
+// the tag carries, which a search reads; without it, the tag's own
+// bindings, which binding a field reads.
+export function useTagSchemas(tags: string[], inherited = false): {
   schemas: TagSchemaMap
   loading: boolean
 } {
@@ -31,11 +34,9 @@ export function useTagSchemas(tags: string[]): {
     setLoading(true)
     Promise.all(
       uniqueTags.map((tag) =>
-        localDataService.getTagSchema(tag).then((rows) => {
-          const ids = new Set<string>()
-          for (const r of rows) ids.add(r.propertyId)
-          return [tag, ids] as const
-        }),
+        inherited
+          ? localDataService.getTagFieldIds(tag).then((ids) => [tag, new Set(ids)] as const)
+          : localDataService.getTagSchema(tag).then((rows) => [tag, new Set(rows.map((r) => r.propertyId))] as const),
       ),
     ).then((entries) => {
       if (cancelled) return
@@ -46,7 +47,7 @@ export function useTagSchemas(tags: string[]): {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tagsKey, version])
+  }, [tagsKey, version, inherited])
 
   return { schemas, loading }
 }

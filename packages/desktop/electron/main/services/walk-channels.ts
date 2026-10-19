@@ -184,6 +184,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_blocks_by_tag: READ,
   search_tags: READ,
   get_tags_with_properties: READ,
+  get_tag_field_ids: READ,
   get_tag_schema: READ,
   remove_schema_property: about(x => ({ tag: x['tag'], key: x['key'] })),
   add_tag_property: on('propertyId', x => ({ tag: x['tag'] })),

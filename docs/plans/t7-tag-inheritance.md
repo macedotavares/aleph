@@ -383,3 +383,15 @@ is, about twice that), the whole file is written on every save, a tag
 change writes a row per block it reaches, and a Template row becomes a
 heading on every tagged block.
 
+
+## A search on a child tag offers its inherited fields (2026-10-19)
+
+Found with the backlog in the workspace: a search node whose tag clause
+named `#backlog` offered none of the fields `#backlog` has through
+`#tarefa`, so "iniciativa is Phase 1" couldn't be built, and `+ Property`
+was greyed out on a tag with no fields of its own. The panel read each
+tag's own bindings (`getTagSchema`); the check the other way, the tags a
+field clause leaves possible, already read the effective ones. The panel
+now reads `getTagFieldIds`, the tag's fields with the inherited ones
+(`effective_tag_properties`); binding a field to a tag (F6) still reads
+the tag's own. Tests: `tag-inheritance.test.ts`, `e2e/search-criteria.spec.ts`.

@@ -1091,6 +1091,11 @@ export async function getTagsWithProperties(propertyIds: string[]): Promise<stri
   return invoke<string[]>('get_tags_with_properties', { propertyIds })
 }
 
+/** The fields a block with `tag` has, its inherited ones with them (T7). */
+export async function getTagFieldIds(tag: string): Promise<string[]> {
+  return invoke<string[]>('get_tag_field_ids', { tag })
+}
+
 export async function getTagSchema(tag: string): Promise<TagSchemaProperty[]> {
   return invoke<TagSchemaProperty[]>('get_tag_schema', { tag })
 }

@@ -335,6 +335,8 @@ export interface LocalDataService {
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
+  /** The fields a block with `tag` has, its inherited ones with them (T7). */
+  getTagFieldIds(tag: string): Promise<string[]>
   getTagSchema(tag: string): Promise<TagSchemaProperty[]>
   removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
   addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
@@ -631,6 +633,7 @@ class ElectronLocalDataService implements LocalDataService {
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }
+  getTagFieldIds(tag: string) { return ipc.getTagFieldIds(tag) }
   getTagSchema(tag: string) { return ipc.getTagSchema(tag) }
   removeSchemaProperty(tag: string, key: string) { return ipc.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return ipc.addTagProperty(tag, propertyId) }

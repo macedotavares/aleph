@@ -129,6 +129,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_blocks_by_tag: (c, x) => blocks.getBlocksByTag(c, a(x, 'tag')),
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
   get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
+  get_tag_field_ids: (c, x) => blocks.getTagFieldIds(c, a(x, 'tag')),
   get_tag_schema: (c, x) => blocks.getTagSchema(c, a(x, 'tag')),
   remove_schema_property: (c, x) => blocks.removeSchemaProperty(c, a(x, 'tag'), a(x, 'key')),
   add_tag_property: (c, x) => blocks.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),

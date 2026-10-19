@@ -142,6 +142,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }
+  getTagFieldIds(tag: string) { return this.raw.getTagFieldIds(tag) }
   getTagSchema(tag: string): Promise<TagSchemaProperty[]> { return this.raw.getTagSchema(tag) }
   getBlockProperties(blockId: string): Promise<BlockProperty[]> {
     return this.raw.getBlockProperties(blockId)

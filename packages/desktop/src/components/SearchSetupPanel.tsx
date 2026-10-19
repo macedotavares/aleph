@@ -439,7 +439,9 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     for (const c of draft.clauses) out.push(...positiveTagsOf(c))
     return Array.from(new Set(out))
   }, [draft.clauses])
-  const { schemas: tagSchemas } = useTagSchemas(positiveTags)
+  // A block with a tag has the fields the tag inherits too (T7): a search
+  // on #backlog offers #tarefa's fields.
+  const { schemas: tagSchemas } = useTagSchemas(positiveTags, true)
 
   // Symmetric direction: positive property clauses constrain which tags are
   // valid (a candidate tag must include every selected property in its
@@ -505,8 +507,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
           out.set(tag, cached)
           return
         }
-        const rows = await localDataService.getTagSchema(tag)
-        out.set(tag, new Set(rows.map((r) => r.propertyId)))
+        out.set(tag, new Set(await localDataService.getTagFieldIds(tag)))
       }),
     )
     return out

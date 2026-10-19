@@ -242,3 +242,63 @@ test('Created, Edited and Done take today with "on" alone; before and after ask 
     await ws.close()
   }
 })
+
+// Found 2026-10-19 (the backlog in the workspace): a search on #backlog
+// offered none of the fields #backlog has through #tarefa, which it extends.
+test('a search on a tag offers the fields the tag inherits (T7)', async () => {
+  const BUG_SEARCH = id(90)
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Bugs
+${drawer(BUG_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["bug"]}]}}\n')}*** Crash  :bug:
+${drawer(id(91), `:stage: [[id:${TODO}][Todo]]\n`)}*** Typo  :bug:
+${drawer(id(92), `:stage: [[id:${DOING}][Doing]]\n`)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** task
+${drawer(id(93))}**** Fields
+${drawer(id(94), ':KIND: fields\n')}***** [[ref:${STAGE}][stage]]
+*** bug
+${drawer(id(95), ':EXTENDS: task\n')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** stage
+${drawer(STAGE, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer('cc000000-0000-4000-a000-000800000001', ':KIND: options\n')}***** Todo
+${drawer(TODO)}***** Doing
+${drawer(DOING)}`
+  const ws = await launchWith(source)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    const row = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Bugs$/ }) }).first()
+    await row.locator('.outline-item-toggle').first().click()
+    await expect(page.locator('.search-setup-panel')).toBeVisible()
+    const add = addButton(page, '+ Property')
+    await expect(add).toBeEnabled()
+    await add.click()
+    const clause = page.locator('.search-clause-row').last()
+    await expect(clause.locator(`.search-clause-property-select option[value="${STAGE}"]`)).toHaveCount(1)
+    await clause.locator('.search-clause-property-select').selectOption(STAGE)
+    await clause.locator('.search-clause-add-value').click()
+    await page.locator('.picker-item', { hasText: /^Todo/ }).click()
+    await page.keyboard.press('Escape')
+    const queryOf = () => {
+      const text = org(ws.dir)
+      const at = text.indexOf(`:ID: ${BUG_SEARCH}`)
+      return text.slice(at, text.indexOf(':END:', at))
+    }
+    await expect.poll(queryOf).toContain('"kind":"property"')
+    // The search lists the bug whose stage is Todo, and no other.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const own = [...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === 'Bugs')
+          const item = own?.closest('.outline-item')
+          return [...(item?.querySelectorAll('.block-editor-input') ?? [])]
+            .filter((el) => el !== own && !el.closest('.search-setup-panel'))
+            .map((el) => (el.textContent ?? '').trim())
+            .filter((t) => t !== '')
+        }),
+      )
+      .toEqual(['Crash'])
+  } finally {
+    await ws.close()
+  }
+})

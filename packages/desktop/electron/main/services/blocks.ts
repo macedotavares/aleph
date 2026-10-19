@@ -2042,6 +2042,18 @@ export function getTagSchema(ctx: Ctx, tag: string): TagSchemaProperty[] {
   return getTagSchemaInner(ctx.db, tag)
 }
 
+/**
+ * The fields a block with `tag` has: the tag's own and the ones it inherits
+ * through the tags it extends (T7), by id. `getTagSchema` is the tag's own
+ * bindings alone, which is what binding a field to it reads; a search on
+ * the tag's blocks reads these.
+ */
+export function getTagFieldIds(ctx: Ctx, tag: string): string[] {
+  return statement(ctx.db, 'SELECT property_id FROM effective_tag_properties WHERE tag = ? ORDER BY property_id', {
+    pluck: true,
+  }).all(tag) as string[]
+}
+
 export function addTagProperty(
   ctx: Ctx,
   tag: string,

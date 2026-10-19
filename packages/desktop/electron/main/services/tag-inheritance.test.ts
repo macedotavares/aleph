@@ -17,6 +17,7 @@ import {
   getBlockProperties,
   getBlocksByTag,
   getMissingRequiredProps,
+  getTagFieldIds,
   getTagUsage,
   removeTag,
   syncTagTemplate,
@@ -208,6 +209,16 @@ describe('inherited fields', () => {
       // Required through #task.
       expect(getBlockProperties(ctx, FIX).find(p => p.propertyId === PRIORITY)?.isRequired).toBe(true)
       expect(getMissingRequiredProps(ctx, FIX, 'engineering_task').map(m => m.propertyId)).toEqual([PRIORITY])
+    })
+  })
+
+  // Found 2026-10-19: a search on #backlog offered none of #tarefa's fields.
+  it('are among the fields a search on the tag offers, with its own', async () => {
+    await withCtx(async (ctx) => {
+      expect(getTagFieldIds(ctx, 'engineering_task')).toEqual([PRIORITY, DUE, REPO].sort())
+      expect(getTagFieldIds(ctx, 'task')).toEqual([PRIORITY, DUE].sort())
+      setTagExtends(ctx, AREA, ['engineering_task'])
+      expect(getTagFieldIds(ctx, 'area')).toEqual([PRIORITY, DUE, REPO, OWNER].sort())
     })
   })
 
