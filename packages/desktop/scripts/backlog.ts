@@ -1,0 +1,384 @@
+#!/usr/bin/env -S npx tsx
+// The backlog's tool (docs/plans/backlog-in-aleph.md, Working the backlog).
+// The backlog lives in the workspace, under 🔘 Aleph › ✅ Tasks; this reads
+// it and changes it from outside. A change loads the file into a throwaway
+// index, makes the change through Aleph's own services, renders the file
+// with Aleph's serializer, checks the result, and writes it by a rename, so
+// every heading is written as Aleph writes it. A running Aleph reloads it
+// (LR1), and History keeps the version before.
+//
+//   pnpm backlog show [<ref>] [--depth N]   the rows under ✅ Tasks (or <ref>), with ids, tags, fields and notes
+//   pnpm backlog apply <ops.json | json>    a batch of changes, written once
+//   pnpm backlog apply … --dry-run          the same, with the file left as it is
+//   pnpm backlog watch                      a line on stdout for each row that lands in the Inbox
+//
+// `--org <file>` names another workspace file (default ~/Documents/showoff/showoff.org).
+//
+// A ref is a block id or a unique start of one (8 characters or more), a
+// list (`tasks`, `inbox`, `next-up`, `open`, `parked`, `done`), an area
+// under Open by its name (`open/Outliner`), or `$name`, a row an earlier
+// `add` in the same batch named.
+//
+// The ops, as a JSON array:
+//   { "op": "add", "parent": ref, "text": "…", "note"?: "…", "tags"?: ["bug"],
+//     "fields"?: { "Plan": "docs/plans/x.md" }, "at"?: at, "as"?: "name" }
+//   { "op": "move", "id": ref, "from"?: ref, "to": ref, "at"?: at }
+//   { "op": "text", "id": ref, "text": "…" }
+//   { "op": "note", "id": ref, "note": "…" }                 ("" clears it)
+//   { "op": "tag" | "untag", "id": ref, "tag": "…" }
+//   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value
+//   { "op": "tick" | "untick", "id": ref }
+//   { "op": "remove", "id": ref, "from"?: ref }              its place under `from`; the row goes with its last place
+// where `at` is "first", "last" (the default) or { "after": ref }. `from`
+// names which place a row placed twice (a tagged row's home is the Library)
+// moves or leaves; a row with one place outside the Library needs none.
+
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+import { scanSections } from '@aleph/org'
+import { generateKeyBetween, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { openDatabase } from '../electron/main/db/index.js'
+import { loadWorkspace } from '../electron/main/org-sync/load.js'
+import { renderWorkspace } from '../electron/main/org-sync/sync.js'
+import type { Ctx } from '../electron/main/services/context.js'
+import {
+  addPropertyValue,
+  addTag,
+  createBlock,
+  getOptionsContainer,
+  getPropertyDefinitions,
+  removeTag,
+  setBlockNote,
+  setTaskState,
+  syncTagTemplate,
+  updateBlock,
+} from '../electron/main/services/blocks.js'
+import { deleteRendering } from '../electron/main/services/delete-rendering.js'
+import { movePlacement } from '../electron/main/services/placements.js'
+import { positionAfterLast, positionBeforeFirst } from '../electron/main/services/positions.js'
+import { fieldRowId } from '../electron/main/services/tag-fields.js'
+
+// ✅ Tasks and its lists, as made in the workspace on 2026-10-19.
+const LISTS: Record<string, string> = {
+  tasks: '9a99e57e-be58-443d-833d-34a8e7797c65',
+  inbox: 'a746a7ed-07b6-4df3-82f1-7330e0503689',
+  'next-up': '7383dff7-27b6-416d-b6d2-a0b520145638',
+  open: 'ce02497f-6d82-4483-ab15-6e1b57cae8c4',
+  parked: 'f4604e28-39ce-41b2-9426-eb8443443f26',
+  done: '5ac5c530-957b-4655-b05a-fae7f93f658f',
+}
+
+type Db = Ctx['db']
+type At = 'first' | 'last' | { after: string }
+type Op =
+  | { op: 'add'; parent: string; text: string; note?: string; tags?: string[]; fields?: Record<string, string | string[]>; at?: At; as?: string }
+  | { op: 'move'; id: string; from?: string; to: string; at?: At }
+  | { op: 'text'; id: string; text: string }
+  | { op: 'note'; id: string; note: string }
+  | { op: 'tag' | 'untag'; id: string; tag: string }
+  | { op: 'field'; id: string; field: string; value: string }
+  | { op: 'tick' | 'untick'; id: string }
+  | { op: 'remove'; id: string; from?: string }
+
+// --- the file ---------------------------------------------------------------------
+
+const load = (db: Db, text: string) =>
+  loadWorkspace(db, text, {
+    syncTagTemplate: (dd, tag, now) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
+  })
+
+/** A throwaway index of `text`, handed to `use`, then gone. */
+function withIndex<T>(text: string, use: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-backlog-'))
+  const db = openDatabase(dir)
+  try {
+    load(db, text)
+    return use({ db, requestOrgSync: () => {} })
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// --- refs and places --------------------------------------------------------------
+
+function resolveRef(db: Db, ref: string, named: Map<string, string>): string {
+  if (ref.startsWith('$')) {
+    const id = named.get(ref.slice(1))
+    if (id === undefined) throw new Error(`no row named ${ref} earlier in the batch`)
+    return id
+  }
+  const list = LISTS[ref]
+  if (list !== undefined) return list
+  if (ref.startsWith('open/')) {
+    const name = ref.slice(5)
+    const ids = db
+      .prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?')
+      .pluck()
+      .all(LISTS.open, name) as string[]
+    if (ids.length !== 1) throw new Error(`${ids.length === 0 ? 'no' : 'more than one'} area named “${name}” under Open`)
+    return ids[0]!
+  }
+  if (ref.length < 8) throw new Error(`“${ref}” is too short for an id`)
+  const ids = db.prepare('SELECT id FROM blocks WHERE id LIKE ?').pluck().all(`${ref}%`) as string[]
+  if (ids.length !== 1) throw new Error(`${ids.length === 0 ? 'no row' : 'more than one row'} with an id starting ${ref}`)
+  return ids[0]!
+}
+
+/** The place of `blockId` under `parentId`, or its one place outside the Library. */
+function placementOf(db: Db, blockId: string, parentId: string | null): string {
+  const rows = db
+    .prepare('SELECT id, parent_id AS parent FROM placements WHERE block_id = ?')
+    .all(blockId) as Array<{ id: string; parent: string | null }>
+  const fit = rows.filter((r) => (parentId === null ? r.parent !== LIBRARY_BLOCK_ID : r.parent === parentId))
+  if (fit.length !== 1) {
+    throw new Error(`${blockId} has ${fit.length} places${parentId === null ? ' outside the Library: name one with "from"' : ` under ${parentId}`}`)
+  }
+  return fit[0]!.id
+}
+
+function positionAt(db: Db, parentId: string, at: At | undefined, named: Map<string, string>): string {
+  if (at === undefined || at === 'last') return positionAfterLast(db, parentId)
+  if (at === 'first') return positionBeforeFirst(db, parentId)
+  const after = resolveRef(db, at.after, named)
+  const siblings = db
+    .prepare('SELECT block_id AS id, position FROM placements WHERE parent_id = ? ORDER BY position')
+    .all(parentId) as Array<{ id: string; position: string }>
+  const i = siblings.findIndex((s) => s.id === after)
+  if (i === -1) throw new Error(`${after} is not under ${parentId}`)
+  return generateKeyBetween(siblings[i]!.position, siblings[i + 1]?.position ?? null)
+}
+
+// --- fields -------------------------------------------------------------------------
+
+function addFieldValue(ctx: Ctx, blockId: string, field: string, value: string): void {
+  const def = getPropertyDefinitions(ctx).find((d) => d.name === field)
+  if (def === undefined) throw new Error(`no field named “${field}”`)
+  let ref: string | null = null
+  if (def.valuesMode === 'fixed') {
+    const container = getOptionsContainer(ctx, def.id)
+    ref = container === null
+      ? null
+      : ((ctx.db
+          .prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?')
+          .pluck()
+          .get(container, value) as string | undefined) ?? null)
+    if (ref === null) throw new Error(`“${value}” is none of ${field}'s options`)
+  }
+  addPropertyValue(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, value, ref)
+}
+
+// --- the ops -------------------------------------------------------------------------
+
+function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
+  const { db } = ctx
+  const ref = (r: string) => resolveRef(db, r, named)
+  switch (op.op) {
+    case 'add': {
+      const parent = ref(op.parent)
+      const id = createBlock(ctx, op.text, null, parent, positionAt(db, parent, op.at, named)).block.id
+      for (const tag of op.tags ?? []) addTag(ctx, id, tag)
+      if (op.note !== undefined) setBlockNote(ctx, id, op.note)
+      for (const [field, values] of Object.entries(op.fields ?? {})) {
+        for (const v of Array.isArray(values) ? values : [values]) addFieldValue(ctx, id, field, v)
+      }
+      if (op.as !== undefined) named.set(op.as, id)
+      return `added ${id} under ${parent}: ${op.text.slice(0, 60)}`
+    }
+    case 'move': {
+      const id = ref(op.id)
+      const to = ref(op.to)
+      movePlacement(ctx, placementOf(db, id, op.from === undefined ? null : ref(op.from)), to, positionAt(db, to, op.at, named))
+      return `moved ${id} under ${to}`
+    }
+    case 'text': {
+      const id = ref(op.id)
+      const type = db.prepare('SELECT type FROM blocks WHERE id = ?').pluck().get(id) as string | null
+      updateBlock(ctx, id, op.text, type)
+      return `text of ${id}: ${op.text.slice(0, 60)}`
+    }
+    case 'note': {
+      const id = ref(op.id)
+      setBlockNote(ctx, id, op.note)
+      return `note of ${id}`
+    }
+    case 'tag':
+      addTag(ctx, ref(op.id), op.tag)
+      return `tagged ${op.id} #${op.tag}`
+    case 'untag':
+      removeTag(ctx, ref(op.id), op.tag)
+      return `untagged ${op.id} #${op.tag}`
+    case 'field': {
+      const id = ref(op.id)
+      addFieldValue(ctx, id, op.field, op.value)
+      return `${op.field} of ${id}: ${op.value}`
+    }
+    case 'tick':
+    case 'untick': {
+      const id = ref(op.id)
+      setTaskState(ctx, id, op.op === 'tick' ? 'done' : 'todo')
+      return `${op.op === 'tick' ? 'ticked' : 'unticked'} ${id}`
+    }
+    case 'remove': {
+      const id = ref(op.id)
+      deleteRendering(ctx, placementOf(db, id, op.from === undefined ? null : ref(op.from)))
+      return `removed ${id}${op.from === undefined ? '' : ` from ${op.from}`}`
+    }
+    default:
+      throw new Error(`unknown op: ${JSON.stringify(op)}`)
+  }
+}
+
+/** The file's text with the ops made, checked; throws when a check fails. */
+export function applyOps(before: string, ops: Op[]): { text: string; log: string[] } {
+  // A full render of a file Aleph didn't write would rewrite headings the
+  // ops never touch: refused, so a change writes only what it says.
+  const canonical = withIndex(before, (ctx) => renderWorkspace(ctx.db).text === before)
+  if (!canonical) throw new Error('the file is not as Aleph writes it (an edit made outside it?): let Aleph save it, then run again')
+  const log: string[] = []
+  const built = withIndex(before, (ctx) => {
+    const named = new Map<string, string>()
+    ctx.db.transaction(() => {
+      for (const op of ops) log.push(applyOp(ctx, op, named))
+    })()
+    return renderWorkspace(ctx.db).text
+  })
+  // The services keep a field's value as text; a load makes each a node of
+  // its own, as the file holds them. The text a load gives is the one written,
+  // and a save of it must write it back unchanged.
+  const text = withIndex(built, (ctx) => renderWorkspace(ctx.db).text)
+  if (!withIndex(text, (ctx) => renderWorkspace(ctx.db).text === text)) throw new Error('a save of the result would change it: nothing written')
+  return { text, log }
+}
+
+// --- show -------------------------------------------------------------------------------
+
+function fieldsOf(db: Db, blockId: string): string[] {
+  const rows = db
+    .prepare(
+      `SELECT d.content AS name, COALESCE(NULLIF(v.value, ''), r.content) AS value
+         FROM block_properties bp
+         JOIN blocks d ON d.id = bp.property_id
+         JOIN block_property_values v ON v.property_id = bp.id
+         LEFT JOIN blocks r ON r.id = v.ref_block_id
+        WHERE bp.block_id = ? ORDER BY d.content, v.position`,
+    )
+    .all(blockId) as Array<{ name: string; value: string }>
+  const byName = new Map<string, string[]>()
+  for (const r of rows) byName.set(r.name, [...(byName.get(r.name) ?? []), r.value])
+  return [...byName].map(([name, values]) => `${name}: ${values.join(', ')}`)
+}
+
+export function show(db: Db, rootId: string, depth: number): string[] {
+  const out: string[] = []
+  const children = db.prepare(
+    `SELECT b.id, b.content, b.note, b.task_state AS task, b.kind
+       FROM placements p JOIN blocks b ON b.id = p.block_id
+      WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`,
+  )
+  const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at').pluck()
+  const walk = (parent: string, level: number) => {
+    for (const r of children.all(parent) as Array<{ id: string; content: string; note: string; task: string | null; kind: string | null }>) {
+      const box = r.task === 'done' ? '[x] ' : r.task === 'todo' ? '[ ] ' : ''
+      const tagged = (tags.all(r.id) as string[]).map((t) => ` #${t}`).join('')
+      const kind = r.kind === 'search' ? ' (search)' : ''
+      const pad = '  '.repeat(level)
+      out.push(`${pad}${r.id.slice(0, 8)} ${box}${r.content}${tagged}${kind}`)
+      for (const f of fieldsOf(db, r.id)) out.push(`${pad}         · ${f}`)
+      if (r.note !== '') out.push(`${pad}         ‣ ${r.note}`)
+      if (level + 1 < depth) walk(r.id, level + 1)
+    }
+  }
+  walk(rootId, 0)
+  return out
+}
+
+// --- watch ------------------------------------------------------------------------------
+
+/** The Inbox's rows in `text`, by id, with their headings' text. */
+function inboxRows(text: string): Map<string, string> {
+  const sections = scanSections(text)
+  const rows = new Map<string, string>()
+  for (const id of sections.byId.get(LISTS.inbox!)?.children ?? []) {
+    rows.set(id, (sections.byId.get(id)?.own.split('\n')[0] ?? '').trim())
+  }
+  return rows
+}
+
+function watchInbox(orgPath: string): void {
+  let seen = new Set(inboxRows(readFileSync(orgPath, 'utf8')).keys())
+  console.error(`watching the Inbox of ${orgPath}: ${seen.size} rows there now`)
+  let timer: NodeJS.Timeout | null = null
+  // The folder, since Aleph and this tool write the file by a rename.
+  watch(dirname(orgPath), (_event, name) => {
+    if (name !== null && name !== basename(orgPath)) return
+    if (timer !== null) clearTimeout(timer)
+    timer = setTimeout(() => {
+      let rows: Map<string, string>
+      try {
+        rows = inboxRows(readFileSync(orgPath, 'utf8'))
+      } catch {
+        return
+      }
+      for (const [id, text] of rows) if (!seen.has(id)) console.log(`inbox: ${id} ${text}`)
+      seen = new Set(rows.keys())
+    }, 500)
+  })
+}
+
+// --- running it -------------------------------------------------------------------------
+
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`)
+  return i === -1 ? undefined : process.argv[i + 1]
+}
+
+function readOps(source: string): Op[] {
+  const json = source.trimStart().startsWith('[') ? source : readFileSync(resolve(source), 'utf8')
+  const ops = JSON.parse(json) as unknown
+  if (!Array.isArray(ops)) throw new Error('the ops are a JSON array')
+  return ops as Op[]
+}
+
+function main(): void {
+  const orgPath = resolve(arg('org')?.replace(/^~/, homedir()) ?? join(homedir(), 'Documents/showoff/showoff.org'))
+  const valued = new Set(['--org', '--depth'])
+  const [command, operand] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !valued.has(all[i - 1] ?? ''))
+  if (command === 'show') {
+    const depth = Number(arg('depth') ?? 2)
+    withIndex(readFileSync(orgPath, 'utf8'), (ctx) => {
+      const root = resolveRef(ctx.db, operand ?? 'tasks', new Map())
+      for (const line of show(ctx.db, root, depth)) console.log(line)
+    })
+  } else if (command === 'apply') {
+    if (operand === undefined) throw new Error('apply takes the ops: a JSON file or a JSON array')
+    const before = readFileSync(orgPath, 'utf8')
+    const { text, log } = applyOps(before, readOps(operand))
+    for (const line of log) console.log(line)
+    if (process.argv.includes('--dry-run')) {
+      console.log('dry run: nothing written')
+      return
+    }
+    if (readFileSync(orgPath, 'utf8') !== before) throw new Error(`${orgPath} changed while the tool ran: nothing written, run it again`)
+    const tmp = join(dirname(orgPath), `.${basename(orgPath)}.backlog-${randomUUID()}`)
+    writeFileSync(tmp, text)
+    renameSync(tmp, orgPath)
+    console.log('written')
+  } else if (command === 'watch') {
+    watchInbox(orgPath)
+  } else {
+    console.error('pnpm backlog show [<ref>] [--depth N] | apply <ops> [--dry-run] | watch   (see scripts/backlog.ts)')
+    process.exitCode = 1
+  }
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)) {
+  try {
+    main()
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e))
+    process.exitCode = 1
+  }
+}

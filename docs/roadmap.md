@@ -1,8 +1,9 @@
 # Aleph Roadmap
 
 The program-level plan: the phases ahead, in what order, and why. It
-complements `spec.md` (the *what*) and `TASKS.md` at the repo root (every
-bug, idea and queued item, and the one file the user writes in). This file
+complements `spec.md` (the *what*) and the backlog, in the workspace under
+🔘 Aleph › ✅ Tasks since 2026-10-19 (every bug, idea and queued item; the
+user writes in its Inbox). This file
 holds no item lists. Shipped write-ups are archived verbatim in
 [`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md).
 
@@ -57,7 +58,7 @@ The Parts this roadmap used until 2026-09-29 are mapped to phases under
 [Former Parts](#former-parts).
 
 When the user asks "what's next?", the answer is the first unchecked item
-under **Next up** in `TASKS.md`, unless they name something else. Next up
+under **Next Up** in the backlog, unless they name something else. Next up
 follows phase 1's queue below. Check the audit and design-system ledgers
 alongside it.
 
@@ -137,7 +138,7 @@ it. Related blocks (RB1) joined after them on 2026-10-16.
   ([`plans/related-blocks.md`](./plans/related-blocks.md)).
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
-- The open backlog in `TASKS.md`. Its bugs and improvements belong to this
+- The open backlog. Its bugs and improvements belong to this
   phase. A `[FEATURE]` there joins when the author picks it.
 
 Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
@@ -186,8 +187,8 @@ Rationale:
   - **VZ1 before VZ2** (✅ VZ1 shipped 2026-10-09, VZ2 2026-10-16; the
     rationale is archived).
 - **LR1 first** (✅ shipped 2026-10-19; the rationale is archived). The
-  backlog's move into the workspace follows it
-  ([`plans/backlog-in-aleph.md`](./plans/backlog-in-aleph.md)).
+  backlog's move into the workspace followed it (✅ 2026-10-19,
+  [`plans/backlog-in-aleph.md`](./plans/backlog-in-aleph.md)).
 - **VZ3 before Related blocks** (added 2026-10-17): the fourth way of the
   critical item, the continuous calendar slowing to a crawl with several
   levels open (`TASKS.md`), at the author's word: window the rows inside a

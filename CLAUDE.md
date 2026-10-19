@@ -7,29 +7,47 @@ deeper context on any feature or design decision.
 **The spec describes the app as built** since Draft 19 (2026-09-29), a
 full refresh against the code, and marks what isn't built with its phase.
 It drifts between refreshes. What is built, and what `docs/roadmap.md`,
-`docs/plans/` and `TASKS.md` record, is current. A divergence from the spec
+`docs/plans/` and the backlog record, is current. A divergence from the spec
 is information; it is a bug only when the behaviour itself is worse. Update
 the spec in the commit that changes what it describes. When the spec seriously
 conflicts with what's built or planned, or following it would harm the
 product or its development, use judgement and ask. Never justify a change
 by "the spec says so".
 
-**The backlog is `TASKS.md` at the repo root**, the one file the user
-writes bugs and ideas in, and the only place items live. The `backlog`
-skill (`~/.claude/skills/backlog/`) is its routine: filing the Inbox,
-"what's next?", answers written under their items, `[ASK FIRST]` items
-planned with the user, ticking a shipped item with a `Status:` line in the
-implementation's commit, and archiving to `docs/archive/done.md`. The user
-edits TASKS.md while you work: read `git diff TASKS.md` in a step of its
-own before staging it, and stage only your own edits. Aleph's own part:
-Next up's queue is the current phase's stages from `docs/roadmap.md`, each
-naming the items it takes, and "what's next?" checks the two ledgers below
-alongside it.
+**The backlog lives in the workspace**, under 🔘 Aleph › ✅ Tasks in
+`~/Documents/showoff/showoff.org` (`aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65`),
+since 2026-10-19 (`docs/plans/backlog-in-aleph.md`). The user writes bugs and
+ideas in its Inbox, in Aleph, and it is the only place items live. Read and
+change it with `pnpm backlog` in `packages/desktop` (`scripts/backlog.ts`):
+`show` prints rows with their ids, tags, fields and notes; `apply` makes a
+batch of changes through Aleph's own services and writes the file once,
+checked; `watch`, run under the Monitor tool through a session, prints each
+row that lands in the Inbox, to be filed then. A running Aleph reloads what
+the tool writes (LR1). Don't edit the file by hand.
+
+The `backlog` skill (`~/.claude/skills/backlog/`) is the routine, with the
+workspace where it says `TASKS.md`: filing the Inbox, "what's next?",
+answers written under their items, `[ASK FIRST]` items planned with the
+user, ticking, archiving. In the workspace, an item is a row under its area
+in Open (or in Parked) whose text is the outcome sentence, tagged with its
+type (`#bug`, `#improvement`, `#feature`, `#question`, `#chore`, each
+extending `#backlog`, which extends `#tarefa`). Its note is the Filed line
+with the user's words; its children are the labelled rows (`Claude,
+filing:`, `Your answer, <date>:`, `Claude, <date>:`, `Status:`). Its fields:
+`Flags` (Critical, Ask first), `Plan`, `Waits for` (a later phase),
+`Brings it back`, `Commit`. A shipped item is ticked right after the
+implementation's commit, with its `Status:` row and the commit in `Commit`;
+each filing moves the items ticked before it to Done, under a dated row.
+Aleph's own part: Next Up's queue is the current phase's stages from
+`docs/roadmap.md`, each naming the items it takes, and "what's next?" checks
+the two ledgers below alongside it. `TASKS.md` at the root is a pointer; the
+file as it was is `docs/archive/tasks.md`, and the items done before the
+move are in `docs/archive/done.md`.
 
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
 `CLAUDE.md` is *how* to build, `docs/spec.md` is the original *what*,
-`docs/roadmap.md` is *in what order and why*, `TASKS.md` is *what's open*.
+`docs/roadmap.md` is *in what order and why*, the backlog is *what's open*.
 
 **The roadmap is five phases, worked in order**: local single player, a
 mobile companion, publishing and the first public release, multiplayer,
@@ -43,9 +61,9 @@ for that stage.
 Per the roadmap's own conventions: **one stage per PR, don't batch
 stages**, and plan the stage in `docs/plans/<stage-name>.md` before
 coding. Mark stages `(✅ shipped <date>)` in `docs/roadmap.md` as they
-land, move the stage's write-up to `docs/archive/roadmap-shipped.md`, and
-check its items in `TASKS.md`, all in the same commit as the
-implementation. `docs/archive/` is frozen history; nothing there is
+land, and move the stage's write-up to `docs/archive/roadmap-shipped.md`,
+in the same commit as the implementation; its items are ticked in the
+backlog right after it. `docs/archive/` is frozen history; nothing there is
 current guidance.
 
 The structural-debt ledger for the view layer lives at
@@ -82,7 +100,7 @@ aleph/
     roadmap.md  ← The phases, in order, and why
     plans/      ← One plan per stage
   CLAUDE.md     ← This file
-  TASKS.md      ← The backlog
+  TASKS.md      ← A pointer to the backlog, which lives in the workspace
   docker-compose.yml
   .env.example
 
@@ -297,6 +315,9 @@ graph only as a change the user approves. Aleph's upkeep of the user's own
 edits stays automatic: Library filing, template copies following their
 source, labels following renames, the desktop filing the phone's captures.
 This extends the AI sandbox (spec §2, §16) to every outside source.
+A Claude Code session the user directs is the user's own hand, as a script
+they run is: its writes to the workspace (the backlog, through
+`pnpm backlog`) reach the file directly, and History keeps each version.
 
 ---
 

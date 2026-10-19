@@ -113,7 +113,9 @@ pointer: where the backlog lives, its `aleph://` link, and the archive.
   row, set a field, add a tag, tick an item. It edits the text as an Emacs
   user would, every heading with its full drawer, writes the file whole
   (to a temporary file, then renamed), and refuses when the file changed
-  while it worked. Before LR1, it refuses while Aleph runs.
+  while it worked. Before LR1, it refuses while Aleph runs. Your answer,
+  2026-10-19: it changes the file through Aleph's services, as the port
+  does (below, The move, done).
 - **The Inbox watch**: `pnpm backlog watch` prints each row that lands in
   the Inbox; run under the Monitor tool during a session, each line wakes
   the session to file it.
@@ -195,3 +197,28 @@ yours.
   section and rule §11's line, the `pnpm backlog` tool and its watch, and
   the skill's routine reading the workspace. The port script goes with
   that commit.
+
+## The move, done (2026-10-19)
+
+- **The run**: from the session, in auto mode, once your settings allowed
+  it (`Bash(pnpm port-backlog --write)` in the repo's local settings, a
+  line on the workspace in `autoMode.environment`). 49 items, 49 found
+  again, the round trip held; Aleph reloaded the file in place, and
+  History keeps the version before ("An edit outside Aleph: 195 blocks").
+  The port script is gone with this commit.
+- **`pnpm backlog`** (`packages/desktop/scripts/backlog.ts`): `show`,
+  `apply` and `watch`. A change loads the file into a throwaway index,
+  makes the ops through Aleph's services (`createBlock`, `movePlacement`,
+  `updateBlock`, `setBlockNote`, `addTag`, `removeTag`, `addPropertyValue`,
+  `setTaskState`, `deleteRendering`), renders with Aleph's serializer,
+  settles the fields' values as a load does, checks that a save of the
+  result writes it back unchanged, and writes by a rename, refusing when
+  the file changed while it ran. It refuses a file that isn't as Aleph
+  writes it, whose full render would rewrite headings no op touched. The
+  watch scans the file with `scanSections` on each change and prints a
+  line per new Inbox row.
+- **The repo**: `TASKS.md` moved verbatim to `docs/archive/tasks.md`, a
+  pointer in its place; CLAUDE.md's backlog section names the node, the
+  model and the tool, and rule §11 its line; the roadmap points at the
+  workspace. Plans that cite `TASKS.md` cite the file as it was, now the
+  archive.
