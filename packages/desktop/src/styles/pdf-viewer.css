@@ -9,7 +9,12 @@
   height: calc(100vh - 48px);
   border-radius: var(--radius-sm);
   overflow: hidden;
-  /* The image's shadow (A2); the ground is the body's, below. */
+  /* The image's shadow (A2); the ground is the body's, below. The edge is
+     a floating surface's (D15, D96): the toolbar's `--surface` and the
+     frosted backdrop above it are a step apart in both themes, and the
+     shadow alone left the sheet's top fused with the chrome behind it
+     (TASKS.md, Outliner, 2026-10-18). */
+  border: 1px solid var(--rule);
   box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
   cursor: default;
 }
