@@ -1380,6 +1380,12 @@
   margin-top: var(--space-5);
 }
 
+/* Another way on (a tag's Replace with…): at the actions' left, as a Mac
+   dialog keeps an alternative apart from Cancel and the default. */
+.confirm-other {
+  margin-right: auto;
+}
+
 /* --- Settings pane (docs/plans/appearance-settings.md) --------------------
    A floating WINDOW over the live app, with NO scrim on purpose: what it
    changes — the chrome tint, the accent — previews on the real window

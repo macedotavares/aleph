@@ -111,3 +111,53 @@ test.describe('deleting a tag', () => {
     }
   })
 })
+
+// Replace with another tag (docs/plans/tag-deletion.md): the delete's
+// dialog offers it; a pick merges the tag into the other, one write and one
+// undo step.
+test('Replace with… merges the tag into another, and one undo brings it back', async () => {
+  const STAMP = '[2026-10-19 Mon 09:00]'
+  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Album one  :album:
+${drawer('rt000000-0000-4000-a000-000000000001')}*** Album two  :album:disco:
+${drawer('rt000000-0000-4000-a000-000000000002')}*** Records
+${drawer('rt000000-0000-4000-a000-000000000003', ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["album"]}}\n')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** album
+${drawer('rt000000-0000-4000-a000-000000000011', ':COLOR: red\n')}*** disco
+${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
+  const { readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  try {
+    const page = ws.page
+    await gotoSection(page, 'Tags')
+    await askToDelete(page, 'album')
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog).toContainText('Delete #album?')
+    await dialog.getByRole('button', { name: 'Replace with…' }).click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.keyboard.type('disco')
+    await page.locator('.picker-item', { hasText: '#disco' }).first().click()
+    await expect(dialog).toContainText('Replace #album with #disco?')
+    await expect(dialog).toContainText('2 blocks take #disco')
+    await expect(dialog).toContainText('1 search node filters on #disco now')
+    await dialog.getByRole('button', { name: 'Replace with #disco' }).click()
+
+    await expect.poll(org).not.toMatch(/:album:/)
+    expect(org()).toMatch(/\*\*\* Album one {2}:disco:\n/)
+    expect(org()).toMatch(/\*\*\* Album two {2}:disco:\n/)
+    expect(org()).toContain('"tags":["disco"]')
+    expect(org()).not.toMatch(/\n\*\*\* album\n/)
+
+    // One undo: the tag, its carriers and the search back as they were.
+    await page.keyboard.press('Meta+z')
+    await expect.poll(org).toMatch(/\*\*\* Album one {2}:album:\n/)
+    expect(org()).toMatch(/\*\*\* Album two {2}:album:disco:\n/)
+    expect(org()).toContain('"tags":["album"]')
+    expect(org()).toMatch(/\n\*\*\* album\n/)
+  } finally {
+    await ws.close()
+  }
+})

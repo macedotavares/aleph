@@ -45,6 +45,7 @@ import { setTagColor } from '../services/tag-colors.js'
 import { setTrailTag } from '../services/tag-trails.js'
 import { setClippingsTag } from '../services/tag-clippings.js'
 import { setTagChildTag } from '../services/tag-children.js'
+import { replaceTag } from '../services/tag-replace.js'
 import { settleLabels } from '../services/labels.js'
 import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
@@ -292,6 +293,8 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('extends again')
       renameTag(ctx, 'task', 'todo')
       check('rename')
+      replaceTag(ctx, 'todo', 'note')
+      check('replace')
       deleteTag(ctx, 'note')
       check('delete')
     })
@@ -551,6 +554,15 @@ describe('a random walk over the same operations', () => {
         () => setTrailTag(ctx, random() < 0.5 ? TASK : null),
         () => setClippingsTag(ctx, random() < 0.5 ? TASK : null),
         () => setTagChildTag(ctx, TASK, random() < 0.5 ? NOTE_TAG : null),
+        // A tag replaced by another (docs/plans/tag-deletion.md); a pick of
+        // one tag twice, or of one gone, is refused.
+        () => {
+          try {
+            replaceTag(ctx, pick(['note', 'idea']), pick(['note', 'idea', 'task']))
+          } catch {
+            // Refused: nothing written.
+          }
+        },
         // Trails (TR1): a kind like any other, on a row and off it.
         () => setBlockKind(ctx, pick(live()), pick(['trail', null] as const)),
         () => hideBlockField(ctx, pick(live()), STATUS),

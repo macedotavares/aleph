@@ -588,6 +588,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'restoreTaskBoxes':
     case 'fillFieldDefault':
       return null
+    case 'clearTemplateMarks':
+      return cmd.marks[0]?.blockId ?? null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
     case 'restoreVersion':
@@ -804,6 +806,11 @@ async function applyCommand(
     }
     case 'setTagChildTag': {
       await svc.setTagChildTag(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'clearTemplateMarks': {
+      if (dir === 'undo') await svc.restoreTemplateMarks(cmd.marks)
+      else await svc.clearTemplateMarks(cmd.marks.map((m) => m.blockId))
       return
     }
     case 'keepWalk': {

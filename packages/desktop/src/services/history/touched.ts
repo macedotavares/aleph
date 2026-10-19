@@ -63,6 +63,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'setClippingsTag':
         for (const id of [c.before, c.after]) if (id !== null) blocks.add(id)
         break
+      case 'clearTemplateMarks':
+        for (const m of c.marks) blocks.add(m.blockId)
+        break
       case 'setTagColor':
       case 'setTagExtends':
       case 'setTagChildTag':

@@ -1,0 +1,126 @@
+// Replacing a tag with another (docs/plans/tag-deletion.md, Replace with
+// another tag): each part of the merge, from one write.
+
+import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { serializeWorkspace } from '../org-sync/sync.js'
+import type { Ctx } from './context.js'
+import { getSearchQuery } from './search.js'
+import { getTrailTag } from './tag-trails.js'
+import { parentsOf } from './tag-lineage.js'
+import { replaceTag } from './tag-replace.js'
+
+const STAMP = '[2026-10-19 Mon 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const ALBUM = 'tr000000-0000-4000-a000-000000000001'
+const DISCO = 'tr000000-0000-4000-a000-000000000002'
+const LIVE = 'tr000000-0000-4000-a000-000000000003'
+const TEMPLATE = 'tr000000-0000-4000-a000-000000000004'
+const TRACKS = 'tr000000-0000-4000-a000-000000000005'
+const ONE = 'tr000000-0000-4000-a000-000000000011'
+const TWO = 'tr000000-0000-4000-a000-000000000012'
+const COPY_ONE = 'tr000000-0000-4000-a000-000000000021'
+const COPY_TWO = 'tr000000-0000-4000-a000-000000000022'
+const SEARCH = 'tr000000-0000-4000-a000-000000000031'
+const LINK = 'tr000000-0000-4000-a000-000000000032'
+
+// Album one carries #album, with an unedited copy of its Template; Album
+// two carries #album and #disco, its copy edited. A search node finds
+// #album or #disco; #live extends #album; a row links #album's block; and
+// #album is the tag every trail takes.
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Album one  :album:
+${drawer(ONE)}**** Track list
+${drawer(COPY_ONE, `:TEMPLATE_TAG: album\n:TEMPLATE_SOURCE: ${TRACKS}\n`)}*** Album two  :album:disco:
+${drawer(TWO)}**** Track list, with my notes
+${drawer(COPY_TWO, `:TEMPLATE_TAG: album\n:TEMPLATE_SOURCE: ${TRACKS}\n`)}*** Records
+${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["album","disco"]}}\n')}*** See [[id:${ALBUM}][album]] for the list
+${drawer(LINK)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** album
+${drawer(ALBUM, ':COLOR: red\n:TRAILS: on\n')}**** Template
+${drawer(TEMPLATE, ':KIND: template\n')}***** Track list
+${drawer(TRACKS)}*** disco
+${drawer(DISCO, ':COLOR: blue\n')}*** live
+${drawer(LIVE, ':EXTENDS: album\n')}`
+
+let dir: string | null = null
+afterEach(() => {
+  if (dir !== null) rmSync(dir, { recursive: true, force: true })
+  dir = null
+})
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-tag-replace-'))
+  const db = openDatabase(dir)
+  try {
+    loadWorkspace(db, ORG)
+    return fn({ db, requestOrgSync: () => {} })
+  } finally {
+    db.close()
+  }
+}
+
+const tagsOf = (ctx: Ctx, id: string) =>
+  (ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag').pluck().all(id) as string[])
+const trashed = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) !== undefined
+const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+
+describe('replaceTag', () => {
+  it('puts the new tag on every carrier, once, and deletes the old', () =>
+    withCtx((ctx) => {
+      const r = replaceTag(ctx, 'album', 'disco')
+      expect(tagsOf(ctx, ONE)).toEqual(['disco'])
+      expect(tagsOf(ctx, TWO)).toEqual(['disco'])
+      expect(r.added.map((a) => a.blockId)).toEqual([ONE])
+      expect(trashed(ctx, ALBUM)).toBe(true)
+      expect(r.deleted.carriers.sort()).toEqual([ONE, TWO].sort())
+    }))
+
+  it('trashes an unedited copy of the old Template and keeps an edited one as the row’s own', () =>
+    withCtx((ctx) => {
+      const r = replaceTag(ctx, 'album', 'disco')
+      expect(r.copiesTrashed).toEqual([COPY_ONE])
+      expect(trashed(ctx, COPY_ONE)).toBe(true)
+      expect(trashed(ctx, COPY_TWO)).toBe(false)
+      expect(r.marksCleared).toEqual([{ blockId: COPY_TWO, tag: 'album', sourceId: TRACKS }])
+      expect(ctx.db.prepare('SELECT template_tag FROM blocks WHERE id = ?').pluck().get(COPY_TWO)).toBeNull()
+    }))
+
+  it('rewrites a search naming the old tag, once, and re-points a tag that extended it', () =>
+    withCtx((ctx) => {
+      replaceTag(ctx, 'album', 'disco')
+      expect(getSearchQuery(ctx, SEARCH)?.filter).toEqual({ kind: 'tag', op: 'has-any', tags: ['disco'] })
+      expect(parentsOf(ctx.db, LIVE)).toEqual(['disco'])
+    }))
+
+  it('points a link at the new tag’s block and moves the trails mark to it', () =>
+    withCtx((ctx) => {
+      replaceTag(ctx, 'album', 'disco')
+      expect(contentOf(ctx, LINK)).toBe(`See [[id:${DISCO}][disco]] for the list`)
+      expect(getTrailTag(ctx)?.tagId).toBe(DISCO)
+    }))
+
+  it('makes a tag typed as a new name, and leaves a file that loads to the same', () =>
+    withCtx((ctx) => {
+      replaceTag(ctx, 'album', 'vinyl')
+      expect(tagsOf(ctx, ONE)).toEqual(['vinyl'])
+      expect(tagsOf(ctx, TWO)).toEqual(['disco', 'vinyl'])
+      const text = serializeWorkspace(ctx.db)
+      expect(text).not.toMatch(/:album:/)
+      const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-tag-replace-again-')))
+      loadWorkspace(again, text)
+      expect(serializeWorkspace(again)).toBe(text)
+      again.close()
+    }))
+
+  it('refuses a tag replacing itself, or one that doesn’t exist', () =>
+    withCtx((ctx) => {
+      expect(() => replaceTag(ctx, 'album', 'album')).toThrow()
+      expect(() => replaceTag(ctx, 'nothing', 'disco')).toThrow()
+    }))
+})

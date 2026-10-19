@@ -1020,6 +1020,14 @@ only the tags it carries.
 **Deleting a tag** asks first (§8.1). Blocks lose it, its bindings go, rows
 with values stay as ad-hoc keys, and saved searches keep naming it. Tags that
 extend it lose what they inherited from it. One undo restores everything.
+**Replace with…** in the same dialog (since 2026-10-19,
+`docs/plans/tag-deletion.md`) picks another tag, or names a new one, and
+merges the tag into it as a rename would: its blocks take the other tag
+(its Template seeded, as adding a tag does), saved searches and tags that
+extended it name the other, links to its block point at the other's, the
+trails, clippings and children marks move, its Template copies nobody
+edited go and edited ones stay as their rows' own, and then it is deleted.
+One undo puts it all back.
 
 **Tag chips** follow a row's text and a title's. The whole chip opens the
 tag's page; on hover a cross to remove it sits outside the chip's fill.

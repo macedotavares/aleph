@@ -29,6 +29,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   destructive = false,
+  other,
 }: {
   title: string
   /** Sentences, not a string, so a caller can emphasise the counts. */
@@ -37,6 +38,11 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
   destructive?: boolean
+  /**
+   * Another way on, at the actions' left, as a Mac dialog keeps it: a tag's
+   * delete offers Replace with… there (docs/plans/tag-deletion.md).
+   */
+  other?: ReactNode
 }) {
   const confirmRef = useRef<HTMLButtonElement>(null)
   // The backdrop, and the dialog on it, fade out together.
@@ -76,6 +82,7 @@ export function ConfirmDialog({
         <div className="confirm-actions">
           {/* The existing button primitive, both of them — this dialog has no
               opinion about what a button looks like. */}
+          {other !== undefined && <span className="confirm-other">{other}</span>}
           <button className="btn" onClick={onCancel}>Cancel</button>
           <button
             ref={confirmRef}

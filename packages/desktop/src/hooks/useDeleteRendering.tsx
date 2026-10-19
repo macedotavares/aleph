@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage, displayTagName } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage, canonicalTagName, displayTagName } from '@aleph/shared'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
+import { PickerPopover, type PickerItem } from '../components/picker/PickerPopover.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
@@ -9,6 +10,7 @@ import {
   historyStore,
   recordDeleteRendering,
   recordDeleteTag,
+  recordReplaceTag,
   recordDissolveLibraryNode,
 } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -85,17 +87,78 @@ export function useDeleteRendering(onDeleted?: () => void): {
     return 'deleted'
   }, [bump, onDeleted, requestDissolve])
 
+  // A tag in use can go to another in its place (docs/plans/tag-deletion.md,
+  // Replace with another tag): picked here, the confirm replaces.
+  const [replaceWith, setReplaceWith] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const replaceRef = useRef<HTMLButtonElement>(null)
+  const closeTagDialog = () => {
+    setPendingTagDelete(null)
+    setReplaceWith(null)
+    setPicking(false)
+  }
+  const loadReplacements = async (query: string): Promise<PickerItem[]> => {
+    if (pendingTagDelete === null) return []
+    const old = pendingTagDelete.tag
+    const names = (await localDataService.searchTags(query.trim())).filter((t) => t !== old)
+    const items: PickerItem[] = names.map((t) => ({ id: `tag:${t}`, label: `#${displayTagName(t)}` }))
+    const typed = canonicalTagName(query)
+    if (typed !== '' && typed !== old && !names.includes(typed)) {
+      items.push({ id: `create:${typed}`, label: `Create #${displayTagName(typed)}` })
+    }
+    return items
+  }
+
   const confirmDialog = pendingTagDelete && (
     <ConfirmDialog
-      title={`Delete #${displayTagName(pendingTagDelete.tag)}?`}
-      body={<TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />}
-      confirmLabel="Delete tag"
-      destructive
-      onCancel={() => setPendingTagDelete(null)}
+      title={
+        replaceWith === null
+          ? `Delete #${displayTagName(pendingTagDelete.tag)}?`
+          : `Replace #${displayTagName(pendingTagDelete.tag)} with #${displayTagName(replaceWith)}?`
+      }
+      body={
+        replaceWith === null
+          ? <TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />
+          : <TagReplaceWarning tag={pendingTagDelete.tag} next={replaceWith} usage={pendingTagDelete.usage} />
+      }
+      confirmLabel={replaceWith === null ? 'Delete tag' : `Replace with #${displayTagName(replaceWith)}`}
+      destructive={replaceWith === null}
+      other={
+        pendingTagDelete.usage.blockCount + pendingTagDelete.usage.searchNodeCount + pendingTagDelete.usage.extendedByCount > 0 ? (
+          <>
+            <button
+              ref={replaceRef}
+              type="button"
+              className="btn"
+              aria-haspopup="listbox"
+              onClick={() => setPicking((p) => !p)}
+            >
+              {replaceWith === null ? 'Replace with…' : 'Another tag…'}
+            </button>
+            {picking && (
+              <PickerPopover
+                anchorEl={replaceRef.current}
+                trigger={replaceRef.current}
+                load={loadReplacements}
+                isSelected={(item) => replaceWith !== null && item.id === `tag:${replaceWith}`}
+                onPick={(item) => {
+                  setPicking(false)
+                  setReplaceWith(item.id.slice(item.id.indexOf(':') + 1))
+                }}
+                onClose={() => setPicking(false)}
+                placeholder="search or create a tag"
+                emptyText="No other tags. Type a name to create one."
+              />
+            )}
+          </>
+        ) : undefined
+      }
+      onCancel={closeTagDialog}
       onConfirm={() => {
         const tag = pendingTagDelete.tag
-        setPendingTagDelete(null)
-        void recordDeleteTag(tag).then(() => {
+        const next = replaceWith
+        closeTagDialog()
+        void (next === null ? recordDeleteTag(tag) : recordReplaceTag(tag, next)).then(() => {
           bump()
           onDeleted?.()
         })
@@ -104,6 +167,57 @@ export function useDeleteRendering(onDeleted?: () => void): {
   )
 
   return { deleteRendering, confirmDialog: confirmDialog || libraryDialog }
+}
+
+/**
+ * What replacing a tag does, in sentences: its blocks take the other, the
+ * searches and the tags that named it name the other, and its template rows
+ * nobody edited go with it.
+ */
+function TagReplaceWarning({ tag, next, usage }: { tag: string; next: string; usage: TagUsage }) {
+  const { blockCount, searchNodeCount, extendedByCount } = usage
+  const name = `#${displayTagName(next)}`
+  const clauses: ReactNode[] = []
+  if (blockCount > 0) {
+    clauses.push(
+      <span key="blocks">
+        Its <strong>{blockCount} {blockCount === 1 ? 'block takes' : 'blocks take'}</strong> {name}
+      </span>,
+    )
+  }
+  if (searchNodeCount > 0) {
+    clauses.push(
+      <span key="searches">
+        <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node filters' : 'search nodes filter'}</strong> on {name} now
+      </span>,
+    )
+  }
+  if (extendedByCount > 0) {
+    clauses.push(
+      <span key="extends">
+        <strong>{extendedByCount} {extendedByCount === 1 ? 'tag extends' : 'tags extend'}</strong> {name} now
+      </span>,
+    )
+  }
+  return (
+    <>
+      {clauses.length > 0 && (
+        <p>
+          {clauses.map((c, i) => (
+            <span key={i}>
+              {i > 0 && '; '}
+              {c}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+      <p>
+        #{displayTagName(tag)} is deleted. Its fields that {name} binds keep their values; the others stay as plain
+        fields. Its template rows go where nobody edited them.
+      </p>
+    </>
+  )
 }
 
 /**

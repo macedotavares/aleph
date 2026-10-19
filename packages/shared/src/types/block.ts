@@ -1,5 +1,6 @@
 import type { SystemVariableId } from '../system-variables.js'
 import type { BlockView, ViewPlace } from './view.js'
+import type { SearchQuery } from './search.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
@@ -709,6 +710,51 @@ export interface DeletedTag {
   tagBlockId: string | null
   /** The boxes the delete took (T9), for the undo to give back. */
   tasks: SetTagTaskResult
+}
+
+/**
+ * A template copy whose marks a tag replace cleared: an edited copy of the
+ * old tag's Template, the row's own now (`:TEMPLATE_TAG:`,
+ * `:TEMPLATE_SOURCE:`), kept for the undo to put back.
+ */
+export interface ClearedTemplateMark {
+  blockId: string
+  tag: string
+  sourceId: string | null
+}
+
+/**
+ * What replacing one tag with another did, part by part, in the shapes the
+ * history's commands take (TASKS.md, Properties & tags;
+ * docs/plans/tag-deletion.md, Replace with another tag). One write did it;
+ * the renderer records each part as already applied, so one undo takes it
+ * all back and a redo replays it.
+ */
+export interface ReplacedTag {
+  /** The tag replaced, and the one in its place. */
+  old: string
+  next: string
+  /** Each carrier that lacked `next` and took it, with what adding it did. */
+  added: Array<{ blockId: string; receipt: AddedTag }>
+  /** Unedited copies of `old`'s Template, trashed. */
+  copiesTrashed: string[]
+  /** Edited copies, kept as their rows' own. */
+  marksCleared: ClearedTemplateMark[]
+  /** Search nodes whose query named `old`, rewritten to `next`. */
+  queries: Array<{ blockId: string; before: SearchQuery | null; after: SearchQuery | null }>
+  /** Tags that extended `old`, extending `next` now (or nothing, where that would loop). */
+  lineage: Array<{ tagId: string; before: string[]; after: string[]; seeded: string[]; tasks?: SetTagTaskResult }>
+  /** Texts that linked `old`'s block, linking `next`'s now. */
+  links: Array<{ blockId: string; before: string; after: string; kind: BlockKind | null }>
+  /** Field values that pointed at `old`'s block, pointing at `next`'s now. */
+  values: Array<{ valueId: string; oldLabel: string; newRefBlockId: string; newLabel: string; oldRefBlockId: string }>
+  /** The workspace's trails and clippings tags, moved from `old` to `next`, by tag id. */
+  trailTag: { before: string | null; after: string | null } | null
+  clippingsTag: { before: string | null; after: string | null } | null
+  /** Default tags for children: tags whose children took `old`, and `old`'s own setting. */
+  childTags: Array<{ tagId: string; before: string | null; after: string | null }>
+  /** The delete of `old` itself, as `deleteTag` reports it. */
+  deleted: DeletedTag
 }
 
 // Returned by `get_missing_required_props` — one entry per required

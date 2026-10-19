@@ -1,4 +1,4 @@
-import type { Clipping, SidebarSettings, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, SidebarSettings, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -549,6 +549,9 @@ export class RecordedLocalDataService implements LocalDataService {
   // that information still exists. Auto-pushing a single command here would
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
+  replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
+  clearTemplateMarks(blockIds: string[]) { return this.raw.clearTemplateMarks(blockIds) }
+  restoreTemplateMarks(marks: ClearedTemplateMark[]) { return this.raw.restoreTemplateMarks(marks) }
   // Recorded by the caller, which owns the receipt — see `bindTypedFieldRow`
   // in `OutlineItem`'s blur.
   unbindTypedFieldRow(bound: BoundFieldRow) { return this.raw.unbindTypedFieldRow(bound) }

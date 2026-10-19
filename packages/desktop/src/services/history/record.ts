@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, FieldAddress, PromotedAdhocKey, TagTaskSetting, TaskState } from '@aleph/shared'
+import type { BlockWithPlacement, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, TagTaskSetting, TaskState } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
@@ -135,22 +135,58 @@ export async function recordDissolveLibraryNode(blockId: string): Promise<void> 
 export async function recordDeleteTag(tag: string): Promise<void> {
   const removed = await svc().deleteTag(tag)
   await historyStore.batch(`delete-tag-${tag}`, async () => {
-    // First, so the undo runs it last: the boxes the delete took (T9), back
-    // as they were once the tag and its carriers are.
-    if (removed.tasks.boxes.length > 0 || removed.tasks.fields.length > 0) {
-      historyStore.run({ kind: 'restoreTaskBoxes', receipt: removed.tasks })
-    }
-    for (const propertyId of removed.bindings) {
-      historyStore.run({ kind: 'removeTagProperty', tag, propertyId })
-    }
-    for (const blockId of removed.carriers) {
-      historyStore.run({ kind: 'removeTag', blockId, tag })
-    }
-    if (removed.tagBlockId !== null) {
-      historyStore.run({ kind: 'trashBlock', blockId: removed.tagBlockId }, removed.tagBlockId)
-    }
+    pushDeletedTag(tag, removed)
   }, removed.tagBlockId)
   bridgeBump()
+}
+
+/** A tag delete's commands, as applied, in the order its undo needs. */
+function pushDeletedTag(tag: string, removed: DeletedTag): void {
+  // First, so the undo runs it last: the boxes the delete took (T9), back
+  // as they were once the tag and its carriers are.
+  if (removed.tasks.boxes.length > 0 || removed.tasks.fields.length > 0) {
+    historyStore.run({ kind: 'restoreTaskBoxes', receipt: removed.tasks })
+  }
+  for (const propertyId of removed.bindings) {
+    historyStore.run({ kind: 'removeTagProperty', tag, propertyId })
+  }
+  for (const blockId of removed.carriers) {
+    historyStore.run({ kind: 'removeTag', blockId, tag })
+  }
+  if (removed.tagBlockId !== null) {
+    historyStore.run({ kind: 'trashBlock', blockId: removed.tagBlockId }, removed.tagBlockId)
+  }
+}
+
+/**
+ * Replace a tag with another (docs/plans/tag-deletion.md, Replace with
+ * another tag): one service call does the merge in one write, and each part
+ * is recorded here as applied, in the order it was done, so the undo runs
+ * them back in reverse: the old tag and its carriers first, then the marks,
+ * the links, the lineage, the queries, the template copies, and last the
+ * new tag off the blocks that took it. One undo step; a redo replays them.
+ */
+export async function recordReplaceTag(old: string, next: string): Promise<ReplacedTag> {
+  const r = await svc().replaceTag(old, next)
+  await historyStore.batch(`replace-tag-${old}`, async () => {
+    for (const { blockId, receipt } of r.added) historyStore.run({ kind: 'addTag', blockId, tag: next, receipt })
+    for (const blockId of r.copiesTrashed) historyStore.run({ kind: 'trashBlock', blockId })
+    if (r.marksCleared.length > 0) historyStore.run({ kind: 'clearTemplateMarks', marks: r.marksCleared })
+    for (const q of r.queries) historyStore.run({ kind: 'setSearchQuery', blockId: q.blockId, before: q.before, after: q.after })
+    for (const l of r.lineage) {
+      historyStore.run({ kind: 'setTagExtends', tagId: l.tagId, before: l.before, after: l.after, seeded: l.seeded, ...(l.tasks === undefined ? {} : { tasks: l.tasks }) })
+    }
+    for (const t of r.links) {
+      historyStore.run({ kind: 'updateBlock', blockId: t.blockId, before: t.before, after: t.after, beforeKind: t.kind, afterKind: t.kind })
+    }
+    for (const v of r.values) historyStore.run({ kind: 'rebindPropertyValueRef', ...v })
+    if (r.trailTag !== null) historyStore.run({ kind: 'setTrailTag', before: r.trailTag.before, after: r.trailTag.after })
+    if (r.clippingsTag !== null) historyStore.run({ kind: 'setClippingsTag', before: r.clippingsTag.before, after: r.clippingsTag.after })
+    for (const c of r.childTags) historyStore.run({ kind: 'setTagChildTag', tagId: c.tagId, before: c.before, after: c.after })
+    pushDeletedTag(old, r.deleted)
+  }, r.deleted.tagBlockId)
+  bridgeBump()
+  return r
 }
 
 /**

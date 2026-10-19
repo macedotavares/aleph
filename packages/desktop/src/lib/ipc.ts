@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import type { Clipping, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, ReplacedTag, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1024,6 +1024,19 @@ export async function unbindTypedFieldRow(bound: BoundFieldRow): Promise<void> {
 
 export async function deleteTag(tag: string): Promise<DeletedTag> {
   return invoke<DeletedTag>('delete_tag', { tag })
+}
+
+/** Replace a tag with another, the merge in one write (docs/plans/tag-deletion.md). */
+export async function replaceTag(old: string, next: string): Promise<ReplacedTag> {
+  return invoke<ReplacedTag>('replace_tag', { old, next })
+}
+
+export async function clearTemplateMarks(blockIds: string[]): Promise<ClearedTemplateMark[]> {
+  return invoke<ClearedTemplateMark[]>('clear_template_marks', { blockIds })
+}
+
+export async function restoreTemplateMarks(marks: ClearedTemplateMark[]): Promise<void> {
+  return invoke<void>('restore_template_marks', { marks })
 }
 
 export async function getTagUsage(tag: string): Promise<TagUsage> {

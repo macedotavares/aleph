@@ -241,3 +241,41 @@ a mark moved), the receipt's undo equal to the state before and its redo
 to the state after; `org-writer.test.ts`'s random walk gains a replace.
 `e2e/tag-deletion.spec.ts`: Replace with… from the Tags page, the file
 and the outline after, one undo back.
+
+### Replace with another tag, as built (2026-10-19, autopilot)
+
+- **One write**: `replaceTag(ctx, old, next)` in `services/tag-replace.ts`,
+  one transaction through the services each part has (`addTag`,
+  `trashBlock`, `setSearchQuery`, `setTagExtends`, `updateBlock`,
+  `rebindPropertyValueRef`, the marks' setters, `deleteTag`). A name typed
+  in the picker makes the tag first.
+- **The undo, built differently**: the plan named a receipt with its own
+  undo and redo. The receipt here says what each part did in the shapes
+  the history's existing commands take, and `recordReplaceTag` records
+  them as applied, in order, as `recordDeleteTag` records a delete, so one
+  undo runs them back in reverse and a redo replays them. One new command
+  kind, `clearTemplateMarks`, for the edited copies kept as their rows'
+  own (`clear_template_marks`, `restore_template_marks`).
+- **Fields**: a definition is one per name, so a field of the same name on
+  both tags is one definition and its values stay where they are; a field
+  `next` doesn't bind keeps its values as ad-hoc keys, as the delete leaves
+  them. Your first answer (a field of the same name and another type) has
+  no case to meet while names are unique.
+- **An unedited copy**: its text its source's, no row of yours under it,
+  one place, no value pointing at it, through its whole copied subtree, as
+  the cascade from a Template judges a copy.
+- **The dialog**: `ConfirmDialog` gains `other`, an action at its left, as
+  a Mac dialog keeps an alternative apart. "Replace with…" (shown when the
+  tag is in use) opens the shared picker (D21) on the tags but this one,
+  with "Create #name" for a name typed; a pick turns the title, the
+  sentences and the confirm into the replace's ("Replace #album with
+  #disco?", "Its 2 blocks take #disco", "Replace with #disco", the
+  accent's button where the delete's is red), and the button into "Another
+  tag…". A popup anchored in a dialog stacks above its backdrop
+  (`PortaledAutocomplete`). States and motion: the picker opens and closes
+  as every picker does (D15's pop); the dialog's words and buttons change at
+  once (motion rule 6).
+- **Tests**: `tag-replace.test.ts` (each part, a new name, the file loading
+  back to itself, the refusals); `org-writer.test.ts` (a replace in the
+  tag sequence and in the random walk); `e2e/tag-deletion.spec.ts`
+  (Replace with… from the Tags page, the file after, one undo back).

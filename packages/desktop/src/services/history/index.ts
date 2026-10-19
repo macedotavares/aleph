@@ -20,6 +20,7 @@ export {
   recordDeleteRendering,
   recordDissolveLibraryNode,
   recordDeleteTag,
+  recordReplaceTag,
   recordPromoteAdhocKey,
   recordAddToTagFields,
   recordFillFieldDefault,

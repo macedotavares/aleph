@@ -1,4 +1,4 @@
-import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
+import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -129,6 +129,9 @@ export type Command =
   | { kind: 'setClippingsTag'; before: string | null; after: string | null }
   // A tag's default tag for children chosen, or cleared (Properties & tags).
   | { kind: 'setTagChildTag'; tagId: string; before: string | null; after: string | null }
+  // Template copies kept as their rows' own when a tag replace took their
+  // tag (docs/plans/tag-deletion.md): undo puts their marks back.
+  | { kind: 'clearTemplateMarks'; marks: ClearedTemplateMark[] }
   // The walk log's note that a walk was kept as a trail (TR3): undo forgets
   // it, so an undone Keep offers the walk again.
   | { kind: 'keepWalk'; kept: KeptWalk }

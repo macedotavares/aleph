@@ -9,11 +9,12 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, BlockView, CaptureDraft, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, SidebarSettings, WalkReport } from '@aleph/shared'
+import type { BlockKind, BlockView, CaptureDraft, ClearedTemplateMark, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, SidebarSettings, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
 import * as search from '../services/search.js'
+import * as tagReplace from '../services/tag-replace.js'
 import * as searchResultSources from '../services/search-result-sources.js'
 import * as graph from '../services/graph.js'
 import * as assetWidths from '../services/asset-widths.js'
@@ -93,6 +94,10 @@ export const HANDLERS: Record<string, Handler> = {
   remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
   rename_tag: (c, x) => blocks.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
   delete_tag: (c, x) => blocks.deleteTag(c, a(x, 'tag')),
+  // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
+  replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
+  clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),
+  restore_template_marks: (c, x) => tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')),
   unbind_typed_field_row: (c, x) => blocks.unbindTypedFieldRow(c, a(x, 'bound')),
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),

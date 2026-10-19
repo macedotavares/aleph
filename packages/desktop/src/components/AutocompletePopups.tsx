@@ -172,7 +172,9 @@ export function PortaledAutocomplete({
             position: 'fixed',
             top: 0,
             left: 0,
-            zIndex: 1000,
+            // Above the dialog it was opened from (a tag delete's Replace
+            // with…, the dialog's backdrop at 1200), else the popups' layer.
+            zIndex: anchorEl?.closest('.confirm-backdrop') ? 1250 : 1000,
             visibility: 'hidden',
           }}
           onBlur={onBlur}

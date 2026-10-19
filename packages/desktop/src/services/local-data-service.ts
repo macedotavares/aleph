@@ -1,4 +1,4 @@
-import type { Clipping, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, ReplacedTag, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -263,6 +263,10 @@ export interface LocalDataService {
   setTagExtends(tagId: string, parents: string[]): Promise<SetTagExtendsResult>
   getInheritedTagFields(tag: string): Promise<InheritedTagField[]>
   deleteTag(tag: string): Promise<DeletedTag>
+  /** Replace a tag with another: the merge, one write; `recordReplaceTag` records it. */
+  replaceTag(old: string, next: string): Promise<ReplacedTag>
+  clearTemplateMarks(blockIds: string[]): Promise<ClearedTemplateMark[]>
+  restoreTemplateMarks(marks: ClearedTemplateMark[]): Promise<void>
   unbindTypedFieldRow(bound: BoundFieldRow): Promise<void>
   getTagUsage(tag: string): Promise<TagUsage>
   getOrCreateTagBlock(tag: string): Promise<string>
@@ -546,6 +550,9 @@ class ElectronLocalDataService implements LocalDataService {
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
   deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
+  replaceTag(old: string, next: string) { return touchesLibrary(ipc.replaceTag(old, next)) }
+  clearTemplateMarks(blockIds: string[]) { return ipc.clearTemplateMarks(blockIds) }
+  restoreTemplateMarks(marks: ClearedTemplateMark[]) { return ipc.restoreTemplateMarks(marks) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
