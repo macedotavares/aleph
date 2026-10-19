@@ -8,6 +8,12 @@ export type WorkerRequest =
   /** The index file was built again (a reload, LR1): read the new one. */
   | { type: 'reopen' }
   | { type: 'search'; id: number; query: string; limit: number }
+  /**
+   * The blocks nearest a page (RB1): its stored vector with its
+   * descendants', a level a list, as `rankVector` makes it. Answered as a
+   * search is.
+   */
+  | { type: 'related'; id: number; blockId: string; levels: string[][]; decay: number; limit: number }
   | { type: 'status'; id: number }
   | { type: 'stop' }
 

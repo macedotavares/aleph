@@ -3005,7 +3005,7 @@ double-click on an entry's bullet hoists along its path. Each group shows 20
 entries at a time, with "Show more…".
 
 The search criterion "references" (§6.7) matches the same links, clones and
-values from the other side.
+values from the other side. Under References sits Related (§11.17).
 
 ### 11.15 Trails
 
@@ -3154,6 +3154,32 @@ a view, set on a parent or a search node and kept in the file on it
 Not built: copying a view with a Duplicate or a paste, a second sort key,
 grouping by tag. The sidebar's pins and a link's peek show the filter in
 your order.
+
+### 11.17 Related
+
+Since 2026-10-19 (RB1, `docs/plans/related-blocks.md`), a hoisted page ends
+with **Related**: the blocks closest to it in meaning that nothing ties to
+it yet, nearest first, ten at most, from the semantic index's model and
+stored vectors (§13.6). A leaf ranks by its stored vector, which already
+reads its parent and grandparent, tags and fields; a page with rows adds
+the mean of its rows' vectors a level at a time, three levels, each half
+the one above, computed per query with no model call. Left out: the page,
+its ancestors and descendants, every sibling (so the Library's nodes don't
+suggest each other, nor a day's rows), what it or a row under it links to,
+what links to it, a field's value either way, the Trash, the anchors and
+the calendar's headings, a row that is only a file, and a row of fewer
+than 12 characters. A result inside another gives way to the nearer one. A
+day's heading shows none; its rows do.
+
+Each entry is a References entry: its path above, its row through the
+outline's row, and **Link** after it, which copies the block's link (a
+paste makes it a link where it lands) and says so in a toast; Related
+writes nothing. The group folds as a References group does, its state
+kept for the session whatever the page. Hidden with nothing to suggest; a
+muted "Indexing…" line while the index builds and nothing is listed yet.
+The tunables (`RELATED_CONFIG`) are judged with `pnpm related-eval`, a
+dev-only script that prints the dense ranking beside tf-idf cosine and
+weighted Jaccard; a lexical signal (RB2) waits on what it shows.
 
 ---
 ## 12. Visual Graph

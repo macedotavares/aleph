@@ -1936,3 +1936,28 @@ it as a copy. A save and quit that find the file changed take the same
 merge; a launch loads it with no question. History keeps every version,
 an undo never reverts an edit made outside, and a toast (design-system
 D103) says what came in. The alert and its recovery files went.
+
+## Phase 1, RB1 — related blocks (✅ shipped 2026-10-19)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **Related blocks after the queue** (added 2026-10-16, at the author's
+  word: "include this on the Phase 1 roadmap"). It stands on semantic
+  search (S1–S4): the same model, vectors and search, so it waits for
+  nothing else. Its Decide first questions were answered the same day
+  (RB, below).
+
+It shipped ahead of VZ3, whose attempt the same night stopped on a native
+scroll jump for the author to see (`plans/virtualization.md`, VZ3, the
+autopilot's attempt); RB1 stands on semantic search alone.
+
+What shipped (`docs/plans/related-blocks.md`, As built): a Related group
+at the foot of a hoisted page, under References, listing the ten blocks
+nearest it in meaning that nothing ties to it, each a References entry
+with Link, which copies the block's link. The worker ranks by the page's
+stored vector plus a decayed mean per level of its rows' (`rankVector`),
+computed per query; the main process leaves out the page's tree, its
+siblings, its links and fields either way, the Trash, the anchors, the
+calendar's headings, file-only and short rows, and folds a result into a
+nearer one (`services/related.ts`). `pnpm related-eval` prints the dense
+ranking beside tf-idf cosine and weighted Jaccard, for RB2's decision.

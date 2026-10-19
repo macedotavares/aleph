@@ -541,3 +541,49 @@ If any of these affects an architectural decision, stop and ask rather than choo
 - Update triggers and where they hook into org → index sync: passes of `electron/main/semantic/indexer.ts` (`runPass`), keyed by each document's text hash (note 4).
 - Existing similarity search code that can be reused: the worker's `VectorIndex.search` (`semantic/vector-store.ts`, `semantic/worker.ts`) (note 2).
 - Deviations between `docs/spec.md` and the code: none for search by meaning, which Draft 19 describes in §13.6; the brief's §0 read Draft 16 (note 1).
+
+## RB1, as built (2026-10-19, autopilot)
+
+- **Types and tunables**: `RELATED_CONFIG` and `RelatedBlocks` in
+  `@aleph/shared` (`types/related.ts`); the entries are `ReferenceEntry`s,
+  so the section is a References group. No table, no dirty queue, no
+  migration (your answers): the page's vector is computed per query.
+- **The rank vector**: `rankVector` (`semantic/related-vector.ts`), the
+  page's stored vector plus, per level of its rows, three levels, the mean
+  of theirs at `0.5^d`, normalised; the worker answers a `related` request
+  with its brute-force search from it (`VectorIndex.get`, `search`).
+- **The service**: `services/related.ts`, `getRelated`: the levels
+  (`subtreeLevels`: by placement, each block once, an embed standing for
+  its target), what the page is tied to (`tiedTo`: itself, ancestors,
+  descendants, every sibling, links from it or its rows, links to it, a
+  field's value either way), what is never a suggestion (`suggestible`:
+  anchors, the calendar's headings, a row that is only a link or only a
+  file, fewer than 12 characters), the nearest `candidateK` left, a
+  result inside another folded into the nearer, ten kept, each at its home
+  placement with its path. No Related on a day's heading. The read reaches
+  past the page's own rows, which are often the nearest.
+- **The section**: `RelatedSection` under References on a hoisted page,
+  one References group, "Related", open by default and kept for the
+  session; entries through `ListedBlockEntry` with an action, **Link**,
+  which copies `aleph://id/…` (a paste makes it a link) and says so in a
+  toast (D103). "Indexing…" in a muted line while the index builds and
+  nothing is listed. `RANK.related` for the visible-rows model.
+  Unlinked mentions' "Link this" became the same action.
+- **The evaluation**: `pnpm related-eval --workspace <app-data workspace>`
+  (`scripts/related-eval.ts`), on copies of the index and the vectors;
+  `--sample`, `--decay`, `--depth`, `--min-score`, `--seed`.
+- **First run** (the autopilot, a sample of 6 on your workspace's index, for
+  the script's sake; the reading is yours): the dense scores sit between
+  0.80 and 0.94, so a `minScore` of 0 lists ten whatever they are, and a
+  floor near the top of that range may be worth trying. On a sprint retro,
+  a block built around rare words, tf-idf cosine ranked "O que correu mal"
+  and "Retrospectiva do sprint 14" first, and the dense column had neither:
+  the miss RB2 waits for, to confirm on the full sample. Weighted Jaccard
+  ranked the same three, at lower scores. Pasted images crowded a leaf's
+  dense column until rows that are only a file were left out.
+- **Tests**: `related-vector.test.ts` (the decay, the mean, an empty level,
+  normalising); `related.test.ts` (the levels and the embed, every
+  exclusion, the Trash, the fold, the paths, no index);
+  `e2e/related-blocks.spec.ts` (the real model: a baked sea bream listed
+  first on a page of fish recipes, its rows, sibling and backlink left out,
+  Link copying the link and writing nothing); screenshots in both themes.

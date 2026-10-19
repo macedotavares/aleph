@@ -36,6 +36,8 @@ export const RANK = {
   walks: 70,
   /** References at a page's foot, after its rows and walks. */
   referencesAtRoot: 80,
+  /** Related at a page's foot, after its References (RB1). */
+  related: 90,
 } as const
 
 /** A section's rank, and a list's index within it (fields, subsections, walks). */
@@ -242,7 +244,7 @@ export class RowsModel {
       const seen = new Set<string>()
       for (const list of [...lists].sort(byRank)) {
         const section = list.rank[0]
-        const refs = refs0 || section === RANK.references || section === RANK.referencesAtRoot
+        const refs = refs0 || section === RANK.references || section === RANK.referencesAtRoot || section === RANK.related
         const props = props0 || section === RANK.properties
         for (let at = 0; at < list.keys.length; at++) {
           const key = list.keys[at]!
@@ -393,7 +395,7 @@ export class RowsModel {
       let count = 0
       for (const list of ordered) {
         const section = list.rank[0]
-        const refs = inReferences || section === RANK.references || section === RANK.referencesAtRoot
+        const refs = inReferences || section === RANK.references || section === RANK.referencesAtRoot || section === RANK.related
         const props = inProperties || section === RANK.properties
         for (let at = 0; at < list.keys.length; at++) {
           const key = list.keys[at]!

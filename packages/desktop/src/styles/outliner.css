@@ -6702,3 +6702,10 @@ button.day-heading-label:hover {
   left: 0;
   right: 0;
 }
+
+/* Related while the semantic index builds (RB1): a muted line, never a
+   spinner, where the list will be. */
+.related-indexing {
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}

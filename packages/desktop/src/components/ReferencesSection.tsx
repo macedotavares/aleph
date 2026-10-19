@@ -1,6 +1,6 @@
 import { useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useMemo } from 'react'
 import { useRememberedState } from '../hooks/useRememberedState.js'
 import { motion } from 'motion/react'
 import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
@@ -11,7 +11,7 @@ import { useBlockReferences } from '../hooks/useBlockReferences.js'
 import { useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
-import { ListedBlockEntry } from './ListedBlockEntry.js'
+import { ListedBlockEntry, type EntryAction } from './ListedBlockEntry.js'
 import { ClonedBlockEntry } from './ClonedBlockEntry.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
@@ -80,6 +80,10 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
       }
     },
     [blockId, bump],
+  )
+  const linkMention = useMemo<EntryAction>(
+    () => ({ label: 'Link this', title: 'Convert this text mention into a real link', run: (id) => void handleLinkMention(id) }),
+    [handleLinkMention],
   )
 
   const hasTagged = isTagBlock && tagName !== ''
@@ -229,7 +233,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             onLoadMore={loadMoreUnlinked}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
-            onLinkMention={handleLinkMention}
+            action={linkMention}
           />
         )}
       </motion.div>
@@ -256,10 +260,8 @@ interface ReferenceSubsectionProps {
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
   onToggle?: (expanded: boolean) => void
-  // Only set for the "Unlinked mentions" subsection — when present, each
-  // entry shows a "Link this" button that converts the text mention into
-  // a real link.
-  onLinkMention?: (sourceBlockId: string) => void
+  /** A button after each entry's row: Unlinked mentions' "Link this", Related's "Link". */
+  action?: EntryAction | undefined
 }
 
 export function ReferenceSubsection({
@@ -273,7 +275,7 @@ export function ReferenceSubsection({
   onHoist,
   onNavigateAbsolute,
   onToggle,
-  onLinkMention,
+  action,
 }: ReferenceSubsectionProps) {
   const under = useContext(RememberUnder)
   const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:${title}`, defaultExpanded)
@@ -306,7 +308,7 @@ export function ReferenceSubsection({
               selfIndex={index}
               onHoist={onHoist}
               onNavigateAbsolute={onNavigateAbsolute}
-              onLinkMention={onLinkMention}
+              action={action}
             />
           ))}
           {showLoadMore && (

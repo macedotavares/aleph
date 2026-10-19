@@ -4,16 +4,23 @@ import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
 
+/** A button an entry carries after its row, acting on the entry's block. */
+export interface EntryAction {
+  label: string
+  title: string
+  run: (blockId: string) => void
+}
+
 interface ListedBlockEntryProps {
   entry: ReferenceEntry
   siblings: ReferenceEntry[]
   selfIndex: number
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
-  // Only set in the "Unlinked mentions" subsection — when present, renders
-  // a small "Link this" affordance that converts the text mention in the
-  // entry's source block into a real org link.
-  onLinkMention?: ((sourceBlockId: string) => void) | undefined
+  // A small button after the row: "Link this" in Unlinked mentions, which
+  // converts the text mention in the entry's block into a real org link;
+  // "Link" in Related, which copies a link to it (RB1).
+  action?: EntryAction | undefined
   // Tag-view rows are pre-deduped to canonical placements, so the breadcrumb
   // is redundant noise there. Default true preserves backlink-listing UX.
   showBreadcrumb?: boolean
@@ -29,7 +36,7 @@ export function ListedBlockEntry({
   selfIndex,
   onHoist,
   onNavigateAbsolute,
-  onLinkMention,
+  action,
   showBreadcrumb = true,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
@@ -86,14 +93,14 @@ export function ListedBlockEntry({
           // its `Options` container and hid its settings rows — the same
           // half-a-subtree the properties pane was showing.
           decorationOverrides={listingRow({ editors: true })}
-          rowExtrasAppend={onLinkMention ? (
+          rowExtrasAppend={action ? (
             <button
               className="references-entry-link-button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onLinkMention(entry.block.id)}
-              title="Convert this text mention into a real link"
+              onClick={() => action.run(entry.block.id)}
+              title={action.title}
             >
-              Link this
+              {action.label}
             </button>
           ) : undefined}
         />

@@ -325,6 +325,7 @@ This extends the AI sandbox (spec §2, §16) to every outside source.
 - Block signing and signature verification
 - Handle resolution (well-known endpoint parsing)
 - Org file → SQLite index sync
+- Related blocks' ranking and what it leaves out
 - All tRPC procedures that write to the database
 
 ---

@@ -193,6 +193,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_missing_required_props: READ,
   get_block_properties: READ,
   get_inverse_relations: READ,
+  get_related: READ,
   add_property_value: {
     target: x => ({ block: str(field(x['field'], 'blockId')), detail: { property: field(x['field'], 'propertyId'), ref: x['refBlockId'] ?? null } }),
   },

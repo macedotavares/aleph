@@ -108,6 +108,7 @@ describe('the one list', () => {
       search: async (_q, limit) =>
         Object.entries(scores).map(([blockId, score]) => ({ blockId, score })).sort((a, b) => b.score - a.score).slice(0, limit),
       status: async () => ({ model: 'test', indexed: 1, total: 1, indexing: false, error: null }),
+      related: async () => [],
       changed: () => {},
     reopened: () => {},
       stop: () => {},

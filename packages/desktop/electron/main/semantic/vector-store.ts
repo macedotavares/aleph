@@ -103,6 +103,13 @@ export class VectorIndex {
     this.data.set(v, slot * this.dimensions)
   }
 
+  /** A block's stored vector, or undefined when it has none. */
+  get(blockId: string): Float32Array | undefined {
+    const slot = this.slots.get(blockId)
+    if (slot === undefined) return undefined
+    return this.data.subarray(slot * this.dimensions, (slot + 1) * this.dimensions)
+  }
+
   /** The last slot moves into the freed one, so the array stays dense. */
   delete(blockId: string): void {
     const slot = this.slots.get(blockId)

@@ -24,6 +24,7 @@ import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordConver
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
+import { RelatedSection } from './RelatedSection.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
@@ -1858,6 +1859,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             onHoist={hoist}
             onNavigateAbsolute={navigateAbsolute}
           />
+        )}
+        {hoistedBlockId !== rootId && (
+          // The blocks nearest the page in meaning that nothing ties to it (RB1).
+          <RelatedSection key={`related-${hoistedBlockId}`} blockId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
         )}
       </OutlinerShell>
     </LibraryFilterContext.Provider>

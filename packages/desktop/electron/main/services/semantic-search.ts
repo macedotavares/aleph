@@ -12,6 +12,8 @@ import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 
 export interface SemanticIndex {
   search(query: string, limit: number): Promise<SemanticHit[]>
+  /** The blocks nearest a page's rank vector (RB1): its own and its descendants', a level a list. */
+  related(blockId: string, levels: string[][], decay: number, limit: number): Promise<SemanticHit[]>
   status(): Promise<SemanticStatus>
   /** The index changed (a save); the worker embeds what did. */
   changed(): void
@@ -87,7 +89,12 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
 
   const delay = setTimeout(start, options.startDelayMs)
 
-  function ask(message: { type: 'search'; query: string; limit: number } | { type: 'status' }): Promise<WorkerReply> {
+  function ask(
+    message:
+      | { type: 'search'; query: string; limit: number }
+      | { type: 'related'; blockId: string; levels: string[][]; decay: number; limit: number }
+      | { type: 'status' },
+  ): Promise<WorkerReply> {
     if (start() === null) return Promise.reject(new Error(failure ?? 'The semantic index is not running'))
     const id = nextId++
     return new Promise((resolve, reject) => {
@@ -99,6 +106,11 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   return {
     async search(query, limit) {
       const reply = await ask({ type: 'search', query, limit })
+      if (reply.type === 'error') throw new Error(reply.message)
+      return reply.type === 'search' ? reply.hits : []
+    },
+    async related(blockId, levels, decay, limit) {
+      const reply = await ask({ type: 'related', blockId, levels, decay, limit })
       if (reply.type === 'error') throw new Error(reply.message)
       return reply.type === 'search' ? reply.hits : []
     },
