@@ -178,7 +178,11 @@ yours.
   "Homem de Tal". A tag is its name, so the port's `#bug` is that tag, and
   making it extend `#backlog` turns both rows into tasks, listed under
   Open bugs. Take the tag off them first, or say so and the port uses
-  another name.
+  another name. Your answer, 2026-10-19: the port takes it off both. It
+  does, before it builds, and refuses when any other row carries `#bug`;
+  "Homem de Tal", untagged, leaves the Library for its day, 2026-10-04.
+  Checked on today's file: 49 items made, 49 open in `TASKS.md`, 49 found
+  when loaded again, and the round trip holds.
 - **The run**: with Aleph on this session's build (LR1 reloads the file
   as it changes), or quit, in Terminal.app:
   `cd ~/Documents/claude/aleph/packages/desktop && pnpm port-backlog --write`.

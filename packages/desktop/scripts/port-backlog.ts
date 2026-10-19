@@ -35,6 +35,7 @@ import {
   createPropertyDefinition,
   getOrCreateTagBlock,
   getPropertyDefinitions,
+  removeTag,
   setBlockNote,
   syncTagTemplate,
   updatePropertyDefinition,
@@ -54,6 +55,11 @@ const NEXT_UP = '7383dff7-27b6-416d-b6d2-a0b520145638'
 const OPEN = 'ce02497f-6d82-4483-ab15-6e1b57cae8c4'
 const PARKED = 'f4604e28-39ce-41b2-9426-eb8443443f26'
 const DONE = '5ac5c530-957b-4655-b05a-fae7f93f658f'
+
+// The two rows the workspace had tagged #bug before the port, "For you, any
+// time before S1: …" and "Homem de Tal": they lose the tag, which becomes
+// the backlog's, at your word (2026-10-19).
+const OLD_BUGS = ['703bdd94-4aed-4af0-8b35-ecfa57910a6a', '21bf4581-ad7e-4e21-aec1-17059b6c8ab0']
 
 /** The type tags, each extending #backlog, with their colours. */
 const TYPES = {
@@ -282,6 +288,10 @@ export function port(ctx: Ctx, backlog: Backlog): { items: number } {
     }
   }
   if (children(OPEN) + children(PARKED) + children(NEXT_UP) > 0) throw new Error('✅ Tasks holds items already: the port runs once')
+
+  for (const id of OLD_BUGS) removeTag(ctx, id, 'bug')
+  const bugged = ctx.db.prepare(`SELECT COUNT(*) FROM block_tags WHERE tag = 'bug'`).pluck().get() as number
+  if (bugged > 0) throw new Error(`${bugged} other row(s) carry #bug: each would become a backlog task`)
 
   const fields = makeTagsAndFields(ctx)
   let items = 0
