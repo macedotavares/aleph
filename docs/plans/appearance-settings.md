@@ -148,3 +148,68 @@ machines (localStorage only, like the theme).
    clamped. The cost, on record: a heavily saturated tint colours surfaces
    and rules while text keeps the designed tint at the new hue, and the
    accent strip is thin around hue 170.
+
+## Five strips (2026-10-19, autopilot)
+
+Your answers of 2026-10-09 and 2026-10-18 (TASKS.md, Styling): two hue
+controls and a vividness each, and a depth for the chrome, five strips,
+each bounded by the AA floors (4.5:1 for text on the accent, 3:1 for the
+accent on the chrome); vividness drives chroma, lightness yielding where it
+must; one setting for both themes, mapped into each; the depth sets how far
+the light chrome sits from white at any vividness, white the default, and
+in dark how deep the greys go. A near-grey chrome with a vivid accent stays
+possible. Built by the autopilot, with screenshots of both themes for your
+review.
+
+**The settings.** `chromeSat` and `accentSat` keep their names and now mean
+vividness; `chromeDepth` (0–1, 0 the default) joins them. A stored record
+missing a key takes its default, so your saved red accent and greyer
+chrome load as they are, the accent more vivid at the top of its strip.
+
+**The chrome.** Vividness keeps its mapping (`--chrome-s`, 1 at the
+default, 4 at the top). The depth replaces D42's coupling: `--light-drop`
+is `depth × 0.075`, every light chrome token and the two faint inks giving
+it up together, as before; the light surface takes `depth × --chrome-s ×
+0.0075` of chroma, white at depth 0 whatever the vividness. In dark,
+`--dark-drop` is `depth × 0.05`: the chrome's greys go deeper toward black,
+the inks staying where they are. 0.075 is the most the light ramp gives
+before the muted ink on a pressed row falls under 4.5:1.
+
+**The accent.** Its chroma runs from the floor (unchanged, an accent stays
+an accent) to a ceiling that is now the most chroma the hue reaches at any
+lightness the floors allow, in both themes (the dark one 0.749 of the light
+one's, at +6°, as designed). Its lightness stays the designed one (0.475,
+0.7008) until that chroma doesn't fit there, and then moves to the nearest
+lightness where it does: `--accent-l` and `--accent-l-dark`, the hover and
+pressed steps keeping their offsets. The floors bound the lightness against
+the chrome at its least favourable depth, so every point of each strip is
+valid against every point of the others, as the pads were: in light, white
+text on the accent at 4.5:1 and the accent at 3:1 on the deepest pressed
+row; in dark, the near-black text at 4.5:1 and the accent at 3:1 on the
+lightest pressed row. Links are text in the hover step, so it holds 4.5:1
+on the pages too. The label on the accent never needs to flip. The
+default lands where it is today (L 0.475, C 0.189 at 272°).
+
+**The strips.** `ColorStrip` (`.color-strip`), one 1D control in place of
+the pad: a rounded bar painted on a canvas with the colours its values
+give, a round thumb in the colour at the value, pointer drag and the arrow
+keys (Shift for a bigger step), Home and End. Each is a `SettingsRow`, the
+label on the left, the strip on the right: Chrome hue, Chrome vividness,
+Chrome depth, Accent hue, Accent vividness. The hue strips show the hues at
+the colour's own vividness (the chrome's at a readable lightness, with a
+floor of chroma so the hues still read at grey); the depth strip shows the
+ground from white to its deepest, in the theme on screen. Save, Revert and
+Use defaults stay the group's.
+
+**States and motion.** Rest; hover (the pointer); focused (`--focus-ring`);
+dragging (the thumb under the pointer, the app re-tinting live); nothing
+disabled. The thumb follows the pointer and the keys with no tween, as the
+pad's did: direct manipulation.
+
+**Tests.** `appearance-color.test.ts`: the default reproduces the designed
+palette; across hues, vividness, depth and chrome vividness, the text on
+the accent holds 4.5:1 and the accent 3:1 on every chrome surface it sits
+on, in both themes; ink and muted ink hold 4.5:1 on the chrome at every
+depth; the ceiling sits above the floor; a stored record without a depth
+loads. `SettingsPane.test.tsx` drives a strip from the keyboard;
+`e2e/settings-appearance.spec.ts` drives the pixels.

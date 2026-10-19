@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
-import { DEFAULT_APPEARANCE } from '@aleph/shared'
+import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import { THEME_LABELS, useTheme, type ThemePreference } from '../../hooks/useTheme.js'
 import { sameAppearance, type useAppearance } from '../../hooks/useAppearance.js'
-import { accentChroma, oklchToRgb } from '../../lib/appearance-color.js'
+import { accentColour, chromeSurface, oklchToRgb, type Oklch } from '../../lib/appearance-color.js'
 import { useTextSettings } from '../../hooks/useTextSettings.js'
 import { setSpellcheck, useSpellcheck } from '../../lib/spellcheck.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
 import { Icon } from '../Icon.js'
-import { ColorPad } from './ColorPad.js'
+import { ColorStrip } from './ColorStrip.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Appearance (docs/plans/appearance-settings.md, text-settings.md).
 // The theme, the text settings and spellcheck apply at once and stay; the
 // chrome tint and the accent preview live and wait for Save, their group's
 // own buttons. The draft lives in the pane, so it outlasts a visit to
-// another section and goes when the pane closes unsaved.
+// another section and goes when the pane closes unsaved. The colours are
+// five strips (docs/plans/appearance-settings.md, Five strips).
 
 // The text settings' steps (E2): the faces by name, as the user named them.
 const FACES = [
@@ -44,10 +45,10 @@ const THEME_ICONS: Record<ThemePreference, ReactElement> = {
   dark: <Icon name="weather_moon" size={16} />,
 }
 
-/* The dark accent's placement against the light one; keep in step with
-   tokens.css and appearance-color.ts. */
-const DARK_ACCENT_SCALE = 0.749
-const DARK_ACCENT_ROTATE = 6
+const rgb = (o: Oklch): [number, number, number] => oklchToRgb(o.l, o.c, o.h)
+const degrees = (hue: number) => `${Math.round(hue)}°`
+const percent = (t: number) => `${Math.round(t * 100)}%`
+const toHue = (t: number) => Math.min(359.99, t * 360)
 
 /** Which palette the window is drawing right now, following the OS when asked to. */
 function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
@@ -70,34 +71,29 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
   const { appearance, dirty, preview, save, discard } = draft
   const theme = useEffectiveTheme(preference)
 
-  /* The tint pad draws at a readable lightness per theme — the real chrome
-     is far too subtle to pick from — and the live app shows the truth. */
-  const tintColorAt = useMemo(() => {
-    const l = theme === 'light' ? 0.8 : 0.45
-    return (h: number, s: number): [number, number, number] => oklchToRgb(l, s * 0.13, h)
-  }, [theme])
-
-  /* The accent pad draws the accent itself, at the active theme's fixed
-     lightness. Its saturation axis is the safe strip per hue (floor to
-     two-theme gamut ceiling, lib/appearance-color.ts), so every point it
-     offers is valid under every tint — the pads never constrain each
-     other. */
-  const accentColorAt = useMemo(() => {
-    return (h: number, s: number): [number, number, number] => {
-      const c = accentChroma(h, s)
-      return theme === 'light'
-        ? oklchToRgb(0.475, c, h)
-        : oklchToRgb(0.7008, c * DARK_ACCENT_SCALE, h + DARK_ACCENT_ROTATE)
-    }
-  }, [theme])
-
-  const onTint = useCallback(
-    (hue: number, sat: number) => preview({ ...appearance, chromeHue: hue, chromeSat: sat }),
-    [appearance, preview],
+  /* The chrome's hue and vividness strips draw at a readable lightness per
+     theme (the real chrome is far too subtle to pick from, and the live app
+     shows the truth); the hue strip keeps a floor of chroma, so its hues
+     read with the chrome at grey. The depth strip draws the page itself, from
+     white (or the designed dark) to its deepest, in the theme on screen. */
+  const { chromeHue, chromeSat, accentHue, accentSat } = appearance
+  const readableL = theme === 'light' ? 0.8 : 0.45
+  const chromeHueAt = useCallback(
+    (t: number) => oklchToRgb(readableL, Math.max(0.04, chromeSat * 0.13), toHue(t)),
+    [readableL, chromeSat],
   )
+  const chromeSatAt = useCallback((t: number) => oklchToRgb(readableL, t * 0.13, chromeHue), [readableL, chromeHue])
+  const chromeDepthAt = useCallback(
+    (t: number) => rgb(chromeSurface('surface', theme, { ...DEFAULT_APPEARANCE, chromeHue, chromeSat, chromeDepth: t })),
+    [theme, chromeHue, chromeSat],
+  )
+  /* The accent strips draw the accent itself, in the theme on screen, its
+     lightness yielding where its chroma needs (lib/appearance-color.ts). */
+  const accentHueAt = useCallback((t: number) => rgb(accentColour(toHue(t), accentSat, theme)), [accentSat, theme])
+  const accentSatAt = useCallback((t: number) => rgb(accentColour(accentHue, t, theme)), [accentHue, theme])
 
-  const onAccent = useCallback(
-    (hue: number, sat: number) => preview({ ...appearance, accentHue: hue, accentSat: sat }),
+  const set = useCallback(
+    (patch: Partial<AppearanceSettings>) => preview({ ...appearance, ...patch }),
     [appearance, preview],
   )
 
@@ -174,22 +170,49 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           </>
         }
       >
-        <SettingsRow label="Chrome tint" stacked>
-          <ColorPad
-            hue={appearance.chromeHue}
-            sat={appearance.chromeSat}
-            onChange={onTint}
-            colorAt={tintColorAt}
-            label="Chrome tint: hue and saturation"
+        <SettingsRow label="Chrome hue">
+          <ColorStrip
+            value={chromeHue / 360}
+            onChange={(t) => set({ chromeHue: toHue(t) })}
+            colorAt={chromeHueAt}
+            label="Chrome hue"
+            valueText={degrees(chromeHue)}
           />
         </SettingsRow>
-        <SettingsRow label="Accent" stacked>
-          <ColorPad
-            hue={appearance.accentHue}
-            sat={appearance.accentSat}
-            onChange={onAccent}
-            colorAt={accentColorAt}
-            label="Accent: hue and saturation"
+        <SettingsRow label="Chrome vividness">
+          <ColorStrip
+            value={chromeSat}
+            onChange={(t) => set({ chromeSat: t })}
+            colorAt={chromeSatAt}
+            label="Chrome vividness"
+            valueText={percent(chromeSat)}
+          />
+        </SettingsRow>
+        <SettingsRow label="Chrome depth" description="How far the chrome steps from white, or how deep its greys go in the dark.">
+          <ColorStrip
+            value={appearance.chromeDepth}
+            onChange={(t) => set({ chromeDepth: t })}
+            colorAt={chromeDepthAt}
+            label="Chrome depth"
+            valueText={percent(appearance.chromeDepth)}
+          />
+        </SettingsRow>
+        <SettingsRow label="Accent hue">
+          <ColorStrip
+            value={accentHue / 360}
+            onChange={(t) => set({ accentHue: toHue(t) })}
+            colorAt={accentHueAt}
+            label="Accent hue"
+            valueText={degrees(accentHue)}
+          />
+        </SettingsRow>
+        <SettingsRow label="Accent vividness">
+          <ColorStrip
+            value={accentSat}
+            onChange={(t) => set({ accentSat: t })}
+            colorAt={accentSatAt}
+            label="Accent vividness"
+            valueText={percent(accentSat)}
           />
         </SettingsRow>
       </SettingsGroup>

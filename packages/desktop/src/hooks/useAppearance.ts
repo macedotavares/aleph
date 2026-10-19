@@ -13,7 +13,10 @@ function readStored(): AppearanceSettings {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw !== null) {
       const parsed: unknown = JSON.parse(raw)
-      if (isAppearanceSettings(parsed)) return parsed
+      // A key the record was saved without takes its default: the depth
+      // came after the first records (2026-10-19).
+      const merged: unknown = typeof parsed === 'object' && parsed !== null ? { ...DEFAULT_APPEARANCE, ...parsed } : parsed
+      if (isAppearanceSettings(merged)) return merged
     }
   } catch {
     // A private window, cleared site data and a stale shape all land here.
@@ -23,7 +26,7 @@ function readStored(): AppearanceSettings {
 }
 
 /**
- * Write the four knobs tokens.css derives the palette from. At the defaults
+ * Write the knobs tokens.css derives the palette from. At the defaults
  * the properties come off instead, so the stylesheet's own values rule and
  * the DOM carries no redundant style.
  */
@@ -41,6 +44,7 @@ export function sameAppearance(a: AppearanceSettings, b: AppearanceSettings): bo
   return (
     a.chromeHue === b.chromeHue &&
     a.chromeSat === b.chromeSat &&
+    a.chromeDepth === b.chromeDepth &&
     a.accentHue === b.accentHue &&
     a.accentSat === b.accentSat
   )
@@ -50,7 +54,7 @@ export function sameAppearance(a: AppearanceSettings, b: AppearanceSettings): bo
  * The chrome tint and accent, chosen in Settings → Appearance
  * (docs/plans/appearance-settings.md). Edits PREVIEW on the live chrome and
  * persist only on Save; closing the pane without saving discards them.
- * Every point of either pad is valid with every point of the other
+ * Every point of each strip is valid with every point of the others
  * (lib/appearance-color.ts), so nothing here clamps.
  */
 export function useAppearance(): {

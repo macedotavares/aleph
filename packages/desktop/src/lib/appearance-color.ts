@@ -1,12 +1,14 @@
 /**
  * The colour math behind Settings → Appearance
- * (docs/plans/appearance-settings.md).
+ * (docs/plans/appearance-settings.md, Five strips).
  *
- * tokens.css derives every chromatic token from four custom properties; this
- * module maps the stored `AppearanceSettings` (hues in degrees, saturations
- * normalized 0–1) onto them, renders the pads, and holds the guardrails that
- * keep a tint/accent pair readable. All of it is OKLCH: the token file fixes
- * every lightness, so the user's two dimensions are hue and chroma.
+ * tokens.css derives every chromatic token from a few custom properties;
+ * this module maps the stored `AppearanceSettings` (hues in degrees, the
+ * vividnesses and the depth normalized 0–1) onto them, paints the strips,
+ * and holds the floors that keep every combination readable. All of it is
+ * OKLCH. The chrome's lightness moves only with the depth; the accent's
+ * stays where it was designed until its chroma doesn't fit there, and then
+ * moves as little as it must, within the AA floors.
  */
 
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
@@ -85,80 +87,181 @@ export function wcagContrast(a: Oklch, b: Oklch): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
-/* ── The mapping from settings to token knobs ──────────────────────────── */
+/** WCAG 2 relative luminance of an in-gamut OKLCH colour. */
+function luminance(o: Oklch): number {
+  const [r, g, b] = oklchToLinearSrgb(o.l, o.c, o.h).map(v => Math.min(1, Math.max(0, v)))
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+}
 
-/* The lightnesses tokens.css fixes for the colours the guardrails compare:
-   the accent and the muted ink, per theme, plus the dark accent's measured
-   scale and rotation. Keep in step with tokens.css. */
-const ACCENT_L_LIGHT = 0.475
-const ACCENT_L_DARK = 0.7008
-const DARK_ACCENT_SCALE = 0.749
-const DARK_ACCENT_ROTATE = 6
-const INK_MUTED = { light: { l: 0.4622, c: 0.0309 }, dark: { l: 0.7106, c: 0.029 } }
+function ratio(la: number, lb: number): number {
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
 
-/** `--chrome-s`: 1 is the palette as designed; the designed sat is 0.25. */
+/* ── The chrome ────────────────────────────────────────────────────────── */
+
+export type Theme = 'light' | 'dark'
+
+/** `--chrome-s`: 1 is the palette as designed; the designed vividness is 0.25. */
 export function chromeMultiplier(chromeSat: number): number {
   return chromeSat / DEFAULT_APPEARANCE.chromeSat
 }
 
 /**
- * How far past the designed saturation the tint is: 0 up to the default,
- * 3 at the top of the pad. The light theme spends it on lightness, since
- * near white there is no room for colour: every light chrome token and
- * the two faint inks give up 0.02 of lightness per step, 0.06 at the top,
- * so the steps between them and the faint inks' contrast hold, and the
- * colour gets room to show. tokens.css holds the same formula.
+ * The depth's reach (Miguel's answer of 2026-10-18): how far the light
+ * chrome steps down from white, every light chrome token and the two faint
+ * inks together, and how much deeper the dark chrome's greys go. 0.075 is
+ * the most the light ramp gives before the muted ink on a pressed row falls
+ * under 4.5:1. tokens.css holds the same numbers.
  */
-export function chromeOver(chromeSat: number): number {
-  return Math.max(0, chromeMultiplier(chromeSat) - 1)
+export const LIGHT_DEPTH = 0.075
+export const DARK_DEPTH = 0.05
+
+export function lightDrop(depth: number): number {
+  return depth * LIGHT_DEPTH
 }
 
-/** The light theme's lightness given up at this saturation (tokens.css). */
-export function lightDrop(chromeSat: number): number {
-  return chromeOver(chromeSat) * 0.02
+export function darkDrop(depth: number): number {
+  return depth * DARK_DEPTH
+}
+
+/** The chrome surfaces' designed lightness and chroma, per theme (tokens.css). */
+export const CHROME_SURFACES = {
+  ground: { light: [0.977, 0.004], dark: [0.1924, 0.0102] },
+  surface: { light: [1, 0], dark: [0.2285, 0.0136] },
+  sunken: { light: [0.9596, 0.0067], dark: [0.1743, 0.0105] },
+  hover: { light: [0.9569, 0.008], dark: [0.2632, 0.0168] },
+  active: { light: [0.9339, 0.0134], dark: [0.2968, 0.0199] },
+} as const satisfies Record<string, Record<Theme, readonly [number, number]>>
+
+export type ChromeSurface = keyof typeof CHROME_SURFACES
+
+/**
+ * A chrome surface under these settings. The light `--surface` is white at
+ * depth 0 whatever the vividness, near white having no room for colour, and
+ * takes `depth × --chrome-s × 0.0075` of chroma as it steps down.
+ */
+export function chromeSurface(name: ChromeSurface, theme: Theme, s: AppearanceSettings): Oklch {
+  const [l, c] = CHROME_SURFACES[name][theme]
+  const m = chromeMultiplier(s.chromeSat)
+  if (theme === 'dark') return { l: l - darkDrop(s.chromeDepth), c: m * c, h: s.chromeHue }
+  const chroma = name === 'surface' ? s.chromeDepth * m * 0.0075 : m * c
+  return { l: l - lightDrop(s.chromeDepth), c: chroma, h: s.chromeHue }
+}
+
+/* ── The accent ────────────────────────────────────────────────────────── */
+
+/* The accent's designed placement per theme: its lightness, the dark one's
+   scale and rotation against the light, the label on it, and the offset of
+   the hover step, which is also the links' ink. Keep in step with
+   tokens.css. */
+const ACCENT = {
+  light: { l: 0.475, scale: 1, rotate: 0, on: 1, linkDl: -0.0586, linkScale: 0.895 },
+  dark: { l: 0.7008, scale: 0.749, rotate: 6, on: 0.0075, linkDl: 0.0589, linkScale: 0.6 / 0.749 },
+} as const
+// `on` is the label's luminance: #ffffff, and #14151c in dark.
+
+/* The washes the accent sits on as a selected thing's ground (tokens.css). */
+const WASHES = { light: [0.9514, 0.9218], dark: [0.2693, 0.3057] } as const
+
+/**
+ * The greys the accent must stand on, per theme, at the depth least
+ * favourable to it: the deepest light chrome, the lightest dark one. With
+ * the floors met there, every depth is safe, so the strips never constrain
+ * each other. Chroma is left out: at these tints it moves the ratio by a
+ * few hundredths, which the margins below absorb, and the test sweeps the
+ * tinted surfaces themselves.
+ */
+function standOn(theme: Theme): { all: number[]; pages: number[] } {
+  const depth = theme === 'light' ? 1 : 0
+  const grey = (l: number): number => luminance({ l, c: 0, h: 0 })
+  const drop = theme === 'light' ? lightDrop(depth) : darkDrop(depth)
+  const pages = (['ground', 'surface', 'sunken', 'hover'] as const).map(n => grey(CHROME_SURFACES[n][theme][0] - drop))
+  const all = [...pages, grey(CHROME_SURFACES.active[theme][0] - drop), ...WASHES[theme].map(grey)]
+  return { all, pages }
+}
+const STAND_ON = { light: standOn('light'), dark: standOn('dark') }
+
+/* The floors (Miguel's answer of 2026-10-09): 4.5:1 for the label on the
+   accent, 3:1 for the accent on the chrome; and the links, which are text in
+   the hover step, 4.5:1 on the pages. A small margin covers the tint. */
+const TEXT_FLOOR = 4.5 + 0.1
+const UI_FLOOR = 3 + 0.1
+
+/** Whether an accent at this lightness and chroma meets every floor in this theme. */
+function meetsFloors(theme: Theme, l: number, c: number, h: number): boolean {
+  const a = ACCENT[theme]
+  if (!isInGamut(l, c, h)) return false
+  const lum = luminance({ l, c, h })
+  if (ratio(lum, a.on) < TEXT_FLOOR) return false
+  const stand = STAND_ON[theme]
+  if (stand.all.some(g => ratio(lum, g) < UI_FLOOR)) return false
+  const link = luminance({ l: l + a.linkDl, c: c * a.linkScale, h })
+  return stand.pages.every(g => ratio(link, g) >= TEXT_FLOOR)
+}
+
+const L_STEP = 0.0025
+const L_RANGE: readonly [number, number] = [0.3, 0.97]
+
+/**
+ * The most chroma this theme's accent reaches at this hue, at any lightness
+ * the floors allow. Cached by hue: the strips paint every hue.
+ */
+const ceilingCache: Record<Theme, Map<number, number>> = { light: new Map(), dark: new Map() }
+function themeCeiling(theme: Theme, h: number): number {
+  const key = Math.round(h * 4) / 4
+  const cached = ceilingCache[theme].get(key)
+  if (cached !== undefined) return cached
+  let best = 0
+  for (let l = L_RANGE[0]; l <= L_RANGE[1]; l += L_STEP) {
+    let c = maxChroma(l, key) * 0.995
+    // Chroma moves the luminance a little at a fixed lightness, so a point on
+    // the gamut's edge may miss a floor that a step less meets.
+    while (c > best && !meetsFloors(theme, l, c, key)) c -= 0.004
+    if (c > best) best = c
+  }
+  ceilingCache[theme].set(key, best)
+  return best
+}
+
+/** The lightness nearest the designed one at which this chroma meets every floor. */
+function accentLightness(theme: Theme, h: number, c: number): number {
+  const home = ACCENT[theme].l
+  if (meetsFloors(theme, home, c, h)) return home
+  for (let d = L_STEP; d <= 0.7; d += L_STEP) {
+    if (home - d >= L_RANGE[0] && meetsFloors(theme, home - d, c, h)) return home - d
+    if (home + d <= L_RANGE[1] && meetsFloors(theme, home + d, c, h)) return home + d
+  }
+  return home
 }
 
 /**
- * The light `--surface`, the outline page and every raised panel:
- * paper-white up to the default saturation, then a tinted paper whose
- * chroma gains 0.01 per step, 0.03 at the top, what the tightest hues
- * (orange, violet) have room for at that lightness.
- */
-export function lightSurface(chromeHue: number, chromeSat: number): Oklch {
-  return { l: 1 - lightDrop(chromeSat), c: chromeOver(chromeSat) * 0.01, h: chromeHue }
-}
-
-/**
- * The accent axis is a SAFE STRIP per hue: saturation 0 sits on the floor
- * below, 1 on the two-theme sRGB gamut ceiling, so every point of the
- * accent pad is valid against every point of the tint pad and the two
- * controls never constrain each other (the user's ask, 2026-10-01 — no
- * pulling, no excluded region).
+ * The accent's chroma runs, per hue, from a floor to a ceiling, and every
+ * point between is valid under every chrome (the strips never constrain
+ * each other, Miguel's answer of 2026-10-01).
  *
- * The ceiling honours the gamut in BOTH themes: the dark accent is the
- * light chroma × 0.749 at its own lightness and hue, and near-blue hues run
- * out of gamut there first.
+ * The ceiling is the most chroma the hue reaches in BOTH themes at a
+ * lightness the floors allow: the dark accent is the light chroma × 0.749
+ * at +6°, as designed.
  *
  * The floor keeps the accent an accent. Never grey (0.05), and — where the
  * gamut allows a strip of at least 0.02 above it — at least ~3/2 JNDs of
- * chroma off the muted ink in both themes. The inks keep their designed
- * chroma whatever the tint (tokens.css), so this worst case (the tint's hue
- * on the accent's) is a CONSTANT, which is what makes the strip safe
- * against every tint: at ΔEok 0.03 it works out to
- * `inkC + sqrt(0.03² − ΔL²)` per theme, the dark theme binding through the
- * 0.749 scale.
+ * chroma off the muted ink in both themes, at the designed lightnesses. The
+ * inks keep their designed chroma whatever the tint (tokens.css), so this
+ * worst case (the tint's hue on the accent's) is a constant: at ΔEok 0.03 it
+ * works out to `inkC + sqrt(0.03² − ΔL²)` per theme, the dark theme binding
+ * through the 0.749 scale.
  */
+const INK_MUTED = { light: { l: 0.4622, c: 0.0309 }, dark: { l: 0.7106, c: 0.029 } }
 const SEPARATION = 0.03
 const INK_SAFE_CHROMA = Math.max(
-  INK_MUTED.light.c + Math.sqrt(SEPARATION ** 2 - (ACCENT_L_LIGHT - INK_MUTED.light.l) ** 2),
-  (INK_MUTED.dark.c + Math.sqrt(SEPARATION ** 2 - (ACCENT_L_DARK - INK_MUTED.dark.l) ** 2)) /
-    DARK_ACCENT_SCALE,
+  INK_MUTED.light.c + Math.sqrt(SEPARATION ** 2 - (ACCENT.light.l - INK_MUTED.light.l) ** 2),
+  (INK_MUTED.dark.c + Math.sqrt(SEPARATION ** 2 - (ACCENT.dark.l - INK_MUTED.dark.l) ** 2)) / ACCENT.dark.scale,
 )
 
 export function accentCeiling(accentHue: number): number {
   return Math.min(
-    maxChroma(ACCENT_L_LIGHT, accentHue),
-    maxChroma(ACCENT_L_DARK, accentHue + DARK_ACCENT_ROTATE) / DARK_ACCENT_SCALE,
+    themeCeiling('light', accentHue),
+    themeCeiling('dark', accentHue + ACCENT.dark.rotate) / ACCENT.dark.scale,
   )
 }
 
@@ -171,12 +274,24 @@ export function accentChroma(accentHue: number, accentSat: number): number {
   return floor + accentSat * (accentCeiling(accentHue) - floor)
 }
 
+/** The accent in each theme: the light chroma, and each theme's own lightness. */
+export function accentColour(accentHue: number, accentSat: number, theme: Theme): Oklch {
+  const c = accentChroma(accentHue, accentSat)
+  const a = ACCENT[theme]
+  const h = accentHue + a.rotate
+  const chroma = c * a.scale
+  return { l: accentLightness(theme, h, chroma), c: chroma, h }
+}
+
 /** The custom properties tokens.css derives everything from. */
 export function appearanceToCss(s: AppearanceSettings): Record<string, string> {
   return {
     '--chrome-h': String(s.chromeHue),
     '--chrome-s': chromeMultiplier(s.chromeSat).toFixed(4),
+    '--chrome-depth': s.chromeDepth.toFixed(4),
     '--accent-h': String(s.accentHue),
     '--accent-c': accentChroma(s.accentHue, s.accentSat).toFixed(4),
+    '--accent-l': accentColour(s.accentHue, s.accentSat, 'light').l.toFixed(4),
+    '--accent-l-dark': accentColour(s.accentHue, s.accentSat, 'dark').l.toFixed(4),
   }
 }

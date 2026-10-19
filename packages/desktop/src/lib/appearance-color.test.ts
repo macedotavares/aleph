@@ -1,25 +1,28 @@
-// The appearance maths (docs/plans/appearance-settings.md): the defaults
-// must reproduce the palette as designed, and the two pads must be mutually
-// safe — the accent's axis is a per-hue strip whose every point is valid
-// under every tint, so the controls never constrain each other (revised
-// 2026-10-01 from the earlier pull-the-other guardrail, at Miguel's word).
+// The appearance maths (docs/plans/appearance-settings.md, Five strips):
+// the defaults must reproduce the palette as designed, and the five strips
+// must be mutually safe — every point of each is valid with every point of
+// the others, within the AA floors (Miguel's answers of 2026-10-01,
+// 2026-10-09 and 2026-10-18), so the controls never constrain each other.
 
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import {
+  CHROME_SURFACES,
   accentCeiling,
   accentChroma,
+  accentColour,
   accentFloor,
   appearanceToCss,
-  chromeMultiplier,
-  lightDrop,
+  chromeSurface,
   deltaEok,
   isInGamut,
-  lightSurface,
+  lightDrop,
   maxChroma,
   oklchToRgb,
   wcagContrast,
+  type ChromeSurface,
   type Oklch,
+  type Theme,
 } from './appearance-color.js'
 
 /** The pre-settings palette, as hex, against what the knobs now derive. */
@@ -53,8 +56,11 @@ describe('the default knobs reproduce the designed palette', () => {
     const css = appearanceToCss(DEFAULT_APPEARANCE)
     expect(css['--chrome-h']).toBe('282')
     expect(Number(css['--chrome-s'])).toBeCloseTo(1, 4)
+    expect(Number(css['--chrome-depth'])).toBe(0)
     expect(css['--accent-h']).toBe('272')
     expect(Number(css['--accent-c'])).toBeCloseTo(0.189, 3)
+    expect(Number(css['--accent-l'])).toBe(0.475)
+    expect(Number(css['--accent-l-dark'])).toBe(0.7008)
   })
 
   it.each(LEGACY)('$name stays within a few channel steps of $hex', ({ hex, derived }) => {
@@ -81,15 +87,16 @@ describe('gamut', () => {
   it('the whole accent strip stays inside sRGB, in either theme', () => {
     for (let h = 0; h < 360; h += 15) {
       for (const sat of [0, 0.5, 1]) {
-        const c = accentChroma(h, sat)
-        expect(isInGamut(0.475, c, h), `light h=${h} sat=${sat}`).toBe(true)
-        expect(isInGamut(0.7008, c * 0.749, h + 6), `dark h=${h} sat=${sat}`).toBe(true)
+        for (const theme of ['light', 'dark'] as const) {
+          const a = accentColour(h, sat, theme)
+          expect(isInGamut(a.l, a.c, a.h), `${theme} h=${h} sat=${sat}`).toBe(true)
+        }
       }
     }
   })
 })
 
-describe('the accent strip is safe against every tint, on its own', () => {
+describe('the accent strip', () => {
   it('never dips to grey and always offers some range', () => {
     for (let h = 0; h < 360; h += 5) {
       const floor = accentFloor(h)
@@ -107,75 +114,126 @@ describe('the accent strip is safe against every tint, on its own', () => {
     for (let h = 0; h < 360; h += 5) {
       const floor = accentFloor(h)
       if (floor >= accentCeiling(h) - 0.02 - 1e-9) continue // gamut-limited hue
-      const light = deltaEok(
-        { l: 0.475, c: floor, h },
-        { l: 0.4622, c: 0.0309, h },
-      )
-      const dark = deltaEok(
-        { l: 0.7008, c: floor * 0.749, h: h + 6 },
-        { l: 0.7106, c: 0.029, h: h + 6 },
-      )
-      expect(light, `light h=${h}`).toBeGreaterThanOrEqual(0.0299)
-      expect(dark, `dark h=${h}`).toBeGreaterThanOrEqual(0.0299)
+      const light = accentColour(h, 0, 'light')
+      const dark = accentColour(h, 0, 'dark')
+      expect(deltaEok(light, { l: 0.4622, c: 0.0309, h }), `light h=${h}`).toBeGreaterThanOrEqual(0.0299)
+      expect(deltaEok(dark, { l: 0.7106, c: 0.029, h: h + 6 }), `dark h=${h}`).toBeGreaterThanOrEqual(0.0299)
     }
+  })
+
+  it('gives a vivid red more chroma than its designed lightness holds, the lightness yielding', () => {
+    // Miguel's red (13.6°) at the top of its strip: "even at the top of the
+    // band, accent colours look too bland" (TASKS.md, 2026-10-06).
+    const red = accentColour(13.6, 1, 'light')
+    expect(red.c).toBeGreaterThan(maxChroma(0.475, 13.6) + 0.02)
+    expect(red.l).toBeGreaterThan(0.475)
+  })
+
+  it('keeps the designed lightness until the chroma needs another', () => {
+    const lapis = accentColour(272, DEFAULT_APPEARANCE.accentSat, 'light')
+    expect(lapis.l).toBe(0.475)
+    expect(lapis.c).toBeCloseTo(0.189, 3)
+    const dark = accentColour(272, DEFAULT_APPEARANCE.accentSat, 'dark')
+    expect(dark.l).toBe(0.7008)
+    expect(dark.h).toBe(278)
   })
 })
 
-describe('contrast holds over the whole control space, with nothing clamped', () => {
+/* WCAG luminance of an sRGB hex, for the labels on the accent. */
+function hexLuminance(hex: string): number {
+  const lin = (v: number) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const [r, g, b] = hexToRgb(hex)
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+function luminanceOf(o: Oklch): number {
+  return hexLuminance('#' + oklchToRgb(o.l, o.c, o.h).map(v => v.toString(16).padStart(2, '0')).join(''))
+}
+
+const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+
+describe('the floors hold over the whole control space, with nothing clamped', () => {
   const settings: AppearanceSettings[] = []
   for (let chromeHue = 0; chromeHue < 360; chromeHue += 60) {
     for (const chromeSat of [0, 0.25, 0.6, 1]) {
-      for (let accentHue = 0; accentHue < 360; accentHue += 60) {
-        for (const accentSat of [0, 0.5, 1]) {
-          settings.push({ chromeHue, chromeSat, accentHue, accentSat })
+      for (const chromeDepth of [0, 0.5, 1]) {
+        for (let accentHue = 0; accentHue < 360; accentHue += 30) {
+          for (const accentSat of [0, 0.5, 1]) {
+            settings.push({ chromeHue, chromeSat, chromeDepth, accentHue, accentSat })
+          }
         }
       }
     }
   }
+  const SURFACES = Object.keys(CHROME_SURFACES) as ChromeSurface[]
+  const PAGES: ChromeSurface[] = ['ground', 'surface', 'sunken', 'hover']
+  const LABEL: Record<Theme, number> = { light: hexLuminance('#ffffff'), dark: hexLuminance('#14151c') }
+  const LINK = { light: { dl: -0.0586, scale: 0.895 }, dark: { dl: 0.0589, scale: 0.6 / 0.749 } }
 
-  it('every accent reads against both themes (WCAG 4.4:1)', () => {
-    // Fixed lightnesses are what carry contrast; this holds them honest over
-    // every hue and chroma the pads can produce. 4.4 rather than 4.5: the
-    // accent is UI colour (links, focus, the active thing at 15px), and the
-    // designed palette itself measures 5.4 with margin that yellows spend.
+  it.each(['light', 'dark'] as const)('%s: the label on the accent 4.5:1, the accent on the chrome 3:1, links 4.5:1', (theme) => {
     for (const s of settings) {
-      const c = accentChroma(s.accentHue, s.accentSat)
-      const lightAccent: Oklch = { l: 0.475, c, h: s.accentHue }
-      const surface = lightSurface(s.chromeHue, s.chromeSat)
-      const lightGround: Oklch = { l: 0.977 - lightDrop(s.chromeSat), c: chromeMultiplier(s.chromeSat) * 0.004, h: s.chromeHue }
-      expect(wcagContrast(lightAccent, surface), `light ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
-      expect(wcagContrast(lightAccent, lightGround)).toBeGreaterThan(4)
-      const darkAccent: Oklch = { l: 0.7008, c: c * 0.749, h: s.accentHue + 6 }
-      const darkSurface: Oklch = { l: 0.2285, c: chromeMultiplier(s.chromeSat) * 0.0136, h: s.chromeHue }
-      expect(wcagContrast(darkAccent, darkSurface), `dark ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
+      const accent = accentColour(s.accentHue, s.accentSat, theme)
+      const lum = luminanceOf(accent)
+      expect(ratio(lum, LABEL[theme]), `label ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(4.5)
+      for (const name of SURFACES) {
+        const ground = luminanceOf(chromeSurface(name, theme, s))
+        expect(ratio(lum, ground), `${name} ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(3)
+      }
+      const link = luminanceOf({ l: accent.l + LINK[theme].dl, c: accent.c * LINK[theme].scale, h: accent.h })
+      for (const name of PAGES) {
+        const page = luminanceOf(chromeSurface(name, theme, s))
+        expect(ratio(link, page), `link on ${name} ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(4.5)
+      }
     }
   })
-
-  // The tag palette is Carbon's categorical set since 2026-10-01: fixed
-  // hexes in tokens.css that no longer derive from the chrome knobs, so
-  // there is nothing parametric to hold here.
 })
 
-describe('the light tint', () => {
-  it('leaves the designed light palette as it was at the default', () => {
-    expect(lightDrop(DEFAULT_APPEARANCE.chromeSat)).toBe(0)
-    expect(lightSurface(282, DEFAULT_APPEARANCE.chromeSat)).toEqual({ l: 1, c: 0, h: 282 })
+describe('the chrome', () => {
+  it('leaves the designed palette as it was at depth 0', () => {
+    expect(lightDrop(0)).toBe(0)
+    expect(chromeSurface('surface', 'light', DEFAULT_APPEARANCE)).toEqual({ l: 1, c: 0, h: 282 })
+    expect(chromeSurface('ground', 'dark', DEFAULT_APPEARANCE)).toEqual({ l: 0.1924, c: 0.0102, h: 282 })
   })
 
-  it('spends the rest of the pad on a darker, tinted paper', () => {
-    const top = lightSurface(282, 1)
-    expect(top.l).toBeCloseTo(0.94, 6)
-    expect(top.c).toBeCloseTo(0.03, 6)
+  it('keeps the light page white at any vividness until the depth steps it down', () => {
+    const vivid = { ...DEFAULT_APPEARANCE, chromeSat: 1 }
+    expect(chromeSurface('surface', 'light', vivid)).toEqual({ l: 1, c: 0, h: 282 })
+    const deep = chromeSurface('surface', 'light', { ...vivid, chromeDepth: 1 })
+    expect(deep.l).toBeCloseTo(0.925, 6)
+    expect(deep.c).toBeCloseTo(0.03, 6)
+    // And a soft grey with no colour at all (Miguel's answer of 2026-10-18).
+    expect(chromeSurface('surface', 'light', { ...DEFAULT_APPEARANCE, chromeSat: 0, chromeDepth: 1 }).c).toBe(0)
   })
 
-  it('keeps the faint ink as legible on the tinted paper as on white', () => {
-    for (let chromeHue = 0; chromeHue < 360; chromeHue += 15) {
-      for (const chromeSat of [0.25, 0.6, 1]) {
-        const page = lightSurface(chromeHue, chromeSat)
-        const faint: Oklch = { l: 0.6488 - lightDrop(chromeSat), c: 0.0312, h: chromeHue }
-        const ink: Oklch = { l: 0.2029, c: 0.016, h: chromeHue }
-        expect(wcagContrast(faint, page), `faint ${chromeHue} ${chromeSat}`).toBeGreaterThan(3.1)
-        expect(wcagContrast(ink, page), `ink ${chromeHue} ${chromeSat}`).toBeGreaterThan(12)
+  it('takes the dark greys deeper', () => {
+    const deep = chromeSurface('ground', 'dark', { ...DEFAULT_APPEARANCE, chromeDepth: 1 })
+    expect(deep.l).toBeCloseTo(0.1424, 6)
+  })
+
+  it('keeps the inks readable on every surface at every depth', () => {
+    const inks: Record<Theme, Oklch[]> = {
+      light: [{ l: 0.2029, c: 0.016, h: 0 }, { l: 0.4622, c: 0.0309, h: 0 }],
+      dark: [{ l: 0.9366, c: 0.0121, h: 0 }, { l: 0.7106, c: 0.029, h: 0 }],
+    }
+    for (let chromeHue = 0; chromeHue < 360; chromeHue += 30) {
+      for (const chromeSat of [0, 0.25, 1]) {
+        for (const chromeDepth of [0, 0.5, 1]) {
+          const s = { ...DEFAULT_APPEARANCE, chromeHue, chromeSat, chromeDepth }
+          for (const theme of ['light', 'dark'] as const) {
+            for (const name of Object.keys(CHROME_SURFACES) as ChromeSurface[]) {
+              const ground = chromeSurface(name, theme, s)
+              for (const ink of inks[theme]) {
+                expect(wcagContrast({ ...ink, h: chromeHue }, ground), `${theme} ${name} ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(4.5)
+              }
+            }
+          }
+          // The faint ink steps down with the light page and keeps its contrast.
+          const faint: Oklch = { l: 0.6488 - lightDrop(chromeDepth), c: 0.0312, h: chromeHue }
+          expect(wcagContrast(faint, chromeSurface('surface', 'light', s)), `faint ${JSON.stringify(s)}`).toBeGreaterThan(3.1)
+        }
       }
     }
   })

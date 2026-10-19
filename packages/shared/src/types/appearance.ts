@@ -1,26 +1,32 @@
 /**
- * The user's chrome tint and accent, chosen in Settings → Appearance
- * (docs/plans/appearance-settings.md).
+ * The user's chrome and accent, chosen in Settings → Appearance
+ * (docs/plans/appearance-settings.md, Five strips).
  *
- * Hues are degrees on the OKLCH wheel. Saturations are normalized 0–1 over
- * each control's own range: the renderer maps them to chroma (and clamps the
- * accent's to the sRGB gamut at its fixed lightness), so a stored value never
- * goes stale when the mapping is tuned. One choice drives both themes —
- * Aleph sets every lightness.
+ * Hues are degrees on the OKLCH wheel. `chromeSat` and `accentSat` are the
+ * vividnesses, and `chromeDepth` how far the chrome steps from white (and,
+ * in dark, how deep its greys go), each normalized 0–1 over its strip's own
+ * range: the renderer maps them to chroma and lightness within the AA
+ * floors, so a stored value never goes stale when the mapping is tuned. One
+ * choice drives both themes.
  */
 export interface AppearanceSettings {
   chromeHue: number
   chromeSat: number
+  chromeDepth: number
   accentHue: number
   accentSat: number
 }
 
-/** Today's chrome and accent, measured from the pre-settings palette. */
+/**
+ * The designed chrome and accent: the accent's vividness is where its
+ * strip gives the designed lapis (C 0.189 at 272°, `appearance-color.ts`).
+ */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   chromeHue: 282,
   chromeSat: 0.25,
+  chromeDepth: 0,
   accentHue: 272,
-  accentSat: 0.8322,
+  accentSat: 0.5517,
 }
 
 function isUnitRange(value: unknown): value is number {
@@ -34,7 +40,13 @@ function isHue(value: unknown): value is number {
 export function isAppearanceSettings(value: unknown): value is AppearanceSettings {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Record<string, unknown>
-  return isHue(v.chromeHue) && isUnitRange(v.chromeSat) && isHue(v.accentHue) && isUnitRange(v.accentSat)
+  return (
+    isHue(v.chromeHue) &&
+    isUnitRange(v.chromeSat) &&
+    isUnitRange(v.chromeDepth) &&
+    isHue(v.accentHue) &&
+    isUnitRange(v.accentSat)
+  )
 }
 
 /**

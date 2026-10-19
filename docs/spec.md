@@ -3437,14 +3437,19 @@ Settings → Appearance, applied before the first paint and passed to the
 system so native controls match. The app's icon is the dark one, the bundle's,
 in every theme: macOS gives its highlights, shadows and size only to the
 bundle's icon (2026-10-07). Light and dark icons wait on an Icon Composer
-icon (`TASKS.md`, App & settings). The same section holds the chrome tint and
-the accent, each one 2D pad (hue across, saturation up, Aleph fixing every
-lightness): one choice drives both themes and every chromatic token derives
-from it live. The two pads are mutually safe by construction — the inks
-keep their designed chroma whatever the tint, and the accent pad's
-saturation axis is a safe strip per hue, from a never-grey floor to the
-two-theme sRGB gamut ceiling — so neither control ever constrains the
-other. The twelve tag colours keep their fixed values and names under any
+icon (`TASKS.md`, App & settings). The same section holds the colours as
+five strips (since 2026-10-19, `docs/plans/appearance-settings.md`, Five
+strips): the chrome's hue, vividness and depth, and the accent's hue and
+vividness. One choice drives both themes and every chromatic token derives
+from it live. The depth steps the light chrome down from white, which is
+its default at any vividness, and takes the dark chrome's greys deeper. The
+accent keeps its designed lightness until a vivid chroma doesn't fit there,
+and then moves to the nearest lightness that still meets the AA floors
+(4.5:1 for the label on it and for links, 3:1 for the accent on the
+chrome). The strips are mutually safe by construction — the inks keep
+their designed chroma whatever the tint, and the floors are met against
+the chrome at its least favourable depth — so no strip ever constrains
+another. The twelve tag colours keep their fixed values and names under any
 chrome; only their derived washes follow the surface. Edits preview live and persist only on
 Save; closing discards what was not saved. "Use defaults" stages the
 designed palette; "Revert" returns to the last save. The theme applies at

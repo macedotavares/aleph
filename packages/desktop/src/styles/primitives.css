@@ -1691,38 +1691,43 @@
   color: var(--warn);
 }
 
-/* --- Colour pad ------------------------------------------------------------
-   The one 2D control of Appearance: hue across, saturation up, lightness
-   fixed by Aleph. The canvas is painted by the component; the guardrail
-   region arrives as alpha on the canvas itself, so the sunken track shows
-   through what is not on offer. */
-.color-pad {
+/* --- Colour strip -----------------------------------------------------------
+   The one colour control of Appearance (five strips: a hue, a vividness and
+   a depth for the chrome, a hue and a vividness for the accent). The canvas
+   is painted by the component with the colours its values give; the thumb
+   wears the colour at its value, ringed so it reads on any of them. It
+   follows the pointer and the keys with no tween. */
+.color-strip {
   position: relative;
-  height: 112px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  overflow: hidden;
-  cursor: crosshair;
+  width: 240px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
   touch-action: none;
+  border-radius: var(--radius-round);
 }
 
-.color-pad:focus-visible {
+.color-strip:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.color-pad-field {
+.color-strip-field {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  border-radius: var(--radius-round);
+  /* The white end of a light strip needs an edge on the white pane. */
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
-.color-pad-thumb {
+.color-strip-thumb {
   position: absolute;
-  width: 14px;
-  height: 14px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
   border-radius: var(--radius-full);
   border: 2px solid #ffffff;
   box-shadow: 0 0 0 1px rgb(21 22 30 / 0.35);

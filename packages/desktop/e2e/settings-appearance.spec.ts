@@ -1,10 +1,12 @@
 // Settings → Appearance (docs/plans/appearance-settings.md, revised
 // 2026-10-01): the pane opens on Cmd+, and from the profile menu, behaves as
 // a window (a click outside does nothing, the header drags it), previews the
-// tint live, persists only on Save, and discards on close. The accent axis
-// is its per-hue safe strip, so its lowest point is still a colour. The pads
-// are canvas, so this is where their pixels are driven; the unit tests drive
-// the same path from the keyboard.
+// tint live, persists only on Save, and discards on close. The colours are
+// five strips (Five strips, 2026-10-19); the accent's vividness runs over
+// its per-hue safe range, so its lowest point is still a colour, and the
+// depth steps the white page down. The strips are canvas, so this is where
+// their pixels are driven; the unit tests drive the same path from the
+// keyboard.
 
 import { expect, test } from '@playwright/test'
 import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
@@ -27,14 +29,20 @@ async function openSettings(page: Page): Promise<void> {
   await expect(page.locator('.settings-pane')).toBeVisible()
 }
 
-/** A press a third across, near the top: a saturated warm tint, far from the stock blue. */
+/** A press on a strip, this far along it. */
+async function pressStrip(page: Page, name: string, at: number): Promise<void> {
+  const strip = page.getByRole('slider', { name })
+  // The pane scrolls: the colours sit below its first screen, so bring the
+  // strip up before pressing on its pixels.
+  await strip.scrollIntoViewIfNeeded()
+  const box = (await strip.boundingBox())!
+  await page.mouse.click(box.x + Math.max(1, Math.min(box.width - 1, box.width * at)), box.y + box.height / 2)
+}
+
+/** A warm hue, vivid: far from the stock blue. */
 async function pickATint(page: Page): Promise<void> {
-  const pad = page.locator('.color-pad').first()
-  // The pane scrolls: since the Spellcheck field (2026-10-10) the pad sits
-  // below its first screen, so bring it up before pressing on its pixels.
-  await pad.scrollIntoViewIfNeeded()
-  const box = (await pad.boundingBox())!
-  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.15)
+  await pressStrip(page, 'Chrome hue', 0.1)
+  await pressStrip(page, 'Chrome vividness', 0.9)
 }
 
 test.describe('settings appearance', () => {
@@ -78,6 +86,25 @@ test.describe('settings appearance', () => {
     }
   })
 
+  test('the depth steps the white page down, and vividness alone leaves it white', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.emulateMedia({ colorScheme: 'light' })
+      const white = await resolved(page, '--surface')
+      await openSettings(page)
+      await pressStrip(page, 'Chrome depth', 1)
+      expect(await resolved(page, '--surface')).not.toBe(white)
+      await expect(page.getByRole('slider', { name: 'Chrome depth' })).toHaveAttribute('aria-valuenow', '100')
+      // Vividness alone leaves the page white.
+      await page.getByRole('slider', { name: 'Chrome depth' }).press('Home')
+      await pressStrip(page, 'Chrome vividness', 1)
+      expect(await resolved(page, '--surface')).toBe(white)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('the rail’s rows are the app sidebar’s: its icons, its selected row', async () => {
     // Your Inbox, 2026-10-17: Settings' rail follows the app's sidebar.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
@@ -110,10 +137,9 @@ test.describe('settings appearance', () => {
     try {
       await openSettings(page)
 
-      // The very bottom of the accent pad is the per-hue safe floor.
-      const accentPad = page.locator('.color-pad').nth(1)
-      const box = (await accentPad.boundingBox())!
-      await page.mouse.click(box.x + box.width * 0.75, box.y + box.height - 1)
+      // The start of the accent's vividness is the per-hue safe floor.
+      await pressStrip(page, 'Accent hue', 0.75)
+      await pressStrip(page, 'Accent vividness', 0)
 
       // The drawn accent is a colour, not a grey: its channels differ. The
       // computed value serializes as oklch(…), so a canvas resolves it.
@@ -148,9 +174,10 @@ test.describe('settings appearance', () => {
       await expect(page.getByRole('radio', { name: 'Auto' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Light' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Dark' })).toBeVisible()
-      // The pads' labels are their names alone: no angle, no percentage.
-      await expect(page.locator('.settings-item-label').filter({ hasText: 'Chrome tint' })).toHaveText('Chrome tint')
-      await expect(page.locator('.settings-item-label').filter({ hasText: 'Accent' })).toHaveText('Accent')
+      // The strips' labels are their names alone: no angle, no percentage.
+      for (const name of ['Chrome hue', 'Chrome vividness', 'Chrome depth', 'Accent hue', 'Accent vividness']) {
+        await expect(page.locator('.settings-item-label').filter({ hasText: name })).toHaveText(name)
+      }
 
       // A click on the outline behind leaves the window where it is.
       await page.mouse.click(40, 400)

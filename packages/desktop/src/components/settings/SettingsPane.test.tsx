@@ -2,7 +2,7 @@
 // 2026-10-01): a window, not a popover. A click outside does nothing; edits
 // preview live and persist only on Save; closing — or unmounting any other
 // way — discards what was not saved. The theme stays immediate, as it was
-// in the profile menu. The pads' pixels are canvas and live in the e2e
+// in the profile menu. The strips' pixels are canvas and live in the e2e
 // spec; here the keyboard drives them, which exercises the same path.
 
 import { describe, expect, it, beforeEach, vi } from 'vitest'
@@ -14,7 +14,7 @@ import { SettingsPane } from './SettingsPane.js'
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.removeAttribute('data-theme')
-  for (const prop of ['--chrome-h', '--chrome-s', '--accent-h', '--accent-c']) {
+  for (const prop of ['--chrome-h', '--chrome-s', '--chrome-depth', '--accent-h', '--accent-c', '--accent-l', '--accent-l-dark']) {
     document.documentElement.style.removeProperty(prop)
   }
   vi.stubGlobal(
@@ -29,8 +29,11 @@ beforeEach(() => {
   )
 })
 
-const tintPad = (): HTMLElement => screen.getByRole('slider', { name: /Chrome tint/ })
+const tintPad = (): HTMLElement => screen.getByRole('slider', { name: 'Chrome hue' })
 const rootHue = (): string => document.documentElement.style.getPropertyValue('--chrome-h')
+const rootProp = (name: string): string => document.documentElement.style.getPropertyValue(name)
+// A strip steps by a hundredth, Shift by a twentieth, rounded to a thousandth.
+const stepHue = (hue: number, step: number) => (Math.round((hue / 360 + step) * 1000) / 1000) * 360
 const stored = (): unknown => JSON.parse(localStorage.getItem('aleph.appearance') ?? 'null')
 
 describe('SettingsPane', () => {
@@ -48,10 +51,11 @@ describe('SettingsPane', () => {
   it('previews an edit live without persisting it, and Save persists it', () => {
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
-    expect(rootHue()).toBe(String(DEFAULT_APPEARANCE.chromeHue + 3))
+    const hue = stepHue(DEFAULT_APPEARANCE.chromeHue, 0.01)
+    expect(Number(rootHue())).toBeCloseTo(hue, 6)
     expect(stored()).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect((stored() as { chromeHue: number }).chromeHue).toBe(DEFAULT_APPEARANCE.chromeHue + 3)
+    expect((stored() as { chromeHue: number }).chromeHue).toBeCloseTo(hue, 6)
   })
 
   it('discards an unsaved preview when the pane goes, however it goes', () => {
@@ -72,7 +76,7 @@ describe('SettingsPane', () => {
     )
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight', shiftKey: true })
-    expect(rootHue()).toBe('155')
+    expect(Number(rootHue())).toBeCloseTo(stepHue(140, 0.05), 6)
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
     expect(rootHue()).toBe('140')
     expect((stored() as { chromeHue: number }).chromeHue).toBe(140)
@@ -117,11 +121,29 @@ describe('SettingsPane', () => {
 
   it('the accent axis bottoms out on the safe floor, never grey', () => {
     render(<SettingsPane onClose={() => {}} />)
-    const accent = screen.getByRole('slider', { name: /Accent/ })
-    for (let i = 0; i < 30; i++) fireEvent.keyDown(accent, { key: 'ArrowDown' })
-    // Saturation 0 is a position ON the strip: the derived chroma stays at
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Accent vividness' }), { key: 'Home' })
+    // Vividness 0 is a position ON the strip: the derived chroma stays at
     // the per-hue floor, so the knob the root carries is a colour.
-    const c = Number(document.documentElement.style.getPropertyValue('--accent-c'))
-    expect(c).toBeGreaterThanOrEqual(0.05)
+    expect(Number(rootProp('--accent-c'))).toBeGreaterThanOrEqual(0.05)
+  })
+
+  it('the depth strip steps the chrome down, the designed palette at its start', () => {
+    render(<SettingsPane onClose={() => {}} />)
+    const depth = screen.getByRole('slider', { name: 'Chrome depth' })
+    expect(depth).toHaveAttribute('aria-valuenow', '0')
+    fireEvent.keyDown(depth, { key: 'End' })
+    expect(rootProp('--chrome-depth')).toBe('1.0000')
+    expect(depth).toHaveAttribute('aria-valuetext', '100%')
+  })
+
+  it('loads a record saved before the depth, its colours as they were', () => {
+    localStorage.setItem(
+      'aleph.appearance',
+      JSON.stringify({ chromeHue: 263.77, chromeSat: 0.1266, accentHue: 13.59, accentSat: 1 }),
+    )
+    render(<SettingsPane onClose={() => {}} />)
+    expect(screen.getByRole('slider', { name: 'Accent hue' })).toHaveAttribute('aria-valuetext', '14°')
+    expect(screen.getByRole('slider', { name: 'Chrome depth' })).toHaveAttribute('aria-valuenow', '0')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 })
