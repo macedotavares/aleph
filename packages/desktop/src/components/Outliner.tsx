@@ -22,7 +22,7 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordConvertToClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
-import { jumpPathFrom, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
+import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
@@ -1580,9 +1580,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       // row on this page: its ancestors run from the view's root, through the
       // stack, and the path goes on from where it started. A path you can
       // see, a References entry's, is the page's path. A jump, from a
-      // link, a value, or Cmd+. with no row: the node where it lives, with
-      // no path. A path that runs through the block itself (a clone inside
-      // its own subtree) can't be walked, so it jumps too.
+      // link, a value, or Cmd+. with no row: through the node's one place
+      // outside the Library, with it as the path, or where it lives, with
+      // none (`jumpPlace`). A path that runs through the block itself (a
+      // clone inside its own subtree) can't be walked, so it jumps too.
       const seen = fullPath !== undefined && fullPath.length > 0 ? fullPath : null
       const walked = seen === null && ancestorIds.length > 0 ? ancestorIds : null
       const cameFrom = seen ?? walked
@@ -1606,11 +1607,12 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         via = seen !== null ? 'reference' : 'hoist'
       } else {
         try {
-          newStack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
+          const place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
+          newStack = place.stack
+          newPathFrom = place.pathFrom
         } catch {
           return // Trashed meanwhile: nowhere to open it.
         }
-        newPathFrom = jumpPathFrom(newStack)
       }
       // Prefetch the hoisted block's children and properties, so its list
       // and its Properties section have them the moment the view flips and

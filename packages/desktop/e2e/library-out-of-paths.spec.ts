@@ -154,3 +154,57 @@ test("a pin goes with the node's last place, and undo brings both back", async (
     await ws.close()
   }
 })
+
+// TASKS.md, Outliner, 2026-10-18: "Helena: Usam, mas de outra maneira…", a
+// row of Kickoff, which is filed in the Library with a link line under its
+// day, opened from Recent with nothing above its title. A row under a
+// Library node opens through that node's one place outside it, from Recent
+// and from a link as from a walk.
+const DAY = 'lp000000-0000-4000-a000-000000000011'
+const KICKOFF = 'lp000000-0000-4000-a000-000000000012'
+const HELENA = 'lp000000-0000-4000-a000-000000000013'
+const UNDER_LIBRARY = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Tuesday
+${drawer(DAY)}**** [[id:${KICKOFF}][Kickoff]]
+*** see [[id:${HELENA}][Helena]] about it
+${drawer('lp000000-0000-4000-a000-000000000014')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Kickoff  :reuniao:
+${drawer(KICKOFF)}**** Helena
+${drawer(HELENA)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** reuniao
+${drawer('lp000000-0000-4000-a000-000000000015')}`
+
+test("a row under a Library node opens through that node's one place, from Recent and from a link", async () => {
+  const ws = await launchWith(UNDER_LIBRARY)
+  try {
+    const { page } = ws
+    const crumbs = page.locator('.breadcrumb-bar .crumb')
+    // Walked to: Home › Tuesday › Kickoff.
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${DAY}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Tuesday'])
+    await page.locator(`.outline-item-row[data-row-block-id="${KICKOFF}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Kickoff'])
+    await page.locator(`.outline-item-row[data-row-block-id="${HELENA}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
+    await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
+
+    // From Recent, the same path.
+    await crumbs.first().click()
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    const recent = page.locator('.sidebar-section', { has: page.locator('.sidebar-section-title', { hasText: 'Recent' }) })
+    await recent.locator('.sidebar-pinned-title', { hasText: 'Helena' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
+    await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
+
+    // From a link on Home, the same path.
+    await crumbs.first().click()
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await page.locator(`.inline-link[data-link-id="${HELENA}"]`).first().click()
+    await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
+    await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
+  } finally {
+    await ws.close()
+  }
+})

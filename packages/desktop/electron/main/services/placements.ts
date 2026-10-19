@@ -2169,11 +2169,15 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
 /**
  * The path through the block's one place outside the Library and the pins,
  * or null when it has none or several: its parent there, under the parent's
- * own path (`BlockBreadcrumbs.solePlace`). A place whose own path runs
- * through the Library (a row under a node filed there alone) is none: no
- * path names the Library (docs/plans/library-out-of-paths.md).
+ * own path (`BlockBreadcrumbs.solePlace`). A parent whose own path runs
+ * through the Library is read through its own one place outside it, so a
+ * row under Kickoff, filed in the Library with a link line under its day,
+ * opens under the day and Kickoff, as a walk shows it; a parent with no such
+ * place leaves none: no path names the Library
+ * (docs/plans/library-out-of-paths.md).
  */
-function solePlaceOf(ctx: Ctx, blockId: string): string[] | null {
+function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): string[] | null {
+  if (depth > 15) return null
   const parents = ctx.db
     .prepare(
       `SELECT parent_id FROM placements
@@ -2184,9 +2188,12 @@ function solePlaceOf(ctx: Ctx, blockId: string): string[] | null {
     .all(blockId, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as string[]
   if (parents.length !== 1) return null
   const parent = parents[0]!
-  const path = [...walkAncestors(ctx, parent), parent]
-  if (path.includes(LIBRARY_BLOCK_ID) || path.includes(FAVORITES_BLOCK_ID)) return null
-  return path.filter((id) => id !== ROOT_BLOCK_ID)
+  const walked = walkAncestors(ctx, parent)
+  if (!walked.includes(LIBRARY_BLOCK_ID) && !walked.includes(FAVORITES_BLOCK_ID)) {
+    return [...walked, parent].filter((id) => id !== ROOT_BLOCK_ID)
+  }
+  const through = solePlaceOf(ctx, parent, depth + 1)
+  return through === null ? null : [...through, parent]
 }
 
 function walkAncestors(ctx: Ctx, startId: string): string[] {

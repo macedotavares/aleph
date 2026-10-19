@@ -2849,9 +2849,15 @@ until TR1 gave that word to trail nodes, §11.15). A hoist from a row
 continues the page's path with the row's; Cmd+. reads it from the rows
 around the focused one. A References entry's crumb, or a hoist under the
 entry, takes the path the entry showed. A gesture with no "from" in the
-outline is a jump, and its page has no breadcrumbs: a pill or link, a value's
-bullet, Cmd+F, the graph, a pin, a node picked in a search clause, a row in
-a link's Alt+click peek, Cmd+. with no row. Two frames stay on a jump: a year, month or day keeps Calendar ›
+outline is a jump: a pill or link, a value's bullet, Cmd+F, the graph, a
+pin, Recent, a node picked in a search clause, a row in a link's Alt+click
+peek, Cmd+. with no row, the side pane. A jump opens a node with one place
+outside the Library and the pins through that place, with it as the path,
+tagged or not; a row under a node the Library holds reads through that
+node's one place, so a row of Kickoff, filed in the Library with a link line
+under its day, opens under the day and Kickoff (since 2026-10-10 and
+2026-10-19, `jumpPlace`). A node with no such place, or several, opens with
+no breadcrumbs. Two frames stay on a jump: a year, month or day keeps Calendar ›
 year › month, and a tag's or a property's page keeps Tags or Properties. After the title's Move to…, the path runs to where the block
 went.
 
@@ -2885,7 +2891,7 @@ settled at 220 ms, both ways; under reduced motion it appears). The text
 leaves from the words it was and grows or shrinks to its new size on the way,
 above the rows it crosses. On a page with no path, Cmd+Shift+. goes Back.
 
-Behind the path, a jump opens the node through its home path, so the
+Behind a jump with no path, the node opens through its home path, so the
 title's row menu acts on its home placement as before, and References lists
 every place, the one the page sits on included. A jump into a node the
 Library files marks no section in the sidebar.

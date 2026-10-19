@@ -24,8 +24,15 @@ ${drawer('sr000000-0000-4000-a000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${drawer('sr000000-0000-4000-a000-000000000003')}`
 
+// José in two places outside the Library, Home and Team: a link to him is a
+// jump with no path (Miguel's answer of 2026-10-08).
+const TWO_PLACES = SOURCE.replace(
+  '** Calendar',
+  `*** Team\n${drawer('sr000000-0000-4000-a000-000000000004')}**** [[id:${JOSE}][José Silva]]\n** Calendar`,
+)
+
 test('Home returns to its own view of a node a link opened from the Library', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launchWith(TWO_PLACES)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
@@ -34,8 +41,9 @@ test('Home returns to its own view of a node a link opened from the Library', as
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
     await expect(crumbs).toContainText('Home')
 
-    // The link is a jump: no path, and no section lit for a node the
-    // Library files (docs/plans/library-out-of-paths.md).
+    // The link is a jump: with two places outside the Library, no path,
+    // and no section lit for a node the Library files
+    // (docs/plans/library-out-of-paths.md).
     await gotoSection(page, 'Calendar')
     await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
@@ -53,17 +61,16 @@ test('Home returns to its own view of a node a link opened from the Library', as
 
 // Your steps from TASKS.md (Outliner, 2026-10-05): a tagged node created in
 // Home, linked from today. Its page opens with no Library in the
-// breadcrumbs, and Back returns to today.
-test('a link to a tagged node opens it with no path, and Back returns to today', async () => {
+// breadcrumbs, through its one place, Home (your answer of 2026-10-08),
+// and Back returns to today.
+test('a link to a tagged node opens it through its one place, and Back returns to today', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Calendar')
     await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
-    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
-    // References lists every place, Home's included: the page came through none.
-    await expect(page.locator('.references-section')).toContainText('Home')
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home'])
 
     await page.keyboard.press('Meta+BracketLeft')
     await expect(page.locator('.hoist-title')).toHaveCount(0)

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
-import { blockView, jumpPathFrom, type AppView } from './NavigationContext.js'
+import { blockView, jumpPlace, type AppView } from './NavigationContext.js'
 
 // The split's side pane (W3, docs/plans/tabs-and-windows.md): a second view
 // on the right of the window, with its own Back and Forward, as a tab has.
@@ -54,13 +54,13 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
       await handle.current.jumpToBlock(blockId)
       return
     }
-    let stack: string[]
+    let place: { stack: string[]; pathFrom: number }
     try {
-      stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
+      place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
       return // In the trash, or gone.
     }
-    const view = blockView(blockId, stack, stack.length === 0 ? 0 : jumpPathFrom(stack))
+    const view = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
     if (view !== null) setPane({ key: ++opens.current, view })
   }, [])
 

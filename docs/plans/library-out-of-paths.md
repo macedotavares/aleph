@@ -260,3 +260,13 @@ root. The pinned search node Tarefas, placed in Home alone, opens with
 Home as its trail; José, in Home › People besides the Library, with
 "Home › People"; Zeferino, in the Library alone, with none.
 `sole-place.test.ts`; `e2e/library-out-of-paths.spec.ts`.
+
+Revised 2026-10-19 (TASKS.md, Outliner: a row of Kickoff opened from
+Recent with no path): a parent whose own path runs through the Library is
+read through its own one place outside it, so a row under Kickoff, filed in
+the Library with a link line under its day, opens under the day and
+Kickoff; a parent with none, or several, still leaves no path. The rule is
+one function, `jumpPlace` (`NavigationContext.tsx`), which every jump
+takes: `jumpToBlock` did, and a link clicked in a row, a row hoisted from a
+portal and the side pane's first open read the home path with no path until
+then.

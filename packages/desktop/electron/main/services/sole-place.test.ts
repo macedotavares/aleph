@@ -21,6 +21,11 @@ const ZEFERINO = 'sp000000-0000-4000-a000-000000000004'
 const TWICE = 'sp000000-0000-4000-a000-000000000005'
 const ELSEWHERE = 'sp000000-0000-4000-a000-000000000006'
 const NOTE = 'sp000000-0000-4000-a000-000000000007'
+const DAY = 'sp000000-0000-4000-a000-000000000008'
+const KICKOFF = 'sp000000-0000-4000-a000-000000000009'
+const HELENA = 'sp000000-0000-4000-a000-00000000000a'
+const BOTH = 'sp000000-0000-4000-a000-00000000000b'
+const UNDER_BOTH = 'sp000000-0000-4000-a000-00000000000c'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -30,14 +35,23 @@ ${drawer(JOSE)}**** Twice
 ${drawer(TWICE)}*** Tarefas
 ${drawer(TAREFAS, ':KIND: search\n')}*** Elsewhere
 ${drawer(ELSEWHERE)}**** [[id:${TWICE}][Twice]]
+**** [[id:${BOTH}][Both]]
+*** Tuesday, 10 February
+${drawer(DAY)}**** [[id:${KICKOFF}][Kickoff]]
+**** [[id:${BOTH}][Both]]
 ** Library
 ${drawer(LIBRARY)}*** Zeferino  :pessoa:
 ${drawer(ZEFERINO)}**** a note under Zeferino
-${drawer(NOTE)}** Favorites
+${drawer(NOTE)}*** Kickoff  :reuniao:
+${drawer(KICKOFF)}**** Helena: usam, mas de outra maneira
+${drawer(HELENA)}*** Both  :reuniao:
+${drawer(BOTH)}**** a row under Both
+${drawer(UNDER_BOTH)}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${TAREFAS}][Tarefas]]
 *** [[id:${JOSE}][José Silva]]
 ** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
+*** reuniao
 `
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
@@ -69,5 +83,16 @@ describe('a jump through a node\'s one place', () => {
       expect(getBlockBreadcrumbs(ctx, NOTE).solePlace).toBeUndefined()
       expect(getBlockBreadcrumbs(ctx, ZEFERINO).ancestors).toEqual([LIBRARY])
       expect(getBlockBreadcrumbs(ctx, TWICE).solePlace).toBeUndefined()
+      // A row under a Library node with two places outside it: no path, as the node has none.
+      expect(getBlockBreadcrumbs(ctx, UNDER_BOTH).solePlace).toBeUndefined()
+    }))
+
+  it('reads a row under a Library node through that node\'s one place outside it', () =>
+    withCtx((ctx) => {
+      // Kickoff lives in the Library, with a link line under the day: the
+      // row under it opens with the path a walk gives it (TASKS.md, Outliner,
+      // 2026-10-18: "Helena: Usam, mas de outra maneira…" from Recent).
+      expect(getBlockBreadcrumbs(ctx, KICKOFF).solePlace).toEqual([HOME, DAY])
+      expect(getBlockBreadcrumbs(ctx, HELENA).solePlace).toEqual([HOME, DAY, KICKOFF])
     }))
 })

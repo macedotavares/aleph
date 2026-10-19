@@ -172,6 +172,18 @@ export function jumpPathFrom(stack: string[]): number {
   return stack.length
 }
 
+/**
+ * Where a jump opens a node, from its breadcrumbs: through its one place
+ * outside the Library and the pins, tagged or not, with that place as the
+ * path; with none, or several, where it lives, with no path (Miguel's answer
+ * of 2026-10-08; docs/plans/library-out-of-paths.md). Every jump takes it: a
+ * link, Cmd+F, the graph, a pin, Recent, the side pane.
+ */
+export function jumpPlace(crumbs: { ancestors: string[]; solePlace?: string[] }): { stack: string[]; pathFrom: number } {
+  if (crumbs.solePlace !== undefined && crumbs.solePlace.length > 0) return { stack: crumbs.solePlace, pathFrom: 0 }
+  return { stack: crumbs.ancestors, pathFrom: jumpPathFrom(crumbs.ancestors) }
+}
+
 /** A section's landing view. */
 /**
  * A view of a calendar day: its path runs Calendar › year › month, as every
@@ -429,16 +441,9 @@ export function NavigationProvider({
   }, [pushView])
 
   const jumpToBlock = useCallback(async (blockId: string, via: JumpVia): Promise<boolean> => {
-    let stack: string[]
-    // A node with one place outside the Library and the pins opens through
-    // it, with that place as the trail, tagged or not; one with several
-    // keeps no trail, as a jump has none (Miguel's answer of 2026-10-08,
-    // TASKS.md, Outliner; docs/plans/library-out-of-paths.md).
-    let sole = false
+    let place: { stack: string[]; pathFrom: number }
     try {
-      const crumbs = await localDataService.getBlockBreadcrumbs(blockId)
-      sole = crumbs.solePlace !== undefined && crumbs.solePlace.length > 0
-      stack = sole ? crumbs.solePlace! : crumbs.ancestors
+      place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
       return false // In the trash, or gone: nowhere to open it.
     }
@@ -446,8 +451,8 @@ export function NavigationProvider({
     // outline and Properties section land together, as on a hoist.
     await prefetchPage(blockId)
     // A section's own anchor opens the section.
-    if (stack.length === 0) navigateToBlock(blockId, [], 0, via)
-    else navigateToBlock(blockId, stack, sole ? 0 : jumpPathFrom(stack), via)
+    if (place.stack.length === 0) navigateToBlock(blockId, [], 0, via)
+    else navigateToBlock(blockId, place.stack, place.pathFrom, via)
     return true
   }, [navigateToBlock, prefetchPage])
 
