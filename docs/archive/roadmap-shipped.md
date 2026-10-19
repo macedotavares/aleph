@@ -1984,3 +1984,22 @@ are gone. The walk log is the activity log: `activity.db`, its events in
 `trail` tag left `showoff.org` through `pnpm backlog apply`'s `trash` op,
 and their `walks.db` moved to `activity.db` by a one-off, with no app code
 for the old name.
+
+## Phase 1, TQ1 — explicit paths and Connect… (✅ shipped 2026-10-19)
+
+Moved from `docs/roadmap.md`'s TQ section when it shipped:
+
+| TQ1 | Explicit paths: the edge reader, the search, hubs and costs, Connect… and the answer page | L | Planned |
+
+What shipped (`docs/plans/trail-queries.md`, TQ1 as built): Connect… on
+every block's menu but an anchor's, which reaches the title's menu and the
+palette, opens the block picker for Y; the answer is a view of its own,
+"X → Y", up to five paths of at most six hops, each a group of its stops,
+every stop its row through `ListedBlockEntry` with the hop into it read
+before its text (a `lead` decoration on the row). The main process reads
+the graph from the index per question (`services/trail-graph.ts`) and
+searches it (`services/trail-search.ts`), measured on the author's
+workspace at 18 to 21 ms for the read and 20 to 84 ms for a question, so
+no derived table and no worker. Two answers of the author's settled before
+code: the hop reads before the stop's text, and a shared tag pays its size
+as a hub stop does.

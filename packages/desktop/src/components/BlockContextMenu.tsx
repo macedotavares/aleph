@@ -62,6 +62,9 @@ interface BlockContextMenuProps {
   // Open the Graph view focused on this block. Hidden for anchor blocks
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
+  // Connect…: the paths from this block to one picked next (TQ1,
+  // docs/plans/trail-queries.md). Hidden for anchor blocks and selections.
+  onConnect?: (() => void) | undefined
   onShowHistory?: (() => void) | undefined
   /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
   onCopyLink?: (() => void) | undefined
@@ -162,6 +165,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
     add('pin', 'Pin to sidebar', p.onPin)
     add('unpin', 'Unpin from sidebar', p.onUnpin)
     add('show-in-graph', 'Show in graph', p.onShowInGraph)
+    add('connect', 'Connect…', p.onConnect)
     add('history', 'History', p.onShowHistory)
     add('copy-link', 'Copy link', p.onCopyLink)
   })

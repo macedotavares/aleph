@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import type { ClearedTemplateMark, Clipping, InverseRelation, RelatedBlocks, ReplacedTag, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, InverseRelation, RelatedBlocks, ReplacedTag, TrailAnswer, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -992,6 +992,11 @@ export async function getInverseRelations(blockId: string): Promise<InverseRelat
 /** The blocks closest to a page in meaning that nothing ties to it (RB1). */
 export async function getRelated(blockId: string): Promise<RelatedBlocks> {
   return invoke<RelatedBlocks>('get_related', { blockId })
+}
+
+/** "Connect X to Y": the paths between two blocks (TQ1). */
+export async function connectTrail(from: string, to: string): Promise<TrailAnswer> {
+  return invoke<TrailAnswer>('connect_trail', { from, to })
 }
 
 /** Replace a tag with another, the merge in one write (docs/plans/tag-deletion.md). */

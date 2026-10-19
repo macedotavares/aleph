@@ -3005,12 +3005,30 @@ values from the other side. Under References sits Related (§11.17).
 
 ### 11.15 Trails and the activity log
 
-- **Trails** (TQ, Phase 1, not built; `docs/plans/trail-queries.md`). A
-  trail starts from a question, "connect X to Y": the paths through the
-  graph between two nodes, ranked, a few that differ, each hop saying why
-  it exists, meaning hops marked apart from explicit ones. The path you
-  keep is a trail node (`:KIND: trail`) on today's day, the question in its
-  drawer and each stop a row reading the hop into it.
+- **Trails** (TQ, Phase 1, `docs/plans/trail-queries.md`). A trail starts
+  from a question, "connect X to Y": the paths through the graph between
+  two nodes, ranked, a few that differ, each hop saying why it exists.
+  Built (TQ1, 2026-10-19): **Connect…**, on a row's menu, the title's and
+  the palette, takes the block as X and opens the block picker for Y
+  (neither X nor an anchor is offered). The answer opens as a page of its
+  own, titled "X → Y" (its tab too), with Back and Forward, in a tab or the
+  side pane: up to five paths of at most six hops, cheapest first, each a
+  group that folds ("3 stops · all explicit"), every stop its row with its
+  path above, as a References entry, and the hop into it read before its
+  text ("participantes → Duarte Vaz", the first "from"). With none, the
+  page says nothing joins them within six hops. The hops are a field's
+  value (its name one way, its inverse name or "is the … of" the other), a
+  link in a row's text ("mentions", "mentioned in"), a row and the block it
+  sits under ("under", "holds"), a node's other places ("also under", "also
+  holds") and a tag two blocks share ("both #tag"). An anchor, a year,
+  month or day, a tag node or a container is never a stop in the middle; a
+  stop in the middle costs more the more it connects, and a shared tag
+  costs more the more blocks carry it. A hop between two pages you went
+  from one to the other lately costs a little less. The answer is read once,
+  when the page opens. Not built: meaning hops from the vectors (TQ2); Keep,
+  the trail node (`:KIND: trail`) on today's day with the question in its
+  drawer and each stop a row reading the hop into it, Dismiss and Answer
+  again (TQ3); Y as a concept (TQ4).
 - **The activity log.** Aleph records where you go and what you do there,
   in `activity.db` beside the index: a file of its own, which no rebuild
   touches, and never the workspace file. Each view with the gesture that

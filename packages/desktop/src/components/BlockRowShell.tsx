@@ -24,6 +24,10 @@ interface BlockRowShellProps {
   // Block content. contentEditable div, static HTML, or plain text.
   content: ReactNode
 
+  // Before the content, after the bullet: a word the surface reads into the
+  // row (the hop into a stop on a trail's answer, TQ1).
+  lead?: ReactNode
+
   // Tags, tag input, autocomplete popups — rendered inside .outline-item-row
   // after the content, so they flow into the row and wrap naturally.
   rowExtras?: ReactNode
@@ -141,6 +145,7 @@ export function BlockRowShell({
   actions,
   bullet,
   content,
+  lead,
   rowExtras,
   above,
   note,
@@ -295,6 +300,7 @@ export function BlockRowShell({
           <div className="outline-item-actions">{actions}</div>
         )}
         {bullet}
+        {lead}
         {content}
         {rowExtras}
         {note}

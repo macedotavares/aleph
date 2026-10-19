@@ -40,6 +40,8 @@ export type ActivityVia =
   | 'tag'
   /** Show in graph. */
   | 'graph'
+  /** Connect…, to the answer of "connect X to Y" (TQ1). */
+  | 'connect'
   /** The page followed its node to where Move to… sent it. */
   | 'follow'
   /** A tab chosen, opened or closed (W1). */

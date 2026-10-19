@@ -531,6 +531,7 @@ export class RecordedLocalDataService implements LocalDataService {
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
   getInverseRelations(blockId: string) { return this.raw.getInverseRelations(blockId) }
   getRelated(blockId: string) { return this.raw.getRelated(blockId) }
+  connectTrail(from: string, to: string) { return this.raw.connectTrail(from, to) }
   clearTemplateMarks(blockIds: string[]) { return this.raw.clearTemplateMarks(blockIds) }
   restoreTemplateMarks(marks: ClearedTemplateMark[]) { return this.raw.restoreTemplateMarks(marks) }
   // Recorded by the caller, which owns the receipt — see `bindTypedFieldRow`

@@ -47,7 +47,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ). History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. |
 | **2 — Mobile companion** | Not started. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, joined as its first stage, before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -151,7 +151,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
-→ TQ0 ✅ → TQ1 → TQ2 → TQ3 → TQ4 → VZ3
+→ TQ0 ✅ → TQ1 ✅ → TQ2 → TQ3 → TQ4 → VZ3
 ```
 
 Rationale:
@@ -207,7 +207,7 @@ Rationale:
 - **Trails, again, after Related blocks** (added 2026-10-18, at the
   author's word): TQ0 removes TR1 to TR3 before anything new is built, and
   TQ2's meaning hops read RB1's vectors, parents' included, so RB1 goes
-  first (TQ, below). TQ0 shipped 2026-10-19.
+  first (TQ, below). TQ0 and TQ1 shipped 2026-10-19.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -608,7 +608,7 @@ layer the brief proposed is parked.
 | Stage | What | Size | Status |
 |---|---|---|---|
 | TQ0 | TR1 to TR3 removed, the walk log renamed the activity log, and the author's five old trails deleted (✅ shipped 2026-10-19; its write-up is archived) | M | ✅ |
-| TQ1 | Explicit paths: the edge reader, the search, hubs and costs, Connect… and the answer page | L | Planned |
+| TQ1 | Explicit paths: the edge reader, the search, hubs and costs, Connect… and the answer page (✅ shipped 2026-10-19; its write-up is archived) | L | ✅ |
 | TQ2 | Meaning hops from RB1's vectors, and the evaluation script | M | After RB1 |
 | TQ3 | The trail node, its file shape, Keep, Answer again and Dismiss | M | Planned |
 | TQ4 | Y as a concept, and the blocks bridging X and Y | M | Planned in detail after TQ3 |

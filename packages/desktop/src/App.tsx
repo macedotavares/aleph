@@ -50,6 +50,7 @@ import { ToastLayer } from './components/ToastLayer.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { TrashView } from './components/TrashView.js'
+import { ConnectPage } from './components/ConnectPage.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
@@ -719,7 +720,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
 })
 
 /**
- * A view's page: the outline, the Calendar, the Trash. The page column and
+ * A view's page: the outline, the Calendar, the Trash, an answer to
+ * Connect…. The page column and
  * the side pane (W3) both draw it; the graph is the page column's alone,
  * kept mounted there, and the side pane says so.
  */
@@ -748,6 +750,8 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
         landingDayId={dayView ? (view as Extract<AppView, { type: 'block' }>).blockId : null}
       />
     )
+  } else if (view.type === 'connect') {
+    body = <ConnectPage key={`connect:${view.from}:${view.to}`} from={view.from} to={view.to} />
   } else if (view.type === 'block') {
     body = (
       <Outliner

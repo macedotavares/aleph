@@ -6,7 +6,7 @@ Claude session, with no access to this repository
 own, and your answers to four rounds of questions the same evening.
 
 **Status: planned 2026-10-18, every question answered. Phase 1, after
-RB1. TQ0 shipped 2026-10-19; TQ1 to TQ4 are not built.**
+RB1. TQ0 and TQ1 shipped 2026-10-19; TQ2 to TQ4 are not built.**
 
 ## The idea
 
@@ -44,6 +44,16 @@ in the file.
 - **Phase 1, after RB1**: the meaning hops reuse its vectors.
 - **The concept for Y and the bridging blocks** are a stage of this plan,
   TQ4. **The logic layer** (derived claims over strict relations) is parked.
+
+Two more before TQ1 (2026-10-19), from reading the code it touches:
+
+- **On the answer page, a stop's row reads the hop before its text**:
+  "participantes → Duarte Vaz", the first "from → Carolina Pires", as the
+  kept trail's rows will.
+- **A shared tag pays its size as a hub stop does**: 2.0 + (1 + ln(1 +
+  the blocks with it)). At a flat 2.0, "both #colega" (37 blocks) beat
+  Kickoff Aurora, the meeting whose participantes are Carolina Pires and
+  Duarte Vaz.
 
 ## TQ0 — The old Trails go
 
@@ -121,8 +131,8 @@ evaluation:
 | --- | --- | --- | --- |
 | A field value | `block_property_values` | the field's name / its `:INVERSE:` name, else "is the *field* of" | 0.5 |
 | A link in text | `[[id:…]]`, a clone pill | "mentions" / "mentioned in" | 1.0 |
-| A clone | two placements of one node | "also under" | 1.0 |
-| A shared tag | `block_tags` | "both #tag" | 2.0 |
+| A clone | two placements of one node | "also under" / "also holds" | 1.0 |
+| A shared tag | `block_tags` | "both #tag" | 2.0 + the tag's size as a hub's |
 | Parent and child | `placements` | "under" / "holds" | 3.0 |
 | Meaning (TQ2) | `vectors.db`, top-k above a threshold | "close in meaning", with its score | 1.5 + k·(1 − cos) |
 
@@ -145,8 +155,8 @@ vectors, is decided by measuring TQ1 on your workspace.
 
 As a search node's results are drawn, every stop an `OutlineItem` (rule
 §10): each result a group, "4 stops · all explicit", its stops as rows,
-between two rows the hop's reason as a decoration, meaning hops drawn apart
-(dashed, with their score). Per hop, Dismiss asks again without that edge.
+each row's hop read before its text as a decoration, meaning hops drawn
+apart (dashed, with their score). Per hop, Dismiss asks again without that edge.
 With no explicit path, the page says so and shows the best inferred one,
 marked. Per result, **Keep**.
 
@@ -183,6 +193,41 @@ Mentioned in.
 On the trail's page the kept path reads as its rows, and **Answer again**
 runs the question live beside it, saying which results differ from the
 kept one. Keep from there replaces the path, one undo step.
+
+## TQ1 as built (2026-10-19)
+
+As planned, with these choices and findings:
+
+- **Measured on your workspace** (a copy of `showoff.org`): 5,804 blocks
+  with edges, 18,066 one-way edges (10,634 under and holds, 4,430 field,
+  2,350 clone, 652 link), and 170,266 tag hops through 39 tags, read whole
+  in 18 to 21 ms; five questions on your notes took 20 to 84 ms. So the
+  search runs in the main process, over the index as it stands, with no
+  derived table.
+- **The search** is Dijkstra over (block, hops so far), which keeps the
+  six-hop cap exact: a cheaper path with too many hops never hides one
+  within the cap. A stop in the middle adds its hub cost half on each of
+  its hops, so X and Y pay none. Ties go by block id.
+- **Different ways.** Each search after the first pays three times more for
+  each hop the paths found so far took. A path is listed when it brings two
+  stops between X and Y that a listed one lacks, or all of its own when it
+  has fewer: on your notes, half-shared stops let two paths through
+  CardAvantage+Monet differ by one stop. Two hops through one tag in a row
+  are never taken ("both #projecto" twice says no more than once).
+- **Places.** A block's first place, where you put it (the Library and
+  Favorites last, as a path shown beside a node walks them), is "under";
+  every other one a clone, "also under", read back as "also holds". A row
+  that is only a link stands for its target, as the graph draws it.
+- **Walked hops** are two pages one after the other among the latest 500
+  views in the activity log; such a hop costs 0.8 of its price.
+- **Connect…** is on every block's menu but an anchor's, so the title's
+  menu and the palette have it; its picker leaves out X and the anchors.
+- **The answer page** is a view of its own (`{ type: 'connect' }`), with
+  Back and Forward, in a tab or the side pane; its tab reads "X → Y". The
+  activity log records it as a view of no node. The answer is read once,
+  when the page opens, so the paths stay put while you edit their stops.
+  The hop is the row's `lead` decoration (`lib/decoration.ts`), drawn by
+  `BlockRowShell` between the bullet and the text.
 
 ## Stages
 

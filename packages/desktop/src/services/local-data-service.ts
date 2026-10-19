@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, InverseRelation, RelatedBlocks, ReplacedTag, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, InverseRelation, RelatedBlocks, ReplacedTag, TrailAnswer, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -252,6 +252,8 @@ export interface LocalDataService {
   getInverseRelations(blockId: string): Promise<InverseRelation[]>
   /** The blocks closest to a page in meaning that nothing ties to it (RB1). */
   getRelated(blockId: string): Promise<RelatedBlocks>
+  /** "Connect X to Y": the paths between two blocks, a few that differ (TQ1). */
+  connectTrail(from: string, to: string): Promise<TrailAnswer>
   clearTemplateMarks(blockIds: string[]): Promise<ClearedTemplateMark[]>
   restoreTemplateMarks(marks: ClearedTemplateMark[]): Promise<void>
   unbindTypedFieldRow(bound: BoundFieldRow): Promise<void>
@@ -534,6 +536,7 @@ class ElectronLocalDataService implements LocalDataService {
   replaceTag(old: string, next: string) { return touchesLibrary(ipc.replaceTag(old, next)) }
   getInverseRelations(blockId: string) { return ipc.getInverseRelations(blockId) }
   getRelated(blockId: string) { return ipc.getRelated(blockId) }
+  connectTrail(from: string, to: string) { return ipc.connectTrail(from, to) }
   clearTemplateMarks(blockIds: string[]) { return ipc.clearTemplateMarks(blockIds) }
   restoreTemplateMarks(marks: ClearedTemplateMark[]) { return ipc.restoreTemplateMarks(marks) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }

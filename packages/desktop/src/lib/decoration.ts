@@ -134,6 +134,13 @@ export interface Decoration {
    */
   bulletTint?: string
   /**
+   * Read before the row's text, after its bullet: on the answer to "connect
+   * X to Y" (TQ1), the hop into the stop ("participantes →"), so the path
+   * reads as the trail kept from it will (your answer, 2026-10-19). Absent:
+   * the text starts the row.
+   */
+  lead?: ReactNode
+  /**
    * Whether the row can be dragged, and whether clicking it focuses the
    * editor. Both are the same question — "is this row a thing you
    * manipulate, or a thing you are being shown".

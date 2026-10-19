@@ -41,6 +41,8 @@ export type AppView =
        */
       pathFrom: number
     }
+  /** "Connect X to Y" (TQ1, docs/plans/trail-queries.md): the paths between two blocks. */
+  | { type: 'connect'; from: string; to: string }
 
 /**
  * How the current view was reached: Back, Forward and a return to a tab give
@@ -58,6 +60,8 @@ interface NavigationContextValue {
   activeSection: Section | null
   navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
   navigateToGraphFocused: (blockId: string) => void
+  /** Opens the answer to "connect X to Y" as a page (TQ1). */
+  navigateToConnect: (from: string, to: string) => void
   navigateToTag: (tag: string) => void
   /**
    * Opens a block through `fullPath`, the path starting at `pathFrom`. `via`
@@ -128,6 +132,7 @@ function sectionForRoot(rootId: string): Section {
  */
 function sectionOf(view: AppView): Section | null {
   if (view.type === 'section') return view.section
+  if (view.type === 'connect') return null
   if ((view.rootId === LIBRARY_BLOCK_ID || view.rootId === FAVORITES_BLOCK_ID) && view.pathFrom > 0) return null
   return sectionForRoot(view.rootId)
 }
@@ -138,6 +143,8 @@ function viewReport(view: AppView, via: ActivityVia): ActivityReport {
   if (view.type === 'block') {
     return { kind: 'view', at, via, block: view.blockId, stack: view.hoistStack, pathFrom: view.pathFrom }
   }
+  // An answer is no node's page: Recent lists neither end for it.
+  if (view.type === 'connect') return { kind: 'view', at, via, block: null, section: 'connect' }
   const block =
     view.section === 'graph' ? (view.focusBlockId ?? null)
     : view.section === 'home' ? HOME_BLOCK_ID
@@ -226,6 +233,7 @@ function isSameView(a: AppView, b: AppView): boolean {
       && a.pathFrom === b.pathFrom
       && a.hoistStack.join('/') === b.hoistStack.join('/')
   }
+  if (a.type === 'connect' && b.type === 'connect') return a.from === b.from && a.to === b.to
   return false
 }
 
@@ -403,6 +411,10 @@ export function NavigationProvider({
 
   const navigateToGraphFocused = useCallback((blockId: string) => {
     pushView({ type: 'section', section: 'graph', focusBlockId: blockId }, 'graph')
+  }, [pushView])
+
+  const navigateToConnect = useCallback((from: string, to: string) => {
+    pushView({ type: 'connect', from, to }, 'connect', { fade: true })
   }, [pushView])
 
   // A tag page IS the tag block, hoisted in the ordinary outliner
@@ -649,6 +661,7 @@ export function NavigationProvider({
     activeSection,
     navigateToSection,
     navigateToGraphFocused,
+    navigateToConnect,
     navigateToTag,
     navigateToBlock,
     jumpToBlock,
@@ -667,7 +680,7 @@ export function NavigationProvider({
     reorderTabs,
   }), [
     view, lastMove, activeSection, navigateToSection,
-    navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
+    navigateToGraphFocused, navigateToConnect, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
     closeTab, cycleTab, reorderTabs,
   ])

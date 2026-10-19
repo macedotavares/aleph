@@ -1733,6 +1733,36 @@ code.inline-code {
   white-space: nowrap;
 }
 
+/* The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md): its
+   two ends as the title, a line while the paths are read or when nothing
+   joins them, then each path a References group of its stops, the hop into
+   each read before its text. */
+.connect-title-arrow {
+  color: var(--ink-faint);
+}
+
+.connect-note {
+  color: var(--ink-faint);
+  font-size: var(--type-caption-size);
+  padding: var(--space-3) 0;
+}
+
+/* The hop into a stop, before its text: the row's own size and line, in
+   the muted ink, the arrow fainter. It keeps to one line, and the text
+   after it wraps as a row's does. */
+.row-lead {
+  flex: none;
+  padding: var(--row-text-pad) 0;
+  line-height: var(--type-body-leading);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  margin-right: var(--space-2);
+}
+
+.row-lead-arrow {
+  color: var(--ink-faint);
+}
+
 /* The command palette (K1, docs/plans/command-palette.md): Cmd+F's box,
    an action per row, its key on the right in the faint ink. */
 .global-search-item.palette-item {
