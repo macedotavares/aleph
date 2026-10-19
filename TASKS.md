@@ -156,6 +156,7 @@ After phase 1: the mobile companion (phase 2, every question answered 2026-10-14
 - [ ] [FEATURE] Edges named by their field: a value's edge carries its field's name (on hover, and as a label once zoomed in), points from the block to the value, and can be filtered by field. Today every link draws as the same plain, undirected line (spec §12.3). F4's graph half, filed 2026-10-05 with "Turn a mention into a field value" (Properties & tags).
   Parked 2026-10-08, at your word, with the local graph and graph filters (Parked), since a filter by field is one of them. Brings it back: those coming back.
   Your answer, 2026-10-18: out of Parked, joins phase 1 with inverse relations, planned first by the autopilot, after the part-of field. The local graph and the other graph filters stay parked; the plan settles where the filter by field lives without them.
+  Claude, 2026-10-19, autopilot: planned, not built: [`docs/plans/edges-by-field.md`](docs/plans/edges-by-field.md). Each line keeps what joined its two blocks, the fields with their holders; a field's line ends in an arrow at the value and shows its name on hover and once zoomed in; the graph's controls card gains a Fields picker beside Show tags. Four questions there before code: one line per pair or one per field, the names zoomed in, text links under the filter, and inverse names on the line.
 
 ### Calendar & dates
 
