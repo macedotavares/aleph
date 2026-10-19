@@ -264,6 +264,41 @@ words or more that a result holds whole. A lift for one-word queries too
 cost 3 to 6 right results in the first ten, since their phrase is their
 word, which the word lift already counts.
 
+**Names first** (2026-10-20, TASKS.md, Search, your search for Noemi
+Sandoval). Typed a letter at a time, "n" to "noemi sanch", the list showed
+her only at "noemi", fifth, and first at "noemi sanch". Replayed on a copy
+of `showoff.org` with the app's stored vectors, the text search ranked her
+first from "noe" on, and the merge dropped her: for a name or a fragment,
+granite-97m's cosines sit in a flat band ("noe": "iansd" 0.843, Noemi
+Sandoval 0.788, 207th by meaning), a word half typed earns no lift (whole
+words only, as the marking), and a tag broke only exact ties, so four
+"Noemi: …" lines at 0.81 beat her at "noemi".
+
+The rule (`namedFrom`, `services/global-search.ts`, your answers of
+2026-10-20): after a block named exactly what was typed, the blocks whose
+own text, or one of whose other names, starts with the query, word by
+word, its last word as a prefix; tagged before untagged, the shorter name
+first (in words, then letters), the one edited last breaking a tie. Then
+the one list as before. The same from one or two letters, ahead of the
+prefix search. They come from `blocks_fts` with FTS5's start-of-column
+prefix (`^ "noemi san" *`), accents off, under a millisecond on
+`showoff.org`; years, months, days, Date and Number values (as the prefix
+search leaves them), anchors, containers and code blocks name nothing.
+
+| | names first | today | rank fusion (RRF, k 10 / 60) |
+|---|---|---|---|
+| Your 21 graded searches, first result right | 19 | 19 | 13 / 11 |
+| Top 5 right / wrong | 70 / 23 | 70 / 23 | 59 / 41, 47 / 40 |
+| Noemi Sandoval's place, "noe" to "noemi sanch" | 1 at each | none, none, 5, 2, 5, 1 | |
+
+Replayed on `eval-results/cmdf-graded.json`'s saved features: none of the
+21 searches has a result whose text starts with the query, so the rule
+leaves them as they were. Rank fusion, the usual hybrid merge, lets the
+text half's noise back in. At "n", Noemi Sandoval is fifth, behind the
+tagged two-word names that start with N and are shorter. The marking
+stays on whole words (your answer of 2026-10-13), so a name found by its
+start shows no mark yet.
+
 **Measuring it again**: `pnpm test:cmdf` with `ALEPH_GRADED` naming the
 marked page and `ALEPH_GRADED_WORKSPACE` the workspace it was made from
 (`semantic/cmdf-graded.test.ts`): the shipped `searchAll` over the app's

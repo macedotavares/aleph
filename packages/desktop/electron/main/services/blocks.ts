@@ -943,7 +943,7 @@ function canonicalizeSearchHits(
  * no place in the outline: a value, never a node to link. The pickers leave
  * them out (Miguel's answer of 2026-10-15).
  */
-const DATE_AND_NUMBER_VALUES_SQL = `
+export const DATE_AND_NUMBER_VALUES_SQL = `
              SELECT v.ref_block_id FROM block_property_values v
                JOIN block_properties bp ON bp.id = v.property_id
                JOIN property_definitions pd ON pd.id = bp.property_id

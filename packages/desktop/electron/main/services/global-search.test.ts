@@ -1,5 +1,6 @@
 // Cmd+F's Matches group (docs/plans/s3-search-box.md): what is typed, in a
-// heading or a note, then a typo's closest, with the trash left out.
+// heading or a note, then a typo's closest, with the trash left out; and its
+// one list, the blocks named from what is typed first (2026-10-20).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -9,7 +10,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { searchAll, searchMatches } from './global-search.js'
+import { namedFrom, searchAll, searchMatches } from './global-search.js'
 import { trashBlock } from './trash.js'
 import { setBlockNote } from './blocks.js'
 
@@ -23,6 +24,12 @@ const OLD = id(4)
 const NAMED = id(5)
 
 const TWICE = id(6)
+const NOEMI = id(7)
+const NOEMI_SAYS = id(8)
+const NOEMI_BARE = id(9)
+const NOELIA = id(10)
+const DAY = id(11)
+const NICKNAMED = id(12)
 
 // Three hundred rows of other text: bm25's weights come from the whole
 // index, and a handful of rows ranks nothing the way a workspace does.
@@ -39,7 +46,14 @@ const SOURCE =
   `*** Lusomar, o projecto antigo\n${drawer(OLD)}` +
   `*** Lusomar\n${drawer(NAMED)}` +
   `*** Notas da Lusomar: a Lusomar paga, a Lusomar decide\n${drawer(TWICE)}` +
-  FILLER
+  `*** Noemi: anything else? No? Thanks everyone.\n${drawer(NOEMI_SAYS)}` +
+  `*** Noemi Sandoval  :colega:\n${drawer(NOEMI)}` +
+  `*** Noémia\n${drawer(NOEMI_BARE)}` +
+  `*** Noelia Ruiz  :colega:\n${drawer(NOELIA)}` +
+  `*** A colleague from the Lisbon office\n:PROPERTIES:\n:ID: ${NICKNAMED}\n:CREATED: ${STAMP}\n:ALIASES: "Nuno P."\n:END:\n` +
+  FILLER +
+  `** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}*** 2026\n**** 2026-10 October\n***** 2026-10-19 Monday\n${drawer(DAY)}` +
+  `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** colega\n`
 
 let dir: string
 let db: Database
@@ -116,24 +130,68 @@ describe('the one list', () => {
   })
   const listed = async (c: Ctx, query: string) => (await searchAll(c, query)).map((r) => r.block.id)
 
-  it('merges both halves: a block named what was typed first, then meaning lifted by the words', async () => {
+  it('merges both halves: the blocks named from what was typed first, then meaning lifted by the words', async () => {
     // COD shares no word with "lusomar" but is closest in meaning here.
     const c = withMeaning({ [COD]: 0.86, [SHOP]: 0.8, [MEETING]: 0.79 })
     const list = await listed(c, 'lusomar')
-    expect(list[0]).toBe(NAMED)
+    // Named exactly what was typed, then named from it ("Lusomar, o projecto antigo").
+    expect(list.slice(0, 2)).toEqual([NAMED, OLD])
     // SHOP holds the word and is close in meaning: 0.8 + 0.1 passes COD's 0.86.
-    expect(list[1]).toBe(SHOP)
+    expect(list[2]).toBe(SHOP)
     expect(list).toEqual(expect.arrayContaining([MEETING, TWICE, COD]))
     expect(list.indexOf(COD)).toBeGreaterThan(list.indexOf(MEETING))
   })
 
-  it('is the text search alone with no index, or under three letters', async () => {
-    expect(await listed(ctx, 'lusomar')).toEqual(ids('lusomar').slice(0, 10))
+  // The names, then the text search's order.
+  const namesThenText = (query: string) => [...new Set([...namedFrom(ctx, query), ...ids(query)])].slice(0, 10)
+
+  it('is the text search alone after the names with no index, or under three letters', async () => {
+    expect(await listed(ctx, 'lusomar')).toEqual(namesThenText('lusomar'))
     expect(await listed(withMeaning({ [COD]: 0.9 }), 'lu')).not.toContain(COD)
   })
 
-  it('is the text search alone when the index fails', async () => {
+  it('is the text search alone after the names when the index fails', async () => {
     const failing: Ctx = { ...ctx, semantic: { ...withMeaning({}).semantic!, search: async () => { throw new Error('stopped') } } }
-    expect(await listed(failing, 'lusomar')).toEqual(ids('lusomar').slice(0, 10))
+    expect(await listed(failing, 'lusomar')).toEqual(namesThenText('lusomar'))
+  })
+
+  it('lists a name from its first letters before anything meaning finds', async () => {
+    // Meaning finds nothing in "noe" and scores what it finds above Noemi.
+    const c = withMeaning({ [COD]: 0.84, [SHOP]: 0.83, [NOEMI]: 0.79, [NOEMI_SAYS]: 0.81 })
+    // At "noe", Noelia Ruiz, tagged and shorter, comes first, then Noemi.
+    expect((await listed(c, 'noe')).slice(0, 2)).toEqual([NOELIA, NOEMI])
+    for (const typed of ['noem', 'noemi', 'noemi san', 'noemi sanch']) expect((await listed(c, typed))[0]).toBe(NOEMI)
+    // Then the untagged names, the shorter first: Noémia, then a line Noemi said.
+    expect((await listed(c, 'noemi')).slice(0, 3)).toEqual([NOEMI, NOEMI_BARE, NOEMI_SAYS])
+    expect((await listed(c, 'noemi san')).slice(0, 1)).toEqual([NOEMI])
+  })
+})
+
+describe('the blocks named from what is typed', () => {
+  it('starts each name word by word, its last word a prefix, with the accents off', () => {
+    expect(namedFrom(ctx, 'noemi s')).toEqual([NOEMI])
+    expect(namedFrom(ctx, 'noemia')).toEqual([NOEMI_BARE])
+    expect(namedFrom(ctx, 'sandoval')).toEqual([])
+  })
+
+  it('lists tagged before untagged, the shorter name first, and one named exactly what was typed before all', () => {
+    // Noelia Ruiz and Noemi Sandoval are tagged and two words long, Noelia's the shorter.
+    expect(namedFrom(ctx, 'noe')).toEqual([NOELIA, NOEMI, NOEMI_BARE, NOEMI_SAYS])
+    expect(namedFrom(ctx, 'noemia')).toEqual([NOEMI_BARE])
+    db.prepare("UPDATE blocks SET content = 'Noemi' WHERE id = ?").run(NOEMI_BARE)
+    db.prepare("INSERT INTO blocks_fts(blocks_fts) VALUES ('rebuild')").run()
+    expect(namedFrom(ctx, 'noemi')[0]).toBe(NOEMI_BARE)
+  })
+
+  it('reads other names, and answers from one letter', () => {
+    expect(namedFrom(ctx, 'nuno')).toEqual([NICKNAMED])
+    expect(namedFrom(ctx, 'n')).toEqual(expect.arrayContaining([NOEMI, NOELIA, NOEMI_BARE, NOEMI_SAYS, NICKNAMED]))
+  })
+
+  it('leaves out the calendar, the anchors and the trash', () => {
+    expect(namedFrom(ctx, '2026')).toEqual([])
+    expect(namedFrom(ctx, 'calendar')).toEqual([])
+    trashBlock(ctx, NOEMI)
+    expect(namedFrom(ctx, 'noemi s')).toEqual([])
   })
 })

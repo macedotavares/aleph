@@ -3,12 +3,23 @@
 // other names does (docs/plans/other-names.md), then those holding most of
 // it (a typo), best first. It reads `search_fts`, the trigram index V31
 // keeps for Cmd+F alone; the pickers keep `searchBlocks`. `searchAll`
-// merges it with the meaning index into Cmd+F's one list (2026-10-14).
+// merges it with the meaning index into Cmd+F's one list (2026-10-14),
+// after the blocks named from what is typed (2026-10-20).
 
 import { flattenOrgLabel } from '@aleph/org'
-import { CODE_KIND, phraseRanges, sharedWordShare, type BlockWithPlacement, type SemanticHit } from '@aleph/shared'
+import {
+  ANCHOR_BLOCK_IDS,
+  CODE_KIND,
+  CONTAINER_KINDS,
+  phraseRanges,
+  sharedWordShare,
+  type BlockKind,
+  type BlockWithPlacement,
+  type SemanticHit,
+} from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { searchBlocks, searchRowsFor } from './blocks.js'
+import { DATE_AND_NUMBER_VALUES_SQL, searchBlocks, searchRowsFor } from './blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { nodesNamed } from './node-names.js'
 import { rankOneList } from './search-rank.js'
 
@@ -110,27 +121,113 @@ function textMatches(ctx: Ctx, query: string, limit: number): { ids: string[]; n
   return { ids: ranked, named }
 }
 
+const WORD = /[\p{L}\p{N}]+/gu
+
+/** A text's words, lower case and accents off, as the full-text index cuts them. */
+function wordsOf(text: string): string[] {
+  return fold(text).match(WORD) ?? []
+}
+
+/**
+ * Whether `words` start with the query's, word by word, its last word as a
+ * prefix: "noemi san" starts "Noemi Sandoval", as "noe" does.
+ */
+export function startsWithWords(words: readonly string[], query: readonly string[]): boolean {
+  if (query.length === 0 || words.length < query.length) return false
+  for (let i = 0; i < query.length - 1; i++) if (words[i] !== query[i]) return false
+  return words[query.length - 1]!.startsWith(query[query.length - 1]!)
+}
+
+/** How many blocks named from what is typed are read before they're ordered. */
+const NAME_POOL = 400
+
+/**
+ * The blocks named from what is typed (TASKS.md, Search, your answers of
+ * 2026-10-20): their own text, or one of their other names, starts with the
+ * query, word by word, its last word as a prefix, so "noe" names Noemi
+ * Sandoval from the third letter, and "n" from the first. A block named
+ * exactly what was typed first; then tagged before untagged, the shorter
+ * name first, the one edited last breaking a tie. Anchors, containers, the
+ * calendar's years, months and days and Date and Number values name nothing
+ * here, as no search lists them.
+ */
+export function namedFrom(ctx: Ctx, query: string): string[] {
+  const words = wordsOf(query)
+  if (words.length === 0) return []
+  const { db } = ctx
+  const own = db
+    .prepare(
+      `SELECT b.id, b.content, b.kind FROM blocks_fts JOIN blocks b ON b.rowid = blocks_fts.rowid
+        WHERE blocks_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
+          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND b.id NOT IN (${DATE_AND_NUMBER_VALUES_SQL})
+        LIMIT ${NAME_POOL}`,
+    )
+    .all(`^ "${words.join(' ').replace(/"/g, '""')}" *`) as Array<{ id: string; content: string; kind: BlockKind | null }>
+  // Each block's shortest name the query starts, in words.
+  const name = new Map<string, string[]>()
+  const keep = (id: string, named: string[]) => {
+    const was = name.get(id)
+    if (was === undefined || named.length < was.length) name.set(id, named)
+  }
+  for (const b of own) {
+    if (ANCHOR_BLOCK_IDS.has(b.id) || (b.kind !== null && CONTAINER_KINDS.includes(b.kind)) || b.kind === CODE_KIND) continue
+    const named = wordsOf(flattenOrgLabel(b.content))
+    if (startsWithWords(named, words)) keep(b.id, named)
+  }
+  for (const [id, names] of nodesNamed(db, (n) => startsWithWords(n.match(WORD) ?? [], words))) {
+    if (ANCHOR_BLOCK_IDS.has(id)) continue
+    for (const n of names) keep(id, wordsOf(n))
+  }
+  if (name.size === 0) return []
+  const ids = JSON.stringify([...name.keys()])
+  const tagged = new Set(db.prepare('SELECT DISTINCT block_id FROM block_tags WHERE block_id IN (SELECT value FROM json_each(?))').pluck().all(ids) as string[])
+  const edited = new Map(
+    (db.prepare('SELECT id, updated_at AS at FROM blocks WHERE id IN (SELECT value FROM json_each(?))').all(ids) as Array<{ id: string; at: number }>)
+      .map((r) => [r.id, r.at]),
+  )
+  const exact = (id: string) => name.get(id)!.join(' ') === words.join(' ')
+  const chars = (id: string) => name.get(id)!.join(' ').length
+  return [...name.keys()].sort((a, b) =>
+    Number(exact(b)) - Number(exact(a))
+    || Number(tagged.has(b)) - Number(tagged.has(a))
+    || name.get(a)!.length - name.get(b)!.length
+    || chars(a) - chars(b)
+    || (edited.get(b) ?? 0) - (edited.get(a) ?? 0)
+    || (a < b ? -1 : a > b ? 1 : 0))
+}
+
 /** How many of the meaning index's closest blocks join the text search's. */
 const MEANING_POOL = 40
 /** A query this short is noise to the model. */
 const MIN_MEANING_CHARS = 3
 
 /**
- * Cmd+F's one list (docs/plans/s3-search-box.md, "One list"): what the text
- * search and the meaning index find, merged and ranked by `rankOneList`.
- * Under three letters, or with no meaning index to ask, the text search
- * alone, as it was.
+ * Cmd+F's one list (docs/plans/s3-search-box.md, "One list"): the blocks
+ * named from what is typed first (`namedFrom`), then what the text search
+ * and the meaning index find, merged and ranked by `rankOneList`. Under
+ * three letters, or with no meaning index to ask, the text search alone
+ * after the names, as it was.
  */
 export async function searchAll(ctx: Ctx, query: string, limit = 10): Promise<BlockWithPlacement[]> {
   const q = fold(query)
   if (q === '') return []
+  const named = namedFrom(ctx, query)
+  const rest = await mergedMatches(ctx, query, limit)
+  return searchRowsFor(ctx, [...new Set([...named, ...rest])].slice(0, limit * 2)).slice(0, limit)
+}
+
+/** The text search and the meaning index's blocks, best first: Cmd+F's list after its names. */
+async function mergedMatches(ctx: Ctx, query: string, limit: number): Promise<string[]> {
+  const q = fold(query)
   const found = textMatches(ctx, query, 12)
-  if (found === null || q.length < MIN_MEANING_CHARS || ctx.semantic === undefined) return searchMatches(ctx, query, limit)
+  if (found === null) return searchBlocks(ctx, query).map((r) => r.block.id)
+  if (q.length < MIN_MEANING_CHARS || ctx.semantic === undefined) return found.ids.slice(0, limit * 2)
   let hits: SemanticHit[] = []
   try {
     hits = await ctx.semantic.search(query, MEANING_POOL)
   } catch {
     // The worker isn't running (no model, or it stopped): the text search stands.
+    return found.ids.slice(0, limit * 2)
   }
   const cosine = new Map(hits.map((h) => [h.blockId, h.score]))
   const textRank = new Map(found.ids.slice(0, 24).map((id, i) => [id, i]))
@@ -153,7 +250,7 @@ export async function searchAll(ctx: Ctx, query: string, limit = 10): Promise<Bl
     if (phraseRanges(t.title, query).length > 0) return 1
     return phraseRanges(t.note, query).length > 0 ? 0.5 : 0
   }
-  const ranked = rankOneList(
+  return rankOneList(
     ids.map((id) => {
       const t = texts.get(id)
       return {
@@ -168,5 +265,4 @@ export async function searchAll(ctx: Ctx, query: string, limit = 10): Promise<Bl
     }),
     limit * 2,
   )
-  return searchRowsFor(ctx, ranked).slice(0, limit)
 }
