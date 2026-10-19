@@ -98,6 +98,32 @@ export function sharedWordRanges(text: string, query: string): Array<[number, nu
 }
 
 /**
+ * Where `text` starts with `query`, word by word, its last word as a prefix,
+ * accents and case aside: [start, end) of the run, or null. "Noe" in "Noemi
+ * Sandoval" for "noe", "Noemi San" for "noemi san". Cmd+F lists such a block
+ * for its name, ahead of the rest, and marks what was typed of it (TASKS.md,
+ * Search, your answer of 2026-10-20); everything else keeps whole words.
+ */
+export function nameStartRange(text: string, query: string): [number, number] | null {
+  const wanted = [...query.matchAll(WORD)].map(m => foldWord(m[0]))
+  const words = [...text.matchAll(WORD)]
+  if (wanted.length === 0 || words.length < wanted.length) return null
+  for (let i = 0; i < wanted.length - 1; i++) if (foldWord(words[i]![0]) !== wanted[i]) return null
+  const last = words[wanted.length - 1]!
+  const prefix = wanted[wanted.length - 1]!
+  if (!foldWord(last[0]).startsWith(prefix)) return null
+  // The prefix's end in the word as written, whose letters may fold to fewer.
+  let end = last.index
+  let folded = 0
+  for (const ch of last[0]) {
+    if (folded >= prefix.length) break
+    folded += foldWord(ch).length
+    end += ch.length
+  }
+  return [words[0]!.index, end]
+}
+
+/**
  * The share of `query`'s words, three letters or more, that `text` holds as
  * words, accents, case and a plural aside: 1 when it holds them all. Short
  * words ("a", "de", "em") say nothing of what a text is about. Cmd+F lifts a

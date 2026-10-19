@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AncestorEntry, ValueHolder } from '@aleph/shared'
-import { sharedWordRanges } from '@aleph/shared'
+import { nameStartRange, sharedWordRanges } from '@aleph/shared'
 import { pathCrumbs } from '../lib/paths.js'
 import { TagChip } from './TagChip.js'
 
@@ -34,14 +34,18 @@ interface SuggestionRowProps {
   /**
    * What was searched for: the title's words it shares, accents, case and a
    * plural aside, are marked (Cmd+F; TASKS.md, Search, your answer of
-   * 2026-10-13). A result found by meaning alone holds none.
+   * 2026-10-13), and as much of a name as was typed of it when the title
+   * starts with the query ("Noe" in Noemi Sandoval, your answer of
+   * 2026-10-20). A result found by meaning alone holds none.
    */
   highlight?: string | undefined
 }
 
-/** `title` with the words it shares with `query` marked. */
+/** `title` with what was typed of its name, and the words it shares with `query`, marked. */
 function marked(title: string, query: string): ReactNode {
-  const ranges = sharedWordRanges(title, query)
+  const name = nameStartRange(title, query)
+  const words = sharedWordRanges(title, query).filter(([a, b]) => name === null || b <= name[0] || a >= name[1])
+  const ranges = name === null ? words : [name, ...words].sort((x, y) => x[0] - y[0])
   if (ranges.length === 0) return title
   const out: ReactNode[] = []
   let at = 0

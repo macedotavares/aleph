@@ -295,9 +295,10 @@ Replayed on `eval-results/cmdf-graded.json`'s saved features: none of the
 21 searches has a result whose text starts with the query, so the rule
 leaves them as they were. Rank fusion, the usual hybrid merge, lets the
 text half's noise back in. At "n", Noemi Sandoval is fifth, behind the
-tagged two-word names that start with N and are shorter. The marking
-stays on whole words (your answer of 2026-10-13), so a name found by its
-start shows no mark yet.
+tagged two-word names that start with N and are shorter. A result listed
+for its name marks as much of it as was typed, as one run ("Noe" in Noemi
+Sandoval, `nameStartRange`, your answer of 2026-10-20); every other result
+keeps whole words (your answer of 2026-10-13).
 
 **Measuring it again**: `pnpm test:cmdf` with `ALEPH_GRADED` naming the
 marked page and `ALEPH_GRADED_WORKSPACE` the workspace it was made from

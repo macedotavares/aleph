@@ -124,6 +124,17 @@ test('a result marks the words it shares with the query, and a result by meaning
   expect(await marks(ws.page)).toEqual([])
 })
 
+// Your answer, 2026-10-20: a result listed for its name marks as much of it
+// as was typed, the last word's start too.
+test('a name the query starts is marked as far as it was typed', async () => {
+  await openSearch(ws.page, 'reuni')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
+  expect(await ws.page.locator('.global-search-item').first().locator('.suggestion-row-hit').allInnerTexts()).toEqual(['Reuni'])
+  await ws.page.locator('.global-search-input').fill('receita de b')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Receita de bacalhau com natas')
+  expect(await ws.page.locator('.global-search-item').first().locator('.suggestion-row-hit').allInnerTexts()).toEqual(['Receita de b'])
+})
+
 test('the arrow keys run down the list, and Enter opens the result', async () => {
   // Two letters: the text search, which lists several here.
   await openSearch(ws.page, 'de')

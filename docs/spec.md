@@ -3478,7 +3478,8 @@ first; up to 10, anything far below the best left out. Under three
 characters, or with no index, the text alone after the names. While the index fills, a line
 above the list says how far it has got. Each result marks the words it
 shares with the query, and the query found whole as one run, its short
-words included.
+words included; a result listed for its name marks as much of it as was
+typed ("Noe" in Noemi Sandoval).
 
 The arrow keys move through the list. Enter opens a result:
 it hoists to its block, or opens a tag's page. Opened while a row is being

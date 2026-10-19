@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { phraseRanges, sameWord, sharedWordRanges, sharedWordShare } from './word-match.js'
+import { nameStartRange, phraseRanges, sameWord, sharedWordRanges, sharedWordShare } from './word-match.js'
 
 describe('the words a result shares with a query', () => {
   it('match with accents and case ignored', () => {
@@ -77,3 +77,27 @@ describe('the query found whole', () => {
   })
 })
 
+describe('a name the query starts', () => {
+  const run = (text: string, query: string) => {
+    const r = nameStartRange(text, query)
+    return r === null ? null : text.slice(r[0], r[1])
+  }
+
+  it('is the text from its first word to as much of the last as was typed', () => {
+    expect(run('Noemi Sandoval', 'noe')).toBe('Noe')
+    expect(run('Noemi Sandoval', 'noemi san')).toBe('Noemi San')
+    expect(run('Noemi Sandoval', 'n')).toBe('N')
+  })
+
+  it('reads accents and case aside, and keeps the word as written', () => {
+    expect(run('Reunião de equipa', 'REUNIAO')).toBe('Reunião')
+    expect(run('Noémia', 'noem')).toBe('Noém')
+    expect(run('📔 Diário', 'dia')).toBe('Diá')
+  })
+
+  it('is none where a word before the last differs, or the text starts elsewhere', () => {
+    expect(run('Noemi Sandoval', 'noe san')).toBeNull()
+    expect(run('Noemi Sandoval', 'sandoval')).toBeNull()
+    expect(run('A note on Noemi', 'noemi')).toBeNull()
+  })
+})
