@@ -192,6 +192,13 @@ describe('a link label that holds a ]', () => {
     el.appendChild(pill)
     expect(serializeEditorDOM(el)).toBe(`[[id:W][a]${ZWSP}]b]${ZWSP}]]`)
   })
+
+  it('draws a label holding [[ whole, and writes it back escaped', () => {
+    const link = `[[id:W][see [${ZWSP}[id:x][X]${ZWSP}] there]]`
+    const el = seed(`Read ${link} now`)
+    expect(el.querySelector('.inline-link')!.textContent).toBe('see [[id:x][X]] there')
+    expect(serializeEditorDOM(el)).toBe(`Read ${link} now`)
+  })
 })
 
 // One reader of a row's links (TASKS.md, 2026-10-05): a label holding a

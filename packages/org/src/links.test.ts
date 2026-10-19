@@ -23,6 +23,21 @@ describe('a link label that holds a ]', () => {
   })
 })
 
+// A row whose text shows Org's link syntax in code (`~[[id:…][X]]~`, its
+// `[[` broken as the writer breaks it in code) has it in its label as text:
+// the label's `[[` is escaped too, so a scanner counting nested links
+// doesn't take it for one and run past the link.
+describe('a link label that holds [[', () => {
+  const label = 'the mention ~[​[id:…][X]]~ writes'
+
+  it('parses back whole, as a link and as a placement heading', () => {
+    const flat = flattenOrgLabel(label)
+    expect(flat).toBe('the mention [[id:…][X]] writes')
+    expect(parseOrgLink(formatOrgLink('W', flat))).toEqual({ uuid: 'W', label: flat })
+    expect(parseSolePlacementHeading(formatOrgLink('W', flat, 'ref'))).toEqual({ uuid: 'W', label: flat, isReference: true })
+  })
+})
+
 // Attachments (A1, docs/plans/attachments.md): a `[[file:…]]` link is
 // content, never a placement. A heading whose whole text is one file link
 // must load as an ordinary block — the placement rule keys on `id:` and

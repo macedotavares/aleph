@@ -48,3 +48,22 @@ One rule: **content holds the escaped label; every reader unescapes it.**
 - `render-links`: `contentToPlainText` shows the plain label.
 - e2e: mentioning a block titled "Q1 [draft]" shows the whole title in the
   pill, and the org file holds the escaped link.
+
+## A label that holds `[[` (2026-10-19)
+
+Found moving the archived backlog into the workspace: a row whose text
+shows Org's link syntax in code (`~[[id:…][X]]~`) has it in the label of
+every link to it as text, since a label reads code as its text. The
+scanners here count a `[[id:` inside a label as a nested link
+(`walkLink`, `tokenize`), so the label ran past its own `]]`: a link line
+to such a row (its place in a list, while the Library holds it) was no
+link alone, and a load made it a block of its own with a fresh ID.
+
+`escapeOrgLabel` now breaks every `[[` with the same zero-width space,
+and `unescapeOrgLabel` takes it out. Org doesn't need it (its link
+pattern ends a label at the first `]]`), and reads the label with the
+space in it. A label written before with a `[[` in it reads as it did.
+
+Tests: `org-label.test.ts`, `links.test.ts`, `editor-dom.test.ts`, and
+`org-sync/link-label-brackets.test.ts`, a filed row whose text holds a
+link in code, with a link line under its day, through a save and a load.

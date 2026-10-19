@@ -10,8 +10,13 @@ describe('org link labels', () => {
     expect(escapeOrgLabel('plain')).toBe('plain')
   })
 
+  it('breaks every [[ inside, so no scanner takes it for a link', () => {
+    expect(escapeOrgLabel('see [[id:x][X]] there')).toBe(`see [${Z}[id:x][X]${Z}] there`)
+    expect(escapeOrgLabel('[[[a')).toBe(`[${Z}[${Z}[a`)
+  })
+
   it('reads back what it wrote', () => {
-    for (const label of ['Q1 [draft]', 'a]]b', '[x]]]', 'plain', '']) {
+    for (const label of ['Q1 [draft]', 'a]]b', '[x]]]', 'plain', '', 'see [[id:x][X]] there', '[[[a]]]']) {
       expect(unescapeOrgLabel(escapeOrgLabel(label))).toBe(label)
     }
   })
