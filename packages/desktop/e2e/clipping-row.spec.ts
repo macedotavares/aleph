@@ -266,6 +266,17 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     expect(library).toContain(`:ID: ${CLIP}`)
     expect(library).toContain(':NOTER_DOCUMENT: assets/paper.pdf')
     expect(library).toContain('a thought under it')
+
+    // Brought back to the link alone, the row is the clipping's own place
+    // again, as before the typing: its heading back under Home, no
+    // `[[ref:…]]` line, and no diamond (TASKS.md, Outliner, 2026-10-18).
+    for (let i = 0; i < ' contradicts Smith'.length; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+    await expect.poll(org).not.toContain('contradicts Smith')
+    await expect.poll(() => org().split('\n** Library')[0]).toContain(`:ID: ${CLIP}`)
+    expect(org()).not.toContain(`[[ref:${CLIP}]`)
+    const back = page.locator(`.outline-item-row[data-row-block-id="${CLIP}"]`).first()
+    await expect(back.locator('.outline-item-bullet')).not.toHaveAttribute('data-glyph', 'diamond')
   } finally {
     await ws.close()
   }

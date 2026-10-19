@@ -1861,7 +1861,10 @@ the accent for an untagged node.
   the Library shows nothing.
 - **Typing beside the pill** makes a new block that holds the link and the
   typed character, separated by a space. The node is untouched; the row is
-  now a mention.
+  now a mention. Brought back to the link alone in the same session, the
+  row is what it was before the typing: a clone, or the node's own place,
+  so a node's own row typed beside and erased is the node again, out of
+  the Library if it is untagged (2026-10-19).
 - **Children typed under a clone** go into a local wrapper. Tab or
   Shift+Enter under a clone first turns the placement into a new block that
   links to the node and owns the local children. The wrapper draws as a

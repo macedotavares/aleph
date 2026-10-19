@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { createBlock, createLinkTarget, getPlaceCount, getReferenceCount, searchBlocks } from './blocks.js'
+import { createBlock, createLinkTarget, getPlaceCount, getReferenceCount, searchBlocks, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { buildAncestorPaths, convertToClone, getBlockReferences, getChildren, isClonePlacement, pinBlock, reifyPlacementToWrapper } from './placements.js'
@@ -363,5 +363,63 @@ describe('a path shown beside a node', () => {
       pinBlock(ctx, CAROL)
       expect(path(ctx, CAROL)).toEqual([HOME, CAROL])
     })
+  })
+})
+
+// TASKS.md, Outliner, 2026-10-18: a clipping's row typed beside became a
+// block holding the link and the text, and the clipping filed in the
+// Library; the row brought back to the link alone was left a clone, its
+// home in the Library and a `[[ref:…]]` line where it was. Brought back, the
+// row is the node's own place again, as before the typing.
+describe("a node's own row typed beside, then brought back to its link alone", () => {
+  const EMA = 'lh000000-0000-4000-a000-000000000021'
+  const FIA = 'lh000000-0000-4000-a000-000000000022'
+  const source = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** Ema
+${drawer(EMA)}**** her own child
+*** Fia  :person:
+${drawer(FIA)}*** Meeting
+** Library
+${drawer(LIBRARY)}`
+
+  const typeBeside = (ctx: Ctx, nodeId: string, label: string) => {
+    const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, nodeId, HOME))
+    updateBlock(ctx, wrapper.block.id, `[[id:${nodeId}][${label}]] and more`, null)
+    return wrapper
+  }
+
+  it('puts an untagged node back in its place, out of the Library', () => {
+    withCtx(ctx => {
+      const wrapper = typeBeside(ctx, EMA, 'Ema')
+      expect(placementUnder(ctx, EMA, LIBRARY)).toBeDefined()
+      updateBlock(ctx, wrapper.block.id, `[[id:${EMA}][Ema]]`, null)
+      convertToClone(ctx, wrapper.placement.id, EMA)
+      expect(isReferenceUnder(ctx, EMA, HOME)).toBe(0)
+      expect(isClonePlacement(ctx, placementUnder(ctx, EMA, HOME))).toBe(false)
+      expect(placementUnder(ctx, EMA, LIBRARY)).toBeUndefined()
+      expect(getChildren(ctx, EMA).map(c => c.block.content)).toEqual(['her own child'])
+    }, source)
+  })
+
+  it('leaves a tagged node its Library home, its row its own place, not a clone', () => {
+    withCtx(ctx => {
+      const wrapper = typeBeside(ctx, FIA, 'Fia')
+      updateBlock(ctx, wrapper.block.id, `[[id:${FIA}][Fia]]`, null)
+      convertToClone(ctx, wrapper.placement.id, FIA)
+      expect(isReferenceUnder(ctx, FIA, HOME)).toBe(0)
+      expect(isClonePlacement(ctx, placementUnder(ctx, FIA, HOME))).toBe(false)
+      expect(placementUnder(ctx, FIA, LIBRARY)).toBeDefined()
+    }, source)
+  })
+
+  it('keeps a mention brought to its link alone a clone (D5)', () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      const row = createBlock(ctx, `[[id:${EMA}][Ema]]`, null, meeting, 'a0')
+      convertToClone(ctx, row.placement.id, EMA)
+      expect(isReferenceUnder(ctx, EMA, HOME)).toBe(0)
+      expect(isReferenceUnder(ctx, EMA, meeting)).toBe(1)
+    }, source)
   })
 })

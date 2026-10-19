@@ -977,14 +977,26 @@ export function cloneTarget(
   return referencedBlockId
 }
 
+/**
+ * The wrappers this session made from a node's own place, wrapper to node: a
+ * row typed beside the node's own row (`reifyPlacementToWrapper`). Brought
+ * back to the node's link alone, such a row is the node's own place again,
+ * as before the typing, where any other row holding a link alone is a
+ * mention's clone (D5, docs/plans/library-home-clones.md; TASKS.md,
+ * Outliner, 2026-10-18: a clipping left a clone). Nothing in the index
+ * depends on it, so the kept index still equals a rebuild.
+ */
+const ownWrappers = new WeakMap<Ctx['db'], Map<string, string>>()
+
 export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
   requestedBlockId: string,
   // Whether the new placement is a reference (`[[ref:…]]`), as an @-mention
   // makes it. The undo of a wrapper passes what the place was before, so a
-  // node's own placement comes back as its own (`[[id:…]]`).
-  asReference = true,
+  // node's own placement comes back as its own (`[[id:…]]`); left out, a
+  // wrapper made from the node's own place comes back as its own too.
+  asReference?: boolean,
 ): BlockWithPlacement {
   const now = nowMs()
 
@@ -1001,6 +1013,10 @@ export function convertToClone(
   const position = containerRow[1]
   const containerBlockId = containerRow[2]
   const referencedBlockId = cloneTarget(ctx, parentId, containerBlockId, requestedBlockId)
+  const ownOf = ownWrappers.get(ctx.db)
+  const wasOwn = ownOf?.get(containerBlockId) === referencedBlockId
+  ownOf?.delete(containerBlockId)
+  asReference ??= !wasOwn
 
   // 2. Insert a placement at the container's slot. New placements created
   // here are *references* (is_reference=1) — the user @-mentioned the
@@ -1182,6 +1198,11 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
   // No UNIQUE(block_id, parent_id) collision risk: W is brand new with no
   // other placements.
   ctx.db.prepare('UPDATE placements SET block_id = ? WHERE id = ?').run(wrapperId, placementId)
+  if (!isReference) {
+    let own = ownWrappers.get(ctx.db)
+    if (own === undefined) ownWrappers.set(ctx.db, (own = new Map()))
+    own.set(wrapperId, canonicalId)
+  }
   // The wrapper stands for the canonical, so its places are unchanged; asked
   // anyway, since the canonical lost a placement of its own.
   reconcileLibraryFiling(ctx, canonicalId)

@@ -57,6 +57,13 @@ two kinds apart.
   Library is a mention's clone, it keeps its Library entry, and that place is
   a clone even as the only one. A row where a node was typed as text is the
   node while it is its one place.
+  - A row typed beside the node's own row and brought back to its link
+    alone is no mention: it is the node's own place again, as before the
+    typing, and so is an undo of the typing (2026-10-19, TASKS.md,
+    Outliner: a clipping left a clone). The main process remembers, for the
+    session, which wrappers `reifyPlacementToWrapper` made from a node's
+    own place (`ownWrappers`), and `convertToClone` makes those an own
+    placement; every other row holding a link alone is a mention's clone.
   - The cause, older than this plan: O7's filing let an untagged node's entry
     go once it was down to one place outside the Library. "+ Create" filed
     the new node, leaving the row turned the lone mention into its only
