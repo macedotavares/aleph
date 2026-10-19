@@ -29,6 +29,7 @@
 //   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value
 //   { "op": "tick" | "untick", "id": ref }
 //   { "op": "remove", "id": ref, "from"?: ref }              its place under `from`; the row goes with its last place
+//   { "op": "trash", "id": ref }                             the row to the trash, every place of it with it
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
@@ -57,6 +58,7 @@ import {
 } from '../electron/main/services/blocks.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { movePlacement } from '../electron/main/services/placements.js'
+import { trashBlock } from '../electron/main/services/trash.js'
 import { positionAfterLast, positionBeforeFirst } from '../electron/main/services/positions.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
 
@@ -81,6 +83,7 @@ type Op =
   | { op: 'field'; id: string; field: string; value: string }
   | { op: 'tick' | 'untick'; id: string }
   | { op: 'remove'; id: string; from?: string }
+  | { op: 'trash'; id: string }
 
 // --- the file ---------------------------------------------------------------------
 
@@ -225,6 +228,13 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       const id = ref(op.id)
       deleteRendering(ctx, placementOf(db, id, op.from === undefined ? null : ref(op.from)))
       return `removed ${id}${op.from === undefined ? '' : ` from ${op.from}`}`
+    }
+    case 'trash': {
+      // What Delete on its last place does to a node: the file then writes
+      // none of its places, and the rows only it held go with it.
+      const id = ref(op.id)
+      trashBlock(ctx, id)
+      return `trashed ${id}`
     }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)
