@@ -2,8 +2,9 @@
 
 Frozen history, kept for provenance. Nothing here is current guidance.
 
-- [`done.md`](./done.md): finished items from `TASKS.md`, added as they are
-  filed away.
+- [`done.md`](./done.md): a pointer. The finished items it held moved into
+  the workspace's Done on 2026-10-19, where every finished item goes now;
+  git keeps the file as it was.
 - [`fixes-and-improvements.md`](./fixes-and-improvements.md): the backlog up
   to 2026-09-25, moved here unchanged, so a `fixes_and_improvements.md:NN`
   citation elsewhere still finds its line at this path. Its open items now

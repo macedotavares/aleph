@@ -73,8 +73,9 @@ beside it (`[[id:…][VZ3]], the rows inside a day windowed`): a row that
 is a link and nothing else would be a clone, whose home moves to the
 Library.
 
-**Done** holds shipped items under a dated row per filing, as
-`docs/archive/done.md` holds them under dated headings.
+**Done** holds shipped items under a dated row per filing, newest first,
+as `docs/archive/done.md` held them under dated headings. Since
+2026-10-19 it holds that file's items too (below, Done, filled).
 
 **Views.** Four search nodes under ✅ Tasks: Waiting on you (a
 `#question`, or Flags holding Ask first, open), Phase 1 (open, Waits for
@@ -104,6 +105,8 @@ up queue. What stays in the repo: `TASKS.md` whole, moved verbatim to
 `docs/archive/tasks.md`, with its dated ordering decisions, and
 `docs/archive/done.md`, both frozen. `TASKS.md` at the root becomes a
 pointer: where the backlog lives, its `aleph://` link, and the archive.
+(Revised 2026-10-19, at your word: `done.md`'s items moved into Done too,
+below, Done, filled.)
 
 ## Working the backlog after the port
 
@@ -222,3 +225,43 @@ yours.
   model and the tool, and rule §11 its line; the roadmap points at the
   workspace. Plans that cite `TASKS.md` cite the file as it was, now the
   archive.
+
+## Done, filled (2026-10-19)
+
+At your word ("i'd like to keep done tasks there as well. move all
+archived to aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f and keep
+adding them there as we go along"), Done being that node, with your
+answers the same day: every item of `docs/archive/done.md`, the 15 items
+ticked in `TASKS.md` that the port left behind (it moved open items only),
+and the move itself, ticked in Open; `done.md` becomes a pointer; each
+item comes whole.
+
+- **The shape**: Done holds 37 dated rows, newest first: one for
+  2026-10-19 (the move, the 15 left over), then `done.md`'s 36 headings,
+  each a row with its text. Under them, 525 items, each the outcome
+  sentence tagged with its type (`#backlog` alone for the 8 older items
+  with none), its Filed line the note, its labelled lines child rows, the
+  Plan and Flags fields as `done.md` named them, and ticked. As every
+  tagged row, each is filed in the Library, its dated row holding a link
+  line to it: the Library's top level went from 824 nodes to 1,348. The
+  one paragraph between items in `done.md` is a plain row in its place.
+- **The dates**: an item's `:CREATED:` is its Filed date (else its
+  section's), each child row's the date in its label, and its tick's
+  `CLOSED:` and `:UPDATED:` the date in its Status line. Shipped this
+  week lists the 137 items done since 2026-10-12, which is what it means.
+  `pnpm backlog` gained `created` on `add` and `on` on `tick` for it.
+- **The text**: built with Aleph's own `writeInline`, so code, bold and a
+  stray `~` read back as written; a link to a file in the repo is its
+  path in code, as the port wrote them.
+- **Found on the way, fixed first**: six items show a link's syntax in
+  code (`~[[id:…][X]]~`), and the link line to each loaded back as a
+  block of its own, since a label's `[[` read as a nested link. The
+  label's `[[` is escaped now (`link-label-escaping.md`, 2026-10-19).
+- **The check**: on a copy of `showoff.org` and then on the file itself,
+  every one of the 1,688 rows made holds the text, note, tag and dates
+  meant; no heading the file had before changed; a save writes it back
+  unchanged. The file went from 855 KB to 1.86 MB; Aleph's rebuild of
+  its index at launch took 567 ms (about double, measured on a copy).
+  History keeps the version before ("An edit outside Aleph: 1691 blocks").
+- **From here**: each filing moves the items ticked before it into a new
+  dated row at the top of Done (CLAUDE.md).

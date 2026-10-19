@@ -37,12 +37,15 @@ filing:`, `Your answer, <date>:`, `Claude, <date>:`, `Status:`). Its fields:
 `Flags` (Critical, Ask first), `Plan`, `Waits for` (a later phase),
 `Brings it back`, `Commit`. A shipped item is ticked right after the
 implementation's commit, with its `Status:` row and the commit in `Commit`;
-each filing moves the items ticked before it to Done, under a dated row.
-Aleph's own part: Next Up's queue is the current phase's stages from
-`docs/roadmap.md`, each naming the items it takes, and "what's next?" checks
-the two ledgers below alongside it. `TASKS.md` at the root is a pointer; the
-file as it was is `docs/archive/tasks.md`, and the items done before the
-move are in `docs/archive/done.md`.
+each filing moves the items ticked before it to Done
+(`aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f`), under a new dated row
+at its top. Where the skill archives to `docs/archive/done.md`, Done is the
+archive: it holds every finished item, the ones from that file included
+(moved in on 2026-10-19), newest first. Aleph's own part: Next Up's queue
+is the current phase's stages from `docs/roadmap.md`, each naming the
+items it takes, and "what's next?" checks the two ledgers below alongside
+it. `TASKS.md` at the root is a pointer; the file as it was is
+`docs/archive/tasks.md`, and `docs/archive/done.md` points at Done.
 
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
