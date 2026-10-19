@@ -17,6 +17,9 @@ import { BrowserWindow } from 'electron'
 /** The preload listens on the same name. */
 export const GRAPH_CHANGED_CHANNEL = 'aleph:graph-changed'
 
+/** The index reloaded from the file (LR1); the preload listens on the same name. */
+export const WORKSPACE_RELOADED_CHANNEL = 'aleph:workspace-reloaded'
+
 let pending = false
 const writers = new Set<number>()
 let current: number | null = null

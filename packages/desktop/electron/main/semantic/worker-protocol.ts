@@ -5,6 +5,8 @@ import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 export type WorkerRequest =
   | { type: 'start'; indexPath: string; vectorsPath: string; modelDir: string; threads: number }
   | { type: 'sync' }
+  /** The index file was built again (a reload, LR1): read the new one. */
+  | { type: 'reopen' }
   | { type: 'search'; id: number; query: string; limit: number }
   | { type: 'status'; id: number }
   | { type: 'stop' }

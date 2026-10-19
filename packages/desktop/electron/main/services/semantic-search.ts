@@ -15,6 +15,8 @@ export interface SemanticIndex {
   status(): Promise<SemanticStatus>
   /** The index changed (a save); the worker embeds what did. */
   changed(): void
+  /** The index file was built again (a reload, LR1): the worker reads the new one, and embeds what changed. */
+  reopened(): void
   stop(): void
 }
 
@@ -113,6 +115,9 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
     },
     changed() {
       if (worker !== null) send({ type: 'sync' })
+    },
+    reopened() {
+      if (worker !== null) send({ type: 'reopen' })
     },
     stop() {
       stopped = true

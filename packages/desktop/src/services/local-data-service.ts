@@ -1,4 +1,4 @@
-import type { Clipping } from '@aleph/shared'
+import type { Clipping, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -78,7 +78,7 @@ import type {
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
-import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -304,6 +304,11 @@ export interface LocalDataService {
   listTrashEntries(): Promise<TrashEntry[]>
   /** Hear how far a listing's read back from history has got. Returns the unsubscribe. */
   onTrashProgress(callback: (progress: TrashProgress) => void): () => void
+  /**
+   * Hear the index reloaded from a file changed outside Aleph (LR1), once
+   * this window has read again what it shows. Returns the unsubscribe.
+   */
+  onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void
   /** Restore from the Trash view: one undo step where history records. */
   restoreFromTrash(blockId: string): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
@@ -569,6 +574,10 @@ class ElectronLocalDataService implements LocalDataService {
   restoreBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.restoreBlock(blockId))) }
   listTrashEntries() { return ipc.listTrashEntries() }
   onTrashProgress(callback: (progress: TrashProgress) => void) { return ipc.onTrashProgress(callback) }
+  onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) {
+    reloadListeners.add(callback)
+    return () => { reloadListeners.delete(callback) }
+  }
   restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
   async deleteForGood(ids: string[]) {
     await ipc.deleteForGood(ids)
@@ -726,6 +735,7 @@ export const rawLocalDataService: LocalDataService = new ElectronLocalDataServic
 import { RecordedLocalDataService } from './history/recorded-data-service.js'
 import { setRawForRecord } from './history/record.js'
 import { historyStore } from './history/history-store.js'
+import { endTextEditOn } from './history/text-edit-coalesce.js'
 
 export const localDataService: LocalDataService = new RecordedLocalDataService(
   rawLocalDataService,
@@ -759,11 +769,19 @@ const GRAPH_SETTLED_MS = 1000
  * the rows not being typed in take their block's text from the index again.
  * No input event goes out, so nothing is written back.
  */
-async function repaintEditorsFromIndex(): Promise<void> {
+async function repaintEditorsFromIndex(changed?: ReadonlySet<string>): Promise<void> {
   const active = document.activeElement
-  const editors = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')].filter(
-    el => el !== active && !el.contains(active),
-  )
+  const all = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')]
+  // The editor being typed in, its block changed outside Aleph (a reload,
+  // LR1): its hook takes the new text, or keeps typing not yet saved.
+  const focused = all.find(el => el === active || el.contains(active))
+  if (focused !== undefined && changed?.has(focused.dataset['blockId']!) === true) {
+    const id = focused.dataset['blockId']!
+    void ipc.getBlock(id).then(b => {
+      focused.dispatchEvent(new CustomEvent(RELOADED_TEXT_EVENT, { detail: b.content }))
+    }).catch(() => {})
+  }
+  const editors = all.filter(el => el !== focused)
   const ids = [...new Set(editors.map(el => el.dataset['blockId']!))]
   const blocks = await Promise.all(ids.map(id => ipc.getBlock(id).catch(() => null)))
   const content = new Map(blocks.flatMap(b => (b === null ? [] : [[b.id, b.content] as const])))
@@ -773,7 +791,29 @@ async function repaintEditorsFromIndex(): Promise<void> {
   }
 }
 
+/** Who hears a reload once this window has read again (the toast). */
+const reloadListeners = new Set<(reload: WorkspaceReload) => void>()
+
+/**
+ * The index reloaded from a file changed outside Aleph (LR1,
+ * docs/plans/live-reload.md): the window keeps its tabs, caret, scroll and
+ * selection, and reads again everything it shows; the editors not being
+ * typed in take their new text, and the undo steps that named a changed
+ * block are marked, so an undo never reverts an edit made outside.
+ */
+function listenForWorkspaceReloads(): void {
+  ipc.onWorkspaceReloaded(reload => {
+    const changed = new Set(reload.changed)
+    endTextEditOn(changed)
+    historyStore.forget(reload.changed)
+    bridgeBump()
+    void repaintEditorsFromIndex(changed)
+    for (const listener of reloadListeners) listener(reload)
+  })
+}
+
 export function listenForGraphChanges(): void {
+  listenForWorkspaceReloads()
   const debounced = (topic: string, ms: number) => {
     let timer: ReturnType<typeof setTimeout> | null = null
     return () => {

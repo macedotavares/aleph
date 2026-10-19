@@ -1878,3 +1878,11 @@ export function applyCodeEdit(el: HTMLElement, edit: { code: string; start: numb
   setCode(el, edit.code)
   setCodeSelection(el, edit.start, edit.end)
 }
+
+/**
+ * Sent to the focused editor when a reload from the file (LR1) changed its
+ * block, with the block's new text as `detail`. The editor's hook decides:
+ * with no save waiting it takes the text, the caret where it stood; with
+ * one, its typing stands (`useBlockEditor`).
+ */
+export const RELOADED_TEXT_EVENT = 'aleph:reloaded-text'

@@ -40,6 +40,7 @@ const index = (hits: SemanticHit[], onSearch?: (query: string) => void): Semanti
   },
   status: async () => ({ model: 'fake', indexed: 4, total: 4, indexing: false, error: null }),
   changed: () => {},
+    reopened: () => {},
   stop: () => {},
 })
 
@@ -127,6 +128,7 @@ describe('a meaning clause', () => {
           },
           status: async () => ({ model: 'fake', indexed: 0, total: 0, indexing: false, error: 'stopped' }),
           changed: () => {},
+    reopened: () => {},
           stop: () => {},
         },
       ),

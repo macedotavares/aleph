@@ -7,6 +7,10 @@ import { contentToVisibleText, parseSoleFileLink } from '../../lib/render-links.
 import { updateFileNodes } from '../../lib/file-nodes.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { touchedBy } from './touched.js'
+import { ringRowBell } from '../../lib/row-bell.js'
+
+/** A block id as a step's commands name it. */
+const BLOCK_ID = /[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}/g
 
 const CAPACITY = 500
 
@@ -238,6 +242,10 @@ class HistoryStore {
     this.flushTextEditFn()
     const batch = this.past.pop()
     if (!batch) return
+    if (batch.stale) {
+      ringRowBell(document.activeElement)
+      return
+    }
     this.busy = true
     const at = this.reportStep('undo')
     try {
@@ -255,6 +263,10 @@ class HistoryStore {
     this.flushTextEditFn()
     const batch = this.future.pop()
     if (!batch) return
+    if (batch.stale) {
+      ringRowBell(document.activeElement)
+      return
+    }
     this.busy = true
     const at = this.reportStep('redo')
     try {
@@ -297,6 +309,22 @@ class HistoryStore {
         cmd.labels = [...(cmd.labels ?? []), ...(receipt === null ? [] : [receipt])]
         return
       }
+    }
+  }
+
+  /**
+   * The blocks a reload changed outside Aleph (LR1, docs/plans/live-reload.md):
+   * a step that names one would revert that edit, so it stays on its stack,
+   * marked, and is dropped with the bell when undo or redo reaches it
+   * (Miguel's answer of 2026-10-19). The other steps keep working.
+   */
+  forget(blockIds: readonly string[]): void {
+    if (blockIds.length === 0) return
+    const changed = new Set(blockIds)
+    for (const batch of [...this.past, ...this.future]) {
+      if (batch.stale) continue
+      const named = JSON.stringify(batch.commands).match(BLOCK_ID) ?? []
+      if (named.some((id) => changed.has(id))) batch.stale = true
     }
   }
 

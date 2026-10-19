@@ -13,7 +13,7 @@ import { createBlock } from '../services/blocks.js'
 import { createPlacement, getChildren } from '../services/placements.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { deleteForGood, emptyTrash, listTrashEntries } from '../services/trash-view.js'
-import { createWorkspaceSession, type OutsideEditPrompts, type WorkspaceSession } from '../workspace-session.js'
+import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -49,8 +49,7 @@ afterEach(() => {
 })
 
 function start(): WorkspaceSession {
-  const prompts: OutsideEditPrompts = { ask: () => 'load', askLater: () => Promise.resolve('load'), reload: () => {} }
-  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, prompts, undefined, GIT)
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, GIT)
   s.open({ path: org, dir: join(root, 'workspace'), status: 'ready' })
   session = s
   return s

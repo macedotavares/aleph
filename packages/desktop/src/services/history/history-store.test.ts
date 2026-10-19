@@ -110,6 +110,33 @@ describe('historyStore', () => {
     })
   })
 
+  // LR1 (docs/plans/live-reload.md): an undo never reverts an edit made
+  // outside Aleph. A step naming a block a reload changed is dropped when
+  // reached; the others keep working.
+  describe('a reload from the file', () => {
+    const A = 'aa000000-0000-4000-a000-000000000001'
+    const B = 'aa000000-0000-4000-a000-000000000002'
+    const updates = (r: Recorder) => r.calls.filter(c => c.method === 'updateBlock').map(c => c.args[0])
+
+    it('drops a step naming a block changed outside, and undoes the one before it', async () => {
+      historyStore.run(updateCommand(A, 'a0', 'a1'))
+      historyStore.run(updateCommand(B, 'b0', 'b1'))
+      historyStore.forget([B])
+      await historyStore.undo()
+      expect(updates(recorder)).toEqual([])
+      await historyStore.undo()
+      expect(updates(recorder)).toEqual([A])
+    })
+
+    it('drops a redo naming a block changed outside', async () => {
+      historyStore.run(updateCommand(A, 'a0', 'a1'))
+      await historyStore.undo()
+      historyStore.forget([A])
+      await historyStore.redo()
+      expect(updates(recorder)).toEqual([A])
+    })
+  })
+
   describe('run + undo + redo', () => {
     it('round-trips a single updateBlock command', async () => {
       historyStore.run(updateCommand('b1', 'before', 'after'))

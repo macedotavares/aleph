@@ -50,3 +50,18 @@ export function workspaceName(path: string): string {
   const file = i >= 0 ? path.slice(i + 1) : path
   return file.length > 4 && file.toLowerCase().endsWith('.org') ? file.slice(0, -4) : file
 }
+
+/**
+ * The file was changed outside Aleph and the index reloaded from it, in
+ * place (LR1, docs/plans/live-reload.md). Sent to every window, which reads
+ * again what it shows, drops the undo steps that named the blocks changed,
+ * and says so in a toast.
+ */
+export interface WorkspaceReload {
+  /** The blocks whose headings changed outside Aleph: own lines, children, or gone. */
+  changed: string[]
+  /** How many headings changed: the toast's count. */
+  headings: number
+  /** Blocks changed on both sides: Aleph's text kept, the file's beside it as a copy. */
+  conflicts: number
+}

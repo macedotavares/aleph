@@ -287,13 +287,11 @@ At launch Aleph hashes the file:
   it or an empty calendar day, is dropped the way a load would drop it, and
   each field takes the source a load would give it. When the index had
   changed after its last write (a crash), the open writes it to the file.
-- **Changed outside Aleph**: Aleph asks, in a native alert, before the
-  window opens (since 2026-10-05, P2). **Load the File** rebuilds the index
-  from it, and Aleph's version is kept as `aleph-<time>.org` in the
-  workspace's index folder; **Keep Aleph's Version** writes the index over
-  the file, and the file's version is kept as `outside-<time>.org`. The
-  alert says when Aleph also holds edits the file lacks. In background mode
-  nothing is shown, and `ALEPH_OUTSIDE_EDIT` (`load` by default) answers.
+- **Changed outside Aleph** while Aleph was closed: the index is rebuilt
+  from the file, with no question, and History records the file as an edit
+  made outside (LR1, since 2026-10-19; an alert asked from 2026-10-05). An
+  index that also held an edit the file lacks has its version recorded in
+  History first.
 - **From another build, or with no record**: the index is rebuilt from the
   file into a fresh one, which then takes the old one's place, and the file
   is written back.
@@ -302,14 +300,28 @@ At launch Aleph hashes the file:
 Since the load's repair passes run on a rebuild alone, a new build rebuilds
 every workspace once, so a new or fixed pass reaches each of them.
 
-**One writer.** Aleph reads the file at launch, and nothing watches it.
-An edit made outside Aleph while it runs is found at the next save, or at
-quit, by the file's size and time and then its hash, and Aleph asks the same
-question before writing (a sheet on the window; the save waits for the
-answer). Load the File reopens the workspace from the file. Live reload, which
-would notice the edit when it happens and apply it heading by heading, is an
-open item. The phone never writes the file (phase 2), and
-multiplayer has to settle what the file means for shared blocks (phase 4).
+**Live reload** (LR1, 2026-10-19, `docs/plans/live-reload.md`). A watch
+on the workspace folder notices an edit made to the file outside Aleph
+while it runs (Emacs, `git pull`, a sync service, Claude), by the file's
+size and time and then its hash, 300 ms after the last change; the size
+and time are also read every 5 s. With nothing pending, the index is
+built again from the file in place, with no question and no window reload
+(218 ms for `showoff.org`): every window reads again what it shows,
+keeping its tabs, caret, scroll and selection, since the placements keep
+their ids. With an edit Aleph hasn't saved yet (the second before a
+save), the two merge by heading first: base the text Aleph last wrote,
+ours the index, theirs the file. Each side's change to a heading's own
+lines or its child list lands; a heading changed on both sides keeps
+Aleph's text, and the file's goes beside it as a copy whose first row
+says "Changed outside Aleph at 14:03; Aleph's edit kept above". A save
+and quit that find the file changed take the same merge. History keeps
+the file's version and the one Aleph writes back. A toast at the bottom
+of the window says "Updated from the file: 3 headings", with "1 kept
+beside yours" after a conflict, and an undo step that names a heading
+changed outside is dropped when reached, with the bell. Aleph never
+writes over an edit made outside. The phone never writes the file
+(phase 2), and multiplayer has to settle what the file means for shared
+blocks (phase 4).
 
 **What lives only in SQLite.** The trash list, the graph's node positions and
 the schema version survive a rebuild, and the record of the file describes
@@ -3931,7 +3943,7 @@ FTS5 table with its three triggers.
 | Desktop framework | Electron (2026-09-11) |
 | Block ID format | UUID v4, on every block heading (2026-09-29) |
 | Canonical store | One org file per workspace |
-| Local index | SQLite through better-sqlite3, one per workspace, rebuilt when the file changed outside Aleph and you load it (2026-10-05) |
+| Local index | SQLite through better-sqlite3, one per workspace, rebuilt in place when the file changes outside Aleph (LR1, 2026-10-19) |
 | Org parser and serializer | Hand-written, in `packages/org` |
 | Block editor | A plain contenteditable per row |
 | Location model | Blocks and placements, with reference placements |

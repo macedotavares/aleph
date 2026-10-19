@@ -46,6 +46,8 @@ import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
+import { ToastLayer } from './components/ToastLayer.js'
+import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { TrashView } from './components/TrashView.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
@@ -459,6 +461,8 @@ function MainContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }
 }
 
 const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
+  // An edit made to the file outside Aleph, reloaded in place (LR1), said in the toast.
+  useWorkspaceReloadToast()
   const { view, navigateToSection, navigateToBlock, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
@@ -709,6 +713,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} initialQuery={searchSeed} inNewTab={searchInNewTab} />}
       <SelectionToolbar />
       <TooltipLayer />
+      <ToastLayer />
     </>
   )
 })

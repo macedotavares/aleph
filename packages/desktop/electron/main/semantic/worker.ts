@@ -20,6 +20,9 @@ const port = process.parentPort
 const reply = (message: WorkerReply) => port.postMessage(message)
 
 let ctx: Ctx | null = null
+let indexPath: string | null = null
+/** Connections to an index a reload replaced, closed once the pass reading one ends. */
+const retired: Array<Ctx['db']> = []
 let store: ReturnType<typeof openVectorStore> | null = null
 const index = new VectorIndex(APP_MODEL.dimensions)
 let modelDir = ''
@@ -62,6 +65,7 @@ async function pass(): Promise<void> {
     console.error('[semantic] a pass failed:', err)
   } finally {
     running = false
+    for (const db of retired.splice(0)) db.close()
     if (pending) {
       pending = false
       void pass()
@@ -85,6 +89,7 @@ port.on('message', (event) => {
     case 'start': {
       modelDir = message.modelDir
       threads = message.threads
+      indexPath = message.indexPath
       const db = new Database(message.indexPath, { readonly: true, fileMustExist: true })
       ctx = { db, requestOrgSync: () => {} }
       store = openVectorStore(message.vectorsPath, APP_MODEL)
@@ -93,6 +98,16 @@ port.on('message', (event) => {
       return
     }
     case 'sync':
+      void pass()
+      return
+    case 'reopen':
+      // The old file was replaced by a rebuild: this connection still reads
+      // it. A pass running on it finishes there, and the next reads the new.
+      if (ctx !== null && indexPath !== null) {
+        retired.push(ctx.db)
+        ctx = { db: new Database(indexPath, { readonly: true, fileMustExist: true }), requestOrgSync: () => {} }
+        if (!running) for (const db of retired.splice(0)) db.close()
+      }
       void pass()
       return
     case 'search':

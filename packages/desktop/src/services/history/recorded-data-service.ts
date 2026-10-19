@@ -1,4 +1,4 @@
-import type { Clipping, SidebarSettings } from '@aleph/shared'
+import type { Clipping, SidebarSettings, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -119,6 +119,7 @@ export class RecordedLocalDataService implements LocalDataService {
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
   listTrashEntries() { return this.raw.listTrashEntries() }
   onTrashProgress(callback: (progress: TrashProgress) => void) { return this.raw.onTrashProgress(callback) }
+  onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   /** Restore from the Trash view (TV1): one undo step. */
   async restoreFromTrash(blockId: string) {
     await this.raw.restoreBlock(blockId)

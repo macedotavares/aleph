@@ -4,7 +4,8 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
-import { app, BrowserWindow, dialog, net, protocol, screen, session as electronSession, shell, type MessageBoxOptions } from 'electron'
+import { app, BrowserWindow, net, protocol, screen, session as electronSession, shell } from 'electron'
+import { WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -17,11 +18,10 @@ import { resolveAssetPath } from './services/assets.js'
 import { pathToFileURL } from 'node:url'
 import {
   createWorkspaceSession,
-  type OutsideEditPrompts,
+  type ReloadListener,
   type StartSemanticIndex,
   type WorkspaceSession,
 } from './workspace-session.js'
-import { answerWithoutAsking, outsideEditAlert, type OutsideEditQuestion } from './outside-edit.js'
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
@@ -227,31 +227,12 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
 }
 
 /**
- * The question about an edit made outside Aleph, as a native alert: it can
- * show before the window exists and while Aleph quits, and it is how macOS
- * apps ask it. In background mode nothing is shown (`ALEPH_OUTSIDE_EDIT`).
+ * The index reloaded from a file changed outside Aleph (LR1,
+ * docs/plans/live-reload.md): every window reads again what it shows, with
+ * no reload of its own, and says so in a toast.
  */
-function outsideEditOptions(question: OutsideEditQuestion): MessageBoxOptions {
-  const alert = outsideEditAlert(question)
-  return { type: 'warning', message: alert.message, detail: alert.detail, buttons: alert.buttons, defaultId: 0, cancelId: 0 }
-}
-
-const outsideEditPrompts: OutsideEditPrompts = {
-  ask: question => {
-    if (BACKGROUND) return answerWithoutAsking()
-    const win = appWindows()[0]
-    const options = outsideEditOptions(question)
-    const response = win === undefined ? dialog.showMessageBoxSync(options) : dialog.showMessageBoxSync(win, options)
-    return response === 1 ? 'keep' : 'load'
-  },
-  askLater: async question => {
-    if (BACKGROUND) return answerWithoutAsking()
-    const win = frontWindow()
-    const options = outsideEditOptions(question)
-    const { response } = win === undefined ? await dialog.showMessageBox(options) : await dialog.showMessageBox(win, options)
-    return response === 1 ? 'keep' : 'load'
-  },
-  reload: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
+const tellWindowsReloaded: ReloadListener = (reload) => {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(WORKSPACE_RELOADED_CHANNEL, reload)
 }
 
 function bootstrap(): void {
@@ -305,7 +286,7 @@ function bootstrap(): void {
     appDataDir,
     buildStamp(),
     startSemantic,
-    outsideEditPrompts,
+    tellWindowsReloaded,
     preferences,
     gitPath,
   )

@@ -430,6 +430,57 @@
   }
 }
 
+/* The toast (design-system D103; LR1, docs/plans/live-reload.md): one quiet
+   line at the bottom centre of the window, on the overlay floor's glass and
+   edge (D38, D96), restated: the floor's class marks a popover that owns the
+   keyboard (`KEYBOARD_OWNER`), and the toast owns nothing. It rises 8px and
+   fades in over `base`, holds (lib/toast.ts), and fades out over `slow`, as
+   the clone warning leaves; a toast that replaces it while it leaves fades
+   back on the same tween. It takes no pointer: it says, and asks nothing. */
+.toast {
+  position: fixed;
+  z-index: 1100;
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-md);
+  left: 50%;
+  bottom: var(--space-6);
+  translate: -50% 0;
+  max-width: min(480px, calc(100vw - 2 * var(--space-6)));
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-round);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  animation: toast-in var(--motion-base) var(--ease-out);
+  transition: opacity var(--motion-slow) var(--ease-in-out);
+}
+
+.toast.is-leaving {
+  opacity: 0;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
 /* A closing overlay leaves as an inert copy of itself (lib/overlay-motion.ts).
    React has already removed the live one, so focus, blur and every listener
    behave as they did when overlays vanished at once; the copy only fades.

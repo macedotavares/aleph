@@ -115,6 +115,7 @@ describe.skipIf(PAGE === undefined || WORKSPACE === undefined)('Cmd+F against yo
           },
           status: async () => ({ model: APP_MODEL.id, indexed: ids.length, total: ids.length, indexing: false, error: null }),
           changed: () => {},
+    reopened: () => {},
           stop: () => {},
         },
       }

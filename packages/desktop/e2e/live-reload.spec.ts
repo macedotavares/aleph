@@ -1,0 +1,105 @@
+// Live reload (LR1, docs/plans/live-reload.md): an edit made to the org file
+// outside Aleph reaches the open window within a second or two, with no
+// question and no window reload; a row typed in Aleph in the same second
+// survives with its caret; the toast says what came in; and an undo never
+// reverts the edit made outside.
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-10-19 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const FIRST = 'lr000000-0000-4000-a000-000000000001'
+const SECOND = 'lr000000-0000-4000-a000-000000000002'
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** First row
+${drawer(FIRST)}*** Second row
+${drawer(SECOND)}`
+
+const editorOf = (page: Page, id: string) => page.locator(`.block-editor-input[data-block-id="${id}"]`).first()
+
+/** Where the caret stands in the focused editor, in characters from its start. */
+const caretOffset = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const sel = window.getSelection()!
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.setEnd(sel.focusNode!, sel.focusOffset)
+    return range.toString().length
+  })
+
+test('a heading written into the file shows in the open window, with no reload, and the toast says so', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'workspace.org')
+  try {
+    await gotoSection(page, 'Home')
+    await expect(editorOf(page, SECOND)).toHaveText('Second row')
+    await page.evaluate(() => {
+      ;(window as unknown as { beforeReload: boolean }).beforeReload = true
+    })
+    // Claude writes a heading under Home.
+    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Written by Claude\n*** Second row\n'))
+    await expect(page.locator('.block-editor-input', { hasText: /^Written by Claude$/ })).toBeVisible()
+    await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
+    // The same page: no window reload.
+    expect(await page.evaluate(() => (window as unknown as { beforeReload?: boolean }).beforeReload)).toBe(true)
+    // The heading has its id in the file, written back by the load.
+    await expect.poll(() => readFileSync(org, 'utf8')).toMatch(/\*\*\* Written by Claude\n:PROPERTIES:\n:ID: /)
+    // It holds 3 s and leaves.
+    await expect(page.locator('.toast')).toHaveCount(0, { timeout: 6000 })
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row typed in Aleph and a heading appended to the file in the same second both survive, the caret where it was', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'workspace.org')
+  try {
+    await gotoSection(page, 'Home')
+    await editorOf(page, FIRST).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(', typed')
+    // Within the save's second, the file gains a heading under Home.
+    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Appended by Claude\n*** Second row\n'))
+    await expect(page.locator('.block-editor-input', { hasText: /^Appended by Claude$/ })).toBeVisible()
+    await expect(editorOf(page, FIRST)).toBeFocused()
+    expect(await caretOffset(page)).toBe('First row, typed'.length)
+    // Typing goes on in the same row.
+    await page.keyboard.type(' still')
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain('*** First row, typed still\n')
+    expect(readFileSync(org, 'utf8')).toContain('Appended by Claude')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an undo never reverts an edit made outside: the step is dropped, with the bell', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'workspace.org')
+  try {
+    await gotoSection(page, 'Home')
+    await editorOf(page, SECOND).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' typed')
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain('*** Second row typed\n')
+    // Claude rewrites the row the step typed into.
+    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row typed\n', '*** Rewritten by Claude\n'))
+    await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
+    await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
+    await editorOf(page, FIRST).click()
+    await page.keyboard.press('Meta+z')
+    await page.waitForTimeout(1500)
+    await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
+    expect(readFileSync(org, 'utf8')).toContain('*** Rewritten by Claude\n')
+  } finally {
+    await ws.close()
+  }
+})

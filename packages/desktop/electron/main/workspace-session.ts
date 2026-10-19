@@ -6,14 +6,19 @@
 //
 // A save renders only what changed (P2, docs/plans/p2-saves-write-what-changed.md,
 // `OrgWriter`), and first checks that the file still holds what Aleph last
-// wrote: an edit made outside Aleph is never written over, or loaded,
-// without asking (`outside-edit.ts`).
+// wrote. An edit made outside Aleph is never written over: a watcher on the
+// workspace folder notices it within a second, and the index reloads from
+// the file in place, merged by heading with any edit Aleph holds unsaved
+// (LR1, docs/plans/live-reload.md). A save or a quit that finds the file
+// changed first takes the same merge.
 
 import type { Database } from 'better-sqlite3'
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import type { WorkspaceStatus } from '@aleph/shared'
-import { DB_FILENAME } from './db/index.js'
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, readFileSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { changedSections, mergeOrg, scanSections } from '@aleph/org'
+import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
+import { DB_FILENAME, openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { OrgWriter } from './org-sync/org-writer.js'
 import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
@@ -24,22 +29,12 @@ import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
-import {
-  answerWithoutAsking,
-  changedOutside,
-  keepVersion,
-  recoveryFiles,
-  stampOf,
-  type AskOutsideEdit,
-  type FileStamp,
-  type OutsideEditAnswer,
-  type OutsideEditQuestion,
-} from './outside-edit.js'
+import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
 import { openWalkLog, type WalkLog } from './services/walk-log.js'
 import type { PreferenceStore } from './preferences.js'
-import { adoptMovedHistory, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
+import { adoptMovedHistory, WorkspaceHistory } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
@@ -67,21 +62,26 @@ export interface OpenRequest {
  */
 export type StartSemanticIndex = (files: { indexPath: string; vectorsPath: string }) => SemanticIndex | null
 
-/** How the session asks about an edit made outside Aleph. Given by the app. */
-export interface OutsideEditPrompts {
-  /** Asks and waits: at launch, at a switch, at quit. */
-  ask: AskOutsideEdit
-  /** Asks without holding the main process: at a save during the session. */
-  askLater: (question: OutsideEditQuestion) => Promise<OutsideEditAnswer>
-  /** The answer at a save was to load the file: reopen the workspace from it. */
-  reload: () => void
-}
+/** After the last event for the file, how long the watcher waits for quiet (LR1). */
+const WATCH_SETTLE_MS = 300
 
-/** No one to ask: background mode and tests. */
-const UNASKED: OutsideEditPrompts = {
-  ask: () => answerWithoutAsking(),
-  askLater: () => Promise.resolve(answerWithoutAsking()),
-  reload: () => {},
+/** How many quiet stretches a file that doesn't end its last line gets to finish. */
+const WATCH_WAITS = 3
+
+/**
+ * How often the file's size and time are read besides the watch: macOS can
+ * drop an event close to a watch's start, and a synced folder can report
+ * late. A stat costs nothing.
+ */
+const WATCH_POLL_MS = 5000
+
+/** Hears the index reloaded from the file. Given by the app, which tells the windows. */
+export type ReloadListener = (reload: WorkspaceReload) => void
+
+/** The first line of the copy a conflict keeps beside Aleph's block (LR1, question 3). */
+function conflictNote(now: Date): string {
+  const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  return `Changed outside Aleph at ${time}; Aleph’s edit kept above`
 }
 
 export interface WorkspaceSession {
@@ -101,13 +101,12 @@ interface OpenWorkspace {
   ctx: Ctx
   orgPath: string
   release: () => void
-  /** Cancel the debounced write and the idle check. */
+  /** Cancel the debounced write, the idle check and the watcher. */
   cancel: () => void
   /** Write what is pending, and check the file against a full render. */
   flush: () => void
-  /** Drop what is pending without writing it: the file is being loaded. */
-  discard: () => void
-  writer: OrgWriter
+  /** The writer of the index open now: a reload builds a new index, and a new writer. */
+  writer: () => OrgWriter
   semantic: SemanticIndex | null
   history: WorkspaceHistory | null
 }
@@ -116,7 +115,8 @@ export function createWorkspaceSession(
   appDataDir: string,
   build: string,
   startSemantic?: StartSemanticIndex,
-  prompts: OutsideEditPrompts = UNASKED,
+  /** Hears each reload from the file; the app tells the windows. */
+  onReload: ReloadListener = () => {},
   /** The app's preferences, for the walk log; without them, as in tests, none is kept. */
   preferences?: PreferenceStore,
   /** The bundled git, for the history; without it no history is kept. */
@@ -166,7 +166,6 @@ export function createWorkspaceSession(
       load,
       build,
       rebuild: request.rebuild === true,
-      askOutsideEdit: prompts.ask,
       ...(history === null ? {} : { history }),
     })
     if (!opened.ok) {
@@ -195,16 +194,19 @@ export function createWorkspaceSession(
       // A diagnostic only.
     }
 
-    const db = opened.db
+    let db = opened.db
+    /** The text Aleph last wrote to the file: a reload's merge base (LR1). */
+    let lastWritten = ''
+    try {
+      lastWritten = readFileSync(orgPath, 'utf8')
+    } catch (err) {
+      console.error('[org] the opened file could not be read:', err)
+    }
     // What the open wrote (a new build's rewrite, a recovery) is a version
     // of its own, after the file as found.
-    if (history !== null) {
-      try {
-        history.saved(readFileSync(orgPath, 'utf8'))
-        history.commitPending()
-      } catch (err) {
-        console.error('[history] the opened file could not be read:', err)
-      }
+    if (history !== null && lastWritten !== '') {
+      history.saved(lastWritten)
+      history.commitPending()
     }
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md).
@@ -220,7 +222,7 @@ export function createWorkspaceSession(
     }
     // From here every write the session makes is recorded for the writer:
     // the open's own writes are in the file already.
-    const writer = new OrgWriter(db)
+    let writer = new OrgWriter(db)
     writer.install()
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
@@ -229,12 +231,13 @@ export function createWorkspaceSession(
     let idleTimer: NodeJS.Timeout | null = null
     /** The file as Aleph last left it, to notice an edit made outside Aleph. */
     let stamp: FileStamp | null = stampOf(orgPath)
-    /** An answer about an outside edit is pending: saves wait for it. */
-    let asking = false
-    /** The file is being loaded in place of the index: nothing more is written. */
-    let discarded = false
+    /** The session closed, or its index failed to reopen after a reload: nothing more is written. */
+    let stopped = false
     /** A row was left with its edit still to be saved: that save cuts a version. */
     let cutAtSave = false
+    let watcher: FSWatcher | null = null
+    let watchTimer: NodeJS.Timeout | null = null
+    let watchPoll: NodeJS.Timeout | null = null
 
     // A save that differs from a full render is a bug in the writer: it is
     // written down where it can be found, and the full render is written.
@@ -261,6 +264,7 @@ export function createWorkspaceSession(
       writeOrgText(orgPath, text)
       recordOrgFile(db, text, written, build, Date.now(), unwritten)
       stamp = stampOf(orgPath)
+      lastWritten = text
       dirty = false
       // A save is the semantic index's cue: it embeds what changed.
       semantic?.changed()
@@ -277,7 +281,7 @@ export function createWorkspaceSession(
     // waiting takes the cut; with none, what the saves wrote is committed now.
     // A text the last version holds commits nothing.
     const cutVersion = () => {
-      if (history === null || discarded) return
+      if (history === null || stopped) return
       if (dirty || timer !== null) {
         cutAtSave = true
         return
@@ -286,14 +290,14 @@ export function createWorkspaceSession(
     }
 
     // History opening lists what you just wrote: a save still waiting goes
-    // now (unless an outside edit waits on a question), and its version is
-    // committed before the list is read.
+    // now (through the merge, when the file changed outside Aleph), and its
+    // version is committed before the list is read.
     const settleVersion = async () => {
-      if (history === null || discarded) return
-      if (timer !== null && !asking && outsideQuestion() === null) {
+      if (history === null || stopped) return
+      if (timer !== null) {
         clearTimeout(timer)
         timer = null
-        save()
+        saveOrMerge()
       }
       history.commitPending()
       await history.settled()
@@ -353,9 +357,9 @@ export function createWorkspaceSession(
       idleTimer = setTimeout(() => {
         idleTimer = null
         if (!db.open) return
-        // A save on its way, a question open, or an outside edit the next
-        // save will ask about: the check waits for the next quiet stretch.
-        if (dirty || asking || discarded || timer !== null) return
+        // A save on its way, or an outside edit the watcher will reload:
+        // the check waits for the next quiet stretch.
+        if (dirty || stopped || timer !== null) return
         if (changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) return
         try {
           checkFull()
@@ -367,53 +371,112 @@ export function createWorkspaceSession(
       }, IDLE_CHECK_MS)
     }
 
-    /** The question to ask when the file changed outside Aleph, or null. */
-    const outsideQuestion = (): OutsideEditQuestion | null => {
-      if (!changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) return null
-      return { orgPath, unsaved: dirty, keptAs: recoveryFiles(dir, Date.now()) }
-    }
-
     /**
-     * Act on the answer. Keep: the file's version goes aside and the save
-     * goes ahead. Load: Aleph's version goes aside, nothing more is written,
-     * and the caller reopens the workspace from the file.
+     * The file changed outside Aleph: reload the index from it, in place,
+     * with no question and no window reload (LR1, docs/plans/live-reload.md).
+     * Nothing pending: the file loads as it is. Aleph holding an edit it
+     * hasn't saved: the two merge by heading (`mergeOrg`), base the text
+     * Aleph last wrote, ours a full render, theirs the file, and the merge
+     * loads; a heading changed on both sides keeps Aleph's text, the file's
+     * beside it as a copy. The history keeps the file's version, then the
+     * one Aleph writes back. The windows hear it and read again.
+     *
+     * `final` loads a file that doesn't end its last line, which otherwise
+     * waits for the next quiet stretch as a write still in progress.
      */
-    const settle = (question: OutsideEditQuestion, answer: OutsideEditAnswer, waits: boolean): boolean => {
-      let theirs = ''
+    const reloadFromFile = (final: boolean): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
+      if (stopped || !db.open) return 'unchanged'
+      if (!changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) return 'unchanged'
+      let theirs: string
       try {
         theirs = readFileSync(orgPath, 'utf8')
       } catch {
-        // A file that is gone has nothing to keep.
+        // Gone, or between a sync service's delete and its write.
+        return 'missing'
       }
-      // The history takes both versions, the one that loses first. At quit
-      // the commits hold the process; at a save they run in the background.
-      const keep = (text: string, writer: HistoryWriter) => {
-        if (history === null) return
-        if (waits) {
-          history.flushSync()
-          history.recordSync(text, writer)
-        } else {
-          history.commitPending()
-          history.record(text, writer)
+      if (theirs.length > 0 && !theirs.endsWith('\n') && !final) return 'wait'
+      const start = performance.now()
+      const pending = dirty || timer !== null
+      const base = lastWritten
+      let content = theirs
+      let conflicts = 0
+      if (pending) {
+        const merged = mergeOrg(base, renderWorkspace(db).text, theirs, {
+          newId: randomUUID,
+          conflictNote: conflictNote(new Date()),
+        })
+        content = merged.text
+        conflicts = merged.conflicts.length
+      }
+      const changes = changedSections(scanSections(base), scanSections(theirs))
+      if (history !== null) {
+        // Aleph's last save first, then the file as found.
+        history.commitPending()
+        history.record(theirs, 'outside')
+      }
+
+      // The index is built again from the text, beside the old one, which
+      // must be closed first; a text that won't load leaves it as it was.
+      cancel()
+      writer.uninstall()
+      db.close()
+      const opened = openWorkspaceIndex(dir, orgPath, { load, build, rebuild: true, ...(pending ? { content } : {}) })
+      if (!opened.ok) {
+        console.error('[org] the file changed outside Aleph and would not load; the index stays as it was:', opened.error)
+        try {
+          db = openDatabase(dir)
+        } catch (err) {
+          console.error('[org] the index failed to reopen; nothing more is written this session:', err)
+          stopped = true
+          return 'failed'
         }
+        writer = new OrgWriter(db)
+        writer.install()
+        if (current !== null) current.ctx = { ...current.ctx, db }
+        startWatching()
+        // The edit Aleph held is still in the index; a save waits for the
+        // next change to the file, and quit merges it then.
+        return 'failed'
       }
-      if (answer === 'keep') {
-        keepVersion(question.keptAs.file, theirs, 'the version of the file changed outside Aleph')
-        if (theirs !== '') keep(theirs, 'outside')
-        return true
+      db = opened.db
+      writer = new OrgWriter(db)
+      writer.install()
+      if (current !== null) current.ctx = { ...current.ctx, db }
+      dirty = false
+      cutAtSave = false
+      stamp = stampOf(orgPath)
+      try {
+        lastWritten = readFileSync(orgPath, 'utf8')
+      } catch {
+        lastWritten = content
       }
-      const aleph = renderWorkspace(db).text
-      keepVersion(question.keptAs.aleph, aleph, 'Aleph’s version, replaced by the file’s')
-      keep(aleph, 'aleph')
-      if (theirs !== '') keep(theirs, 'outside')
-      discard()
-      return false
+      if (history !== null) {
+        // What the load wrote back: the merge, the ids it gave new headings.
+        history.saved(lastWritten)
+        history.commitPending()
+      }
+      semantic?.reopened()
+      startWatching()
+      scheduleIdleCheck()
+      console.log(
+        `[org] reloaded from the file in ${Math.round(performance.now() - start)} ms` +
+          ` (${changes.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+      )
+      onReload({ changed: [...changes.blocks], headings: changes.blocks.size, conflicts })
+      notifyGraphChanged()
+      return 'reloaded'
     }
 
-    const discard = () => {
-      discarded = true
-      dirty = false
-      cancel()
+    /** A save, or the reload that takes its edit when the file changed outside Aleph. */
+    const saveOrMerge = () => {
+      const result = reloadFromFile(false)
+      if (result === 'unchanged' || result === 'missing') {
+        // A file that is gone gets Aleph's version: nothing outside to keep.
+        if (dirty && !stopped) save()
+        return
+      }
+      // A write still in progress: the save tries again after it.
+      if (result === 'wait') requestOrgSync()
     }
 
     const cancel = () => {
@@ -421,6 +484,48 @@ export function createWorkspaceSession(
       timer = null
       if (idleTimer !== null) clearTimeout(idleTimer)
       idleTimer = null
+      if (watchTimer !== null) clearTimeout(watchTimer)
+      watchTimer = null
+      if (watchPoll !== null) clearInterval(watchPoll)
+      watchPoll = null
+      watcher?.close()
+      watcher = null
+    }
+
+    // The folder, since a sync service or an editor often replaces the file
+    // by a rename, which a watch on the file itself loses. Aleph's own saves
+    // fire it too, and find the file as they left it.
+    const startWatching = () => {
+      if (watcher !== null || watchPoll !== null || stopped) return
+      const name = basename(orgPath)
+      try {
+        watcher = watch(dirname(orgPath), (_event, file) => {
+          if (file !== null && file !== name) return
+          watchSoon(0)
+        })
+        watcher.on('error', err => console.error('[org] the watch on the workspace folder failed:', err))
+      } catch (err) {
+        console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
+      }
+      watchPoll = setInterval(() => {
+        if (watchTimer !== null || stopped) return
+        const now = stampOf(orgPath)
+        if (now?.size !== stamp?.size || now?.mtimeMs !== stamp?.mtimeMs) watchSoon(0)
+      }, WATCH_POLL_MS)
+      watchPoll.unref()
+    }
+    const watchSoon = (waited: number) => {
+      if (watchTimer !== null) clearTimeout(watchTimer)
+      watchTimer = setTimeout(() => {
+        watchTimer = null
+        if (current?.ctx.db !== db || stopped) return
+        try {
+          const result = reloadFromFile(waited >= WATCH_WAITS)
+          if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
+        } catch (err) {
+          console.error('[org] the reload from the file failed:', err)
+        }
+      }, WATCH_SETTLE_MS)
     }
 
     // The first change after a write marks the index, so an open after a
@@ -444,31 +549,15 @@ export function createWorkspaceSession(
 
     // Debounced: write commands return as soon as SQLite is updated and only
     // signal here, so file I/O never sits on the keystroke path.
-    const requestOrgSync = () => {
-      if (discarded) return
+    function requestOrgSync(): void {
+      if (stopped) return
       markDirty()
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => {
         timer = null
-        if (asking || discarded) return
+        if (stopped) return
         try {
-          const question = outsideQuestion()
-          if (question === null) {
-            save()
-            return
-          }
-          // The save waits for the answer; edits keep landing in the index.
-          asking = true
-          prompts
-            .askLater(question)
-            .catch(() => 'load' as const)
-            .then(answer => {
-              asking = false
-              if (current?.ctx.db !== db || discarded) return
-              if (settle(question, answer, false)) save()
-              else prompts.reload()
-            })
-            .catch(err => console.error('[org] background sync failed:', err))
+          saveOrMerge()
         } catch (err) {
           console.error('[org] background sync failed:', err)
         }
@@ -478,23 +567,44 @@ export function createWorkspaceSession(
       notifyGraphChanged()
     }
 
-    /** At quit and at a switch: ask and wait, write what is pending, check. */
+    /**
+     * At quit and at a switch: write what is pending, and check. A file
+     * changed outside Aleph takes the pending edit through the merge, and
+     * the next open loads the result, which the index lacks.
+     */
     const flush = () => {
       cancel()
-      if (discarded) return
-      const question = dirty ? outsideQuestion() : null
-      if (question !== null && !settle(question, prompts.ask(question), true)) {
-        // Loaded at the next open, without asking again: the record goes,
-        // so the open rebuilds from the file.
-        db.prepare('DELETE FROM org_file_state').run()
-        return
+      if (stopped) return
+      if (dirty && changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) {
+        let theirs: string | null = null
+        try {
+          theirs = readFileSync(orgPath, 'utf8')
+        } catch {
+          // A file that is gone gets Aleph's version, below.
+        }
+        if (theirs !== null) {
+          const merged = mergeOrg(lastWritten, renderWorkspace(db).text, theirs, {
+            newId: randomUUID,
+            conflictNote: conflictNote(new Date()),
+          })
+          if (history !== null) {
+            history.flushSync()
+            history.recordSync(theirs, 'outside')
+          }
+          writeOrgText(orgPath, merged.text)
+          history?.recordSync(merged.text, 'aleph')
+          // The record goes, so the next open rebuilds from the file.
+          db.prepare('DELETE FROM org_file_state').run()
+          dirty = false
+          return
+        }
       }
       if (dirty) save()
       // Nothing marked, and still the index and the file are compared: a
       // write path that forgot to signal, or a save that missed a heading,
       // would otherwise stay out of the file. Left alone when they agree, so
       // a quit does not touch the file, and when the file changed outside
-      // Aleph with nothing pending: the next open asks about it.
+      // Aleph with nothing pending: the next open loads it.
       if (changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) return
       checkFull()
     }
@@ -518,11 +628,11 @@ export function createWorkspaceSession(
       release: lock.release,
       cancel,
       flush,
-      discard,
-      writer,
+      writer: () => writer,
       semantic,
       history,
     }
+    startWatching()
   }
 
   function flush(): void {
@@ -540,7 +650,8 @@ export function createWorkspaceSession(
   function close(): void {
     if (current === null) return
     flush()
-    const { ctx, release, semantic, writer, history } = current
+    const { ctx, release, semantic, history } = current
+    const writer = current.writer()
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()

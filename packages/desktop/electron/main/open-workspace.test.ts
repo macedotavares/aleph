@@ -10,7 +10,6 @@ import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { syncWorkspace } from './org-sync/sync.js'
 import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
-import type { OutsideEditQuestion } from './outside-edit.js'
 import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
 import type { Ctx } from './services/context.js'
 import { updateBlock } from './services/blocks.js'
@@ -126,67 +125,47 @@ describe('opening a workspace', () => {
     })
   })
 
-  it('lets the file win when both changed, and keeps the index’s version aside', () => {
+  it('lets the file win when both changed, and keeps the index’s version in the history first', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
       first.close()
       writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
-      const { db, path } = open(dir, org, options())
+      const recorded: Array<[string, string]> = []
+      const { db, path } = open(dir, org, options({ history: { record: (text, writer) => recorded.push([writer, text]) } }))
       expect(path).toBe('rebuilt')
       expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
-      const unsaved = readdirSync(dir).filter(f => f.startsWith('aleph-'))
-      expect(unsaved).toHaveLength(1)
-      expect(readFileSync(join(dir, unsaved[0]!), 'utf8')).toContain('Typed a second before the crash')
+      // Aleph's version, then the file as found: no question, nothing aside.
+      expect(recorded.map(([writer]) => writer)).toEqual(['aleph', 'outside'])
+      expect(recorded[0]![1]).toContain('Typed a second before the crash')
+      expect(recorded[1]![1]).toContain('Edited in Emacs')
+      expect(readdirSync(dir).filter(f => f.endsWith('.org'))).toEqual([])
       db.close()
     })
   })
 
-  it('asks before loading a file changed outside Aleph, saying whether Aleph holds edits', () => {
-    withDirs((dir, org) => {
-      const first = open(dir, org, options()).db
-      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
-      first.close()
-      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
-      const asked: OutsideEditQuestion[] = []
-      const { db, path } = open(dir, org, options({ askOutsideEdit: q => (asked.push(q), 'load') }))
-      expect(asked).toHaveLength(1)
-      expect(asked[0]).toMatchObject({ orgPath: org, unsaved: true })
-      expect(path).toBe('rebuilt')
-      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
-      expect(existsSync(asked[0]!.keptAs.aleph)).toBe(true)
-      db.close()
-    })
-  })
-
-  it('keeps Aleph’s version over a file changed outside Aleph when asked to, and keeps the file’s aside', () => {
+  it('loads a file changed outside Aleph while it was closed, as an edit made outside', () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
       writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
-      const asked: OutsideEditQuestion[] = []
-      const opts = options({ askOutsideEdit: q => (asked.push(q), 'keep') })
-      const { db, path } = open(dir, org, opts)
-      expect(asked[0]).toMatchObject({ unsaved: false })
-      expect(path).toBe('recovered')
-      expect(opts.loads()).toBe(0)
-      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
-      expect(readFileSync(org, 'utf8')).toContain('A note worth keeping')
-      expect(readFileSync(asked[0]!.keptAs.file, 'utf8')).toContain('Edited in Emacs')
+      const recorded: string[] = []
+      const { db, path } = open(dir, org, options({ history: { record: (_text, writer) => recorded.push(writer) } }))
+      expect(path).toBe('rebuilt')
+      expect(recorded).toEqual(['outside'])
+      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
       expect(readOrgFileState(db)?.sha256).toBe(hashText(readFileSync(org, 'utf8')))
       db.close()
     })
   })
 
-  it('asks nothing when the file is as Aleph wrote it, or when asked to rebuild', () => {
+  it('loads the text it is given in place of the file’s, and writes the file only then', () => {
     withDirs((dir, org) => {
-      const ask = () => {
-        throw new Error('asked')
-      }
       open(dir, org, options()).db.close()
-      open(dir, org, options({ askOutsideEdit: ask })).db.close()
-      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
-      const { db, path } = open(dir, org, options({ askOutsideEdit: ask, rebuild: true }))
+      const merged = readFileSync(org, 'utf8').replace('A note worth keeping', 'Merged in Aleph')
+      const { db, path } = open(dir, org, options({ rebuild: true, content: merged }))
       expect(path).toBe('rebuilt')
+      expect(contentOf(db, NOTE)).toBe('Merged in Aleph')
+      expect(readFileSync(org, 'utf8')).toContain('Merged in Aleph')
       db.close()
     })
   })
@@ -245,6 +224,19 @@ describe('opening a workspace', () => {
       first.close()
       const { db } = open(dir, org, options({ rebuild: true }))
       expect(db.prepare('SELECT x FROM graph_node_positions WHERE node_id = ?').pluck().get(NOTE)).toBe(1.5)
+      db.close()
+    })
+  })
+
+  // The windows key rows, and their collapse state, by placement (LR1: a
+  // reload is a rebuild, and the rows stay mounted through it).
+  it('keeps each placement’s id through a rebuild', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      const ids = first.prepare('SELECT block_id, parent_id, id FROM placements ORDER BY block_id').all()
+      first.close()
+      const { db } = open(dir, org, options({ rebuild: true }))
+      expect(db.prepare('SELECT block_id, parent_id, id FROM placements ORDER BY block_id').all()).toEqual(ids)
       db.close()
     })
   })

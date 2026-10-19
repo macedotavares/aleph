@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import type { Clipping } from '@aleph/shared'
+import type { Clipping, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -98,6 +98,7 @@ declare global {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>>
       onGraphChanged(callback: (change: { from: number[] }) => void): () => void
+      onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
       onNewTab(callback: () => void): () => void
       onOpenBlock(callback: (blockId: string) => void): () => void
       takeOpenUrl(): Promise<string | null>
@@ -239,6 +240,14 @@ function flush(): void {
 /** Called after any write in the main process. Returns the unsubscribe. */
 export function onGraphChanged(callback: (change: { from: number[] }) => void): () => void {
   return window.aleph.onGraphChanged(callback)
+}
+
+/**
+ * The index reloaded from a file changed outside Aleph (LR1,
+ * docs/plans/live-reload.md). Returns the unsubscribe; a no-op with no bridge.
+ */
+export function onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void {
+  return window.aleph?.onWorkspaceReloaded?.(callback) ?? (() => {})
 }
 
 /** Tabs and windows (W1, docs/plans/tabs-and-windows.md); no-ops under test, with no bridge. */

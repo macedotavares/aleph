@@ -31,6 +31,16 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
   },
 
+  /**
+   * Hear the index reloaded from a file changed outside Aleph (LR1,
+   * `main/workspace-session.ts`). Returns the unsubscribe.
+   */
+  onWorkspaceReloaded(callback: (reload: { changed: string[]; headings: number; conflicts: number }) => void): () => void {
+    const listener = (_e: unknown, reload: { changed: string[]; headings: number; conflicts: number }) => callback(reload)
+    ipcRenderer.on('aleph:workspace-reloaded', listener)
+    return () => ipcRenderer.removeListener('aleph:workspace-reloaded', listener)
+  },
+
   /** Tabs and windows (W1): the app menu's New Tab and Close Tab, this window's id, closing it. */
   onNewTab(callback: () => void): () => void {
     const listener = () => callback()

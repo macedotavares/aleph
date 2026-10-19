@@ -12,6 +12,7 @@ export {
   flushTextEdit,
   restartTextEdit,
   untrackTextEdits,
+  endTextEditOn,
 } from './text-edit-coalesce.js'
 export {
   setRawForRecord,

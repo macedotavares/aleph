@@ -164,3 +164,73 @@ The toast, a new primitive with a design-system entry:
    toast says so.
 4. **A file changed while Aleph was closed**: the launch loads it without
    asking, and History records it as an edit made outside. The alert goes.
+
+## As built (2026-10-19)
+
+**Status: shipped 2026-10-19**, by the backlog autopilot, from your answers
+above. Where the build differs from the design, it says so.
+
+- **The merge** is `mergeOrg` in `packages/org/src/merge.ts`, a pure
+  function over the three texts, with the rules above. A heading with no
+  id is a block too, known by its parent and its words, so a heading
+  Claude or Emacs writes merges like any other; a bare placement line is
+  known by the node it names. A row inserted on each side at the same
+  place keeps both, Aleph's first, and a row that ended its side's list
+  ends the merged one. On a copy of `showoff.org` (751 KB) the merge gives
+  the text back unchanged in 35–50 ms. `merge.test.ts`.
+- **The session** (`workspace-session.ts`): a watch on the folder, 300 ms
+  of quiet, then `reloadFromFile`. The index is built again beside the old
+  one (`openWorkspaceIndex` with `rebuild`, and the merge as `content`, so
+  the file is written only once the merge has loaded); a text that won't
+  load leaves the old index open and the file as it is. A save, History
+  opening and quit that find the file changed take the same path, so the
+  merge is also what a save does when the watch hasn't run yet. History
+  records the file's version (`outside`), then what the load wrote back
+  (`aleph`). `live-reload.test.ts`.
+- **Besides the watch, the file's size and time are read every 5 s.**
+  Not in the design: macOS dropped an event close to a watch's start in
+  the unit suite, and a synced folder can report late. A stat costs
+  nothing; the hash still decides.
+- **The placements keep their ids through the rebuild.** Not in the
+  design, and needed for it: a load mints placement ids afresh, and the
+  windows key each row, its collapse state and the undo steps by them, so
+  a rebuild that dropped them remounted every row, lost the caret, and
+  opened or closed rows at random. The rebuild carries them over, matched
+  by block and parent (unique in the index), as it carries the trash list;
+  every rebuild keeps them now, the Rebuild Index command and a new build
+  included. `open-workspace.test.ts`.
+- **The semantic index** reads the rebuilt file: its worker reopens its
+  read-only connection (`reopen`), and a pass running on the old one
+  finishes there first.
+- **The windows** hear `aleph:workspace-reloaded` with the changed ids,
+  the count and the conflicts. Each reads again everything it shows, as
+  for a write another window made; the editors not being typed in take
+  their new text; the typing run on a changed row ends, and the undo
+  steps naming a changed block are marked and dropped when reached, with
+  the bell. The row being typed in, when its block changed outside, takes
+  the file's text with the caret at its offset, unless a key landed in the
+  last 300 ms, before its save: then its typing stands and its save writes
+  it, the file's version kept in History. That window is the one case
+  where the file's text isn't kept beside Aleph's as a copy.
+- **At launch**, a file changed while Aleph was closed loads with no
+  question, recorded as an edit made outside. An index that also held an
+  edit the file lacks (Aleph stopped within a second of it) has its
+  version recorded in History first, and the file loads: the merge needs
+  the text Aleph last wrote, which the index keeps only as its hash. The
+  alert's default did the same before, and kept Aleph's version in a
+  recovery file.
+- **The alert and its recovery files are gone**: `outsideEditAlert`,
+  `recoveryFiles`, `ALEPH_OUTSIDE_EDIT` and the session's prompts.
+- **The toast** (design-system D103): `lib/toast.ts` and
+  `components/ToastLayer.tsx`, in the overlay floor's glass. Motion by the
+  tokens: it rises 8 px and fades in over `base` (the design's "fast" is
+  no token; rule 4 gives entrances `base`), holds 3 s, and fades out over
+  `slow`, as the clone warning leaves. It restates the floor's look and
+  stays off its class, which marks a popover that owns the keyboard
+  (`KEYBOARD_OWNER`): with it, the focus keeper would leave the caret lost
+  during the reload the toast announces. Frames sampled in the packaged
+  app: shown 360 ms after the write, 8 px risen in 180 ms, gone at 3.6 s.
+- **e2e**: `e2e/live-reload.spec.ts`: a heading written into the file
+  shows with no window reload and the toast; a row typed in Aleph and a
+  heading written in the same second both survive, the caret where it
+  was; an undo never reverts the edit made outside.

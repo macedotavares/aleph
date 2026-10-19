@@ -1913,3 +1913,26 @@ writing there makes the day. The days are windowed through `RowWindow`,
 the list grows into the past as it nears its end, and the day controls
 (Previous day, Today, Next day, the picker) sit on the trail's line.
 
+## Phase 1, LR1 — live reload (✅ shipped 2026-10-19)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **LR1 first** (added 2026-10-19, at the author's word): the backlog
+  moves from `TASKS.md` into the workspace, where Claude reads and writes
+  it from outside while Aleph runs, so live reload comes first, out of
+  phase 2's list. Phase 2's capture filing (M2) builds on its watcher
+  ([`plans/live-reload.md`](./plans/live-reload.md); the move,
+  [`plans/backlog-in-aleph.md`](./plans/backlog-in-aleph.md)).
+
+What shipped (`docs/plans/live-reload.md`, As built): a watch on the
+workspace folder, and the file's size and time read every 5 s, notice an
+edit made to the org file outside Aleph while it runs. With nothing
+pending, the index is built again from the file in place, keeping its
+placements' ids, and every window reads again what it shows, with no
+reload, its caret and rows where they were. With an edit Aleph hasn't
+saved, the two merge by heading first (`mergeOrg`, `packages/org`), a
+heading changed on both sides keeping Aleph's text with the file's beside
+it as a copy. A save and quit that find the file changed take the same
+merge; a launch loads it with no question. History keeps every version,
+an undo never reverts an edit made outside, and a toast (design-system
+D103) says what came in. The alert and its recovery files went.

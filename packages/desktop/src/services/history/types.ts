@@ -308,4 +308,9 @@ export interface Batch {
    * the fact (typing, a lone command) has none.
    */
   caretBefore?: number
+  /**
+   * A block it names changed outside Aleph since (a reload, LR1): undoing or
+   * redoing it would revert that edit, so it is dropped when reached.
+   */
+  stale?: boolean
 }

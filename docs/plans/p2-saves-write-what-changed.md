@@ -233,6 +233,11 @@ Xcode). In background mode and in tests nothing is shown, and the answer
 comes from `ALEPH_OUTSIDE_EDIT` (`load` or `keep`), `load` by default:
 today's behaviour.
 
+*Since 2026-10-19 (LR1, [`live-reload.md`](./live-reload.md)): the
+question, its alert and `ALEPH_OUTSIDE_EDIT` are gone. A watch reloads an
+edit made outside, merged with what Aleph holds unsaved, and a launch
+loads it.*
+
 A new build, or Rebuild Index, still rebuilds without asking: the file is as
 Aleph wrote it.
 

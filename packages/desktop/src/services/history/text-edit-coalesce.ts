@@ -240,6 +240,16 @@ export function attachRelabel(blockId: string, content: string, receipt: Relabel
   historyStore.attachRelabel(blockId, content, receipt)
 }
 
+/**
+ * Blocks changed outside Aleph (a reload, LR1): a typing run on one of them
+ * ends here, so the step it makes is marked with the others and an undo
+ * never writes its old text over the edit made outside.
+ */
+export function endTextEditOn(blockIds: ReadonlySet<string>): void {
+  if (active !== null && blockIds.has(active.blockId)) commit()
+  if (activeNote !== null && blockIds.has(activeNote.blockId)) commitNote()
+}
+
 /** Force-commit the active runs, text and note, if any. */
 export function flushTextEdit(): void {
   commit()

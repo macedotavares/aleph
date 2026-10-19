@@ -1,17 +1,16 @@
 // When a session commits (H1, docs/plans/history.md, "When it commits"):
 // the file as found at every open, what the saves wrote when a row is left,
 // after a quiet stretch or ten minutes of unbroken editing, the last of it at
-// close, and an outside edit's two versions in the order the answer leaves
-// them.
+// close, and an outside edit's versions: the file's, then what Aleph wrote
+// back (LR1).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { OutsideEditAnswer } from '../outside-edit.js'
 import { updateBlock } from '../services/blocks.js'
-import { createWorkspaceSession, type OutsideEditPrompts, type WorkspaceSession } from '../workspace-session.js'
+import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 import { createGit } from './git.js'
 import { HISTORY_REPO } from './workspace-history.js'
 
@@ -54,13 +53,8 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-function start(answer: OutsideEditAnswer = 'load'): WorkspaceSession {
-  const prompts: OutsideEditPrompts = {
-    ask: () => answer,
-    askLater: () => Promise.resolve(answer),
-    reload: () => {},
-  }
-  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, prompts, undefined, GIT)
+function start(): WorkspaceSession {
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, GIT)
   s.open({ path: org, dir: join(root, 'workspace'), status: 'ready' })
   session = s
   return s
@@ -183,24 +177,27 @@ describe('a session’s history', () => {
     writeFileSync(org, readFileSync(org, 'utf8').replace('Typed in Aleph', 'Edited in Emacs'))
     // Typed, then quit: its version was committed at close.
     expect(subjects()[0]).toBe('1 block changed')
-    const again = start('load')
+    const again = start()
     await settled(again)
     expect(subjects().slice(0, 2)).toEqual(['An edit outside Aleph: 1 block', '1 block changed'])
     expect(headText()).toContain('Edited in Emacs')
   })
 
-  it('an outside edit at a save, kept: the file’s version, then Aleph’s written over it', async () => {
+  it('an outside edit merged with an unsaved one: the file’s version, then the merge Aleph wrote back', async () => {
     vi.useFakeTimers()
-    const s = start('keep')
+    const s = start()
     await settled(s)
-    writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+    writeFileSync(org, `${readFileSync(org, 'utf8')}*** Appended in Emacs\n`)
     updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
     await vi.advanceTimersByTimeAsync(1_500)
     await settled(s)
     s.close()
     session = null
-    expect(subjects().slice(0, 2)).toEqual(['1 block changed', 'An edit outside Aleph: 1 block'])
+    const [merge, outside] = subjects()
+    expect(outside).toBe('An edit outside Aleph: 1 block')
+    expect(merge).toMatch(/blocks? changed$/)
     expect(headText()).toContain('Typed in Aleph')
+    expect(headText()).toContain('Appended in Emacs')
   })
 
   it('keeps no history without git, and the session runs as before', () => {

@@ -74,6 +74,11 @@ const ALLOWED = new Set([
   // and with a dialog's shadow, both drawn by the page: the window is
   // see-through, and macOS's own shadow traced it with a jagged rim.
   '.capture-window',
+  // The toast (D103): a notice that owns no keys. On the floor it would read
+  // as a popover holding the keyboard (`KEYBOARD_OWNER`), and the focus
+  // keeper would leave the caret lost during the reload it announces. The
+  // floor's material and edge, restated, as the clone warning restates them.
+  '.toast',
 
   // --- real debt: not floating surfaces at all -------------------------
   // An in-flow card, 14px corners against the floor's 10px.

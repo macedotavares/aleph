@@ -116,8 +116,10 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   when the writer reads a new table. Each write records the file's hash in the index.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
   opens the kept index with no load; a new build rebuilds the index from the file. A
-  file changed outside Aleph is never loaded or written over without asking: at launch,
-  at a save and at quit (`outside-edit.ts`). A state the session keeps that a load would not rebuild (a trashed
+  file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):
+  a watch on the folder reloads it in place, merged by heading with an edit Aleph holds
+  unsaved, a heading changed on both sides keeping Aleph's text with the file's beside
+  it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
   block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
   `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
   adding such a state.
