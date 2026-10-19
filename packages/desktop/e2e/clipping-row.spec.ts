@@ -19,6 +19,22 @@ ${drawer('cr000000-0000-4000-a000-000000000001', ':KIND: quote\n:NOTER_PAGE: 3\n
 ${drawer('00000000-0000-0000-0000-000000000004')}*** clip
 ${drawer('cr000000-0000-4000-a000-0000000000c1', ':COLOR: red\n')}`
 
+/**
+ * Until a box stops moving. A hoisted title flies in on the hoist morph
+ * (D45), so a box read, or a press aimed, in its first frames is somewhere
+ * the title doesn't rest: the press landed on the title (TASKS.md, Tests &
+ * tooling, 2026-10-19).
+ */
+async function untilStill(locator: import('@playwright/test').Locator): Promise<void> {
+  let last = ''
+  await expect.poll(async () => {
+    const box = JSON.stringify(await locator.boundingBox())
+    const still = box === last
+    last = box
+    return still
+  }, { intervals: [100] }).toBe(true)
+}
+
 /** Where a pill's text ends: the right edge, top and bottom of its last line. */
 const pillEnd = (pill: import('@playwright/test').Locator) => pill.evaluate((el) => {
   const rects = [...el.getClientRects()].filter((r) => r.width > 0)
@@ -162,6 +178,7 @@ ${drawer('cr000000-0000-4000-a000-000000000007')}`)
     const wrapper = page.locator('.hoist-title-wrapper')
     const arrow = wrapper.locator('.hoist-title-morph > .quote-page-mark--title')
     await expect(arrow).toBeVisible()
+    await untilStill(arrow)
     await expect(arrow).toHaveAttribute('aria-label', 'Open paper.pdf at page 2')
     // The arrow follows the passage's last word, on its line; the corner
     // keeps the View button.
@@ -196,6 +213,7 @@ ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n
     await expect(title).toHaveText(passage)
     const arrow = page.locator('.hoist-title-morph > .quote-page-mark--title')
     await expect(arrow).toBeVisible()
+    await untilStill(arrow)
     const end = await lastLine(title)
     expect(end.lines).toBeGreaterThan(1)
     const a = (await arrow.boundingBox())!
