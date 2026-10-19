@@ -231,3 +231,27 @@ test('a default set on a field in use offers to fill its empty fields, and one u
     await ws.close()
   }
 })
+
+// TASKS.md, Properties & tags (filed 2026-10-19): undoing "Set by" put
+// nothing back.
+test('an undo takes a field’s Set by back', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Properties')
+    await page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^quando$/ }) })
+      .first()
+      .locator('.outline-item-bullet')
+      .first()
+      .click()
+    await settingRow(page, 'Set by').locator('.settings-row-value').click()
+    await page.locator('.settings-popover .settings-popover-item', { hasText: /^Block created$/ }).click()
+    await expect.poll(() => drawerOf(ws, WHEN)).toContain(':SET_BY: created')
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => drawerOf(ws, WHEN)).not.toContain(':SET_BY:')
+  } finally {
+    await ws.close()
+  }
+})
