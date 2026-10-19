@@ -141,3 +141,53 @@ pointer: where the backlog lives, its `aleph://` link, and the archive.
    your words stays text there.
 3. **Items waiting for a later phase**: a Waits for field.
 4. **Done's shape**: a dated row per filing.
+
+## The port, prepared (2026-10-19)
+
+By the backlog autopilot, at your word (TASKS.md, Tests & tooling): the
+script, checked on a copy of `showoff.org`; its run on your workspace is
+yours.
+
+- **The script** is `packages/desktop/scripts/port-backlog.ts`, run as
+  `pnpm port-backlog` in `packages/desktop`. It is in the repo, where you
+  can run it, and goes once it has run. It loads the file into a
+  throwaway index and builds the model through Aleph's own services (the
+  tags and their colours and extends, the five fields, the areas, the
+  items with their notes, rows and values, the queue, the four search
+  nodes), then renders the file with Aleph's serializer, so every drawer
+  is written as Aleph writes it. A field's value is a node in the file, as
+  your fields' values are; the script takes the text a load of its own
+  render gives.
+- **The check**, in the script and on the copy: 52 items made, 52 open in
+  `TASKS.md`, 52 found when the result is loaded again, and a save of the
+  result writes it back unchanged. Outside ✅ Tasks, the Tags, Properties
+  and the Library, the one change to the file is your two `#bug` rows
+  (below). Loaded hidden in the packaged build: ✅ Tasks › Open lists
+  the areas with their task counts; Waiting on you finds 3 items, Phase 1
+  finds 42, Open bugs finds 2.
+- **As built, beside the model**: a tagged row is filed in the Library
+  (O7), so each item's heading is written in the Library and its area
+  holds a link line to it, as when you tag a row in Aleph. The open
+  stages of Next up (VZ3, RB1, TQ) are plain numbered rows, the rest of
+  each line a row under it: they name stages, which aren't items. An item
+  with no Filed line (the older ones) has no note. Colours: `#backlog`
+  teal, `#bug` red (its own), `#improvement` blue, `#feature` purple,
+  `#question` yellow, `#chore` neutral.
+- **A question before the run**: your workspace has a `#bug` tag already,
+  red, on two rows: "For you, any time before S1: 20–30 queries…" and
+  "Homem de Tal". A tag is its name, so the port's `#bug` is that tag, and
+  making it extend `#backlog` turns both rows into tasks, listed under
+  Open bugs. Take the tag off them first, or say so and the port uses
+  another name.
+- **The run**: with Aleph on this session's build (LR1 reloads the file
+  as it changes), or quit, in Terminal.app:
+  `cd ~/Documents/claude/aleph/packages/desktop && pnpm port-backlog --write`.
+  It keeps a copy of the file as it was in
+  `~/Library/Application Support/Aleph/backups/`, writes the new text by a
+  rename, and writes nothing when its check fails or the file changed
+  while it ran. History keeps the version before it too.
+- **Left for after the run**, with you: `TASKS.md` moved verbatim to
+  `docs/archive/tasks.md` and a pointer in its place, CLAUDE.md's backlog
+  section and rule §11's line, the `pnpm backlog` tool and its watch, and
+  the skill's routine reading the workspace. The port script goes with
+  that commit.

@@ -24,6 +24,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test:e2e": "playwright test",
     "walks": "tsx scripts/walks.ts",
+    "port-backlog": "tsx scripts/port-backlog.ts",
     "fetch-model": "node scripts/fetch-model.mjs"
   },
   "dependencies": {
