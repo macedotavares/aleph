@@ -142,6 +142,26 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
   adding such a state.
 
+**Writing the workspace from outside** (since 2026-10-19,
+`docs/plans/backlog-in-aleph.md`). A script can change the workspace through
+Aleph's own services, beside a running Aleph or with none.
+`packages/desktop/scripts/backlog.ts` is the one that does: it loads the file
+into a throwaway index, makes its ops with the main-process services
+(`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
+`removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`), renders
+with the serializer, checks that a save of the result writes it back
+unchanged, and writes by a rename. It refuses a file that changed while it ran,
+or one a full render would rewrite elsewhere. A running Aleph reloads the
+result (LR1), and History keeps the version before. Its ops take any block;
+only its named refs are the backlog's. It is the base of an API. Its limits:
+nothing in the app answers a caller, it runs from the repo, the app's undo
+never reaches its changes, and a heading the user holds unsaved keeps their
+text with the script's beside it as a copy. Its writes skip rule §11's approval
+only because a session the user directs is the user's hand. A feature that
+writes the workspace from outside (the API and MCP server Parked in the
+backlog, import) starts from this path and from rule §11, and moves the ops out
+of the backlog's script once a second caller needs them.
+
 The org file structure encodes the block hierarchy:
   - Org heading nesting = parent/child relationships
   - Org heading sequence = sibling order
