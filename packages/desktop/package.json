@@ -23,7 +23,6 @@
     "test:cmdf": "vitest run --project main cmdf-graded",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test:e2e": "playwright test",
-    "walks": "tsx scripts/walks.ts",
     "backlog": "tsx scripts/backlog.ts",
     "related-eval": "tsx scripts/related-eval.ts",
     "fetch-model": "node scripts/fetch-model.mjs"

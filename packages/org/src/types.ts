@@ -141,13 +141,6 @@ export interface OrgBlock {
    */
   tagTask: OrgTagTask | null
   /**
-   * `:TRAILS: on`, a tag block's setting that adds the tag to every new trail
-   * (docs/plans/trails.md, TR1). Any other value reads as off. Read on any
-   * heading; the loader keeps it only on a block directly under Tags, and the
-   * writer emits it only there.
-   */
-  tagTrails: boolean
-  /**
    * `:CLIPPINGS: on`, a tag block's setting that adds the tag to every new
    * clipping from a PDF (Settings › PDFs, TASKS.md 2026-10-18). Any other
    * value reads as off. Read on any heading; the loader keeps it only on a
@@ -223,7 +216,6 @@ export const RESERVED_KEYS: readonly string[] = [
   'TASK_FIELD',
   'TASK_DONE',
   'TASK_TODO',
-  'TRAILS',
   'CLIPPINGS',
   'LAST_REPEAT',
   // A clipping's place, and the PDF it came from (MD2, MD2b,

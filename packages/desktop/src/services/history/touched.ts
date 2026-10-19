@@ -59,7 +59,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'removeTagProperty':
         blocks.add(c.propertyId)
         break
-      case 'setTrailTag':
       case 'setClippingsTag':
         for (const id of [c.before, c.after]) if (id !== null) blocks.add(id)
         break
@@ -124,9 +123,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'rebindPropertyValueRef':
       case 'setDateValue':
       case 'restoreTaskBoxes':
-      // The walk log's notes: no row of their own.
-      case 'keepWalk':
-      case 'discardWalk':
         break
       default: {
         // A new command kind says what it touches here.

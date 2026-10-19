@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 
 // What a page has open, kept for the session: a row's References, a link's
-// portal, a References group, Came by, a walk. Each lived in its component
+// portal, a References group. Each lived in its component
 // and closed when the page unmounted, so a tab switched away from and back,
 // or a section left and come back to, came back with all of it shut (your
 // Inbox, 2026-10-18: "ensure the views i return to are exactly as i left

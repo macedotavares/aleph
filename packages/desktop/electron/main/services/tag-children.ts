@@ -13,7 +13,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { TAGS_BLOCK_ID } from '@aleph/org'
-import type { TrailTag } from '@aleph/shared'
+import type { NamedTag } from '@aleph/shared'
 import { addTag } from './blocks.js'
 import type { Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
@@ -58,13 +58,13 @@ export function loadTagChildren(db: Database, pending: PendingChildren[], now: n
 }
 
 /** The tag a tag's blocks' new children take, or null. */
-export function getTagChildTag(ctx: Ctx, tagId: string): TrailTag | null {
+export function getTagChildTag(ctx: Ctx, tagId: string): NamedTag | null {
   const row = ctx.db
     .prepare(
       'SELECT b.id AS tagId, b.content AS name FROM tag_children c JOIN blocks b ON b.id = c.child_id ' +
         "WHERE c.tag_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
     )
-    .get(tagId) as TrailTag | undefined
+    .get(tagId) as NamedTag | undefined
   return row ?? null
 }
 

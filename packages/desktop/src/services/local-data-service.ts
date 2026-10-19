@@ -5,9 +5,7 @@ import type {
   NodeVersion,
   OpenedVersion,
   RestoreReceipt,
-  WalkReport,
-  ShownWalk,
-  KeptWalk,
+  ActivityReport,
   CalendarDay,
   FileNode,
   RelabelReceipt,
@@ -54,7 +52,7 @@ import type {
   SearchQuery,
   BlockView,
   TagColor,
-  TrailTag,
+  NamedTag,
   ClippingsTag,
   SidebarSettings,
   TagSchemaProperty,
@@ -203,36 +201,21 @@ export interface LocalDataService {
   renameTag(oldName: string, newName: string): Promise<void>
   /** Every live tag's colour (docs/plans/tag-colours.md). */
   listTagColors(): Promise<TagColor[]>
-  /** The workspace's trail tag, or null (docs/plans/trails.md, TR1). */
-  getTrailTag(): Promise<TrailTag | null>
-  setTrailTag(tagId: string | null): Promise<void>
   /** The tag a tag's blocks' new children take, or null. */
-  getTagChildTag(tagId: string): Promise<TrailTag | null>
+  getTagChildTag(tagId: string): Promise<NamedTag | null>
   setTagChildTag(tagId: string, childId: string | null): Promise<void>
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
   setClippingsTag(tagId: string | null): Promise<void>
-  /** The live trails that don't carry the tag. */
-  listTrailsWithoutTag(tagId: string): Promise<string[]>
-  /** An event for the walk log (TR2, docs/plans/trails.md). */
-  recordWalkEvent(report: WalkReport): Promise<void>
-  /** Settings › Trails › Record walks. */
-  getRecordWalks(): Promise<boolean>
-  setRecordWalks(on: boolean): Promise<void>
+  /** An event for the activity log. */
+  recordActivityEvent(report: ActivityReport): Promise<void>
+  /** Settings › Storage › Record activity. */
+  getRecordActivity(): Promise<boolean>
+  setRecordActivity(on: boolean): Promise<void>
   /** The last `limit` distinct nodes opened, the latest first (the sidebar's Recent). */
   listRecentNodes(limit: number): Promise<BlockWithPlacement[]>
   getSidebarSettings(): Promise<SidebarSettings>
   setSidebarSettings(settings: SidebarSettings): Promise<SidebarSettings>
-  /** The walks a day's Walks section lists, newest first (TR3). */
-  listDayWalks(year: number, month: number, day: number): Promise<ShownWalk[]>
-  /** A node's Came by: the walks to it, newest first. */
-  listWalksTo(blockId: string): Promise<ShownWalk[]>
-  /** The log's note of a walk Keep made a trail of. */
-  rememberKeptWalk(kept: KeptWalk): Promise<void>
-  /** Forget a trail kept from a walk: Keep undone. */
-  forgetKeptWalk(trailId: string): Promise<void>
-  /** Discard a walk as a suggestion, or bring it back. */
-  discardWalk(key: number, discarded: boolean): Promise<void>
   /** A node's versions, newest first (H2). Always the live workspace's. */
   historyVersions(blockId: string): Promise<NodeVersion[]>
   /** Open the node's page as it was at `commit`, for reading. */
@@ -526,23 +509,16 @@ class ElectronLocalDataService implements LocalDataService {
   listCalendarDays() { return ipc.listCalendarDays() }
   fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
-  getTrailTag() { return ipc.getTrailTag() }
-  setTrailTag(tagId: string | null) { return ipc.setTrailTag(tagId) }
   getTagChildTag(tagId: string) { return ipc.getTagChildTag(tagId) }
   setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
   getClippingsTag() { return ipc.getClippingsTag() }
   setClippingsTag(tagId: string | null) { return ipc.setClippingsTag(tagId) }
-  recordWalkEvent(report: WalkReport) { return ipc.recordWalkEvent(report) }
-  getRecordWalks() { return ipc.getRecordWalks() }
-  setRecordWalks(on: boolean) { return ipc.setRecordWalks(on) }
+  recordActivityEvent(report: ActivityReport) { return ipc.recordActivityEvent(report) }
+  getRecordActivity() { return ipc.getRecordActivity() }
+  setRecordActivity(on: boolean) { return ipc.setRecordActivity(on) }
   listRecentNodes(limit: number) { return ipc.listRecentNodes(limit) }
   getSidebarSettings() { return ipc.getSidebarSettings() }
   setSidebarSettings(settings: SidebarSettings) { return ipc.setSidebarSettings(settings) }
-  listDayWalks(year: number, month: number, day: number) { return ipc.listDayWalks(year, month, day) }
-  listWalksTo(blockId: string) { return ipc.listWalksTo(blockId) }
-  rememberKeptWalk(kept: KeptWalk) { return ipc.rememberKeptWalk(kept) }
-  forgetKeptWalk(trailId: string) { return ipc.forgetKeptWalk(trailId) }
-  discardWalk(key: number, discarded: boolean) { return ipc.discardWalk(key, discarded) }
   historyVersions(blockId: string) { return ipc.historyVersions(blockId) }
   historyOpen(commit: string, blockId: string) { return ipc.historyOpen(commit, blockId) }
   historyClose() { return ipc.historyClose() }
@@ -551,7 +527,6 @@ class ElectronLocalDataService implements LocalDataService {
   restoreVersion(scope: string, blockId: string) { return touchesLibrary(ipc.historyRestore(scope, blockId)) }
   undoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyUndoRestore(receipt)) }
   redoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyRedoRestore(receipt)) }
-  listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }

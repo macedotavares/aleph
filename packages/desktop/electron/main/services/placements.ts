@@ -2259,8 +2259,8 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
  * own path (`BlockBreadcrumbs.solePlace`). A parent whose own path runs
  * through the Library is read through its own one place outside it, so a
  * row under Kickoff, filed in the Library with a link line under its day,
- * opens under the day and Kickoff, as a walk shows it; a parent with no such
- * place leaves none: no path names the Library
+ * opens under the day and Kickoff, as the outline shows it; a parent with no
+ * such place leaves none: no path names the Library
  * (docs/plans/library-out-of-paths.md).
  */
 function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): string[] | null {

@@ -7,13 +7,13 @@ import {
   FAVORITES_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
-  type WalkReport,
-  type WalkVia,
+  type ActivityReport,
+  type ActivityVia,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
-import { reportWalk } from '../services/walks.js'
+import { reportActivity } from '../services/activity.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { useDataVersion } from './DataVersion.js'
@@ -49,7 +49,7 @@ export type AppView =
 export type NavigationMove = 'push' | 'back' | 'forward' | 'tab'
 
 /** The jumps: a gesture with no "from" in the outline, by where it started. */
-export type JumpVia = Extract<WalkVia, 'link' | 'search' | 'pin' | 'recent' | 'graph-node' | 'clause' | 'random'>
+export type JumpVia = Extract<ActivityVia, 'link' | 'search' | 'pin' | 'recent' | 'graph-node' | 'clause' | 'random'>
 
 interface NavigationContextValue {
   view: AppView
@@ -61,9 +61,9 @@ interface NavigationContextValue {
   navigateToTag: (tag: string) => void
   /**
    * Opens a block through `fullPath`, the path starting at `pathFrom`. `via`
-   * is the gesture, for the walk log (TR2, docs/plans/trails.md).
+   * is the gesture, for the activity log.
    */
-  navigateToBlock: (blockId: string, fullPath: string[], pathFrom: number, via: WalkVia) => void
+  navigateToBlock: (blockId: string, fullPath: string[], pathFrom: number, via: ActivityVia) => void
   /**
    * Opens a block from a gesture with no "from" in the outline: where it
    * lives, with no path. Back returns to the page you left.
@@ -132,8 +132,8 @@ function sectionOf(view: AppView): Section | null {
   return sectionForRoot(view.rootId)
 }
 
-/** The page's node, for the walk log: the hoisted block, a section's anchor, the graph's focus. */
-function viewReport(view: AppView, via: WalkVia): WalkReport {
+/** The page's node, for the activity log: the hoisted block, a section's anchor, the graph's focus. */
+function viewReport(view: AppView, via: ActivityVia): ActivityReport {
   const at = Date.now()
   if (view.type === 'block') {
     return { kind: 'view', at, via, block: view.blockId, stack: view.hoistStack, pathFrom: view.pathFrom }
@@ -259,8 +259,8 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
 }
 
 /**
- * `logViews` false: the views aren't logged as walks. Quick capture's window
- * (W2) holds one row and shows no page, so its navigation is no walk.
+ * `logViews` false: the views aren't logged. Quick capture's window (W2)
+ * holds one row and shows no page, so its navigation is no activity.
  *
  * The split's side pane (W3) is a navigation of its own: it opens on
  * `initialView`, by the gesture `initialVia`, and its switches don't fade
@@ -276,7 +276,7 @@ export function NavigationProvider({
   children: React.ReactNode
   logViews?: boolean
   initialView?: AppView
-  initialVia?: WalkVia
+  initialVia?: ActivityVia
   fade?: boolean
 }) {
   const prefetchPage = usePrefetchPage()
@@ -289,16 +289,16 @@ export function NavigationProvider({
   const viewRef = useRef(view)
   viewRef.current = view
 
-  // The walk log (TR2, docs/plans/trails.md): each view, with the gesture
-  // that opened it. The row holding the caret splits at the change, so each
-  // part of its span is on its page.
-  const viaRef = useRef<WalkVia>(initialVia)
+  // The activity log: each view, with the gesture that opened it. The row
+  // holding the caret splits at the change, so each part of its span is on
+  // its page.
+  const viaRef = useRef<ActivityVia>(initialVia)
   const reportedRef = useRef<AppView | null>(null)
   useEffect(() => {
     if (!logViews || reportedRef.current === view) return
     reportedRef.current = view
     splitRowSpan()
-    reportWalk(viewReport(view, viaRef.current))
+    reportActivity(viewReport(view, viaRef.current))
   }, [view, logViews])
 
   // Section switches, Back and Forward, and the Calendar's days cross-fade
@@ -366,7 +366,7 @@ export function NavigationProvider({
   // Any forward navigation pushes current onto back and clears the forward
   // stack — matches browser/Finder semantics. No-op if the target is the
   // same view (prevents duplicate history entries from re-clicking).
-  const pushView = useCallback((next: AppView, via: WalkVia, opts?: { fade?: boolean }) => {
+  const pushView = useCallback((next: AppView, via: ActivityVia, opts?: { fade?: boolean }) => {
     if (isSameView(viewRef.current, next)) {
       window.dispatchEvent(new CustomEvent<AppView>(VIEW_AGAIN_EVENT, { detail: next }))
       return
@@ -430,7 +430,7 @@ export function NavigationProvider({
     })
   }, [pushView])
 
-  const navigateToBlock = useCallback((blockId: string, fullPath: string[], pathFrom: number, via: WalkVia) => {
+  const navigateToBlock = useCallback((blockId: string, fullPath: string[], pathFrom: number, via: ActivityVia) => {
     // Clicking a breadcrumb all the way back to the section root → treat it
     // as a section navigation so we don't end up with an empty hoist stack.
     // Calendar is the exception: its section view auto-jumps to today's day

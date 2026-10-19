@@ -1,20 +1,18 @@
-// The walk log (TR2, docs/plans/trails.md): what Aleph records as you move
-// through the workspace, in `walks.db` beside the index. Nothing here reaches
-// the org file or the index; TR3 reads the log into walks under rules of its
-// own, and `scripts/walks.ts` prints it.
+// The activity log: what Aleph records as you move through the workspace, in
+// `activity.db` beside the index. Nothing here reaches the org file or the
+// index; Recent reads it.
 //
 // The renderer reports views, peeks, the row holding the caret, and undo and
 // redo (`report`). The main process adds the writes, after each call returns
 // (`beforeCall`, from the IPC dispatcher), the window's focus and idle time
-// (`walk-attention.ts`), and the workspace opening and closing. Each event
+// (`activity-attention.ts`), and the workspace opening and closing. Each event
 // carries the page on screen, the node of the last view.
 
 import type { Database } from 'better-sqlite3'
-import { WALK_RETENTION_DAYS, type KeptWalk, type WalkEventKind, type WalkReport } from '@aleph/shared'
-import { openWalksDb } from '../db/walks/index.js'
+import { ACTIVITY_RETENTION_DAYS, type ActivityEventKind, type ActivityReport } from '@aleph/shared'
+import { openActivityDb } from '../db/activity/index.js'
 import type { PreferenceStore } from '../preferences.js'
-import { CHANNELS, type Placed } from './walk-channels.js'
-import type { LoggedEvent } from './walk-rules.js'
+import { CHANNELS, type Placed } from './activity-channels.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -24,9 +22,9 @@ export const IDLE_FLOOR_MS = 10_000
 /** A repeat of the last action within this long extends it: typing in a row is one event. */
 const REPEAT_MS = 30_000
 
-export interface WalkLog {
+export interface ActivityLog {
   /** An event the renderer reports. */
-  report(report: WalkReport): void
+  report(report: ActivityReport): void
   /**
    * Before an IPC call: for a write, what logs it once the call returns; null
    * for a read. `index` is the workspace's index, read for a placement the
@@ -42,30 +40,15 @@ export interface WalkLog {
   isRecording(): boolean
   setRecording(on: boolean): void
   /**
-   * The events from `since` on, in order (TR3): those with an id from
-   * `fromId` up, when given, which a reader that keeps the rest asks for.
-   */
-  events(since: number, fromId?: number): LoggedEvent[]
-  /**
    * The views' nodes, the latest first, up to `limit`, with ids below
-   * `beforeId` when given: what Recent reads (TASKS.md, Sidebar).
+   * `beforeId` when given: what Recent reads.
    */
   recentViews(limit: number, beforeId?: number): Array<{ id: number; block: string }>
-  /** The walks kept as trails (TR3), the latest first. */
-  keptWalks(): KeptWalk[]
-  /** Remember a walk kept as a trail. */
-  keep(kept: KeptWalk): void
-  /** Forget a trail kept from a walk: an undo of Keep. */
-  forget(trailId: string): void
-  /** The walks discarded as suggestions, by key. */
-  discardedWalks(): Set<number>
-  /** Discard a walk as a suggestion, or bring it back. */
-  discard(key: number, discarded: boolean): void
   /** Ends what is open, records the close, and closes the file. */
   close(): void
 }
 
-export interface WalkLogOptions {
+export interface ActivityLogOptions {
   preferences: PreferenceStore
   now?: () => number
 }
@@ -74,25 +57,20 @@ function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 }
 
-/** Open the workspace's walk log in its index folder `dir`. */
-export function openWalkLog(dir: string, opts: WalkLogOptions): WalkLog {
-  return createWalkLog(openWalksDb(dir), opts)
+/** Open the workspace's activity log in its index folder `dir`. */
+export function openActivityLog(dir: string, opts: ActivityLogOptions): ActivityLog {
+  return createActivityLog(openActivityDb(dir), opts)
 }
 
-/** The log over an open, migrated walks database: the file, or one in memory under test. */
-export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
+/** The log over an open, migrated activity database: the file, or one in memory under test. */
+export function createActivityLog(db: Database, opts: ActivityLogOptions): ActivityLog {
   const now = opts.now ?? Date.now
-  const insert = db.prepare('INSERT INTO walk_events (at, kind, block, page, detail) VALUES (?, ?, ?, ?, ?)')
-  const extend = db.prepare('UPDATE walk_events SET detail = ? WHERE id = ?')
+  const insert = db.prepare('INSERT INTO activity_events (at, kind, block, page, detail) VALUES (?, ?, ?, ?, ?)')
+  const extend = db.prepare('UPDATE activity_events SET detail = ? WHERE id = ?')
 
-  db.prepare('DELETE FROM walk_events WHERE at < ?').run(now() - WALK_RETENTION_DAYS * DAY_MS)
-  // A kept walk whose events have gone: its trail is in the file, and no
-  // walk reads by it any more.
-  db.prepare('DELETE FROM kept_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
-  db.prepare('DELETE FROM discarded_walks WHERE walk_key < (SELECT MIN(id) FROM walk_events)').run()
-  const readEvents = db.prepare('SELECT id, at, kind, block, page, detail FROM walk_events WHERE at >= ? AND id >= ? ORDER BY at, id')
+  db.prepare('DELETE FROM activity_events WHERE at < ?').run(now() - ACTIVITY_RETENTION_DAYS * DAY_MS)
   const readViews = db.prepare(
-    "SELECT id, block FROM walk_events WHERE kind = 'view' AND block IS NOT NULL AND id < ? ORDER BY id DESC LIMIT ?",
+    "SELECT id, block FROM activity_events WHERE kind = 'view' AND block IS NOT NULL AND id < ? ORDER BY id DESC LIMIT ?",
   )
 
   /** The node of the last view: the page on screen. */
@@ -106,16 +84,16 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
   let lastIdle = 0
   let open = true
 
-  const recording = () => open && opts.preferences.get().recordWalks
+  const recording = () => open && opts.preferences.get().recordActivity
 
-  function write(at: number, kind: WalkEventKind, block: string | null, detail: Record<string, unknown> | null): number | bigint | null {
+  function write(at: number, kind: ActivityEventKind, block: string | null, detail: Record<string, unknown> | null): number | bigint | null {
     if (!recording()) return null
     lastAction = null
     try {
       return insert.run(at, kind, block, page, detail === null ? null : JSON.stringify(detail)).lastInsertRowid
     } catch (err) {
       // The log is a convenience: a failed write never fails what you did.
-      console.error('[walks] an event was not recorded:', err)
+      console.error('[activity] an event was not recorded:', err)
       return null
     }
   }
@@ -142,7 +120,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
       try {
         extend.run(JSON.stringify(last.detail), last.id)
       } catch (err) {
-        console.error('[walks] an event was not recorded:', err)
+        console.error('[activity] an event was not recorded:', err)
       }
       return
     }
@@ -194,7 +172,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
         if (c === 'same') return null
         compared = c
       } catch (err) {
-        console.error(`[walks] ${channel} was not compared:`, err)
+        console.error(`[activity] ${channel} was not compared:`, err)
       }
       let before: Placed | null = null
       const id = use.placement === undefined ? undefined : args[use.placement]
@@ -205,7 +183,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
             | undefined
           if (row !== undefined) before = { block: row.block_id, parent: row.parent_id }
         } catch (err) {
-          console.error(`[walks] ${channel}'s placement was not read:`, err)
+          console.error(`[activity] ${channel}'s placement was not read:`, err)
         }
       }
       return result => {
@@ -218,7 +196,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
             ...compared,
           })
         } catch (err) {
-          console.error(`[walks] ${channel} was not recorded:`, err)
+          console.error(`[activity] ${channel} was not recorded:`, err)
         }
       }
     },
@@ -245,52 +223,19 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
       write(at, 'system', null, { what })
     },
 
-    isRecording: () => opts.preferences.get().recordWalks,
+    isRecording: () => opts.preferences.get().recordActivity,
 
     setRecording(on) {
-      if (on === opts.preferences.get().recordWalks) return
+      if (on === opts.preferences.get().recordActivity) return
       // The switch is the last event of a recording, or the first.
       if (!on) write(now(), 'system', null, { what: 'recording-off' })
-      opts.preferences.set({ recordWalks: on })
+      opts.preferences.set({ recordActivity: on })
       if (on) write(now(), 'system', null, { what: 'recording-on' })
-    },
-
-    events(since, fromId = 0) {
-      if (!open) return []
-      const rows = readEvents.all(since, fromId) as Array<Omit<LoggedEvent, 'detail'> & { detail: string | null }>
-      return rows.map(r => ({ ...r, detail: r.detail === null ? null : (JSON.parse(r.detail) as Record<string, unknown>) }))
     },
 
     recentViews(limit, beforeId) {
       if (!open) return []
       return readViews.all(beforeId ?? Number.MAX_SAFE_INTEGER, limit) as Array<{ id: number; block: string }>
-    },
-    keptWalks() {
-      if (!open) return []
-      // Newest first: a walk kept again, after an undo, reads by its latest trail.
-      return (db.prepare('SELECT walk_key AS key, end_block AS "end", trail_id AS trailId FROM kept_walks ORDER BY kept_at DESC, rowid DESC').all() as KeptWalk[])
-    },
-
-    keep(kept) {
-      if (!open) return
-      db.prepare('INSERT OR REPLACE INTO kept_walks (trail_id, walk_key, end_block, kept_at) VALUES (?, ?, ?, ?)')
-        .run(kept.trailId, kept.key, kept.end, now())
-    },
-
-    forget(trailId) {
-      if (!open) return
-      db.prepare('DELETE FROM kept_walks WHERE trail_id = ?').run(trailId)
-    },
-
-    discardedWalks() {
-      if (!open) return new Set()
-      return new Set(db.prepare('SELECT walk_key FROM discarded_walks').pluck().all() as number[])
-    },
-
-    discard(key, discarded) {
-      if (!open) return
-      if (discarded) db.prepare('INSERT OR REPLACE INTO discarded_walks (walk_key, discarded_at) VALUES (?, ?)').run(key, now())
-      else db.prepare('DELETE FROM discarded_walks WHERE walk_key = ?').run(key)
     },
 
     close() {
@@ -302,7 +247,7 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
       try {
         db.close()
       } catch (err) {
-        console.error('[walks] failed to close the log:', err)
+        console.error('[activity] failed to close the log:', err)
       }
     },
   }

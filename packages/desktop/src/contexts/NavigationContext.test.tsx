@@ -12,12 +12,12 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
-  type WalkReport,
+  type ActivityReport,
 } from '@aleph/shared'
 
-// The walk log's reports, caught here (TR2, docs/plans/trails.md).
-const reports = vi.hoisted(() => [] as WalkReport[])
-vi.mock('../services/walks.js', () => ({ reportWalk: (r: WalkReport) => { reports.push(r) } }))
+// The activity log's reports, caught here.
+const reports = vi.hoisted(() => [] as ActivityReport[])
+vi.mock('../services/activity.js', () => ({ reportActivity: (r: ActivityReport) => { reports.push(r) } }))
 import { NavigationProvider, jumpPathFrom, seenPathFrom, useNavigationContext } from './NavigationContext.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
@@ -122,7 +122,7 @@ describe('a walk', () => {
   })
 })
 
-describe('the walk log', () => {
+describe('the activity log', () => {
   it('hears each view once, with the gesture that opened it', () => {
     reports.length = 0
     const { nav } = mount()

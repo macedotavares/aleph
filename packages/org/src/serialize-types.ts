@@ -143,11 +143,6 @@ export interface SerializeData {
    */
   tagTasks: Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>
   /**
-   * Tag block ids whose tag joins every new trail, written `:TRAILS: on`
-   * (docs/plans/trails.md, TR1). Written by the tag-block writer alone.
-   */
-  tagTrails: Set<string>
-  /**
    * Tag block ids whose tag joins every new clipping, written
    * `:CLIPPINGS: on` (Settings › PDFs). Written by the tag-block writer alone.
    */
@@ -188,7 +183,6 @@ export function emptySerializeData(): SerializeData {
     tagExtends: new Map(),
     tagChildren: new Map(),
     tagTasks: new Map(),
-    tagTrails: new Set(),
     tagClippings: new Set(),
     preamble: '',
   }

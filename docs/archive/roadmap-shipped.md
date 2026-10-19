@@ -1961,3 +1961,26 @@ siblings, its links and fields either way, the Trash, the anchors, the
 calendar's headings, file-only and short rows, and folds a result into a
 nearer one (`services/related.ts`). `pnpm related-eval` prints the dense
 ranking beside tf-idf cosine and weighted Jaccard, for RB2's decision.
+
+## Phase 1, TQ0 — the old trails go (✅ shipped 2026-10-19)
+
+Moved from `docs/roadmap.md`'s TR section when it shipped:
+
+**To be removed in TQ0** (2026-10-18, the author's word: "let's completely
+remove the current implementation of Trails and start fresh"): walks
+measured activity and surfaced routine paths. Everything TR1 to TR3 built
+goes, but the log, which stays as the activity log that Recent reads. The
+new trail is TQ, below.
+
+What shipped (`docs/plans/trail-queries.md`, TQ0): the trail node and its
+walking (the bar, Cmd+Opt+↑/↓, the junction chip, the bullet, the Kind
+clause's "a trail", Turn into trail), the trail tag (`:TRAILS: on`,
+`tag_trails`, dropped by index migration v9, Settings › Trails), and TR3
+(walks, Came by, the day's Walks, Keep and Discard, the rules, `pnpm walks`)
+are gone. The walk log is the activity log: `activity.db`, its events in
+`activity_events` (log migration v04, which drops `kept_walks` and
+`discarded_walks`), its switch Settings › Storage › Record activity
+(`recordActivity`). The author's five old trails, their stop lines and the
+`trail` tag left `showoff.org` through `pnpm backlog apply`'s `trash` op,
+and their `walks.db` moved to `activity.db` by a one-off, with no app code
+for the old name.

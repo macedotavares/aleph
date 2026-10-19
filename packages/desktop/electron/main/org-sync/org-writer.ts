@@ -50,7 +50,6 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['tag_colors', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_extends', r => [[`${r}.tag_id`, CHANGES], [`${r}.parent_id`, CHANGES]]],
   ['tag_tasks', r => [[`${r}.tag_id`, CHANGES]]],
-  ['tag_trails', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_clippings', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_children', r => [[`${r}.tag_id`, CHANGES], [`${r}.child_id`, CHANGES]]],
 ]

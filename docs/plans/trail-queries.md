@@ -6,7 +6,7 @@ Claude session, with no access to this repository
 own, and your answers to four rounds of questions the same evening.
 
 **Status: planned 2026-10-18, every question answered. Phase 1, after
-RB1. Nothing is built.**
+RB1. TQ0 shipped 2026-10-19; TQ1 to TQ4 are not built.**
 
 ## The idea
 
@@ -80,6 +80,28 @@ Everything TR1 to TR3 built, except the log itself:
   closed; the History keeps the version before.
 
 The name `trail` and the word stay free for TQ1.
+
+### As built (2026-10-19)
+
+As above, with three changes:
+
+- **Your file went through the backlog's tool**, with Aleph open: `pnpm
+  backlog apply` and its `trash` op, what Delete does on a node's last
+  place, took the five trails, their stop lines and the `trail` tag; a
+  running Aleph reloads the file (LR1). LR1 and the tool came after this
+  plan was written. Your answer of 2026-10-19: the rows you wrote inside
+  the first two trails went with them.
+- **The log's file moved by a one-off, with no app code for the old
+  name**: the app reads `activity.db` only, and your `walks.db` (with its
+  `-wal` and `-shm`) was renamed in each workspace's app data folder, with
+  `recordWalks` in `app-preferences.json` renamed `recordActivity`. An app
+  path only an older build's files reach doesn't ship. The log's own
+  migration (v04) renames `walk_events` to `activity_events` and drops
+  `kept_walks` and `discarded_walks`; the index's (v9) drops `tag_trails`.
+- **The rest that had no use left went with it**: `selectRowText`, the
+  `walks` rank in the visible rows, the `edit`, `subtract` and
+  `directions` icons, and `UNTITLED_TRAIL_LABEL`. `TrailTag` became
+  `NamedTag`, the shape a setting naming a tag reads.
 
 ## The new trail
 

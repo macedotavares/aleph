@@ -24,9 +24,9 @@ Planned 2026-10-18 by the autopilot; questions at the end.
 | Calendar: continuous scrolling (VZ2) | `localStorage` `aleph.calendarContinuous` | `.aleph/` |
 | Previews: each site's answer, read ahead (MD3) | `app-preferences.json` | `.aleph/` |
 | Shortcuts (K2) | `app-preferences.json` `keymap` | `.aleph/`, but see question 1 |
-| Record walks (TR2) | `app-preferences.json` | see question 2 |
+| Record activity (Storage) | `app-preferences.json` | see question 2 |
 | Sidebar: Recent's count, the lists (2026-10-18) | `sidebar.json` beside the index | `.aleph/` |
-| The trail tag, the clippings tag | the tag's drawer in the file | stays in the file |
+| The clippings tag | the tag's drawer in the file | stays in the file |
 | The workspace's name and emoji | none: the name is the folder's | `.aleph/` (new) |
 
 The tags' marks stay in the org file, where Emacs and the phone read them.
@@ -59,7 +59,7 @@ The tags' marks stay in the org file, where Emacs and the phone read them.
   `.aleph/settings.json` for theirs; the window's title takes the name.
   Renaming never touches the folder.
 - **A file changed by a sync** while Aleph runs is read again on the
-  window's next focus, as the walk log's attention reads focus, and the
+  window's next focus, as the activity log's attention reads focus, and the
   windows take it.
 
 ## Motion
@@ -73,9 +73,9 @@ SettingsLayout's rows (D92).
 1. **The shortcuts' global keys.** Quick capture's key works in every app,
    with or without a workspace window in front. Recommended: global keys
    stay this Mac's, the rest of the keymap is the workspace's.
-2. **Record walks.** Not among the settings you listed; the log itself
-   stays in app data, per workspace. Recommended: the Mac's, a privacy
-   choice about this computer.
+2. **Record activity** (Record walks until TQ0, 2026-10-19). Not among
+   the settings you listed; the log itself stays in app data, per
+   workspace. Recommended: the Mac's, a privacy choice about this computer.
 3. **A workspace with no `.aleph/` yet** (every one today, and a folder
    made elsewhere): it starts from this Mac's settings as they stand when
    it first opens (recommended, so nothing changes on screen the day this

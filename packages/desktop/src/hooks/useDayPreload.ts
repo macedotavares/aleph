@@ -1,11 +1,11 @@
 // The continuous calendar's read ahead (VZ2, docs/plans/virtualization.md):
 // the days a few past the ones mounted have what they show read before they
 // mount, so a day shows at its full height from its first frame. A day
-// mounted at its name alone, then grew as its rows, fields, Walks and
-// References arrived, and one growing while it spanned the top of the view
-// moved the view (your recording, 2026-10-16). Each read is primed for the
-// day's mount, which takes it while it is fresh, and is dropped if what it
-// read changed meanwhile.
+// mounted at its name alone, then grew as its rows, fields and References
+// arrived, and one growing while it spanned the top of the view moved the
+// view (your recording, 2026-10-16). Each read is primed for the day's
+// mount, which takes it while it is fresh, and is dropped if what it read
+// changed meanwhile.
 //
 // Left out: images and PDF pages, which measure once decoded, link
 // previews, and a search node's results.
@@ -14,11 +14,9 @@ import { useCallback, useRef } from 'react'
 import { PROPERTIES_BLOCK_ID, type BlockProperty, type CalendarDay } from '@aleph/shared'
 import { childrenTopic, useDataVersion, useVersionReader } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { dateParts } from '../lib/day-stream.js'
 import { preloadBlock } from './useBlock.js'
 import { preloadBlockProperties } from './useBlockProperties.js'
 import { preloadBlockReferences } from './useBlockReferences.js'
-import { preloadDayWalks } from './useWalks.js'
 
 /** How many levels of rows under a day are read: each row reads its own list as it mounts, open or not. */
 const DEPTH = 4
@@ -68,8 +66,6 @@ export function useDayPreload(): (days: readonly CalendarDay[], unmounted: reado
       }))
     }
     for (const d of due) {
-      const [y, m, day] = dateParts(d.iso)
-      side.push(preloadDayWalks(new Date(y, m - 1, day), versionOf))
       side.push(preloadBlockReferences(d.blockId, d.monthId, versionOf))
       readFields(d.blockId)
     }

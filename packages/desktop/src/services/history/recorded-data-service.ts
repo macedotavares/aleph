@@ -2,8 +2,7 @@ import type { ClearedTemplateMark, Clipping, SidebarSettings, WorkspaceReload } 
 import type {
   HiddenBlockField,
   RestoreReceipt,
-  WalkReport,
-  KeptWalk,
+  ActivityReport,
   RelabelReceipt,
   SetTagTaskResult,
   TagTaskSetting,
@@ -485,7 +484,6 @@ export class RecordedLocalDataService implements LocalDataService {
       historyStore.run({ kind: 'setTagColor', tagId, before, after: color })
     }
   }
-  getTrailTag() { return this.raw.getTrailTag() }
   getClippingsTag() { return this.raw.getClippingsTag() }
   getTagChildTag(tagId: string) { return this.raw.getTagChildTag(tagId) }
   async setTagChildTag(tagId: string, childId: string | null) {
@@ -493,24 +491,13 @@ export class RecordedLocalDataService implements LocalDataService {
     await this.raw.setTagChildTag(tagId, childId)
     if (before !== childId) historyStore.run({ kind: 'setTagChildTag', tagId, before, after: childId }, tagId)
   }
-  listTrailsWithoutTag(tagId: string) { return this.raw.listTrailsWithoutTag(tagId) }
-  // The walk log and its switch are no undo steps.
-  recordWalkEvent(report: WalkReport) { return this.raw.recordWalkEvent(report) }
-  getRecordWalks() { return this.raw.getRecordWalks() }
-  setRecordWalks(on: boolean) { return this.raw.setRecordWalks(on) }
+  // The activity log and its switch are no undo steps.
+  recordActivityEvent(report: ActivityReport) { return this.raw.recordActivityEvent(report) }
+  getRecordActivity() { return this.raw.getRecordActivity() }
+  setRecordActivity(on: boolean) { return this.raw.setRecordActivity(on) }
   listRecentNodes(limit: number) { return this.raw.listRecentNodes(limit) }
   getSidebarSettings() { return this.raw.getSidebarSettings() }
   setSidebarSettings(settings: SidebarSettings) { return this.raw.setSidebarSettings(settings) }
-  // Walks are read from the log. The log's notes of a walk kept or
-  // discarded are steps of history: an undone Keep, or Discard, offers the
-  // walk again (`services/trail.ts`).
-  listDayWalks(year: number, month: number, day: number) { return this.raw.listDayWalks(year, month, day) }
-  listWalksTo(blockId: string) { return this.raw.listWalksTo(blockId) }
-  async rememberKeptWalk(kept: KeptWalk) {
-    await this.raw.rememberKeptWalk(kept)
-    push({ kind: 'keepWalk', kept })
-  }
-  forgetKeptWalk(trailId: string) { return this.raw.forgetKeptWalk(trailId) }
   historyVersions(blockId: string) { return this.raw.historyVersions(blockId) }
   historyOpen(commit: string, blockId: string) { return this.raw.historyOpen(commit, blockId) }
   historyClose() { return this.raw.historyClose() }
@@ -524,15 +511,6 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   undoRestoreVersion(receipt: RestoreReceipt) { return this.raw.undoRestoreVersion(receipt) }
   redoRestoreVersion(receipt: RestoreReceipt) { return this.raw.redoRestoreVersion(receipt) }
-  async discardWalk(key: number, discarded: boolean) {
-    await this.raw.discardWalk(key, discarded)
-    if (discarded) push({ kind: 'discardWalk', key })
-  }
-  async setTrailTag(tagId: string | null) {
-    const before = (await this.raw.getTrailTag())?.tagId ?? null
-    await this.raw.setTrailTag(tagId)
-    if (before !== tagId) historyStore.run({ kind: 'setTrailTag', before, after: tagId })
-  }
   async setClippingsTag(tagId: string | null) {
     const before = (await this.raw.getClippingsTag())?.tagId ?? null
     await this.raw.setClippingsTag(tagId)

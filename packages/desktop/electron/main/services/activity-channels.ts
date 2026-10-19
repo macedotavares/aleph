@@ -1,11 +1,11 @@
-// Which IPC calls are actions, for the walk log (TR2, docs/plans/trails.md).
+// Which IPC calls are actions, for the activity log.
 //
 // Every channel the renderer can call is named here, as a read or as a write
 // with how to read its block. A write is logged after it returns; a read is
 // not, and neither is Aleph's upkeep the renderer asks for after an edit of
 // yours (labels settling, a tag child settling, a day or a tag made to open
 // it). The upkeep the services run on their own makes no call, so the log
-// holds what you did. `walk-channels.test.ts` fails on a channel added or
+// holds what you did. `activity-channels.test.ts` fails on a channel added or
 // renamed in `ipc/registry.ts` and not named here.
 //
 // The app-level channels in `ipc/index.ts` aren't here: they open
@@ -163,9 +163,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   list_calendar_days: READ,
   file_node_for: READ,
   set_tag_color: on('tagId', x => ({ color: x['color'] })),
-  get_trail_tag: READ,
-  set_trail_tag: on('tagId'),
-  list_trails_without_tag: READ,
   get_clippings_tag: READ,
   set_clippings_tag: on('tagId'),
   get_tag_child_tag: READ,
@@ -304,20 +301,13 @@ export const CHANNELS: Record<string, ChannelUse> = {
   semantic_status: READ,
   execute_search_query: READ,
 
-  // --- the walk log ---------------------------------------------------------
-  record_walk_event: READ,
-  get_record_walks: READ,
-  set_record_walks: UPKEEP,
+  // --- the activity log -----------------------------------------------------
+  record_activity_event: READ,
+  get_record_activity: READ,
+  set_record_activity: UPKEEP,
   list_recent_nodes: READ,
   get_sidebar_settings: READ,
   set_sidebar_settings: UPKEEP,
-  list_day_walks: READ,
-  list_walks_to: READ,
-  // The log's own notes of a walk, kept or discarded: local to it, and
-  // Keep's writes are logged themselves.
-  remember_kept_walk: UPKEEP,
-  forget_kept_walk: UPKEEP,
-  discard_walk: UPKEEP,
   // A node's history (H2): opening a version reads; a Restore is an action.
   history_versions: READ,
   history_open: READ,

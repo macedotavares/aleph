@@ -280,16 +280,16 @@ class HistoryStore {
   }
 
   /**
-   * The step's start, and its end once given the start, for the walk log
-   * (TR2, docs/plans/trails.md): the writes it replays between are marked as
-   * its own. Sent and forgotten; the calls arrive in order.
+   * The step's start, and its end once given the start, for the activity
+   * log: the writes it replays between are marked as its own. Sent and
+   * forgotten; the calls arrive in order.
    */
   private reportStep(step: 'undo' | 'redo', startedAt?: number): number {
     const now = Date.now()
     const report = startedAt === undefined
       ? { kind: 'history' as const, at: now, step, phase: 'start' as const }
       : { kind: 'history' as const, at: startedAt, step, phase: 'end' as const, ms: now - startedAt }
-    void this.rawService?.recordWalkEvent?.(report)?.catch(() => {})
+    void this.rawService?.recordActivityEvent?.(report)?.catch(() => {})
     return now
   }
 
@@ -570,10 +570,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.id
     case 'setTagColor':
     case 'setDateValue':
-    case 'setTrailTag':
     case 'setClippingsTag':
-    case 'keepWalk':
-    case 'discardWalk':
       return null
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
@@ -796,10 +793,6 @@ async function applyCommand(
       await svc.setDatePropertyValue(cmd.valueId, dir === 'undo' ? cmd.before : cmd.after, dir === 'undo' ? cmd.after : cmd.before, repeat)
       return
     }
-    case 'setTrailTag': {
-      await svc.setTrailTag(dir === 'undo' ? cmd.before : cmd.after)
-      return
-    }
     case 'setClippingsTag': {
       await svc.setClippingsTag(dir === 'undo' ? cmd.before : cmd.after)
       return
@@ -811,15 +804,6 @@ async function applyCommand(
     case 'clearTemplateMarks': {
       if (dir === 'undo') await svc.restoreTemplateMarks(cmd.marks)
       else await svc.clearTemplateMarks(cmd.marks.map((m) => m.blockId))
-      return
-    }
-    case 'keepWalk': {
-      if (dir === 'undo') await svc.forgetKeptWalk(cmd.kept.trailId)
-      else await svc.rememberKeptWalk(cmd.kept)
-      return
-    }
-    case 'discardWalk': {
-      await svc.discardWalk(cmd.key, dir === 'redo')
       return
     }
     case 'bindTypedFieldRow': {

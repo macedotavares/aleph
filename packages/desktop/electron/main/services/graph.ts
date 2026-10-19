@@ -12,7 +12,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphMembership, GraphNode, GraphPosition } from '@aleph/shared'
-import { CODE_KIND, FIELDS_KIND, TRAIL_KIND, UNTITLED_SEARCH_LABEL, UNTITLED_TRAIL_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { calendarDayDates } from './calendar-blocks.js'
 import { DATE_FIELD_SQL } from './date-values.js'
@@ -242,7 +242,6 @@ interface GraphProjection {
   supertagEdges: Array<[string, string]>
   blockContent: Map<string, string>
   searchBlockIds: Set<string>
-  trailBlockIds: Set<string>
   codeBlockIds: Set<string>
   linkEdges: Array<[string, string]>
   /** Tagged blocks, and every end of a kept link. */
@@ -288,7 +287,6 @@ function projectGraph(ctx: Ctx): GraphProjection {
   // workspace.
   const blockContent = new Map<string, string>()
   const searchBlockIds = new Set<string>()
-  const trailBlockIds = new Set<string>()
   // A tag's Fields container is configuration: its bindings are reference
   // placements of the property definitions, which drew the container and
   // every bound property as nodes. Edges that touch one are left out, so a
@@ -301,7 +299,6 @@ function projectGraph(ctx: Ctx): GraphProjection {
     for (const { id, content, kind } of rows) {
       blockContent.set(id, content)
       if (kind === 'search') searchBlockIds.add(id)
-      if (kind === TRAIL_KIND) trailBlockIds.add(id)
       if (kind === FIELDS_KIND) fieldsContainers.add(id)
       if (kind === CODE_KIND) codeBlockIds.add(id)
     }
@@ -419,7 +416,7 @@ function projectGraph(ctx: Ctx): GraphProjection {
     blockNodeIds.add(a)
     blockNodeIds.add(b)
   }
-  return { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, trailBlockIds, codeBlockIds, linkEdges, blockNodeIds, trashed }
+  return { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, codeBlockIds, linkEdges, blockNodeIds, trashed }
 }
 
 /**
@@ -442,7 +439,7 @@ export function getGraphMembership(ctx: Ctx): GraphMembership {
 
 export function getGraphData(ctx: Ctx): GraphData {
   const conn = ctx.db
-  const { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, trailBlockIds, codeBlockIds, linkEdges, blockNodeIds } = projectGraph(ctx)
+  const { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, codeBlockIds, linkEdges, blockNodeIds } = projectGraph(ctx)
 
   // A day's name comes from its heading, as everywhere else ("Friday,
   // 25 September", docs/plans/datetree-names.md).
@@ -478,7 +475,7 @@ export function getGraphData(ctx: Ctx): GraphData {
     // its first line (C3).
     const rendered = codeBlockIds.has(id) ? codeTitle(raw) : plainInline(renderInlineLinks(raw))
     const trimmed = rendered.trim()
-    const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : trailBlockIds.has(id) ? UNTITLED_TRAIL_LABEL : '(empty)'
+    const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : '(empty)'
     const label = trimmed.length === 0 ? empty : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)
     blockLabels.set(id, label)
   }

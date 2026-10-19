@@ -5,7 +5,7 @@
 // exactly as the Tauri command wrappers did.
 
 import type { SemanticIndex } from './semantic-search.js'
-import type { WalkLog } from './walk-log.js'
+import type { ActivityLog } from './activity-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
@@ -35,8 +35,8 @@ export interface Ctx {
   serializeData?: () => SerializeData
   /** The open workspace's key, which a copy of rows stamps on its payload. */
   workspace?: string
-  /** The open workspace's walk log (TR2, docs/plans/trails.md); absent in tests. */
-  walks?: WalkLog
+  /** The open workspace's activity log; absent in tests. */
+  activity?: ActivityLog
   /**
    * The workspace's folder in app data, beside its index: what is the
    * workspace's and no part of the file (the sidebar's settings). Absent in

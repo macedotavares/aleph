@@ -23,7 +23,7 @@ ${drawer(DUNE)}`
 const GROUPS: string[][] = [
   ['Edit label'],
   ['Add tag', 'Add note', 'Edit note', 'Add checkbox', 'Remove checkbox', 'Attach file…', 'Other names…'],
-  ['Turn into search node', 'Turn into trail', 'Turn into plain block', 'Turn into code block', 'Turn into text', 'Language…'],
+  ['Turn into search node', 'Turn into plain block', 'Turn into code block', 'Turn into text', 'Language…'],
   ['Move to…', 'Duplicate'],
   ['View…', 'Open in new tab', 'Open to the side', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'History', 'Copy link'],
 ]

@@ -1,6 +1,6 @@
-// walks.db: the walk log, beside the workspace's index (TR2,
-// docs/plans/trails.md). A file of its own, as vectors.db is, so no rebuild
-// of the index touches it and its writes leave the index's connection alone.
+// activity.db: the activity log, beside the workspace's index. A file of its
+// own, as vectors.db is, so no rebuild of the index touches it and its writes
+// leave the index's connection alone.
 //
 // Its schema version is SQLite's `user_version`. One file per migration
 // (rule §6), each run once, in order, past the stored version.
@@ -12,12 +12,13 @@ import { join } from 'node:path'
 import { v01 } from './v01.js'
 import { v02 } from './v02.js'
 import { v03 } from './v03.js'
+import { v04 } from './v04.js'
 
-export const WALKS_DB_FILENAME = 'walks.db'
+export const ACTIVITY_DB_FILENAME = 'activity.db'
 
-const MIGRATIONS: Array<(db: Db) => void> = [v01, v02, v03]
+const MIGRATIONS: Array<(db: Db) => void> = [v01, v02, v03, v04]
 
-export function migrateWalksDb(db: Db): void {
+export function migrateActivityDb(db: Db): void {
   const version = db.pragma('user_version', { simple: true }) as number
   for (let v = version; v < MIGRATIONS.length; v++) {
     db.transaction(() => {
@@ -27,14 +28,14 @@ export function migrateWalksDb(db: Db): void {
   }
 }
 
-/** Open (creating if needed) the walk log in the index folder `dir`. */
-export function openWalksDb(dir: string): Db {
+/** Open (creating if needed) the activity log in the index folder `dir`. */
+export function openActivityDb(dir: string): Db {
   mkdirSync(dir, { recursive: true })
-  const db = new Database(join(dir, WALKS_DB_FILENAME))
+  const db = new Database(join(dir, ACTIVITY_DB_FILENAME))
   db.pragma('journal_mode = WAL')
   // A log: an event lost to a power cut costs nothing, and a commit that
   // waits on the disk would sit on every keystroke's write.
   db.pragma('synchronous = NORMAL')
-  migrateWalksDb(db)
+  migrateActivityDb(db)
   return db
 }

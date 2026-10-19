@@ -510,10 +510,11 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane').waitFor()
     await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
-    await expect(page.locator('.settings-item-description')).toContainText('1 file')
+    const unused = page.locator('.settings-item', { hasText: 'Unused' }).locator('.settings-item-description')
+    await expect(unused).toContainText('1 file')
     await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
     await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
-    await expect(page.locator('.settings-item-description')).toContainText('moved to the Trash')
+    await expect(unused).toContainText('moved to the Trash')
     await expect.poll(() => readdirSync(join(ws.dir, 'assets')).length).toBe(0)
   } finally {
     await ws.close()

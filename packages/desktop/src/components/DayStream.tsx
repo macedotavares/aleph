@@ -31,7 +31,6 @@ import {
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
 import { AddBlockRow } from './AddBlockRow.js'
-import { DayWalks } from './DayWalks.js'
 import { OutlineItem } from './OutlineItem.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
@@ -39,8 +38,8 @@ import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
 // The continuous calendar (VZ2, docs/plans/virtualization.md): every date in
 // one list, newest first, today's heading under the trail when it opens.
 // Each day is its own row, the one the month's page lists (rule §10),
-// dressed as a heading (`dayHeading`) and open, with its + row, its Walks
-// and its References after its rows. A date with no day in the file shows
+// dressed as a heading (`dayHeading`) and open, with its + row and its
+// References after its rows. A date with no day in the file shows
 // as its heading and a + row; writing there makes the day. The list is
 // windowed (`RowWindow`): a day mounts, and loads its rows, as it nears the
 // screen.
@@ -63,8 +62,8 @@ const DAY_OVERSCAN_PX = 1000
 const DAY_KEEP_PX = 2000
 
 /**
- * Days past each edge of the mounted ones whose rows, fields, Walks and
- * References are read before they mount (`useDayPreload`).
+ * Days past each edge of the mounted ones whose rows, fields and References
+ * are read before they mount (`useDayPreload`).
  */
 const DAY_READ_AHEAD = 4
 
@@ -670,15 +669,11 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
   )
 })
 
-/** After a day's rows: its + row, its Walks and its References, as on its page. */
+/** After a day's rows: its + row and its References, as on its page. */
 function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'today' | 'onOpen'>) {
   const { items } = useChildren(day.blockId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
-  const date = useMemo(() => {
-    const [y, m, d] = dateParts(day.iso)
-    return new Date(y, m - 1, d)
-  }, [day.iso])
   const append = useCallback(async () => {
     const last = items[items.length - 1]?.placement.position ?? null
     const added = await localDataService.createBlock('', null, day.blockId, generateKeyBetween(last, null))
@@ -696,7 +691,6 @@ function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'tod
       {items.length === 0
         ? <AddBlockRow onAdd={append} onType={type} arrowStop stopKey={stopKey} makesRow />
         : <AddBlockRow onAdd={append} makesRow />}
-      <DayWalks date={date} onHoist={onHoist} />
       <ReferencesSection
         blockId={day.blockId}
         rank={RANK.referencesAtRoot}

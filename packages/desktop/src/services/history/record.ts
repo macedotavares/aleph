@@ -180,7 +180,6 @@ export async function recordReplaceTag(old: string, next: string): Promise<Repla
       historyStore.run({ kind: 'updateBlock', blockId: t.blockId, before: t.before, after: t.after, beforeKind: t.kind, afterKind: t.kind })
     }
     for (const v of r.values) historyStore.run({ kind: 'rebindPropertyValueRef', ...v })
-    if (r.trailTag !== null) historyStore.run({ kind: 'setTrailTag', before: r.trailTag.before, after: r.trailTag.after })
     if (r.clippingsTag !== null) historyStore.run({ kind: 'setClippingsTag', before: r.clippingsTag.before, after: r.clippingsTag.after })
     for (const c of r.childTags) historyStore.run({ kind: 'setTagChildTag', tagId: c.tagId, before: c.before, after: c.after })
     pushDeletedTag(old, r.deleted)

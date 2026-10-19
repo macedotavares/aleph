@@ -123,7 +123,6 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'tag_colors',
       'tag_extends',
       'tag_tasks',
-      'tag_trails',
       'tag_clippings',
       'tag_children',
       'placements',
@@ -451,7 +450,6 @@ function loadBlockTree(
     'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
   )
   const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
-  const insertTagTrails = db.prepare('INSERT OR IGNORE INTO tag_trails (tag_id) VALUES (?)')
   const insertTagClippings = db.prepare('INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
   const insertProp = db.prepare(
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
@@ -664,10 +662,8 @@ function loadBlockTree(
       if (parentId === TAGS_BLOCK_ID && block.tagTask !== null) {
         lookups.pendingTagTasks.push({ tagId: blockId, task: block.tagTask })
       }
-      // Whether it joins every new trail (docs/plans/trails.md, TR1), kept
-      // on a block directly under Tags.
-      if (parentId === TAGS_BLOCK_ID && block.tagTrails) insertTagTrails.run(blockId)
-      // And every new clipping (Settings › PDFs).
+      // Whether it joins every new clipping (Settings › PDFs), kept on a
+      // block directly under Tags.
       if (parentId === TAGS_BLOCK_ID && block.tagClippings) insertTagClippings.run(blockId)
       // The tag its blocks' new children take, by name, resolved after.
       if (parentId === TAGS_BLOCK_ID && block.tagChildren !== null) {

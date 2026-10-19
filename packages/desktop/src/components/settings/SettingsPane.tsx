@@ -6,7 +6,6 @@ import { Icon } from '../Icon.js'
 import { WindowLights } from '../WindowLights.js'
 import { AppearanceSection } from './AppearanceSection.js'
 import { StorageSection } from './StorageSection.js'
-import { TrailsSection } from './TrailsSection.js'
 import { CalendarSettingsSection } from './CalendarSettingsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
@@ -32,7 +31,7 @@ import { SidebarSettingsSection } from './SidebarSettingsSection.js'
  * setting, applied and kept the moment it is chosen, as it was in the menu.
  */
 
-type SectionId = 'appearance' | 'sidebar' | 'storage' | 'calendar' | 'trails' | 'pdfs' | 'shortcuts' | 'previews'
+type SectionId = 'appearance' | 'sidebar' | 'storage' | 'calendar' | 'pdfs' | 'shortcuts' | 'previews'
 
 /* The rail, in order. A new section is an entry here and a component built
    from SettingsLayout's primitives (design-system D92); its icon is Fluent's,
@@ -46,7 +45,6 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boo
   { id: 'sidebar', label: 'Sidebar', icon: (on) => <Icon name="panel_left" size={16} filled={on} /> },
   { id: 'storage', label: 'Storage', icon: (on) => <Icon name="folder_open" size={16} filled={on} /> },
   { id: 'calendar', label: 'Calendar', icon: (on) => <Icon name="calendar_ltr" size={16} filled={on} /> },
-  { id: 'trails', label: 'Trails', icon: (on) => <Icon name="directions" size={16} filled={on} /> },
   { id: 'pdfs', label: 'PDFs', icon: (on) => <Icon name="document_pdf" size={16} filled={on} /> },
   { id: 'shortcuts', label: 'Shortcuts', icon: (on) => <Icon name="keyboard" size={16} filled={on} /> },
   { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
@@ -69,7 +67,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
-      // A popover the pane opened (the trail tag's picker) takes its own
+      // A popover the pane opened (the clippings tag's picker) takes its own
       // Escape first: the pane's listener runs before it, and closed both.
       if ('popoverOpen' in document.documentElement.dataset) return
       e.stopPropagation()
@@ -154,8 +152,6 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             <StorageSection />
           ) : section === 'calendar' ? (
             <CalendarSettingsSection />
-          ) : section === 'trails' ? (
-            <TrailsSection />
           ) : section === 'pdfs' ? (
             <PdfsSection />
           ) : section === 'shortcuts' ? (

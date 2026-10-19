@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { reportWalk } from '../services/walks.js'
+import { reportActivity } from '../services/activity.js'
 import { useRememberedState } from '../hooks/useRememberedState.js'
 
 // Portal view: an in-place editable peek into a block referenced by a link
@@ -72,23 +72,23 @@ export function PortalProvider({ children, rememberAs = null }: { children: Reac
     })
   }, [])
 
-  // Each peek opened and closed, for the walk log (TR2, docs/plans/trails.md).
-  // Leaving the view closes what is open.
+  // Each peek opened and closed, for the activity log. Leaving the view
+  // closes what is open.
   const reportedRef = useRef<ReadonlyMap<string, string>>(new Map())
   useEffect(() => {
     const before = reportedRef.current
     const at = Date.now()
     for (const [host, block] of before) {
-      if (portals.get(host) !== block) reportWalk({ kind: 'peek', at, block, host, open: false })
+      if (portals.get(host) !== block) reportActivity({ kind: 'peek', at, block, host, open: false })
     }
     for (const [host, block] of portals) {
-      if (before.get(host) !== block) reportWalk({ kind: 'peek', at, block, host, open: true })
+      if (before.get(host) !== block) reportActivity({ kind: 'peek', at, block, host, open: true })
     }
     reportedRef.current = portals
   }, [portals])
   useEffect(() => () => {
     const at = Date.now()
-    for (const [host, block] of reportedRef.current) reportWalk({ kind: 'peek', at, block, host, open: false })
+    for (const [host, block] of reportedRef.current) reportActivity({ kind: 'peek', at, block, host, open: false })
     reportedRef.current = new Map()
   }, [])
 

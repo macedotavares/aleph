@@ -1,9 +1,9 @@
 // The continuous calendar (VZ2, docs/plans/virtualization.md): with
 // Settings › Calendar › Continuous scrolling on, the Calendar is every day in
 // one list, newest first, today's heading at the trail's line. Each day is
-// its row, open as a heading, with its rows, a + row, its Walks and its
-// References; a date with no day shows its heading and a + row, and writing
-// there makes the day. The day controls sit on the trail's line.
+// its row, open as a heading, with its rows, a + row and its References; a
+// date with no day shows its heading and a + row, and writing there makes
+// the day. The day controls sit on the trail's line.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

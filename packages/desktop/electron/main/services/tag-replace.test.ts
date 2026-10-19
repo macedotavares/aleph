@@ -10,7 +10,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { getSearchQuery } from './search.js'
-import { getTrailTag } from './tag-trails.js'
+import { getClippingsTag } from './tag-clippings.js'
 import { parentsOf } from './tag-lineage.js'
 import { replaceTag } from './tag-replace.js'
 
@@ -42,7 +42,7 @@ ${drawer(COPY_TWO, `:TEMPLATE_TAG: album\n:TEMPLATE_SOURCE: ${TRACKS}\n`)}*** Re
 ${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["album","disco"]}}\n')}*** See [[id:${ALBUM}][album]] for the list
 ${drawer(LINK)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** album
-${drawer(ALBUM, ':COLOR: red\n:TRAILS: on\n')}**** Template
+${drawer(ALBUM, ':COLOR: red\n:CLIPPINGS: on\n')}**** Template
 ${drawer(TEMPLATE, ':KIND: template\n')}***** Track list
 ${drawer(TRACKS)}*** disco
 ${drawer(DISCO, ':COLOR: blue\n')}*** live
@@ -98,11 +98,11 @@ describe('replaceTag', () => {
       expect(parentsOf(ctx.db, LIVE)).toEqual(['disco'])
     }))
 
-  it('points a link at the new tag’s block and moves the trails mark to it', () =>
+  it('points a link at the new tag’s block and moves the clippings mark to it', () =>
     withCtx((ctx) => {
       replaceTag(ctx, 'album', 'disco')
       expect(contentOf(ctx, LINK)).toBe(`See [[id:${DISCO}][disco]] for the list`)
-      expect(getTrailTag(ctx)?.tagId).toBe(DISCO)
+      expect(getClippingsTag(ctx)?.tagId).toBe(DISCO)
     }))
 
   it('makes a tag typed as a new name, and leaves a file that loads to the same', () =>

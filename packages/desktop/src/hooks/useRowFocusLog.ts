@@ -1,6 +1,6 @@
-// The row holding the caret, for the walk log (TR2, docs/plans/trails.md):
-// one span a row, from the caret entering it to the caret leaving it, read
-// from the document's focus events, so no row does anything of its own. A
+// The row holding the caret, for the activity log: one span a row, from the
+// caret entering it to the caret leaving it, read from the document's focus
+// events, so no row does anything of its own. A
 // row is an editor with `data-block-id`: an outline row's text, a pill row,
 // or a page's title.
 //
@@ -8,7 +8,7 @@
 // page it was on.
 
 import { useEffect } from 'react'
-import { reportWalk } from '../services/walks.js'
+import { reportActivity } from '../services/activity.js'
 
 interface Row {
   block: string
@@ -39,7 +39,7 @@ function end(at: number): Row | null {
   const { since, ...row } = open
   open = null
   if (at > since) {
-    reportWalk({ kind: 'row', at: since, ms: at - since, block: row.block, placement: row.placement, ...(row.title ? { title: true } : {}) })
+    reportActivity({ kind: 'row', at: since, ms: at - since, block: row.block, placement: row.placement, ...(row.title ? { title: true } : {}) })
   }
   return row
 }

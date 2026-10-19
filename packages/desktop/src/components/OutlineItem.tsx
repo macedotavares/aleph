@@ -4,7 +4,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TRAIL_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
@@ -2348,7 +2348,6 @@ function OutlineItemRow({
   const definitionTypes = usePropertyDefinitionTypes()
   const bulletGlyph = bulletGlyphFor({
     isSearch: isSearchKind,
-    isTrail: item.block.kind === TRAIL_KIND,
     // The fact wins over the placement: a tag block drawn anywhere takes
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,

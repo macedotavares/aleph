@@ -1,17 +1,13 @@
-// Walks (TR2, docs/plans/trails.md): what Aleph records as you move through
-// the workspace, in a rolling log beside the index. Local, never in the file.
-// TR3 reads it into walks under rules of its own (`walk-rules.ts` in the main
-// process); the log itself is kept generous, so a rule can change with the
-// data already there.
-
-import type { BlockWithPlacement } from './block.js'
+// The activity log: what Aleph records as you move through the workspace, in
+// a rolling log beside the index. Local, never in the file. Recent reads it;
+// the log is kept generous, so a reader can change with the data already
+// there.
 
 /**
  * How a view was reached: one word per way in. The jumps (`link`, `search`,
- * `pin`, `graph-node`, `clause`) are told apart by where they started; TR3's
- * rules group them.
+ * `pin`, `graph-node`, `clause`) are told apart by where they started.
  */
-export type WalkVia =
+export type ActivityVia =
   /** The view the window opens on. */
   | 'launch'
   /** A row on the page opened: its bullet, Cmd+. on it. */
@@ -40,8 +36,6 @@ export type WalkVia =
   | 'section'
   /** A day to the next, Today, the date picker. */
   | 'day'
-  /** A step along a trail. */
-  | 'trail'
   /** A tag chip, to its tag's page. */
   | 'tag'
   /** Show in graph. */
@@ -59,11 +53,11 @@ export type WalkVia =
  * A span (`row`, `history`) is one report, sent when it ends: `at` is its
  * start and `ms` its length. Times are milliseconds since the epoch.
  */
-export type WalkReport =
+export type ActivityReport =
   | {
       kind: 'view'
       at: number
-      via: WalkVia
+      via: ActivityVia
       /** The page's node: the hoisted block, a section's anchor, the graph's focus. */
       block: string | null
       section?: string
@@ -84,8 +78,8 @@ export type WalkReport =
   | { kind: 'history'; at: number; step: 'undo' | 'redo'; phase: 'end'; ms: number }
 
 /** Every kind of event in the log, the main process's own included. */
-export type WalkEventKind =
-  | WalkReport['kind']
+export type ActivityEventKind =
+  | ActivityReport['kind']
   /** A write call returned (`detail.channel`). */
   | 'action'
   /** The window gained or lost focus (`detail.focused`). */
@@ -99,45 +93,4 @@ export type WalkEventKind =
   | 'close'
 
 /** Days the log keeps. Older events go when the workspace opens. */
-export const WALK_RETENTION_DAYS = 14
-
-// --- Walks read from the log (TR3, docs/plans/trails.md) ----------------------
-
-/**
- * A step of a walk: a node's page you opened, or a node you peeked. The
- * rules keep it as a stop or drop it; a node visited again is one step, at
- * its first visit.
- */
-export interface WalkStep {
-  block: string
-  /** The first visit. */
-  at: number
-  /** Whether the rules keep it. */
-  stop: boolean
-}
-
-/** A walk as a door shows it: the day's Walks section, or Came by. */
-export interface ShownWalk {
-  /** The walk's first event in the log: what a kept walk is remembered by. */
-  key: number
-  /** When it started. */
-  at: number
-  /**
-   * The node it ends at: the last stop on the day; on Came by, the node
-   * whose page it is, which a kept trail ends at.
-   */
-  end: string
-  /** Its steps in order, each node with its home placement, the dropped ones too. */
-  steps: Array<WalkStep & { row: BlockWithPlacement }>
-  /** It made something: a node, or a link. */
-  made: boolean
-  /** The trail it was kept as, while the trail is live. */
-  kept: BlockWithPlacement | null
-}
-
-/** What Keep remembers: the walk, by its first event and the node it ends at. */
-export interface KeptWalk {
-  key: number
-  end: string
-  trailId: string
-}
+export const ACTIVITY_RETENTION_DAYS = 14

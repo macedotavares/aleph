@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, BlockView, CaptureDraft, ClearedTemplateMark, GraphPosition, HiddenBlockField, KeptWalk, RelabelReceipt, RestoreReceipt, SearchQuery, SidebarSettings, WalkReport } from '@aleph/shared'
+import type { ActivityReport, BlockKind, BlockView, CaptureDraft, ClearedTemplateMark, GraphPosition, HiddenBlockField, RelabelReceipt, RestoreReceipt, SearchQuery, SidebarSettings } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -23,7 +23,6 @@ import * as trash from '../services/trash.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
-import * as tagTrails from '../services/tag-trails.js'
 import * as tagClippings from '../services/tag-clippings.js'
 import * as tagChildren from '../services/tag-children.js'
 import * as assetLinks from '../services/asset-links.js'
@@ -43,7 +42,6 @@ import * as clippings from '../services/clippings.js'
 import * as labels from '../services/labels.js'
 import * as otherNames from '../services/other-names.js'
 import * as pasteRows from '../services/paste-rows.js'
-import * as walks from '../services/walks.js'
 import * as sidebar from '../services/sidebar.js'
 import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
@@ -108,9 +106,6 @@ export const HANDLERS: Record<string, Handler> = {
   list_calendar_days: c => calendarBlocks.listCalendarDays(c.db),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
-  get_trail_tag: c => tagTrails.getTrailTag(c),
-  set_trail_tag: (c, x) => tagTrails.setTrailTag(c, a<string | null>(x, 'tagId')),
-  list_trails_without_tag: (c, x) => tagTrails.trailsWithoutTag(c, a(x, 'tagId')),
   get_clippings_tag: c => tagClippings.getClippingsTag(c),
   set_clippings_tag: (c, x) => tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')),
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
@@ -293,19 +288,13 @@ export const HANDLERS: Record<string, Handler> = {
   // --- quick capture (W2, docs/plans/tabs-and-windows.md) --------------------
   file_capture: (c, x) => quickCapture.fileCapture(c, a<CaptureDraft>(x, 'draft')),
 
-  // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
-  record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),
-  get_record_walks: c => c.walks?.isRecording() ?? false,
-  set_record_walks: (c, x) => c.walks?.setRecording(a<boolean>(x, 'on')),
+  // --- the activity log -----------------------------------------------------
+  record_activity_event: (c, x) => c.activity?.report(a<ActivityReport>(x, 'report')),
+  get_record_activity: c => c.activity?.isRecording() ?? false,
+  set_record_activity: (c, x) => c.activity?.setRecording(a<boolean>(x, 'on')),
   list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
   get_sidebar_settings: c => sidebar.getSidebarSettings(c),
   set_sidebar_settings: (c, x) => sidebar.setSidebarSettings(c, a<SidebarSettings>(x, 'settings')),
-  // --- walks read from it (TR3) ------------------------------------------------
-  list_day_walks: (c, x) => walks.dayWalks(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
-  list_walks_to: (c, x) => walks.walksTo(c, a(x, 'blockId')),
-  remember_kept_walk: (c, x) => walks.rememberKeptWalk(c, a<KeptWalk>(x, 'kept')),
-  forget_kept_walk: (c, x) => walks.forgetKeptWalk(c, a(x, 'trailId')),
-  discard_walk: (c, x) => walks.discardWalk(c, a(x, 'key'), a(x, 'discarded')),
 
   // --- a node's history (H2, docs/plans/history.md) ---------------------------
   // Always the live workspace's, history open or not (`ipc/index.ts`).

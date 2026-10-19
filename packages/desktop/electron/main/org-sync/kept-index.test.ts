@@ -40,7 +40,6 @@ import { copyRows } from '../services/rows-clipboard.js'
 import { parseOrgDate, type PasteReceipt } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
-import { setTrailTag } from '../services/tag-trails.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
@@ -136,7 +135,6 @@ function snapshot(db: Database) {
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_tasks ORDER BY 1'),
-    ...all<Record<string, unknown>>('SELECT * FROM tag_trails ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_clippings ORDER BY 1'),
     ...all<Record<string, unknown>>('SELECT * FROM tag_children ORDER BY 1'),
     ...all<Record<string, unknown>>(
@@ -464,24 +462,6 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       deleteTag(ctx, 'task')
     })
     expect(path).toBe('rebuilt')
-    expectSame(kept, rebuilt)
-  })
-
-  it('after trails: made, cloned into, a tag set to join them, and one undone (TR1)', () => {
-    const { path, kept, rebuilt } = session(
-      ctx => {
-        setBlockKind(ctx, PROJECT, 'trail')
-        createPlacement(ctx, PERSON, PROJECT, 'zz')
-        setTrailTag(ctx, TASK)
-        setBlockKind(ctx, DETAIL, 'trail')
-      },
-      ctx => {
-        setBlockKind(ctx, DETAIL, null)
-        setTrailTag(ctx, null)
-        setTrailTag(ctx, TASK)
-      },
-    )
-    expect(path).toBe('kept')
     expectSame(kept, rebuilt)
   })
 

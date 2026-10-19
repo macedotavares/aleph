@@ -4,6 +4,7 @@ import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
+import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
@@ -11,6 +12,9 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // attachments" lists the files no block names and moves them to the OS
 // trash, recomputed at action time in the main process so a stale list is
 // never acted on. Other storage matters join this section as they come.
+//
+// Below them, Record activity: the activity log's switch, on by default, an
+// app preference the main process keeps. Recent reads the log.
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -24,6 +28,21 @@ export function StorageSection() {
   const [stats, setStats] = useState<AssetStorageStats | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [cleaned, setCleaned] = useState<number | null>(null)
+  const [recording, setRecording] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    localDataService
+      .getRecordActivity()
+      .then((on) => { if (!cancelled) setRecording(on) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const record = (on: boolean) => {
+    setRecording(on)
+    void localDataService.setRecordActivity(on).catch(() => {})
+  }
 
   const refresh = useCallback(() => {
     localDataService
@@ -77,6 +96,17 @@ export function StorageSection() {
           )}
         </SettingsRow>
       </SettingsGroup>
+
+      {recording !== null && (
+        <SettingsGroup title="Activity">
+          <SettingsRow
+            label="Record activity"
+            description="Aleph keeps where you go and what you do there for 14 days, on this computer only, and Recent reads it. Nothing reaches the workspace file."
+          >
+            <Switch checked={recording} onChange={record} label="Record activity" />
+          </SettingsRow>
+        </SettingsGroup>
+      )}
 
       {confirming && stats !== null && (
         <ConfirmDialog

@@ -13,7 +13,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
-import { CODE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
 
@@ -123,10 +123,6 @@ export function broadcastTemplate(
   now: number,
 ): void {
   const source = readSource(db, sourceParent)
-  // A trail takes no Template rows: its children are its stops (TR1,
-  // docs/plans/trails.md, and `seedLineageTemplates`).
-  const trails = new Set(statement(db, 'SELECT id FROM blocks WHERE kind = ?').pluck().all(TRAIL_KIND) as string[])
-  if (trails.size > 0) targets = targets.filter(t => !trails.has(t))
   if (source.length === 0 || targets.length === 0) return
 
   const blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]> = []

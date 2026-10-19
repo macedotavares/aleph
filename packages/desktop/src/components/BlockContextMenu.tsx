@@ -40,10 +40,8 @@ interface BlockContextMenuProps {
   // "Turn into" submenu entries. Currently the only entry is Search node;
   // future block kinds can extend the array.
   onTurnIntoSearch?: (() => void) | undefined
-  // Already a search node or a trail — toggle back to a plain block.
+  // Already a search node — toggle back to a plain block.
   onTurnIntoPlain?: (() => void) | undefined
-  // A plain row into a trail (TR1): its children become its stops.
-  onTurnIntoTrail?: (() => void) | undefined
   // A row on a tag page that can become the tag's Fields or Template.
   // Code blocks (C3): a plain row into one; a code block's language, and
   // the block back into rows.
@@ -141,7 +139,6 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   // What it is.
   group(() => {
     add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
-    add('turn-into-trail', 'Turn into trail', p.onTurnIntoTrail)
     add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
     add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
     add('turn-into-text', 'Turn into text', p.onTurnIntoText)

@@ -31,22 +31,18 @@ export type PrimitiveType =
  * code, written as an Org source block under an empty heading. `quote`
  * makes it a quote block (MD2, docs/plans/media-figures.md): its content is
  * the passage, one paragraph, written as an Org quote block under an empty
- * heading; a clipping from a PDF is one, with its place. `trail`
- * makes it a trail (docs/plans/trails.md): its children are its stops, in
- * order, read with previous and next. The other three are system CONTAINERS, and they are identified by kind for a reason:
+ * heading; a clipping from a PDF is one, with its place. The other three
+ * are system CONTAINERS, and they are identified by kind for a reason:
  * by name would mean a typo in Emacs destroys a tag's schema, by position
  * would mean a reorder does.
  */
-export type BlockKind = 'search' | 'code' | 'quote' | 'trail' | 'options' | 'fields' | 'template'
+export type BlockKind = 'search' | 'code' | 'quote' | 'options' | 'fields' | 'template'
 
 /** A code block (C3): its content is the code, over as many lines as it needs. */
 export const CODE_KIND = 'code' satisfies BlockKind
 
 /** A quote block (MD2): its content is the passage, one paragraph. */
 export const QUOTE_KIND = 'quote' satisfies BlockKind
-
-/** A trail (TR1): its children are its stops, in order. */
-export const TRAIL_KIND = 'trail' satisfies BlockKind
 
 /** The container holding a property definition's options. */
 export const OPTIONS_KIND = 'options' satisfies BlockKind
@@ -74,8 +70,7 @@ export const CONTAINER_KINDS: readonly BlockKind[] = [
 //   2. search — block.kind === 'search'
 //   3. code — block.kind === 'code' (C3)
 //   3a. quote — block.kind === 'quote' (MD2)
-//   3b. trail — block.kind === 'trail' (TR1)
-//   3c. date-value — the block's whole text is an active Org stamp: a Date
+//   3b. date-value — the block's whole text is an active Org stamp: a Date
 //       value's own block (DT1), read as the cell shows it
 //   4. calendar — DAYS_BLOCK_ID appears in the ancestor chain
 //   5. property-definition — placement.parent_id === PROPERTIES_BLOCK_ID
@@ -85,7 +80,6 @@ export type BlockRole =
   | { role: 'search' }
   | { role: 'code' }
   | { role: 'quote' }
-  | { role: 'trail' }
   | { role: 'date-value' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
@@ -246,22 +240,17 @@ export interface ValueHolder {
   field: string
 }
 
-/**
- * The workspace's trail tag (TR1, docs/plans/trails.md): the one tag every
- * trail takes, chosen in Settings › Trails, kept as `:TRAILS: on` on the
- * tag's own drawer.
- */
-export interface TrailTag {
+/** A tag by its block and its name, as a setting that names one reads it. */
+export interface NamedTag {
   tagId: string
   name: string
 }
 
 /**
  * The tag every new clipping from a PDF takes (Settings › PDFs, TASKS.md
- * 2026-10-18), kept as `:CLIPPINGS: on` on the tag's own drawer: the trail
- * tag's shape.
+ * 2026-10-18), kept as `:CLIPPINGS: on` on the tag's own drawer.
  */
-export type ClippingsTag = TrailTag
+export type ClippingsTag = NamedTag
 
 export interface BlockTag {
   blockId: string
@@ -796,8 +785,7 @@ export interface ReplacedTag {
   links: Array<{ blockId: string; before: string; after: string; kind: BlockKind | null }>
   /** Field values that pointed at `old`'s block, pointing at `next`'s now. */
   values: Array<{ valueId: string; oldLabel: string; newRefBlockId: string; newLabel: string; oldRefBlockId: string }>
-  /** The workspace's trails and clippings tags, moved from `old` to `next`, by tag id. */
-  trailTag: { before: string | null; after: string | null } | null
+  /** The workspace's clippings tag, moved from `old` to `next`, by tag id. */
   clippingsTag: { before: string | null; after: string | null } | null
   /** Default tags for children: tags whose children took `old`, and `old`'s own setting. */
   childTags: Array<{ tagId: string; before: string | null; after: string | null }>

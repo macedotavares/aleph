@@ -45,7 +45,6 @@ Like this note. ⌥Enter or Esc goes back to the line.
 *** Aleph keeps earlier versions of your notes. Right-click a node and choose ~History~ to see its own.
 *** Write in Home. The Library (~⌘4~) files every tagged node by itself, wherever you wrote it. Tags (~⌘5~) holds your tags, and Properties (~⌘6~) their fields.
 *** ~⌘3~ shows your nodes as a graph.
-*** ~Turn into trail~, in a node's right-click menu, makes its children a path you step through with ~⌘⌥↓~ and ~⌘⌥↑~.
 *** Your notes are one plain-text ~.org~ file in the folder you chose. Any text editor opens it, and Emacs reads it as Org.
 *** Done with the tips? Press ~⌘A~ twice to select every line here, then ~Delete~. Deleted lines wait in the Trash, under the arrow at the foot of the sidebar.
 ** Calendar

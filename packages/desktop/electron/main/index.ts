@@ -26,7 +26,7 @@ import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
-import { watchAttention } from './walk-attention.js'
+import { watchAttention } from './activity-attention.js'
 import { captureInFront, installQuickCapture, isCaptureWindow } from './capture-window.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
@@ -157,8 +157,8 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
 
   if (!BACKGROUND) win.once('ready-to-show', () => win.show())
 
-  // The window's focus and idle time, for the walk log (TR2).
-  watchAttention(win, () => session?.getCtx()?.walks ?? null)
+  // The window's focus and idle time, for the activity log.
+  watchAttention(win, () => session?.getCtx()?.activity ?? null)
 
   // Development affordance: capture the window's own pixels to a file and
   // quit. Uses the renderer's compositor rather than a screen grab, so it

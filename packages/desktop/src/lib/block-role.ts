@@ -65,10 +65,7 @@ export function getBlockRole(
   //     from a PDF, or a quote made by hand.
   if (block.kind === 'quote') return { role: 'quote' }
 
-  // 3b. Trail (TR1) — by data-layer kind, wherever it sits.
-  if (block.kind === 'trail') return { role: 'trail' }
-
-  // 3c. A Date value's own block (DT1): its whole text is the active Org
+  // 3b. A Date value's own block (DT1): its whole text is the active Org
   //     stamp the file keeps. It reads as the cell shows it, read-only: the
   //     value is changed through the picker on its holder.
   if (block.content !== undefined && dateBlockLabel(block.content) !== null) return { role: 'date-value' }

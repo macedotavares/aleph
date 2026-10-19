@@ -1,16 +1,15 @@
 // A tag marked in Settings as the one a kind of block takes as it's made:
-// the trails' (`tag_trails`, TR1, docs/plans/trails.md) and the clippings'
-// (`tag_clippings`, Settings › PDFs). Each is kept by the tag block's id and
-// written to that tag's drawer (`:TRAILS: on`, `:CLIPPINGS: on`), so the file
+// the clippings' (`tag_clippings`, Settings › PDFs). It is kept by the tag
+// block's id and written to that tag's drawer (`:CLIPPINGS: on`), so the file
 // carries it. One at most: a file with the key on several tags (an edit
 // outside Aleph) reads as the first under Tags, and the next choice clears
 // the rest.
 
 import { TAGS_BLOCK_ID } from '@aleph/org'
-import type { TrailTag } from '@aleph/shared'
+import type { NamedTag } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 
-type MarkTable = 'tag_trails' | 'tag_clippings'
+type MarkTable = 'tag_clippings'
 
 export function assertTag(ctx: Ctx, tagId: string): void {
   const isTag = ctx.db
@@ -21,7 +20,7 @@ export function assertTag(ctx: Ctx, tagId: string): void {
 }
 
 /** The marked tag, or null: the first live tag under Tags with the key. */
-export function getMarkedTag(ctx: Ctx, table: MarkTable): TrailTag | null {
+export function getMarkedTag(ctx: Ctx, table: MarkTable): NamedTag | null {
   const row = ctx.db
     .prepare(
       `SELECT b.id AS tagId, b.content AS name FROM ${table} t JOIN blocks b ON b.id = t.tag_id ` +
@@ -29,7 +28,7 @@ export function getMarkedTag(ctx: Ctx, table: MarkTable): TrailTag | null {
         "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash) " +
         'ORDER BY p.position ASC LIMIT 1',
     )
-    .get(TAGS_BLOCK_ID) as TrailTag | undefined
+    .get(TAGS_BLOCK_ID) as NamedTag | undefined
   return row ?? null
 }
 

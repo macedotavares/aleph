@@ -1,4 +1,4 @@
-import type { KeptWalk, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
+import type { PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -123,8 +123,6 @@ export type Command =
   // '' for none. Undo writes the one it had; the old stamp's repeater stays,
   // unless the pick set one (DT4), which undo puts back as it was.
   | { kind: 'setDateValue'; valueId: string; before: string; after: string; repeat?: DateRepeatChange }
-  // The workspace's trail tag chosen, or cleared (docs/plans/trails.md, TR1).
-  | { kind: 'setTrailTag'; before: string | null; after: string | null }
   // The workspace's clippings tag chosen, or cleared (Settings › PDFs).
   | { kind: 'setClippingsTag'; before: string | null; after: string | null }
   // A tag's default tag for children chosen, or cleared (Properties & tags).
@@ -132,11 +130,6 @@ export type Command =
   // Template copies kept as their rows' own when a tag replace took their
   // tag (docs/plans/tag-deletion.md): undo puts their marks back.
   | { kind: 'clearTemplateMarks'; marks: ClearedTemplateMark[] }
-  // The walk log's note that a walk was kept as a trail (TR3): undo forgets
-  // it, so an undone Keep offers the walk again.
-  | { kind: 'keepWalk'; kept: KeptWalk }
-  // A walk discarded as a suggestion (TR3): undo offers it again.
-  | { kind: 'discardWalk'; key: number }
   // A plain row on a tag page that became a container, or went into
   // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
   // the operation again and keeps the fresh receipt, like the bind above.

@@ -56,7 +56,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
@@ -350,15 +350,10 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
  * block put its `Fields` and `Template` containers, as plain blocks named
  * "Fields" and "Template", on every block tagged with `#`.
  *
- * A trail takes none (TR1, docs/plans/trails.md): its children are its
- * stops, and a Template's rows would read as stops. `broadcastTemplate`
- * leaves trails out for the same reason.
- *
  * Returns the top-level copies made, for the caller's undo.
  */
 export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now: number): string[] {
   const { db } = ctx
-  if (db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(blockId) === TRAIL_KIND) return []
   const copiesOf = (source: string): string[] =>
     rawRows(
       db,
@@ -1188,7 +1183,7 @@ export function getBlockRow(ctx: Ctx, blockId: string): BlockWithPlacement | nul
   return getBlockRows(ctx, [blockId]).get(blockId) ?? null
 }
 
-/** Several blocks as rows, as `getBlockRow` makes one, in one read: a walk's stops (TR3). */
+/** Several blocks as rows, as `getBlockRow` makes one, in one read: Recent's. */
 export function getBlockRows(ctx: Ctx, blockIds: string[]): Map<string, BlockWithPlacement> {
   const ids = [...new Set(blockIds)]
   if (ids.length === 0) return new Map()

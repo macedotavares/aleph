@@ -16,9 +16,9 @@
 //    or would close a loop, which drops the link.
 // 5. A link to `old`'s block, in a text or a field's value, points at
 //    `next`'s, under `next`'s name.
-// 6. The workspace's trails and clippings tags, and a tag's default tag for
-//    its children, move from `old` to `next`; `old`'s own default goes to
-//    `next` unless `next` has one.
+// 6. The workspace's clippings tag, and a tag's default tag for its
+//    children, move from `old` to `next`; `old`'s own default goes to `next`
+//    unless `next` has one.
 // 7. `old` is deleted as the delete does it: its block, Fields and Template
 //    go, its carriers lose it, a field `next` doesn't bind keeps its values
 //    as ad-hoc keys, and the boxes reconcile.
@@ -29,7 +29,6 @@ import { addTag, deleteTag, getOrCreateTagBlock, rebindPropertyValueRef, rewrite
 import { getSearchQuery, setSearchQuery } from './search.js'
 import { setTagExtends } from './tag-extends.js'
 import { liveTagIdOf, parentsOf, wouldCycle } from './tag-lineage.js'
-import { getTrailTag, setTrailTag } from './tag-trails.js'
 import { getClippingsTag, setClippingsTag } from './tag-clippings.js'
 import { getTagChildTag, setTagChildTag } from './tag-children.js'
 import { trashBlock } from './trash.js'
@@ -118,12 +117,6 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
     }
 
     // 6. Marks.
-    const trail = getTrailTag(ctx)
-    let trailTag: ReplacedTag['trailTag'] = null
-    if (trail?.tagId === oldId) {
-      setTrailTag(ctx, nextId)
-      trailTag = { before: oldId, after: nextId }
-    }
     const clippings = getClippingsTag(ctx)
     let clippingsTag: ReplacedTag['clippingsTag'] = null
     if (clippings?.tagId === oldId) {
@@ -145,7 +138,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
 
     // 7. The old tag goes.
     const deleted = deleteTag(ctx, old)
-    out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, trailTag, clippingsTag, childTags, deleted }
+    out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, childTags, deleted }
   })()
   ctx.requestOrgSync()
   return out!

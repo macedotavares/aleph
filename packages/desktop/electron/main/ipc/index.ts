@@ -16,7 +16,7 @@ import { linkOffer, linkPreview } from '../link-preview.js'
 import { asWindow } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
-import { CHANNELS, READ, UPKEEP } from '../services/walk-channels.js'
+import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
 import { relinkAsset } from '../services/asset-links.js'
@@ -117,9 +117,9 @@ export function registerIpc(deps: IpcDeps): void {
     }
     const { ctx, args } = scoped(live, channel, given ?? {})
     try {
-      // A write is logged for the walk log once it returns (TR2,
-      // docs/plans/trails.md); a read, or a call that fails, is not.
-      const logged = ctx.walks?.beforeCall(ctx.db, channel, args ?? {}) ?? null
+      // A write is logged for the activity log once it returns; a read, or a
+      // call that fails, is not.
+      const logged = ctx.activity?.beforeCall(ctx.db, channel, args ?? {}) ?? null
       const out = handler(ctx, args ?? {})
       // An async handler fails later, past this try: its failure gets the
       // same wrapping and logging.

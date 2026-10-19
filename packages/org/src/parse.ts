@@ -145,7 +145,6 @@ interface Accum {
   extends: string[]
   tagChildren: string | null
   tagTask: OrgTagTask | null
-  tagTrails: boolean
   tagClippings: boolean
   noteLines: string[]
   task: TaskState | null
@@ -211,7 +210,6 @@ function emptyAccum(): Accum {
     extends: [],
     tagChildren: null,
     tagTask: null,
-    tagTrails: false,
     tagClippings: false,
     noteLines: [],
     task: null,
@@ -286,7 +284,6 @@ export function parse(content: string): OrgBlock[] {
       extends: cur.extends,
       tagChildren: cur.tagChildren,
       tagTask: cur.tagTask,
-      tagTrails: cur.tagTrails,
       tagClippings: cur.tagClippings,
       note: normalizeNote(noteLines.join('\n')),
       task: cur.task,
@@ -458,9 +455,6 @@ export function parse(content: string): OrgBlock[] {
         // needs its own arm: the generic branch below drops a reserved key
         // it has no arm for.
         cur.color = emptyToNull(t.slice(':COLOR:'.length))
-      } else if (t.startsWith(':TRAILS:')) {
-        // A tag block's "New trails" setting (docs/plans/trails.md, TR1).
-        cur.tagTrails = t.slice(':TRAILS:'.length).trim() === 'on'
       } else if (t.startsWith(':CLIPPINGS:')) {
         // A tag block's "New clippings" setting (Settings › PDFs).
         cur.tagClippings = t.slice(':CLIPPINGS:'.length).trim() === 'on'

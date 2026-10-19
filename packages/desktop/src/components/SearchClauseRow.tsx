@@ -699,11 +699,10 @@ function ShapeClauseEditor({
 }
 
 // ---------------------------------------------------------------------------
-// Kind clause (TR1): what a block is for, from its `:KIND:`.
+// Kind clause: what a block is for, from its `:KIND:`.
 // ---------------------------------------------------------------------------
 
 const KIND_LABELS: Record<KindFilter, string> = {
-  trail: 'a trail',
   search: 'a search node',
   code: 'a code block',
   quote: 'a quote',
@@ -713,8 +712,9 @@ const KIND_LABELS: Record<KindFilter, string> = {
   date: 'a date',
 }
 
-// "Kind [is | is not] [a trail]": the sense and the kind in two selects, as
-// the Date clause splits its field and its op (review, 2026-10-09).
+// "Kind [is | is not] [a search node]": the sense and the kind in two
+// selects, as the Date clause splits its field and its op (review,
+// 2026-10-09).
 function KindClauseEditor({
   clause,
   onChange,

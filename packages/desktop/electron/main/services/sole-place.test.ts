@@ -90,8 +90,9 @@ describe('a jump through a node\'s one place', () => {
   it('reads a row under a Library node through that node\'s one place outside it', () =>
     withCtx((ctx) => {
       // Kickoff lives in the Library, with a link line under the day: the
-      // row under it opens with the path a walk gives it (TASKS.md, Outliner,
-      // 2026-10-18: "Helena: Usam, mas de outra maneira…" from Recent).
+      // row under it opens with the path the outline gives it (TASKS.md,
+      // Outliner, 2026-10-18: "Helena: Usam, mas de outra maneira…" from
+      // Recent).
       expect(getBlockBreadcrumbs(ctx, KICKOFF).solePlace).toEqual([HOME, DAY])
       expect(getBlockBreadcrumbs(ctx, HELENA).solePlace).toEqual([HOME, DAY, KICKOFF])
     }))

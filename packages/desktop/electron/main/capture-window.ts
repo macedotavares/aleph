@@ -5,10 +5,10 @@
 //
 // The window is made on the first press and kept hidden after, so the next
 // press shows it at once. The renderer holds the draft and lands it through
-// the data channel `file_capture`, which the walk log and the other windows
-// hear as any write; this module shows, sizes and hides the window, holds
-// the key, and keeps the draft in a file beside the workspace's index, so a
-// quit or a crash doesn't lose it.
+// the data channel `file_capture`, which the activity log and the other
+// windows hear as any write; this module shows, sizes and hides the window,
+// holds the key, and keeps the draft in a file beside the workspace's index,
+// so a quit or a crash doesn't lose it.
 //
 // A click elsewhere puts the window away and keeps the draft: the next press
 // brings it back as it was left (Miguel's ask, 2026-10-11).

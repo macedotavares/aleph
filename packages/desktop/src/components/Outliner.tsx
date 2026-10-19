@@ -15,7 +15,7 @@ import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
-import type { CalendarDay, SearchQuery, WalkVia } from '@aleph/shared'
+import type { ActivityVia, CalendarDay, SearchQuery } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -79,11 +79,6 @@ import { FileNodeBody, FileNodeTitle } from './FileNodePage.js'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { parseSoleFileLink, parseSoleLink, untitledLabel } from '../lib/render-links.js'
-import { useTrailWalk } from '../hooks/useTrailWalk.js'
-import { useTrailKeys } from '../hooks/useTrailKeys.js'
-import { TrailBar } from './TrailBar.js'
-import { CameBy } from './CameBy.js'
-import { DayWalks } from './DayWalks.js'
 import { DayStream, type DayStreamHandle } from './DayStream.js'
 import { DayControls } from './DayControls.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
@@ -832,8 +827,6 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onClose={() => setNamesOpen(false)}
         />
       )}
-      {/* The walks that came by this node and made something here (TR3). */}
-      <CameBy blockId={blockId} onHoist={onHoist} />
       {noteSlot.show && (
         <BlockNote
           blockId={blockId}
@@ -1202,9 +1195,8 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 }
 
 // The list under the title renders again only when its own props change,
-// so a re-render of the page around it (the trail walk hears the list's
-// bump too, and the graph's settle) doesn't run through every row (VZ1,
-// stage 1, docs/plans/virtualization.md).
+// so a re-render of the page around it (the graph's settle) doesn't run
+// through every row (VZ1, stage 1, docs/plans/virtualization.md).
 const OutlinerInner = memo(OutlinerInnerBody)
 
 /** The date a day's page is for, from its heading; null off a day. */
@@ -1601,8 +1593,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       })()
       let newStack: string[]
       let newPathFrom: number
-      // The gesture, for the walk log (TR2, docs/plans/trails.md).
-      let via: WalkVia = 'link'
+      // The gesture, for the activity log.
+      let via: ActivityVia = 'link'
       if (cameFrom !== null && !cameFrom.includes(blockId)) {
         newStack = cameFrom
         newPathFrom = seen !== null ? seenPathFrom(seen) : Math.min(pathFromRef.current, cameFrom.length)
@@ -1692,23 +1684,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     navigateToBlock(blockId, fullPath, seenPathFrom(fullPath), 'reference')
   }, [navigateToBlock])
 
-  // Walking a trail (TR1, docs/plans/trails.md): the page is a stop when its
-  // path ends at a trail. A step opens the neighbouring stop under the same
-  // path, cross-fading as a day to the next does, with the path shown from
-  // where it was.
-  const trailWalk = useTrailWalk(hoistStack, hoistedBlockId)
   const historyOpen = useHistory().state !== null
-  const openStop = useCallback(async (stopId: string, stack: string[]) => {
-    await prefetchPage(stopId)
-    const newPathFrom = Math.min(pathFromRef.current, stack.length)
-    crossFade(() => {
-      setHoistStack(stack)
-      setPathFrom(newPathFrom)
-      setHoistedBlockId(stopId)
-      navigateToBlock(stopId, stack, newPathFrom, 'trail')
-    })
-  }, [navigateToBlock, prefetchPage, crossFade])
-  useTrailKeys(trailWalk, hoistStack, hoistedBlockId, openStop)
 
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
   const calendarDepth = isCalendar
@@ -1721,7 +1697,6 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const dayStreamRef = useRef<DayStreamHandle>(null)
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3 && !dayStream
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle && !dayStream
-  const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null)
 
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
   // ancestors / fullPath needed — `hoist` resolves the canonical chain via
@@ -1793,13 +1768,6 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           days={dayStream}
           trailing={dayStream ? <DayControls stream={dayStreamRef} /> : undefined}
         />
-        {trailWalk.walk !== null && (
-          <TrailBar
-            walk={trailWalk.walk}
-            onOpenStop={(stopId, stack) => { void openStop(stopId, stack) }}
-            onOpenTrail={() => { void navigateTo(hoistStack.length - 1) }}
-          />
-        )}
         {title && hoistedBlockId === rootId ? (
           <SectionTitle title={title} blockId={rootId} />
         ) : title && hoistedBlockId !== rootId ? (
@@ -1843,10 +1811,6 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             onHoist={hoist}
             listsCalendar={isCalendar && calendarDepth <= 2}
           />
-        )}
-        {dayDate !== null && (
-          // The day's walks (TR3), between its outline and References.
-          <DayWalks key={`walks-${hoistedBlockId}`} date={dayDate} onHoist={hoist} />
         )}
         {hoistedBlockId !== rootId && (
           <ReferencesSection

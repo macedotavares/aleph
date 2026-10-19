@@ -13,9 +13,7 @@ import type {
   RestoreReceipt,
   CalendarDay,
   FileNode,
-  WalkReport,
-  ShownWalk,
-  KeptWalk,
+  ActivityReport,
   RelabelReceipt,
   RenamedAsset,
   TaggedBlock,
@@ -69,7 +67,7 @@ import type {
   ReferenceEntry,
   SearchQuery,
   TagColor,
-  TrailTag,
+  NamedTag,
   ClippingsTag,
   SidebarSettings,
   TagSchemaProperty,
@@ -196,7 +194,6 @@ const BATCHED = new Set([
   'get_children_of',
   'get_block_breadcrumbs',
   'get_pinned_blocks',
-  'list_day_walks',
 ])
 interface Queued {
   channel: string
@@ -915,18 +912,9 @@ export async function setTagColor(tagId: string, color: string): Promise<void> {
   return invoke<void>('set_tag_color', { tagId, color })
 }
 
-/** The workspace's trail tag, or null (docs/plans/trails.md, TR1). */
-export async function getTrailTag(): Promise<TrailTag | null> {
-  return invoke<TrailTag | null>('get_trail_tag')
-}
-
-export async function setTrailTag(tagId: string | null): Promise<void> {
-  return invoke<void>('set_trail_tag', { tagId })
-}
-
 /** The tag a tag's blocks' new children take, or null (Properties & tags). */
-export async function getTagChildTag(tagId: string): Promise<TrailTag | null> {
-  return invoke<TrailTag | null>('get_tag_child_tag', { tagId })
+export async function getTagChildTag(tagId: string): Promise<NamedTag | null> {
+  return invoke<NamedTag | null>('get_tag_child_tag', { tagId })
 }
 
 export async function setTagChildTag(tagId: string, childId: string | null): Promise<void> {
@@ -942,18 +930,18 @@ export async function setClippingsTag(tagId: string | null): Promise<void> {
   return invoke<void>('set_clippings_tag', { tagId })
 }
 
-/** An event for the walk log (TR2, docs/plans/trails.md). Nothing comes back. */
-export async function recordWalkEvent(report: WalkReport): Promise<void> {
-  return invoke<void>('record_walk_event', { report })
+/** An event for the activity log. Nothing comes back. */
+export async function recordActivityEvent(report: ActivityReport): Promise<void> {
+  return invoke<void>('record_activity_event', { report })
 }
 
-/** Settings › Trails › Record walks. */
-export async function getRecordWalks(): Promise<boolean> {
-  return invoke<boolean>('get_record_walks')
+/** Settings › Storage › Record activity. */
+export async function getRecordActivity(): Promise<boolean> {
+  return invoke<boolean>('get_record_activity')
 }
 
-export async function setRecordWalks(on: boolean): Promise<void> {
-  return invoke<void>('set_record_walks', { on })
+export async function setRecordActivity(on: boolean): Promise<void> {
+  return invoke<void>('set_record_activity', { on })
 }
 
 /** The last `limit` distinct nodes opened, the latest first: the sidebar's Recent. */
@@ -968,36 +956,6 @@ export async function getSidebarSettings(): Promise<SidebarSettings> {
 
 export async function setSidebarSettings(settings: SidebarSettings): Promise<SidebarSettings> {
   return invoke<SidebarSettings>('set_sidebar_settings', { settings })
-}
-
-/** The walks a day's Walks section lists, newest first (TR3). */
-export async function listDayWalks(year: number, month: number, day: number): Promise<ShownWalk[]> {
-  return invoke<ShownWalk[]>('list_day_walks', { year, month, day })
-}
-
-/** A node's Came by: the walks to it, newest first (TR3). */
-export async function listWalksTo(blockId: string): Promise<ShownWalk[]> {
-  return invoke<ShownWalk[]>('list_walks_to', { blockId })
-}
-
-/** The log's note of a walk Keep made a trail of (TR3). */
-export async function rememberKeptWalk(kept: KeptWalk): Promise<void> {
-  return invoke<void>('remember_kept_walk', { kept })
-}
-
-/** Forget a trail kept from a walk: Keep undone (TR3). */
-export async function forgetKeptWalk(trailId: string): Promise<void> {
-  return invoke<void>('forget_kept_walk', { trailId })
-}
-
-/** Discard a walk as a suggestion, or bring it back (TR3). */
-export async function discardWalk(key: number, discarded: boolean): Promise<void> {
-  return invoke<void>('discard_walk', { key, discarded })
-}
-
-/** The live trails that don't carry the tag: what turning its New trails on tags. */
-export async function listTrailsWithoutTag(tagId: string): Promise<string[]> {
-  return invoke<string[]>('list_trails_without_tag', { tagId })
 }
 
 /** The tags a tag extends and the tags below it (T7, docs/plans/t7-tag-inheritance.md). */

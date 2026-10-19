@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_SIDEBAR_SETTINGS, readSidebarSettings } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
-import { openWalksDb } from '../db/walks/index.js'
+import { openActivityDb } from '../db/activity/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Preferences, PreferenceStore } from '../preferences.js'
 import type { Ctx } from './context.js'
 import { getSidebarSettings, recentNodes, setSidebarSettings } from './sidebar.js'
 import { trashBlock } from './trash.js'
-import { createWalkLog } from './walk-log.js'
+import { createActivityLog } from './activity-log.js'
 
 const STAMP = '[2026-10-18 Sun 10:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -31,14 +31,14 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-sidebar-'))
   try {
     const db = openDatabase(dir)
-    const prefs: Preferences = { recordWalks: true, keymap: {}, previewSites: {}, previewReadAhead: true }
+    const prefs: Preferences = { recordActivity: true, keymap: {}, previewSites: {}, previewReadAhead: true }
     const preferences: PreferenceStore = { get: () => prefs, set: () => {} }
-    const walks = createWalkLog(openWalksDb(dir), { preferences })
+    const activity = createActivityLog(openActivityDb(dir), { preferences })
     try {
       loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {}, walks, indexDir: dir })
+      return fn({ db, requestOrgSync: () => {}, activity, indexDir: dir })
     } finally {
-      walks.close()
+      activity.close()
       db.close()
     }
   } finally {
@@ -46,7 +46,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-const view = (ctx: Ctx, block: string) => ctx.walks!.report({ kind: 'view', at: Date.now(), via: 'link', block })
+const view = (ctx: Ctx, block: string) => ctx.activity!.report({ kind: 'view', at: Date.now(), via: 'link', block })
 
 describe('Recent', () => {
   it('lists the last nodes opened, distinct, the latest first; anchors, days and the trashed left out', () => {

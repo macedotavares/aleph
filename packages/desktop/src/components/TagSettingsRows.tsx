@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, type TagColorName, type TagTaskInfo, type TagTaskSetting, type TrailTag } from '@aleph/shared'
+import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, type TagColorName, type TagTaskInfo, type TagTaskSetting, type NamedTag } from '@aleph/shared'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends, useWriteFresh } from '../hooks/useTagExtends.js'
 import { useTagTask } from '../hooks/useTagTask.js'
@@ -106,7 +106,7 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
   )
 }
 
-const NO_CHILD: TrailTag | null = null
+const NO_CHILD: NamedTag | null = null
 const readChildTag = (tagId: string) => localDataService.getTagChildTag(tagId)
 
 /**

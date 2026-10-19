@@ -1,15 +1,18 @@
-// The walk log (TR2, docs/plans/trails.md): what it writes, with the page on
-// screen; repeats folded into one event; a placement read before the call
-// removes it; idle stretches from the samples; the switch; and retention.
+// The activity log: what it writes, with the page on screen; repeats folded
+// into one event; a placement read before the call removes it; idle
+// stretches from the samples; the switch; and retention.
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
-import { openWalksDb, WALKS_DB_FILENAME } from '../db/walks/index.js'
+import { ACTIVITY_DB_FILENAME, migrateActivityDb, openActivityDb } from '../db/activity/index.js'
+import { v01 } from '../db/activity/v01.js'
+import { v02 } from '../db/activity/v02.js'
+import { v03 } from '../db/activity/v03.js'
 import type { PreferenceStore, Preferences } from '../preferences.js'
-import { createWalkLog, IDLE_FLOOR_MS } from './walk-log.js'
+import { createActivityLog, IDLE_FLOOR_MS } from './activity-log.js'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -26,22 +29,22 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-function setup(start = 1_000_000_000_000, recordWalks = true) {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-walks-'))
+function setup(start = 1_000_000_000_000, recordActivity = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-activity-'))
   dirs.push(dir)
-  const db = openWalksDb(dir)
+  const db = openActivityDb(dir)
   let t = start
-  let prefs: Preferences = { recordWalks, keymap: {}, previewSites: {}, previewReadAhead: true }
+  let prefs: Preferences = { recordActivity, keymap: {}, previewSites: {}, previewReadAhead: true }
   const preferences: PreferenceStore = { get: () => prefs, set: p => { prefs = { ...prefs, ...p } } }
   const index = new Database(':memory:')
   index.exec('CREATE TABLE placements (id TEXT PRIMARY KEY, block_id TEXT NOT NULL, parent_id TEXT)')
   index.exec('CREATE TABLE blocks (id TEXT PRIMARY KEY, content TEXT NOT NULL, type TEXT)')
-  // Read on a connection of its own, as the replay script does: the log's
-  // closes with it.
+  // Read on a connection of its own, as a reader outside the app would: the
+  // log's closes with it.
   const rows = (): Row[] => {
-    const reader = new Database(join(dir, WALKS_DB_FILENAME), { readonly: true })
+    const reader = new Database(join(dir, ACTIVITY_DB_FILENAME), { readonly: true })
     try {
-      return (reader.prepare('SELECT at, kind, block, page, detail FROM walk_events ORDER BY id').all() as Array<Omit<Row, 'detail'> & { detail: string | null }>)
+      return (reader.prepare('SELECT at, kind, block, page, detail FROM activity_events ORDER BY id').all() as Array<Omit<Row, 'detail'> & { detail: string | null }>)
         .map(r => ({ ...r, detail: r.detail === null ? null : (JSON.parse(r.detail) as Record<string, unknown>) }))
     } finally {
       reader.close()
@@ -51,7 +54,7 @@ function setup(start = 1_000_000_000_000, recordWalks = true) {
     db,
     index,
     rows,
-    open: () => createWalkLog(db, { preferences, now: () => t }),
+    open: () => createActivityLog(db, { preferences, now: () => t }),
     tick: (ms: number) => { t += ms },
     now: () => t,
     prefs: () => prefs,
@@ -63,7 +66,7 @@ function call(log: ReturnType<ReturnType<typeof setup>['open']>, index: Db, chan
   log.beforeCall(index, channel, args)?.(result)
 }
 
-describe('the walk log', () => {
+describe('the activity log', () => {
   it('opens with an event, and stamps each event with the page on screen', () => {
     const s = setup()
     const log = s.open()
@@ -251,7 +254,7 @@ describe('the walk log', () => {
     const s = setup()
     const log = s.open()
     log.setRecording(false)
-    expect(s.prefs().recordWalks).toBe(false)
+    expect(s.prefs().recordActivity).toBe(false)
     log.report({ kind: 'view', at: s.now(), via: 'hoist', block: 'a' })
     call(log, s.index, 'update_block', { id: 'a' })
     log.windowFocus(true)
@@ -273,7 +276,7 @@ describe('the walk log', () => {
 
   it('drops events older than 14 days when it opens', () => {
     const s = setup()
-    s.db.prepare('INSERT INTO walk_events (at, kind) VALUES (?, ?), (?, ?)').run(
+    s.db.prepare('INSERT INTO activity_events (at, kind) VALUES (?, ?), (?, ?)').run(
       s.now() - 15 * DAY, 'view',
       s.now() - 13 * DAY, 'view',
     )
@@ -289,5 +292,18 @@ describe('the walk log', () => {
     log.close()
     const rows = s.rows()
     expect(rows.slice(-2).map(r => [r.kind, r.detail])).toEqual([['idle', { ms: 21_000 }], ['close', null]])
+  })
+})
+
+describe('the log of an earlier build', () => {
+  it('keeps its events under the new name, and drops what walks kept', () => {
+    const db = new Database(':memory:')
+    for (const m of [v01, v02, v03]) m(db)
+    db.pragma('user_version = 3')
+    db.prepare("INSERT INTO walk_events (at, kind, block) VALUES (1, 'view', 'a')").run()
+    migrateActivityDb(db)
+    expect(db.prepare('SELECT at, kind, block FROM activity_events').all()).toEqual([{ at: 1, kind: 'view', block: 'a' }])
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all()
+    expect(tables).toEqual(['activity_events'])
   })
 })

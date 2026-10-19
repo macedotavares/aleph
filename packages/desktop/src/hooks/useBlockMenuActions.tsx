@@ -4,7 +4,6 @@ import {
   CODE_KIND,
   CONTAINER_KINDS,
   PROPERTIES_BLOCK_ID,
-  TRAIL_KIND,
   blockUrl,
   type BlockKind,
   type Placement,
@@ -17,7 +16,6 @@ import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { materializeSearchAsPlain } from '../services/search-node.js'
 import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js'
-import { turnIntoTrail, unmakeTrail } from '../services/trail.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useIsTagBlock } from './useTagColors.js'
 import { useHistory } from '../contexts/HistoryContext.js'
@@ -55,7 +53,6 @@ export interface BlockMenuActions {
   onShowHistory?: (() => void) | undefined
   onTurnIntoSearch?: (() => void) | undefined
   onTurnIntoPlain?: (() => void) | undefined
-  onTurnIntoTrail?: (() => void) | undefined
   // Code blocks (C3): a plain row into one, one back into rows, and its
   // language picker.
   onTurnIntoCode?: (() => void) | undefined
@@ -104,7 +101,6 @@ export function useBlockMenuActions(
   const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, editorRef, placement, onPickLanguage, namesFixed = false } = opts
   const isSearchKind = blockKind === 'search'
   const isCodeKind = blockKind === CODE_KIND
-  const isTrailKind = blockKind === TRAIL_KIND
   // A tag's heading is its name: it holds no code.
   const isTag = useIsTagBlock(blockId)
   // A container (Fields, Template, Options) is identified by its kind, so
@@ -148,20 +144,6 @@ export function useBlockMenuActions(
     return (await localDataService.getBlock(blockId)).content
   }, [blockId, editorRef])
 
-  // Trails (TR1): the children become the stops, and back.
-  const makeTrail = useCallback(async () => {
-    await turnIntoTrail(blockId)
-    onKindChanged?.()
-    // The tags it took file it in the Library and tint it: every view asks again.
-    bump()
-  }, [blockId, bump, onKindChanged])
-
-  const trailToPlain = useCallback(async () => {
-    await unmakeTrail(blockId)
-    onKindChanged?.()
-    bump([`block:${blockId}`])
-  }, [blockId, bump, onKindChanged])
-
   const makeCode = useCallback(async () => {
     await turnIntoCode(blockId, await currentText())
     onKindChanged?.()
@@ -199,9 +181,8 @@ export function useBlockMenuActions(
     // Every block, a section's anchor included: its link opens its page.
     onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),
     onShowHistory: history.state === null ? () => void history.openHistory(blockId) : undefined,
-    onTurnIntoSearch: !isSearchKind && !isCodeKind && !isTrailKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
-    onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : isTrailKind ? () => void trailToPlain() : undefined,
-    onTurnIntoTrail: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeTrail() : undefined,
+    onTurnIntoSearch: !isSearchKind && !isCodeKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
+    onTurnIntoPlain: surfaceKindFixed ? undefined : isSearchKind ? turnIntoPlain : undefined,
     onTurnIntoCode: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeCode() : undefined,
     onTurnIntoText: isCodeKind && !surfaceKindFixed && placement ? () => void makeText() : undefined,
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,

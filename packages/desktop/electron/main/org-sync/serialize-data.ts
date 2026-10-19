@@ -146,7 +146,6 @@ interface Globals {
   tagColors: Map<string, string>
   tagExtends: Map<string, string[]>
   tagTasks: SerializeData['tagTasks']
-  tagTrails: Set<string>
   tagClippings: Set<string>
   tagChildren: Map<string, string>
   preamble: string
@@ -866,7 +865,6 @@ export class SerializeModel {
     d.tagColors = g.tagColors
     d.tagExtends = g.tagExtends
     d.tagTasks = g.tagTasks
-    d.tagTrails = g.tagTrails
     d.tagClippings = g.tagClippings
     d.tagChildren = g.tagChildren
     d.preamble = g.preamble
@@ -922,9 +920,6 @@ export class SerializeModel {
     diff(before.tagExtends, after.tagExtends)
     diff(before.tagChildren, after.tagChildren)
     diff(before.tagTasks, after.tagTasks)
-    for (const id of new Set([...before.tagTrails, ...after.tagTrails])) {
-      if (before.tagTrails.has(id) !== after.tagTrails.has(id)) dirty.add(id)
-    }
     for (const id of new Set([...before.tagClippings, ...after.tagClippings])) {
       if (before.tagClippings.has(id) !== after.tagClippings.has(id)) dirty.add(id)
     }
@@ -1105,18 +1100,8 @@ function readGlobals(db: Database): Globals {
     })
   }
 
-  // The tags that join every new trail (docs/plans/trails.md, TR1), on the
-  // live tag blocks.
-  const tagTrails = new Set(
-    db
-      .prepare(
-        'SELECT t.tag_id FROM tag_trails t JOIN placements p ON p.block_id = t.tag_id ' +
-          'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
-      )
-      .pluck()
-      .all(TAGS_BLOCK_ID) as string[],
-  )
-  // And every new clipping (Settings › PDFs).
+  // The tag that joins every new clipping (Settings › PDFs), on the live tag
+  // blocks.
   const tagClippings = new Set(
     db
       .prepare(
@@ -1151,7 +1136,6 @@ function readGlobals(db: Database): Globals {
     tagColors,
     tagExtends,
     tagTasks,
-    tagTrails,
     tagClippings,
     tagChildren,
     preamble:

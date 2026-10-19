@@ -111,13 +111,13 @@ test('/ where a word starts offers the row’s actions; inside a word it is text
     const row = page.locator('.block-editor-input', { hasText: /^Reading list/ }).first()
     await row.click()
     await page.keyboard.press('Meta+ArrowRight')
-    await page.keyboard.type(' /trail', { delay: 30 })
+    await page.keyboard.type(' /code', { delay: 30 })
     const menu = page.locator('.action-autocomplete-item')
-    await expect(menu.first()).toContainText('Turn into trail')
+    await expect(menu.first()).toContainText('Turn into code block')
     await page.keyboard.press('Enter')
     await expect(menu).toHaveCount(0)
-    await expect.poll(() => readOrg(ws)).toMatch(/\*\*\* Reading list\n:PROPERTIES:\n:ID: kp000000-0000-4000-a000-000000000002\n(:[A-Z]+: .*\n)*:KIND: trail\n/)
-    expect(readOrg(ws)).not.toContain('/trail')
+    await expect.poll(() => readOrg(ws)).toMatch(/:ID: kp000000-0000-4000-a000-000000000002\n(:[A-Z]+: .*\n)*:KIND: code\n/)
+    expect(readOrg(ws)).not.toContain('/code')
 
     // A / inside a word, or a path, opens nothing.
     const words = page.locator('.block-editor-input', { hasText: /^and\/or/ })

@@ -32,7 +32,7 @@ import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org
 import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
-import { openWalkLog, type WalkLog } from './services/walk-log.js'
+import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
 import { adoptMovedHistory, WorkspaceHistory } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
@@ -117,7 +117,7 @@ export function createWorkspaceSession(
   startSemantic?: StartSemanticIndex,
   /** Hears each reload from the file; the app tells the windows. */
   onReload: ReloadListener = () => {},
-  /** The app's preferences, for the walk log; without them, as in tests, none is kept. */
+  /** The app's preferences, for the activity log; without them, as in tests, none is kept. */
   preferences?: PreferenceStore,
   /** The bundled git, for the history; without it no history is kept. */
   gitPath: string | null = null,
@@ -211,13 +211,13 @@ export function createWorkspaceSession(
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md).
     const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
-    // The walk log, in a file of its own beside them (TR2, docs/plans/trails.md).
-    let walks: WalkLog | null = null
+    // The activity log, in a file of its own beside them.
+    let activity: ActivityLog | null = null
     if (preferences !== undefined) {
       try {
-        walks = openWalkLog(dir, { preferences })
+        activity = openActivityLog(dir, { preferences })
       } catch (err) {
-        console.error('[walks] the log failed to open; nothing is recorded:', err)
+        console.error('[activity] the log failed to open; nothing is recorded:', err)
       }
     }
     // From here every write the session makes is recorded for the writer:
@@ -619,7 +619,7 @@ export function createWorkspaceSession(
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
         indexDir: dir,
-        ...(walks === null ? {} : { walks }),
+        ...(activity === null ? {} : { activity }),
         ...(history === null
           ? {}
           : { history, versions: new VersionIndexes(history, load, workspaceKey(next.dir ?? orgPath)) }),
@@ -661,7 +661,7 @@ export function createWorkspaceSession(
     ctx.versions?.closeAll()
     history?.close()
     semantic?.stop()
-    ctx.walks?.close()
+    ctx.activity?.close()
     try {
       writer.uninstall()
       ctx.db.close()

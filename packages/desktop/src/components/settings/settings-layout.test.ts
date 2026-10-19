@@ -26,7 +26,7 @@ const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|co
 describe('Settings sections', () => {
   it('finds the sections', () => {
     expect(sections).toEqual(
-      expect.arrayContaining(['AppearanceSection.tsx', 'PdfsSection.tsx', 'PreviewsSection.tsx', 'ShortcutsSection.tsx', 'StorageSection.tsx', 'TrailsSection.tsx']),
+      expect.arrayContaining(['AppearanceSection.tsx', 'PdfsSection.tsx', 'PreviewsSection.tsx', 'ShortcutsSection.tsx', 'StorageSection.tsx']),
     )
   })
 

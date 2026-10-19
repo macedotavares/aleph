@@ -490,7 +490,7 @@ back up, and one is open at a time. What lives in the folder is what should
 survive sync, backup and restore; derived and machine-local state stays in
 app data. Phase 2 opens with V2, which moves everything the user made or
 chose into the folder: Settings, History as one bundle file, the trash,
-graph positions, image widths and walks (roadmap, phase 2).
+graph positions, image widths and the activity log (roadmap, phase 2).
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
   dialog naming a new folder, which gets `<Name>.org` inside), "Open
@@ -519,9 +519,9 @@ graph positions, image widths and walks (roadmap, phase 2).
   which reloads; there is no relaunch (P1).
 - **App data** lives in the user-data directory (on macOS,
   `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
-  folder and the recents), `app-preferences.json` (Record walks, §11.15),
+  folder and the recents), `app-preferences.json` (Record activity, §11.15),
   `workspaces/<key>/` (one per recent workspace: its index, `index.db`; its
-  semantic vectors, `vectors.db`; its walk log, `walks.db`;
+  semantic vectors, `vectors.db`; its activity log, `activity.db`;
   `workspace.json`, naming its folder and file; `last-open.json`, how the
   last open went), and crash and startup logs. `<key>` is a hash of the
   workspace folder's real path. A workspace that leaves the recents takes
@@ -627,8 +627,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   PDFs › Clippings picks a default tag, or none, which every clipping made
   after the choice takes as it is made; the clippings already made keep
   their tags. It applies at once and is one undo step in the outline. The
-  file keeps it as `:CLIPPINGS: on` on that tag's drawer, after
-  `:TRAILS:`, as the trail tag is kept (2026-10-18).
+  file keeps it as `:CLIPPINGS: on` on that tag's drawer, after the task
+  keys (2026-10-18).
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
   whose whole text is one web link, an address or a link in Org's form
   whatever its label, shows, under it, a YouTube or Vimeo
@@ -1026,7 +1026,7 @@ extend it lose what they inherited from it. One undo restores everything.
 merges the tag into it as a rename would: its blocks take the other tag
 (its Template seeded, as adding a tag does), saved searches and tags that
 extended it name the other, links to its block point at the other's, the
-trails, clippings and children marks move, its Template copies nobody
+clippings and children marks move, its Template copies nobody
 edited go and edited ones stay as their rows' own, and then it is deleted.
 One undo puts it all back.
 
@@ -1399,8 +1399,8 @@ tags, values, or a link to it.
   pin, the graph, the sidebar's Calendar and Cmd+2 (today), and Back and
   Forward into a day's view; one list serves them, so a way to another day
   only scrolls it. Each day is its row, open, in a heading's dress: its name
-  (a click brings it under the trail), its fields, its rows, a + row, its
-  Walks and its References. A date with no day shows its heading, muted,
+  (a click brings it under the trail), its fields, its rows, a + row and
+  its References. A date with no day shows its heading, muted,
   and a + row; writing there makes the day. Previous day, Today, Next day
   and the picker sit on the sticky trail's line and count from the day at
   it, Previous and Next as their chevrons alone, so the path has the room;
@@ -1538,12 +1538,12 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.
-- **Kind** (TR1): is or is not a trail, a search node, or a code block,
-  read from the block's `:KIND:`; or a link, a number or a date, read from
+- **Kind**: is or is not a search node, a code block or a quote, read
+  from the block's `:KIND:`; or a link, a number or a date, read from
   its text (FD3, 2026-10-09, `docs/plans/fields.md`): a date is an Org
   timestamp or a link to a day, a link any other link (a node, a file, the
   web), a number the whole text a number. In the `:QUERY:` JSON it is
-  `{"kind":"block-kind","is":"trail"}`.
+  `{"kind":"block-kind","is":"search"}`.
 
 **Results** leave out the search node and its ancestors, anchors, calendar
 levels, tag blocks, definitions, containers, trashed blocks and value blocks
@@ -2393,7 +2393,7 @@ the focused row's and the dragged rows' top-level entries stay mounted
 whatever the scroll, and a focus asked for a row off the window scrolls
 its entry in. The continuous calendar (§6.4) windows its days the same
 way, each day one entry, and reads the days a few past the mounted ones
-ahead, so a day mounts with its rows, fields, Walks and References.
+ahead, so a day mounts with its rows, fields and References.
 A selection reaches the top-level rows the window leaves out: Select All,
 Delete, Move to…, Copy and Cut, Duplicate and the task cycle act on every
 selected row, mounted or not, and a selected row shows selected as the
@@ -2435,7 +2435,6 @@ Ctrl+click is a right-click.
 | Cmd+Opt+→ / ← | Expand / collapse one level across the view. |
 | Cmd+. / Cmd+Shift+. | Hoist the focused row / go up one level. |
 | Cmd+[ / Cmd+] | Back / Forward. |
-| Cmd+Opt+↑ / ↓ | On a trail's stop, the previous / next stop; on a trail's page, ↓ opens its first stop (§11.15). |
 | Bullet: click, double-click, drag | Fold / hoist / move (§10.3). |
 | Click a pill | Go to its target. |
 | Cmd+click / Shift+click a pill | Open its node in a new tab / the side pane: a link in text, a row resting as a pill, a clone's or a value's pill. Cmd / Shift+double-click on a bullet does the same for its row. |
@@ -2885,8 +2884,7 @@ a pinned item. Anchors don't hoist. **Ways out**: Cmd+Shift+. up a level, a
 breadcrumb, Back.
 
 **The breadcrumbs are the way you came** through the outline, its path
-(`docs/plans/library-out-of-paths.md`, since 2026-10-06; called the trail
-until TR1 gave that word to trail nodes, §11.15). A hoist from a row
+(`docs/plans/library-out-of-paths.md`, since 2026-10-06). A hoist from a row
 continues the page's path with the row's; Cmd+. reads it from the rows
 around the focused one. A References entry's crumb, or a hoist under the
 entry, takes the path the entry showed. A gesture with no "from" in the
@@ -2924,8 +2922,7 @@ outline whose own line has gone under it while its children are still in
 view, outermost first; scrolling back, they leave in turn. A page with no
 path shows the trail only once its title has gone. The title's crumb
 scrolls back to the top, and a row's to that row; the path's crumbs open
-their places as before. Rows in References, the day's walks and the fields
-don't join.
+their places as before. Rows in References and the fields don't join.
 
 Unhoisting returns along the path, and the title flies back into its row (a FLIP on a spring that looks
 settled at 220 ms, both ways; under reduced motion it appears). The text
@@ -2983,9 +2980,7 @@ Groups, each a disclosure with a count, in order:
 2. **Mentioned in**: blocks whose text links to the node, newest edit first.
 3. **Cloned in**: each other place, drawn as its parent's row, under a
    breadcrumb to the grandparent. It leaves out the place you came from, the
-   Library, Favorites and trashed parents. A place on a trail is a junction:
-   the trail's row carries the stop's place on it ("2 of 5"), which opens the
-   node on that trail (§11.15).
+   Library, Favorites and trashed parents.
 4. **Appears as <property>**, one group per field: the blocks whose value is
    the node, or holds a pill of it. A field with an inverse name has its
    holders listed under the node's Properties (§5.5's inverse relations);
@@ -3008,92 +3003,25 @@ entries at a time, with "Show more…".
 The search criterion "references" (§6.7) matches the same links, clones and
 values from the other side. Under References sits Related (§11.17).
 
-### 11.15 Trails
+### 11.15 Trails and the activity log
 
-A trail is a named, ordered path through nodes, after Bush's memex
-(`docs/plans/trails.md`, TR1, 2026-10-07). It is a row of kind `trail`:
-its children are its stops, in order. A stop is a node placed elsewhere (a
-clone, a placement line in the file) or a row of the trail's own, a comment
-read in turn with the rest; a trail among the stops is a side trail. Its
-bullet is three stops joined by a line, and an untitled one reads "Untitled
-trail". In the file it is the heading with `:KIND: trail` in its drawer and
-its stops under it, which Emacs reads as a heading with links.
-
-- **Making one.** The row menu's "Turn into trail" makes a plain row a trail,
-  its children its stops, and gives it every tag set to join new trails;
-  "Turn into plain block" turns it back, stops and tags kept. Each is one
-  undo step. Search nodes, code blocks, tags, containers and definitions
-  don't offer it.
-- **Walking.** A page whose path ends at a trail is a stop on it: a stop
-  hoisted from the trail's page, a step, or a junction opens it so. A bar
-  under the path reads "Previous · Reading · 2 of 5 · Next"; the name opens
-  the trail. Cmd+Opt+↑ and ↓ step too, held to step quickly. The trail is the
-  path's, so Back and Forward retrace a walk. A side trail is a branch: Next
-  on its page goes on along the outer trail, a stop hoisted from it enters
-  it, and its last stop's "Back to <trail>" goes on to the stop after it.
-- **Junctions.** On a stop's page, References' Cloned in lists each trail
-  through it with the stop's place (§11.14).
-- **The trail tag.** Settings › Trails picks one tag, or none, from the
-  tags or typed as a new one; every trail takes it, those there are when it
-  is chosen and every one made after. Another choice, or None, takes the old
-  tag from no trail. It applies at once and is one undo step in the outline.
-  The file keeps it as `:TRAILS: on` on that tag's drawer, after the task
-  keys; a file with the key on several tags reads as the first under Tags.
-  A trail never takes a tag from its stops.
-- **No Template rows.** A trail takes a tag's fields and colour, and none of
-  its Template's rows, however it gets the tag: they would read as stops.
-- **Finding trails.** The Kind criterion (§6.7).
-- **The walk log** (TR2). Aleph records where you go and what you do there,
-  in `walks.db` beside the index: a file of its own, which no rebuild
+- **Trails** (TQ, Phase 1, not built; `docs/plans/trail-queries.md`). A
+  trail starts from a question, "connect X to Y": the paths through the
+  graph between two nodes, ranked, a few that differ, each hop saying why
+  it exists, meaning hops marked apart from explicit ones. The path you
+  keep is a trail node (`:KIND: trail`) on today's day, the question in its
+  drawer and each stop a row reading the hop into it.
+- **The activity log.** Aleph records where you go and what you do there,
+  in `activity.db` beside the index: a file of its own, which no rebuild
   touches, and never the workspace file. Each view with the gesture that
   opened it (a hoist, a link, Cmd+F, Back, a section…), each peek, the row
   holding the caret as a span, each write as the IPC call it was (the
   channel, its block, what it made, the page on screen; a repeat folds into
   one event, an undo's writes are marked), the window's focus, idle
   stretches of 10 s or more, lock and sleep, and the workspace opening and
-  closing. Events older than 14 days go when the workspace opens.
-  Settings › Trails › Record walks turns it off (on by default; an app
-  preference). `pnpm walks` in `packages/desktop` prints it, day by day,
-  with titles; `--walks` prints the walks below, and `--rules` what other
-  numbers would read.
-- **Walks** (TR3). The rules read the log into walks each time, as data in
-  `walk-rules.ts` with a line on why each, so a changed rule reads every walk
-  anew. A walk runs between breaks: 30 minutes without input in Aleph, the
-  workspace opening or closing, recording turned off. Each view of a node's
-  page and each peek is a step; a section's page, the calendar, the schema
-  and the graph never are. A step stays as a stop with a write on it, or 20 s
-  of focus without idle; a node visited again is one step, at its first
-  visit. A row written, or a link made (typed into a row, a clone placed, a
-  mention linked, a value naming a node), is something made, while what it
-  made stands. Numbers are first guesses, to tune once Aleph is in real use.
-- **Came by.** On a node's page, a caption line under the title and its
-  other names, for the walks of the last 14 days that made something on this
-  node, or made the node, with 3 stops before it. The walk to it runs from
-  the walk's start to the latest making there, the node last. "Came by 5
-  stops" with one walk, "Came by 3 walks" with several, a kept walk by its
-  trail's name ("· 2 more walks" beside it), while the trail is in the
-  outline and still holds the node: with no such trail left, the walk shows
-  no more. It is read when the page opens, by any way back to it, and holds
-  while you stay. A click opens the walks under the line, framed as an
-  inline References panel, and closes them.
-- **The day's walks.** A day's page shows a Walks section below its outline,
-  above References: that day's walks of 3 stops or more, newest first, a
-  pencil on those that made something. A walk kept as a trail, or
-  discarded, leaves it. View state; none for a day past the log's 14 days.
-- **A walk, shown.** One row for both doors: "First → Last · 5 stops", its
-  time (with its date where days list together), the pencil. Opened, its
-  steps as node rows, live and editable, a stop opening its node where it
-  lives; the steps the rules dropped dimmed in place. A row's chip on hover
-  brings a step in or takes it out, for the session. "Keep as trail" and
-  "Discard" at the foot. Discard drops the walk as a suggestion, from the
-  day and every Came by, one undo step; a trail kept from it stays.
-- **Keep.** A trail at the end of the day the walk started, named as the node
-  it ends at (plain text), its stops placed in order with that node last, and
-  the trail tag, and `walks.db`'s note of it: one undo step. Its text is
-  selected, so you name it by typing: on Came by, in the walk's row, which
-  becomes the trail's own; on the day, in the trail's row in the day's
-  outline, the walk leaving Walks. An undo of Keep forgets the note and
-  offers the walk again; a walk kept again reads by the latest trail.
+  closing. Events older than 14 days go when the workspace opens. The
+  sidebar's Recent reads it (§13.3). Settings › Storage › Record activity
+  turns it off (on by default; an app preference).
 
 ### 11.16 Sort, Filter and Group
 
@@ -3401,8 +3329,8 @@ view is not built.
 - **Recent** (2026-10-18): the last nodes opened, five by default, the
   page in view included, the latest first, in Pinned's rows; the
   sections' anchors and the calendar's years, months and days are left
-  out, and so is a node in the Trash. It reads the walk log (§ trails,
-  TR2), so with Record walks off it keeps what it had. It folds as Pinned
+  out, and so is a node in the Trash. It reads the activity log (§11.15),
+  so with Record activity off it keeps what it had. It folds as Pinned
   does and hides while empty. **Settings › Sidebar** sets how many it
   lists (3, 5, 10 or 15), and shows or hides Pinned and Recent; their
   order will be set on the sidebar itself, by dragging. The settings are the workspace's, kept beside its index in
@@ -3429,8 +3357,8 @@ top strip, and the gap they need opens and closes with the sidebar.
 The Library and the configuration were here from 2026-09-26 until TV1
 folded them at the sidebar's bottom (2026-10-09). Settings (also Cmd+,)
 opens the Settings pane: a floating window with a section rail, Appearance
-(2026-10-01, `docs/plans/appearance-settings.md`), Storage, Trails
-(§11.15), Shortcuts (§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
+(2026-10-01, `docs/plans/appearance-settings.md`), Storage, Shortcuts
+(§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
 changes, and it behaves as a window: a click outside does nothing, its
 title bar drags it, its corner resizes it, and only Esc or its close button
 dismiss it. It is laid out as macOS's System Settings (2026-10-16,
@@ -3791,7 +3719,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :CREATED: [YYYY-MM-DD Dow HH:MM]        local time
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
-:KIND: search|code|trail|fields|template|options|value
+:KIND: search|code|quote|fields|template|options|value
 :QUERY: <one-line JSON>                 search nodes
 :SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
 :GROUP: field <key>                     a list's groups
@@ -3812,7 +3740,7 @@ and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
 QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
-TASK_FIELD TASK_DONE TASK_TODO TRAILS CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
+TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four
 forms (with or without the time, RFC 3339, epoch milliseconds) and are

@@ -271,13 +271,9 @@ export function propertyValueRow(opts: { pillable: boolean; mentions: boolean })
  */
 export function defaultsFor(role: BlockRole): Decoration {
   switch (role.role) {
-    // A trail (TR1) is a row like any other: its stops are its children,
-    // and the trail's own affordances (the walking bar, the junctions) are
-    // decorations on the page and on References.
     // A quote block (MD2) is a row like any other: its passage is one
     // line in the plain editor, and its page mark is a decoration.
     case 'quote':
-    case 'trail':
     case 'regular':
       return {
         bullet: 'block',

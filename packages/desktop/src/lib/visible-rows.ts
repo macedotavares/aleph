@@ -32,15 +32,13 @@ export const RANK = {
   children: 50,
   /** An empty outline's add row. */
   add: 60,
-  /** A day's walks, after its rows. */
-  walks: 70,
-  /** References at a page's foot, after its rows and walks. */
+  /** References at a page's foot, after its rows. */
   referencesAtRoot: 80,
   /** Related at a page's foot, after its References (RB1). */
   related: 90,
 } as const
 
-/** A section's rank, and a list's index within it (fields, subsections, walks). */
+/** A section's rank, and a list's index within it (fields, subsections). */
 export type Rank = readonly [number, number?]
 
 /** What a row says about itself when it registers. */

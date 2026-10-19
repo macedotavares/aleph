@@ -262,10 +262,10 @@ describe("blockTitleText for a Date value's block", () => {
 })
 
 describe('blockTitleText for kinds that name themselves', () => {
-  it('names an empty search node and an empty trail by their kind, and nothing else', () => {
+  it('names an empty search node by its kind, and nothing else', () => {
     expect(blockTitleText({ content: '', kind: 'search' })).toBe('Untitled search')
-    expect(blockTitleText({ content: '  ', kind: 'trail' })).toBe('Untitled trail')
-    expect(blockTitleText({ content: 'Why step 3', kind: 'trail' })).toBe('Why step 3')
+    expect(blockTitleText({ content: '  ', kind: 'search' })).toBe('Untitled search')
+    expect(blockTitleText({ content: 'Reading', kind: 'search' })).toBe('Reading')
     expect(blockTitleText({ content: '', kind: null })).toBe('')
   })
 })

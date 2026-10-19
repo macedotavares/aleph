@@ -1,10 +1,10 @@
 // The sidebar's Recent and its settings (TASKS.md, Sidebar, your answers of
 // 2026-10-18).
 //
-// Recent is a read of the walk log (TR2): the last nodes opened, distinct,
-// the page in view included, the latest first. The sections' anchors and
-// the calendar's years, months and days are left out, and so is a node in
-// the Trash. With the log off (Settings › Trails › Record walks), Recent
+// Recent is a read of the activity log: the last nodes opened, distinct, the
+// page in view included, the latest first. The sections' anchors and the
+// calendar's years, months and days are left out, and so is a node in the
+// Trash. With the log off (Settings › Storage › Record activity), Recent
 // holds what it had.
 //
 // The settings are the workspace's: `sidebar.json` beside its index in app
@@ -24,7 +24,7 @@ const PAGE = 64
 
 /** The last `limit` distinct nodes opened, the latest first. */
 export function recentNodes(ctx: Ctx, limit: number): BlockWithPlacement[] {
-  const log = ctx.walks
+  const log = ctx.activity
   if (log === undefined || limit <= 0) return []
   const order: string[] = []
   const seen = new Set<string>()

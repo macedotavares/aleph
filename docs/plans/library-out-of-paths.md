@@ -1,7 +1,7 @@
 # The Library out of paths
 
 **Naming, since 2026-10-07**: this plan calls the breadcrumbs above a page
-"the trail". TR1 gave that word to trail nodes ([`trails.md`](./trails.md)),
+"the trail". TR1 gave that word to trail nodes ([`trails.md`](../archive/trails.md)),
 so the breadcrumbs are now the page's **path**, in the spec and the code:
 `trailFrom` is `pathFrom`, `jumpTrailFrom` is `jumpPathFrom`,
 `seenTrailFrom` is `seenPathFrom`. The text below is left as written.

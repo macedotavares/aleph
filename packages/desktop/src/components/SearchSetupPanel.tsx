@@ -817,7 +817,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 + Shape
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => addClause({ id: nextDraftId(), kind: 'block-kind', is: 'trail', not: false })}
+                onClick={() => addClause({ id: nextDraftId(), kind: 'block-kind', is: 'search', not: false })}
               >
                 + Kind
               </DashedAddButton>

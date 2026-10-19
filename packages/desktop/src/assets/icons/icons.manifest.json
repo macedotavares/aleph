@@ -119,15 +119,6 @@
         "filled"
       ]
     },
-    "directions": {
-      "16": [
-        "regular",
-        "filled"
-      ],
-      "20": [
-        "regular"
-      ]
-    },
     "dismiss": {
       "12": [
         "regular"
@@ -150,11 +141,6 @@
       "16": [
         "regular",
         "filled"
-      ]
-    },
-    "edit": {
-      "16": [
-        "regular"
       ]
     },
     "folder_add": {
@@ -283,11 +269,6 @@
     },
     "settings": {
       "20": [
-        "regular"
-      ]
-    },
-    "subtract": {
-      "16": [
         "regular"
       ]
     },

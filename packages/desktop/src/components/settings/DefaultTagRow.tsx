@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { canonicalTagName, displayTagName, type TrailTag } from '@aleph/shared'
+import { canonicalTagName, displayTagName, type NamedTag } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
@@ -7,11 +7,10 @@ import { PickerPopover, type PickerItem } from '../picker/PickerPopover.js'
 import { TagChip } from '../TagChip.js'
 import { SettingsRow } from './SettingsLayout.js'
 
-// A tag a kind of block takes as it's made, chosen in Settings: the trails'
-// (Settings › Trails, TR1) and the clippings' (Settings › PDFs). One tag or
-// none; the picker lists the tags and makes a new one from what is typed. A
-// choice applies at once, as the theme does, and is one undo step in the
-// outline (`choose`).
+// A tag a kind of block takes as it's made, chosen in Settings: the
+// clippings' (Settings › PDFs). One tag or none; the picker lists the tags
+// and makes a new one from what is typed. A choice applies at once, as the
+// theme does, and is one undo step in the outline (`choose`).
 
 const NONE = 'none'
 
@@ -24,11 +23,11 @@ export function DefaultTagRow({
   label: string
   description: string
   /** The tag chosen now, or null. */
-  read: () => Promise<TrailTag | null>
+  read: () => Promise<NamedTag | null>
   /** Choose a tag, or none. */
-  choose: (tag: TrailTag | null) => Promise<void>
+  choose: (tag: NamedTag | null) => Promise<void>
 }) {
-  const [tag, setTag] = useState<TrailTag | null | undefined>(undefined)
+  const [tag, setTag] = useState<NamedTag | null | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
 

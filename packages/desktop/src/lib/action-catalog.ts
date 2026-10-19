@@ -50,7 +50,6 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.pin', name: 'Pin to sidebar', group: 'Row' },
   { id: 'row.unpin', name: 'Unpin from sidebar', group: 'Row' },
   { id: 'row.turn-into-search', name: 'Turn into search node', group: 'Row' },
-  { id: 'row.turn-into-trail', name: 'Turn into trail', group: 'Row' },
   { id: 'row.turn-into-code', name: 'Turn into code block', group: 'Row' },
   { id: 'row.turn-into-text', name: 'Turn into text', group: 'Row' },
   { id: 'row.turn-into-plain', name: 'Turn into plain block', group: 'Row' },

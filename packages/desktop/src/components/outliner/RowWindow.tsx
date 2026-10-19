@@ -48,7 +48,7 @@ interface RowWindowProps {
   /**
    * Entries that mounted stay mounted until the view is this many entries
    * past them: an entry whose content loads after it mounts (a day of the
-   * continuous calendar, its rows, Walks and References) gets to its full
+   * continuous calendar, its rows and References) gets to its full
    * height, where one unmounted on the next scroll mounted again small, and
    * moved the view each time.
    */

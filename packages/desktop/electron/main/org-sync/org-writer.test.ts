@@ -42,7 +42,6 @@ import { copyRows } from '../services/rows-clipboard.js'
 import type { PasteReceipt } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
-import { setTrailTag } from '../services/tag-trails.js'
 import { setClippingsTag } from '../services/tag-clippings.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { replaceTag } from '../services/tag-replace.js'
@@ -275,10 +274,6 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('remove')
       setTagColor(ctx, TASK, 'red')
       check('colour')
-      setTrailTag(ctx, TASK)
-      check('the trail tag')
-      setTrailTag(ctx, null)
-      check('no trail tag')
       setClippingsTag(ctx, TASK)
       check('the clippings tag')
       setClippingsTag(ctx, null)
@@ -551,7 +546,6 @@ describe('a random walk over the same operations', () => {
         },
         () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'status']) }),
         () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
-        () => setTrailTag(ctx, random() < 0.5 ? TASK : null),
         () => setClippingsTag(ctx, random() < 0.5 ? TASK : null),
         () => setTagChildTag(ctx, TASK, random() < 0.5 ? NOTE_TAG : null),
         // A tag replaced by another (docs/plans/tag-deletion.md); a pick of
@@ -563,8 +557,6 @@ describe('a random walk over the same operations', () => {
             // Refused: nothing written.
           }
         },
-        // Trails (TR1): a kind like any other, on a row and off it.
-        () => setBlockKind(ctx, pick(live()), pick(['trail', null] as const)),
         () => hideBlockField(ctx, pick(live()), STATUS),
         () => showBlockField(ctx, pick(live()), STATUS),
         () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),

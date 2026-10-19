@@ -2,10 +2,10 @@
 // data. The renderer keeps its own (the theme, in localStorage); these are
 // the ones the main process needs before, or without, the window.
 //
-// Record walks (TR2, docs/plans/trails.md), since the main process records
-// half the walk log itself; the custom shortcuts (K2,
-// docs/plans/custom-shortcuts.md), which quick capture's global key (W2)
-// will read here; and each site's answer about web previews (MD3), with
+// Record activity, since the main process records half the activity log
+// itself; the custom shortcuts (K2, docs/plans/custom-shortcuts.md), which
+// quick capture's global key (W2) will read here; and each site's answer
+// about web previews (MD3), with
 // whether a link's page is read before its site is asked, which the main
 // process checks before it fetches anything.
 //
@@ -20,8 +20,8 @@ import type { Keymap, PreviewSites } from '@aleph/shared'
 const FILE_NAME = 'app-preferences.json'
 
 export interface Preferences {
-  /** Settings › Trails › Record walks. On unless turned off. */
-  recordWalks: boolean
+  /** Settings › Storage › Record activity. On unless turned off. */
+  recordActivity: boolean
   /** Settings › Shortcuts: the keys the user changed, by action. */
   keymap: Keymap
   /** Settings › Previews (MD3): each site's answer to "Show previews from …?". */
@@ -34,7 +34,7 @@ export interface Preferences {
   previewReadAhead: boolean
 }
 
-const DEFAULTS: Preferences = { recordWalks: true, keymap: {}, previewSites: {}, previewReadAhead: true }
+const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, previewSites: {}, previewReadAhead: true }
 
 /** The previews' answers as stored, entries that aren't yes or no dropped. */
 function readPreviewSites(raw: unknown): PreviewSites {
@@ -60,7 +60,7 @@ function read(appDataDir: string): Preferences {
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
     return {
-      recordWalks: typeof raw['recordWalks'] === 'boolean' ? raw['recordWalks'] : DEFAULTS.recordWalks,
+      recordActivity: typeof raw['recordActivity'] === 'boolean' ? raw['recordActivity'] : DEFAULTS.recordActivity,
       keymap: readKeymap(raw['keymap']),
       previewSites: readPreviewSites(raw['previewSites']),
       previewReadAhead: typeof raw['previewReadAhead'] === 'boolean' ? raw['previewReadAhead'] : DEFAULTS.previewReadAhead,

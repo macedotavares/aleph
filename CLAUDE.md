@@ -210,11 +210,9 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    name, `docs/plans/t7-tag-inheritance.md`), `:CHILDREN:` (the tag a row
    made under one of its blocks takes, by name), and its task setting,
    `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
-   (`docs/plans/t9-tag-driven-tasks.md`), then `:TRAILS: on` on the one
-   tag every trail takes (Settings › Trails, `docs/plans/trails.md`), then
-   `:CLIPPINGS: on` on the one tag every new clipping takes (Settings ›
-   PDFs). A note (body text under the
-   heading) follows the drawer.
+   (`docs/plans/t9-tag-driven-tasks.md`), then `:CLIPPINGS: on` on the
+   one tag every new clipping takes (Settings › PDFs). A note (body text
+   under the heading) follows the drawer.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text
    is one link is how the file marks a placement: a node's own placement
