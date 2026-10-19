@@ -172,7 +172,8 @@ test.describe('a definition keeps its identity away from the Properties anchor',
 
       // `status` is bound to #task, so its own page lists the tag under
       // "Used by tags" — a definition rendered by a listing entry.
-      const section = page.locator('.references-section')
+      // References, by its heading: Related, under it, is a listing too.
+      const section = page.locator('.references-section', { has: page.locator('.references-heading') })
       await expect(section).toContainText('Used by tags')
 
       // And the definition rendered in the properties pane of a tagged block

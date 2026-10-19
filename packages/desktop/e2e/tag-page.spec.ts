@@ -91,8 +91,10 @@ test.describe('one tag, one page', () => {
       await gotoTagsRoot(page)
       await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
-      await expect(page.locator('.references-section')).toContainText('Tagged with this')
-      await expect(page.locator('.references-section')).toContainText('Write the thing')
+      // References, by its heading: Related, under it, is a listing too.
+      const references = page.locator('.references-section', { has: page.locator('.references-heading') })
+      await expect(references).toContainText('Tagged with this')
+      await expect(references).toContainText('Write the thing')
     } finally {
       await ws.close()
     }
@@ -158,7 +160,7 @@ test.describe('a tag is a block wherever it appears', () => {
       await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(800)
 
-      const section = page.locator('.references-section')
+      const section = page.locator('.references-section', { has: page.locator('.references-heading') })
       await expect(section).toContainText('Used by tags')
       // Scoped to THIS subsection: a "Cloned in" entry also mentions the tag
       // in its breadcrumb, because `status` is placed inside the tag's
