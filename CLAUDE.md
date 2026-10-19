@@ -29,13 +29,22 @@ The `backlog` skill (`~/.claude/skills/backlog/`) is the routine, with the
 workspace where it says `TASKS.md`: filing the Inbox, "what's next?",
 answers written under their items, `[ASK FIRST]` items planned with the
 user, ticking, archiving. In the workspace, an item is a row under its area
-in Open (or in Parked) whose text is the outcome sentence, tagged with its
-type (`#bug`, `#improvement`, `#feature`, `#question`, `#chore`, each
-extending `#backlog`, which extends `#tarefa`). Its note is the Filed line
-with the user's words; its children are the labelled rows (`Claude,
-filing:`, `Your answer, <date>:`, `Claude, <date>:`, `Status:`). Its fields:
-`Flags` (Critical, Ask first), `Plan`, `Waits for` (a later phase),
-`Brings it back`, `Commit`. A shipped item is ticked right after the
+in Open whose text is the outcome sentence, tagged with its type (`#bug`,
+`#improvement`, `#feature`, `#question`, `#chore`, each extending
+`#backlog`, which extends `#tarefa`). Its note is the Filed line with the
+user's words; its children are the labelled rows (`Claude, filing:`,
+`Your answer, <date>:`, `Claude, <date>:`, `Status:`). `#backlog`'s fields:
+`Flags` (Critical, Ask first), `Plan`, `Brings it back`, `Commit`. Through
+`#tarefa` it has `iniciativa`, the item's phase: one of the six
+`#iniciativa` nodes under 🔘 Aleph (Phase 1 to Phase 5, and Unscheduled),
+each part of 🔘 Aleph by its `projecto`; `estado`, its state (`activo`
+open, `em curso` while it's built, `pausado` parked, `terminado` ticked);
+and `criada` and `concluída`, set by Block created and Task done. A new
+item takes Phase 1 and `activo` unless it waits for a later phase. Work
+starting on an item sets `em curso`. Parked is a search node (`#backlog`,
+`estado` `pausado`): parking an item sets `pausado`, gives it Unscheduled
+or its phase, and takes it out of its area; the item lives in the Library.
+A shipped item is ticked right after the
 implementation's commit, with its `Status:` row and the commit in `Commit`;
 each filing moves the items ticked before it to Done
 (`aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f`), under a new dated row

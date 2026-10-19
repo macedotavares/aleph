@@ -265,3 +265,43 @@ item comes whole.
   History keeps the version before ("An edit outside Aleph: 1691 blocks").
 - **From here**: each filing moves the items ticked before it into a new
   dated row at the top of Done (CLAUDE.md).
+
+## The schema, revised (2026-10-19)
+
+At your word ("you should add the aleph project to those tasks, right? and
+maybe leverage Aleph's property tables more exhaustively to hold dates and
+states?", and "feel free to change those task-management schema"), with
+your answers the same day: the phases as initiatives, two dates on
+`#tarefa` with a new Task done variable, estado for every state, and Parked
+as a view. The schema edits were yours, in Aleph; the per-item writes were
+the tool's.
+
+- **The project**, through your own chain (`#tarefa` › `iniciativa` ›
+  `#iniciativa` › `projecto` › `#projecto`): six `#iniciativa` nodes under
+  🔘 Aleph, each `projecto: 🔘 Aleph`, as your initiatives sit under their
+  projects: Phase 1 — Local single player (`em curso`), Phase 2 to Phase 5
+  by the roadmap's headings, and Unscheduled (`activo`). Every item's
+  `iniciativa` is its phase: the 525 done and the open ones in Phase 1
+  but the 12 that waited for a later phase (10 in Phase 3, one each in
+  Phases 2 and 4), the 23 parked in Unscheduled. `iniciativa` and
+  `projecto` are part-of fields, listed as Tarefas and Iniciativas: 🔘
+  Aleph lists its phases, each phase its tasks (Phase 1, about 545), and
+  "part of 🔘 Aleph" finds every one. `Waits for` is gone; the Phase 1
+  search reads `iniciativa`.
+- **The dates**: `criada` (set by Block created) and `concluída` (set by
+  Task done, built for it: `system-variables.md`, Task done) on `#tarefa`,
+  live, read only, written nowhere per row.
+- **The states**: `estado` on every item: `activo` (29 open), `pausado`
+  (23 parked), `terminado` (527 ticked); `em curso` while one is built.
+  Parked is a search node (`#backlog`, `estado` `pausado`); its link lines
+  went, the parked items live in the Library.
+- **Found on the way, fixed**: a search on `#backlog` offered none of the
+  fields it has through `#tarefa` (`t7-tag-inheritance.md`, 2026-10-19).
+- **Checked**: on a copy, then the file: 579 items, each with its phase and
+  estado; no tick or time moved; no heading changed but the items' own
+  drawers. The searches, run through Aleph's own query on the file: Phase
+  1 finds 17, Parked 23, Waiting on you 4.
+- **What is product and what is ours**: Task done and the two fixes are
+  Aleph's, each in its own commit, filed in the backlog. The tool's ops and
+  this schema are the backlog's alone: no app code names ✅ Tasks, its
+  lists or `#backlog`.
