@@ -1,4 +1,5 @@
 import { RowList } from '../contexts/RowsModelContext.js'
+import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -3296,6 +3297,14 @@ function OutlineItemRow({
               placementId={item.placement?.id}
               onHoist={onHoist}
               ancestorIds={[...ancestorIds, item.block.id]}
+            />
+          )}
+          {!collapsed && !isSearchKind && (
+            // What points at the row's node, by name, under its Properties.
+            <InverseRelationsSection
+              blockId={item.block.id}
+              onHoist={onHoist}
+              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath), 'reference')}
             />
           )}
           {referencesOpen && (

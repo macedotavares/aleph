@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, ReplacedTag, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, InverseRelation, ReplacedTag, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -265,6 +265,8 @@ export interface LocalDataService {
   deleteTag(tag: string): Promise<DeletedTag>
   /** Replace a tag with another: the merge, one write; `recordReplaceTag` records it. */
   replaceTag(old: string, next: string): Promise<ReplacedTag>
+  /** The named sections under a block's Properties: who points at it, by the field's name. */
+  getInverseRelations(blockId: string): Promise<InverseRelation[]>
   clearTemplateMarks(blockIds: string[]): Promise<ClearedTemplateMark[]>
   restoreTemplateMarks(marks: ClearedTemplateMark[]): Promise<void>
   unbindTypedFieldRow(bound: BoundFieldRow): Promise<void>
@@ -551,6 +553,7 @@ class ElectronLocalDataService implements LocalDataService {
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
   deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
   replaceTag(old: string, next: string) { return touchesLibrary(ipc.replaceTag(old, next)) }
+  getInverseRelations(blockId: string) { return ipc.getInverseRelations(blockId) }
   clearTemplateMarks(blockIds: string[]) { return ipc.clearTemplateMarks(blockIds) }
   restoreTemplateMarks(marks: ClearedTemplateMark[]) { return ipc.restoreTemplateMarks(marks) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }

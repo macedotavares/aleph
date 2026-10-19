@@ -268,7 +268,7 @@ function loadPropertyDefinitions(
   )
   const insertDef = db.prepare(
     'INSERT OR REPLACE INTO property_definitions ' +
-      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
 
   const defIdByBlock = new Map<OrgBlock, string>()
@@ -312,7 +312,7 @@ function loadPropertyDefinitions(
     insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
     // Its default (FD4), as the drawer holds it.
-    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, createdAt, updatedAt)
+    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, block.propInverse, createdAt, updatedAt)
     defIdByBlock.set(block, defId)
     positionCounter += 1
   }

@@ -309,6 +309,12 @@ export interface PropertyDefinition {
    */
   setBy: SystemVariableId | null
   /**
+   * From `:INVERSE:`: the name the nodes its values point at list its
+   * holders under, in a section under their Properties (inverse relations,
+   * docs/plans/part-of-and-inverse.md). Null: they stay in References.
+   */
+  inverseName: string | null
+  /**
    * For `search-result`: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.
@@ -331,6 +337,8 @@ export interface PropertyDefinitionPatch {
   defaultValue?: string | null
   /** The system variable the field shows live; null for the user. */
   setBy?: SystemVariableId | null
+  /** The name its values' nodes list the holders under; null clears it. */
+  inverseName?: string | null
 }
 
 export interface TagSchemaProperty {
@@ -710,6 +718,17 @@ export interface DeletedTag {
   tagBlockId: string | null
   /** The boxes the delete took (T9), for the undo to give back. */
   tasks: SetTagTaskResult
+}
+
+/**
+ * A section under a block's Properties: the blocks whose fields point at it,
+ * under the name those fields' definitions give (`:INVERSE:`), every field
+ * of that name together (inverse relations, docs/plans/part-of-and-inverse.md).
+ */
+export interface InverseRelation {
+  name: string
+  propertyIds: string[]
+  entries: ReferenceEntry[]
 }
 
 /**

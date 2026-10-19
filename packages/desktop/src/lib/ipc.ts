@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import type { ClearedTemplateMark, Clipping, ReplacedTag, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, InverseRelation, ReplacedTag, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1027,6 +1027,11 @@ export async function deleteTag(tag: string): Promise<DeletedTag> {
 }
 
 /** Replace a tag with another, the merge in one write (docs/plans/tag-deletion.md). */
+/** The named sections under a block's Properties (inverse relations). */
+export async function getInverseRelations(blockId: string): Promise<InverseRelation[]> {
+  return invoke<InverseRelation[]>('get_inverse_relations', { blockId })
+}
+
 export async function replaceTag(old: string, next: string): Promise<ReplacedTag> {
   return invoke<ReplacedTag>('replace_tag', { old, next })
 }

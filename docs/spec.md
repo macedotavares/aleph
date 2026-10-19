@@ -1053,8 +1053,14 @@ graph (§12.4). The twelve share one lightness and chroma per theme, quieter
 than the accent, so a page of tagged rows stays readable
 ([`docs/plans/tag-colours.md`](plans/tag-colours.md)).
 
-Not built: "replace with another tag" on delete, and inverse relations
-(T5, parked).
+**Inverse relations** (since 2026-10-19,
+`docs/plans/part-of-and-inverse.md`): a field whose values are nodes
+(search result, or fixed options) can be "Listed on the value as" a name,
+set on its definition's rows and kept as `:INVERSE: People` last in its
+drawer. The node its values point at lists the holders under that name, in
+a section under its Properties, each a row, two fields of one name in one
+section; the holders leave References' "Appears as". Not built yet: the
+part-of field, which chains.
 
 ### 5.5 Properties
 
@@ -2969,7 +2975,9 @@ Groups, each a disclosure with a count, in order:
    the trail's row carries the stop's place on it ("2 of 5"), which opens the
    node on that trail (§11.15).
 4. **Appears as <property>**, one group per field: the blocks whose value is
-   the node, or holds a pill of it.
+   the node, or holds a pill of it. A field with an inverse name has its
+   holders listed under the node's Properties (§5.5's inverse relations);
+   they leave this list.
 5. **Used by tags**, on a definition: the tags whose `Fields` bind it.
    **Extended by**, on a tag: the tags that extend it.
 6. **Unlinked mentions**, collapsed by default: whole-word matches of the

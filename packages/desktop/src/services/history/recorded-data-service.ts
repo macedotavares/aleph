@@ -550,6 +550,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
+  getInverseRelations(blockId: string) { return this.raw.getInverseRelations(blockId) }
   clearTemplateMarks(blockIds: string[]) { return this.raw.clearTemplateMarks(blockIds) }
   restoreTemplateMarks(marks: ClearedTemplateMark[]) { return this.raw.restoreTemplateMarks(marks) }
   // Recorded by the caller, which owns the receipt — see `bindTypedFieldRow`

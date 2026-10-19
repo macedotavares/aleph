@@ -35,6 +35,7 @@ const RATING: PropertyDefinition = {
   suggestSaved: true,
       defaultValue: null,
       setBy: null,
+      inverseName: null,
   sourceTag: null,
   hasSource: false,
   createdAt: 0,

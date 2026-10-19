@@ -150,6 +150,9 @@ export const CHANNELS: Record<string, ChannelUse> = {
   remove_tag: on('blockId', x => ({ tag: x['tag'] })),
   rename_tag: about(x => ({ tag: x['oldName'], to: x['newName'] })),
   delete_tag: about(x => ({ tag: x['tag'] })),
+  replace_tag: about(x => ({ tag: x['old'], to: x['next'] })),
+  clear_template_marks: RECEIPT,
+  restore_template_marks: RECEIPT,
   unbind_typed_field_row: { target: x => ({ block: str(field(x['bound'], 'placeholderId')) }) },
   get_tag_usage: READ,
   get_or_create_tag_block: UPKEEP,
@@ -189,6 +192,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   reorder_tag_properties: about(x => ({ tag: x['tag'] })),
   get_missing_required_props: READ,
   get_block_properties: READ,
+  get_inverse_relations: READ,
   add_property_value: {
     target: x => ({ block: str(field(x['field'], 'blockId')), detail: { property: field(x['field'], 'propertyId'), ref: x['refBlockId'] ?? null } }),
   },

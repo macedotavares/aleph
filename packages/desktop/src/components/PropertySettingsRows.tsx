@@ -297,6 +297,45 @@ function DefaultRow({
   )
 }
 
+/**
+ * The name the nodes a field's values point at list its holders under, in a
+ * section under their Properties (inverse relations,
+ * docs/plans/part-of-and-inverse.md): "People" on a company, for #pessoa's
+ * company. Typed in place, as the Default; empty for None, the holders
+ * staying in References.
+ */
+function InverseNameRow({ value, onSet }: { value: string | null; onSet: (next: string | null) => Promise<void> }) {
+  const [draft, setDraft] = useState(value ?? '')
+  useEffect(() => setDraft(value ?? ''), [value])
+  const commit = () => {
+    const next = draft.trim() === '' ? null : draft.trim()
+    if (next !== value) void onSet(next)
+  }
+  return (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">Listed on the value as</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <input
+        className="settings-row-input"
+        aria-label="Listed on the value as"
+        placeholder="None"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commit()
+            e.currentTarget.blur()
+          }
+          e.stopPropagation()
+        }}
+      />
+    </div>
+  )
+}
+
 export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
   const { definitions, update, setType } = usePropertyDefinitions()
   const { ensureExpanded } = useCollapseContext()
@@ -359,6 +398,10 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           choices={MULTI_CHOICES}
           onPick={(multi) => patch({ multi })}
         />
+      )}
+      {(def.type === 'search-result' || (caps.options && def.valuesMode === 'fixed')) && (
+        // A field whose values are nodes: they can list who points at them.
+        <InverseNameRow value={def.inverseName} onSet={(inverseName) => patch({ inverseName })} />
       )}
       {caps.options && (
         <SettingRow

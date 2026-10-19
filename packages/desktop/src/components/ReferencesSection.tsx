@@ -24,7 +24,7 @@ import { SPRING } from '../lib/motion.js'
 // ---------------------------------------------------------------------------
 
 /** What the section's groups remember their open state under: its block's. */
-const RememberUnder = createContext<string | null>(null)
+export const RememberUnder = createContext<string | null>(null)
 
 interface ReferencesSectionProps {
   /**
@@ -262,7 +262,7 @@ interface ReferenceSubsectionProps {
   onLinkMention?: (sourceBlockId: string) => void
 }
 
-function ReferenceSubsection({
+export function ReferenceSubsection({
   rank,
   index,
   title,

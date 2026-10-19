@@ -44,6 +44,7 @@ export function usePropertyDefinitions() {
       if (patch.valuesMode !== undefined) before.valuesMode = prior.valuesMode
       if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
       if (patch.defaultValue !== undefined) before.defaultValue = prior.defaultValue
+      if (patch.inverseName !== undefined) before.inverseName = prior.inverseName
       historyStore.run({ kind: 'updatePropertyDefinition', id, before, after: patch }, id)
     }
     setDefinitions(prev => prev.map(d => d.id === id ? updated : d))

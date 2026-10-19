@@ -22,6 +22,8 @@ export const RANK = {
   portal: 10,
   /** The properties table: each field's key cell, its values, its add row. */
   properties: 20,
+  /** The named sections of what points at a row (inverse relations), under its properties. */
+  inverse: 25,
   /** References under a row. */
   references: 30,
   /** The fields a tag inherits, before its own. */

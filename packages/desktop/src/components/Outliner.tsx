@@ -23,6 +23,7 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordConvertToClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
+import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
@@ -1817,6 +1818,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             onHoist={hoist}
             ancestorIds={[hoistedBlockId]}
           />
+        )}
+        {hoistedBlockId !== rootId && (
+          // What points at the page's node, by name, under its Properties.
+          <InverseRelationsSection blockId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
         )}
         {hoistedBlockId !== rootId && isSearchKindHoisted && (
           // A search node's setup, under its Properties (its tags bind fields

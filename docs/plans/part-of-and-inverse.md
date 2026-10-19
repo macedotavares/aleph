@@ -124,3 +124,31 @@ when it is on none.
   `company`; a #city's Country part-of, Portugal listing Lisbon and,
   opened, its district; the Part of clause at depth 1 and 3; the file
   after each.
+
+## Inverse relations, as built (2026-10-19, autopilot)
+
+The first half, its own item in `TASKS.md`; the part-of field waits.
+
+- **In the file**: `:INVERSE: People` last in a definition's drawer,
+  written only when set (`packages/org`, parse, serialize, reserved keys).
+- **In the index**: `property_definitions.inverse_name`, migration v7; the
+  load reads it, the writer's data carries it.
+- **The read**: `getInverseRelations(blockId)` (`placements.ts`), the
+  holders of each named field, grouped by name, one row per holder, from
+  the query References' "Appears as" reads (`fieldHolders`, shared);
+  `getBlockReferences` leaves those fields out.
+- **On the node**: `InverseRelationsSection`, under the Properties on the
+  node's page and in an open row, each name a References group
+  (`ReferenceSubsection`, exported for it), the holders `OutlineItem` rows
+  through `ListedBlockEntry` (rule §10), at `RANK.inverse` for the
+  visible-rows model. No row asks for its sections while no field has a
+  name (`useInverseRelations`, one check per pause in the writes). A row
+  with no children and no properties shows no section, since it doesn't
+  open: its page does.
+- **On the definition**: "Listed on the value as · None", typed in place,
+  on search-result fields and fixed options; one undo step, as every
+  definition setting.
+- **Motion**: the groups fold as a References group folds; nothing else
+  moves.
+- **Tests**: `inverse-relations.test.ts` (the section, two fields of one
+  name, References without them, the file); `e2e/inverse-relations.spec.ts`.

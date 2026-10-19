@@ -129,6 +129,7 @@ interface Accum {
   propSuggest: boolean | null
   propDefault: string | null
   propSetBy: string | null
+  propInverse: string | null
   requiredIds: string[]
   hiddenKeys: string[]
   kind: string | null
@@ -193,6 +194,7 @@ function emptyAccum(): Accum {
     propSuggest: null,
     propDefault: null,
     propSetBy: null,
+    propInverse: null,
     requiredIds: [],
     hiddenKeys: [],
     kind: null,
@@ -266,6 +268,7 @@ export function parse(content: string): OrgBlock[] {
       propSuggest: cur.propSuggest,
       propDefault: cur.propDefault,
       propSetBy: cur.propSetBy,
+      propInverse: cur.propInverse,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
@@ -402,6 +405,9 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':DEFAULT:')) {
         // A definition's default (FD4), as written.
         cur.propDefault = emptyToNull(t.slice(':DEFAULT:'.length))
+      } else if (t.startsWith(':INVERSE:')) {
+        // The name its values' nodes list the holders under.
+        cur.propInverse = emptyToNull(t.slice(':INVERSE:'.length))
       } else if (t.startsWith(':REQUIRED:')) {
         // Whitespace-separated drawer keys, on the Fields container. `required` is per-TAG, so the
         // container is its natural scope.

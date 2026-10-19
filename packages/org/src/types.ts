@@ -76,6 +76,11 @@ export interface OrgBlock {
   /** From `:SET_BY:`: the system variable a definition shows live. */
   propSetBy: string | null
   /**
+   * `:INVERSE:`, the name a node a definition's values point at lists their
+   * holders under (inverse relations, docs/plans/part-of-and-inverse.md).
+   */
+  propInverse: string | null
+  /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
    * of the required fields (`rating`).
    */
@@ -199,6 +204,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'SUGGEST',
   'DEFAULT',
   'SET_BY',
+  'INVERSE',
   'KIND',
   'QUERY',
   'SORT',

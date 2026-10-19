@@ -29,6 +29,8 @@ export interface PropertyDef {
   defaultValue?: string | null
   /** The system variable it shows live. Written only when set. */
   setBy?: string | null
+  /** The name its values' nodes list the holders under. Written only when set, last. */
+  inverseName?: string | null
   createdAt: number
   /** The last edit; the created time when absent. */
   updatedAt?: number

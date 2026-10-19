@@ -139,6 +139,8 @@ export const HANDLERS: Record<string, Handler> = {
   get_missing_required_props: (c, x) =>
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
+  // The named sections under a block's Properties (inverse relations).
+  get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId')),
   add_property_value: (c, x) =>
     blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId')),
   set_date_property_value: (c, x) =>

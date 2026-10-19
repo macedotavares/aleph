@@ -24,6 +24,7 @@ import type {
   BlockReferences,
   BlockWithPlacement,
   ClonedInEntry,
+  InverseRelation,
   Placement,
   PropertyReferenceGroup,
   ReferenceEntry,
@@ -1545,6 +1546,137 @@ interface PropRow {
   referenceCount: number
 }
 
+/**
+ * The blocks holding a field whose value is `blockId`, one row per holder
+ * and field, each at its canonical placement: References' "Appears as"
+ * groups, and the named sections of inverse relations
+ * (docs/plans/part-of-and-inverse.md).
+ */
+function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
+  const dayDate = calendarDayDate(ctx.db, blockId)
+  const propRows = rawAll(
+    ctx,
+    `SELECT bp.key, bp.property_id,
+                b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM block_property_values bpv
+         JOIN block_properties bp ON bp.id = bpv.property_id
+         JOIN blocks b ON b.id = bp.block_id
+         JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
+             LIMIT 1
+         )
+         WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
+                OR ${DATE_COVERS_DAY_SQL})
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY bp.key, b.updated_at DESC`,
+    LIBRARY_BLOCK_ID,
+    blockId,
+    blockId,
+    blockId,
+    dayDate,
+    dayDate,
+  ) as [
+    string,
+    string,
+    string,
+    string,
+    string | null,
+    number,
+    number,
+    string,
+    string,
+    string | null,
+    string,
+    number,
+    number,
+    number,
+    string | null,
+  ][]
+
+  return propRows.map((row) => {
+    const placementCount = row[12]
+    const propValueRefs = row[13]
+    return {
+      propertyName: row[0],
+      propertyId: row[1],
+      block: toBlock({
+        id: row[2],
+        content: row[3],
+        type: row[4],
+        kind: row[14],
+        created_at: row[5],
+        updated_at: row[6],
+        template_tag: null,
+      }),
+      placement: toPlacement({
+        id: row[7],
+        block_id: row[8],
+        parent_id: row[9],
+        position: row[10],
+        created_at: row[11],
+        // Property-value references panel — reify rule doesn't fire here.
+        is_reference: 0,
+      }),
+      placementCount,
+      referenceCount: placementCount + propValueRefs,
+    }
+  })
+}
+
+/** Each definition with an inverse name, by its id. */
+function inverseNamesOf(ctx: Ctx): Map<string, string> {
+  const rows = ctx.db
+    .prepare("SELECT id, inverse_name FROM property_definitions WHERE inverse_name IS NOT NULL AND inverse_name != ''")
+    .all() as Array<{ id: string; inverse_name: string }>
+  return new Map(rows.map((r) => [r.id, r.inverse_name]))
+}
+
+/**
+ * The named sections under a block's Properties: the blocks whose fields
+ * point at it, grouped by the inverse name their definitions give, two
+ * fields of one name in one section (Miguel's answers of 2026-10-18), in
+ * the order References lists them. Unfiltered.
+ */
+export function getInverseRelations(ctx: Ctx, blockId: string): InverseRelation[] {
+  const named = inverseNamesOf(ctx)
+  if (named.size === 0) return []
+  const rows = fieldHolders(ctx, blockId).filter((r) => named.has(r.propertyId))
+  if (rows.length === 0) return []
+  finishRows(ctx, rows)
+  const ancestorMap = buildAncestorPaths(ctx, rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)))
+  const sections: InverseRelation[] = []
+  const seen = new Map<string, Set<string>>()
+  for (const r of rows) {
+    const name = named.get(r.propertyId)!
+    let section = sections.find((x) => x.name === name)
+    if (section === undefined) {
+      section = { name, propertyIds: [], entries: [] }
+      sections.push(section)
+      seen.set(name, new Set())
+    }
+    if (!section.propertyIds.includes(r.propertyId)) section.propertyIds.push(r.propertyId)
+    // One row per holder: a block holding two fields of one name is listed once.
+    const holders = seen.get(name)!
+    if (holders.has(r.block.id)) continue
+    holders.add(r.block.id)
+    const pid = pathParentId(ctx, r.block.id, r.placement.parentId)
+    section.entries.push({
+      block: r.block,
+      placement: r.placement,
+      placementCount: r.placementCount,
+      referenceCount: r.referenceCount,
+      ancestors: (pid !== null ? ancestorMap.get(pid) : undefined) ?? [],
+    })
+  }
+  return sections
+}
+
 export function getBlockReferences(
   ctx: Ctx,
   blockId: string,
@@ -1729,80 +1861,10 @@ export function getBlockReferences(
   // twice for `VALUE_BLOCKS_MENTIONING_SQL`, then a day's date, twice: a
   // day lists the Date values it falls in, matched by date
   // (docs/plans/datetime.md, DT1).
-  const dayDate = calendarDayDate(ctx.db, blockId)
-  const propRows = rawAll(
-    ctx,
-    `SELECT bp.key, bp.property_id,
-                b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
-         FROM block_property_values bpv
-         JOIN block_properties bp ON bp.id = bpv.property_id
-         JOIN blocks b ON b.id = bp.block_id
-         JOIN placements p ON p.id = (
-             SELECT id FROM placements
-             WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
-             LIMIT 1
-         )
-         WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
-                OR ${DATE_COVERS_DAY_SQL})
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY bp.key, b.updated_at DESC`,
-    LIBRARY_BLOCK_ID,
-    blockId,
-    blockId,
-    blockId,
-    dayDate,
-    dayDate,
-  ) as [
-    string,
-    string,
-    string,
-    string,
-    string | null,
-    number,
-    number,
-    string,
-    string,
-    string | null,
-    string,
-    number,
-    number,
-    number,
-    string | null,
-  ][]
-
-  const allProps: PropRow[] = propRows.map((row) => {
-    const placementCount = row[12]
-    const propValueRefs = row[13]
-    return {
-      propertyName: row[0],
-      propertyId: row[1],
-      block: toBlock({
-        id: row[2],
-        content: row[3],
-        type: row[4],
-        kind: row[14],
-        created_at: row[5],
-        updated_at: row[6],
-        template_tag: null,
-      }),
-      placement: toPlacement({
-        id: row[7],
-        block_id: row[8],
-        parent_id: row[9],
-        position: row[10],
-        created_at: row[11],
-        // Property-value references panel — reify rule doesn't fire here.
-        is_reference: 0,
-      }),
-      placementCount,
-      referenceCount: placementCount + propValueRefs,
-    }
-  })
+  // The holders of a field with an inverse name are listed in its section
+  // under the block's Properties (`getInverseRelations`), not here.
+  const named = inverseNamesOf(ctx)
+  const allProps = fieldHolders(ctx, blockId).filter((r) => !named.has(r.propertyId))
   finishRows(ctx, allProps)
 
   // Group by property name
