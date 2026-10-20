@@ -1448,8 +1448,11 @@ The anchor for tag blocks (§5.4), under Root. The app shows it as a section
 of its own, titled "Tags", folded at the sidebar's bottom with the Library,
 Properties and the Trash, and on Cmd+5. A tag's page starts its path with
 the section's icon, which opens the section. Tags and Properties are never
-a row; their titles carry no View button, and their lists keep the file's
-order (since 2026-10-14).
+a row (since 2026-10-14). Their lists take a view, as Home's and the
+Library's do, kept on the anchor's drawer (since 2026-10-20): it changes what
+shows, and the file keeps the tags in their order, which picks a new tag's
+colour. A tag's page and a property's page keep the schema's order, with no
+View button.
 
 Definitions are written from the index, and containers are known by
 `:KIND:` (§18.1). Tags, definitions and their containers stay out of search
