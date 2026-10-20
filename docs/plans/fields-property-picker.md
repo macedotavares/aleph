@@ -181,6 +181,7 @@ gains a handful of lines to call it.
 | P1 | What Enter does before the user has moved into the list | **Unchanged**: commit the typed name. Exact match and typed name give the same result, and Enter keeps meaning "next row" |
 | P2 | Where the caret goes after a pick | **A new empty row below** |
 | P3 | Whether the list shows on an empty row | **Yes**, ranked by use on this tag's blocks |
+| P3, revised 2026-10-20 | The row a pick opens below | **No list until a key is typed in it**, at your word ("when the user adds a field, don't open another picker for the row below."); the row `+ Add field` makes still opens with it |
 | P4 | Already-bound definitions | **Shown greyed**, "already a field" |
 
 ## Written first: characterisation

@@ -72,7 +72,7 @@ import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
-import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
+import { entryKey, quietUntilTyped, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { blockTimesTitle } from '../lib/block-times.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
@@ -549,7 +549,10 @@ function OutlineItemRow({
       // A new property's first question is its type: open its settings once.
       if (done?.defWasCreated && replaced) ensureExpanded(`propdef:${replaced.createdPlacementId}`)
       bump()
-      if (newRowId !== null) ctx.requestFocus(newRowId)
+      if (newRowId !== null) {
+        quietUntilTyped(newRowId)
+        ctx.requestFocus(newRowId)
+      }
     } finally {
       // Held through the focus move, so the typed row's blur — which fires
       // as focus leaves it — does not bind it a second time by name.
@@ -557,6 +560,7 @@ function OutlineItemRow({
     }
   }, [item.placement, item.block.id, siblings, selfIndex, parentBlockId, ensureExpanded, bump, ctx])
   const fieldPicker = useFieldNamePicker({
+    blockId: item.block.id,
     enabled: fieldPickerEnabled,
     tag: tagContext ?? null,
     initialText: item.block.content,

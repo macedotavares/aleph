@@ -89,6 +89,28 @@ test.describe('the Fields picker', () => {
     }
   })
 
+  test('the row a pick opens shows no list until a key is typed', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await openFields(page)
+      await newRow(page)
+      await expect(entries(page)).toHaveCount(2)
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      const focused = page.locator('.outline-item-row:has(.block-editor-input:focus) .block-editor-input')
+      await expect(focused).toHaveText('')
+      await page.waitForTimeout(800)
+      // Asked for 2026-10-19: no second picker on the row below.
+      await expect(entries(page)).toHaveCount(0)
+      // Typing brings it back, filtered.
+      await page.keyboard.type('n')
+      await expect(entries(page).first()).toContainText('notes')
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('↓ pressed straight after typing is not lost to the query in flight', async () => {
     // The highlight used to reset whenever results arrived, so an arrow
     // pressed before the query for the last keystroke returned was undone.
