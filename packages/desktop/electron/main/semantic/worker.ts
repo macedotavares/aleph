@@ -78,10 +78,11 @@ function status(): SemanticStatus {
   return { model: APP_MODEL.id, indexed: index.size, total, indexing: running, error }
 }
 
-async function search(query: string, limit: number): Promise<SemanticHit[]> {
+async function search(query: string, limit: number, within?: string[]): Promise<SemanticHit[]> {
   if (index.size === 0 || query.trim() === '') return []
   const [vector] = await (await embedder()).embed([query], 'query')
-  return index.search(vector!, limit)
+  const among = within === undefined ? null : new Set(within)
+  return index.search(vector!, limit, among === null ? undefined : (id) => among.has(id))
 }
 
 /** The blocks nearest a page by its rank vector; none while it has no vector of its own. */
@@ -118,7 +119,7 @@ port.on('message', (event) => {
       void pass()
       return
     case 'search':
-      search(message.query, message.limit).then(
+      search(message.query, message.limit, message.within).then(
         (hits) => reply({ type: 'search', id: message.id, hits }),
         (err: unknown) => reply({ type: 'error', id: message.id, message: String(err) }),
       )

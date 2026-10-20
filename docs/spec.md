@@ -3026,8 +3026,12 @@ values from the other side. Under References sits Related (§11.17).
   from a question, "connect X to Y": the paths through the graph between
   two nodes, ranked, a few that differ, each hop saying why it exists.
   Built (TQ1, 2026-10-19): **Connect…**, on a row's menu, the title's and
-  the palette, takes the block as X and opens the block picker for Y
-  (neither X nor an anchor is offered). The answer opens as a page of its
+  the palette, takes the block as X and opens the block picker for Y. It
+  offers only the blocks a question from X reaches by what you wrote within
+  six hops (2026-10-20), never structure (an anchor, a year, month or day,
+  a tag node, a container) and never X; with nothing typed, those edited
+  last, and when X reaches nothing it says "Nothing connects to it within 6
+  hops.". The answer opens as a page of its
   own, titled "X → Y" (its tab too), with Back and Forward, in a tab or the
   side pane: up to five paths of at most six hops, cheapest first, each a
   group that folds ("3 stops"), every stop its row with its
@@ -3054,7 +3058,9 @@ values from the other side. Under References sits Related (§11.17).
   are; a group's label counts them ("3 stops · 1 by meaning"). When nothing
   you wrote joins X and Y within six hops, the page says so ("No explicit
   path joins them. The closest by meaning:") and shows the best path by
-  meaning alone; while the index builds, a line says meaning hops may be
+  meaning alone. The picker offers no such pair, so that page shows only
+  on a kept trail's Answer again, once what joined its ends is gone. While
+  the index builds, a line says meaning hops may be
   missing. With no semantic index the answer has explicit paths only. The
   answer is read when the page opens, and again after a dismissal.
   Built (TQ3, 2026-10-20): **Keep**, at the right of each result's line,
@@ -3077,10 +3083,11 @@ values from the other side. Under References sits Related (§11.17).
   replaces the trail's rows with that path in one undo step, each row
   taken as Delete takes it; its Dismiss works as the answer page's. A kept trail and its own rows are no way of
   their own: an answer never passes through them. Kind finds trails
-  (§6.7). Built (TQ4, 2026-10-20): Connect…'s picker finds Y as Cmd+F
-  finds a block (§13.5), the blocks named from what is typed first, then
-  the text search and meaning as one list, so a phrase finds the block it
-  means though no heading reads it. Parked: the blocks between X and Y that
+  (§6.7). Built (TQ4, 2026-10-20): Connect…'s picker searches the blocks
+  it offers as Cmd+F searches the workspace (§13.5), the blocks named from
+  what is typed first, then the text search and meaning as one list, so a
+  phrase finds the block it means though no heading reads it; with none
+  among them, "No connected blocks match." Parked: the blocks between X and Y that
   nothing links yet (`docs/plans/trail-queries.md`, TQ4).
 - **The activity log.** Aleph records where you go and what you do there,
   in `activity.db` beside the index: a file of its own, which no rebuild

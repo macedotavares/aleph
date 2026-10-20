@@ -12,7 +12,8 @@ import type { RankInput } from '../semantic/related-vector.js'
 import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 
 export interface SemanticIndex {
-  search(query: string, limit: number): Promise<SemanticHit[]>
+  /** The blocks nearest `query` in meaning; `within` keeps the search to those blocks. */
+  search(query: string, limit: number, within?: readonly string[]): Promise<SemanticHit[]>
   /** The blocks nearest a page's rank vector (RB1): its own and its descendants', a level a list. */
   related(blockId: string, levels: string[][], decay: number, limit: number): Promise<SemanticHit[]>
   /**
@@ -97,7 +98,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
 
   function ask(
     message:
-      | { type: 'search'; query: string; limit: number }
+      | { type: 'search'; query: string; limit: number; within?: string[] }
       | { type: 'related'; blockId: string; levels: string[][]; decay: number; limit: number }
       | { type: 'similarity'; rows: RankInput[]; cols: RankInput[]; decay: number }
       | { type: 'status' },
@@ -111,8 +112,8 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   }
 
   return {
-    async search(query, limit) {
-      const reply = await ask({ type: 'search', query, limit })
+    async search(query, limit, within) {
+      const reply = await ask(within === undefined ? { type: 'search', query, limit } : { type: 'search', query, limit, within: [...within] })
       if (reply.type === 'error') throw new Error(reply.message)
       return reply.type === 'search' ? reply.hits : []
     },

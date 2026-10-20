@@ -1051,19 +1051,21 @@ export function searchRowsFor(ctx: Ctx, ids: readonly string[]): BlockWithPlacem
  * blocks with a name, drawn like a search hit; anchors, schema blocks and
  * calendar structure are left out.
  */
-export function recentBlocks(ctx: Ctx, limit = 12): BlockWithPlacement[] {
+export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>): BlockWithPlacement[] {
   const { db } = ctx
+  // `within` keeps the list to those blocks (Connect…'s picker).
   const rows = rawRows(
     db,
     `${SEARCH_ROW_SELECT}
          WHERE b.id NOT IN (SELECT block_id FROM trash)
          AND TRIM(b.content) <> ''
          AND p.parent_id IS NOT NULL
+         ${within === undefined ? '' : 'AND b.id IN (SELECT value FROM json_each(?))'}
          ORDER BY b.updated_at DESC
          LIMIT ?`,
     // Over-fetched: the filters below drop some, and a wrapper collapses
     // into the block it links to.
-    [LIBRARY_BLOCK_ID, limit * 4],
+    within === undefined ? [LIBRARY_BLOCK_ID, limit * 4] : [LIBRARY_BLOCK_ID, JSON.stringify([...within]), limit * 4],
   )
   const items = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
     .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))

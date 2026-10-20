@@ -125,12 +125,13 @@ export class VectorIndex {
     this.slots.delete(blockId)
   }
 
-  /** The `limit` blocks closest to `query`, a unit vector, closest first. */
-  search(query: Float32Array, limit: number): SemanticHit[] {
+  /** The `limit` blocks closest to `query`, a unit vector, closest first; `keep` narrows the blocks read. */
+  search(query: Float32Array, limit: number, keep?: (blockId: string) => boolean): SemanticHit[] {
     const d = this.dimensions
     const top: SemanticHit[] = []
     let floor = -Infinity
     for (let i = 0; i < this.ids.length; i++) {
+      if (keep !== undefined && !keep(this.ids[i]!)) continue
       let score = 0
       const at = i * d
       for (let k = 0; k < d; k++) score += this.data[at + k]! * query[k]!

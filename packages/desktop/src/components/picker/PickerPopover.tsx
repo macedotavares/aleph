@@ -43,10 +43,13 @@ export function PickerPopover({
   onClose: () => void
   isSelected?: (item: PickerItem) => boolean
   placeholder?: string
-  emptyText?: string
+  /** What an empty list says, or what it says for the query it answers. */
+  emptyText?: string | ((query: string) => string)
 }) {
   const [query, setQuery] = useState('')
+  // The list with the query it answers, so its empty text fits it.
   const [items, setItems] = useState<PickerItem[] | null>(null)
+  const [answered, setAnswered] = useState('')
   const [active, setActive] = useState(0)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -65,6 +68,7 @@ export function PickerPopover({
         void loadRef.current(query).then((next) => {
           if (cancelled) return
           setItems(next)
+          setAnswered(query)
           setActive(0)
         })
       },
@@ -116,7 +120,7 @@ export function PickerPopover({
           onKeyDown={onKeyDown}
         />
         {items !== null && list.length === 0 && (
-          <div className="picker-empty">{emptyText}</div>
+          <div className="picker-empty">{typeof emptyText === 'function' ? emptyText(answered) : emptyText}</div>
         )}
         {list.map((item, index) => {
           const selected = isSelected?.(item) ?? false

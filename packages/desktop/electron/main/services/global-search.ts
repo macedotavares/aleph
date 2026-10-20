@@ -4,7 +4,8 @@
 // it (a typo), best first. It reads `search_fts`, the trigram index V31
 // keeps for Cmd+F alone; the pickers keep `searchBlocks`. `searchAll`
 // merges it with the meaning index into Cmd+F's one list (2026-10-14),
-// after the blocks named from what is typed (2026-10-20).
+// after the blocks named from what is typed (2026-10-20). Connect…'s picker
+// reads the same list kept to the blocks its question reaches (2026-10-20).
 
 import { flattenOrgLabel } from '@aleph/org'
 import {
@@ -61,21 +62,27 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
  * what was typed. Null for a query too short to make a trigram, which the
  * prefix search answers.
  */
-function textMatches(ctx: Ctx, query: string, limit: number): { ids: string[]; named: Set<string> } | null {
+function textMatches(
+  ctx: Ctx,
+  query: string,
+  limit: number,
+  scope?: ReadonlySet<string>,
+): { ids: string[]; named: Set<string> } | null {
   const q = fold(query)
   const grams = [...trigrams(q)]
   if (grams.length === 0) return null
 
   const quote = (t: string) => `"${t.replace(/"/g, '""')}"`
+  const { clause, args } = scoped(scope, 'b.id')
   const find = (match: string): Candidate[] =>
     ctx.db
       .prepare(
         `SELECT b.id, b.content, b.kind, b.note, bm25(search_fts) AS rank
            FROM search_fts JOIN blocks b ON b.rowid = search_fts.rowid
-          WHERE search_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
+          WHERE search_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash) ${clause}
           ORDER BY rank LIMIT ${CANDIDATES}`,
       )
-      .all(match) as Candidate[]
+      .all(match, ...args) as Candidate[]
 
   // Each tier asks the index only when the ones above it came up short: the
   // phrase as typed, then every word somewhere, then a typo's trigrams. A
@@ -83,7 +90,7 @@ function textMatches(ctx: Ctx, query: string, limit: number): { ids: string[]; n
   const ranked: string[] = []
   const seen = new Set<string>()
   const take = (ids: string[]) => {
-    for (const id of ids) if (!seen.has(id)) { seen.add(id); ranked.push(id) }
+    for (const id of ids) if (!seen.has(id) && (scope === undefined || scope.has(id))) { seen.add(id); ranked.push(id) }
   }
   // What was typed, whole, as a block's text or one of its other names,
   // comes first: bm25 scores a name held twice, or in a text and its note,
@@ -100,10 +107,11 @@ function textMatches(ctx: Ctx, query: string, limit: number): { ids: string[]; n
   take(ctx.db
     .prepare(
       `SELECT DISTINCT bt.block_id FROM block_tags bt
-        WHERE bt.tag LIKE ? AND bt.block_id NOT IN (SELECT block_id FROM trash) LIMIT ${CANDIDATES}`,
+        WHERE bt.tag LIKE ? AND bt.block_id NOT IN (SELECT block_id FROM trash) ${scoped(scope, 'bt.block_id').clause}
+        LIMIT ${CANDIDATES}`,
     )
     .pluck()
-    .all(`%${query.trim()}%`) as string[])
+    .all(`%${query.trim()}%`, ...args) as string[])
   const words = q.split(' ').filter((w) => w.length >= 3)
   if (ranked.length < limit && words.length > 1) take(find(words.map(quote).join(' AND ')).map((c) => c.id))
   if (ranked.length < limit && q.length >= 4) {
@@ -151,18 +159,19 @@ const NAME_POOL = 400
  * calendar's years, months and days and Date and Number values name nothing
  * here, as no search lists them.
  */
-export function namedFrom(ctx: Ctx, query: string): string[] {
+export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>): string[] {
   const words = wordsOf(query)
   if (words.length === 0) return []
   const { db } = ctx
+  const { clause, args } = scoped(scope, 'b.id')
   const own = db
     .prepare(
       `SELECT b.id, b.content, b.kind FROM blocks_fts JOIN blocks b ON b.rowid = blocks_fts.rowid
         WHERE blocks_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
-          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND b.id NOT IN (${DATE_AND_NUMBER_VALUES_SQL})
+          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND b.id NOT IN (${DATE_AND_NUMBER_VALUES_SQL}) ${clause}
         LIMIT ${NAME_POOL}`,
     )
-    .all(`^ "${words.join(' ').replace(/"/g, '""')}" *`) as Array<{ id: string; content: string; kind: BlockKind | null }>
+    .all(`^ "${words.join(' ').replace(/"/g, '""')}" *`, ...args) as Array<{ id: string; content: string; kind: BlockKind | null }>
   // Each block's shortest name the query starts, in words.
   const name = new Map<string, string[]>()
   const keep = (id: string, named: string[]) => {
@@ -175,7 +184,7 @@ export function namedFrom(ctx: Ctx, query: string): string[] {
     if (startsWithWords(named, words)) keep(b.id, named)
   }
   for (const [id, names] of nodesNamed(db, (n) => startsWithWords(n.match(WORD) ?? [], words))) {
-    if (ANCHOR_BLOCK_IDS.has(id)) continue
+    if (ANCHOR_BLOCK_IDS.has(id) || (scope !== undefined && !scope.has(id))) continue
     for (const n of names) keep(id, wordsOf(n))
   }
   if (name.size === 0) return []
@@ -198,6 +207,13 @@ export function namedFrom(ctx: Ctx, query: string): string[] {
 
 /** How many of the meaning index's closest blocks join the text search's. */
 const MEANING_POOL = 40
+
+/** A query's clause keeping `column` to `scope`, and its argument; nothing with no scope. */
+function scoped(scope: ReadonlySet<string> | undefined, column: string): { clause: string; args: string[] } {
+  return scope === undefined
+    ? { clause: '', args: [] }
+    : { clause: `AND ${column} IN (SELECT value FROM json_each(?))`, args: [JSON.stringify([...scope])] }
+}
 /** A query this short is noise to the model. */
 const MIN_MEANING_CHARS = 3
 
@@ -206,30 +222,33 @@ const MIN_MEANING_CHARS = 3
  * named from what is typed first (`namedFrom`), then what the text search
  * and the meaning index find, merged and ranked by `rankOneList`. Under
  * three letters, or with no meaning index to ask, the text search alone
- * after the names, as it was.
+ * after the names, as it was. `scope` keeps every half of it to those
+ * blocks (Connect…'s picker, the blocks a question reaches).
  */
-export async function searchAll(ctx: Ctx, query: string, limit = 10): Promise<BlockWithPlacement[]> {
+export async function searchAll(ctx: Ctx, query: string, limit = 10, scope?: ReadonlySet<string>): Promise<BlockWithPlacement[]> {
   const q = fold(query)
   if (q === '') return []
-  const named = namedFrom(ctx, query)
-  const rest = await mergedMatches(ctx, query, limit)
+  const named = namedFrom(ctx, query, scope)
+  const rest = await mergedMatches(ctx, query, limit, scope)
   return searchRowsFor(ctx, [...new Set([...named, ...rest])].slice(0, limit * 2)).slice(0, limit)
 }
 
 /** The text search and the meaning index's blocks, best first: Cmd+F's list after its names. */
-async function mergedMatches(ctx: Ctx, query: string, limit: number): Promise<string[]> {
+async function mergedMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet<string>): Promise<string[]> {
   const q = fold(query)
-  const found = textMatches(ctx, query, 12)
-  if (found === null) return searchBlocks(ctx, query).map((r) => r.block.id)
+  const found = textMatches(ctx, query, 12, scope)
+  if (found === null) {
+    return searchBlocks(ctx, query).map((r) => r.block.id).filter((id) => scope === undefined || scope.has(id))
+  }
   if (q.length < MIN_MEANING_CHARS || ctx.semantic === undefined) return found.ids.slice(0, limit * 2)
   let hits: SemanticHit[] = []
   try {
-    hits = await ctx.semantic.search(query, MEANING_POOL)
+    hits = await ctx.semantic.search(query, MEANING_POOL, scope === undefined ? undefined : [...scope])
   } catch {
     // The worker isn't running (no model, or it stopped): the text search stands.
     return found.ids.slice(0, limit * 2)
   }
-  const cosine = new Map(hits.map((h) => [h.blockId, h.score]))
+  const cosine = new Map(hits.filter((h) => scope === undefined || scope.has(h.blockId)).map((h) => [h.blockId, h.score]))
   const textRank = new Map(found.ids.slice(0, 24).map((id, i) => [id, i]))
   const ids = [...new Set([...textRank.keys(), ...cosine.keys()])]
   const texts = new Map(

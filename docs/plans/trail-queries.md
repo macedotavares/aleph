@@ -119,7 +119,9 @@ As above, with three changes:
 ### Asking
 
 **Connect…** on a row's menu, the title's menu and the palette takes the row
-as X and opens the block picker (D21) for Y. The answer opens as a page.
+as X and opens the block picker (D21) for Y, which offers only the blocks a
+question from X reaches by what you wrote (What Connect… offers, below).
+The answer opens as a page.
 
 ### The graph it walks
 
@@ -634,6 +636,7 @@ from what is typed, then the text search and the meaning index ranked as
 one), so a phrase finds the block it means though no heading reads it. The
 list is the one Cmd+F shows, as long, with X and the anchors left out as
 before; with nothing typed, the blocks edited last, as every picker opens.
+Kept since to the blocks X reaches (What Connect… offers, below).
 `searchBlockItems` takes the search it reads, and the other pickers keep
 `searchBlocks`. The question, the answer page and the file are unchanged.
 
@@ -654,6 +657,55 @@ opening list holds, to leave before it reads the first entry. On the same
 build the old picker's search (`search_blocks`) lists nothing for the
 phrase, and Cmd+F's lists the first bream, the two lists of fish recipes
 and the second bream.
+
+## What Connect… offers (2026-10-20)
+
+Your word, using it: "i find it frustrating to select Connect… on a row and then having to pick from a list of *all* the nodes. it feels like trial and error and most of the time it leads nowhere. can't we filter that list to nodes that effectively do have some connecition?"
+
+**Measured** on a copy of showoff.org (5,907 blocks): the blocks a question
+from a node reaches within the hop cap, by the search's own rules, number
+34 at the median, 875 at the most, and none for some (Avelino Ferreira
+Torres); read in under 1 ms a node once the graph is read (24 ms). Checked
+against the search on 72 pairs, half inside and half outside: inside, the
+search found a path every time, outside, none. The picker's call takes 15
+to 23 ms on the copy, the graph's read included, and a typed query of
+three letters or more asks the meaning index besides.
+
+**Your answers** (2026-10-20), each the recommendation: connected means by
+what you wrote; with nothing typed, those edited last first, with nothing
+new on a row.
+
+**What it does.** Connect…'s picker offers only the blocks a question from
+X finds a path to by what you wrote (`reachable`, `trail-search.ts`, the
+search's own hop rules: a closed block an end, never passed through; a
+crowded relation passed by X alone; six hops). Structure is never offered:
+an anchor, a year, month or day, a tag node, a container, as TQ1's picker
+never offered a day. With nothing typed, the blocks edited last
+(`recentBlocks`, kept to the set); typing searches them as Cmd+F searches
+the workspace (`searchAll` with a scope: the names, every tier of the text
+search, the tag tier, and the meaning index, whose worker scans those
+blocks alone, its hits checked again). `connectCandidates`
+(`trail-candidates.ts`) reads the graph for each query, with no cache:
+measured, none is needed.
+
+**What it gives up.** A pair that only meaning joins is never offered, so
+the answer page's "No explicit path joins them. The closest by meaning:"
+shows only on a kept trail's Answer again, once what joined its ends is
+gone. Meaning hops still join a pair you wrote a way between, as paths of
+their own beside it.
+
+**States**: nothing typed, the connected blocks edited last; X reaching
+nothing, "Nothing connects to it within 6 hops." in the picker's empty
+line; a query, Cmd+F's list for it among the connected blocks; nothing
+among them, "No connected blocks match.". **Motion**: nothing new; the
+list changes as the picker's does.
+
+**Tests**: `trail-search.test.ts`, the set against the search block by
+block from nine nodes (a crowded relation and the hop cap among them), the
+offer with no structure, a query kept to the set, and the meaning index
+asked within it; `e2e/connect-trail.spec.ts`, a row reaching nothing, the
+two blocks Carolina reaches, a query with no connected match, the meaning
+path beside the explicit one, and Answer again after the joining row goes.
 
 ## The evaluation
 

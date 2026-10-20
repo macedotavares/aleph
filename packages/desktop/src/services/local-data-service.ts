@@ -254,6 +254,8 @@ export interface LocalDataService {
   getInverseRelations(blockId: string): Promise<InverseRelation[]>
   /** The blocks closest to a page in meaning that nothing ties to it (RB1). */
   getRelated(blockId: string): Promise<RelatedBlocks>
+  /** Connect…'s picker: the blocks a question from `from` reaches by what you wrote, for what is typed. */
+  connectCandidates(from: string, query: string, limit: number): Promise<BlockWithPlacement[]>
   /** "Connect X to Y": the paths between two blocks, a few that differ (TQ1). */
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>): Promise<TrailAnswer>
   keepTrail(request: KeepTrailRequest): Promise<KeptTrail>
@@ -543,6 +545,7 @@ class ElectronLocalDataService implements LocalDataService {
   replaceTag(old: string, next: string) { return touchesLibrary(ipc.replaceTag(old, next)) }
   getInverseRelations(blockId: string) { return ipc.getInverseRelations(blockId) }
   getRelated(blockId: string) { return ipc.getRelated(blockId) }
+  connectCandidates(from: string, query: string, limit: number) { return ipc.connectCandidates(from, query, limit) }
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return ipc.connectTrail(from, to, dismissed) }
   keepTrail(request: KeepTrailRequest) { return touchesLibrary(ipc.keepTrail(request)) }
   replaceTrailPath(request: ReplaceTrailPathRequest) { return touchesLibrary(ipc.replaceTrailPath(request)) }

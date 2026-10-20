@@ -1028,6 +1028,11 @@ export async function getRelated(blockId: string): Promise<RelatedBlocks> {
   return invoke<RelatedBlocks>('get_related', { blockId })
 }
 
+/** Connect…'s picker: the blocks a question from `from` reaches by what you wrote, for what is typed. */
+export async function connectCandidates(from: string, query: string, limit: number): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('connect_candidates', { from, query, limit })
+}
+
 /** "Connect X to Y": the paths between two blocks (TQ1), without the paths in `dismissed`, each by its stops (TQ3). */
 export async function connectTrail(from: string, to: string, dismissed: ReadonlyArray<readonly string[]> = []): Promise<TrailAnswer> {
   return invoke<TrailAnswer>('connect_trail', { from, to, dismissed })

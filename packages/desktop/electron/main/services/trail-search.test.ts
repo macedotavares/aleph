@@ -6,7 +6,9 @@
 // the hop cap holds; ties go by block id, so a question answers the same
 // each time; and each path listed is a way of its own. A dismissed path
 // (TQ3) leaves the answer with its near-copies, the others staying as they
-// were and the next way taking its place. Meaning hops (TQ2)
+// were and the next way taking its place. Connect…'s picker offers what a
+// question from X reaches, with no structure, and searches only that.
+// Meaning hops (TQ2)
 // join blocks close in meaning that nothing ties yet, from a semantic index
 // faked here over a few vectors.
 
@@ -22,7 +24,8 @@ import type { SemanticIndex } from './semantic-search.js'
 import { getTrailAnswer } from './trail-answer.js'
 import { readTrailGraph } from './trail-graph.js'
 import { addMeaningHops, meaningPairs } from './trail-meaning.js'
-import { cheapestPath, findPaths, nearest, pairKey } from './trail-search.js'
+import { connectCandidates } from './trail-candidates.js'
+import { cheapestPath, findPaths, nearest, pairKey, reachable } from './trail-search.js'
 import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
@@ -428,4 +431,46 @@ describe('meaning hops (TQ2)', () => {
     withCtx(async (ctx) => {
       expect(await getTrailAnswer(ctx, SOUP_A, SOUP_B)).toEqual(await getTrailAnswer(ctx, SOUP_A, SOUP_B))
     }, fakeIndex()))
+})
+
+describe("Connect…'s picker: what a question reaches", () => {
+  it('reaches what the search finds a path to, and nothing else', () =>
+    withCtx(async (ctx) => {
+      const graph = readTrailGraph(ctx)
+      const all = ctx.db.prepare('SELECT id FROM blocks').pluck().all() as string[]
+      for (const from of [CAROL, X, P, LONE, DAY_ROW_1, FAN_FROM, NEAR_FROM, CHAIN[0]!, ACME]) {
+        const reach = reachable(graph, from)
+        for (const to of all) {
+          if (to !== from) expect([from, to, reach.has(to)]).toEqual([from, to, cheapestPath(graph, from, to) !== null])
+        }
+      }
+    }))
+
+  it('offers what X reaches, with no structure, and searches only that', () =>
+    withCtx(async (ctx) => {
+      const ids = async (from: string, query: string) => (await connectCandidates(ctx, from, query, 10)).map((r) => r.block.id)
+      expect(new Set(await ids(CAROL, ''))).toEqual(new Set([MEET, id(24), AURORA, DUARTE]))
+      // The colleagues share a tag with Carolina, which joins nothing.
+      expect(await ids(CAROL, 'colleague')).toEqual([])
+      expect((await ids(CAROL, 'Duarte'))[0]).toBe(DUARTE)
+      // A row under a day reaches its day alone, and a day is structure.
+      expect(await ids(DAY_ROW_1, '')).toEqual([])
+      expect(await ids(LONE, 'other')).toEqual([])
+    }))
+
+  it('keeps the meaning search to what X reaches', () => {
+    let asked: readonly string[] | undefined
+    const semantic: SemanticIndex = {
+      ...fakeIndex(),
+      // A colleague out of reach, beside a block in reach.
+      search: async (_query, _limit, within) => {
+        asked = within
+        return [{ blockId: COLEGAS[0]!, score: 0.95 }, { blockId: AURORA, score: 0.9 }]
+      },
+    }
+    return withCtx(async (ctx) => {
+      expect((await connectCandidates(ctx, CAROL, 'the app', 10)).map((r) => r.block.id)).toEqual([AURORA])
+      expect(new Set(asked)).toEqual(new Set([MEET, id(24), AURORA, DUARTE]))
+    }, semantic)
+  })
 })

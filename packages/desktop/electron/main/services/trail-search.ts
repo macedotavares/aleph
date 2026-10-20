@@ -140,6 +140,30 @@ export function nearest(graph: TrailGraph, from: string, limit: number, keep: (i
   return out
 }
 
+/**
+ * Every block a question from `from` finds a path to by what you wrote
+ * (Connect…'s picker, your answer of 2026-10-20): within the hop cap, by the
+ * search's own rules, a closed block an end and never passed through.
+ */
+export function reachable(graph: TrailGraph, from: string): Set<string> {
+  const seen = new Set<string>([from])
+  let level = [from]
+  for (let h = 0; h < TRAIL_CONFIG.maxHops && level.length > 0; h++) {
+    const next: string[] = []
+    for (const node of level) {
+      if (node !== from && graph.closed.has(node)) continue
+      forEachHop(graph, node, node === from, false, (to) => {
+        if (seen.has(to)) return
+        seen.add(to)
+        next.push(to)
+      })
+    }
+    level = next
+  }
+  seen.delete(from)
+  return seen
+}
+
 /** How the search reached a label: from where, by which hop, at what plain cost. */
 interface Step {
   prev: string
