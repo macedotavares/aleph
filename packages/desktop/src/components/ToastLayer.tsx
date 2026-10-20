@@ -1,28 +1,39 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { currentToast, dismissToast, subscribeToast, TOAST_HOLD_MS } from '../lib/toast.js'
+import { formatKeys } from '../lib/actions.js'
+import { eventMatches } from '../lib/keymap.js'
+import { currentToast, dismissToast, subscribeToast, TOAST_HOLD_MS, type ToastAction } from '../lib/toast.js'
 
 // The toast (design-system D103): at the bottom centre of the window, in the
 // overlay floor's glass (D38). It rises 8px and fades in over `base`,
 // holds for 3 s, and fades out over `slow`; a new one while it shows takes
 // its text in place and holds again, fading back if it had begun to leave.
-// Under reduced motion it fades, with no rise. It takes no pointer and no
-// focus: it says, and asks nothing.
+// Under reduced motion it fades, with no rise. It takes no focus.
+//
+// A toast with actions asks (the expansion guard, 2026-10-20): it holds
+// until it's answered and takes the pointer for its buttons. A press of an
+// action's button or keys runs it; any other key, or a press elsewhere,
+// sends the toast away and does what it always does. The buttons keep the
+// caret where it was, so the keys still reach the row it's in.
 
 /** Past the fade out, in case its transition never ends (a hidden window). */
 const LEAVE_FALLBACK_MS = 600
+
+/** Keys that are only a modifier: held on the way to a chord, they answer nothing. */
+const MODIFIERS = new Set(['Meta', 'Control', 'Alt', 'Shift', 'CapsLock', 'Fn'])
 
 export function ToastLayer() {
   const toast = useSyncExternalStore(subscribeToast, currentToast)
   const [leaving, setLeaving] = useState(false)
   const id = toast?.id ?? null
+  const asks = toast !== null && toast.actions.length > 0
 
   useEffect(() => {
     setLeaving(false)
-    if (id === null) return
+    if (id === null || asks) return
     const hold = window.setTimeout(() => setLeaving(true), TOAST_HOLD_MS)
     return () => window.clearTimeout(hold)
-  }, [id])
+  }, [id, asks])
 
   useEffect(() => {
     if (!leaving || id === null) return
@@ -30,17 +41,65 @@ export function ToastLayer() {
     return () => window.clearTimeout(gone)
   }, [leaving, id])
 
+  // What answers a toast that asks. At the window, ahead of the rows: an
+  // action's keys are the toast's while it shows, and run nothing else.
+  useEffect(() => {
+    if (toast === null || toast.actions.length === 0 || leaving) return
+    const onKey = (e: KeyboardEvent) => {
+      if (MODIFIERS.has(e.key)) return
+      const action = toast.actions.find((a) => eventMatches(a.keys, e))
+      if (action === undefined) {
+        setLeaving(true)
+        return
+      }
+      e.preventDefault()
+      e.stopPropagation()
+      answer(action)
+    }
+    const onPress = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest('.toast') !== null) return
+      setLeaving(true)
+    }
+    const answer = (action: ToastAction) => {
+      setLeaving(true)
+      action.run()
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointerdown', onPress, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('pointerdown', onPress, true)
+    }
+  }, [toast, leaving])
+
   if (toast === null) return null
   return createPortal(
     <div
-      className={`toast${leaving ? ' is-leaving' : ''}`}
+      className={`toast${asks ? ' toast--asks' : ''}${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
       onTransitionEnd={(e) => {
-        if (leaving && e.propertyName === 'opacity') dismissToast(toast.id)
+        if (leaving && e.propertyName === 'opacity' && e.target === e.currentTarget) dismissToast(toast.id)
       }}
     >
-      {toast.text}
+      {asks ? <span className="toast-text">{toast.text}</span> : toast.text}
+      {toast.actions.map((action) => (
+        <button
+          key={action.label}
+          type="button"
+          className="btn btn--ghost toast-action"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (leaving) return
+            setLeaving(true)
+            action.run()
+          }}
+        >
+          {action.label}
+          <kbd className="toast-action-keys">{formatKeys(action.keys)}</kbd>
+        </button>
+      ))}
     </div>,
     document.body,
   )

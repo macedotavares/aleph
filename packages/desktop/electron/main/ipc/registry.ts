@@ -190,6 +190,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_child_under: (c, x) => placements.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => placements.getChildrenOf(c, a(x, 'parentIds')),
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
+  count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
     placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), a(x, 'isReference')),
   move_placement: (c, x) =>

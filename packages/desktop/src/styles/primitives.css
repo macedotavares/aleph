@@ -466,6 +466,37 @@
   opacity: 0;
 }
 
+/* A toast that asks (the expansion guard): its line, then its actions,
+   ghost buttons with their keys, inside the pill. It takes the pointer for
+   them, and a little more room, so the line isn't cut for the buttons. */
+.toast.toast--asks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(720px, calc(100vw - 2 * var(--space-6)));
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  pointer-events: auto;
+}
+
+.toast-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-action {
+  flex: none;
+  height: 24px;
+  border-radius: var(--radius-round);
+  color: var(--ink);
+}
+
+.toast-action-keys {
+  font: inherit;
+  font-weight: var(--weight-regular);
+  color: var(--ink-faint);
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

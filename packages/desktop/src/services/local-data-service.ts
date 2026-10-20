@@ -165,6 +165,8 @@ export interface LocalDataService {
   getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
   /** Which of `placementIds` sit in the page of `rootId`, rows on screen or not. */
   placementsUnder(rootId: string, placementIds: string[]): Promise<string[]>
+  /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */
+  countRowsUnder(blockIds: string[]): Promise<number>
   createPlacement(
     blockId: string,
     parentId: string | null,
@@ -464,6 +466,7 @@ class ElectronLocalDataService implements LocalDataService {
   getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
+  countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
     const call = touchesLibrary(ipc.createPlacement(blockId, parentId, position, isReference), blockId)
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call

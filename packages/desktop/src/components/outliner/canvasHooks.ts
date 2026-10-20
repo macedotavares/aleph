@@ -39,6 +39,8 @@ import { markTouched } from '../../lib/undo-mark.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
 import { COLLAPSE_ALL_EVENT } from '../../lib/collapse-all.js'
+import { GUARD_ROWS, guardText } from '../../lib/expansion-guard.js'
+import { showToast } from '../../lib/toast.js'
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
 // drag; rows whose bounding box intersects the rectangle become selected.
@@ -1209,7 +1211,19 @@ export function useOutlinerShortcuts(
       ctxRef.current.setManyCollapsed([{ key, collapsed }])
     }
 
+    // The steps of Cmd+Opt+→ and ← in order: each waits for the one before
+    // it to land and its rows to render, so two quick presses open two
+    // levels. An expansion waits on the main process for the guard's count.
+    let stepping: Promise<void> = Promise.resolve()
+    const rendered = () => new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+      setTimeout(resolve, 50)
+    })
     function progressive(direction: 'expand' | 'collapse') {
+      stepping = stepping.then(() => step(direction)).then(rendered, rendered)
+    }
+
+    async function step(direction: 'expand' | 'collapse'): Promise<void> {
       const rows = rowsInContainer()
       if (rows.length === 0) return
       const depths = rows.map(r => r.depth)
@@ -1243,14 +1257,36 @@ export function useOutlinerShortcuts(
         // Open every row at the deepest currently-rendered level. Their
         // children — depth+1 — become visible. Setting collapsed=false on
         // a leaf is a no-op for visibility; the set entry sits harmlessly.
-        const updates: Array<{ key: string; collapsed: boolean }> = []
-        rows.forEach((row, i) => {
-          if (depths[i] !== maxDepth || row.stayOpen) return
-          const key = row.placementId
-          if (key === null) return
-          updates.push({ key, collapsed: false })
-        })
-        if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
+        const opening = rows.filter((row, i) => depths[i] === maxDepth && !row.stayOpen && row.placementId !== null)
+        if (opening.length === 0) return
+        const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: row.placementId!, collapsed: false })))
+        // A step that would show more rows than Aleph shows at ease asks
+        // first (docs/plans/expansion-guard.md): the toast's Proceed takes
+        // it, on its button or these same keys; Hoist into this row opens
+        // the caret's row as its page instead.
+        const blockIds = opening.map((row) => row.blockId).filter((id): id is string => id !== null)
+        let count: number
+        try {
+          count = await localDataService.countRowsUnder(blockIds)
+        } catch {
+          open()
+          return
+        }
+        if (count <= GUARD_ROWS) {
+          const before = rowsInContainer().length
+          open()
+          // The next step reads the rows this one shows: wait for them to
+          // reach the model, their children fetched, or give up after a
+          // while (a level of leaves shows nothing new).
+          const until = performance.now() + 500
+          while (rowsInContainer().length === before && performance.now() < until) await rendered()
+          return
+        }
+        const caret = focusedRow()
+        showToast(guardText(count), [
+          { label: 'Proceed', keys: 'Mod+Alt+ArrowRight', run: open },
+          ...(caret?.blockId != null ? [{ label: 'Hoist into this row', keys: 'Mod+.', run: hoistFocused }] : []),
+        ])
       } else {
         // Close every row whose direct children are currently visible at
         // the deepest such depth — the horizon moves up one level. Walk

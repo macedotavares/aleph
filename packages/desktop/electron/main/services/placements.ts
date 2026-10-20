@@ -2494,6 +2494,31 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
 }
 
 /**
+ * How many rows opening `blockIds` puts on screen: each block's children and
+ * its fields' values, which its open row lists under it. What the expansion
+ * guard weighs before a step of Cmd+Opt+→ (docs/plans/expansion-guard.md):
+ * a tagged row's values cost as much to show as its children. A trashed
+ * block's rows aren't listed, so they aren't counted.
+ */
+export function countRowsUnder(ctx: Ctx, blockIds: readonly string[]): number {
+  if (blockIds.length === 0) return 0
+  const ids = JSON.stringify([...new Set(blockIds)])
+  const children = statement(
+    ctx.db,
+    'SELECT COUNT(*) FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
+      'AND block_id NOT IN (SELECT block_id FROM trash)',
+    { pluck: true },
+  ).get(ids) as number
+  const values = statement(
+    ctx.db,
+    'SELECT COUNT(*) FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id ' +
+      'WHERE bp.block_id IN (SELECT value FROM json_each(?))',
+    { pluck: true },
+  ).get(ids) as number
+  return children + values
+}
+
+/**
  * Which of `placementIds` sit in the page of `rootId`: under the page's own
  * block, or under any row below it, through any of a row's places, as the
  * outline draws children wherever their row shows. What Collapse All folds

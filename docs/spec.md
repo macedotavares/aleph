@@ -2295,7 +2295,11 @@ into the next bullet on the way, as Logseq's bullet-threading plugin draws
 it; a selection of rows shows none.
 
 Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
-Cmd+Opt+← expand or collapse one level at a time across the view; Cmd+.
+Cmd+Opt+← expand or collapse one level at a time across the view; a level
+that would show more than 1,000 rows (children and field values) asks
+first, in a toast, with Proceed (the same keys again) and Hoist into this
+row (Cmd+.), any other key or press sending it away (2026-10-20,
+`docs/plans/expansion-guard.md`); Cmd+.
 hoists and Cmd+Shift+. goes up a level. Collapse all, on the palette with
 no keys of its own (Settings › Shortcuts can give it some), folds every row
 of the page in front, a hoisted row's, a day's or the continuous
