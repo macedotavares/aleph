@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { generateKeyBetween, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { TRAIL_KIND, generateKeyBetween, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -50,6 +50,7 @@ import { loadTagChildren, type PendingChildren } from '../services/tag-children.
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
+import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 
 export interface LoadOptions {
   /**
@@ -120,6 +121,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'tag_properties',
       'property_definitions',
       'block_search_queries',
+      'block_trails',
       'tag_colors',
       'tag_extends',
       'tag_tasks',
@@ -641,6 +643,8 @@ function loadBlockTree(
     if (block.kind === 'search' && block.queryJson !== null) {
       insertSearchQuery.run(blockId, block.queryJson, now)
     }
+    // A trail's question (TQ3), from its drawer.
+    if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, now)
 
     for (const tag of block.tags) insertTag.run(blockId, tag, now)
 

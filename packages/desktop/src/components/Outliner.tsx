@@ -4,7 +4,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, TEMPLATE_KIND, TRAIL_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -25,6 +25,7 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { RelatedSection } from './RelatedSection.js'
+import { TrailAgainSection } from './TrailAgainSection.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
@@ -1804,6 +1805,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             onHoist={hoist}
             listsCalendar={isCalendar && calendarDepth <= 2}
           />
+        )}
+        {hoistedBlockId !== rootId && hoistedBlock?.kind === TRAIL_KIND && (
+          // A trail's question asked live, under its rows (TQ3).
+          <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
         )}
         {hoistedBlockId !== rootId && (
           <ReferencesSection

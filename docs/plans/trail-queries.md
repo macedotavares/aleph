@@ -6,7 +6,7 @@ Claude session, with no access to this repository
 own, and your answers to four rounds of questions the same evening.
 
 **Status: planned 2026-10-18, every question answered. Phase 1, after
-RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 2026-10-20; TQ3 and TQ4 are not
+RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 and TQ3 2026-10-20; TQ4 is not
 built.**
 
 ## The idea
@@ -425,6 +425,119 @@ stage waits for your answers.
    new question starting fresh; a trail's Answer again starting fresh too.
    The other way: dismissed hops kept in the trail's drawer (`:SKIP:`), so
    Answer again leaves them out.
+
+**Your answers** (2026-10-20), each the recommendation: `:FROM:` and
+`:TO:` stay in the drawer and follow a rename as a value's label does;
+after Keep the answer page stays, Keep turning to "Kept", which opens the
+trail, with the toast "Kept on today's day"; Keep at the right of each
+result's disclosure line, Dismiss in a hop row's action slot, shown on
+hover, "Dismiss this hop"; a dismissal lasts the page's session.
+
+## TQ3 — The trail (planned 2026-10-20)
+
+**The index.** One table, `block_trails` (migration v10), a trail's
+question as a search node's query is `block_search_queries`: the block,
+`from_id` and `from_label`, `to_id` and `to_label`. The loader fills it
+from a `:KIND: trail` heading's `:FROM:` and `:TO:` (`FROM` and `TO` join
+the reserved keys); a value that isn't an `id:` link keeps its text as the
+label with no id, and is written back as it was. The writer reads it, its
+trigger beside the queries'. Everything that copies a search node's query
+copies a trail's question with it: a paste, a Duplicate, a template's
+copies, a version restored from History. A block named by a trail's
+question counts as referenced for the Library's filing, as one a saved
+search names does.
+
+**Labels.** `relabelRename` relabels a trail's ends as it does a mention:
+a label equal to the old name follows it, any other is yours; its receipt
+carries them (`trails`), and undo puts them back.
+
+**Keep** (main, `services/trail-keep.ts`) builds the trail as the file
+writes it, the heading, its drawer and one row per stop, and pastes it at
+the end of today's day through the paste of rows: one transaction, one
+undo step (`pasteRows`), redo with the same ids. A stop's row reads its
+hop's reason, an arrow and the stop's link labelled as a mention is; a
+meaning hop's reason carries its score ("close in meaning 0.91"). The
+first reads "from".
+
+**A trail's path** is its rows' first `id:` links, in order; a row with
+none (a note you added among them) is passed over. A result whose stops
+are a kept trail's is that trail's: on the answer page its Keep reads
+"Kept" and opens the newest such trail; on a trail's page it is the kept
+path.
+
+**The trail's page** is a row's page: its title, its rows, References.
+Under its rows, **Answer again**, a disclosure as Related is, folded until
+you open it, which asks the question live. Its results are the answer
+page's, drawn by the same component (`TrailResults`, rule §10): the kept
+path's group reads "· kept" and carries no Keep; the others' Keep replaces
+the trail's rows with that path in one undo step (a batch: the old rows
+to the Trash, with whatever you wrote under them, the new ones pasted).
+When no result is the kept path, a line says so: "The kept path is no
+longer among the answers."
+
+**Dismiss** sends the question again without the hops between the
+dismissed stop and the one before it, whichever edge they took: a field
+and a link between the same two blocks are one dismissal, so the answer
+never returns through the other. The page keeps its dismissals while it
+is open; the main process leaves their pairs out of the graph before the
+search (`getTrailAnswer`'s `skip`).
+
+Taken as defaults (Claude, 2026-10-20): Dismiss takes every hop between
+the two stops; a trail's path read from its rows' links; Answer again
+folded until opened; the rows a replace takes go to the Trash with what is
+under them; no `:HOPS:`, `:RESULTS:` or `:MEANING:` until something sets
+them; no bullet or role of its own for a trail.
+
+**States and motion** (design system, Motion):
+
+| State | What it shows | Motion |
+| --- | --- | --- |
+| Keep, at rest | "Keep", the entry button's look, right of the disclosure | none |
+| Keep, hovered or pressed | the button's hover and press | instant (rule 6) |
+| Kept | "Kept", the same button, opening the trail | text swaps at once (rule 6); the toast arrives on its own |
+| The trail, landing | its row last on today's day | as a pasted row arrives (rule 4, `base`) |
+| Dismiss | hidden; shown while the hop's row is hovered or holds focus | instant (rule 2) |
+| Re-asking after Dismiss | the answer stays as it is until the new one comes | none |
+| The new answer | a result gone leaves, one new arrives, the rest stay | exit fade at `quick`, the space closing on the row spring; entrance at `base` (rule 4); the first answer arrives with no entrance |
+| Answer again, opening | the disclosure grows once the answer is read | `CollapsibleBody` and `RevealGate` (rule 2) |
+| Replaced | the trail's rows swapped | rows leave and arrive as an edit's do (rule 4) |
+
+### As built (2026-10-20)
+
+As planned, with these choices and findings:
+
+- **A kept trail is no way of its own.** The first run of the e2e spec
+  found it: Keep's rows link X, the stops and Y, so asking again found
+  paths through the trail itself (four results after a Dismiss that should
+  leave one). The edge reader leaves out every trail and each row whose
+  every place is under one; a node placed under a trail as a clone keeps
+  its other places. A trail asked about as X or Y has no path.
+- **Where the code lives.** `services/trail-question.ts` holds the
+  question's table (read, written from the drawer, copied) and a trail's
+  path as its rows read; `services/trail-keep.ts` is Keep, the replace,
+  and the reads the pages take. The paste of rows takes headings Aleph
+  built (`pasteHeadings`), so a stop's label is never read as Org on the
+  way in ("Meeting :foo:" would have been tagged).
+- **Labels.** The drawer's ends take a mention's label (`blockLabel`), the
+  label the stop rows' links carry, so one rename moves both, through
+  `rewriteTrailLabels` beside the mentions' and the values'; other names
+  move them too.
+- **The replace** takes each row with `deleteRendering`, and the renderer
+  records Delete's own commands and the paste in one batch
+  (`recordReplaceTrailPath`).
+- **A trail turned into another kind** keeps its question in the session,
+  so undo turns it back whole; the readers check the kind, and the kept
+  index's open settles the row away (`settleTrails`), which
+  `kept-index.test.ts` holds.
+- **Answer again** joins the page's row order at its own rank
+  (`RANK.answerAgain`, between the rows and References), as Related does;
+  the answer page keeps its own outline. One view draws both
+  (`TrailAnswerView`).
+- **The file.** `:FROM:` and `:TO:` follow `:QUERY:` in the drawer; `FROM`
+  and `TO` are reserved keys, so a field named From writes `from@…`. Read
+  in batch Emacs (31.1, Org 9.8.7): `org-entry-get` reads each end whole,
+  `C-c C-o` on its line follows the link, and each stop row's link is an
+  `id:` link.
 
 ## The evaluation
 

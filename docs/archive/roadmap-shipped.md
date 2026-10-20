@@ -2023,3 +2023,21 @@ ways. Two answers of the author's settled before code: meaning hops join
 X's side to Y's side, per question with no table (a workspace-wide top-k
 measured 7.6 s to build on 4,719 vectors), and the author names the pairs.
 
+## Phase 1, TQ3 — the trail node and Keep (✅ shipped 2026-10-20)
+
+Moved from `docs/roadmap.md`'s TQ section when it shipped:
+
+| TQ3 | The trail node, its file shape, Keep, Answer again and Dismiss | M | Planned |
+
+What shipped (`docs/plans/trail-queries.md`, TQ3 and its As built): Keep
+on a result of Connect… makes a trail last on today's day, "X → Y",
+`:KIND: trail` with the question in its drawer (`:FROM:`, `:TO:`, indexed
+in `block_trails`, migration v10) and a row per stop reading its hop, all
+through the paste of rows, one undo step. The answer page stays, the
+result reading Kept; Dismiss on a hop's row asks again without the hops
+between its stops; a trail's page asks again under its rows, and Keep there
+replaces the path in one undo step. The ends follow renames as mentions do.
+A kept trail and its rows are left out of the graph, found by the e2e spec.
+Four answers of the author's settled before code, each the recommendation:
+the drawer keys following renames, the page staying after Keep, where Keep
+and Dismiss sit, and a dismissal lasting the page's session.

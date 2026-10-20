@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ClearedTemplateMark, Clipping, InverseRelation, RelatedBlocks, ReplacedTag, TrailAnswer, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1028,9 +1028,29 @@ export async function getRelated(blockId: string): Promise<RelatedBlocks> {
   return invoke<RelatedBlocks>('get_related', { blockId })
 }
 
-/** "Connect X to Y": the paths between two blocks (TQ1). */
-export async function connectTrail(from: string, to: string): Promise<TrailAnswer> {
-  return invoke<TrailAnswer>('connect_trail', { from, to })
+/** "Connect X to Y": the paths between two blocks (TQ1), without the hops between each pair in `skip` (TQ3). */
+export async function connectTrail(from: string, to: string, skip: ReadonlyArray<readonly [string, string]> = []): Promise<TrailAnswer> {
+  return invoke<TrailAnswer>('connect_trail', { from, to, skip })
+}
+
+/** Keep a path as a trail on today's day (TQ3). */
+export async function keepTrail(request: KeepTrailRequest): Promise<KeptTrail> {
+  return invoke<KeptTrail>('keep_trail', { request })
+}
+
+/** A trail's rows give way to another path (TQ3, Answer again's Keep). */
+export async function replaceTrailPath(request: ReplaceTrailPathRequest): Promise<ReplacedTrailPath> {
+  return invoke<ReplacedTrailPath>('replace_trail_path', { request })
+}
+
+/** A trail's question and its path as its rows read, or null. */
+export async function getTrail(id: string): Promise<TrailRecord | null> {
+  return invoke<TrailRecord | null>('get_trail', { id })
+}
+
+/** The trails asking "connect `from` to `to`", the newest first. */
+export async function getKeptTrails(from: string, to: string): Promise<TrailRecord[]> {
+  return invoke<TrailRecord[]>('get_kept_trails', { from, to })
 }
 
 /** Replace a tag with another, the merge in one write (docs/plans/tag-deletion.md). */

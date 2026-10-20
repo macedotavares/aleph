@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, SidebarSettings, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, KeepTrailRequest, ReplaceTrailPathRequest, SidebarSettings, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -532,7 +532,19 @@ export class RecordedLocalDataService implements LocalDataService {
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
   getInverseRelations(blockId: string) { return this.raw.getInverseRelations(blockId) }
   getRelated(blockId: string) { return this.raw.getRelated(blockId) }
-  connectTrail(from: string, to: string) { return this.raw.connectTrail(from, to) }
+  connectTrail(from: string, to: string, skip?: ReadonlyArray<readonly [string, string]>) { return this.raw.connectTrail(from, to, skip) }
+  getTrail(id: string) { return this.raw.getTrail(id) }
+  getKeptTrails(from: string, to: string) { return this.raw.getKeptTrails(from, to) }
+  // Keep is a paste of the trail's rows (TQ3): undo takes the trail back, redo
+  // puts it back with the same ids.
+  async keepTrail(request: KeepTrailRequest) {
+    const kept = await this.raw.keepTrail(request)
+    push({ kind: 'pasteRows', receipt: kept.pasted.receipt }, kept.trailId)
+    return kept
+  }
+  // Answer again's Keep goes through `recordReplaceTrailPath` (record.ts):
+  // the rows Delete took and the paste are one step.
+  replaceTrailPath(request: ReplaceTrailPathRequest) { return this.raw.replaceTrailPath(request) }
   clearTemplateMarks(blockIds: string[]) { return this.raw.clearTemplateMarks(blockIds) }
   restoreTemplateMarks(marks: ClearedTemplateMark[]) { return this.raw.restoreTemplateMarks(marks) }
   // Recorded by the caller, which owns the receipt — see `bindTypedFieldRow`

@@ -156,7 +156,7 @@ describe('historyStore', () => {
     // docs/plans/clones-pills-links.md: a step that learned what its rename's
     // labels changed puts back exactly that, and relabels nothing itself.
     it("puts back a rename's labels from the step, and relabels nothing on its own", async () => {
-      const receipt = { blockId: 'b1', content: 'after', texts: [{ id: 'm', before: 'x [[id:b1][before]]', after: 'x [[id:b1][after]]' }], values: [], names: null }
+      const receipt = { blockId: 'b1', content: 'after', texts: [{ id: 'm', before: 'x [[id:b1][before]]', after: 'x [[id:b1][after]]' }], values: [], trails: [], names: null }
       historyStore.run({ kind: 'updateBlock', blockId: 'b1', before: 'before', after: 'after', beforeKind: null, afterKind: null, labels: [receipt] })
       await historyStore.undo()
       expect(recorder.calls).toContainEqual({ method: 'updateBlock', args: ['b1', 'before', null, { keepLabels: true }] })

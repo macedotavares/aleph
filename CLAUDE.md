@@ -199,7 +199,9 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    blocks, calendar years, months and days, containers, definitions and
    anchors alike. The drawer then carries whatever else the block has, in a
    fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
-   `docs/plans/other-names.md`), `:KIND:`, `:QUERY:`, `:NOTER_PAGE:` (a
+   `docs/plans/other-names.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
+   (a trail's question, each a link, `docs/plans/trail-queries.md`),
+   `:NOTER_PAGE:` (a
    clipping's place in its PDF, org-noter's location) and `:NOTER_DOCUMENT:`
    (the PDF a clipping came from, kept on the clipping and on the row it was
    made under, and on any heading that names one,

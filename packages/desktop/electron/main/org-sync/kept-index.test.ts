@@ -40,6 +40,7 @@ import { copyRows } from '../services/rows-clipboard.js'
 import { parseOrgDate, type PasteReceipt } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
+import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
@@ -127,6 +128,10 @@ function snapshot(db: Database) {
   const trash = all<{ block_id: string }>(
     'SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM blocks) ORDER BY 1',
   ).map(r => r.block_id)
+  // A trail's question (TQ3), as its drawer names it.
+  const trails = all<Record<string, unknown>>(
+    'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
+  )
   // A list's view (V1), as the file names it.
   const views = all<Record<string, unknown>>(
     'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ORDER BY 1',
@@ -152,6 +157,7 @@ function snapshot(db: Database) {
     values,
     hidden,
     views,
+    trails,
     trash,
     settings,
     search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
@@ -490,6 +496,28 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.blocks.filter(b => b['kind'] === 'code').map(b => b['code_header'])).toContain('python :results output')
     // The template row's copy on the project is a code block too.
     expect(kept.blocks.filter(b => b['kind'] === 'code' && b['content'] === 'echo one\necho two')).toHaveLength(2)
+  })
+
+  it('after trails: kept, an end renamed, one turned into text, one with its path replaced (TQ3)', () => {
+    const path = { stops: [MENTION, PERSON], hops: [{ kind: 'link' as const, reason: 'mentions' }] }
+    const { path: opened, kept, rebuilt } = session(
+      ctx => {
+        keepTrail(ctx, { from: MENTION, to: PERSON, path })
+        const second = keepTrail(ctx, { from: MENTION, to: PERSON, path })
+        updateBlock(ctx, PERSON, 'Ana Lima', null)
+        setBlockKind(ctx, second.trailId, null)
+      },
+      ctx => {
+        const [trail] = ctx.db.prepare("SELECT id FROM blocks WHERE kind = 'trail'").pluck().all() as string[]
+        replaceTrailPath(ctx, {
+          trailId: trail!,
+          path: { stops: [MENTION, PERSON], hops: [{ kind: 'meaning', reason: 'close in meaning', score: 0.93 }] },
+        })
+      },
+    )
+    expect(opened).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.trails).toEqual([expect.objectContaining({ from_id: MENTION, to_id: PERSON, to_label: 'Ana Lima' })])
   })
 
   it('after clippings from a PDF: made out of page order, one cloned, one turned back, one trashed (MD2)', () => {

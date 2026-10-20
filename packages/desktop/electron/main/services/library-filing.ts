@@ -239,7 +239,7 @@ function clippedFromOutside(db: Database, blockId: string, live: Set<string>): b
   return clippings.some(id => (parentsOf.all(id) as string[]).some(pid => !inside.has(pid) && live.has(pid)))
 }
 
-/** Content links, property values, saved searches and clippings that name it. */
+/** Content links, property values, saved searches, trails and clippings that name it. */
 function isReferenced(db: Database, blockId: string, live: Set<string>): boolean {
   if (linkedFromContent(db, blockId, live)) return true
   if (clippingsOfFile(db, blockId, live).length > 0) return true
@@ -250,7 +250,10 @@ function isReferenced(db: Database, blockId: string, live: Set<string>): boolean
   const searches = statement(db, 'SELECT block_id FROM block_search_queries WHERE instr(query_json, ?) > 0', PLUCK).all(
     blockId,
   ) as string[]
-  return searches.some(id => live.has(id))
+  if (searches.some(id => live.has(id))) return true
+  // A trail's question names its two ends (TQ3).
+  const trails = statement(db, 'SELECT block_id FROM block_trails WHERE ? IN (from_id, to_id)', PLUCK).all(blockId) as string[]
+  return trails.some(id => live.has(id))
 }
 
 /** A Library placement for `blockId`, at the end: the rule's own write. */

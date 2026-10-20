@@ -1551,8 +1551,8 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.
-- **Kind**: is or is not a search node, a code block or a quote, read
-  from the block's `:KIND:`; or a link, a number or a date, read from
+- **Kind**: is or is not a search node, a code block, a quote or a trail,
+  read from the block's `:KIND:`; or a link, a number or a date, read from
   its text (FD3, 2026-10-09, `docs/plans/fields.md`): a date is an Org
   timestamp or a link to a day, a link any other link (a node, a file, the
   web), a number the whole text a number. In the `:QUERY:` JSON it is
@@ -3056,10 +3056,24 @@ values from the other side. Under References sits Related (§11.17).
   path joins them. The closest by meaning:") and shows the best path by
   meaning alone; while the index builds, a line says meaning hops may be
   missing. With no semantic index the answer has explicit paths only. The
-  answer is read once, when the page opens. Not built: Keep, the trail node
-  (`:KIND: trail`) on today's day with the question in its drawer and each
-  stop a row reading the hop into it, Dismiss and Answer again (TQ3); Y as
-  a concept (TQ4).
+  answer is read when the page opens, and again after a dismissal.
+  Built (TQ3, 2026-10-20): **Keep**, at the right of each result's line,
+  keeps the path as a trail, a node last on today's day titled "X → Y":
+  `:KIND: trail`, the question in its drawer (`:FROM:` and `:TO:`, each a
+  link whose label follows a rename as a mention's does), and each stop a
+  row reading the hop into it, an arrow and the stop's link ("from →
+  Carolina Pires", "Reuniões → Kickoff Aurora", a meaning hop with its
+  score). The page stays: the result's button reads Kept, which opens the
+  trail, and a toast says "Kept on today's day"; a result whose stops a
+  kept trail holds reads Kept whenever the page opens. **Dismiss**, on a
+  hop's row while it is hovered, asks again without any hop between its
+  two stops, for as long as the page is open. A trail's page is a row's
+  page, and under its rows **Answer again**, folded until opened, asks the
+  question live: the kept path's line reads "· kept", and another's Keep
+  replaces the trail's rows with that path in one undo step, each row
+  taken as Delete takes it. A kept trail and its own rows are no way of
+  their own: an answer never passes through them. Kind finds trails
+  (§6.7). Not built: Y as a concept (TQ4).
 - **The activity log.** Aleph records where you go and what you do there,
   in `activity.db` beside the index: a file of its own, which no rebuild
   touches, and never the workspace file. Each view with the gesture that
@@ -3775,8 +3789,10 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :CREATED: [YYYY-MM-DD Dow HH:MM]        local time
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
-:KIND: search|code|quote|fields|template|options|value
+:KIND: search|code|quote|trail|fields|template|options|value
 :QUERY: <one-line JSON>                 search nodes
+:FROM: [[id:<uuid>][X]]                 a trail's question (§11.15)
+:TO: [[id:<uuid>][Y]]
 :SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
 :GROUP: field <key>                     a list's groups
 :FILTER: hide-done                      a list's filter
@@ -3795,7 +3811,7 @@ A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
-QUERY SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
+QUERY FROM TO SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
 TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four

@@ -1,7 +1,7 @@
 // How a link's label follows its target (docs/plans/other-names.md).
 //
 // A mention is `[[id:X][label]]` and a value carries its label on its drawer
-// line. Nothing records whether a label follows the node: a label equal to
+// line, as a trail's `:FROM:` and `:TO:` do (TQ3). Nothing records whether a label follows the node: a label equal to
 // the node's main name follows renames of it, a label equal to one of its
 // other names follows edits of that name, and any other is the user's own.
 //
@@ -71,6 +71,27 @@ export function rewriteValueLabels(db: Database, id: string, from: string, to: s
   return rows.map((r) => ({ id: r.id, before: r.value, after: to }))
 }
 
+/** A trail's end, `:FROM:` or `:TO:`, whose label changed. */
+type TrailChange = { id: string; end: 'from' | 'to'; before: string; after: string }
+
+/**
+ * The trails whose question names `id` labelled `from` take `to`, as a
+ * mention's label does (TQ3, docs/plans/trail-queries.md). Returns each end
+ * it changed.
+ */
+export function rewriteTrailLabels(db: Database, id: string, from: string, to: string, now: number): TrailChange[] {
+  if (from === '' || from === to) return []
+  const touched: TrailChange[] = []
+  for (const end of ['from', 'to'] as const) {
+    const which = `WHERE ${end}_id = ? AND ${end}_label = ?`
+    const rows = statement(db, `SELECT block_id FROM block_trails ${which}`, { pluck: true }).all(id, from) as string[]
+    if (rows.length === 0) continue
+    statement(db, `UPDATE block_trails SET ${end}_label = ?, updated_at = ? ${which}`).run(to, now, id, from)
+    for (const trail of rows) touched.push({ id: trail, end, before: from, after: to })
+  }
+  return touched
+}
+
 /**
  * The block's main name went from `fromContent` to `toContent`: the labels
  * that followed it follow. Another name the main name now equals is
@@ -92,6 +113,7 @@ export function relabelRename(
   const valueTo = isCode ? codeTitle(toContent) : stripOrgLinks(toContent)
   const values = rewriteValueLabels(db, id, valueFrom, valueTo, now, true)
   const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
+  const trails = fromContent !== '' ? rewriteTrailLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
   const main = blockLabel(toContent, kind)
   const column = statement(db, 'SELECT aliases FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null
   const names = readNames(column)
@@ -101,8 +123,8 @@ export function relabelRename(
     statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
     namesChange = { before: column, after }
   }
-  if (texts.length === 0 && values.length === 0 && namesChange === null) return null
-  return { blockId: id, content: toContent, texts, values, names: namesChange }
+  if (texts.length === 0 && values.length === 0 && trails.length === 0 && namesChange === null) return null
+  return { blockId: id, content: toContent, texts, values, trails, names: namesChange }
 }
 
 /**
@@ -117,6 +139,14 @@ export function restoreLabels(ctx: Ctx, receipt: RelabelReceipt): void {
     for (const t of receipt.texts) text.run(t.before, now, t.id, t.after)
     const value = statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ? AND value = ?')
     for (const v of receipt.values) value.run(v.before, now, v.id, v.after)
+    for (const t of receipt.trails) {
+      statement(db, `UPDATE block_trails SET ${t.end}_label = ?, updated_at = ? WHERE block_id = ? AND ${t.end}_label = ?`).run(
+        t.before,
+        now,
+        t.id,
+        t.after,
+      )
+    }
     if (receipt.names !== null) {
       statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ? AND aliases IS ?').run(
         receipt.names.before,

@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, TagTaskSetting, TaskState } from '@aleph/shared'
+import type { BlockWithPlacement, DeletedRendering, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TagTaskSetting, TaskState } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
@@ -75,6 +75,19 @@ export async function recordDeleteRendering(
   position: string,
 ): Promise<void> {
   const done = await svc().deleteRendering(placementId)
+  await pushDeletedRendering(placementId, blockId, parentId, position, done)
+  // The rendering count dropped, so pill cells and clone bullets re-fetch.
+  bridgeBump([`block:${blockId}`])
+}
+
+/** The command a Delete that already ran leaves, as one step. */
+async function pushDeletedRendering(
+  placementId: string,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+  done: DeletedRendering,
+): Promise<void> {
   if (done.kind === 'detached' && done.unpinned !== null) {
     // The node's last place went, and its pin with it
     // (docs/plans/library-out-of-paths.md, §5): one step, so Undo puts both
@@ -99,8 +112,24 @@ export async function recordDeleteRendering(
   } else {
     historyStore.run({ kind: 'trashBlock', blockId }, blockId)
   }
-  // The rendering count dropped, so pill cells and clone bullets re-fetch.
-  bridgeBump([`block:${blockId}`])
+}
+
+/**
+ * Answer again's Keep (TQ3): the trail's rows give way to another path. The
+ * main process takes each row as Delete would and pastes the new ones in
+ * one transaction; here they are one step, so one Undo puts the old path
+ * back.
+ */
+export async function recordReplaceTrailPath(request: ReplaceTrailPathRequest): Promise<ReplacedTrailPath> {
+  const replaced = await svc().replaceTrailPath(request)
+  await historyStore.batch('replace-trail-path', async () => {
+    for (const row of replaced.removed) {
+      await pushDeletedRendering(row.placementId, row.blockId, request.trailId, row.position, row.done)
+    }
+    historyStore.run({ kind: 'pasteRows', receipt: replaced.pasted.receipt }, replaced.pasted.rows[0]?.blockId ?? null)
+  }, request.trailId)
+  bridgeBump()
+  return replaced
 }
 
 /**

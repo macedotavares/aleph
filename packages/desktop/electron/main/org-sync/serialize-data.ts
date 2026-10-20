@@ -36,6 +36,16 @@ import {
 } from '@aleph/org'
 import { readNames } from '../services/names.js'
 import { readShowFields, viewDrawerValues } from '../services/views.js'
+import { formatTrailEnd } from '../services/trail-question.js'
+
+/** A trail's question as `block_trails` holds it. */
+interface TrailRecordRow {
+  block_id: string
+  from_id: string | null
+  from_label: string
+  to_id: string | null
+  to_label: string
+}
 
 /**
  * Collect every `[[id:…` target in `content`.
@@ -224,8 +234,11 @@ export class SerializeModel {
   // full read always counted them.
   private readonly outContent = new Map<string, string[]>()
   private readonly outQuery = new Map<string, string[]>()
+  /** A trail's ends (TQ3), which are links too. */
+  private readonly outTrail = new Map<string, string[]>()
   private readonly contentCount = new Map<string, number>()
   private readonly queryCount = new Map<string, number>()
+  private readonly trailCount = new Map<string, number>()
   /** Per VALUE: `ownLine` asks for exactly one. */
   private readonly valueCount = new Map<string, number>()
   /** Template sources named by a live block. */
@@ -396,6 +409,12 @@ export class SerializeModel {
       .prepare(`SELECT block_id, query_json FROM block_search_queries WHERE 1${where('block_id')}`)
       .all() as Array<{ block_id: string; query_json: string }>) {
       this.addQuery(r.block_id, r.query_json, touched)
+    }
+
+    for (const r of db
+      .prepare(`SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails WHERE 1${where('block_id')}`)
+      .all() as TrailRecordRow[]) {
+      this.addTrail(r, touched)
     }
 
     // Tags, already ascending so the writer's suffix order is fixed.
@@ -599,6 +618,19 @@ export class SerializeModel {
     }
   }
 
+  // A trail's question (TQ3): its ends are links, so their blocks count as
+  // linked, as a query's targets do.
+  private addTrail(r: TrailRecordRow, touched: Set<string>): void {
+    this.data.trails.set(r.block_id, { from: formatTrailEnd(r.from_id, r.from_label), to: formatTrailEnd(r.to_id, r.to_label) })
+    const targets = [...new Set([r.from_id, r.to_id].filter((id): id is string => id !== null))]
+    if (targets.length === 0) return
+    this.outTrail.set(r.block_id, targets)
+    for (const t of targets) {
+      if (bump(this.trailCount, t, 1)) touched.add(t)
+      this.syncLinked(t)
+    }
+  }
+
   // Every ref target also counts as linked, with no trash filter: a value on
   // a trashed block still keeps its target alive.
   private addPropRow(holder: string, row: PropRowFact, touched: Set<string>): void {
@@ -648,6 +680,13 @@ export class SerializeModel {
       }
       this.outQuery.delete(id)
     }
+    if (d.trails.delete(id)) {
+      for (const t of this.outTrail.get(id) ?? []) {
+        if (bump(this.trailCount, t, -1)) touched.add(t)
+        this.syncLinked(t)
+      }
+      this.outTrail.delete(id)
+    }
 
     d.tags.delete(id)
 
@@ -679,7 +718,7 @@ export class SerializeModel {
 
   /** Every id reachable from an inline `[[id:` link, a query or a ref value. */
   private syncLinked(id: string): void {
-    if (this.contentCount.has(id) || this.queryCount.has(id) || this.valueCount.has(id)) this.data.linkedIds.add(id)
+    if (this.contentCount.has(id) || this.queryCount.has(id) || this.trailCount.has(id) || this.valueCount.has(id)) this.data.linkedIds.add(id)
     else this.data.linkedIds.delete(id)
   }
 

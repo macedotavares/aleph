@@ -87,6 +87,8 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     hiddenKeys: [],
     kind: null,
     queryJson: null,
+    trailFrom: null,
+    trailTo: null,
     viewSort: null,
     viewGroup: null,
     viewFilter: null,

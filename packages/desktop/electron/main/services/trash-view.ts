@@ -104,7 +104,7 @@ export function copyTrashedSubtree(version: Database, live: Database, rootId: st
     const valueBlocks = new Set<string>()
     for (const id of missing) {
       for (const r of rows('SELECT * FROM blocks WHERE id = ?', id)) insert('blocks', r)
-      for (const t of ['block_tags', 'block_search_queries', 'block_hidden_fields', 'block_views']) {
+      for (const t of ['block_tags', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_views']) {
         for (const r of rows(`SELECT * FROM ${t} WHERE block_id = ?`, id)) insert(t, r)
       }
       for (const bp of rows('SELECT * FROM block_properties WHERE block_id = ?', id)) {

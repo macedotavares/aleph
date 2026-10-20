@@ -77,6 +77,12 @@ export interface SerializeData {
   blockKinds: Map<string, string>
   blockSearchQueries: Map<string, string>
   /**
+   * A trail's question (TQ3, docs/plans/trail-queries.md): blockId -> its
+   * `:FROM:` and `:TO:` lines' values, each a link, or the text a hand
+   * wrote there.
+   */
+  trails: Map<string, { from: string; to: string }>
+  /**
    * blockId -> its list's view (V1, docs/plans/views.md), as the drawer
    * lines' values: a field already named by its drawer key. Absent for a
    * list in your order, every row.
@@ -167,6 +173,7 @@ export function emptySerializeData(): SerializeData {
     requiredByContainer: new Map(),
     blockKinds: new Map(),
     blockSearchQueries: new Map(),
+    trails: new Map(),
     views: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),

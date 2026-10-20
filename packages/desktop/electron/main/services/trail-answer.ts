@@ -9,7 +9,7 @@ import { TRAIL_CONFIG, type ReferenceEntry, type TrailAnswer, type TrailMeaningT
 import { getBlockRows } from './blocks.js'
 import type { Ctx } from './context.js'
 import { buildAncestorPaths, pathParentId } from './placements.js'
-import { readTrailGraph } from './trail-graph.js'
+import { dropPairs, readTrailGraph } from './trail-graph.js'
 import { addMeaningHops } from './trail-meaning.js'
 import { cheapestPath, findPaths, pairKey } from './trail-search.js'
 
@@ -29,18 +29,23 @@ export function walkedHops(ctx: Ctx): Set<string> {
  * "Connect X to Y": the paths between two blocks, each stop at its home
  * placement with its path. When what you wrote joins them nowhere within the
  * cap, the one path is the best by meaning, marked. `meaning` null asks with
- * what you wrote alone.
+ * what you wrote alone; `skip` leaves out the hops between each pair, the
+ * ones the page dismissed (TQ3).
  */
 export async function getTrailAnswer(
   ctx: Ctx,
   from: string,
   to: string,
   meaning: TrailMeaningTunables | null = TRAIL_CONFIG.meaning,
+  skip: ReadonlyArray<readonly [string, string]> = [],
 ): Promise<TrailAnswer> {
   if (from === to) return { from, to, paths: [], none: 'same' }
   const graph = readTrailGraph(ctx)
   const walked = walkedHops(ctx)
   const { indexing } = meaning === null ? { indexing: false } : await addMeaningHops(ctx, graph, from, to, meaning)
+  // After the meaning hops: a dismissed pair would otherwise come back as
+  // two blocks close in meaning that nothing ties.
+  dropPairs(graph, skip)
   const marks: Pick<TrailAnswer, 'noExplicit' | 'indexing'> = indexing ? { indexing: true } : {}
   let found = findPaths(graph, from, to, walked)
   if (found.length === 0) return { from, to, paths: [], none: 'no-path', ...marks }

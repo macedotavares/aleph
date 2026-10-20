@@ -76,7 +76,7 @@ const ids = (list: Iterable<string>) => JSON.stringify([...list])
 const IN = 'IN (SELECT value FROM json_each(?))'
 
 /** The per-block tables, in the order they are written back. */
-const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_hidden_fields', 'block_views', 'trash'] as const
+const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_views', 'trash'] as const
 
 export function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
   const b = ids(blocks)
@@ -132,7 +132,7 @@ export function applySnapshot(db: Database, blocks: readonly string[], parents: 
   })()
 }
 
-/** A block's own rows as one comparable string: text, fields, tags, query. */
+/** A block's own rows as one comparable string: text, fields, tags, query, a trail's question. */
 function ownSignature(db: Database, id: string): string | null {
   const block = db
     .prepare(
@@ -151,11 +151,12 @@ function ownSignature(db: Database, id: string): string | null {
     )
     .all(id)
   const query = db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(id) ?? null
+  const trail = db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').raw().get(id) ?? null
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
   const view = db
     .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views WHERE block_id = ?')
     .get(id) ?? null
-  return JSON.stringify([block, tags, props, query, hidden, view])
+  return JSON.stringify([block, tags, props, query, hidden, view, trail])
 }
 
 interface Child {
@@ -418,6 +419,16 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   live.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(to)
   const q = version.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(from) as string | undefined
   if (q !== undefined) live.prepare('INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)').run(to, q, now)
+
+  live.prepare('DELETE FROM block_trails WHERE block_id = ?').run(to)
+  const t = version.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').get(from) as
+    | { from_id: string | null; from_label: string; to_id: string | null; to_label: string }
+    | undefined
+  if (t !== undefined) {
+    live
+      .prepare('INSERT INTO block_trails (block_id, from_id, from_label, to_id, to_label, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(to, t.from_id, t.from_label, t.to_id, t.to_label, now)
+  }
 
   live.prepare('DELETE FROM block_hidden_fields WHERE block_id = ?').run(to)
   for (const h of version.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ?').pluck().all(from) as string[]) {

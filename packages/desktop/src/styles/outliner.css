@@ -1748,6 +1748,25 @@ code.inline-code {
   padding: var(--space-3) 0;
 }
 
+/* A result's line: its disclosure, then its button at the right, Keep or
+   Kept (TQ3), on the line's centre. */
+.connect-result-line {
+  display: flex;
+  align-items: center;
+}
+
+/* Over the entry button's own margin, which comes later in the file. */
+.connect-result-line > .connect-result-action {
+  margin-left: auto;
+}
+
+/* Dismiss on a hop's row: there while the row is hovered or holds focus,
+   at once (motion rule 2). Its place is kept, so nothing moves when it
+   shows. */
+.connect-result .references-entry:not(:hover):not(:focus-within) .references-entry-link-button {
+  visibility: hidden;
+}
+
 /* The hop into a stop, before its text: the row's own size and line, in
    the muted ink, the arrow fainter. It keeps to one line, and the text
    after it wraps as a row's does. */

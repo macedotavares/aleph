@@ -32,6 +32,8 @@ export const RANK = {
   children: 50,
   /** An empty outline's add row. */
   add: 60,
+  /** A trail's Answer again, under its rows (TQ3). */
+  answerAgain: 70,
   /** References at a page's foot, after its rows. */
   referencesAtRoot: 80,
   /** Related at a page's foot, after its References (RB1). */

@@ -39,17 +39,18 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement, pinBlock, unpinBlock } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
 import { copyRows } from '../services/rows-clipboard.js'
-import type { PasteReceipt } from '@aleph/shared'
+import type { PasteReceipt, RelabelReceipt } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
 import { setClippingsTag } from '../services/tag-clippings.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { replaceTag } from '../services/tag-replace.js'
-import { settleLabels } from '../services/labels.js'
+import { restoreLabels, settleLabels } from '../services/labels.js'
 import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { setBlockView } from '../services/views.js'
+import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { serializeWorkspace } from './sync.js'
@@ -450,7 +451,38 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('the paste undone')
     })
   })
+
+  it('after a trail kept, its ends renamed and put back, its path replaced, and the Keep undone (TQ3)', () => {
+    return withWorkspace((ctx, check) => {
+      const kept = keepTrail(ctx, {
+        from: MENTION,
+        to: PERSON,
+        path: { stops: [MENTION, PERSON], hops: [{ kind: 'link', reason: 'mentions' }] },
+      })
+      check('kept')
+      const receipt = relabelRenameOf(ctx, PERSON, 'Ana Lima')
+      check('an end renamed')
+      restoreLabels(ctx, receipt)
+      updateBlock(ctx, PERSON, 'Ana', null, { labels: 'keep' })
+      check('the rename undone')
+      replaceTrailPath(ctx, {
+        trailId: kept.trailId,
+        path: { stops: [MENTION, PERSON], hops: [{ kind: 'meaning', reason: 'close in meaning', score: 0.91 }] },
+      })
+      check('the path replaced')
+      undoPasteRows(ctx, kept.pasted.receipt)
+      check('the Keep undone')
+    })
+  })
 })
+
+/** A rename of `id` to `text`, its labels following at once; what they changed. */
+function relabelRenameOf(ctx: Ctx, id: string, text: string): RelabelReceipt {
+  updateBlock(ctx, id, text, null, { labels: 'later' })
+  const receipt = settleLabels(ctx, id)
+  expect(receipt).not.toBeNull()
+  return receipt!
+}
 
 describe('a tag change writes what it touches (P3)', () => {
   it('a binding renders the tag\'s own headings alone, however many blocks carry it', () => {

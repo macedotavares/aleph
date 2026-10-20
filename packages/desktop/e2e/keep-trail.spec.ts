@@ -1,0 +1,147 @@
+// A kept trail (TQ3, docs/plans/trail-queries.md): Keep on a result of
+// Connect… keeps it as a trail on today's day, the page staying with the
+// result's button reading Kept, which opens the trail; Dismiss on a hop's
+// row, there while the row is hovered, asks again without it. The trail's
+// page holds the path as its rows and, under them, Answer again: the kept
+// path's line reads "· kept", another's Keep replaces the rows, and one
+// Undo puts the old path back. The file holds the trail as the plan writes
+// it.
+
+import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-20 Tue 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const id = (n: number) => `kt000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const MEET = id(1)
+const CAROL = id(2)
+const DUARTE = id(3)
+const LUNCH = id(4)
+
+// Carolina and Duarte are the participantes of Kickoff Aurora, and a row
+// about a lunch mentions both: two ways between them.
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Kickoff Aurora
+${drawer(MEET, `:participantes: [[id:${CAROL}][Carolina Pires]]\n:participantes+: [[id:${DUARTE}][Duarte Vaz]]\n`)}*** Carolina Pires
+${drawer(CAROL)}*** Duarte Vaz
+${drawer(DUARTE)}*** Lunch with [[id:${CAROL}][Carolina Pires]] and [[id:${DUARTE}][Duarte Vaz]]
+${drawer(LUNCH)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
+${drawer(id(10), ':TYPE: search-result\n:INVERSE: Reuniões\n')}`
+
+function rowOf(page: Page, title: string) {
+  return page
+    .locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }) })
+    .first()
+}
+
+async function connect(page: Page, from: string, to: string) {
+  await rowOf(page, from).click({ button: 'right' })
+  await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+  await expect(page.locator('.picker-search')).toBeFocused()
+  await page.keyboard.type(to)
+  await expect(page.locator('.picker-item .suggestion-row-title').first()).toHaveText(to)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.connect-view')).toBeVisible()
+}
+
+/** A result by the stop in its middle. */
+const resultThrough = (page: Page, stop: string) =>
+  page.locator('.connect-result', { has: page.locator(`.outline-item-row[data-row-block-id="${stop}"]`) })
+
+const file = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+test('Keep keeps a path as a trail on today\'s day, and Dismiss asks again without a hop', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await expect(page.locator('.connect-result')).toHaveCount(2)
+    const byMeeting = resultThrough(page, MEET)
+    const byLunch = resultThrough(page, LUNCH)
+
+    // Keep, at the right of the result's line; the page stays.
+    await expect(byMeeting.locator('.connect-result-action')).toHaveText('Keep')
+    await byMeeting.locator('.connect-result-action').click()
+    await expect(page.locator('.toast')).toContainText('Kept on today’s day')
+    await expect(byMeeting.locator('.connect-result-action')).toHaveText('Kept')
+    await expect(byLunch.locator('.connect-result-action')).toHaveText('Keep')
+
+    // The file holds the trail: its question in the drawer, a row per stop.
+    await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(
+      `:KIND: trail\n:FROM: [[id:${CAROL}][Carolina Pires]]\n:TO: [[id:${DUARTE}][Duarte Vaz]]\n:END:\n`,
+    )
+    expect(file(ws)).toMatch(/\* Carolina Pires → Duarte Vaz\n/)
+    expect(file(ws)).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
+
+    // Dismiss shows on a hop's row while it is hovered, never on the first.
+    const lunchRow = byLunch.locator('.references-entry').nth(1)
+    const dismiss = lunchRow.locator('.references-entry-link-button')
+    await expect(dismiss).toBeHidden()
+    await lunchRow.hover()
+    await expect(dismiss).toBeVisible()
+    await expect(dismiss).toHaveText('Dismiss')
+    await expect(dismiss).toHaveAttribute('title', 'Dismiss this hop')
+    await byLunch.locator('.references-entry').first().hover()
+    await expect(byLunch.locator('.references-entry').first().locator('.references-entry-link-button')).toHaveCount(0)
+    await lunchRow.hover()
+    await dismiss.click()
+    // The lunch's path leaves; the kept one stays, still Kept.
+    await expect(page.locator('.connect-result')).toHaveCount(1)
+    await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText('Kept')
+
+    // Kept opens the trail: its rows are the path.
+    await resultThrough(page, MEET).locator('.connect-result-action').click()
+    await expect(page.locator('.hoist-title')).toHaveText(['Carolina Pires → Duarte Vaz'])
+    // Answer again is folded, so the rows with a hop are the trail's own.
+    const trailRows = page.locator('.outline-item-row .block-editor-input').filter({ hasText: / → / })
+    await expect(trailRows).toHaveText([/from → .*Carolina Pires/, /Reuniões → .*Kickoff Aurora/, /participantes → .*Duarte Vaz/])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Answer again on a trail\'s page marks the kept path, and its Keep replaces the rows in one undo step', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await resultThrough(page, MEET).locator('.connect-result-action').click()
+    await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText('Kept')
+    await resultThrough(page, MEET).locator('.connect-result-action').click()
+    await expect(page.locator('.hoist-title')).toHaveText(['Carolina Pires → Duarte Vaz'])
+
+    // Folded until opened; opening it asks.
+    const again = page.locator('.trail-again-section')
+    await expect(again.locator('.disclosure-toggle-label')).toHaveText('Answer again')
+    await expect(again.locator('.connect-result')).toHaveCount(0)
+    await again.locator('.disclosure-toggle').first().click()
+    await expect(again.locator('.connect-result')).toHaveCount(2)
+    const kept = again.locator('.connect-result', { has: page.locator(`.outline-item-row[data-row-block-id="${MEET}"]`) })
+    const other = again.locator('.connect-result', { has: page.locator(`.outline-item-row[data-row-block-id="${LUNCH}"]`) })
+    await expect(kept.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
+    await expect(kept.locator('.connect-result-action')).toHaveCount(0)
+    await expect(other.locator('.disclosure-toggle-label').first()).toHaveText('3 stops')
+
+    // Keep replaces the trail's rows with the lunch's path.
+    await other.locator('.connect-result-action').click()
+    await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* mentioned in → [[id:${LUNCH}]`)
+    await expect(other.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
+    await expect(kept.locator('.connect-result-action')).toHaveText('Keep')
+
+    // One Undo puts the meeting's path back.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
+    expect(file(ws)).not.toContain(`mentioned in → [[id:${LUNCH}]`)
+    await expect(kept.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
+  } finally {
+    await ws.close()
+  }
+})

@@ -56,9 +56,10 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
+import { copyTrailQuestion } from './trail-question.js'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
@@ -234,6 +235,7 @@ export function deepCopySubtree(
           'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?',
       ).run(newBlockId, now, srcChildId)
     }
+    if (child[3] === TRAIL_KIND) copyTrailQuestion(db, srcChildId, newBlockId, now)
     deepCopySubtree(ctx, srcChildId, newBlockId, now, templateTag)
   }
 }

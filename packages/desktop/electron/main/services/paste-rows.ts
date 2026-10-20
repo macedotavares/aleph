@@ -22,6 +22,7 @@ import {
   ROOT_BLOCK_ID,
   ROWS_CLIPBOARD_VERSION,
   TAGS_BLOCK_ID,
+  TRAIL_KIND,
   canonicalTagName,
   generateNKeysBetween,
   parseOutlineText,
@@ -64,6 +65,7 @@ import { routeUnderTag } from './tag-containers.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { applyChildTags } from './tag-children.js'
+import { setTrailQuestionFromOrg } from './trail-question.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 
@@ -215,15 +217,36 @@ export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
 // --- the paste -----------------------------------------------------------------
 
 function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
+  const payload = readPayload(request.payload)
+  const roots = payload !== null ? parseFragment(payload.org).roots : textRoots(request.text)
+  return placeRoots(ctx, request.target, roots, payload, request.asClones === true)
+}
+
+/**
+ * Rows from headings Aleph built itself, as a paste of them would make: a
+ * kept trail (TQ3, `trail-keep.ts`). One transaction, and the receipt undo
+ * and redo take.
+ */
+export function pasteHeadings(ctx: Ctx, target: PasteTarget, roots: FragmentNode[]): PastedRows {
+  const out = ctx.db.transaction(() => placeRoots(ctx, target, roots, null, false))()
+  ctx.requestOrgSync()
+  return out
+}
+
+function placeRoots(
+  ctx: Ctx,
+  target: PasteTarget,
+  roots: FragmentNode[],
+  payload: RowsClipboardPayload | null,
+  asClones: boolean,
+): PastedRows {
   const { db } = ctx
-  const slot = resolveSlot(ctx, request.target)
+  const slot = resolveSlot(ctx, target)
   const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [] }
   const receipt = emptyReceipt()
 
-  const payload = readPayload(request.payload)
   // A cut moves rows within the workspace it was cut in; anywhere else it is a copy.
   const sameWorkspace = payload !== null && payload.workspace === (ctx.workspace ?? '')
-  const roots = payload !== null ? parseFragment(payload.org).roots : textRoots(request.text)
   if (roots.length === 0) throw AppError.invalidInput('nothing to paste')
 
   if (slot.replace !== null) {
@@ -238,8 +261,8 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
     const source = payload?.rows[i]
     let row: { placementId: string; blockId: string } | null = null
     let refused = false
-    if (source !== undefined && payload !== null && ((payload.mode === 'cut' && sameWorkspace) || request.asClones === true)) {
-      const back = bringBack(ctx, source, slot.parentId, key, payload.mode === 'cut' && sameWorkspace, request.asClones === true, receipt, run)
+    if (source !== undefined && payload !== null && ((payload.mode === 'cut' && sameWorkspace) || asClones)) {
+      const back = bringBack(ctx, source, slot.parentId, key, payload.mode === 'cut' && sameWorkspace, asClones, receipt, run)
       if (back === 'refused' || back !== null) {
         run.headings.push(back === 'refused' ? null : back.placementId)
         skipHeadings(node, run)
@@ -431,6 +454,7 @@ function insertNode(
       run.now,
     )
   }
+  if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, run.now)
   const placementId = randomUUID()
   statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
     placementId,

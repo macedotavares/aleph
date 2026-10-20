@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { ActivityReport, BlockKind, BlockView, CaptureDraft, ClearedTemplateMark, GraphPosition, HiddenBlockField, RelabelReceipt, RestoreReceipt, SearchQuery, SidebarSettings } from '@aleph/shared'
+import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPosition, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery, type SidebarSettings } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -17,6 +17,7 @@ import * as search from '../services/search.js'
 import * as tagReplace from '../services/tag-replace.js'
 import * as related from '../services/related.js'
 import * as trailAnswer from '../services/trail-answer.js'
+import * as trailKeep from '../services/trail-keep.js'
 import * as searchResultSources from '../services/search-result-sources.js'
 import * as graph from '../services/graph.js'
 import * as assetWidths from '../services/asset-widths.js'
@@ -140,7 +141,11 @@ export const HANDLERS: Record<string, Handler> = {
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId')),
   get_related: (c, x) => related.getRelated(c, a(x, 'blockId')),
-  connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to')),
+  connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to'), TRAIL_CONFIG.meaning, a<Array<[string, string]>>(x, 'skip')),
+  keep_trail: (c, x) => trailKeep.keepTrail(c, a<KeepTrailRequest>(x, 'request')),
+  replace_trail_path: (c, x) => trailKeep.replaceTrailPath(c, a<ReplaceTrailPathRequest>(x, 'request')),
+  get_trail: (c, x) => trailKeep.getTrail(c, a(x, 'id')),
+  get_kept_trails: (c, x) => trailKeep.getKeptTrails(c, a(x, 'from'), a(x, 'to')),
   add_property_value: (c, x) =>
     blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId')),
   set_date_property_value: (c, x) =>

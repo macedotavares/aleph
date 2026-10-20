@@ -135,6 +135,8 @@ interface Accum {
   hiddenKeys: string[]
   kind: string | null
   queryJson: string | null
+  trailFrom: string | null
+  trailTo: string | null
   viewSort: string | null
   viewGroup: string | null
   viewFilter: string | null
@@ -200,6 +202,8 @@ function emptyAccum(): Accum {
     hiddenKeys: [],
     kind: null,
     queryJson: null,
+    trailFrom: null,
+    trailTo: null,
     viewSort: null,
     viewGroup: null,
     viewFilter: null,
@@ -274,6 +278,8 @@ export function parse(content: string): OrgBlock[] {
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
       queryJson: cur.queryJson,
+      trailFrom: cur.trailFrom,
+      trailTo: cur.trailTo,
       viewSort: cur.viewSort,
       viewGroup: cur.viewGroup,
       viewFilter: cur.viewFilter,
@@ -437,6 +443,11 @@ export function parse(content: string): OrgBlock[] {
         cur.clipDocument = emptyToNull(t.slice(':NOTER_DOCUMENT:'.length))
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
+      } else if (t.startsWith(':FROM:')) {
+        // A trail's question (TQ3), as written; the load reads its link.
+        cur.trailFrom = emptyToNull(t.slice(':FROM:'.length))
+      } else if (t.startsWith(':TO:')) {
+        cur.trailTo = emptyToNull(t.slice(':TO:'.length))
       } else if (t.startsWith(':SORT:')) {
         // A list's view (V1), as written; the load reads it.
         cur.viewSort = emptyToNull(t.slice(':SORT:'.length))

@@ -13,9 +13,10 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
-import { CODE_KIND, generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
+import { copyTrailQuestion } from './trail-question.js'
 
 /** A Template row, as copies are made of it, with the rows under it. */
 interface SourceRow {
@@ -131,12 +132,14 @@ export function broadcastTemplate(
   const renumber: string[] = []
   /** Copies of search nodes, and the rows whose query they take. */
   const searches: Array<[copyId: string, sourceId: string]> = []
+  const trails: Array<[copyId: string, sourceId: string]> = []
 
   /** A new copy of `row` and everything under it, under `parentId`. */
   const copy = (row: SourceRow, parentId: string, position: string): void => {
     const id = randomUUID()
     blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null])
     if (row.code === 'search') searches.push([id, row.id])
+    if (row.code === TRAIL_KIND) trails.push([id, row.id])
     placements.push([randomUUID(), id, parentId, position])
     for (const child of row.children) copy(child, id, child.position)
   }
@@ -209,6 +212,7 @@ export function broadcastTemplate(
           "JOIN block_search_queries q ON q.block_id = json_extract(j.value, '$[1]')",
       ).run(now, JSON.stringify(searches))
     }
+    for (const [copyId, sourceId] of trails) copyTrailQuestion(db, sourceId, copyId, now)
   }
   // Copies left empty by an earlier seeding pass (when the row was created
   // empty and named afterwards) take its text. Bounded to "the copy is

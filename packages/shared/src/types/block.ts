@@ -31,18 +31,23 @@ export type PrimitiveType =
  * code, written as an Org source block under an empty heading. `quote`
  * makes it a quote block (MD2, docs/plans/media-figures.md): its content is
  * the passage, one paragraph, written as an Org quote block under an empty
- * heading; a clipping from a PDF is one, with its place. The other three
+ * heading; a clipping from a PDF is one, with its place. `trail` gives a
+ * block a `block_trails` row (TQ3, docs/plans/trail-queries.md): the
+ * question "connect X to Y" it keeps, its rows the path kept. The other three
  * are system CONTAINERS, and they are identified by kind for a reason:
  * by name would mean a typo in Emacs destroys a tag's schema, by position
  * would mean a reorder does.
  */
-export type BlockKind = 'search' | 'code' | 'quote' | 'options' | 'fields' | 'template'
+export type BlockKind = 'search' | 'code' | 'quote' | 'trail' | 'options' | 'fields' | 'template'
 
 /** A code block (C3): its content is the code, over as many lines as it needs. */
 export const CODE_KIND = 'code' satisfies BlockKind
 
 /** A quote block (MD2): its content is the passage, one paragraph. */
 export const QUOTE_KIND = 'quote' satisfies BlockKind
+
+/** A trail (TQ3): the question it keeps in `block_trails`, the path as its rows. */
+export const TRAIL_KIND = 'trail' satisfies BlockKind
 
 /** The container holding a property definition's options. */
 export const OPTIONS_KIND = 'options' satisfies BlockKind
@@ -978,6 +983,8 @@ export interface RelabelReceipt {
   texts: Array<{ id: string; before: string; after: string }>
   /** Property values whose label changed: before and after. */
   values: Array<{ id: string; before: string; after: string }>
+  /** Trails whose question's end (`:FROM:` or `:TO:`) changed its label: before and after. */
+  trails: Array<{ id: string; end: 'from' | 'to'; before: string; after: string }>
   /** The renamed block's other names column, when the rename dropped one. */
   names: { before: string | null; after: string | null } | null
 }

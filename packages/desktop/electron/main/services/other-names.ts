@@ -8,7 +8,7 @@ import { updateBlock } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { rewriteMentionLabels, rewriteValueLabels, settleLabels } from './labels.js'
+import { rewriteMentionLabels, rewriteTrailLabels, rewriteValueLabels, settleLabels } from './labels.js'
 import { namesColumn, normalizeNames, readNames } from './names.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { isTagBlock } from './tag-containers.js'
@@ -66,6 +66,7 @@ export function setOtherNames(
       if (!before.includes(from) || next.includes(from) || !next.includes(to)) continue
       rewriteMentionLabels(ctx.db, id, from, to, now)
       rewriteValueLabels(ctx.db, id, from, to, now, false)
+      rewriteTrailLabels(ctx.db, id, from, to, now)
     }
   })()
   ctx.requestOrgSync()

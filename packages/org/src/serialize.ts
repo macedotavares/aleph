@@ -169,6 +169,11 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
       const q = data.blockSearchQueries.get(blockId)
       if (q !== undefined) out.push(`:QUERY: ${q}\n`)
     }
+    // A trail's question (TQ3): X and Y, each a link Emacs follows.
+    if (kind === 'trail') {
+      const t = data.trails.get(blockId)
+      if (t !== undefined) out.push(`:FROM: ${t.from}\n`, `:TO: ${t.to}\n`)
+    }
     // A clipping's place (MD2), as org-noter keeps a note's location.
     if (isQuote) {
       const place = data.clipPlaces.get(blockId)

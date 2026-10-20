@@ -17,7 +17,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
-import { compactUnwritten, needsRebuild, settleFieldSources } from './org-sync/compact.js'
+import { compactUnwritten, needsRebuild, settleFieldSources, settleTrails } from './org-sync/compact.js'
 import { serializeWorkspace, syncWorkspace } from './org-sync/sync.js'
 import { hashText, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
@@ -128,6 +128,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
           const unwritten = unwrittenBlocks(kept)
           if (!needsRebuild(kept, unwritten)) {
             settleFieldSources(kept)
+            settleTrails(kept)
             if (compactUnwritten(kept, unwritten, now()).length > 0) {
               content = writeAndRecord(kept, orgPath, opts.build, now())
             } else if (unwritten.length > 0) {

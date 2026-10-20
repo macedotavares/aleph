@@ -26,7 +26,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
-import { withShowSettled } from '@aleph/shared'
+import { TRAIL_KIND, withShowSettled } from '@aleph/shared'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
 import { settleStoredSources } from '../services/tag-fields.js'
 import { readShowFields } from '../services/views.js'
@@ -79,6 +79,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
         `DELETE FROM block_views WHERE block_id ${IN}`,
         `DELETE FROM block_tags WHERE block_id ${IN}`,
         `DELETE FROM block_search_queries WHERE block_id ${IN}`,
+        `DELETE FROM block_trails WHERE block_id ${IN}`,
         `DELETE FROM placements WHERE block_id ${IN} OR parent_id ${IN}`,
         `DELETE FROM blocks WHERE id ${IN}`,
       ]) {
@@ -112,6 +113,15 @@ export function settleFieldSources(db: Database): void {
       'OR property_id NOT IN (SELECT id FROM property_definitions)',
   ).run()
   settleViews(db)
+}
+
+/**
+ * A trail's question as the file keeps it (TQ3): a block that is no longer
+ * a trail keeps its row in the session, for an undo that turns it back, and
+ * the file writes no `:FROM:` or `:TO:` for it, so the row goes.
+ */
+export function settleTrails(db: Database): void {
+  db.prepare(`DELETE FROM block_trails WHERE block_id NOT IN (SELECT id FROM blocks WHERE kind = '${TRAIL_KIND}')`).run()
 }
 
 /**

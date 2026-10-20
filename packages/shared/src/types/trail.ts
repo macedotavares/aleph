@@ -2,7 +2,8 @@
 // through the graph between two nodes, ranked, a few that differ, each hop
 // saying why it exists.
 
-import type { ReferenceEntry } from './block.js'
+import type { DeletedRendering, ReferenceEntry } from './block.js'
+import type { PastedRows } from './rows-clipboard.js'
 
 /**
  * The tunables, in one place: the edges' costs and the search's limits.
@@ -108,4 +109,56 @@ export interface TrailAnswer {
   noExplicit?: true
   /** The semantic index is still embedding the workspace: meaning hops may be missing. */
   indexing?: true
+}
+
+/** A path as Keep takes it: its stops' ids, X first and Y last, and the hop into each after the first. */
+export interface TrailPathIds {
+  stops: string[]
+  hops: TrailHop[]
+}
+
+/** Keep (TQ3): the question and one of its paths, kept as a trail on today's day. */
+export interface KeepTrailRequest {
+  from: string
+  to: string
+  path: TrailPathIds
+}
+
+/** What Keep made: the trail, the day it landed on, and the paste for undo to take back. */
+export interface KeptTrail {
+  trailId: string
+  dayId: string
+  pasted: PastedRows
+}
+
+/** Answer again's Keep (TQ3): the trail's rows give way to another path. */
+export interface ReplaceTrailPathRequest {
+  trailId: string
+  path: TrailPathIds
+}
+
+/**
+ * What a replace did: each row under the trail taken as Delete takes it
+ * (a row whose one place is the trail to the Trash, a clone's place
+ * lifted), in order, then the paste of the new path's rows.
+ */
+export interface ReplacedTrailPath {
+  removed: Array<{ placementId: string; blockId: string; position: string; done: DeletedRendering }>
+  pasted: PastedRows
+}
+
+/**
+ * A trail as the index holds it (TQ3): its question, from `:FROM:` and
+ * `:TO:`, and its path as its rows read.
+ */
+export interface TrailRecord {
+  id: string
+  /** X, or null when `:FROM:` is text and no link. */
+  from: string | null
+  fromLabel: string
+  /** Y, or null when `:TO:` is text and no link. */
+  to: string | null
+  toLabel: string
+  /** Each row's first `id:` link, in order: a row with none is passed over. */
+  stops: string[]
 }

@@ -99,6 +99,12 @@ export interface OrgBlock {
   /** `:QUERY:`. Raw JSON string, never parsed here. */
   queryJson: string | null
   /**
+   * `:FROM:` and `:TO:`, a trail's question (TQ3, docs/plans/trail-queries.md):
+   * each an `id:` link, as written; the loader reads them on a trail alone.
+   */
+  trailFrom: string | null
+  trailTo: string | null
+  /**
    * A list's view (V1, docs/plans/views.md): `:SORT:`, `:GROUP:`,
    * `:FILTER:` and `:SHOW:` as written, read by the load, which resolves a
    * field's key as it resolves a value's.
@@ -203,6 +209,8 @@ export const RESERVED_KEYS: readonly string[] = [
   'PART_OF',
   'KIND',
   'QUERY',
+  'FROM',
+  'TO',
   'SORT',
   'GROUP',
   'FILTER',

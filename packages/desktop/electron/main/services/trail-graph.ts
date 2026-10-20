@@ -16,6 +16,7 @@ import {
   LIBRARY_BLOCK_ID,
   TAGS_BLOCK_ID,
   TRAIL_CONFIG,
+  TRAIL_KIND,
   inverseSectionName,
   plainInline,
   type BlockKind,
@@ -56,6 +57,23 @@ export interface TrailGraph {
   closed: Set<string>
 }
 
+/**
+ * The graph without the hops between each pair, whichever edge or meaning
+ * they take (Dismiss, TQ3): a field and a link between the same two blocks
+ * are one dismissal. Each block's degree stays: a hub is one by what you
+ * wrote.
+ */
+export function dropPairs(graph: TrailGraph, pairs: ReadonlyArray<readonly [string, string]>): void {
+  for (const [a, b] of pairs) {
+    for (const map of [graph.edges, graph.meaning]) {
+      for (const [x, y] of [[a, b], [b, a]] as const) {
+        const list = map.get(x)
+        if (list !== undefined) map.set(x, list.filter((e) => e.to !== y))
+      }
+    }
+  }
+}
+
 /** What a stop in the middle adds to a path: 1 + ln(1 + its degree), so a busy hub costs more. */
 export function hubCost(degree: number): number {
   return 1 + Math.log(1 + degree)
@@ -89,11 +107,25 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
     link(neighbours, to, from)
   }
 
-  const blocks = statement(db, `SELECT id, content, kind FROM blocks WHERE id ${live}`).all() as Array<{
+  const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
+  // A kept trail and its rows (TQ3) are an answer kept, no way of their own:
+  // read as links, each Keep would add a path through itself, and asking
+  // again would find it. A node placed under a trail as a clone keeps its
+  // place in the graph by the other.
+  const keptTrails = new Set(statement(db, `SELECT id FROM blocks WHERE kind = '${TRAIL_KIND}' AND id ${live}`, { pluck: true }).all() as string[])
+  const parentsOf = statement(db, `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id ${live}`, { pluck: true })
+  const kept = new Set(keptTrails)
+  for (const trail of keptTrails) {
+    for (const row of childrenOf.all(trail) as string[]) {
+      if ((parentsOf.all(row) as string[]).every((p) => keptTrails.has(p))) kept.add(row)
+    }
+  }
+
+  const blocks = (statement(db, `SELECT id, content, kind FROM blocks WHERE id ${live}`).all() as Array<{
     id: string
     content: string
     kind: BlockKind | null
-  }>
+  }>).filter((b) => !kept.has(b.id))
   const alive = new Set(blocks.map((b) => b.id))
 
   // A row that is only a link stands for its target, as the graph draws it:
@@ -107,7 +139,6 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
 
   const closed = new Set<string>(ANCHOR_BLOCK_IDS)
   for (const b of blocks) if (b.kind !== null && CONTAINER_KINDS.includes(b.kind)) closed.add(b.id)
-  const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
   for (const id of childrenOf.all(TAGS_BLOCK_ID) as string[]) closed.add(id)
   // The calendar's years, months and days.
   let level = [DAYS_BLOCK_ID]
@@ -161,6 +192,7 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
   for (const p of places) {
     const first = p.block !== current
     current = p.block
+    if (!alive.has(p.block) || !alive.has(p.parent)) continue
     const parent = standsFor.get(p.parent) ?? p.parent
     const target = standsFor.get(p.block)
     push(parents, target ?? p.block, parent)

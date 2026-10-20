@@ -193,6 +193,11 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_inverse_relations: READ,
   get_related: READ,
   connect_trail: READ,
+  // Keep (TQ3): the trail it made, on today's day.
+  keep_trail: { target: (_x, r) => ({ block: str(field(r, 'trailId')), parent: str(field(r, 'dayId')), made: madeRows(field(r, 'pasted')).made ?? [] }) },
+  replace_trail_path: { target: (x, r) => ({ block: str(field(x['request'], 'trailId')), made: madeRows(field(r, 'pasted')).made ?? [] }) },
+  get_trail: READ,
+  get_kept_trails: READ,
   add_property_value: {
     target: x => ({ block: str(field(x['field'], 'blockId')), detail: { property: field(x['field'], 'propertyId'), ref: x['refBlockId'] ?? null } }),
   },
