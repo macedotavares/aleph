@@ -61,7 +61,7 @@ test('Connect… opens the paths between two rows, each stop read by its hop', a
     await expect(page.locator('.connect-title')).toHaveText('Carolina Pires → Duarte Vaz')
 
     const first = page.locator('.connect-result').first()
-    await expect(first.locator('.disclosure-toggle-label')).toHaveText('3 stops · all explicit')
+    await expect(first.locator('.disclosure-toggle-label')).toHaveText('3 stops')
     await expect(first.locator('.row-lead')).toHaveText(['from →', 'Reuniões →', 'participantes →'])
     await expect(first.locator('.block-editor-input')).toHaveText(['Carolina Pires', 'Kickoff Aurora', 'Duarte Vaz'])
 

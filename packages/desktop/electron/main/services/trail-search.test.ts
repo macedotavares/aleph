@@ -1,7 +1,8 @@
 // "Connect X to Y" (TQ1, docs/plans/trail-queries.md, Tests): what a
 // question answers over the trail graph. Hubs and days are never stops in
-// the middle; a busy connector costs more than a specific one, and a shared
-// tag its size; a field reads its name one way and its inverse the other;
+// the middle; a busy connector costs more than a specific one; a shared tag,
+// a fixed field's value and a stop shared past the cap join nothing; a field
+// reads its name one way and its inverse the other;
 // the hop cap holds; ties go by block id, so a question answers the same
 // each time; and each path listed is a way of its own. Meaning hops (TQ2)
 // join blocks close in meaning that nothing ties yet, from a semantic index
@@ -63,6 +64,13 @@ const SOUP_A = id(88)
 const SHELF = id(89)
 const SOUP_B = id(90)
 const SOUPS = id(91)
+const BOOK_1 = id(92)
+const BOOK_2 = id(93)
+const LIDO = id(94)
+const LEITURA = id(95)
+const ACME = id(96)
+const EMPRESA = id(97)
+const STAFF = Array.from({ length: 21 }, (_, i) => `tq000000-0000-4000-a000-0000000001${String(i).padStart(2, '0')}`)
 
 // Kickoff Aurora's participantes are Carolina and Duarte, both #colega with
 // six more; a busy list and a list of just two both mention X and Y; a
@@ -102,7 +110,11 @@ ${drawer(BOOK)}**** a green pea soup with mint
 ${drawer(SOUP_A)}*** a shelf of soups
 ${drawer(SHELF)}**** a pea and mint soup, cold
 ${drawer(SOUP_B)}*** soups: ${ln(SOUP_A)} and ${ln(SOUP_B)}
-${drawer(SOUPS)}** Library
+${drawer(SOUPS)}*** a book read
+${drawer(BOOK_1, `:leitura: ${ln(LIDO, 'lido')}\n`)}*** another book read
+${drawer(BOOK_2, `:leitura: ${ln(LIDO, 'lido')}\n`)}*** lido
+${drawer(LIDO)}*** Acme
+${drawer(ACME)}${STAFF.map((p, i) => `*** someone at Acme ${i}\n${drawer(p, `:empresa: ${ln(ACME, 'Acme')}\n`)}`).join('')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 **** 2026-10 October
@@ -115,7 +127,9 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** colega
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
 ${drawer(PARTICIPANTES, ':TYPE: text\n:INVERSE: Reuniões\n')}*** projecto
-${drawer(PROJECTO, ':TYPE: text\n:MULTI: false\n')}** Favorites
+${drawer(PROJECTO, ':TYPE: text\n:MULTI: false\n')}*** leitura
+${drawer(LEITURA, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}*** empresa
+${drawer(EMPRESA, ':TYPE: text\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
 
 const dirs: string[] = []
@@ -138,24 +152,33 @@ async function withCtx<T>(fn: (ctx: Ctx) => Promise<T>, semantic?: SemanticIndex
 const stopIds = async (ctx: Ctx, from: string, to: string) => (await getTrailAnswer(ctx, from, to)).paths.map((p) => p.stops.map((s) => s.block.id))
 
 describe('connect X to Y', () => {
-  it('goes through the meeting both are in, before the tag they share, which pays its size', () =>
+  it('goes through the meeting both are in, and never through the tag they share', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, CAROL, DUARTE)
-      expect(answer.paths[0]!.stops.map((s) => s.block.id)).toEqual([CAROL, MEET, DUARTE])
+      expect(answer.paths.map((p) => p.stops.map((s) => s.block.id))).toEqual([[CAROL, MEET, DUARTE]])
       expect(answer.paths[0]!.hops).toEqual([
         { kind: 'field', reason: 'Reuniões' },
         { kind: 'field', reason: 'participantes' },
       ])
-      const viaTag = answer.paths.find((p) => p.hops.some((h) => h.kind === 'tag'))
-      expect(viaTag?.stops.map((s) => s.block.id)).toEqual([CAROL, DUARTE])
-      expect(viaTag?.hops).toEqual([{ kind: 'tag', reason: 'both #colega' }])
-      expect(viaTag!.cost).toBeGreaterThan(answer.paths[0]!.cost)
     }))
 
-  it('never hops through one tag twice in a row', () =>
+  it('joins nothing by a tag two blocks share', () =>
     withCtx(async (ctx) => {
-      const paths = (await getTrailAnswer(ctx, COLEGAS[0]!, COLEGAS[1]!)).paths
-      expect(paths.map((p) => p.stops.map((s) => s.block.id))).toEqual([[COLEGAS[0], COLEGAS[1]]])
+      expect((await getTrailAnswer(ctx, COLEGAS[0]!, COLEGAS[1]!)).none).toBe('no-path')
+    }))
+
+  it('joins nothing by a value of a field with fixed values', () =>
+    withCtx(async (ctx) => {
+      expect((await getTrailAnswer(ctx, BOOK_1, BOOK_2)).none).toBe('no-path')
+      expect(readTrailGraph(ctx).edges.get(BOOK_1)?.map((e) => e.kind)).toEqual(['parent'])
+    }))
+
+  it('passes no path through a stop along a relation it has with more than twenty blocks, but starts from one', () =>
+    withCtx(async (ctx) => {
+      // Acme is the empresa of 21: two of them share nothing through it.
+      expect((await getTrailAnswer(ctx, STAFF[0]!, STAFF[1]!)).none).toBe('no-path')
+      expect(await stopIds(ctx, ACME, STAFF[3]!)).toEqual([[ACME, STAFF[3]]])
+      expect(await stopIds(ctx, STAFF[3]!, ACME)).toEqual([[STAFF[3], ACME]])
     }))
 
   it('reads a field by its name one way and "is the … of" the other, with no inverse name', () =>

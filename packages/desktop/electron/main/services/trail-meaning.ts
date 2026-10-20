@@ -8,7 +8,7 @@
 import { RELATED_CONFIG, TRAIL_CONFIG, type TrailMeaningTunables } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { subtreeLevels, suggestible } from './related.js'
-import { compare, push, type TrailGraph } from './trail-graph.js'
+import { compare, markCrowded, push, type TrailGraph } from './trail-graph.js'
 import { nearest, pairKey } from './trail-search.js'
 
 /** How a meaning hop reads, both ways. */
@@ -51,7 +51,10 @@ export async function addMeaningHops(
     push(graph.meaning, a, { to: b, kind: 'meaning', reason: MEANING_REASON, cost: cost(score), score })
     push(graph.meaning, b, { to: a, kind: 'meaning', reason: MEANING_REASON, cost: cost(score), score })
   }
-  for (const list of graph.meaning.values()) list.sort((p, q) => p.cost - q.cost || compare(p.to, q.to))
+  for (const [id, list] of graph.meaning) {
+    list.sort((p, q) => p.cost - q.cost || compare(p.to, q.to))
+    markCrowded(graph.crowded, id, list)
+  }
   return { indexing }
 }
 
@@ -107,8 +110,7 @@ export function meaningPairs(
 /**
  * Whether two blocks are tied already, so a meaning hop between them would
  * say less than what you wrote: a hop of the explicit graph between them, a
- * parent in common, or one above the other. A shared tag is no tie; it is a
- * hop of its own, and the cheaper of the two reads.
+ * parent in common, or one above the other.
  */
 function tiedPairs(graph: TrailGraph): (a: string, b: string) => boolean {
   const ancestors = new Map<string, Set<string>>()

@@ -133,14 +133,18 @@ evaluation:
 | A field value | `block_property_values` | the field's name / its `:INVERSE:` name, else "is the *field* of" | 0.5 |
 | A link in text | `[[id:…]]`, a clone pill | "mentions" / "mentioned in" | 1.0 |
 | A clone | two placements of one node | "also under" / "also holds" | 1.0 |
-| A shared tag | `block_tags` | "both #tag" | 2.0 + the tag's size as a hub's |
 | Parent and child | `placements` | "under" / "holds" | 3.0 |
 | Meaning (TQ2) | `vectors.db`, top-k above a threshold | "close in meaning", with its score | 1.5 + k·(1 − cos) |
+
+A shared tag was an edge ("both #tag", 2.0 and the tag's size) until
+2026-10-20, and a value of a field with fixed values joins nothing either
+(What joins nothing, below).
 
 Never a stop in the middle: Root and the anchors (Home, Library, Calendar,
 Tags, Properties, Favorites), a year, month or day, a tag node, a Fields or
 Template container. Every other stop's cost grows with its degree,
-`1 + ln(1 + degree)`, swappable. X and Y themselves are never left out.
+`1 + ln(1 + degree)`, swappable, and no stop passes a path along a relation
+it has with more than 20 blocks. X and Y themselves are never left out.
 
 ### The search
 
@@ -155,7 +159,7 @@ vectors, is decided by measuring TQ1 on your workspace.
 ### The answer page
 
 As a search node's results are drawn, every stop an `OutlineItem` (rule
-§10): each result a group, "4 stops · all explicit", its stops as rows,
+§10): each result a group, "4 stops" (or "4 stops · 1 by meaning"), its stops as rows,
 each row's hop read before its text as a decoration, meaning hops drawn
 apart (dashed, with their score). Per hop, Dismiss asks again without that edge.
 With no explicit path, the page says so and shows the best inferred one,
@@ -323,6 +327,64 @@ As planned, with these choices and findings:
   CardAvantaj App lists one path by meaning at 0.85, through "Paulo: Uma
   pergunta técnica…" and "partner search", and none at 0.88 or 0.91, where
   the explicit paths are cheaper.
+
+## What joins nothing (2026-10-20)
+
+Your word after TQ2, reading Connect…'s answers: "remove common tags as a
+criteria. like if i want to connect a person to a concept, all it takes to
+get there is another person who is indeed related. too noisy, weak and
+meaningless", and to look for what else acts the same way.
+
+**Measured** on a copy of your workspace: 40 questions from a random
+person (#pessoa, #colega) to a random concept (#ideia, #livro, #artigo,
+#projecto, #filme, #conceito, #pesquisa). Each of the 195 paths went
+through a shared tag (327 tag hops) or a stop at least 8 blocks share:
+"Leonor Sá | both #pessoa → Ryan Singer | is the autor of → Shape Up".
+What acts the same way:
+
+- **A field with fixed values** (`:VALUES: fixed`: estado, leitura, fase,
+  Flags): its value is picked from a list, so it says what kind of thing a
+  block is, as a tag does. "leitura → lido | is the leitura of" joined two
+  books you have read; `terminado` is the estado of 628 blocks.
+- **A value most blocks share in a free field**: Acme is the empresa of
+  33 blocks, and with tags and fixed fields gone "empresa → Acme | is the
+  empresa of" was the best path of 4 of the 5 questions still answered.
+  Phase 1 is the iniciativa of 553.
+- **A big list as a shared parent**: "under → Casa | holds → …" (67 rows),
+  Rascunho, Notas, Done's dated rows.
+- **A person mentioned everywhere**: a co-mention through Marta Pereira (21
+  rows) or Ximena (44).
+- **A series repeated**: four paths from Duarte Vaz to the Norteline
+  dashboard that differ only by which Weekly Norteline meeting they pass.
+- **A meaning hop to boilerplate**: "close in meaning 0.90 → Olá a todos!",
+  for the evaluation's threshold to judge.
+
+**Your answers** (2026-10-20):
+
+- **A shared tag joins nothing.** The tag hop is gone: `block_tags` is no
+  longer read, `cost.tag` and `tagHopCost` went, and "Two hops through one
+  tag" with them.
+- **A value of a field with fixed values joins nothing**: the edge reader
+  leaves out `values_mode = 'fixed'`. The field still shows on its blocks.
+- **The cap at 20**: a stop passes no path along a relation it has with
+  more than 20 blocks (`TRAIL_CONFIG.fanOutCap`; a relation is a hop's
+  reason as read from the stop: "is the empresa of", "holds", "mentioned
+  in", "close in meaning"). X is the question, so it may start along any of
+  its own. Acme, Phase 1, terminado, Casa, Rascunho, Ximena and Marta
+  Tavares pass nothing; Jan de Vries's 13 meetings still do. The graph
+  marks such relations as it reads (`crowded`), and the meaning hops' as
+  they are added.
+- **The label marks the exception**: "3 stops", and "3 stops · 1 by
+  meaning" when a path takes a meaning hop.
+- **The series** is filed for later.
+
+**After**: 4 of the 40 questions connect, each through specific meetings
+and the people in them ("Duarte Vaz | Participou em → Revisão do portal
+B2B (6 Abr) | participantes → Jan de Vries | Participou em → Weekly
+Norteline (26 Jan) | projecto → Dashboard de frota Norteline"); the others
+answer "Nothing joins them within 6 hops", or a path by meaning. Kickoff
+Aurora → CardAvantaj App, whose best path was "both #projecto", has no
+explicit path now.
 
 ## Stages
 

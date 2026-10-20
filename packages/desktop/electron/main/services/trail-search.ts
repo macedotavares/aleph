@@ -12,7 +12,7 @@
 // leave them out. The question itself is `trail-answer.ts`.
 
 import { TRAIL_CONFIG, type TrailHop, type TrailHopKind } from '@aleph/shared'
-import { compare, hubCost, tagHopCost, type TrailGraph } from './trail-graph.js'
+import { compare, crowdedKey, hubCost, type TrailGraph } from './trail-graph.js'
 
 /** A path as the search finds it: block ids, X first. */
 export interface FoundPath {
@@ -70,8 +70,7 @@ export function cheapestPath(graph: TrailGraph, from: string, to: string, opts: 
     if (at.node !== from && graph.closed.has(at.node)) continue
 
     const here = stopCost(at.node)
-    const arrived = came.get(stateKey(at.node, at.hops))?.hop
-    forEachHop(graph, at.node, arrived, opts.meaning ?? true, (next, kind, reason, base, score) => {
+    forEachHop(graph, at.node, at.node === from, opts.meaning ?? true, (next, kind, reason, base, score) => {
       if (next === from || (graph.closed.has(next) && next !== to)) return
       const done = settled.get(next)
       if (done !== undefined && done <= at.hops + 1) return
@@ -91,26 +90,21 @@ export function cheapestPath(graph: TrailGraph, from: string, to: string, opts: 
 }
 
 /**
- * Each hop out of `node`, at its cost before the stops': its edges, its
- * meaning hops when `meaning`, and the blocks its tags share. Two hops
- * through one tag say no more than one, so a block reached through a tag
- * takes no hop through it again.
+ * Each hop out of `node`, at its cost before the stops': its edges, and its
+ * meaning hops when `meaning`. A stop passes no path along a relation it has
+ * with more than `fanOutCap` blocks; the start of the question (`isStart`)
+ * takes any of its own.
  */
 function forEachHop(
   graph: TrailGraph,
   node: string,
-  arrived: TrailHop | undefined,
+  isStart: boolean,
   meaning: boolean,
   visit: (to: string, kind: TrailHopKind, reason: string, base: number, score?: number) => void,
 ): void {
-  for (const e of graph.edges.get(node) ?? []) visit(e.to, e.kind, e.reason, e.cost)
-  if (meaning) for (const e of graph.meaning.get(node) ?? []) visit(e.to, e.kind, e.reason, e.cost, e.score)
-  for (const tag of graph.tagsOf.get(node) ?? []) {
-    if (arrived?.kind === 'tag' && arrived.reason === `both #${tag}`) continue
-    const members = graph.members.get(tag) ?? []
-    const base = tagHopCost(members.length)
-    for (const other of members) if (other !== node) visit(other, 'tag', `both #${tag}`, base)
-  }
+  const passes = (reason: string) => isStart || !graph.crowded.has(crowdedKey(node, reason))
+  for (const e of graph.edges.get(node) ?? []) if (passes(e.reason)) visit(e.to, e.kind, e.reason, e.cost)
+  if (meaning) for (const e of graph.meaning.get(node) ?? []) if (passes(e.reason)) visit(e.to, e.kind, e.reason, e.cost, e.score)
 }
 
 /**
@@ -124,7 +118,6 @@ function forEachHop(
 export function nearest(graph: TrailGraph, from: string, limit: number, keep: (id: string) => boolean = () => true): string[] {
   const out: string[] = []
   const best = new Map<string, number>([[from, 0]])
-  const arrivedBy = new Map<string, TrailHop>()
   const done = new Set<string>()
   const heap = new Heap()
   heap.push({ cost: 0, node: from, hops: 0 })
@@ -135,13 +128,12 @@ export function nearest(graph: TrailGraph, from: string, limit: number, keep: (i
     if (keep(at.node)) out.push(at.node)
     if (at.hops >= TRAIL_CONFIG.maxHops - 1) continue
     const here = at.node === from ? 0 : hubCost(graph.degree.get(at.node) ?? 0)
-    forEachHop(graph, at.node, arrivedBy.get(at.node), false, (next, kind, reason, base) => {
+    forEachHop(graph, at.node, at.node === from, false, (next, _kind, _reason, base) => {
       if (done.has(next) || graph.closed.has(next)) return
       const cost = at.cost + base + (here + hubCost(graph.degree.get(next) ?? 0)) / 2
       const old = best.get(next)
       if (old !== undefined && old <= cost) return
       best.set(next, cost)
-      arrivedBy.set(next, { kind, reason })
       heap.push({ cost, node: next, hops: at.hops + 1 })
     })
   }

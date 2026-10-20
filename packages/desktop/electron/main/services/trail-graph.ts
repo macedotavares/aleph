@@ -3,7 +3,10 @@
 // stands when a question is asked, each edge with its reason both ways and
 // its cost. Read whole per question; a derived table waits until measuring
 // asks for one. A question's meaning hops (TQ2, `trail-meaning.ts`) join it
-// after the read, kept apart from what you wrote.
+// after the read, kept apart from what you wrote. What says only what kind
+// of thing two blocks are joins nothing (your answers, 2026-10-20): a shared
+// tag is no edge, nor a value of a field with fixed values, and a stop
+// passes no path along a relation it has with more than `fanOutCap` blocks.
 
 import {
   ANCHOR_BLOCK_IDS,
@@ -33,18 +36,19 @@ export interface TrailEdge {
 }
 
 export interface TrailGraph {
-  /** Each block's edges but its tags', the cheapest first, then by target. */
+  /** Each block's edges, the cheapest first, then by target. */
   edges: Map<string, TrailEdge[]>
   /** A question's meaning hops (TQ2), each block's, the cheapest first; none as read. */
   meaning: Map<string, TrailEdge[]>
   /** Each block's places' parents, a pill row's standing for its target's. */
   parents: Map<string, string[]>
-  /** Each block's tags, by name. */
-  tagsOf: Map<string, string[]>
-  /** Each tag's blocks, in id order. */
-  members: Map<string, string[]>
-  /** How many blocks each block connects to, its tags' aside: what makes it a hub. */
+  /** How many blocks each block connects to: what makes it a hub. */
   degree: Map<string, number>
+  /**
+   * The relations a block has with more than `fanOutCap` blocks, as
+   * `crowdedKey(block, reason)`: it passes no path along them.
+   */
+  crowded: Set<string>
   /**
    * Never a stop in the middle: Root and the anchors, a year, month or day,
    * a tag node, a Fields, Template or Options container.
@@ -57,9 +61,16 @@ export function hubCost(degree: number): number {
   return 1 + Math.log(1 + degree)
 }
 
-/** A hop through a shared tag: its cost, and the tag's size paid as a hub stop's (your answer, 2026-10-19). */
-export function tagHopCost(size: number): number {
-  return TRAIL_CONFIG.cost.tag + hubCost(size)
+/** The key of a block's relation in `crowded`. */
+export function crowdedKey(block: string, reason: string): string {
+  return `${block} ${reason}`
+}
+
+/** Mark the relations of `block`'s hops that reach more than `fanOutCap` blocks. */
+export function markCrowded(crowded: Set<string>, block: string, hops: readonly TrailEdge[]): void {
+  const count = new Map<string, number>()
+  for (const e of hops) count.set(e.reason, (count.get(e.reason) ?? 0) + 1)
+  for (const [reason, n] of count) if (n > TRAIL_CONFIG.fanOutCap) crowded.add(crowdedKey(block, reason))
 }
 
 const live = 'NOT IN (SELECT block_id FROM trash)'
@@ -106,6 +117,7 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
   }
 
   // Fields: the holder's field names the value; back, the field's inverse.
+  // A field with fixed values classifies its holders, as a tag does.
   const values = statement(
     db,
     `SELECT bp.block_id AS holder, bpv.ref_block_id AS value, bp.key AS key, d.content AS name,
@@ -114,7 +126,7 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
        JOIN block_properties bp ON bp.id = bpv.property_id
        LEFT JOIN property_definitions pd ON pd.id = bp.property_id
        LEFT JOIN blocks d ON d.id = bp.property_id
-      WHERE bpv.ref_block_id IS NOT NULL AND bp.source != 'trashed'
+      WHERE bpv.ref_block_id IS NOT NULL AND bp.source != 'trashed' AND (pd.values_mode IS NULL OR pd.values_mode != 'fixed')
       ORDER BY bp.block_id, bp.key, bpv.position`,
   ).all() as Array<{ holder: string; value: string; key: string; name: string | null; inverseName: string | null; partOf: number | null }>
   for (const v of values) {
@@ -161,22 +173,14 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
     else add(p.block, parent, 'clone', 'also under', 'also holds')
   }
 
-  // Tags, read through their members when a search reaches them.
-  const tagsOf = new Map<string, string[]>()
-  const members = new Map<string, string[]>()
-  const tagged = statement(db, `SELECT block_id AS block, tag FROM block_tags WHERE block_id ${live} ORDER BY tag, block_id`).all() as Array<{
-    block: string
-    tag: string
-  }>
-  for (const t of tagged) {
-    push(tagsOf, t.block, t.tag)
-    push(members, t.tag, t.block)
-  }
-
   const degree = new Map<string, number>()
   for (const [id, set] of neighbours) degree.set(id, set.size)
-  for (const list of edges.values()) list.sort((a, b) => a.cost - b.cost || compare(a.to, b.to) || compare(a.kind, b.kind))
-  return { edges, meaning: new Map(), parents, tagsOf, members, degree, closed }
+  const crowded = new Set<string>()
+  for (const [id, list] of edges) {
+    list.sort((a, b) => a.cost - b.cost || compare(a.to, b.to) || compare(a.kind, b.kind))
+    markCrowded(crowded, id, list)
+  }
+  return { edges, meaning: new Map(), parents, degree, crowded, closed }
 }
 
 export function push<T>(map: Map<string, T[]>, key: string, value: T): void {

@@ -14,6 +14,12 @@ export const TRAIL_CONFIG = {
   maxHops: 6,
   /** The most paths an answer lists. */
   results: 5,
+  /**
+   * A stop passes no path along a relation it has with more than this many
+   * blocks, X aside (your answer, 2026-10-20): the company most people work
+   * at, a list of 67 rows, a person mentioned in 44 say nothing of any one.
+   */
+  fanOutCap: 20,
   /** Each edge's cost, before the stops' own. */
   cost: {
     /** A field whose value is the next stop, read either way. */
@@ -22,8 +28,6 @@ export const TRAIL_CONFIG = {
     link: 1.0,
     /** A node placed in a second place. */
     clone: 1.0,
-    /** Two blocks with a tag in common, before the tag's own size. */
-    tag: 2.0,
     /** A row and the block it sits under. */
     parent: 3.0,
     /** Two blocks close in meaning, before what their distance adds (`meaning.scale`). */
@@ -62,8 +66,12 @@ export const TRAIL_CONFIG = {
 /** The meaning hops' tunables as numbers, for the evaluation script to try others. */
 export type TrailMeaningTunables = { -readonly [K in keyof typeof TRAIL_CONFIG.meaning]: number }
 
-/** What a hop goes through: what you wrote, or meaning (TQ2), from the vectors. */
-export type TrailHopKind = 'field' | 'link' | 'clone' | 'tag' | 'parent' | 'meaning'
+/**
+ * What a hop goes through: what you wrote, or meaning (TQ2), from the
+ * vectors. A shared tag, or a value of a field with fixed values, says what
+ * kind of thing two blocks are, and joins nothing (your answer, 2026-10-20).
+ */
+export type TrailHopKind = 'field' | 'link' | 'clone' | 'parent' | 'meaning'
 
 /** One hop of a path, into its stop. */
 export interface TrailHop {
@@ -71,7 +79,7 @@ export interface TrailHop {
   /**
    * How the hop reads into its stop, after the stop before it: "projecto"
    * (its projecto is the stop), "is the participantes of", "mentioned in",
-   * "under", "holds", "also under", "both #colega", "close in meaning".
+   * "under", "holds", "also under", "close in meaning".
    */
   reason: string
   /** A meaning hop's cosine. */

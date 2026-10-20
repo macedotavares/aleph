@@ -3013,17 +3013,20 @@ values from the other side. Under References sits Related (§11.17).
   (neither X nor an anchor is offered). The answer opens as a page of its
   own, titled "X → Y" (its tab too), with Back and Forward, in a tab or the
   side pane: up to five paths of at most six hops, cheapest first, each a
-  group that folds ("3 stops · all explicit"), every stop its row with its
+  group that folds ("3 stops"), every stop its row with its
   path above, as a References entry, and the hop into it read before its
   text ("participantes → Duarte Vaz", the first "from"). With none, the
   page says nothing joins them within six hops. The hops are a field's
   value (its name one way, its inverse name or "is the … of" the other), a
   link in a row's text ("mentions", "mentioned in"), a row and the block it
-  sits under ("under", "holds"), a node's other places ("also under", "also
-  holds") and a tag two blocks share ("both #tag"). An anchor, a year,
-  month or day, a tag node or a container is never a stop in the middle; a
-  stop in the middle costs more the more it connects, and a shared tag
-  costs more the more blocks carry it. A hop between two pages you went
+  sits under ("under", "holds") and a node's other places ("also under",
+  "also holds"). What says only what kind of thing two blocks are joins
+  nothing (2026-10-20): a tag they share, a value of a field with fixed
+  values. An anchor, a year, month or day, a tag node or a container is
+  never a stop in the middle; a stop in the middle costs more the more it
+  connects, and passes no path along a relation it has with more than 20
+  blocks (a company most people work at, a list of 67 rows), though X may
+  start along any of its own. A hop between two pages you went
   from one to the other lately costs a little less. Meaning hops (TQ2,
   2026-10-20) join a block near X to one near Y, the 300 nearest each end
   through what you wrote, when their rank vectors (§11.17's, a block's own

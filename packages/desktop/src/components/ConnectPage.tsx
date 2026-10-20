@@ -14,7 +14,7 @@ import { OutlinerShell } from './outliner/OutlinerShell.js'
 
 // The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md, The
 // answer page): the paths between two blocks, cheapest first, each a group
-// that folds, "3 stops · all explicit". Every stop is its row through
+// that folds, "3 stops", "3 stops · 1 by meaning". Every stop is its row through
 // `OutlineItem` (rule §10) with its path above, as a References entry's,
 // and the hop into it read before its text, "participantes → Duarte Vaz",
 // the first "from" (your answer, 2026-10-19), so the path reads as the
@@ -86,7 +86,8 @@ function TrailResult({
   // The stops' rows while open, for the visible-rows model.
   useRowList([RANK.children, index], open ? path.stops.map((s) => s.placement.id) : [])
   const byMeaning = path.hops.filter((h) => h.kind === 'meaning').length
-  const label = `${path.stops.length} stops · ${byMeaning === 0 ? 'all explicit' : `${byMeaning} by meaning`}`
+  // The label marks the exception (your answer, 2026-10-20).
+  const label = byMeaning === 0 ? `${path.stops.length} stops` : `${path.stops.length} stops · ${byMeaning} by meaning`
   return (
     <div className="references-subsection connect-result">
       <DisclosureToggle expanded={open} onToggle={() => setOpen((o) => !o)} label={label} />

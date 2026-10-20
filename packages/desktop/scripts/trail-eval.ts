@@ -107,7 +107,7 @@ function report(answer: TrailAnswer): string[] {
       return `${reason} → ${short(textOf(stop.block.content))}`
     })
     const meaning = path.hops.filter((h) => h.kind === 'meaning').length
-    lines.push(`    ${path.cost.toFixed(2).padStart(6)}  ${meaning === 0 ? 'all explicit' : `${meaning} by meaning`}`)
+    lines.push(`    ${path.cost.toFixed(2).padStart(6)}  ${meaning === 0 ? 'what you wrote' : `${meaning} by meaning`}`)
     for (const s of stops) lines.push(`              ${s}`)
   }
   return lines
