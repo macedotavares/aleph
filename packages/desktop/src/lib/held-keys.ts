@@ -22,6 +22,13 @@
 // picker's search) takes what is typed into it: the hold outlives the new
 // editor's focus by as long as the work behind it takes, and "bacalhau"
 // filled into Cmd+F right after a + row press was held and dropped.
+//
+// For the same reason, once the editor the keys were held for has had focus,
+// focus moving on to anything else that takes keys ends the hold: the user
+// acted on that editor (a Backspace took its empty row and left the caret on
+// the + row), and what they type next is for what has the caret now. Held
+// on, "@" typed on the + row waited for an editor that had come and gone, and
+// was dropped (e2e/readier-input.spec.ts, about one run in two, 2026-10-19).
 
 import { typesCharacter } from './keys.js'
 
@@ -50,12 +57,24 @@ export async function typeHeldKeysInto(
     e.stopPropagation()
     held.push(e.data)
   }
+  // Whether an editor that `accepts` has had focus since the hold began.
+  let arrived = false
+  const moved = (e: FocusEvent) => {
+    const el = e.target
+    if (el instanceof HTMLElement && el.isContentEditable && accepts(el)) arrived = true
+    else if (arrived && el instanceof HTMLElement && el !== document.body) {
+      held.length = 0
+      release()
+    }
+  }
   const release = () => {
     window.removeEventListener('keydown', hold, true)
     window.removeEventListener('beforeinput', holdText, true)
+    window.removeEventListener('focusin', moved, true)
   }
   window.addEventListener('keydown', hold, true)
   window.addEventListener('beforeinput', holdText, true)
+  window.addEventListener('focusin', moved, true)
   try {
     await work()
     const editor = await focusedEditor(accepts)
