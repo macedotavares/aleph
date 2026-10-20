@@ -2959,7 +2959,6 @@ export function updatePropertyDefinition(
   const before = getPropertyDefinition(ctx, id)
   const name = patch.name ?? before.name
   const propType = patch.type ?? before.type
-  const multi = patch.multi ?? before.multi
   const valuesMode = patch.valuesMode ?? before.valuesMode
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved
   const defaultValue = patch.defaultValue !== undefined ? patch.defaultValue : before.defaultValue
@@ -2968,6 +2967,10 @@ export function updatePropertyDefinition(
   // A variable that can't fill the type goes with the type: a Text field
   // isn't set by Block created.
   const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType as PrimitiveType)
+  // A field a variable sets holds one value, and Multi hides while it does:
+  // setting Set by turns it off, so the file says what the field does, and
+  // the field turned back to You starts single (filed 2026-10-19).
+  const multi = setBy !== null ? false : (patch.multi ?? (before.setBy !== null ? false : before.multi))
 
   // Capture the old key before overwriting it — saved searches name
   // properties by key, so a rename has to carry them along.

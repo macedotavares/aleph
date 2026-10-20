@@ -149,6 +149,19 @@ describe('a field set by a system variable', () => {
       expect(getBlock(ctx, ROW).closedAt).toBeUndefined()
     }))
 
+  // Filed 2026-10-19: #tarefa's criada and concluída wrote :MULTI: true and
+  // showed one value, Set by hiding the Multi they had before.
+  it('turns Multi off, so the file says the field holds one value', () =>
+    withWorkspace((ctx) => {
+      updatePropertyDefinition(ctx, WHEN, { multi: true })
+      expect(updatePropertyDefinition(ctx, WHEN, { setBy: 'created' })).toMatchObject({ setBy: 'created', multi: false })
+      expect(serializeWorkspace(ctx.db)).toMatch(/\* quando\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: created\n/)
+      // Multi is hidden while a variable sets the field: a patch can't turn it on.
+      expect(updatePropertyDefinition(ctx, WHEN, { multi: true })).toMatchObject({ multi: false })
+      // Back to You, it starts single.
+      expect(updatePropertyDefinition(ctx, WHEN, { setBy: null })).toMatchObject({ setBy: null, multi: false })
+    }))
+
   it('takes no default, and goes with a type it cannot fill', () =>
     withWorkspace((ctx) => {
       updatePropertyDefinition(ctx, WHEN, { setBy: 'edited' })

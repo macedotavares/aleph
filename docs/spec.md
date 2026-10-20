@@ -912,8 +912,10 @@ Date field's **Set by** row is You, Block created, Last edited or Task
 done: set by a variable, the field shows its value for the block, read
 only, and writes no value, since the drawer already holds `:CREATED:` and
 `:UPDATED:`, and a done task its `CLOSED:` line (Task done is empty while
-the task is open, 2026-10-19); it has no Multi or Default, and the
-property clause leaves it out, as the Created, Edited and Done clauses read
+the task is open, 2026-10-19); it has no Multi or Default (setting Set by
+turns Multi off, so the file writes `:MULTI: false`, and the field turned
+back to You starts single, 2026-10-20), and the property clause leaves it
+out, as the Created, Edited and Done clauses read
 those times. A Date's Default copies a variable.
 
 Blocks themselves have no type. What a block's text holds (a date, a link,

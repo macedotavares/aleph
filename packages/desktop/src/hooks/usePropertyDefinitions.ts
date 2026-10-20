@@ -44,7 +44,11 @@ export function usePropertyDefinitions() {
       if (patch.valuesMode !== undefined) before.valuesMode = prior.valuesMode
       if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
       if (patch.defaultValue !== undefined) before.defaultValue = prior.defaultValue
-      if (patch.setBy !== undefined) before.setBy = prior.setBy
+      // Set by turns Multi off (the service's rule), so its undo puts Multi back too.
+      if (patch.setBy !== undefined) {
+        before.setBy = prior.setBy
+        before.multi = prior.multi
+      }
       if (patch.inverseName !== undefined) before.inverseName = prior.inverseName
       if (patch.partOf !== undefined) before.partOf = prior.partOf
       historyStore.run({ kind: 'updatePropertyDefinition', id, before, after: patch }, id)
