@@ -1,9 +1,10 @@
 // The recent-workspaces list. Pure apart from the filesystem checks, so it
 // can be tested without Electron.
 
-import { workspaceName, type RecentWorkspace } from '@aleph/shared'
+import { workspaceDisplayName, type RecentWorkspace } from '@aleph/shared'
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
+import { readWorkspaceSettings } from './workspace-settings.js'
 
 export const MAX_RECENTS = 5
 
@@ -46,11 +47,16 @@ export function describeRecents(
   home: string,
 ): RecentWorkspace[] {
   const current = currentPath === null ? null : canonicalPath(currentPath)
-  return list.map(path => ({
-    path,
-    name: workspaceName(path),
-    displayDir: displayDir(path, home),
-    exists: existsSync(path),
-    current: canonicalPath(path) === current,
-  }))
+  return list.map(path => {
+    // Each one's own name and emoji, from its folder (docs/plans/workspace-settings.md).
+    const settings = readWorkspaceSettings(path)
+    return {
+      path,
+      name: workspaceDisplayName(path, settings),
+      emoji: settings.emoji,
+      displayDir: displayDir(path, home),
+      exists: existsSync(path),
+      current: canonicalPath(path) === current,
+    }
+  })
 }

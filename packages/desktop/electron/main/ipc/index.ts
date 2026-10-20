@@ -9,9 +9,9 @@
 // unchanged.
 
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
-import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
-import { isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset, type WorkspaceSettings } from '@aleph/shared'
 import { linkOffer, linkPreview } from '../link-preview.js'
 import { asWindow } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
@@ -23,6 +23,7 @@ import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import type { PreferenceStore } from '../preferences.js'
+import { readWorkspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
 import {
   createWorkspace,
   forgetRecentWorkspace,
@@ -187,6 +188,21 @@ export function registerIpc(deps: IpcDeps): void {
     createWorkspace(deps.appDataDir, dir, deps.switchWorkspace),
   )
   ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
+  // The workspace's own settings, in its folder (docs/plans/workspace-settings.md),
+  // read from the file each time, so a sync's change is read at the next ask.
+  ipcMain.handle('aleph:get_workspace_settings', () => {
+    const dir = deps.getWorkspaceStatus().dir
+    return dir === null ? { ...DEFAULT_WORKSPACE_SETTINGS } : readWorkspaceSettings(dir)
+  })
+  ipcMain.handle('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) => {
+    const dir = deps.getWorkspaceStatus().dir
+    if (dir === null || patch === null || typeof patch !== 'object') return { ...DEFAULT_WORKSPACE_SETTINGS }
+    const next = writeWorkspaceSettings(dir, patch)
+    // Every window shows the workspace's name: all of them take the change.
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', next)
+    return next
+  })
+  ipcMain.handle('aleph:show_emoji_panel', () => app.showEmojiPanel())
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
     forgetRecentWorkspace(deps.appDataDir, path),
   )

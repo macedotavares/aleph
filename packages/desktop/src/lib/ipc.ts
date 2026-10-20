@@ -1,4 +1,5 @@
 import { historyScope } from './history-scope.js'
+import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
 import type { ClearedTemplateMark, Clipping, InverseRelation, RelatedBlocks, ReplacedTag, TrailAnswer, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
@@ -138,6 +139,10 @@ declare global {
       pickNewWorkspaceFolder(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
       onThemeChanged(callback: (preference: string) => void): () => void
+      getWorkspaceSettings(): Promise<WorkspaceSettings>
+      setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
+      onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
+      showEmojiPanel(): Promise<void>
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
@@ -514,6 +519,30 @@ export function onKeymapChanged(callback: (keymap: Keymap) => void): () => void 
   return typeof window.aleph === 'undefined' || typeof window.aleph.onKeymapChanged !== 'function'
     ? () => {}
     : window.aleph.onKeymapChanged(callback)
+}
+
+/** The workspace's own settings (docs/plans/workspace-settings.md); the defaults with no bridge. */
+export async function getWorkspaceSettings(): Promise<WorkspaceSettings> {
+  if (typeof window.aleph?.getWorkspaceSettings !== 'function') return { ...DEFAULT_WORKSPACE_SETTINGS }
+  try {
+    return await window.aleph.getWorkspaceSettings()
+  } catch {
+    return { ...DEFAULT_WORKSPACE_SETTINGS }
+  }
+}
+
+export async function setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings | null> {
+  if (typeof window.aleph?.setWorkspaceSettings !== 'function') return null
+  return window.aleph.setWorkspaceSettings(patch)
+}
+
+/** A change to them in any window. Returns the unsubscribe; a no-op with no bridge. */
+export function onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void {
+  return typeof window.aleph?.onWorkspaceSettingsChanged !== 'function' ? () => {} : window.aleph.onWorkspaceSettingsChanged(callback)
+}
+
+export async function showEmojiPanel(): Promise<void> {
+  if (typeof window.aleph?.showEmojiPanel === 'function') await window.aleph.showEmojiPanel()
 }
 
 export async function getKeymap(): Promise<Keymap> {

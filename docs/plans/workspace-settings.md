@@ -12,7 +12,10 @@ workspace, and the theme stays this Mac's (2026-10-16). It joins phase 1,
 planned first, and the Sidebar page's settings move into `.aleph/` with it
 (2026-10-18).
 
-Planned 2026-10-18 by the autopilot; questions at the end.
+Planned 2026-10-18 by the autopilot; questions at the end, answered.
+**Status: the first slice built 2026-10-20 by the autopilot** (As built,
+below): the file, the name and the emoji. The settings that move into it
+are the second slice.
 
 ## What lives where today
 
@@ -88,6 +91,26 @@ of the keymap is the workspace's; (2) Record walks stays this Mac's;
 (3) a workspace with no `.aleph/` starts from this Mac's settings as they
 stand when it first opens; (4) the name shows in the switcher, the recent
 workspaces' menu and the window's title.
+
+## As built, the first slice (2026-10-20)
+
+- `.aleph/settings.json` holds `{ name, emoji }`, each written only when
+  set (`electron/main/workspace-settings.ts`), through a temporary file
+  renamed over it; read from the file at each ask, so a window's focus
+  reads a sync's change. A broken or foreign file reads as the defaults.
+- History needs no exclude: a version is built from the org file alone
+  (`hash-object` and `mktree`), so `.aleph/` is in none.
+- Settings › Workspace, first in the rail (its icon Fluent's `notebook`):
+  Name, a field with the folder's name as its placeholder, saved on Enter
+  or leaving it, Escape putting it back; Emoji, a button that opens
+  macOS's character picker into a field kept out of sight, its first
+  character taken, and a remove button beside it. Settings still opens on
+  Appearance.
+- The switcher shows the emoji and the name; each recent workspace its
+  own, read from its folder; the window's title is the name.
+- Left for the second slice: the colours, the text, Calendar, Previews,
+  the shortcuts but the global keys, and the Sidebar page's settings moving
+  in, each starting from this Mac's settings as they stand (answer 3).
 
 ## Tests
 

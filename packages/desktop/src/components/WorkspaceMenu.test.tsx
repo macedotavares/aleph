@@ -19,9 +19,9 @@ vi.mock('../services/workspace-service.js', () => ({ workspaceService: service }
 import { WorkspaceMenu } from './WorkspaceMenu.js'
 
 const RECENTS: RecentWorkspace[] = [
-  { path: '/u/a/ACME', name: 'ACME', displayDir: '~/a', exists: true, current: true },
-  { path: '/u/b/notes', name: 'notes', displayDir: '~/b', exists: true, current: false },
-  { path: '/u/c/gone', name: 'gone', displayDir: '~/c', exists: false, current: false },
+  { path: '/u/a/ACME', name: 'ACME', emoji: null, displayDir: '~/a', exists: true, current: true },
+  { path: '/u/b/notes', name: 'notes', emoji: null, displayDir: '~/b', exists: true, current: false },
+  { path: '/u/c/gone', name: 'gone', emoji: null, displayDir: '~/c', exists: false, current: false },
 ]
 
 function press(el: Element): void {

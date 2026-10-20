@@ -36,7 +36,7 @@ export function RecentWorkspaceRow({
   role,
   disabled = false,
 }: RecentWorkspaceRowProps) {
-  const { path, name, displayDir, exists, current } = workspace
+  const { path, name, emoji, displayDir, exists, current } = workspace
   const inert = current || !exists || disabled
   const forgettable = !current && !disabled
 
@@ -66,6 +66,7 @@ export function RecentWorkspaceRow({
       >
         <span className="recent-workspace-text">
           <span className="recent-workspace-name">
+            {emoji !== null && <span className="recent-workspace-emoji" aria-hidden="true">{emoji} </span>}
             {name}
             {!exists && <span className="recent-workspace-missing"> · Not found</span>}
           </span>

@@ -30,8 +30,10 @@ export interface WorkspaceStatus {
  *  workspace folder (`docs/plans/workspace-vault.md`). */
 export interface RecentWorkspace {
   path: string
-  /** The workspace's name (`workspaceName`): the folder's own name. */
+  /** The workspace's name: its own (`WorkspaceSettings.name`), else its folder's (`workspaceName`). */
   name: string
+  /** Its emoji, from its settings; null for none. */
+  emoji: string | null
   /** The parent folder, with the home directory shown as `~`. */
   displayDir: string
   /** Checked when the list is fetched; a moved folder stays listed but inert. */
@@ -64,4 +66,23 @@ export interface WorkspaceReload {
   headings: number
   /** Blocks changed on both sides: Aleph's text kept, the file's beside it as a copy. */
   conflicts: number
+}
+
+/**
+ * The workspace's own settings, kept in its folder and carried with it, in
+ * `.aleph/settings.json` (docs/plans/workspace-settings.md). A key at its
+ * default isn't written.
+ */
+export interface WorkspaceSettings {
+  /** The workspace's name, standing apart from its folder's; null: the folder's. */
+  name: string | null
+  /** An emoji beside its name; null: none. */
+  emoji: string | null
+}
+
+export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = { name: null, emoji: null }
+
+/** The name a workspace shows: its own, else its folder's. */
+export function workspaceDisplayName(path: string, settings: WorkspaceSettings): string {
+  return settings.name ?? workspaceName(path)
 }

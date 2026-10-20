@@ -512,8 +512,14 @@ graph positions, image widths and the activity log (roadmap, phase 2).
   already open", with "Try again". The lock is keyed by the org file's real
   path and kept in the system's temp folder, never in the workspace folder;
   a lock left by a crash is taken over.
-- **The switcher** in the sidebar lists up to five recent workspaces, the
-  open one ticked, with Show in Finder and Remove on hover, then
+- **The workspace's own settings** live in `.aleph/settings.json` in its
+  folder, carried with it (since 2026-10-20,
+  `docs/plans/workspace-settings.md`): for now its name, which stands apart
+  from its folder's and shows in the switcher, the recent workspaces and the
+  window's title, and an emoji beside it, both set in Settings › Workspace.
+  A key at its default isn't written; History versions the org file alone.
+- **The switcher** in the sidebar lists up to five recent workspaces, each
+  with its own name and emoji, the open one ticked, with Show in Finder and Remove on hover, then
   "New workspace…" and "Open…". A switch saves the choice, writes what is
   pending, closes the open workspace and opens the other in the same window,
   which reloads; there is no relaunch (P1).
@@ -3357,8 +3363,8 @@ view is not built.
 
 **The sidebar** is a region of the window, under macOS's sidebar material:
 
-- **The workspace switcher** at the top (§4.2): the workspace's name, and a
-  menu of recent workspaces.
+- **The workspace switcher** at the top (§4.2): the workspace's emoji and
+  name, and a menu of recent workspaces.
 - **Sections**: Home, Calendar (with "Go to Today" beside it when you are
   elsewhere), Graph. Each remembers the last view you walked to in it
   (§11.12).

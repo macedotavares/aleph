@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { workspaceName } from '@aleph/shared'
+import { workspaceDisplayName } from '@aleph/shared'
 import { ContextMenu } from './ContextMenu.js'
 import { RecentWorkspaceRow } from './RecentWorkspaceRow.js'
 import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
+import { useWorkspaceSettings } from '../hooks/useWorkspaceSettings.js'
 import { Icon } from './Icon.js'
 
 const ITEM = '[role="menuitem"]'
@@ -21,6 +22,8 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal } =
     useWorkspaceSwitcher()
+  // The workspace's own name and emoji (docs/plans/workspace-settings.md).
+  const { settings } = useWorkspaceSettings()
 
   const open = useCallback(() => {
     reload()
@@ -112,8 +115,11 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
         aria-expanded={isOpen}
         title={path ? undefined : 'Pick a workspace'}
       >
+        {!busy && path && settings.emoji !== null && (
+          <span className="sidebar-workspace-trigger-emoji" aria-hidden="true">{settings.emoji}</span>
+        )}
         <span className="sidebar-workspace-trigger-name">
-          {busy ? 'Loading…' : path ? workspaceName(path) : 'No workspace'}
+          {busy ? 'Loading…' : path ? workspaceDisplayName(path, settings) : 'No workspace'}
         </span>
         <Icon name="chevron_up_down" size={16} className="sidebar-workspace-trigger-icon" />
       </button>

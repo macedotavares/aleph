@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react'
+import { workspaceName } from '@aleph/shared'
+import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
+import { getWorkspaceStatus, showEmojiPanel } from '../../lib/ipc.js'
+import { RemoveButton } from '../buttons/RemoveButton.js'
+import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+
+// Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
+// own name and emoji, kept in `.aleph/settings.json` in its folder and
+// carried with it. The name stands apart from the folder's, which stays as
+// it is, and shows in the switcher, the recent workspaces and the window's
+// title. The emoji comes from macOS's character picker.
+
+/** The first character a person sees in `text`: an emoji, with its joiners and modifiers. */
+function firstGrapheme(text: string): string | null {
+  const segment = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)[Symbol.iterator]().next()
+  return segment.done ? null : segment.value.segment
+}
+
+export function WorkspaceSettingsSection() {
+  const { settings, loaded, update } = useWorkspaceSettings()
+  const [folder, setFolder] = useState('')
+  const [draft, setDraft] = useState('')
+  const emojiInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    void getWorkspaceStatus().then((s) => setFolder(s.path === null ? '' : workspaceName(s.path)))
+  }, [])
+  useEffect(() => setDraft(settings.name ?? ''), [settings.name])
+
+  if (!loaded) return null
+  const commitName = () => {
+    const name = draft.trim()
+    if (name === (settings.name ?? '')) return
+    void update({ name: name === '' ? null : name })
+  }
+  return (
+    <SettingsPage>
+      <SettingsGroup title="Name and emoji">
+        <SettingsRow label="Name" description="Shown in the switcher, the recent workspaces and the window's title. Its folder keeps its own.">
+          <input
+            className="input settings-workspace-name"
+            aria-label="Workspace name"
+            value={draft}
+            placeholder={folder}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitName()
+              } else if (e.key === 'Escape' && draft !== (settings.name ?? '')) {
+                e.preventDefault()
+                e.stopPropagation()
+                setDraft(settings.name ?? '')
+              }
+            }}
+          />
+        </SettingsRow>
+        <SettingsRow label="Emoji" description="Beside its name.">
+          <button
+            type="button"
+            className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
+            onClick={() => {
+              // The picker types into whatever has focus: a field of our own.
+              emojiInput.current?.focus()
+              void showEmojiPanel()
+            }}
+          >
+            {settings.emoji ?? 'Choose…'}
+          </button>
+          {settings.emoji !== null && <RemoveButton onClick={() => void update({ emoji: null })} title="Remove the emoji" />}
+          <input
+            ref={emojiInput}
+            className="settings-workspace-emoji-input"
+            aria-label="Workspace emoji"
+            tabIndex={-1}
+            value=""
+            onChange={(e) => {
+              const emoji = firstGrapheme(e.target.value.trim())
+              if (emoji !== null) void update({ emoji })
+              e.target.blur()
+            }}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPage>
+  )
+}

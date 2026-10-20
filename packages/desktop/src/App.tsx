@@ -38,6 +38,7 @@ import { historyStore } from './services/history/index.js'
 import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
 import { WorkspaceMenu } from './components/WorkspaceMenu.js'
+import { WorkspaceTitle } from './components/WorkspaceTitle.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import { useHistoryScroll } from './hooks/useHistoryScroll.js'
@@ -246,6 +247,7 @@ function Sidebar({
       <div className="sidebar-titlebar" />
       <div className="sidebar-sections">
         <WorkspaceMenu path={workspacePath} />
+        <WorkspaceTitle path={workspacePath} />
         {SIDEBAR_SECTIONS.map(s => {
           const className = `sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`
           // Calendar gets a secondary right-aligned button that jumps

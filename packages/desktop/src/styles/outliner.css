@@ -2903,6 +2903,14 @@ span.file-chip-thumb {
   cursor: default;
 }
 
+/* The workspace's emoji before its name, at the name's size
+   (docs/plans/workspace-settings.md). */
+.sidebar-workspace-trigger-emoji {
+  flex: none;
+  font-size: var(--type-body-size);
+  line-height: var(--leading-label);
+}
+
 /* At the rows' size, as their labels are (your Inbox, 2026-10-15). */
 .sidebar-workspace-trigger-name {
   flex: 1;
@@ -6583,4 +6591,23 @@ button.day-heading-label:hover {
 .related-indexing {
   font-size: var(--type-caption-size);
   color: var(--ink-faint);
+}
+
+/* Settings › Workspace (docs/plans/workspace-settings.md): the name's field
+   at the rows' control width, and the emoji's button showing it at the
+   body size. The picker types into a field kept out of sight. */
+.settings-workspace-name {
+  width: 200px;
+}
+
+.settings-workspace-emoji.has-emoji {
+  font-size: var(--type-body-size);
+}
+
+.settings-workspace-emoji-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }

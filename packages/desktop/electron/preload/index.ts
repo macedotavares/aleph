@@ -188,6 +188,19 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:theme-changed', listener)
   },
 
+  /** The workspace's own settings, in its folder (docs/plans/workspace-settings.md). */
+  getWorkspaceSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_workspace_settings'),
+  setWorkspaceSettings: (patch: Record<string, unknown>): Promise<unknown> =>
+    ipcRenderer.invoke('aleph:set_workspace_settings', patch),
+  /** A change to them in any window. Returns the unsubscribe. */
+  onWorkspaceSettingsChanged(callback: (settings: unknown) => void): () => void {
+    const listener = (_e: unknown, settings: unknown) => callback(settings)
+    ipcRenderer.on('aleph:workspace-settings-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:workspace-settings-changed', listener)
+  },
+  /** macOS's character picker, for the workspace's emoji. */
+  showEmojiPanel: (): Promise<void> => ipcRenderer.invoke('aleph:show_emoji_panel'),
+
   /** Custom shortcuts (K2): the keys the person changed, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
