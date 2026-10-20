@@ -4924,6 +4924,8 @@ span.file-chip-thumb {
   background: var(--color-surface-3);
   border-radius: var(--radius-lg);
   margin-top: 4px;
+  /* Room before the first result, which would sit on the panel's edge. */
+  margin-bottom: var(--space-4);
   margin-left: var(--properties-inset);
   font-size: var(--type-body-size);
   color: var(--ink);

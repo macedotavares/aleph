@@ -65,3 +65,44 @@ test('the setup panel starts under the chevron, where the property table does, h
     await ws.close()
   }
 })
+
+// The first result keeps room above it (2026-10-20): it sat on the panel's
+// bottom edge.
+const BOOKS = 'aa000000-0000-4000-a000-000800000098'
+const RESULTS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Books
+${drawer(BOOKS, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["book"]}]}}\n')}*** Dune  :book:
+${drawer(DUNE)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}`
+
+/** Pixels from the setup panel's bottom edge to the top of the first row under it. */
+async function roomUnderPanel(page: Page) {
+  const panel = (await page.locator('.search-setup-panel').first().boundingBox())!
+  const bottom = panel.y + panel.height
+  const rows = await page.locator('.outline-item-row[data-row-key]').evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().top),
+  )
+  const below = rows.filter((top) => top >= bottom - 1).sort((a, b) => a - b)
+  return Math.round(below[0]! - bottom)
+}
+
+test('the first result starts a step below the setup panel, hoisted and in a row', async () => {
+  const ws = await launchWith(RESULTS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'Books').locator('.outline-item-bullet').first().click()
+    await expect(page.locator('.search-setup-panel')).toBeVisible()
+    await page.waitForTimeout(600)
+    expect(await roomUnderPanel(page)).toBeGreaterThanOrEqual(8)
+
+    await row(page, 'Books').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Books')
+    await expect(page.locator('.search-setup-panel')).toBeVisible()
+    await page.waitForTimeout(600)
+    expect(await roomUnderPanel(page)).toBeGreaterThanOrEqual(8)
+  } finally {
+    await ws.close()
+  }
+})
