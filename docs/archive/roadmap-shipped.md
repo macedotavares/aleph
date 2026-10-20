@@ -2003,3 +2003,23 @@ workspace at 18 to 21 ms for the read and 20 to 84 ms for a question, so
 no derived table and no worker. Two answers of the author's settled before
 code: the hop reads before the stop's text, and a shared tag pays its size
 as a hub stop does.
+
+## Phase 1, TQ2 — meaning hops (✅ shipped 2026-10-20)
+
+Moved from `docs/roadmap.md`'s TQ section when it shipped:
+
+| TQ2 | Meaning hops from RB1's vectors, and the evaluation script | M | After RB1 |
+
+What shipped (`docs/plans/trail-queries.md`, TQ2 as built): per question,
+the 300 blocks nearest X and the 300 nearest Y through explicit hops, each
+ranked by RB1's rank vector and scored against the other side by the
+semantic worker (`similarity`); a meaning hop joins two blocks at 0.88 or
+above that nothing ties yet, each among the other's three best, read
+"close in meaning" with its score, at 1.5 + 10 × (1 − cos). The answer
+page counts a path's meaning hops in its label and draws one's words on a
+dashed underline; with no explicit path it says so above the one path by
+meaning. `pnpm trail-eval` asks a list of pairs the author names four
+ways. Two answers of the author's settled before code: meaning hops join
+X's side to Y's side, per question with no table (a workspace-wide top-k
+measured 7.6 s to build on 4,719 vectors), and the author names the pairs.
+

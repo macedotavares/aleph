@@ -25,6 +25,7 @@
     "test:e2e": "playwright test",
     "backlog": "tsx scripts/backlog.ts",
     "related-eval": "tsx scripts/related-eval.ts",
+    "trail-eval": "tsx scripts/trail-eval.ts",
     "fetch-model": "node scripts/fetch-model.mjs"
   },
   "dependencies": {

@@ -8,7 +8,7 @@ import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
 import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { runPass } from './indexer.js'
-import { rankVector } from './related-vector.js'
+import { rankOf, scorePairs } from './related-vector.js'
 import { VectorIndex, openVectorStore } from './vector-store.js'
 import type { WorkerRequest, WorkerReply } from './worker-protocol.js'
 
@@ -86,13 +86,8 @@ async function search(query: string, limit: number): Promise<SemanticHit[]> {
 
 /** The blocks nearest a page by its rank vector; none while it has no vector of its own. */
 function related(blockId: string, levels: string[][], decay: number, limit: number): SemanticHit[] {
-  const own = index.get(blockId)
-  if (own === undefined) return []
-  const stored = levels.map((ids) => ids.flatMap((id) => {
-    const v = index.get(id)
-    return v === undefined ? [] : [v]
-  }))
-  return index.search(rankVector(own, stored, decay), limit)
+  const rank = rankOf((id) => index.get(id), { blockId, levels }, decay)
+  return rank === undefined ? [] : index.search(rank, limit)
 }
 
 port.on('message', (event) => {
@@ -131,6 +126,13 @@ port.on('message', (event) => {
     case 'related':
       try {
         reply({ type: 'search', id: message.id, hits: related(message.blockId, message.levels, message.decay, message.limit) })
+      } catch (err) {
+        reply({ type: 'error', id: message.id, message: String(err) })
+      }
+      return
+    case 'similarity':
+      try {
+        reply({ type: 'similarity', id: message.id, scores: scorePairs((id) => index.get(id), message.rows, message.cols, message.decay) })
       } catch (err) {
         reply({ type: 'error', id: message.id, message: String(err) })
       }

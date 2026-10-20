@@ -1734,9 +1734,10 @@ code.inline-code {
 }
 
 /* The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md): its
-   two ends as the title, a line while the paths are read or when nothing
-   joins them, then each path a References group of its stops, the hop into
-   each read before its text. */
+   two ends as the title, a line while the paths are read, when nothing
+   joins them, when only meaning does or while the index builds, then each
+   path a References group of its stops, the hop into each read before its
+   text. */
 .connect-title-arrow {
   color: var(--ink-faint);
 }
@@ -1761,6 +1762,19 @@ code.inline-code {
 
 .row-lead-arrow {
   color: var(--ink-faint);
+}
+
+/* A meaning hop (TQ2): its words on a dashed underline in the ghost ink,
+   then its score in the faint ink, in tabular figures. */
+.row-lead[data-hop='meaning'] .row-lead-reason {
+  text-decoration: underline dashed var(--ink-ghost);
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.row-lead-score {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The command palette (K1, docs/plans/command-palette.md): Cmd+F's box,

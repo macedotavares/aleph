@@ -6,7 +6,8 @@ Claude session, with no access to this repository
 own, and your answers to four rounds of questions the same evening.
 
 **Status: planned 2026-10-18, every question answered. Phase 1, after
-RB1. TQ0 and TQ1 shipped 2026-10-19; TQ2 to TQ4 are not built.**
+RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 2026-10-20; TQ3 and TQ4 are not
+built.**
 
 ## The idea
 
@@ -228,6 +229,100 @@ As planned, with these choices and findings:
   when the page opens, so the paths stay put while you edit their stops.
   The hop is the row's `lead` decoration (`lib/decoration.ts`), drawn by
   `BlockRowShell` between the bullet and the text.
+
+## TQ2 — Meaning hops (planned 2026-10-20)
+
+Your answers (2026-10-20), from two shapes measured on a copy of your
+workspace (4,719 vectors):
+
+- **A meaning hop joins X's side to Y's side, per question.** Every
+  block's top-k across the workspace, kept in a table, took 7.6 s to build
+  and grows with the square (about 10 minutes at 50,000 blocks); the two
+  sides cost about 50 ms a question at any size, with no table, as RB1's
+  per-query choice.
+- **You name the evaluation's pairs.**
+
+The design:
+
+- **The two sides.** The 300 blocks nearest X through explicit hops, by
+  what the search pays to reach them (stops' hub costs and tags included,
+  never through a closed node), and the 300 nearest Y. A side holds only
+  blocks that could be a stop: no closed node, and Related's rule for what
+  is never a suggestion (a row that is only a file, under 12 characters of
+  its own), X and Y aside. A block with no vector of its own has no
+  meaning hop.
+- **A block's meaning** is RB1's rank vector: its stored vector and a
+  decayed mean per level of its rows' (three levels, 0.5 each), the vector
+  Related ranks a page by.
+- **The worker scores** each block of one side against each of the other,
+  a `similarity` request answered with the matrix; the main process keeps
+  the trail's rules.
+- **A meaning hop** joins a and b when their cosine reaches the threshold
+  (0.88 to start, the median fifth-nearest score), nothing ties them yet
+  (a hop of the explicit graph between them, a parent in common, one above
+  the other), and b is among a's three best on the other side, or a among
+  b's. It reads "close in meaning" both ways, its score kept on the hop,
+  and costs 1.5 + 10 × (1 − cos): 2.7 at 0.88, 1.6 at 0.99. A shared tag
+  is no tie: "both #tag" is a hop of its own, and the cheaper of the two
+  reads. Meaning hops add nothing to a stop's degree: a hub is one by what
+  you wrote.
+- **No explicit path.** When no path listed is all explicit, one more
+  search, without meaning hops, says whether one exists within the cap.
+  If none does, the page says so and shows the best path by meaning,
+  alone.
+- **The index.** With no worker (a failure, a test) the answer has
+  explicit paths only. While the index builds, a muted line says meaning
+  hops may be missing.
+
+**The page's states**: reading ("Finding the paths…", as now); paths, each
+group's label "4 stops · all explicit" or "4 stops · 1 by meaning"; no
+explicit path, its line, "No explicit path joins them. The closest by
+meaning:", and one path; nothing at all, as now; the index building, its
+muted line under the others. A meaning hop's lead reads "close in meaning",
+its words on a dashed underline in the ghost ink, then its score in the
+faint ink, two decimals in tabular figures. **Motion**: nothing new. The
+lines arrive with the answer, as the page's line does now.
+
+**The evaluation**: `pnpm trail-eval --workspace <app-data workspace>
+--pairs <file>`, on copies of the index and the vectors, prints each pair's
+paths for four sets side by side: explicit only, and thresholds 0.85, 0.88
+and 0.91; `--scale`, `--side` and `--per-block` change the rest. The pairs
+file is a JSON list of `[X, Y]`, each an id, an `aleph://id/` link or a
+heading's text: `showoff.trails.json` at the repo root, gitignored as S1's
+queries are.
+
+### As built (2026-10-20)
+
+As planned, with these choices and findings:
+
+- **Where the code lives.** `services/trail-meaning.ts` holds the sides,
+  the pairs and the ties; `services/trail-answer.ts` is the question, the
+  graph, its meaning hops and the search together (`getTrailAnswer` moved
+  there from `trail-search.ts`, which is the search alone, `nearest`
+  beside `cheapestPath`, both walking one hop expansion). The graph keeps
+  its meaning hops in a map of their own, `meaning`, so `cheapestPath(…,
+  { meaning: false })` leaves them out, and its places' parents, for the
+  ties. The worker's `similarity` request and the eval script's in-process
+  one share `scorePairs` (`semantic/related-vector.ts`); `rankOf` there is
+  now the one way a block's rank vector is made from the stored ones, the
+  worker's `related` and `related-eval` included.
+- **Measured** on a copy of your workspace (4,719 vectors): sides of 288
+  and 286 blocks, their rank vectors in 14 ms, the scores in 30 ms; a
+  question went from about 40 ms to about 90.
+- **The real model's scores**: two baked sea breams under two lists of
+  fish recipes score 0.97; a sea bream and a sea bass under lists named
+  apart, 0.86, under the threshold. The e2e spec uses the first.
+- **A list carries its rows.** A list's rank vector holds its rows'
+  vectors, so a list is close to the rows of a list like it: one close pair
+  of rows also brings a path through each list ("close in meaning →
+  Mais receitas de peixe → holds → …"), each a way of its own by the
+  diversity rule. Your reading of the evaluation judges whether these crowd
+  out better paths.
+- **The evaluation's first run** (the two pairs of this plan, as a check
+  of the script; the pairs and the reading are yours): Kickoff Aurora →
+  CardAvantaj App lists one path by meaning at 0.85, through "Paulo: Uma
+  pergunta técnica…" and "partner search", and none at 0.88 or 0.91, where
+  the explicit paths are cheaper.
 
 ## Stages
 

@@ -18,7 +18,10 @@ import { OutlinerShell } from './outliner/OutlinerShell.js'
 // `OutlineItem` (rule §10) with its path above, as a References entry's,
 // and the hop into it read before its text, "participantes → Duarte Vaz",
 // the first "from" (your answer, 2026-10-19), so the path reads as the
-// trail kept from it will. The answer is read once, when the page opens.
+// trail kept from it will. A meaning hop (TQ2) reads "close in meaning" on
+// a dashed underline, with its score; when nothing you wrote joins X and Y,
+// the page says so above the one path by meaning. The answer is read once,
+// when the page opens.
 
 type Hoist = (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
 type NavigateAbsolute = (blockId: string, fullPath: string[]) => void
@@ -53,6 +56,8 @@ export function ConnectPage({ from, to }: { from: string; to: string }) {
         <div className="connect-note">Nothing joins them within {TRAIL_CONFIG.maxHops} hops.</div>
       )}
       {answer?.none === 'same' && <div className="connect-note">They are the same node.</div>}
+      {answer?.noExplicit && <div className="connect-note">No explicit path joins them. The closest by meaning:</div>}
+      {answer?.indexing && <div className="connect-note">Still indexing: some meaning hops may be missing.</div>}
       {/* The stops need an outline's providers; their rows start folded. */}
       <OutlinerShell collapseStorageKey={null} defaultCollapsed className="outliner connect-outline">
         <ExpansionDepthBoundary>
@@ -80,8 +85,8 @@ function TrailResult({
   const [open, setOpen] = useState(true)
   // The stops' rows while open, for the visible-rows model.
   useRowList([RANK.children, index], open ? path.stops.map((s) => s.placement.id) : [])
-  // Every hop is explicit until TQ2 brings meaning hops.
-  const label = `${path.stops.length} stops · all explicit`
+  const byMeaning = path.hops.filter((h) => h.kind === 'meaning').length
+  const label = `${path.stops.length} stops · ${byMeaning === 0 ? 'all explicit' : `${byMeaning} by meaning`}`
   return (
     <div className="references-subsection connect-result">
       <DisclosureToggle expanded={open} onToggle={() => setOpen((o) => !o)} label={label} />
@@ -98,7 +103,8 @@ function TrailResult({
               onNavigateAbsolute={onNavigateAbsolute}
               lead={
                 <span className="row-lead" data-hop={hop?.kind ?? 'from'}>
-                  {hop?.reason ?? 'from'}
+                  <span className="row-lead-reason">{hop?.reason ?? 'from'}</span>
+                  {hop?.score !== undefined && <span className="row-lead-score"> {hop.score.toFixed(2)}</span>}
                   <span className="row-lead-arrow" aria-hidden> →</span>
                 </span>
               }

@@ -2,7 +2,7 @@
 // of its descendants', normalised.
 
 import { describe, expect, it } from 'vitest'
-import { rankVector } from './related-vector.js'
+import { rankOf, rankVector, scorePairs } from './related-vector.js'
 
 const v = (...xs: number[]) => Float32Array.from(xs)
 
@@ -36,5 +36,31 @@ describe('rankVector', () => {
     const own = v(1, 0)
     rankVector(own, [[v(0, 1)]], 0.5)
     expect([...own]).toEqual([1, 0])
+  })
+})
+
+describe('scorePairs', () => {
+  const stored = new Map([
+    ['a', v(1, 0)],
+    ['b', v(0, 1)],
+    ['row', v(0, 1)],
+  ])
+  const get = (id: string) => stored.get(id)
+
+  it('is each row’s cosine with each column, row by row', () => {
+    const scores = scorePairs(get, [{ blockId: 'a', levels: [] }], [{ blockId: 'a', levels: [] }, { blockId: 'b', levels: [] }], 0.5)
+    expect([...scores]).toEqual([1, 0])
+  })
+
+  it('ranks a parent by its rows too', () => {
+    // a with its row at 0.5: (1, 0.5) normalised, against b (0, 1).
+    const scores = scorePairs(get, [{ blockId: 'a', levels: [['row']] }], [{ blockId: 'b', levels: [] }], 0.5)
+    expect(scores[0]).toBeCloseTo(0.5 / Math.hypot(1, 0.5), 6)
+    expect(rankOf(get, { blockId: 'a', levels: [['row']] }, 0.5)![1]).toBeCloseTo(0.5 / Math.hypot(1, 0.5), 6)
+  })
+
+  it('is NaN where a block has no vector of its own', () => {
+    const scores = scorePairs(get, [{ blockId: 'none', levels: [['row']] }, { blockId: 'b', levels: [] }], [{ blockId: 'b', levels: [] }, { blockId: 'gone', levels: [] }], 0.5)
+    expect([...scores].map((s) => (Number.isNaN(s) ? 'NaN' : s))).toEqual(['NaN', 'NaN', 1, 'NaN'])
   })
 })

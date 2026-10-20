@@ -26,6 +26,22 @@ export const TRAIL_CONFIG = {
     tag: 2.0,
     /** A row and the block it sits under. */
     parent: 3.0,
+    /** Two blocks close in meaning, before what their distance adds (`meaning.scale`). */
+    meaning: 1.5,
+  },
+  /**
+   * Meaning hops (TQ2): between a block near X and one near Y, close by
+   * their rank vectors (RB1's), and tied by nothing yet.
+   */
+  meaning: {
+    /** How many blocks each side holds: the nearest X, and the nearest Y, through explicit hops. */
+    side: 300,
+    /** The lowest cosine a meaning hop takes. */
+    threshold: 0.88,
+    /** A block's meaning hops, its best on the other side. */
+    perBlock: 3,
+    /** A meaning hop costs `cost.meaning + scale × (1 − cosine)`. */
+    scale: 10,
   },
   /** A hop walked lately (the activity log) costs this much of what it would. */
   walked: 0.8,
@@ -43,8 +59,11 @@ export const TRAIL_CONFIG = {
   maxSearches: 15,
 } as const
 
-/** What a hop goes through. Meaning hops, from the vectors, come with TQ2. */
-export type TrailHopKind = 'field' | 'link' | 'clone' | 'tag' | 'parent'
+/** The meaning hops' tunables as numbers, for the evaluation script to try others. */
+export type TrailMeaningTunables = { -readonly [K in keyof typeof TRAIL_CONFIG.meaning]: number }
+
+/** What a hop goes through: what you wrote, or meaning (TQ2), from the vectors. */
+export type TrailHopKind = 'field' | 'link' | 'clone' | 'tag' | 'parent' | 'meaning'
 
 /** One hop of a path, into its stop. */
 export interface TrailHop {
@@ -52,9 +71,11 @@ export interface TrailHop {
   /**
    * How the hop reads into its stop, after the stop before it: "projecto"
    * (its projecto is the stop), "is the participantes of", "mentioned in",
-   * "under", "holds", "also under", "both #colega".
+   * "under", "holds", "also under", "both #colega", "close in meaning".
    */
   reason: string
+  /** A meaning hop's cosine. */
+  score?: number
 }
 
 /** One path from X to Y. */
@@ -75,4 +96,8 @@ export interface TrailAnswer {
   paths: TrailPath[]
   /** No paths: X and Y are one node, or nothing joins them within the hops. */
   none?: 'same' | 'no-path'
+  /** Nothing you wrote joins them within the hops: the one path is the best by meaning. */
+  noExplicit?: true
+  /** The semantic index is still embedding the workspace: meaning hops may be missing. */
+  indexing?: true
 }

@@ -75,6 +75,7 @@ function fakeIndex(hits: SemanticHit[], asked: Array<{ blockId: string; levels: 
       asked.push({ blockId, levels })
       return hits
     },
+    similarity: async () => new Float32Array(),
     status: async () => ({ model: 'fake', indexed: 20, total: 20, indexing: false, error: null }),
     changed: () => {},
     reopened: () => {},

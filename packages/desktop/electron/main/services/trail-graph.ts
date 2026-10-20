@@ -2,7 +2,8 @@
 // walks): every connection the index holds between two blocks, read as it
 // stands when a question is asked, each edge with its reason both ways and
 // its cost. Read whole per question; a derived table waits until measuring
-// asks for one.
+// asks for one. A question's meaning hops (TQ2, `trail-meaning.ts`) join it
+// after the read, kept apart from what you wrote.
 
 import {
   ANCHOR_BLOCK_IDS,
@@ -27,11 +28,17 @@ export interface TrailEdge {
   kind: TrailHopKind
   reason: string
   cost: number
+  /** A meaning hop's cosine. */
+  score?: number
 }
 
 export interface TrailGraph {
   /** Each block's edges but its tags', the cheapest first, then by target. */
   edges: Map<string, TrailEdge[]>
+  /** A question's meaning hops (TQ2), each block's, the cheapest first; none as read. */
+  meaning: Map<string, TrailEdge[]>
+  /** Each block's places' parents, a pill row's standing for its target's. */
+  parents: Map<string, string[]>
   /** Each block's tags, by name. */
   tagsOf: Map<string, string[]>
   /** Each tag's blocks, in id order. */
@@ -137,12 +144,14 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
       WHERE parent_id IS NOT NULL AND block_id ${live} AND parent_id ${live}
       ORDER BY block_id, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, (parent_id = '${LIBRARY_BLOCK_ID}') ASC, created_at ASC, rowid ASC`,
   ).all() as Array<{ block: string; parent: string }>
+  const parents = new Map<string, string[]>()
   let current: string | null = null
   for (const p of places) {
     const first = p.block !== current
     current = p.block
     const parent = standsFor.get(p.parent) ?? p.parent
     const target = standsFor.get(p.block)
+    push(parents, target ?? p.block, parent)
     if (target !== undefined) {
       // A pill row: its parent holds the node it stands for.
       add(target, parent, 'clone', 'also under', 'also holds')
@@ -167,10 +176,10 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
   const degree = new Map<string, number>()
   for (const [id, set] of neighbours) degree.set(id, set.size)
   for (const list of edges.values()) list.sort((a, b) => a.cost - b.cost || compare(a.to, b.to) || compare(a.kind, b.kind))
-  return { edges, tagsOf, members, degree, closed }
+  return { edges, meaning: new Map(), parents, tagsOf, members, degree, closed }
 }
 
-function push<T>(map: Map<string, T[]>, key: string, value: T): void {
+export function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   const list = map.get(key)
   if (list === undefined) map.set(key, [value])
   else list.push(value)

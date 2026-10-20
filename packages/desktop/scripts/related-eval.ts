@@ -25,7 +25,7 @@ import type { Ctx } from '../electron/main/services/context.js'
 import { renderInlineLinks } from '../electron/main/services/graph.js'
 import { getRelated, subtreeLevels, suggestible, tiedTo } from '../electron/main/services/related.js'
 import type { SemanticIndex } from '../electron/main/services/semantic-search.js'
-import { rankVector } from '../electron/main/semantic/related-vector.js'
+import { rankOf, scorePairs } from '../electron/main/semantic/related-vector.js'
 import { VectorIndex, openVectorStore } from '../electron/main/semantic/vector-store.js'
 
 function flag(name: string): string | undefined {
@@ -63,14 +63,10 @@ store.loadInto(index)
 const semantic: SemanticIndex = {
   search: async () => [],
   related: async (blockId, levels, decay, limit) => {
-    const own = index.get(blockId)
-    if (own === undefined) return []
-    const stored = levels.map((ids) => ids.flatMap((id) => {
-      const v = index.get(id)
-      return v === undefined ? [] : [v]
-    }))
-    return index.search(rankVector(own, stored, decay), limit)
+    const rank = rankOf((id) => index.get(id), { blockId, levels }, decay)
+    return rank === undefined ? [] : index.search(rank, limit)
   },
+  similarity: async (rows, cols, decay) => scorePairs((id) => index.get(id), rows, cols, decay),
   status: async () => ({ model: APP_MODEL.id, indexed: index.size, total: index.size, indexing: false, error: null }),
   changed: () => {},
   reopened: () => {},

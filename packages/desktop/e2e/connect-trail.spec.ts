@@ -2,9 +2,12 @@
 // menu takes the row as X and opens the block picker for Y; the answer opens
 // as a page, each path a group of its stops, every stop its row with the hop
 // into it read before its text, the first "from". With nothing joining the
-// two the page says so; a stop's bullet opens it, and Back returns.
+// two the page says so; a stop's bullet opens it, and Back returns. Through
+// the real model and worker (TQ2), two recipes nothing you wrote joins are
+// joined by meaning, the one path shown under a line that says so.
 
 import { expect, test } from '@playwright/test'
+import type { SemanticStatus } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
 
@@ -72,6 +75,59 @@ test('Connect… opens the paths between two rows, each stop read by its hop', a
     // The group folds on its disclosure.
     await first.locator('.disclosure-toggle').click()
     await expect(first.locator('.row-lead')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+const BREAM = id(20)
+const OTHER_BREAM = id(21)
+
+// Two baked sea breams under two lists of fish recipes, beside two rows far
+// from cooking; nothing links any of them. The real model scores the two
+// recipes 0.97, well over the threshold (0.86 for a sea bream and a sea
+// bass under lists named apart).
+const MEANING_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Receitas de peixe
+${drawer(id(22))}**** Dourada no forno com batatas e cebola
+${drawer(BREAM)}*** Mais receitas de peixe
+${drawer(id(23))}**** Dourada assada no forno com batatas e cebola roxa
+${drawer(OTHER_BREAM)}*** Reunião com a Lusomar sobre a loja online
+${drawer(id(24))}*** Renovar o seguro do carro antes de março
+${drawer(id(25))}`
+
+async function indexed(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const s = await page.evaluate(() =>
+      (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<SemanticStatus> } }).aleph.invoke('semantic_status', {}))
+    return s.total > 0 && s.indexed === s.total && !s.indexing
+  }, { timeout: 180_000, intervals: [500] }).toBe(true)
+}
+
+test('with no explicit path, the closest path by meaning, marked', async () => {
+  test.setTimeout(240_000)
+  const ws = await launchWith(MEANING_ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${id(22)}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Receitas de peixe'])
+    await indexed(page)
+    await connect(page, 'Dourada no forno com batatas e cebola', 'Dourada assada no forno com batatas e cebola roxa')
+
+    await expect(page.locator('.connect-note')).toHaveText('No explicit path joins them. The closest by meaning:')
+    const results = page.locator('.connect-result')
+    await expect(results).toHaveCount(1)
+    await expect(results.locator('.disclosure-toggle-label')).toHaveText('2 stops · 1 by meaning')
+    const leads = results.locator('.row-lead')
+    await expect(leads.first()).toHaveText('from →')
+    await expect(leads.nth(1)).toHaveText(/^close in meaning 0\.\d\d →$/)
+    await expect(results.locator('.outline-item-row').nth(1)).toHaveAttribute('data-row-block-id', OTHER_BREAM)
+    // Its words on a dashed underline, its score in tabular figures.
+    const reason = leads.nth(1).locator('.row-lead-reason')
+    await expect(reason).toHaveCSS('text-decoration-style', 'dashed')
+    await expect(leads.nth(1).locator('.row-lead-score')).toHaveCSS('font-variant-numeric', 'tabular-nums')
   } finally {
     await ws.close()
   }

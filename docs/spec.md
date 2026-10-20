@@ -3024,11 +3024,22 @@ values from the other side. Under References sits Related (§11.17).
   month or day, a tag node or a container is never a stop in the middle; a
   stop in the middle costs more the more it connects, and a shared tag
   costs more the more blocks carry it. A hop between two pages you went
-  from one to the other lately costs a little less. The answer is read once,
-  when the page opens. Not built: meaning hops from the vectors (TQ2); Keep,
-  the trail node (`:KIND: trail`) on today's day with the question in its
-  drawer and each stop a row reading the hop into it, Dismiss and Answer
-  again (TQ3); Y as a concept (TQ4).
+  from one to the other lately costs a little less. Meaning hops (TQ2,
+  2026-10-20) join a block near X to one near Y, the 300 nearest each end
+  through what you wrote, when their rank vectors (§11.17's, a block's own
+  and its rows') reach 0.88 and nothing ties them yet (a hop between them,
+  a parent in common, one above the other); each is among the other's three
+  best on its side. A meaning hop reads "close in meaning" with its score,
+  its words on a dashed underline, and costs more the further apart the two
+  are; a group's label counts them ("3 stops · 1 by meaning"). When nothing
+  you wrote joins X and Y within six hops, the page says so ("No explicit
+  path joins them. The closest by meaning:") and shows the best path by
+  meaning alone; while the index builds, a line says meaning hops may be
+  missing. With no semantic index the answer has explicit paths only. The
+  answer is read once, when the page opens. Not built: Keep, the trail node
+  (`:KIND: trail`) on today's day with the question in its drawer and each
+  stop a row reading the hop into it, Dismiss and Answer again (TQ3); Y as
+  a concept (TQ4).
 - **The activity log.** Aleph records where you go and what you do there,
   in `activity.db` beside the index: a file of its own, which no rebuild
   touches, and never the workspace file. Each view with the gesture that
