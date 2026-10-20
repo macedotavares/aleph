@@ -2041,3 +2041,20 @@ A kept trail and its rows are left out of the graph, found by the e2e spec.
 Four answers of the author's settled before code, each the recommendation:
 the drawer keys following renames, the page staying after Keep, where Keep
 and Dismiss sit, and a dismissal lasting the page's session.
+
+## Phase 1, TQ4 — Y found by meaning (✅ shipped 2026-10-20)
+
+Moved from `docs/roadmap.md`'s TQ section when it shipped:
+
+| TQ4 | Y as a concept, and the blocks bridging X and Y | M | Planned in detail after TQ3 |
+
+What shipped (`docs/plans/trail-queries.md`, TQ4): Connect…'s picker reads
+Cmd+F's one list, so a phrase finds the block it means though no heading
+reads it, and Y stays one block. Measured first on copies of the author's
+index and vectors: a phrase's nearest blocks by meaning score within 0.015
+of a stray one, and a search run to several ends at once stops at the
+best-connected stray; the blocks between X and Y read as a bridge about two
+times in eight, the rest hubs or blocks of the ends' own kind. Two answers
+of the author's settled before code, each the recommendation: Y found as
+Cmd+F finds a block, and the blocks between parked, brought back by RB2's
+lexical signal or a stronger model. TQ4 ends TQ.

@@ -6,8 +6,8 @@ Claude session, with no access to this repository
 own, and your answers to four rounds of questions the same evening.
 
 **Status: planned 2026-10-18, every question answered. Phase 1, after
-RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 and TQ3 2026-10-20; TQ4 is not
-built.**
+RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 to TQ4 2026-10-20, which ends
+the plan; the blocks between X and Y are parked (TQ4).**
 
 ## The idea
 
@@ -401,6 +401,7 @@ explicit path now.
   "trail" for the new kind.
 - **TQ4, the variants**, planned in detail after TQ3: Y as a concept, read
   through meaning, and the blocks bridging X and Y that nothing links yet.
+  Shipped as Y found by meaning, the blocks between parked (TQ4, below).
 
 ## TQ3, read against the code (2026-10-20, the autopilot)
 
@@ -539,6 +540,110 @@ As planned, with these choices and findings:
   `C-c C-o` on its line follows the link, and each stop row's link is an
   `id:` link.
 
+## TQ4, read against the code and measured (2026-10-20)
+
+Both variants lean on meaning alone, so they were measured before planning:
+throwaway probes on copies of your index and vectors (4,719 vectors), with
+five phrases and six pairs written for the test. The model's scores for one
+phrase, or one pair, sit in a band too narrow to tell the block you mean
+from a stray one. Two questions follow, each with a recommendation.
+
+**Y as a phrase.** The brief runs search by meaning on the phrase, then one
+search to its top results at once. Each phrase's nearest blocks by meaning,
+beside Cmd+F's one list (names and text first, meaning after, `searchAll`):
+
+| Phrase | By meaning | Cmd+F's one list |
+| --- | --- | --- |
+| telemetria de frota | Telemetria dos camiões 0.847, Sabe de cor a matrícula de metade da frota 0.841, Hot take on dashboards 0.838, Praia da Adraga 0.835, Camila Duarte 0.834 | Telemetria dos camiões, Tarefas, Sabe de cor a matrícula…, Iván: la telemetría de los camiones nuevos… |
+| previsão de procura | five backlog rows about search, 0.829 to 0.844 | Pesquisas, Tarefas, Modelo de previsão semanal, Revisão do modelo Solaris (13 Abr), Previsão de consumo Solaris |
+| acessibilidade | Acessibilidade: o mínimo 0.885, Contraste 4,5:1 no texto, Tudo acessível pelo teclado, … | the same rows |
+| fidelização de clientes | Cartão de cliente digital 0.849, Base de dados de clientes cheia de duplicados, Programa de fidelização Farol, Segmentação RFM | much the same |
+| design de serviços | Farmácia de serviço 0.850, Documentação e formação, Design System Acme | Farmácia de serviço, Design System Acme, … |
+
+Where the phrase's words are in the notes, both lists find them. Where they
+aren't, the block you mean and a beach score within 0.015 of each other. A
+search run to five ends at once stops at the one cheapest to reach, so a
+stray end wins whenever it is better connected: Camila Duarte, a colleague
+with 15 connections, is nearer anyone than Telemetria dos camiões. Taking
+off each block's pull on every query (CSLS, the usual correction for hub
+vectors) made the lists worse. Connect…'s picker searches by text alone
+today (`searchBlocks`, through `searchBlockItems`, `ConnectPicker.tsx`).
+
+**The blocks between X and Y.** Blocks close in meaning to both ends and
+tied to neither, on four pairs: three of projects, one a person and a
+project.
+
+- By raw cosine the list is Done's dated rows ("2026-10-16, the evening:
+  the calendar's trail…"), at 0.84 to 0.86 for every pair: a long row that
+  mentions everything sits near every page.
+- With hubs taken off, about two of eight read as a bridge for a pair of
+  projects: between Optimização de rotas Mercado Vivo and Dashboard de
+  frota Norteline, "The bigger one: the ETA estimates for part of the
+  fleet…" and "The fuel consumption figures for the Porto depot…"; between
+  Previsão de consumo Solaris and Mercado Vivo, "Ajustar o modelo com os
+  dados de trânsito da VCI". Fewer for the person and the project. The
+  rest are blocks of the ends' own kind (Simulador de seguro auto between
+  two projects, Cláudia Reis between a person and a project), the noise
+  your answer of 2026-10-20 took out with the shared tags.
+- Related leaves every sibling out, and the Library's 1,371 nodes are all
+  siblings (your RB1 answer), so under its rule no Library node is ever
+  between two others. The counts above let them in.
+
+**TQ2's ties, found on the way.** No meaning hop joins two blocks with a
+parent in common, and the Library counts as one, so no meaning hop joins
+two Library nodes; the plan didn't say so. Measured with closed parents
+tying nothing, five of the six questions gain about 160 meaning hops each,
+people close to people ("Duarte Vaz" and "Jan de Vries" at 0.88, "Carolina
+Pires" and "Beatriz Monteiro" at 0.89), and those top two of the six
+answers. The tie stays as built; this records why.
+
+**Questions.**
+
+1. **Y as a phrase.** Recommended: Connect…'s picker finds Y as Cmd+F
+   does, so "previsão de procura" offers Modelo de previsão semanal and
+   Previsão de consumo Solaris though no heading reads the phrase; Y stays
+   one block, and nothing new reaches the file. The other way: a phrase is
+   an end of its own, the picker's last row; the answer page names the
+   blocks standing for it, each one dismissible, and the paths run to any
+   of them; a kept trail's `:TO:` holds the phrase as text, and Answer
+   again finds its blocks afresh.
+2. **The blocks between.** Recommended: parked, brought back by RB2's
+   lexical signal or a stronger model. The other way: built for your
+   reading, a folded "Between them" under the paths, hubs taken off and
+   the ends' own kinds left out, each row with Copy Link as Related's.
+
+**Your answers** (2026-10-20), each the recommendation: Connect…'s picker
+finds Y as Cmd+F does, and Y stays one block; the blocks between are
+parked, brought back by RB2's lexical signal or a stronger model.
+
+## TQ4 — Y found by meaning (planned 2026-10-20)
+
+Connect…'s picker reads Cmd+F's one list (`searchAll`: the blocks named
+from what is typed, then the text search and the meaning index ranked as
+one), so a phrase finds the block it means though no heading reads it. The
+list is the one Cmd+F shows, as long, with X and the anchors left out as
+before; with nothing typed, the blocks edited last, as every picker opens.
+`searchBlockItems` takes the search it reads, and the other pickers keep
+`searchBlocks`. The question, the answer page and the file are unchanged.
+
+**States**: nothing typed, the recent blocks; typing, Cmd+F's list for
+what is typed, the last list standing until the next arrives; under three
+letters, or with no meaning index, the text search alone, Cmd+F's own
+rule; nothing found, "No blocks match.". **Motion**: nothing new; the list
+changes as the picker's does today.
+
+**Tests**: `e2e/connect-trail.spec.ts`, "baked sea bream" in Connect…'s
+picker, a phrase no row holds, offers a baked sea bream first; the build
+before lists nothing for it.
+
+### As built (2026-10-20)
+
+As planned. The e2e case waits for the car's row, which the picker's
+opening list holds, to leave before it reads the first entry. On the same
+build the old picker's search (`search_blocks`) lists nothing for the
+phrase, and Cmd+F's lists the first bream, the two lists of fish recipes
+and the second bream.
+
 ## The evaluation
 
 Path quality is judged by reading: `scripts/trail-eval.ts` runs a list of
@@ -569,6 +674,10 @@ today's day as a new row arrives. Nothing new.
 
 ## Parked
 
+- **The blocks between X and Y** (TQ4, your answer of 2026-10-20): blocks
+  close in meaning to both ends that nothing ties to either, listed under
+  the answer. Measured, about two in eight read as a bridge. Brings it
+  back: RB2's lexical signal, or a stronger embedding model.
 - **The logic layer** (the brief's Phase 6): a role on a field (entails,
   incompatible with…) and derived claims along strict paths, with its
   truth-table test. Brings it back: typed relations and trails in use.

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
-/** How many results Cmd+F lists. */
-const LIMIT = 10
+/** How many results Cmd+F lists, and Connect…'s picker, which reads its list (TQ4). */
+export const SEARCH_ALL_LIMIT = 10
 /** It asks once the typing pauses this long. */
 const PAUSE_MS = 120
 
@@ -24,7 +24,7 @@ export function useSearchAll(query: string): { results: BlockWithPlacement[]; pe
     }
     let current = true
     const timer = setTimeout(() => {
-      localDataService.searchAll(query, LIMIT).then(
+      localDataService.searchAll(query, SEARCH_ALL_LIMIT).then(
         (results) => { if (current) setAnswer({ query, results }) },
         () => { if (current) setAnswer({ query, results: [] }) },
       )

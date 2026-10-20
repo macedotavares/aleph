@@ -3073,7 +3073,11 @@ values from the other side. Under References sits Related (§11.17).
   replaces the trail's rows with that path in one undo step, each row
   taken as Delete takes it. A kept trail and its own rows are no way of
   their own: an answer never passes through them. Kind finds trails
-  (§6.7). Not built: Y as a concept (TQ4).
+  (§6.7). Built (TQ4, 2026-10-20): Connect…'s picker finds Y as Cmd+F
+  finds a block (§13.5), the blocks named from what is typed first, then
+  the text search and meaning as one list, so a phrase finds the block it
+  means though no heading reads it. Parked: the blocks between X and Y that
+  nothing links yet (`docs/plans/trail-queries.md`, TQ4).
 - **The activity log.** Aleph records where you go and what you do there,
   in `activity.db` beside the index: a file of its own, which no rebuild
   touches, and never the workspace file. Each view with the gesture that

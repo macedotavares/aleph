@@ -132,3 +132,30 @@ test('with no explicit path, the closest path by meaning, marked', async () => {
     await ws.close()
   }
 })
+
+test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
+  test.setTimeout(240_000)
+  const ws = await launchWith(MEANING_ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await indexed(page)
+    await rowOf(page, 'Reunião com a Lusomar sobre a loja online').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    // A phrase no row holds (TQ4): the text search alone lists nothing, and
+    // Cmd+F's list finds the recipes by meaning. The picker opens on the
+    // blocks edited last, the car's row among them, so its leaving says the
+    // list answers the phrase.
+    const titles = page.locator('.picker-item .suggestion-row-title')
+    await expect(titles.filter({ hasText: 'Renovar o seguro do carro antes de março' })).toHaveCount(1)
+    await page.keyboard.type('baked sea bream')
+    await expect(titles.filter({ hasText: 'Renovar o seguro do carro antes de março' })).toHaveCount(0)
+    await expect(titles.first()).toHaveText(/^Dourada (no|assada no) forno com batatas e cebola/)
+    const picked = (await titles.first().textContent())!.trim()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.connect-title')).toHaveText(`Reunião com a Lusomar sobre a loja online → ${picked}`)
+  } finally {
+    await ws.close()
+  }
+})
