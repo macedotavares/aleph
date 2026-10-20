@@ -318,6 +318,12 @@ test('a tab drags to a new place, and the drag is no click', async () => {
       await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
     }
     await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+    // Notes opened before Project, which slides right into its place: measured
+    // mid-slide, Project's box lay over Notes, and the press dragged Notes
+    // (one run in two, in a batch).
+    await expect
+      .poll(() => page.locator('.titlebar-tab').evaluateAll((els) => els.every((el) => getComputedStyle(el).transform === 'none')))
+      .toBe(true)
 
     // Project, pressed and dragged past Home: first.
     const project = (await page.locator('.titlebar-tab', { hasText: 'Project' }).boundingBox())!
