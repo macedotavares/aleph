@@ -306,10 +306,16 @@ describe('connect X to Y', () => {
       expect((await getTrailAnswer(ctx, LONE, X, null, [])).none).toBe('no-path')
     }))
 
-  it('leaves the Trash out', () =>
+  it('leaves the Trash out, and the rows a trashed block takes with it', () =>
     withCtx(async (ctx) => {
       trashBlock(ctx, PAIR)
       expect(await stopIds(ctx, X, Y)).toEqual([[X, BUSY, Y]])
+      // The book's soup is under it alone: it goes with the book, though the
+      // Trash names the book alone, and the list that mentions it joins it no more.
+      trashBlock(ctx, BOOK)
+      const graph = readTrailGraph(ctx)
+      expect(graph.degree.has(SOUP_A)).toBe(false)
+      expect((graph.edges.get(SOUPS) ?? []).map((e) => e.to)).not.toContain(SOUP_A)
     }))
 
   it('gives each path its rows as Keep writes them, the first "from"', () =>

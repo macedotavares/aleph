@@ -526,6 +526,15 @@ As planned, with these choices and findings:
   leave one). The edge reader leaves out every trail and each row whose
   every place is under one; a node placed under a trail as a clone keeps
   its other places. A trail asked about as X or Y has no path.
+  **Revised 2026-10-20** (your report, with a screenshot: "trail segments
+  are being fed back"): a trail in the Trash fed its rows back, "mentioned
+  in → holds → O Tiago Jordas apresentou", since the Trash names a trashed
+  block alone and its rows leave the outline with it. The edge reader reads
+  what the outline holds (`liveBlocks`, the Library's rule: reachable from
+  Root through blocks out of the Trash, with a live block's values), so the
+  rows of any block in the Trash join nothing. On a copy of your workspace,
+  Fernando Pessoa → Andou comigo na FEUP went from three paths through two
+  trashed trails' rows to the one path through what you wrote.
 - **Where the code lives.** `services/trail-question.ts` holds the
   question's table (read, written from the drawer, copied) and a trail's
   path as its rows read; `services/trail-keep.ts` is Keep, the replace,

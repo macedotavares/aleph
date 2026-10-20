@@ -1,7 +1,8 @@
 // The graph a trail walks (TQ1, docs/plans/trail-queries.md, The graph it
 // walks): every connection the index holds between two blocks, read as it
 // stands when a question is asked, each edge with its reason both ways and
-// its cost. Read whole per question; a derived table waits until measuring
+// its cost. It reads what the outline holds (`liveBlocks`): the Trash names
+// a trashed block alone, and its rows leave the outline with it. Read whole per question; a derived table waits until measuring
 // asks for one. A question's meaning hops (TQ2, `trail-meaning.ts`) join it
 // after the read, kept apart from what you wrote. What says only what kind
 // of thing two blocks are joins nothing (your answers, 2026-10-20): a shared
@@ -25,6 +26,7 @@ import {
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { extractInlineLinkTargets, isPureMentionBlock } from './graph.js'
+import { liveBlocks } from './library-filing.js'
 
 /** One way along a connection: to `to`, read as `reason`, at `cost`. */
 export interface TrailEdge {
@@ -74,8 +76,6 @@ export function markCrowded(crowded: Set<string>, block: string, hops: readonly 
   for (const [reason, n] of count) if (n > TRAIL_CONFIG.fanOutCap) crowded.add(crowdedKey(block, reason))
 }
 
-const live = 'NOT IN (SELECT block_id FROM trash)'
-
 /** Read the graph from the index as it stands. */
 export function readTrailGraph(ctx: Ctx): TrailGraph {
   const { db } = ctx
@@ -95,20 +95,29 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
   // read as links, each Keep would add a path through itself, and asking
   // again would find it. A node placed under a trail as a clone keeps its
   // place in the graph by the other.
-  const keptTrails = new Set(statement(db, `SELECT id FROM blocks WHERE kind = '${TRAIL_KIND}' AND id ${live}`, { pluck: true }).all() as string[])
-  const parentsOf = statement(db, `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id ${live}`, { pluck: true })
+  //
+  // What the outline holds: reachable from Root through blocks out of the
+  // Trash, with a live block's values. A block in the Trash takes its rows
+  // out of the outline though the Trash names it alone, so a trashed
+  // trail's rows read as rows of their own and fed paths back (your report,
+  // 2026-10-20).
+  const inOutline = liveBlocks(db)
+  const keptTrails = new Set(
+    (statement(db, `SELECT id FROM blocks WHERE kind = '${TRAIL_KIND}'`, { pluck: true }).all() as string[]).filter((id) => inOutline.has(id)),
+  )
+  const parentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true })
   const kept = new Set(keptTrails)
   for (const trail of keptTrails) {
     for (const row of childrenOf.all(trail) as string[]) {
-      if ((parentsOf.all(row) as string[]).every((p) => keptTrails.has(p))) kept.add(row)
+      if ((parentsOf.all(row) as string[]).filter((p) => inOutline.has(p)).every((p) => keptTrails.has(p))) kept.add(row)
     }
   }
 
-  const blocks = (statement(db, `SELECT id, content, kind FROM blocks WHERE id ${live}`).all() as Array<{
+  const blocks = (statement(db, 'SELECT id, content, kind FROM blocks').all() as Array<{
     id: string
     content: string
     kind: BlockKind | null
-  }>).filter((b) => !kept.has(b.id))
+  }>).filter((b) => inOutline.has(b.id) && !kept.has(b.id))
   const alive = new Set(blocks.map((b) => b.id))
 
   // A row that is only a link stands for its target, as the graph draws it:
@@ -167,7 +176,7 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
   const places = statement(
     db,
     `SELECT block_id AS block, parent_id AS parent FROM placements
-      WHERE parent_id IS NOT NULL AND block_id ${live} AND parent_id ${live}
+      WHERE parent_id IS NOT NULL
       ORDER BY block_id, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, (parent_id = '${LIBRARY_BLOCK_ID}') ASC, created_at ASC, rowid ASC`,
   ).all() as Array<{ block: string; parent: string }>
   const parents = new Map<string, string[]>()

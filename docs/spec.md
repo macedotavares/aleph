@@ -3085,7 +3085,8 @@ values from the other side. Under References sits Related (§11.17).
   question live, its paths drawn as the pane draws them: the kept path's line reads "· kept", and another's Keep
   replaces the trail's rows with that path in one undo step, each row
   taken as Delete takes it; its Dismiss works as the answer page's. A kept trail and its own rows are no way of
-  their own: an answer never passes through them. Kind finds trails
+  their own: an answer never passes through them, nor through the rows of
+  anything in the Trash (2026-10-20). Kind finds trails
   (§6.7). Built (TQ4, 2026-10-20): Connect…'s picker searches the blocks
   it offers as Cmd+F searches the workspace (§13.5), the blocks named from
   what is typed first, then the text search and meaning as one list, so a

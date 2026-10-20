@@ -22,6 +22,7 @@ import type { Ctx } from './context.js'
 import { restoreLabels, settleLabels } from './labels.js'
 import { executeSearchQuery } from './search.js'
 import { getTrailAnswer } from './trail-answer.js'
+import { readTrailGraph } from './trail-graph.js'
 import { getKeptTrails, getTrail, keepTrail, replaceTrailPath } from './trail-keep.js'
 import { trashBlock } from './trash.js'
 
@@ -250,6 +251,16 @@ describe('a question a hand wrote', () => {
 })
 
 describe('the graph an answer walks', () => {
+  it('leaves out the rows of a trail in the Trash, which the Trash takes with it', () =>
+    withCtx(async (ctx) => {
+      const kept = keepTrail(ctx, { from: CAROL, to: AURORA, path: PATH })
+      const rows = ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(kept.trailId) as string[]
+      expect(rows).toHaveLength(3)
+      trashBlock(ctx, kept.trailId)
+      const graph = readTrailGraph(ctx)
+      expect(rows.filter((id) => graph.edges.has(id) || graph.degree.has(id))).toEqual([])
+    }))
+
   it('leaves a kept trail and its rows out, so asking again finds no path through it', () =>
     withCtx(async (ctx) => {
       const ids = async () => (await getTrailAnswer(ctx, CAROL, AURORA, null)).paths.map((p) => p.stops)
