@@ -71,7 +71,10 @@ path as code, with the plan also in the item's Plan field.
 **Next Up** holds numbered rows, each a mention of an item with words
 beside it (`[[id:…][VZ3]], the rows inside a day windowed`): a row that
 is a link and nothing else would be a clone, whose home moves to the
-Library.
+Library. Each row is a checkbox, open while its stage is ahead and ticked
+when it ships, its text keeping the date ("25. Cmd+F names first, shipped
+2026-10-20."). Your word, 2026-10-20: "you keep using emoji checkmarks even
+in this system where we have access to actual checkboxes and properties."
 
 **Done** holds shipped items under a dated row per filing, newest first,
 as `docs/archive/done.md` held them under dated headings. Since
@@ -264,7 +267,8 @@ item comes whole.
   its index at launch took 567 ms (about double, measured on a copy).
   History keeps the version before ("An edit outside Aleph: 1691 blocks").
 - **From here**: each filing moves the items ticked before it into a new
-  dated row at the top of Done (CLAUDE.md).
+  dated row at the top of Done (CLAUDE.md). Your word, 2026-10-20: "i love
+  the way you bundle Done items. keep that."
 
 ## The schema, revised (2026-10-19)
 
