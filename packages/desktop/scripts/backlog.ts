@@ -17,28 +17,36 @@
 // A ref is a block id or a unique start of one (8 characters or more), a
 // list (`tasks`, `inbox`, `next-up`, `open`, `parked`, `done`), an area
 // under Open by its name (`open/Outliner`), or `$name`, a row an earlier
-// `add` in the same batch named.
+// `add` in the same batch named. Parked is a search node since 2026-10-19
+// (#backlog, estado pausado): an item is parked by its fields, `estado`
+// `pausado` and its `iniciativa`, and a `remove` from its area.
 //
 // The ops, as a JSON array:
 //   { "op": "add", "parent": ref, "text": "…", "note"?: "…", "tags"?: ["bug"],
-//     "fields"?: { "Plan": "docs/plans/x.md" }, "at"?: at, "as"?: "name" }
+//     "fields"?: { "Plan": "docs/plans/x.md" }, "at"?: at, "as"?: "name", "created"?: when }
 //   { "op": "move", "id": ref, "from"?: ref, "to": ref, "at"?: at }
 //   { "op": "text", "id": ref, "text": "…" }
 //   { "op": "note", "id": ref, "note": "…" }                 ("" clears it)
 //   { "op": "tag" | "untag", "id": ref, "tag": "…" }
-//   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value
-//   { "op": "tick" | "untick", "id": ref }
+//   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value; a single field's replaces it
+//   { "op": "field", "id": ref, "field": "iniciativa", "ref": ref }  a value that is a node, by its ref
+//   { "op": "unfield", "id": ref, "field": "Waits for" }      every value of the field goes
+//   { "op": "tick", "id": ref, "on"?: when } | { "op": "untick", "id": ref }
 //   { "op": "remove", "id": ref, "from"?: ref }              its place under `from`; the row goes with its last place
 //   { "op": "trash", "id": ref }                             the row to the trash, every place of it with it
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
+// In an add's `fields`, a value is text or { "ref": ref }, as in `field`.
+// `when` is a local time, "2026-10-18" or "2026-10-18 09:00", for a row
+// that records work from before: `created` is the row's `:CREATED:`, and
+// `on` the tick's `CLOSED:`; each is its `:UPDATED:` too.
 
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import { scanSections } from '@aleph/org'
+import { flattenOrgLabel, scanSections } from '@aleph/org'
 import { generateKeyBetween, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
@@ -50,6 +58,7 @@ import {
   createBlock,
   getOptionsContainer,
   getPropertyDefinitions,
+  removePropertyValue,
   removeTag,
   setBlockNote,
   setTaskState,
@@ -73,15 +82,19 @@ const LISTS: Record<string, string> = {
 }
 
 type Db = Ctx['db']
+/** A field's value: text (an option by its name), or a node by its ref. */
+type FieldValue = string | { ref: string }
 type At = 'first' | 'last' | { after: string }
 type Op =
-  | { op: 'add'; parent: string; text: string; note?: string; tags?: string[]; fields?: Record<string, string | string[]>; at?: At; as?: string }
+  | { op: 'add'; parent: string; text: string; note?: string; tags?: string[]; fields?: Record<string, FieldValue | FieldValue[]>; at?: At; as?: string; created?: string }
   | { op: 'move'; id: string; from?: string; to: string; at?: At }
   | { op: 'text'; id: string; text: string }
   | { op: 'note'; id: string; note: string }
   | { op: 'tag' | 'untag'; id: string; tag: string }
-  | { op: 'field'; id: string; field: string; value: string }
-  | { op: 'tick' | 'untick'; id: string }
+  | { op: 'field'; id: string; field: string; value?: string; ref?: string }
+  | { op: 'unfield'; id: string; field: string }
+  | { op: 'tick'; id: string; on?: string }
+  | { op: 'untick'; id: string }
   | { op: 'remove'; id: string; from?: string }
   | { op: 'trash'; id: string }
 
@@ -154,13 +167,43 @@ function positionAt(db: Db, parentId: string, at: At | undefined, named: Map<str
   return generateKeyBetween(siblings[i]!.position, siblings[i + 1]?.position ?? null)
 }
 
+/** A local time, "2026-10-18" or "2026-10-18 09:00", in ms. */
+function localTime(when: string): number {
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d))?$/.exec(when)
+  if (m === null) throw new Error(`“${when}” is no time: write 2026-10-18 or 2026-10-18 09:00`)
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0)).getTime()
+}
+
 // --- fields -------------------------------------------------------------------------
 
-function addFieldValue(ctx: Ctx, blockId: string, field: string, value: string): void {
+function definitionNamed(ctx: Ctx, field: string) {
   const def = getPropertyDefinitions(ctx).find((d) => d.name === field)
   if (def === undefined) throw new Error(`no field named “${field}”`)
+  return def
+}
+
+/** Every value of the field on the block goes. */
+function clearField(ctx: Ctx, blockId: string, defId: string): number {
+  const values = ctx.db
+    .prepare('SELECT id FROM block_property_values WHERE property_id = ?')
+    .pluck()
+    .all(fieldRowId(blockId, defId)) as string[]
+  for (const v of values) removePropertyValue(ctx, v)
+  return values.length
+}
+
+/** A value of the field on the block: one more on a multi field, the one value on a single field. */
+function addFieldValue(ctx: Ctx, blockId: string, field: string, given: FieldValue, named: Map<string, string>): void {
+  const def = definitionNamed(ctx, field)
+  let value: string
   let ref: string | null = null
-  if (def.valuesMode === 'fixed') {
+  if (typeof given !== 'string') {
+    // A node: its link, labelled with its name as a picked value is.
+    ref = resolveRef(ctx.db, given.ref, named)
+    const content = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(ref) as string
+    value = flattenOrgLabel(content)
+  } else if (def.valuesMode === 'fixed') {
+    value = given
     const container = getOptionsContainer(ctx, def.id)
     ref = container === null
       ? null
@@ -169,7 +212,10 @@ function addFieldValue(ctx: Ctx, blockId: string, field: string, value: string):
           .pluck()
           .get(container, value) as string | undefined) ?? null)
     if (ref === null) throw new Error(`“${value}” is none of ${field}'s options`)
+  } else {
+    value = given
   }
+  if (!def.multi) clearField(ctx, blockId, def.id)
   addPropertyValue(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, value, ref)
 }
 
@@ -185,7 +231,11 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       for (const tag of op.tags ?? []) addTag(ctx, id, tag)
       if (op.note !== undefined) setBlockNote(ctx, id, op.note)
       for (const [field, values] of Object.entries(op.fields ?? {})) {
-        for (const v of Array.isArray(values) ? values : [values]) addFieldValue(ctx, id, field, v)
+        for (const v of Array.isArray(values) ? values : [values]) addFieldValue(ctx, id, field, v, named)
+      }
+      if (op.created !== undefined) {
+        const t = localTime(op.created)
+        db.prepare('UPDATE blocks SET created_at = ?, updated_at = ? WHERE id = ?').run(t, t, id)
       }
       if (op.as !== undefined) named.set(op.as, id)
       return `added ${id} under ${parent}: ${op.text.slice(0, 60)}`
@@ -215,13 +265,24 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       return `untagged ${op.id} #${op.tag}`
     case 'field': {
       const id = ref(op.id)
-      addFieldValue(ctx, id, op.field, op.value)
-      return `${op.field} of ${id}: ${op.value}`
+      const value: FieldValue | undefined = op.ref !== undefined ? { ref: op.ref } : op.value
+      if (value === undefined) throw new Error('a field op takes a value or a ref')
+      addFieldValue(ctx, id, op.field, value, named)
+      return `${op.field} of ${id}: ${op.value ?? op.ref}`
+    }
+    case 'unfield': {
+      const id = ref(op.id)
+      const n = clearField(ctx, id, definitionNamed(ctx, op.field).id)
+      return `${op.field} of ${id}: ${n} value(s) gone`
     }
     case 'tick':
     case 'untick': {
       const id = ref(op.id)
       setTaskState(ctx, id, op.op === 'tick' ? 'done' : 'todo')
+      if (op.op === 'tick' && op.on !== undefined) {
+        const t = localTime(op.on)
+        db.prepare(`UPDATE blocks SET closed_at = ?, updated_at = ? WHERE id = ? AND task_state = 'done'`).run(t, t, id)
+      }
       return `${op.op === 'tick' ? 'ticked' : 'unticked'} ${id}`
     }
     case 'remove': {
