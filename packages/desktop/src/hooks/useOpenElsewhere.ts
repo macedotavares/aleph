@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useInHelperPane } from '../contexts/HelperPaneContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useSidePane } from '../contexts/SidePaneContext.js'
 
@@ -16,11 +17,13 @@ export interface OpenKeys {
  * a pill, a value's pill and a bullet's double-click. Returns whether the
  * press asked for either, so the caller leaves its plain gesture alone. Alt
  * belongs to the in-place portal, and Shift asks for nothing where no side
- * pane opens (quick capture's window).
+ * pane opens (quick capture's window) or where the helper pane covers it
+ * (TQ5): a press there opens in the main view.
  */
 export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => boolean {
   const { openInNewTab } = useNavigationContext()
   const sidePane = useSidePane()
+  const inHelperPane = useInHelperPane()
   return useCallback(
     (blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => {
       if (keys.altKey) return false
@@ -29,12 +32,12 @@ export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorId
         void openInNewTab(blockId, ancestorIds)
         return true
       }
-      if (keys.shiftKey && sidePane.available) {
+      if (keys.shiftKey && sidePane.available && !inHelperPane) {
         void sidePane.openToSide(blockId)
         return true
       }
       return false
     },
-    [openInNewTab, sidePane],
+    [openInNewTab, sidePane, inHelperPane],
   )
 }

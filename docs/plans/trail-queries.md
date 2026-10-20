@@ -6,7 +6,7 @@ Claude session, with no access to this repository
 own, and your answers to four rounds of questions the same evening.
 
 **Status: planned 2026-10-18, every question answered. Phase 1, after
-RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 to TQ4 2026-10-20, which ends
+RB1. TQ0 and TQ1 shipped 2026-10-19, TQ2 to TQ5 2026-10-20, which ends
 the plan; the blocks between X and Y are parked (TQ4).**
 
 ## The idea
@@ -657,6 +657,91 @@ opening list holds, to leave before it reads the first entry. On the same
 build the old picker's search (`search_blocks`) lists nothing for the
 phrase, and Cmd+F's lists the first bream, the two lists of fish recipes
 and the second bream.
+
+## TQ5 — The answer in a helper pane, as the trail's rows (planned and shipped 2026-10-20)
+
+Your word, after using Connect…: "i like it. the UI is still clunky, though. we're using a fake page to hold a modal. it's either an modal, or we develop a helper component, like a side pane, that we can reuse later for other features. it also bugs me that we're using custom row decorations to present the trail candidates, and then turn them into regular row text when kept. it think we could have regular text everywhere, and keep rows as pure as possible even when working with trails."
+
+**Your answers** (2026-10-20), each the recommendation: a helper pane, for
+later tools too; one side with the side pane, the tool on top; a path shown
+as the rows Keep writes, plain text with each stop a link.
+
+**The helper pane**, a new primitive (design system, D106). A pane on the
+window's right, in the side pane's place and width (`--side-pane-width`):
+over the side pane when a page is open there, which waits under it and
+shows again when the tool closes. Its bar sits on the titlebar's line as
+the side pane's does, with the tool's name, its subject and ×, and no Back,
+Forward or tab: what it shows is the tool's, never a place in the history.
+`HelperPaneContext` holds one tool at a time (`{ kind: 'connect', from }`
+first, a union for the tools to come), and the pane hosts its component.
+Escape closes it while the focus is in it and nothing in it takes the key,
+and Cmd+W, as for the side pane. A link in it opens its node in the main
+view and the pane stays; Alt+click peeks in place; Cmd+click opens a tab;
+Shift+click opens in the main view, since the side pane is under the tool.
+
+**Connect… in it.** Connect… (a row's menu, the title's, the palette)
+opens the pane on the row. Its first line reads the question, "Carolina
+Pires → Connect to…", the picker of What Connect… offers opening under the
+second end; a pick puts Y there and the answer under it, and a press on Y
+opens the picker again for another. The `connect` view goes, and with it
+the page, its tab, its place in Back and Forward, `ConnectPage` and
+`navigateToConnect`.
+
+**The rows as kept.** A path's rows are the rows Keep writes, from one
+builder in the main process (`trail-rows.ts`, Keep's and the answer's):
+"from → [[id:…][Carolina Pires]]", "Reuniões → [[id:…][Kickoff Aurora]]",
+a meaning hop "close in meaning 0.97 → …". The answer carries them as text
+(`TrailPath.rows`) and its stops as ids. Each draws as a row through
+`OutlineItem` (rule §10), read-only, from a block not written yet: its text
+the row's, its id the answer's own (`preview:…`), so the reads the row
+makes for it find nothing (`OutlineItem` falls back to the item's text),
+and no menu, editor, drag, selection or hoist. Keep writes the same rows,
+so only the button changes on screen. The `lead` decoration leaves the row
+primitive (`BlockRowShell`, `OutlineItem`, `ListedBlockEntry`), and the
+meaning hop's dashed underline and score style with it: a meaning hop
+reads in its row's text. What goes with them, as you accepted: a stop's own
+text, its children and its path above it in the answer; Alt+click on its
+link peeks at it in place, and a click opens it. A trail's Answer again
+draws the same rows (`TrailAnswerView`, one view for both).
+
+**States and motion**: closed; open on a row, the picker under the second
+end; reading, "Finding the paths…"; the answer; open over a page in the
+side pane; closed, that page shown again. The pane opens and closes at
+once, as the side pane does (D75); results arrive and leave as now (rule
+4); the picker as now.
+
+**Tests**: the answer's rows read as Keep writes them (a unit test against
+the kept trail); `e2e/connect-trail.spec.ts` and `e2e/keep-trail.spec.ts`
+for the pane: Connect… opens it, the rows read as kept, Keep changes the
+button alone, a link opens its node in the main view with the pane
+staying, Escape closes it, and a page in the side pane comes back when the
+tool closes.
+
+### As built (2026-10-20)
+
+As planned, with these choices and findings:
+
+- **A link in a row** opens through the row's own hoist (`onHoist`), which
+  the answer points at the view it sits in (`jumpToBlock`): the main view
+  from the pane, the trail's own view from Answer again. The rows' bullets
+  hoist nothing (`unwrittenRow`), so links alone reach it. The first e2e
+  run found the link inert, with a no-op there.
+- **The rows' outline.** `TrailAnswerView` draws its rows in a read-only
+  `OutlinerShell` of its own (`freezeOutline`), in the pane and in Answer
+  again, where it sits inside the trail's page; they join no page's row
+  order, and `RANK.answerAgain` went.
+- **Unwritten rows** take an id of the answer's (`unwritten:<stops>:<i>`),
+  no tags and no clone state given, so a row asks the index for nothing it
+  needs; `OutlineItem` reads its text from the item when the index has no
+  block (`liveBlock?.content ?? item.block.content`). In the hidden app,
+  no console error or warning.
+- **The answer's stops are ids** (`TrailPath.stops`), its rows the text
+  Keep writes (`trail-rows.ts`): it no longer reads the stops' rows or
+  their paths. `trail-keep.test.ts` holds the kept rows equal to the
+  answer's, character for character.
+- **The activity log's `connect` gesture** went with the view.
+- **Shift+click** in the pane opens in the main view (`InHelperPane`, read
+  by `useOpenElsewhere`).
 
 ## What Connect… offers (2026-10-20)
 

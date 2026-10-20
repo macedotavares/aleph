@@ -1808,7 +1808,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         )}
         {hoistedBlockId !== rootId && hoistedBlock?.kind === TRAIL_KIND && (
           // A trail's question asked live, under its rows (TQ3).
-          <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
+          <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} />
         )}
         {hoistedBlockId !== rootId && (
           <ReferencesSection

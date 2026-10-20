@@ -2,7 +2,7 @@
 // through the graph between two nodes, ranked, a few that differ, each hop
 // saying why it exists.
 
-import type { DeletedRendering, ReferenceEntry } from './block.js'
+import type { DeletedRendering } from './block.js'
 import type { PastedRows } from './rows-clipboard.js'
 
 /**
@@ -89,10 +89,16 @@ export interface TrailHop {
 
 /** One path from X to Y. */
 export interface TrailPath {
-  /** The stops, X first and Y last, each at its home placement with its path. */
-  stops: ReferenceEntry[]
+  /** The stops' ids, X first and Y last. */
+  stops: string[]
   /** The hop into each stop after the first: `hops[i]` leads into `stops[i + 1]`. */
   hops: TrailHop[]
+  /**
+   * Each stop's row as Keep writes it (TQ5): the hop into it, an arrow and
+   * the stop's link, the first "from", in Org's inline syntax, so the answer
+   * shows the rows the trail will hold.
+   */
+  rows: string[]
   /** What the search paid for it, the stops' own costs included. */
   cost: number
 }

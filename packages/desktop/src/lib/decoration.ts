@@ -134,13 +134,6 @@ export interface Decoration {
    */
   bulletTint?: string
   /**
-   * Read before the row's text, after its bullet: on the answer to "connect
-   * X to Y" (TQ1), the hop into the stop ("participantes →"), so the path
-   * reads as the trail kept from it will (your answer, 2026-10-19). Absent:
-   * the text starts the row.
-   */
-  lead?: ReactNode
-  /**
    * Whether the row can be dragged, and whether clicking it focuses the
    * editor. Both are the same question — "is this row a thing you
    * manipulate, or a thing you are being shown".
@@ -217,6 +210,24 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
     structural: false,
     pillable: false,
     draggable: false,
+  }
+}
+
+/**
+ * A row not written yet: a trail's answer shows each path as the rows Keep
+ * will write (TQ5, docs/plans/trail-queries.md), and nothing in the index
+ * stands behind them. The row primitive draws them as any row reads, its
+ * text with its links, and every capability that acts on a block is off:
+ * a listing's, and no note, task, mention list, reference count or hoist.
+ */
+export function unwrittenRow(): Partial<Decoration> {
+  return {
+    ...listingRow({ editors: false }),
+    hoistable: false,
+    notes: false,
+    task: false,
+    mentions: false,
+    referenceCount: false,
   }
 }
 

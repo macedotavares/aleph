@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
@@ -24,8 +24,6 @@ interface ListedBlockEntryProps {
   // Tag-view rows are pre-deduped to canonical placements, so the breadcrumb
   // is redundant noise there. Default true preserves backlink-listing UX.
   showBreadcrumb?: boolean
-  // Read before the row's text: the hop into a stop on a trail's answer (TQ1).
-  lead?: ReactNode | undefined
 }
 
 // Renders a block as it appears in a "listing" context (tag pages, backlinks):
@@ -40,7 +38,6 @@ export function ListedBlockEntry({
   onNavigateAbsolute,
   action,
   showBreadcrumb = true,
-  lead,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -95,7 +92,7 @@ export function ListedBlockEntry({
           // ("Mentioned in", "Tagged with this", "Used by tags", …) showed
           // its `Options` container and hid its settings rows — the same
           // half-a-subtree the properties pane was showing.
-          decorationOverrides={lead === undefined ? listingRow({ editors: true }) : { ...listingRow({ editors: true }), lead }}
+          decorationOverrides={listingRow({ editors: true })}
           rowExtrasAppend={action ? (
             <button
               className="references-entry-link-button"

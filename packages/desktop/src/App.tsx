@@ -23,6 +23,7 @@ import {
   type AppView,
 } from './contexts/NavigationContext.js'
 import { focusInSidePane, SidePaneProvider, useSidePane } from './contexts/SidePaneContext.js'
+import { focusInHelperPane, HelperPaneProvider, useHelperPane } from './contexts/HelperPaneContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
@@ -51,7 +52,7 @@ import { ToastLayer } from './components/ToastLayer.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { TrashView } from './components/TrashView.js'
-import { ConnectPage } from './components/ConnectPage.js'
+import { ConnectTool } from './components/ConnectTool.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
@@ -91,6 +92,7 @@ function MainTitlebar({
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab } =
     useNavigationContext()
   const sidePane = useSidePane()
+  const helperPane = useHelperPane()
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -110,12 +112,17 @@ function MainTitlebar({
   }, [navigateBack, navigateForward, cycleTab, sidePane])
 
   // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
-  // menu before the window sees them. Close Tab with the caret in the side
-  // pane closes the pane (W3).
+  // menu before the window sees them. Close Tab with the focus in the helper
+  // pane closes it (TQ5), and with the caret in the side pane, the side pane
+  // (W3).
   useEffect(() => onNewTab(requestNewTab), [])
   useEffect(
-    () => onCloseTab(() => (focusInSidePane() && sidePane.pane !== null ? sidePane.close() : closeTab())),
-    [closeTab, sidePane],
+    () => onCloseTab(() => {
+      if (focusInHelperPane() && helperPane.open !== null) helperPane.close()
+      else if (focusInSidePane() && sidePane.pane !== null) sidePane.close()
+      else closeTab()
+    }),
+    [closeTab, sidePane, helperPane],
   )
   // And in the palette.
   useProvideActions('tabs', () => [
@@ -752,8 +759,6 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
         landingDayId={dayView ? (view as Extract<AppView, { type: 'block' }>).blockId : null}
       />
     )
-  } else if (view.type === 'connect') {
-    body = <ConnectPage key={`connect:${view.from}:${view.to}`} from={view.from} to={view.to} />
   } else if (view.type === 'block') {
     body = (
       <Outliner
@@ -814,6 +819,18 @@ function SidePaneSlot() {
       <SidePane onClose={close} />
     </NavigationProvider>
   )
+}
+
+/**
+ * The helper pane (TQ5, design system D106): the open tool, in the side
+ * pane's place and over it, in the main view's navigation, so its links walk
+ * the main view.
+ */
+function HelperPaneSlot() {
+  const { open, close } = useHelperPane()
+  if (open === null) return null
+  if (open.tool.kind === 'connect') return <ConnectTool key={open.key} from={open.tool.from} onClose={close} />
+  return null
 }
 
 function SidePane({ onClose }: { onClose: () => void }) {
@@ -1049,6 +1066,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   return (
     <NavigationProvider>
       <SidePaneProvider>
+      <HelperPaneProvider>
       <HistoryProvider>
       <PropertyDefinitionsProvider>
       <TagColorsProvider>
@@ -1087,11 +1105,13 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           </div>
         </main>
         <SidePaneSlot />
+        <HelperPaneSlot />
       </div>
       </FileNodesProvider>
       </TagColorsProvider>
       </PropertyDefinitionsProvider>
       </HistoryProvider>
+      </HelperPaneProvider>
       </SidePaneProvider>
     </NavigationProvider>
   )

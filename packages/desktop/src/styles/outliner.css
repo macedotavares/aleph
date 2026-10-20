@@ -1733,12 +1733,40 @@ code.inline-code {
   white-space: nowrap;
 }
 
-/* The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md): its
-   two ends as the title, a line while the paths are read, when nothing
-   joins them, when only meaning does or while the index builds, then each
-   path a References group of its stops, the hop into each read before its
-   text. */
-.connect-title-arrow {
+/* The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), in
+   the helper pane (TQ5): the question on its first line, X, an arrow, and
+   the other end a field that opens the picker; a line while the paths are
+   read, when nothing joins them, when only meaning does or while the index
+   builds; then each path a References group of the rows Keep writes. */
+.connect-question {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) 0 var(--space-2);
+  line-height: var(--type-body-leading);
+}
+
+.connect-question-arrow {
+  color: var(--ink-faint);
+}
+
+/* The other end: a field with its picker, the entry button's edge at rest. */
+.connect-question-to {
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-3);
+  cursor: pointer;
+}
+
+.connect-question-to:hover {
+  background: var(--surface-hover);
+}
+
+.connect-question-to--empty {
   color: var(--ink-faint);
 }
 
@@ -1766,35 +1794,6 @@ code.inline-code {
    margin, which comes later in the file. */
 .connect-result-actions > .connect-result-action {
   margin-left: 0;
-}
-
-/* The hop into a stop, before its text: the row's own size and line, in
-   the muted ink, the arrow fainter. It keeps to one line, and the text
-   after it wraps as a row's does. */
-.row-lead {
-  flex: none;
-  padding: var(--row-text-pad) 0;
-  line-height: var(--type-body-leading);
-  color: var(--ink-muted);
-  white-space: nowrap;
-  margin-right: var(--space-2);
-}
-
-.row-lead-arrow {
-  color: var(--ink-faint);
-}
-
-/* A meaning hop (TQ2): its words on a dashed underline in the ghost ink,
-   then its score in the faint ink, in tabular figures. */
-.row-lead[data-hop='meaning'] .row-lead-reason {
-  text-decoration: underline dashed var(--ink-ghost);
-  text-underline-offset: 2px;
-  text-decoration-thickness: 1px;
-}
-
-.row-lead-score {
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
 }
 
 /* The command palette (K1, docs/plans/command-palette.md): Cmd+F's box,
@@ -6551,6 +6550,75 @@ button.day-heading-label:hover {
 
 .side-pane-bar .titlebar-btn {
   -webkit-app-region: no-drag;
+}
+
+/* The helper pane (TQ5, D106): a tool on the window's right, in the side
+   pane's place and width and over it, so a page open there waits under it.
+   The page column gives it room as it gives the side pane room. */
+.app-layout:has(.helper-pane) .app-main:not(.app-main--side) {
+  margin-right: var(--side-pane-width);
+}
+
+.app-layout:has(.helper-pane) .main-titlebar {
+  right: calc(var(--side-pane-width) + 12px);
+}
+
+.app-layout:has(.helper-pane) .main-titlebar::before,
+.app-layout:has(.helper-pane) .graph-view {
+  right: var(--side-pane-width);
+}
+
+.helper-pane {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--side-pane-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  border-left: 1px solid var(--color-border-soft);
+  z-index: 20;
+  outline: none;
+}
+
+/* Its bar on the titlebar's line, as the side pane's: the tool's name, what
+   it acts on, and ×. */
+.helper-pane-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: calc(var(--titlebar-top) + var(--titlebar-height));
+  padding: var(--titlebar-top) 12px 0 var(--space-6);
+  -webkit-app-region: drag;
+}
+
+.helper-pane-bar .titlebar-btn {
+  -webkit-app-region: no-drag;
+  margin-left: auto;
+}
+
+.helper-pane-title {
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-muted);
+}
+
+.helper-pane-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}
+
+.helper-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-6) var(--space-6);
 }
 
 .side-pane-title {

@@ -2058,3 +2058,21 @@ times in eight, the rest hubs or blocks of the ends' own kind. Two answers
 of the author's settled before code, each the recommendation: Y found as
 Cmd+F finds a block, and the blocks between parked, brought back by RB2's
 lexical signal or a stronger model. TQ4 ends TQ.
+
+## Phase 1, TQ5 — the answer in a helper pane, as the trail's rows (✅ shipped 2026-10-20)
+
+Moved from `docs/roadmap.md`'s TQ section when it shipped:
+
+| TQ5 | The answer in a helper pane, a new primitive, its paths as the rows Keep writes (added 2026-10-20 at the author's word, after using Connect…) | M | Planned |
+
+What shipped (`docs/plans/trail-queries.md`, TQ5 and its As built):
+Connect… opens in the helper pane, a new primitive for tools (design
+system D106), in the side pane's place and over it, with no Back, Forward
+or tab; the answer page, its tab and its place in history went with the
+`connect` view. Each path shows as the rows Keep writes, from one builder
+in the main process, drawn by `OutlineItem` from blocks not written yet,
+read-only, so Keep changes only its button; the row primitive's `lead`
+decoration went. A link opens its node in the main view and the pane
+stays. Three answers of the author's settled before code, each the
+recommendation: a helper pane, the tool on top of the side pane, and the
+rows as kept. TQ5 ends TQ.

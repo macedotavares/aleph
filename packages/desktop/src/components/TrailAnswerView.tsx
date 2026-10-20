@@ -1,36 +1,32 @@
-import { forwardRef, useState } from 'react'
+import { forwardRef, useCallback, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { TRAIL_CONFIG, type TrailAnswer, type TrailPath } from '@aleph/shared'
-import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { TRAIL_CONFIG, type BlockWithPlacement, type TrailAnswer, type TrailPath } from '@aleph/shared'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
-import { useRowList } from '../contexts/RowsModelContext.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
+import { unwrittenRow } from '../lib/decoration.js'
 import { MOTION, SPRING, tween } from '../lib/motion.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
-import { ListedBlockEntry } from './ListedBlockEntry.js'
+import { OutlineItem } from './OutlineItem.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 
-// The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md, The
-// answer page), as the answer page and a trail's Answer again (TQ3) both
-// draw it: the lines saying what the answer is, then the paths, cheapest
-// first, each a group that folds, "3 stops", "3 stops · 1 by meaning".
-// Every stop is its row through `OutlineItem` (rule §10) with its path above,
-// as a References entry's, and the hop into it read before its text,
-// "participantes → Duarte Vaz", the first "from" (your answer, 2026-10-19),
-// as the trail kept from it reads. A meaning hop (TQ2) reads "close in
-// meaning" on a dashed underline, with its score. A result's buttons sit at
-// the right of its line, Keep and Dismiss, or Kept alone (TQ3): both act on
-// the whole path, so the line offers them together, once (your word,
-// 2026-10-20). After a dismissal the result leaves and the next way arrives
-// (motion rule 4); the first answer arrives with no entrance.
-
-type Hoist = (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
-type NavigateAbsolute = (blockId: string, fullPath: string[]) => void
+// The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), as the
+// helper pane's Connect… and a trail's Answer again both draw it: the lines
+// saying what the answer is, then the paths, cheapest first, each a group
+// that folds, "3 stops", "3 stops · 1 by meaning". A path's rows are the
+// rows Keep writes (TQ5, your answer of 2026-10-20): "participantes →
+// Duarte Vaz", the stop a link, the first "from", a meaning hop with its
+// score. Each draws through `OutlineItem` (rule §10) from a block not written
+// yet (`unwrittenRow`), in a read-only outline of its own, so Keep changes
+// nothing on screen but its button. A result's buttons sit at the right of
+// its line, Keep and Dismiss, or Kept alone (TQ3). After a dismissal the
+// result leaves and the next way arrives (motion rule 4); the first answer
+// arrives with no entrance.
 
 /** A path's stops, as one key: a result's, and what a kept trail's path is compared by. */
 export function stopsKey(path: TrailPath): string {
-  return path.stops.map((s) => s.block.id).join(' ')
+  return path.stops.join(' ')
 }
 
 /** One of a result's buttons, at the right of its line. */
@@ -41,22 +37,12 @@ export interface ResultAction {
 }
 
 export function TrailAnswerView({
-  standalone,
-  rank,
   answer,
   failed,
   note,
   labelSuffix,
   actionsFor,
-  onHoist,
-  onNavigateAbsolute,
 }: {
-  /**
-   * The answer page, a view of its own, gives the stops an outline's
-   * providers; a trail's page has them, and the rows join its order at `rank`.
-   */
-  standalone: boolean
-  rank: number
   answer: TrailAnswer | null
   failed: boolean
   /** One more line under the others: on a trail's page, when the kept path is not among the answers. */
@@ -65,29 +51,14 @@ export function TrailAnswerView({
   labelSuffix?: (path: TrailPath) => string
   /** A result's buttons, in order: Keep and Dismiss, Kept, or none. */
   actionsFor: (path: TrailPath) => ResultAction[]
-  onHoist: Hoist
-  onNavigateAbsolute: NavigateAbsolute
 }) {
   // An opening disclosure (Answer again) grows once the answer is read.
   useHoldReveal(answer === null && !failed)
-  const results = (
-    <ExpansionDepthBoundary>
-      <AnimatePresence initial={false} mode="popLayout">
-        {answer?.paths.map((path, i) => (
-          <TrailResult
-            key={stopsKey(path)}
-            rank={rank}
-            index={i}
-            path={path}
-            labelSuffix={labelSuffix?.(path) ?? ''}
-            actions={actionsFor(path)}
-            onHoist={onHoist}
-            onNavigateAbsolute={onNavigateAbsolute}
-          />
-        ))}
-      </AnimatePresence>
-    </ExpansionDepthBoundary>
-  )
+  // A row's link opens its node in the view the answer sits in: the main
+  // view from the helper pane, the trail's own from Answer again. The rows'
+  // bullets hoist nothing (`unwrittenRow`), so links alone reach this.
+  const { jumpToBlock } = useNavigationContext()
+  const openLink = useCallback((blockId: string) => void jumpToBlock(blockId, 'link'), [jumpToBlock])
   return (
     <>
       {answer === null && !failed && (
@@ -104,42 +75,63 @@ export function TrailAnswerView({
       {answer?.noExplicit && <div className="connect-note">No explicit path joins them. The closest by meaning:</div>}
       {answer?.indexing && <div className="connect-note">Still indexing: some meaning hops may be missing.</div>}
       {answer !== null && note && <div className="connect-note">{note}</div>}
-      {/* The stops' rows start folded. */}
-      {standalone ? (
-        <OutlinerShell collapseStorageKey={null} defaultCollapsed className="outliner connect-outline">
-          {results}
-        </OutlinerShell>
-      ) : (
-        <CollapseProvider storageKey={null} defaultCollapsed>
-          {results}
-        </CollapseProvider>
-      )}
+      {/* The rows are no places in the file: an outline of their own, read-only. */}
+      <OutlinerShell collapseStorageKey={null} readOnly className="outliner connect-outline">
+        <ExpansionDepthBoundary>
+          <AnimatePresence initial={false} mode="popLayout">
+            {answer?.paths.map((path) => (
+              <TrailResult
+                key={stopsKey(path)}
+                path={path}
+                labelSuffix={labelSuffix?.(path) ?? ''}
+                actions={actionsFor(path)}
+                onOpenLink={openLink}
+              />
+            ))}
+          </AnimatePresence>
+        </ExpansionDepthBoundary>
+      </OutlinerShell>
     </>
   )
 }
 
+/** The parent a path's unwritten rows read as theirs: none in the index. */
+const UNWRITTEN_PARENT = 'unwritten:trail'
+const ROW_DECORATION = unwrittenRow()
+
+/** A path's rows as row items: each block not written yet, its text the row Keep writes. */
+function unwrittenItems(path: TrailPath): BlockWithPlacement[] {
+  const key = stopsKey(path)
+  return path.rows.map((content, i) => {
+    const id = `unwritten:${key}:${i}`
+    return {
+      block: { id, content, type: null, kind: null, createdAt: 0, updatedAt: 0 },
+      placement: { id: `${id}:place`, blockId: id, parentId: UNWRITTEN_PARENT, position: String(i).padStart(4, '0'), createdAt: 0 },
+      placementCount: 1,
+      referenceCount: 0,
+      tags: [],
+      isClone: false,
+    }
+  })
+}
+
 interface TrailResultProps {
-  rank: number
-  index: number
   path: TrailPath
   labelSuffix: string
   actions: ResultAction[]
-  onHoist: Hoist
-  onNavigateAbsolute: NavigateAbsolute
+  onOpenLink: (blockId: string) => void
 }
 
 /**
- * One path: its line, its buttons, and its stops under the disclosure, each
- * with the hop into it before its text. The ref is `popLayout`'s, which
- * measures a result that leaves.
+ * One path: its line, its buttons, and its rows under the disclosure. The
+ * ref is `popLayout`'s, which measures a result that leaves.
  */
 const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailResult(
-  { rank, index, path, labelSuffix, actions, onHoist, onNavigateAbsolute },
+  { path, labelSuffix, actions, onOpenLink },
   ref,
 ) {
   const [open, setOpen] = useState(true)
-  // The stops' rows while open, for the visible-rows model.
-  useRowList([rank, index], open ? path.stops.map((s) => s.placement.id) : [])
+  const items = useMemo(() => unwrittenItems(path), [path])
   const byMeaning = path.hops.filter((h) => h.kind === 'meaning').length
   // The label marks the exception (your answer, 2026-10-20).
   const label = (byMeaning === 0 ? `${path.stops.length} stops` : `${path.stops.length} stops · ${byMeaning} by meaning`) + labelSuffix
@@ -172,26 +164,20 @@ const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailR
         )}
       </div>
       <CollapsibleBody open={open} className="references-subsection-body">
-        {path.stops.map((stop, i) => {
-          const hop = i === 0 ? null : path.hops[i - 1]!
-          return (
-            <ListedBlockEntry
-              key={`${stop.block.id}-${i}`}
-              entry={stop}
-              siblings={path.stops}
-              selfIndex={i}
-              onHoist={onHoist}
-              onNavigateAbsolute={onNavigateAbsolute}
-              lead={
-                <span className="row-lead" data-hop={hop?.kind ?? 'from'}>
-                  <span className="row-lead-reason">{hop?.reason ?? 'from'}</span>
-                  {hop?.score !== undefined && <span className="row-lead-score"> {hop.score.toFixed(2)}</span>}
-                  <span className="row-lead-arrow" aria-hidden> →</span>
-                </span>
-              }
-            />
-          )
-        })}
+        {items.map((item, i) => (
+          <OutlineItem
+            key={item.block.id}
+            item={item}
+            parentBlockId={UNWRITTEN_PARENT}
+            grandparentBlockId={null}
+            siblings={items}
+            selfIndex={i}
+            ancestorIds={[]}
+            onHoist={onOpenLink}
+            disableMorph
+            decorationOverrides={ROW_DECORATION}
+          />
+        ))}
       </CollapsibleBody>
     </motion.div>
   )

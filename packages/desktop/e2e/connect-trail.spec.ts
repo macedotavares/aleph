@@ -1,13 +1,15 @@
 // "Connect X to Y" (TQ1, docs/plans/trail-queries.md): Connect… on a row's
-// menu takes the row as X and opens the block picker for Y, which offers
-// only the blocks a question from X reaches by what you wrote, and says so
-// when it reaches nothing (What Connect… offers). The answer opens as a
-// page, each path a group of its stops, every stop its row with the hop into
-// it read before its text, the first "from"; a stop's bullet opens it, and
-// Back returns. Through the real model and worker (TQ2), two recipes a row
-// joins show a path by meaning beside it; once the row is gone, a kept
-// trail's Answer again shows the one path by meaning under a line saying
-// that nothing you wrote joins them. The picker finds by meaning (TQ4).
+// menu opens the helper pane on the row (TQ5), its picker for Y offering only
+// the blocks a question from X reaches by what you wrote, and saying so when
+// it reaches nothing (What Connect… offers). Each path shows as the rows
+// Keep writes, "participantes → Duarte Vaz", the stop a link, the first
+// "from"; a link opens its node in the main view and the pane stays, and the
+// answer is no place in Back. Escape and × close the pane; a page open to
+// the side waits under it. Through the real model and worker (TQ2), two
+// recipes a row joins show a path by meaning beside it; once the row is
+// gone, a kept trail's Answer again shows the one path by meaning under a
+// line saying that nothing you wrote joins them. The picker finds by
+// meaning (TQ4).
 
 import { expect, test } from '@playwright/test'
 import type { SemanticStatus } from '@aleph/shared'
@@ -38,9 +40,12 @@ function rowOf(page: Page, title: string) {
     .first()
 }
 
+const pane = (page: Page) => page.locator('.helper-pane')
+
 async function openConnect(page: Page, from: string) {
   await rowOf(page, from).click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+  await expect(pane(page)).toBeVisible()
   await expect(page.locator('.picker-popover')).toBeVisible()
   await expect(page.locator('.picker-search')).toBeFocused()
 }
@@ -50,24 +55,36 @@ async function connect(page: Page, from: string, to: string) {
   await page.keyboard.type(to)
   await expect(page.locator('.picker-item .suggestion-row-title').first()).toHaveText(to)
   await page.keyboard.press('Enter')
-  await expect(page.locator('.connect-view')).toBeVisible()
+  await expect(pane(page).locator('.connect-question')).toHaveText(`${from} → ${to}`)
 }
 
-test('Connect… offers what a row reaches, and opens the paths, each stop read by its hop', async () => {
+/** Whether the helper pane is what shows at the side pane's centre. */
+async function paneOnTop(page: Page): Promise<boolean> {
+  const box = (await page.locator('.side-pane').boundingBox())!
+  return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('.helper-pane') != null, [box.x + box.width / 2, box.y + box.height / 2])
+}
+
+test('Connect… opens the helper pane on a row, and shows each path as the rows Keep writes', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
     // A row that only shares Home reaches nothing, and the picker says so.
+    // Escape closes the picker, and again, the pane.
     await gotoSection(page, 'Home')
     await openConnect(page, 'a lonely row')
     await expect(page.locator('.picker-empty')).toHaveText('Nothing connects to it within 6 hops.')
     await expect(page.locator('.picker-item')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(page.locator('.picker-popover')).toHaveCount(0)
+    await expect(pane(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(pane(page)).toHaveCount(0)
 
     // Carolina reaches the meeting, and Duarte through it, and nothing else;
-    // typing searches those alone.
+    // typing searches those alone. × closes the pane.
     await openConnect(page, 'Carolina Pires')
+    await expect(pane(page).locator('.helper-pane-title')).toHaveText('Connect')
+    await expect(pane(page).locator('.helper-pane-subject')).toHaveText('Carolina Pires')
     const titles = page.locator('.picker-item .suggestion-row-title')
     await expect(titles).toHaveCount(2)
     await expect(titles.filter({ hasText: /^Kickoff Aurora$/ })).toHaveCount(1)
@@ -75,25 +92,40 @@ test('Connect… offers what a row reaches, and opens the paths, each stop read 
     await page.keyboard.type('lonely')
     await expect(page.locator('.picker-empty')).toHaveText('No connected blocks match.')
     await page.keyboard.press('Escape')
+    await pane(page).getByRole('button', { name: 'Close Connect' }).click()
+    await expect(pane(page)).toHaveCount(0)
 
     await connect(page, 'Carolina Pires', 'Duarte Vaz')
-    await expect(page.locator('.connect-title')).toHaveText('Carolina Pires → Duarte Vaz')
-
-    const first = page.locator('.connect-result').first()
+    const first = pane(page).locator('.connect-result').first()
     await expect(first.locator('.disclosure-toggle-label')).toHaveText('3 stops')
-    await expect(first.locator('.row-lead')).toHaveText(['from →', 'Reuniões →', 'participantes →'])
-    await expect(first.locator('.block-editor-input')).toHaveText(['Carolina Pires', 'Kickoff Aurora', 'Duarte Vaz'])
+    // The rows Keep writes, each stop a link, and nothing read into a row.
+    await expect(first.locator('.block-editor-input')).toHaveText([
+      /^from → Carolina Pires/,
+      /^Reuniões → Kickoff Aurora/,
+      /^participantes → Duarte Vaz/,
+    ])
+    await expect(first.locator('.inline-link')).toHaveCount(3)
 
-    // A stop opens as a References entry does, a double click on its bullet,
-    // and Back returns to the answer.
-    await first.locator(`.outline-item-row[data-row-block-id="${MEET}"] .outline-item-bullet`).first().dblclick()
+    // A stop's link opens it in the main view, and the pane stays with its
+    // answer, the meeting the one way; the answer is no place in Back, which
+    // returns to Home.
+    await expect(pane(page).locator('.connect-result')).toHaveCount(1)
+    await first.locator(`.inline-link[data-link-id="${MEET}"]`).click()
     await expect(page.locator('.hoist-title')).toHaveText(['Kickoff Aurora'])
+    await expect(pane(page).locator('.connect-result')).toHaveCount(1)
     await page.keyboard.press('Meta+[')
-    await expect(page.locator('.connect-title')).toHaveText('Carolina Pires → Duarte Vaz')
+    await expect(rowOf(page, 'a lonely row')).toBeVisible()
+    await expect(pane(page).locator('.connect-result')).toHaveCount(1)
 
-    // The group folds on its disclosure.
-    await first.locator('.disclosure-toggle').click()
-    await expect(first.locator('.row-lead')).toHaveCount(0)
+    // A page open to the side waits under the tool, and shows when it closes.
+    await rowOf(page, 'Duarte Vaz').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(page.locator('.side-pane-title')).toHaveText('Duarte Vaz')
+    expect(await paneOnTop(page)).toBe(true)
+    await pane(page).getByRole('button', { name: 'Close Connect' }).click()
+    await expect(pane(page)).toHaveCount(0)
+    expect(await paneOnTop(page)).toBe(false)
+    await expect(page.locator('.side-pane-title')).toHaveText('Duarte Vaz')
   } finally {
     await ws.close()
   }
@@ -142,23 +174,21 @@ test('a path by meaning beside what you wrote; once that is gone, Answer again s
     await indexed(page)
     await connect(page, 'Dourada no forno com batatas e cebola', 'Dourada assada no forno com batatas e cebola roxa')
 
-    // The row to read joins them; the meaning hop is a way beside it.
-    const byMeaning = page.locator('.connect-result', {
+    // The row to read joins them; the meaning hop is a way beside it, its
+    // row as Keep writes it, the score in its text.
+    const byMeaning = pane(page).locator('.connect-result', {
       has: page.locator('.disclosure-toggle-label', { hasText: /^2 stops · 1 by meaning$/ }),
     })
     await expect(byMeaning).toHaveCount(1)
-    const leads = byMeaning.locator('.row-lead')
-    await expect(leads.first()).toHaveText('from →')
-    await expect(leads.nth(1)).toHaveText(/^close in meaning 0\.\d\d →$/)
-    await expect(byMeaning.locator('.outline-item-row').nth(1)).toHaveAttribute('data-row-block-id', OTHER_BREAM)
-    // Its words on a dashed underline, its score in tabular figures.
-    const reason = leads.nth(1).locator('.row-lead-reason')
-    await expect(reason).toHaveCSS('text-decoration-style', 'dashed')
-    await expect(leads.nth(1).locator('.row-lead-score')).toHaveCSS('font-variant-numeric', 'tabular-nums')
-    await expect(page.locator('.connect-note')).toHaveCount(0)
+    await expect(byMeaning.locator('.block-editor-input')).toHaveText([
+      /^from → Dourada no forno com batatas e cebola/,
+      /^close in meaning 0\.\d\d → Dourada assada no forno com batatas e cebola roxa/,
+    ])
+    await expect(byMeaning.locator(`.inline-link[data-link-id="${OTHER_BREAM}"]`)).toHaveCount(1)
+    await expect(pane(page).locator('.connect-note')).toHaveCount(0)
 
     // Keep the way through the row to read, then let the row go.
-    const explicit = page.locator('.connect-result', { has: page.locator(`.outline-item-row[data-row-block-id="${READING}"]`) })
+    const explicit = pane(page).locator('.connect-result', { has: page.locator(`.inline-link[data-link-id="${READING}"]`) })
     await explicit.locator('.connect-result-action', { hasText: 'Keep' }).click()
     await expect(explicit.locator('.connect-result-action')).toHaveText(['Kept'])
     await page.evaluate(
@@ -205,7 +235,7 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     await expect(titles.first()).toHaveText(/^Dourada (no|assada no) forno com batatas e cebola/)
     const picked = (await titles.first().textContent())!.trim()
     await page.keyboard.press('Enter')
-    await expect(page.locator('.connect-title')).toHaveText(`Reunião com a Lusomar sobre a loja online → ${picked}`)
+    await expect(pane(page).locator('.connect-question')).toHaveText(`Reunião com a Lusomar sobre a loja online → ${picked}`)
   } finally {
     await ws.close()
   }

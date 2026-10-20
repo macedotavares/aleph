@@ -1,6 +1,7 @@
 // A kept trail (TQ3, docs/plans/trail-queries.md, Tests): Keep makes one
 // node on today's day holding the question and the path, written as the
-// plan's file shape and read back from it; its ends follow a rename as a
+// plan's file shape and read back from it, its rows the ones the answer
+// showed (TQ5); its ends follow a rename as a
 // mention's label does, and come back with the rename's undo; Answer
 // again's Keep replaces its rows as Delete takes them; a copy asks what its
 // source asks; Kind finds it.
@@ -140,6 +141,14 @@ describe('Keep', () => {
       }
     }))
 
+  it('writes the rows the answer showed, character for character', () =>
+    withCtx(async (ctx) => {
+      const answer = await getTrailAnswer(ctx, CAROL, AURORA, null)
+      const path = answer.paths[0]!
+      const kept = keepTrail(ctx, { from: CAROL, to: AURORA, path: { stops: path.stops, hops: path.hops } })
+      expect(rowsUnder(ctx.db, kept.trailId)).toEqual(path.rows)
+    }))
+
   it('reads a meaning hop with its score', () =>
     withCtx((ctx) => {
       const kept = keepTrail(ctx, {
@@ -243,7 +252,7 @@ describe('a question a hand wrote', () => {
 describe('the graph an answer walks', () => {
   it('leaves a kept trail and its rows out, so asking again finds no path through it', () =>
     withCtx(async (ctx) => {
-      const ids = async () => (await getTrailAnswer(ctx, CAROL, AURORA, null)).paths.map((p) => p.stops.map((s) => s.block.id))
+      const ids = async () => (await getTrailAnswer(ctx, CAROL, AURORA, null)).paths.map((p) => p.stops)
       const before = await ids()
       const kept = keepTrail(ctx, { from: CAROL, to: AURORA, path: PATH })
       expect(await ids()).toEqual(before)

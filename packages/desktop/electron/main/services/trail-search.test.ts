@@ -171,13 +171,13 @@ async function withCtx<T>(fn: (ctx: Ctx) => Promise<T>, semantic?: SemanticIndex
   }
 }
 
-const stopIds = async (ctx: Ctx, from: string, to: string) => (await getTrailAnswer(ctx, from, to)).paths.map((p) => p.stops.map((s) => s.block.id))
+const stopIds = async (ctx: Ctx, from: string, to: string) => (await getTrailAnswer(ctx, from, to)).paths.map((p) => p.stops)
 
 describe('connect X to Y', () => {
   it('goes through the meeting both are in, and never through the tag they share', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, CAROL, DUARTE)
-      expect(answer.paths.map((p) => p.stops.map((s) => s.block.id))).toEqual([[CAROL, MEET, DUARTE]])
+      expect(answer.paths.map((p) => p.stops)).toEqual([[CAROL, MEET, DUARTE]])
       expect(answer.paths[0]!.hops).toEqual([
         { kind: 'field', reason: 'Reuniões' },
         { kind: 'field', reason: 'participantes' },
@@ -206,7 +206,7 @@ describe('connect X to Y', () => {
   it('reads a field by its name one way and "is the … of" the other, with no inverse name', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, AURORA, CAROL)
-      expect(answer.paths[0]!.stops.map((s) => s.block.id)).toEqual([AURORA, MEET, CAROL])
+      expect(answer.paths[0]!.stops).toEqual([AURORA, MEET, CAROL])
       expect(answer.paths[0]!.hops.map((h) => h.reason)).toEqual(['is the projecto of', 'participantes'])
     }))
 
@@ -234,14 +234,14 @@ describe('connect X to Y', () => {
   it('takes a node placed twice as a clone, and its first place as its parent', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, HOLDER_1, HOLDER_2)
-      expect(answer.paths[0]!.stops.map((s) => s.block.id)).toEqual([HOLDER_1, KEPT, HOLDER_2])
+      expect(answer.paths[0]!.stops).toEqual([HOLDER_1, KEPT, HOLDER_2])
       expect(answer.paths[0]!.hops.map((h) => h.reason)).toEqual(['holds', 'also under'])
     }))
 
   it('stops at six hops, and goes round a cycle without taking it', () =>
     withCtx(async (ctx) => {
       const six = await getTrailAnswer(ctx, CHAIN[0]!, CHAIN[6]!)
-      expect(six.paths.map((p) => p.stops.map((s) => s.block.id))).toEqual([CHAIN.slice(0, 7)])
+      expect(six.paths.map((p) => p.stops)).toEqual([CHAIN.slice(0, 7)])
       expect((await getTrailAnswer(ctx, CHAIN[0]!, CHAIN[7]!)).none).toBe('no-path')
     }))
 
@@ -269,7 +269,7 @@ describe('connect X to Y', () => {
   it('lists paths that each bring two stops of their own, or all theirs, each stop once', () =>
     withCtx(async (ctx) => {
       for (const [from, to] of [[CAROL, DUARTE], [X, Y], [AURORA, DUARTE], [P, Q]] as const) {
-        const paths = (await getTrailAnswer(ctx, from, to)).paths.map((p) => p.stops.map((s) => s.block.id))
+        const paths = (await getTrailAnswer(ctx, from, to)).paths.map((p) => p.stops)
         expect(paths.length).toBeGreaterThan(0)
         for (const p of paths) expect(new Set(p).size).toBe(p.length)
         for (let i = 0; i < paths.length; i++) {
@@ -286,7 +286,7 @@ describe('connect X to Y', () => {
   it('leaves a dismissed path out, the others as they were, the next way in its place', () =>
     withCtx(async (ctx) => {
       const ids = async (dismissed: string[][]) =>
-        (await getTrailAnswer(ctx, FAN_FROM, FAN_TO, null, dismissed)).paths.map((p) => p.stops.map((s) => s.block.id))
+        (await getTrailAnswer(ctx, FAN_FROM, FAN_TO, null, dismissed)).paths.map((p) => p.stops)
       const way = (f: string) => [FAN_FROM, f, FAN_TO]
       expect(await ids([])).toEqual(FAN.slice(0, 5).map(way))
       expect(await ids([way(FAN[1]!)])).toEqual([FAN[0]!, ...FAN.slice(2)].map(way))
@@ -312,10 +312,14 @@ describe('connect X to Y', () => {
       expect(await stopIds(ctx, X, Y)).toEqual([[X, BUSY, Y]])
     }))
 
-  it('gives each stop its path', () =>
+  it('gives each path its rows as Keep writes them, the first "from"', () =>
     withCtx(async (ctx) => {
-      const answer = await getTrailAnswer(ctx, HOLDER_1, HOLDER_2)
-      expect(answer.paths[0]!.stops[1]!.ancestors.map((a) => a.content)).toEqual(['Home', 'first holder'])
+      const answer = await getTrailAnswer(ctx, CAROL, DUARTE)
+      expect(answer.paths[0]!.rows).toEqual([
+        `from → [[id:${CAROL}][Carolina Pires]]`,
+        `Reuniões → [[id:${MEET}][Kickoff Aurora]]`,
+        `participantes → [[id:${DUARTE}][Duarte Vaz]]`,
+      ])
     }))
 })
 
@@ -353,7 +357,7 @@ describe('meaning hops (TQ2)', () => {
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, FISH_A, FISH_B)
       expect(answer.noExplicit).toBe(true)
-      expect(answer.paths.map((p) => p.stops.map((s) => s.block.id))).toEqual([[FISH_A, FISH_B]])
+      expect(answer.paths.map((p) => p.stops)).toEqual([[FISH_A, FISH_B]])
       const hop = answer.paths[0]!.hops[0]!
       expect(hop.kind).toBe('meaning')
       expect(hop.reason).toBe('close in meaning')
@@ -366,7 +370,7 @@ describe('meaning hops (TQ2)', () => {
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, SOUP_A, SOUP_B)
       expect(answer.noExplicit).toBeUndefined()
-      expect(answer.paths.map((p) => p.stops.map((s) => s.block.id))).toEqual([
+      expect(answer.paths.map((p) => p.stops)).toEqual([
         [SOUP_A, SOUP_B],
         [SOUP_A, SOUPS, SOUP_B],
       ])

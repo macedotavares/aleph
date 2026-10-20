@@ -101,11 +101,8 @@ function report(answer: TrailAnswer): string[] {
   if (answer.none === 'no-path') return ['    nothing joins them']
   const lines = answer.noExplicit ? ['    no explicit path; the closest by meaning:'] : []
   for (const path of answer.paths) {
-    const stops = path.stops.map((stop, i) => {
-      const hop = i === 0 ? null : path.hops[i - 1]!
-      const reason = hop === null ? 'from' : hop.score === undefined ? hop.reason : `${hop.reason} ${hop.score.toFixed(2)}`
-      return `${reason} → ${short(textOf(stop.block.content))}`
-    })
+    // Each stop's row as Keep writes it, its link read as its label.
+    const stops = path.rows.map((row) => short(textOf(row)))
     const meaning = path.hops.filter((h) => h.kind === 'meaning').length
     lines.push(`    ${path.cost.toFixed(2).padStart(6)}  ${meaning === 0 ? 'what you wrote' : `${meaning} by meaning`}`)
     for (const s of stops) lines.push(`              ${s}`)

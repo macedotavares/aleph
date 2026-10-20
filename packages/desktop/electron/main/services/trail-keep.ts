@@ -14,24 +14,17 @@ import {
   type KeptTrail,
   type ReplaceTrailPathRequest,
   type ReplacedTrailPath,
-  type TrailHop,
   type TrailPathIds,
   type TrailRecord,
 } from '@aleph/shared'
 import { plainOrgBlock, type FragmentNode } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { getOrCreateToday } from './blocks.js'
-import { blockLabel } from './code-blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { pasteHeadings } from './paste-rows.js'
 import { keptTrails, readTrail } from './trail-question.js'
-
-/** How a hop reads on its stop's row: its reason, a meaning hop's score after it. */
-function hopText(hop: TrailHop | null): string {
-  if (hop === null) return 'from'
-  return hop.score === undefined ? hop.reason : `${hop.reason} ${hop.score.toFixed(2)}`
-}
+import { pathRows, stopLabels } from './trail-rows.js'
 
 /** The path is X to Y, one hop into each stop after the first. */
 function checkPath(from: string, to: string, path: TrailPathIds): void {
@@ -42,24 +35,15 @@ function checkPath(from: string, to: string, path: TrailPathIds): void {
 }
 
 /** Each stop's label, as a mention of it reads. A stop gone since the answer was read refuses. */
-function stopLabels(db: Database, stops: string[]): Map<string, string> {
-  const rows = db
-    .prepare(
-      'SELECT id, content, kind FROM blocks WHERE id IN (SELECT value FROM json_each(?)) ' +
-        'AND id NOT IN (SELECT block_id FROM trash)',
-    )
-    .all(JSON.stringify([...new Set(stops)])) as Array<{ id: string; content: string; kind: string | null }>
-  const labels = new Map(rows.map((r) => [r.id, blockLabel(r.content, r.kind)]))
+function liveLabels(db: Database, stops: string[]): Map<string, string> {
+  const labels = stopLabels(db, stops)
   if (stops.some((id) => !labels.has(id))) throw AppError.invalidInput('a stop of this path is gone')
   return labels
 }
 
-/** One row per stop: the hop into it, an arrow, its link. */
+/** One row per stop: the hop into it, an arrow, its link, as the answer showed it (`trail-rows.ts`). */
 function stopRows(path: TrailPathIds, labels: Map<string, string>, level: number): FragmentNode[] {
-  return path.stops.map((id, i) => ({
-    block: plainOrgBlock(`${hopText(i === 0 ? null : path.hops[i - 1]!)} → ${formatOrgLink(id, labels.get(id)!)}`, level),
-    children: [],
-  }))
+  return pathRows(path, labels)!.map((text) => ({ block: plainOrgBlock(text, level), children: [] }))
 }
 
 /** Keep: the path as a trail, last on today's day. */
@@ -67,7 +51,7 @@ export function keepTrail(ctx: Ctx, request: KeepTrailRequest): KeptTrail {
   const { from, to, path } = request
   checkPath(from, to, path)
   return ctx.db.transaction(() => {
-    const labels = stopLabels(ctx.db, path.stops)
+    const labels = liveLabels(ctx.db, path.stops)
     const day = getOrCreateToday(ctx)
     const trail = plainOrgBlock(`${labels.get(from)!} → ${labels.get(to)!}`, 1)
     trail.kind = TRAIL_KIND
@@ -93,7 +77,7 @@ export function replaceTrailPath(ctx: Ctx, request: ReplaceTrailPathRequest): Re
   if (trail === null || trail.from === null || trail.to === null) throw AppError.notFound('no trail to replace the path of')
   checkPath(trail.from, trail.to, request.path)
   return db.transaction(() => {
-    const labels = stopLabels(db, request.path.stops)
+    const labels = liveLabels(db, request.path.stops)
     const rows = db
       .prepare(
         'SELECT p.id AS placementId, p.block_id AS blockId, p.position AS position FROM placements p ' +

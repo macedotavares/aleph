@@ -3031,13 +3031,15 @@ values from the other side. Under References sits Related (§11.17).
   six hops (2026-10-20), never structure (an anchor, a year, month or day,
   a tag node, a container) and never X; with nothing typed, those edited
   last, and when X reaches nothing it says "Nothing connects to it within 6
-  hops.". The answer opens as a page of its
-  own, titled "X → Y" (its tab too), with Back and Forward, in a tab or the
-  side pane: up to five paths of at most six hops, cheapest first, each a
-  group that folds ("3 stops"), every stop its row with its
-  path above, as a References entry, and the hop into it read before its
-  text ("participantes → Duarte Vaz", the first "from"). With none, the
-  page says nothing joins them within six hops. The hops are a field's
+  hops.". Connect… opens in the helper pane (TQ5, 2026-10-20; Split view,
+  below), on a line asking the question, "X → Y", its second end a field
+  that opens the picker again. Under it, up to five paths of at most six
+  hops, cheapest first, each a group that folds ("3 stops"), each path the
+  rows Keep writes: a row per stop reading the hop into it, an arrow and
+  the stop's link ("participantes → Duarte Vaz", the first "from"), drawn
+  read-only, as rows, from blocks not written yet. A link opens its node in
+  the main view and the pane stays. With none, the pane says nothing joins
+  them within six hops. The hops are a field's
   value (its name one way, its inverse name or "is the … of" the other), a
   link in a row's text ("mentions", "mentioned in"), a row and the block it
   sits under ("under", "holds") and a node's other places ("also under",
@@ -3053,8 +3055,8 @@ values from the other side. Under References sits Related (§11.17).
   through what you wrote, when their rank vectors (§11.17's, a block's own
   and its rows') reach 0.88 and nothing ties them yet (a hop between them,
   a parent in common, one above the other); each is among the other's three
-  best on its side. A meaning hop reads "close in meaning" with its score,
-  its words on a dashed underline, and costs more the further apart the two
+  best on its side. A meaning hop reads "close in meaning" with its score in
+  its row's text, and costs more the further apart the two
   are; a group's label counts them ("3 stops · 1 by meaning"). When nothing
   you wrote joins X and Y within six hops, the page says so ("No explicit
   path joins them. The closest by meaning:") and shows the best path by
@@ -3069,9 +3071,10 @@ values from the other side. Under References sits Related (§11.17).
   link whose label follows a rename as a mention's does), and each stop a
   row reading the hop into it, an arrow and the stop's link ("from →
   Carolina Pires", "Reuniões → Kickoff Aurora", a meaning hop with its
-  score). The page stays: the result's button reads Kept, which opens the
-  trail, and a toast says "Kept on today's day"; a result whose stops a
-  kept trail holds reads Kept whenever the page opens. **Dismiss**, beside
+  score), the rows the answer showed, so only the button changes. The pane
+  stays: the result's button reads Kept, which opens the trail in the main
+  view, and a toast says "Kept on today's day"; a result whose stops a kept
+  trail holds reads Kept whenever it shows. **Dismiss**, beside
   Keep (2026-10-20: the two act on the whole path, so each result's line
   offers them together, once), asks again without that path and its
   near-copies, for as long as the page is open: the other results stay as
@@ -3079,7 +3082,7 @@ values from the other side. Under References sits Related (§11.17).
   the page says no other path joins them. A kept path offers Kept alone.
   A trail's page is a row's
   page, and under its rows **Answer again**, folded until opened, asks the
-  question live: the kept path's line reads "· kept", and another's Keep
+  question live, its paths drawn as the pane draws them: the kept path's line reads "· kept", and another's Keep
   replaces the trail's rows with that path in one undo step, each row
   taken as Delete takes it; its Dismiss works as the answer page's. A kept trail and its own rows are no way of
   their own: an answer never passes through them. Kind finds trails
@@ -3354,6 +3357,16 @@ the titlebar drive the page on the left. Cmd+[ and Cmd+] step back and
 forward in the pane while the caret is in it, and Cmd+W closes it. The pane
 takes 42% of the window, 320 to 640px; one per window, kept across tabs;
 the graph stays in the page, and its view switches don't cross-fade.
+
+**The helper pane** (TQ5, 2026-10-20). A tool opens in a pane on the
+window's right, in the side pane's place and width and over it: a page open
+in the side pane waits under it and shows again when the tool closes. Its
+bar holds the tool's name, what it acts on and ×, on the titlebar's line;
+no Back, Forward or tab, since what a tool shows is no place. Escape closes
+it when nothing in it takes the key, and Cmd+W with the focus in it. A link
+inside opens its node in the main view and the pane stays; a Shift+click
+does the same, the side pane being under the tool. Connect… is the first
+tool (§11.15).
 
 **Quick capture** (W2, 2026-10-09). A global key, Ctrl+Option+Space
 unless Settings › Shortcuts gives it others, opens a small panel over

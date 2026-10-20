@@ -2892,7 +2892,6 @@ function OutlineItemRow({
     return (
       <>
         <BlockRowShell
-          lead={decoration.lead}
           blockId={item.block.id}
           placementId={item.placement?.id}
           propertyValueId={propertyValueId}
@@ -2976,7 +2975,6 @@ function OutlineItemRow({
     <>
     <BlockRowShell
       {...(isSearchKind ? { itemRef: searchRegionRef } : {})}
-      lead={decoration.lead}
       blockId={item.block.id}
       placementId={item.placement?.id}
       propertyValueId={propertyValueId}

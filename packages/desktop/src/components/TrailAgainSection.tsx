@@ -3,7 +3,6 @@ import type { TrailPath } from '@aleph/shared'
 import { useTrailAnswer } from '../hooks/useTrailAnswer.js'
 import { useTrail } from '../hooks/useTrails.js'
 import { showToast } from '../lib/toast.js'
-import { RANK } from '../lib/visible-rows.js'
 import { recordReplaceTrailPath } from '../services/history/record.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
@@ -11,20 +10,13 @@ import { TrailAnswerView, stopsKey, type ResultAction } from './TrailAnswerView.
 
 /**
  * Answer again (TQ3, docs/plans/trail-queries.md): under a trail's rows,
- * its question asked live, folded until you open it. Its results are the
- * answer page's (`TrailAnswerView`): the kept path's line reads "· kept",
- * and each other's Keep replaces the trail's rows with that path, one undo
- * step; its Dismiss asks again without that path while the page is open.
+ * its question asked live, folded until you open it. Its results are
+ * Connect…'s (`TrailAnswerView`), each path the rows Keep writes (TQ5): the
+ * kept path's line reads "· kept", and each other's Keep replaces the
+ * trail's rows with that path, one undo step; its Dismiss asks again without
+ * that path while the page is open.
  */
-export function TrailAgainSection({
-  trailId,
-  onHoist,
-  onNavigateAbsolute,
-}: {
-  trailId: string
-  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
-  onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
-}) {
+export function TrailAgainSection({ trailId }: { trailId: string }) {
   const trail = useTrail(trailId)
   const [open, setOpen] = useState(false)
   const [dismissed, setDismissed] = useState<ReadonlyArray<readonly string[]>>([])
@@ -33,7 +25,7 @@ export function TrailAgainSection({
   const [replacing, setReplacing] = useState(false)
 
   const dismiss = useCallback(
-    (path: TrailPath) => setDismissed((d) => [...d, path.stops.map((s) => s.block.id)]),
+    (path: TrailPath) => setDismissed((d) => [...d, path.stops]),
     [],
   )
   const keptKey = trail?.stops.join(' ') ?? ''
@@ -43,7 +35,7 @@ export function TrailAgainSection({
     try {
       await recordReplaceTrailPath({
         trailId,
-        path: { stops: path.stops.map((s) => s.block.id), hops: path.hops },
+        path: { stops: path.stops, hops: path.hops },
       })
     } catch (err) {
       console.warn('[trails] replace refused:', err)
@@ -75,15 +67,11 @@ export function TrailAgainSection({
         <DisclosureToggle expanded={open} onToggle={() => setOpen((o) => !o)} label="Answer again" />
         <CollapsibleBody open={open} className="references-subsection-body">
           <TrailAnswerView
-            standalone={false}
-            rank={RANK.answerAgain}
             answer={answer}
             failed={failed}
             note={keptListed ? null : 'The kept path is no longer among the answers.'}
             labelSuffix={labelSuffix}
             actionsFor={actionsFor}
-            onHoist={onHoist}
-            onNavigateAbsolute={onNavigateAbsolute}
           />
         </CollapsibleBody>
       </div>

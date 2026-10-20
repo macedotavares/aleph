@@ -1,16 +1,15 @@
 // "Connect X to Y" (TQ1 and TQ2, docs/plans/trail-queries.md): the question
 // as the answer page asks it. The graph as the index stands, the
-// question's meaning hops added, the search, and each stop at its home
-// placement with its path. With no path all explicit, one search without
+// question's meaning hops added, the search, and each path's rows as Keep
+// writes them (TQ5). With no path all explicit, one search without
 // meaning hops says whether what you wrote joins X and Y at all; when
 // nothing does, the one path shown is the best by meaning, marked.
 
-import { TRAIL_CONFIG, type ReferenceEntry, type TrailAnswer, type TrailMeaningTunables } from '@aleph/shared'
-import { getBlockRows } from './blocks.js'
+import { TRAIL_CONFIG, type TrailAnswer, type TrailMeaningTunables } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { buildAncestorPaths, pathParentId } from './placements.js'
 import { readTrailGraph } from './trail-graph.js'
 import { addMeaningHops } from './trail-meaning.js'
+import { pathRows, stopLabels } from './trail-rows.js'
 import { cheapestPath, findPaths, pairKey } from './trail-search.js'
 
 /** The hops walked lately: one page after another in the activity log. */
@@ -26,8 +25,8 @@ export function walkedHops(ctx: Ctx): Set<string> {
 }
 
 /**
- * "Connect X to Y": the paths between two blocks, each stop at its home
- * placement with its path. When what you wrote joins them nowhere within the
+ * "Connect X to Y": the paths between two blocks, each with its rows as Keep
+ * writes them. When what you wrote joins them nowhere within the
  * cap, the one path is the best by meaning, marked. `meaning` null asks with
  * what you wrote alone; `dismissed` holds the paths the page dismissed, each
  * by its stops (TQ3), which the answer leaves out with their near-copies.
@@ -55,25 +54,11 @@ export async function getTrailAnswer(
     marks.noExplicit = true
   }
 
-  const rows = getBlockRows(ctx, [...new Set(found.flatMap((p) => p.stops))])
-  const starts = new Map<string, string | null>()
-  for (const [id, row] of rows) starts.set(id, pathParentId(ctx, id, row.placement.parentId))
-  const ancestors = buildAncestorPaths(ctx, [...starts.values()])
-  const entryOf = (id: string): ReferenceEntry | null => {
-    const row = rows.get(id)
-    if (row === undefined) return null
-    const start = starts.get(id)
-    return {
-      block: row.block,
-      placement: row.placement,
-      placementCount: row.placementCount,
-      referenceCount: row.referenceCount,
-      ancestors: start === null || start === undefined ? [] : (ancestors.get(start) ?? []),
-    }
-  }
+  // Each path's rows as Keep writes them (TQ5): the answer shows the trail.
+  const labels = stopLabels(ctx.db, found.flatMap((p) => p.stops))
   const paths = found.flatMap((p) => {
-    const stops = p.stops.map(entryOf)
-    return stops.every((s): s is ReferenceEntry => s !== null) ? [{ stops, hops: p.hops, cost: p.cost }] : []
+    const rows = pathRows(p, labels)
+    return rows === null ? [] : [{ stops: p.stops, hops: p.hops, rows, cost: p.cost }]
   })
   return paths.length === 0 ? { from, to, paths, none: 'no-path', ...marks } : { from, to, paths, ...marks }
 }

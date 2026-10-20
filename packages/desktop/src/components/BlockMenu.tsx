@@ -6,7 +6,6 @@ import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
-import { ConnectPicker } from './picker/ConnectPicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
@@ -14,6 +13,7 @@ import { useMoveTo } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useSidePane } from '../contexts/SidePaneContext.js'
+import { useHelperPane } from '../contexts/HelperPaneContext.js'
 
 /** A multi-selection the menu was opened on: the top-most selected rows. */
 export interface MenuBatch {
@@ -148,8 +148,6 @@ export function BlockMenu({
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
   // The list's view (V1), under the rendering.
   const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
-  // Connect…'s picker for the other end (TQ1), under the rendering.
-  const [connectAnchor, setConnectAnchor] = useState<HTMLElement | null>(null)
 
   // The menu opens once the graph's membership is read, so "Show in graph"
   // is there or not from its first frame (a read of a few milliseconds).
@@ -167,8 +165,9 @@ export function BlockMenu({
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
   // A pill's node, into one of the row's fields (FD1).
   const setFieldEntries = useFieldMentionEntries(blockId, pill, at !== null && !batch)
-  const { openInNewTab, navigateToConnect } = useNavigationContext()
+  const { openInNewTab } = useNavigationContext()
   const sidePane = useSidePane()
+  const helperPane = useHelperPane()
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
   // while this rendering's text holds the caret (K1).
@@ -193,8 +192,11 @@ export function BlockMenu({
     deleteLabel: batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel,
     ...menuActions,
     onShowInGraph: showInGraph(),
-    // An anchor joins nothing as an end (TQ1): offered on any other block, a title's included.
-    onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) ? undefined : () => setConnectAnchor(anchorRef.current),
+    // An anchor joins nothing as an end (TQ1): offered on any other block, a
+    // title's included, in the helper pane (TQ5).
+    onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !helperPane.available
+      ? undefined
+      : () => helperPane.show({ kind: 'connect', from: blockId }),
     extraItems,
     onMoveTo: batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo,
     batchCount: batch?.blockIds.length,
@@ -231,14 +233,6 @@ export function BlockMenu({
       )}
       {namesAnchor && (
         <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => setNamesAnchor(null)} />
-      )}
-      {connectAnchor && (
-        <ConnectPicker
-          anchorEl={connectAnchor}
-          fromId={blockId}
-          onPick={(toId) => navigateToConnect(blockId, toId)}
-          onClose={() => setConnectAnchor(null)}
-        />
       )}
       {viewAnchor && (
         <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={viewAnchor} onClose={() => setViewAnchor(null)} />
