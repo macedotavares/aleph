@@ -402,6 +402,30 @@ explicit path now.
 - **TQ4, the variants**, planned in detail after TQ3: Y as a concept, read
   through meaning, and the blocks bridging X and Y that nothing links yet.
 
+## TQ3, read against the code (2026-10-20, the autopilot)
+
+Four choices the plan leaves, found reading the code TQ3 touches; the
+stage waits for your answers.
+
+1. **`:FROM:` and `:TO:` after a rename.** A link in a row's text and a
+   field value's drawer label follow a rename of their node
+   (`relabelRename`, `services/labels.ts`, with its undo). The drawer's
+   `:FROM:` and `:TO:` would be a third kind of label, with their own index
+   columns, parser and writer lines. Recommended: as planned, the two keys
+   following renames as a value's label does. The other way: no keys, the
+   question read from the trail's rows (the first row's link is X, the
+   last row's Y), which an edit of those rows would change.
+2. **After Keep.** Recommended: the answer page stays, the kept result's
+   Keep turning to "Kept", which opens the trail, and the toast saying
+   "Kept on today's day". The other way: Keep opens the trail's page.
+3. **Where Keep and Dismiss sit.** Recommended: Keep at the right of each
+   result's disclosure line; Dismiss on a hop's row, shown on hover as
+   Related's Copy Link is (the entry's action slot), "Dismiss this hop".
+4. **What a dismissal lasts.** Recommended: the answer page's session, a
+   new question starting fresh; a trail's Answer again starting fresh too.
+   The other way: dismissed hops kept in the trail's drawer (`:SKIP:`), so
+   Answer again leaves them out.
+
 ## The evaluation
 
 Path quality is judged by reading: `scripts/trail-eval.ts` runs a list of
