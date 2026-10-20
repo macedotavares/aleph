@@ -532,7 +532,7 @@ export class RecordedLocalDataService implements LocalDataService {
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
   getInverseRelations(blockId: string) { return this.raw.getInverseRelations(blockId) }
   getRelated(blockId: string) { return this.raw.getRelated(blockId) }
-  connectTrail(from: string, to: string, skip?: ReadonlyArray<readonly [string, string]>) { return this.raw.connectTrail(from, to, skip) }
+  connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return this.raw.connectTrail(from, to, dismissed) }
   getTrail(id: string) { return this.raw.getTrail(id) }
   getKeptTrails(from: string, to: string) { return this.raw.getKeptTrails(from, to) }
   // Keep is a paste of the trail's rows (TQ3): undo takes the trail back, redo

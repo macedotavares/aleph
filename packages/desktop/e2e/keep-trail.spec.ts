@@ -1,8 +1,8 @@
 // A kept trail (TQ3, docs/plans/trail-queries.md): Keep on a result of
 // Connect… keeps it as a trail on today's day, the page staying with the
-// result's button reading Kept, which opens the trail; Dismiss on a hop's
-// row, there while the row is hovered, asks again without it. The trail's
-// page holds the path as its rows and, under them, Answer again: the kept
+// result's button reading Kept, which opens the trail; Dismiss, beside Keep
+// on the result's line, asks again without that path. The trail's page
+// holds the path as its rows and, under them, Answer again: the kept
 // path's line reads "· kept", another's Keep replaces the rows, and one
 // Undo puts the old path back. The file holds the trail as the plan writes
 // it.
@@ -55,7 +55,7 @@ const resultThrough = (page: Page, stop: string) =>
 
 const file = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 
-test('Keep keeps a path as a trail on today\'s day, and Dismiss asks again without a hop', async () => {
+test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks again without that path', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -65,12 +65,14 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss asks again witho
     const byMeeting = resultThrough(page, MEET)
     const byLunch = resultThrough(page, LUNCH)
 
-    // Keep, at the right of the result's line; the page stays.
-    await expect(byMeeting.locator('.connect-result-action')).toHaveText('Keep')
-    await byMeeting.locator('.connect-result-action').click()
+    // Keep and Dismiss, at the right of the result's line, once; the stops'
+    // rows carry no button. Keep keeps it, and the page stays.
+    await expect(byMeeting.locator('.connect-result-action')).toHaveText(['Keep', 'Dismiss'])
+    await expect(page.locator('.connect-result .references-entry .references-entry-link-button')).toHaveCount(0)
+    await byMeeting.locator('.connect-result-action', { hasText: 'Keep' }).click()
     await expect(page.locator('.toast')).toContainText('Kept on today’s day')
-    await expect(byMeeting.locator('.connect-result-action')).toHaveText('Kept')
-    await expect(byLunch.locator('.connect-result-action')).toHaveText('Keep')
+    await expect(byMeeting.locator('.connect-result-action')).toHaveText(['Kept'])
+    await expect(byLunch.locator('.connect-result-action')).toHaveText(['Keep', 'Dismiss'])
 
     // The file holds the trail: its question in the drawer, a row per stop.
     await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(
@@ -79,21 +81,12 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss asks again witho
     expect(file(ws)).toMatch(/\* Carolina Pires → Duarte Vaz\n/)
     expect(file(ws)).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
 
-    // Dismiss shows on a hop's row while it is hovered, never on the first.
-    const lunchRow = byLunch.locator('.references-entry').nth(1)
-    const dismiss = lunchRow.locator('.references-entry-link-button')
-    await expect(dismiss).toBeHidden()
-    await lunchRow.hover()
-    await expect(dismiss).toBeVisible()
-    await expect(dismiss).toHaveText('Dismiss')
-    await expect(dismiss).toHaveAttribute('title', 'Dismiss this hop')
-    await byLunch.locator('.references-entry').first().hover()
-    await expect(byLunch.locator('.references-entry').first().locator('.references-entry-link-button')).toHaveCount(0)
-    await lunchRow.hover()
+    // Dismiss takes the lunch's path out; the kept one stays, still Kept.
+    const dismiss = byLunch.locator('.connect-result-action', { hasText: 'Dismiss' })
+    await expect(dismiss).toHaveAttribute('title', 'Ask again without this path')
     await dismiss.click()
-    // The lunch's path leaves; the kept one stays, still Kept.
     await expect(page.locator('.connect-result')).toHaveCount(1)
-    await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText('Kept')
+    await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText(['Kept'])
 
     // Kept opens the trail: its rows are the path.
     await resultThrough(page, MEET).locator('.connect-result-action').click()
@@ -112,8 +105,8 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
   try {
     await gotoSection(page, 'Home')
     await connect(page, 'Carolina Pires', 'Duarte Vaz')
-    await resultThrough(page, MEET).locator('.connect-result-action').click()
-    await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText('Kept')
+    await resultThrough(page, MEET).locator('.connect-result-action', { hasText: 'Keep' }).click()
+    await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText(['Kept'])
     await resultThrough(page, MEET).locator('.connect-result-action').click()
     await expect(page.locator('.hoist-title')).toHaveText(['Carolina Pires → Duarte Vaz'])
 
@@ -128,12 +121,13 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
     await expect(kept.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
     await expect(kept.locator('.connect-result-action')).toHaveCount(0)
     await expect(other.locator('.disclosure-toggle-label').first()).toHaveText('3 stops')
+    await expect(other.locator('.connect-result-action')).toHaveText(['Keep', 'Dismiss'])
 
     // Keep replaces the trail's rows with the lunch's path.
-    await other.locator('.connect-result-action').click()
+    await other.locator('.connect-result-action', { hasText: 'Keep' }).click()
     await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* mentioned in → [[id:${LUNCH}]`)
     await expect(other.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
-    await expect(kept.locator('.connect-result-action')).toHaveText('Keep')
+    await expect(kept.locator('.connect-result-action')).toHaveText(['Keep', 'Dismiss'])
 
     // One Undo puts the meeting's path back.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -141,6 +135,23 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
     await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
     expect(file(ws)).not.toContain(`mentioned in → [[id:${LUNCH}]`)
     await expect(kept.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with every path dismissed, the page says no other joins them', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await expect(page.locator('.connect-result')).toHaveCount(2)
+    await resultThrough(page, LUNCH).locator('.connect-result-action', { hasText: 'Dismiss' }).click()
+    await expect(page.locator('.connect-result')).toHaveCount(1)
+    await resultThrough(page, MEET).locator('.connect-result-action', { hasText: 'Dismiss' }).click()
+    await expect(page.locator('.connect-result')).toHaveCount(0)
+    await expect(page.locator('.connect-note')).toHaveText('No other path joins them within 6 hops.')
   } finally {
     await ws.close()
   }

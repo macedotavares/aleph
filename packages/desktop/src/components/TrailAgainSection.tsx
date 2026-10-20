@@ -14,7 +14,7 @@ import { TrailAnswerView, stopsKey, type ResultAction } from './TrailAnswerView.
  * its question asked live, folded until you open it. Its results are the
  * answer page's (`TrailAnswerView`): the kept path's line reads "· kept",
  * and each other's Keep replaces the trail's rows with that path, one undo
- * step. A dismissed hop asks again without it while the page is open.
+ * step; its Dismiss asks again without that path while the page is open.
  */
 export function TrailAgainSection({
   trailId,
@@ -27,12 +27,15 @@ export function TrailAgainSection({
 }) {
   const trail = useTrail(trailId)
   const [open, setOpen] = useState(false)
-  const [skip, setSkip] = useState<ReadonlyArray<readonly [string, string]>>([])
+  const [dismissed, setDismissed] = useState<ReadonlyArray<readonly string[]>>([])
   const asks = trail !== null && trail.from !== null && trail.to !== null
-  const { answer, failed } = useTrailAnswer(trail?.from ?? '', trail?.to ?? '', skip, open && asks)
+  const { answer, failed } = useTrailAnswer(trail?.from ?? '', trail?.to ?? '', dismissed, open && asks)
   const [replacing, setReplacing] = useState(false)
 
-  const dismiss = useCallback((a: string, b: string) => setSkip((s) => [...s, [a, b]]), [])
+  const dismiss = useCallback(
+    (path: TrailPath) => setDismissed((d) => [...d, path.stops.map((s) => s.block.id)]),
+    [],
+  )
   const keptKey = trail?.stops.join(' ') ?? ''
 
   const replace = useCallback(async (path: TrailPath) => {
@@ -50,14 +53,18 @@ export function TrailAgainSection({
     }
   }, [trailId])
 
-  const actionFor = useCallback((path: TrailPath): ResultAction | null => {
-    if (stopsKey(path) === keptKey) return null
-    return {
-      label: 'Keep',
-      title: 'Keep this path in place of the trail’s',
-      run: replacing ? () => {} : () => void replace(path),
-    }
-  }, [keptKey, replacing, replace])
+  const actionsFor = useCallback((path: TrailPath): ResultAction[] => {
+    // The kept path is the trail's own rows, above.
+    if (stopsKey(path) === keptKey) return []
+    return [
+      {
+        label: 'Keep',
+        title: 'Keep this path in place of the trail’s',
+        run: replacing ? () => {} : () => void replace(path),
+      },
+      { label: 'Dismiss', title: 'Ask again without this path', run: () => dismiss(path) },
+    ]
+  }, [keptKey, replacing, replace, dismiss])
   const labelSuffix = useCallback((path: TrailPath) => (stopsKey(path) === keptKey ? ' · kept' : ''), [keptKey])
 
   if (!asks) return null
@@ -74,8 +81,7 @@ export function TrailAgainSection({
             failed={failed}
             note={keptListed ? null : 'The kept path is no longer among the answers.'}
             labelSuffix={labelSuffix}
-            actionFor={actionFor}
-            onDismiss={dismiss}
+            actionsFor={actionsFor}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
           />

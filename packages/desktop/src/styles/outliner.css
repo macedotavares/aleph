@@ -1748,23 +1748,24 @@ code.inline-code {
   padding: var(--space-3) 0;
 }
 
-/* A result's line: its disclosure, then its button at the right, Keep or
-   Kept (TQ3), on the line's centre. */
+/* A result's line: its disclosure, then its buttons at the right, Keep and
+   Dismiss, or Kept alone (TQ3), on the line's centre, the Trash's pair. */
 .connect-result-line {
   display: flex;
   align-items: center;
 }
 
-/* Over the entry button's own margin, which comes later in the file. */
-.connect-result-line > .connect-result-action {
+.connect-result-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
   margin-left: auto;
 }
 
-/* Dismiss on a hop's row: there while the row is hovered or holds focus,
-   at once (motion rule 2). Its place is kept, so nothing moves when it
-   shows. */
-.connect-result .references-entry:not(:hover):not(:focus-within) .references-entry-link-button {
-  visibility: hidden;
+/* The buttons keep the pair's gap alone, over the entry button's own
+   margin, which comes later in the file. */
+.connect-result-actions > .connect-result-action {
+  margin-left: 0;
 }
 
 /* The hop into a stop, before its text: the row's own size and line, in

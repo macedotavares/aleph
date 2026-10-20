@@ -5,14 +5,14 @@ import { localDataService } from '../services/local-data-service.js'
 /**
  * The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), read
  * when the page opens: the paths stay put while you read and edit their
- * stops. A dismissal (`skip`, TQ3) asks again; the answer on screen stays
- * until the new one comes. Null while the first is read, or while
- * `enabled` is false; `failed` when the read threw.
+ * stops. A dismissal (`dismissed`, each path by its stops, TQ3) asks again;
+ * the answer on screen stays until the new one comes. Null while the first
+ * is read, or while `enabled` is false; `failed` when the read threw.
  */
 export function useTrailAnswer(
   from: string,
   to: string,
-  skip: ReadonlyArray<readonly [string, string]> = NO_SKIP,
+  dismissed: ReadonlyArray<readonly string[]> = NONE_DISMISSED,
   enabled = true,
 ): { answer: TrailAnswer | null; failed: boolean } {
   const [state, setState] = useState<{ answer: TrailAnswer | null; failed: boolean }>({ answer: null, failed: false })
@@ -25,13 +25,13 @@ export function useTrailAnswer(
   useEffect(() => {
     if (!enabled) return
     let current = true
-    localDataService.connectTrail(from, to, skip).then(
+    localDataService.connectTrail(from, to, dismissed).then(
       (answer) => { if (current) setState({ answer, failed: false }) },
       () => { if (current) setState({ answer: null, failed: true }) },
     )
     return () => { current = false }
-  }, [from, to, skip, enabled])
+  }, [from, to, dismissed, enabled])
   return state
 }
 
-const NO_SKIP: ReadonlyArray<readonly [string, string]> = []
+const NONE_DISMISSED: ReadonlyArray<readonly string[]> = []

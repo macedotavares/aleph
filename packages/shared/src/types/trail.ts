@@ -103,8 +103,11 @@ export interface TrailAnswer {
   to: string
   /** The paths, cheapest first; empty with `none` saying why. */
   paths: TrailPath[]
-  /** No paths: X and Y are one node, or nothing joins them within the hops. */
-  none?: 'same' | 'no-path'
+  /**
+   * No paths: X and Y are one node, nothing joins them within the hops, or
+   * every way that does was dismissed (`no-other`, TQ3).
+   */
+  none?: 'same' | 'no-path' | 'no-other'
   /** Nothing you wrote joins them within the hops: the one path is the best by meaning. */
   noExplicit?: true
   /** The semantic index is still embedding the workspace: meaning hops may be missing. */

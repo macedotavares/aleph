@@ -57,23 +57,6 @@ export interface TrailGraph {
   closed: Set<string>
 }
 
-/**
- * The graph without the hops between each pair, whichever edge or meaning
- * they take (Dismiss, TQ3): a field and a link between the same two blocks
- * are one dismissal. Each block's degree stays: a hub is one by what you
- * wrote.
- */
-export function dropPairs(graph: TrailGraph, pairs: ReadonlyArray<readonly [string, string]>): void {
-  for (const [a, b] of pairs) {
-    for (const map of [graph.edges, graph.meaning]) {
-      for (const [x, y] of [[a, b], [b, a]] as const) {
-        const list = map.get(x)
-        if (list !== undefined) map.set(x, list.filter((e) => e.to !== y))
-      }
-    }
-  }
-}
-
 /** What a stop in the middle adds to a path: 1 + ln(1 + its degree), so a busy hub costs more. */
 export function hubCost(degree: number): number {
   return 1 + Math.log(1 + degree)

@@ -9,7 +9,7 @@ import { TRAIL_CONFIG, type ReferenceEntry, type TrailAnswer, type TrailMeaningT
 import { getBlockRows } from './blocks.js'
 import type { Ctx } from './context.js'
 import { buildAncestorPaths, pathParentId } from './placements.js'
-import { dropPairs, readTrailGraph } from './trail-graph.js'
+import { readTrailGraph } from './trail-graph.js'
 import { addMeaningHops } from './trail-meaning.js'
 import { cheapestPath, findPaths, pairKey } from './trail-search.js'
 
@@ -29,26 +29,27 @@ export function walkedHops(ctx: Ctx): Set<string> {
  * "Connect X to Y": the paths between two blocks, each stop at its home
  * placement with its path. When what you wrote joins them nowhere within the
  * cap, the one path is the best by meaning, marked. `meaning` null asks with
- * what you wrote alone; `skip` leaves out the hops between each pair, the
- * ones the page dismissed (TQ3).
+ * what you wrote alone; `dismissed` holds the paths the page dismissed, each
+ * by its stops (TQ3), which the answer leaves out with their near-copies.
  */
 export async function getTrailAnswer(
   ctx: Ctx,
   from: string,
   to: string,
   meaning: TrailMeaningTunables | null = TRAIL_CONFIG.meaning,
-  skip: ReadonlyArray<readonly [string, string]> = [],
+  dismissed: ReadonlyArray<readonly string[]> = [],
 ): Promise<TrailAnswer> {
   if (from === to) return { from, to, paths: [], none: 'same' }
   const graph = readTrailGraph(ctx)
   const walked = walkedHops(ctx)
   const { indexing } = meaning === null ? { indexing: false } : await addMeaningHops(ctx, graph, from, to, meaning)
-  // After the meaning hops: a dismissed pair would otherwise come back as
-  // two blocks close in meaning that nothing ties.
-  dropPairs(graph, skip)
   const marks: Pick<TrailAnswer, 'noExplicit' | 'indexing'> = indexing ? { indexing: true } : {}
-  let found = findPaths(graph, from, to, walked)
-  if (found.length === 0) return { from, to, paths: [], none: 'no-path', ...marks }
+  let found = findPaths(graph, from, to, walked, new Set(dismissed.map((stops) => stops.join(' '))))
+  if (found.length === 0) {
+    // Something joins them still, when every way it found was dismissed.
+    const other = dismissed.length > 0 && cheapestPath(graph, from, to, { walked }) !== null
+    return { from, to, paths: [], none: other ? 'no-other' : 'no-path', ...marks }
+  }
   if (found.every((p) => p.hops.some((h) => h.kind === 'meaning')) && cheapestPath(graph, from, to, { walked, meaning: false }) === null) {
     found = found.slice(0, 1)
     marks.noExplicit = true

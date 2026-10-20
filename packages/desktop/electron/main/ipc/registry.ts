@@ -141,7 +141,7 @@ export const HANDLERS: Record<string, Handler> = {
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId')),
   get_related: (c, x) => related.getRelated(c, a(x, 'blockId')),
-  connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to'), TRAIL_CONFIG.meaning, a<Array<[string, string]>>(x, 'skip')),
+  connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to'), TRAIL_CONFIG.meaning, a<string[][]>(x, 'dismissed')),
   keep_trail: (c, x) => trailKeep.keepTrail(c, a<KeepTrailRequest>(x, 'request')),
   replace_trail_path: (c, x) => trailKeep.replaceTrailPath(c, a<ReplaceTrailPathRequest>(x, 'request')),
   get_trail: (c, x) => trailKeep.getTrail(c, a(x, 'id')),

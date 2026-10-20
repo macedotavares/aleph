@@ -1028,9 +1028,9 @@ export async function getRelated(blockId: string): Promise<RelatedBlocks> {
   return invoke<RelatedBlocks>('get_related', { blockId })
 }
 
-/** "Connect X to Y": the paths between two blocks (TQ1), without the hops between each pair in `skip` (TQ3). */
-export async function connectTrail(from: string, to: string, skip: ReadonlyArray<readonly [string, string]> = []): Promise<TrailAnswer> {
-  return invoke<TrailAnswer>('connect_trail', { from, to, skip })
+/** "Connect X to Y": the paths between two blocks (TQ1), without the paths in `dismissed`, each by its stops (TQ3). */
+export async function connectTrail(from: string, to: string, dismissed: ReadonlyArray<readonly string[]> = []): Promise<TrailAnswer> {
+  return invoke<TrailAnswer>('connect_trail', { from, to, dismissed })
 }
 
 /** Keep a path as a trail on today's day (TQ3). */

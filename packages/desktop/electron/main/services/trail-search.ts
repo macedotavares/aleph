@@ -166,20 +166,38 @@ function pathTo(came: Map<string, Step>, from: string, to: string, end: Label): 
   return { stops, hops, cost }
 }
 
-/** The paths for a question, cheapest first, each a way of its own (`tooClose`). */
-export function findPaths(graph: TrailGraph, from: string, to: string, walked: ReadonlySet<string> = new Set()): FoundPath[] {
+/**
+ * The paths for a question, cheapest first, each a way of its own
+ * (`tooClose`). A dismissed path (`dismissed`, by its stops joined with a
+ * space, TQ3) is found as before and left out of the list, so the ways found
+ * before it stay as they were, a near-copy of it stays out as a listed one's
+ * would, and the next way takes its place.
+ */
+export function findPaths(
+  graph: TrailGraph,
+  from: string,
+  to: string,
+  walked: ReadonlySet<string> = new Set(),
+  dismissed: ReadonlySet<string> = new Set(),
+): FoundPath[] {
   const found: FoundPath[] = []
+  const listed: FoundPath[] = []
   const penalty = new Map<string, number>()
-  for (let i = 0; i < TRAIL_CONFIG.maxSearches && found.length < TRAIL_CONFIG.results; i++) {
+  // A dismissal asks for one way more, at the cap's own rate.
+  const searches = Math.ceil((TRAIL_CONFIG.maxSearches * (TRAIL_CONFIG.results + dismissed.size)) / TRAIL_CONFIG.results)
+  for (let i = 0; i < searches && listed.length < TRAIL_CONFIG.results; i++) {
     const path = cheapestPath(graph, from, to, { penalty, walked })
     if (path === null) break
-    if (found.every((f) => !tooClose(f, path))) found.push(path)
+    if (found.every((f) => !tooClose(f, path))) {
+      found.push(path)
+      if (!dismissed.has(path.stops.join(' '))) listed.push(path)
+    }
     for (let h = 0; h < path.stops.length - 1; h++) {
       const pair = pairKey(path.stops[h]!, path.stops[h + 1]!)
       penalty.set(pair, (penalty.get(pair) ?? 1) * TRAIL_CONFIG.diversityPenalty)
     }
   }
-  return found.sort((a, b) => a.cost - b.cost)
+  return listed.sort((a, b) => a.cost - b.cost)
 }
 
 /** The same way as `listed`: too few stops of its own between X and Y. */

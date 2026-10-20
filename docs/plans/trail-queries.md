@@ -161,7 +161,8 @@ vectors, is decided by measuring TQ1 on your workspace.
 As a search node's results are drawn, every stop an `OutlineItem` (rule
 §10): each result a group, "4 stops" (or "4 stops · 1 by meaning"), its stops as rows,
 each row's hop read before its text as a decoration, meaning hops drawn
-apart (dashed, with their score). Per hop, Dismiss asks again without that edge.
+apart (dashed, with their score). Per result, beside Keep, Dismiss asks again
+without that path (revised 2026-10-20; per hop until then, TQ3 below).
 With no explicit path, the page says so and shows the best inferred one,
 marked. Per result, **Keep**.
 
@@ -432,7 +433,8 @@ stage waits for your answers.
 after Keep the answer page stays, Keep turning to "Kept", which opens the
 trail, with the toast "Kept on today's day"; Keep at the right of each
 result's disclosure line, Dismiss in a hop row's action slot, shown on
-hover, "Dismiss this hop"; a dismissal lasts the page's session.
+hover, "Dismiss this hop"; a dismissal lasts the page's session. Dismiss's
+place and reach were revised the same day (TQ3, Dismiss, below).
 
 ## TQ3 — The trail (planned 2026-10-20)
 
@@ -476,30 +478,39 @@ to the Trash, with whatever you wrote under them, the new ones pasted).
 When no result is the kept path, a line says so: "The kept path is no
 longer among the answers."
 
-**Dismiss** sends the question again without the hops between the
-dismissed stop and the one before it, whichever edge they took: a field
-and a link between the same two blocks are one dismissal, so the answer
-never returns through the other. The page keeps its dismissals while it
-is open; the main process leaves their pairs out of the graph before the
-search (`getTrailAnswer`'s `skip`).
+**Dismiss** sits beside Keep on the result's line and asks again without
+that path (revised 2026-10-20, your word after using it: "so dismissing a
+hop (which is offered per-row) dismisses the whole trail, and keep is only
+offered at the top?! if both apply to the whole trail, they should be
+offered together and only once."). The answer is found as before, and a
+dismissed path, by its stops, is left out of the list: the ways found
+before it stay as they were, a near-copy of it stays out as a listed one's
+would, and the next way takes its place (`findPaths`' `dismissed`,
+`getTrailAnswer`'s). With every way dismissed, the page says "No other path
+joins them within 6 hops." A kept path offers Kept alone, and on a trail's
+page the kept path offers nothing. The page keeps its dismissals while it
+is open. Until the revision Dismiss sat on a hop's row while it was hovered
+and took the hops between its two stops out of the graph, and the path it
+was on left the answer: a per-row control whose effect was the whole path.
+What the revision gives up: no gesture leaves one stop out and keeps the
+rest of its way.
 
-Taken as defaults (Claude, 2026-10-20): Dismiss takes every hop between
-the two stops; a trail's path read from its rows' links; Answer again
-folded until opened; the rows a replace takes go to the Trash with what is
-under them; no `:HOPS:`, `:RESULTS:` or `:MEANING:` until something sets
-them; no bullet or role of its own for a trail.
+Taken as defaults (Claude, 2026-10-20): a trail's path read from its rows'
+links; Answer again folded until opened; the rows a replace takes go to the
+Trash with what is under them; no `:HOPS:`, `:RESULTS:` or `:MEANING:`
+until something sets them; no bullet or role of its own for a trail.
 
 **States and motion** (design system, Motion):
 
 | State | What it shows | Motion |
 | --- | --- | --- |
-| Keep, at rest | "Keep", the entry button's look, right of the disclosure | none |
+| Keep and Dismiss, at rest | "Keep" then "Dismiss", the entry button's look, right of the disclosure, `--space-3` apart as the Trash's pair | none |
 | Keep, hovered or pressed | the button's hover and press | instant (rule 6) |
-| Kept | "Kept", the same button, opening the trail | text swaps at once (rule 6); the toast arrives on its own |
+| Kept | "Kept" alone, the same button, opening the trail | Keep's text swaps and Dismiss goes at once (rule 6); the toast arrives on its own |
 | The trail, landing | its row last on today's day | as a pasted row arrives (rule 4, `base`) |
-| Dismiss | hidden; shown while the hop's row is hovered or holds focus | instant (rule 2) |
 | Re-asking after Dismiss | the answer stays as it is until the new one comes | none |
 | The new answer | a result gone leaves, one new arrives, the rest stay | exit fade at `quick`, the space closing on the row spring; entrance at `base` (rule 4); the first answer arrives with no entrance |
+| Every way dismissed | "No other path joins them within 6 hops." | arrives with the answer |
 | Answer again, opening | the disclosure grows once the answer is read | `CollapsibleBody` and `RevealGate` (rule 2) |
 | Replaced | the trail's rows swapped | rows leave and arrive as an edit's do (rule 4) |
 

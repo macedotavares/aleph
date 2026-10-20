@@ -4,7 +4,9 @@
 // a fixed field's value and a stop shared past the cap join nothing; a field
 // reads its name one way and its inverse the other;
 // the hop cap holds; ties go by block id, so a question answers the same
-// each time; and each path listed is a way of its own. Meaning hops (TQ2)
+// each time; and each path listed is a way of its own. A dismissed path
+// (TQ3) leaves the answer with its near-copies, the others staying as they
+// were and the next way taking its place. Meaning hops (TQ2)
 // join blocks close in meaning that nothing ties yet, from a semantic index
 // faked here over a few vectors.
 
@@ -70,6 +72,14 @@ const LIDO = id(94)
 const LEITURA = id(95)
 const ACME = id(96)
 const EMPRESA = id(97)
+const FAN_FROM = id(63)
+const FAN_TO = id(64)
+const FAN = [id(53), id(54), id(55), id(56), id(57), id(58)]
+const NEAR_FROM = id(44)
+const NEAR_MID = id(45)
+const NEAR_A = id(46)
+const NEAR_B = id(47)
+const NEAR_TO = id(48)
 const STAFF = Array.from({ length: 21 }, (_, i) => `tq000000-0000-4000-a000-0000000001${String(i).padStart(2, '0')}`)
 
 // Kickoff Aurora's participantes are Carolina and Duarte, both #colega with
@@ -77,7 +87,9 @@ const STAFF = Array.from({ length: 21 }, (_, i) => `tq000000-0000-4000-a000-0000
 // chain of links eight long; two twins mention P and Q; a node under one
 // holder is cloned under another; two rows sit under one day. Two fish
 // recipes under two lists nothing joins, a third far from both; two soups
-// under two others, which a third list mentions.
+// under two others, which a third list mentions. Six rows each mention
+// two nodes, more ways than an answer lists; a row mentions a node and two
+// others, each mentioning a fourth: one way and its near-copy.
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** App Aurora
@@ -114,7 +126,14 @@ ${drawer(SOUPS)}*** a book read
 ${drawer(BOOK_1, `:leitura: ${ln(LIDO, 'lido')}\n`)}*** another book read
 ${drawer(BOOK_2, `:leitura: ${ln(LIDO, 'lido')}\n`)}*** lido
 ${drawer(LIDO)}*** Acme
-${drawer(ACME)}${STAFF.map((p, i) => `*** someone at Acme ${i}\n${drawer(p, `:empresa: ${ln(ACME, 'Acme')}\n`)}`).join('')}** Library
+${drawer(ACME)}*** fan from
+${drawer(FAN_FROM)}*** fan to
+${drawer(FAN_TO)}${FAN.map((f, i) => `*** both ${i}: ${ln(FAN_FROM)} ${ln(FAN_TO)}\n${drawer(f)}`).join('')}*** near from
+${drawer(NEAR_FROM)}*** near to
+${drawer(NEAR_TO)}*** the middle: ${ln(NEAR_FROM)} ${ln(NEAR_A)} ${ln(NEAR_B)}
+${drawer(NEAR_MID)}*** way a: ${ln(NEAR_TO)}
+${drawer(NEAR_A)}*** way b: ${ln(NEAR_TO)}
+${drawer(NEAR_B)}${STAFF.map((p, i) => `*** someone at Acme ${i}\n${drawer(p, `:empresa: ${ln(ACME, 'Acme')}\n`)}`).join('')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 **** 2026-10 October
@@ -259,6 +278,29 @@ describe('connect X to Y', () => {
           }
         }
       }
+    }))
+
+  it('leaves a dismissed path out, the others as they were, the next way in its place', () =>
+    withCtx(async (ctx) => {
+      const ids = async (dismissed: string[][]) =>
+        (await getTrailAnswer(ctx, FAN_FROM, FAN_TO, null, dismissed)).paths.map((p) => p.stops.map((s) => s.block.id))
+      const way = (f: string) => [FAN_FROM, f, FAN_TO]
+      expect(await ids([])).toEqual(FAN.slice(0, 5).map(way))
+      expect(await ids([way(FAN[1]!)])).toEqual([FAN[0]!, ...FAN.slice(2)].map(way))
+      expect(await ids([way(FAN[1]!), way(FAN[4]!)])).toEqual([FAN[0]!, FAN[2]!, FAN[3]!, FAN[5]!].map(way))
+    }))
+
+  it('leaves a near-copy of a dismissed path out, and says when no other way is left', () =>
+    withCtx(async (ctx) => {
+      const byA = [NEAR_FROM, NEAR_MID, NEAR_A, NEAR_TO]
+      // The way through b swaps one stop of the way through a: the same way.
+      expect(await stopIds(ctx, NEAR_FROM, NEAR_TO)).toEqual([byA])
+      const after = await getTrailAnswer(ctx, NEAR_FROM, NEAR_TO, null, [byA])
+      expect(after).toEqual({ from: NEAR_FROM, to: NEAR_TO, paths: [], none: 'no-other' })
+      const both = await getTrailAnswer(ctx, X, Y, null, [[X, PAIR, Y], [X, BUSY, Y]])
+      expect(both.none).toBe('no-other')
+      // With nothing dismissed, nothing joining them reads as before.
+      expect((await getTrailAnswer(ctx, LONE, X, null, [])).none).toBe('no-path')
     }))
 
   it('leaves the Trash out', () =>

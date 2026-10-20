@@ -2,8 +2,8 @@
 // node on today's day holding the question and the path, written as the
 // plan's file shape and read back from it; its ends follow a rename as a
 // mention's label does, and come back with the rename's undo; Answer
-// again's Keep replaces its rows as Delete takes them; a dismissed hop
-// leaves the answer; a copy asks what its source asks; Kind finds it.
+// again's Keep replaces its rows as Delete takes them; a copy asks what its
+// source asks; Kind finds it.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -250,16 +250,5 @@ describe('the graph an answer walks', () => {
       // A node placed under the trail as a clone keeps its place in the graph.
       createPlacement(ctx, ELSEWHERE, kept.trailId, 'zz')
       expect((await getTrailAnswer(ctx, ELSEWHERE, CAROL, null)).none).toBe('no-path')
-    }))
-})
-
-describe('Dismiss', () => {
-  it('asks again without the hops between the two stops, whichever edge they took', () =>
-    withCtx(async (ctx) => {
-      const ids = async (skip: Array<[string, string]>) =>
-        (await getTrailAnswer(ctx, CAROL, AURORA, null, skip)).paths.map((p) => p.stops.map((s) => s.block.id))
-      expect(await ids([])).toEqual([[CAROL, MEET, AURORA]])
-      expect(await ids([[MEET, AURORA]])).toEqual([])
-      expect(await ids([[CAROL, DUARTE]])).toEqual([[CAROL, MEET, AURORA]])
     }))
 })

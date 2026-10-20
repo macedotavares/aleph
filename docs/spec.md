@@ -3065,13 +3065,17 @@ values from the other side. Under References sits Related (§11.17).
   Carolina Pires", "Reuniões → Kickoff Aurora", a meaning hop with its
   score). The page stays: the result's button reads Kept, which opens the
   trail, and a toast says "Kept on today's day"; a result whose stops a
-  kept trail holds reads Kept whenever the page opens. **Dismiss**, on a
-  hop's row while it is hovered, asks again without any hop between its
-  two stops, for as long as the page is open. A trail's page is a row's
+  kept trail holds reads Kept whenever the page opens. **Dismiss**, beside
+  Keep (2026-10-20: the two act on the whole path, so each result's line
+  offers them together, once), asks again without that path and its
+  near-copies, for as long as the page is open: the other results stay as
+  they were, and the next way takes its place; with every way dismissed,
+  the page says no other path joins them. A kept path offers Kept alone.
+  A trail's page is a row's
   page, and under its rows **Answer again**, folded until opened, asks the
   question live: the kept path's line reads "· kept", and another's Keep
   replaces the trail's rows with that path in one undo step, each row
-  taken as Delete takes it. A kept trail and its own rows are no way of
+  taken as Delete takes it; its Dismiss works as the answer page's. A kept trail and its own rows are no way of
   their own: an answer never passes through them. Kind finds trails
   (§6.7). Built (TQ4, 2026-10-20): Connect…'s picker finds Y as Cmd+F
   finds a block (§13.5), the blocks named from what is typed first, then

@@ -16,15 +16,17 @@ import { TrailAnswerView, stopsKey, type ResultAction } from './TrailAnswerView.
 // (`TrailAnswerView`). Keep on a result keeps it as a trail on today's day
 // and the page stays, the result's button reading "Kept", which opens the
 // trail (TQ3, your answers of 2026-10-20); a result whose stops a kept
-// trail holds reads Kept whenever the page opens. A dismissed hop asks
-// again without it, for as long as the page is open.
+// trail holds reads Kept whenever the page opens. Dismiss, beside Keep,
+// asks again without that path, for as long as the page is open (TQ3,
+// revised 2026-10-20: both act on the whole path, so the line offers them
+// together, once).
 
 type Hoist = (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
 type NavigateAbsolute = (blockId: string, fullPath: string[]) => void
 
 export function ConnectPage({ from, to }: { from: string; to: string }) {
-  const [skip, setSkip] = useState<ReadonlyArray<readonly [string, string]>>([])
-  const { answer, failed } = useTrailAnswer(from, to, skip)
+  const [dismissed, setDismissed] = useState<ReadonlyArray<readonly string[]>>([])
+  const { answer, failed } = useTrailAnswer(from, to, dismissed)
   const kept = useKeptTrails(from, to)
   const [keeping, setKeeping] = useState<string | null>(null)
   const { navigateToBlock, jumpToBlock } = useNavigationContext()
@@ -40,7 +42,10 @@ export function ConnectPage({ from, to }: { from: string; to: string }) {
     navigateAbsolute(blockId, fullPath ?? ancestorIds)
   }, [navigateAbsolute])
 
-  const dismiss = useCallback((a: string, b: string) => setSkip((s) => [...s, [a, b]]), [])
+  const dismiss = useCallback(
+    (path: TrailPath) => setDismissed((d) => [...d, path.stops.map((s) => s.block.id)]),
+    [],
+  )
 
   const keep = useCallback(async (path: TrailPath, key: string) => {
     setKeeping(key)
@@ -60,17 +65,21 @@ export function ConnectPage({ from, to }: { from: string; to: string }) {
     }
   }, [from, to])
 
-  const actionFor = useCallback((path: TrailPath): ResultAction => {
+  const actionsFor = useCallback((path: TrailPath): ResultAction[] => {
     const key = stopsKey(path)
     const trail = keptOf(kept, path)
-    if (trail !== null) return { label: 'Kept', title: 'Open the trail', run: () => void jumpToBlock(trail.id, 'link') }
-    return {
-      label: 'Keep',
-      title: 'Keep this path as a trail on today’s day',
-      // One Keep at a time: a second press while it runs does nothing.
-      run: keeping === null ? () => void keep(path, key) : () => {},
-    }
-  }, [kept, keeping, keep, jumpToBlock])
+    // A path kept as a trail stays on the page: Kept opens it.
+    if (trail !== null) return [{ label: 'Kept', title: 'Open the trail', run: () => void jumpToBlock(trail.id, 'link') }]
+    return [
+      {
+        label: 'Keep',
+        title: 'Keep this path as a trail on today’s day',
+        // One Keep at a time: a second press while it runs does nothing.
+        run: keeping === null ? () => void keep(path, key) : () => {},
+      },
+      { label: 'Dismiss', title: 'Ask again without this path', run: () => dismiss(path) },
+    ]
+  }, [kept, keeping, keep, dismiss, jumpToBlock])
 
   return (
     <div className="connect-view">
@@ -84,8 +93,7 @@ export function ConnectPage({ from, to }: { from: string; to: string }) {
         rank={RANK.children}
         answer={answer}
         failed={failed}
-        actionFor={actionFor}
-        onDismiss={dismiss}
+        actionsFor={actionsFor}
         onHoist={hoist}
         onNavigateAbsolute={navigateAbsolute}
       />
