@@ -31,7 +31,7 @@ ${drawer(id(11))}*** Estou estoirado, hoje deito-me cedo
 ${drawer(id(12))}*** Renovar o seguro do carro antes de março
 ${drawer(id(13))}`
 
-test('a page lists what is near it in meaning and tied to it by nothing, and Link copies a link', async () => {
+test('a page lists what is near it in meaning and tied to it by nothing, and Copy Link copies a link', async () => {
   test.setTimeout(240_000)
   const ws = await launchWith(ORG)
   const { page } = ws
@@ -51,9 +51,9 @@ test('a page lists what is near it in meaning and tied to it by nothing, and Lin
       await expect(related.locator(`.outline-item-row[data-row-block-id="${tied}"]`)).toHaveCount(0)
     }
 
-    // Link copies a link, and writes nothing.
+    // Copy Link copies a link, and writes nothing.
     const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
-    await bream.locator('.references-entry-link-button', { hasText: 'Link' }).click()
+    await bream.locator('.references-entry-link-button', { hasText: 'Copy Link' }).click()
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`aleph://id/${BREAM}`)
     await page.waitForTimeout(1500)
     expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toBe(before)

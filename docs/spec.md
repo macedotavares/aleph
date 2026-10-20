@@ -3133,8 +3133,8 @@ than 12 characters. A result inside another gives way to the nearer one. A
 day's heading shows none; its rows do.
 
 Each entry is a References entry: its path above, its row through the
-outline's row, and **Link** after it, which copies the block's link (a
-paste makes it a link where it lands) and says so in a toast; Related
+outline's row, and **Copy Link** after it, which copies the block's link
+(a paste makes it a link where it lands) and says so in a toast; Related
 writes nothing. The group folds as a References group does, its state
 kept for the session whatever the page. Hidden with nothing to suggest; a
 muted "Indexing…" line while the index builds and nothing is listed yet.

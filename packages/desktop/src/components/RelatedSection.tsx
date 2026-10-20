@@ -12,8 +12,8 @@ import { ReferenceSubsection, RememberUnder } from './ReferencesSection.js'
  * Related (RB1, docs/plans/related-blocks.md): under a page's References,
  * the blocks closest to it in meaning that nothing ties to it yet, nearest
  * first, each its row through `OutlineItem` with its path, as References'
- * entries are (rule §10). Link copies a link to the block, which a paste
- * makes a link where it lands; Related itself writes nothing (Miguel's
+ * entries are (rule §10). Copy Link copies a link to the block, which a
+ * paste makes a link where it lands; Related itself writes nothing (Miguel's
  * answers of 2026-10-16). Hidden with nothing to suggest; a muted line while
  * the index is still building. Open or folded for the session, whatever the
  * page.
@@ -30,7 +30,7 @@ export function RelatedSection({
   const { entries, indexing } = useRelatedBlocks(blockId)
   const link = useMemo<EntryAction>(
     () => ({
-      label: 'Link',
+      label: 'Copy Link',
       title: 'Copy a link to this block, to paste where it belongs',
       run: (id) => {
         void navigator.clipboard.writeText(blockUrl(id)).then(() => showToast('Link copied: paste it where it belongs'))
