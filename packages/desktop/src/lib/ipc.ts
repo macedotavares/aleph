@@ -6,7 +6,6 @@ import type {
   CaptureKeyStatus,
   CaptureDraft,
   LinkPreview,
-  PreviewSites,
   Keymap,
   HiddenBlockField,
   NodeVersion,
@@ -70,7 +69,6 @@ import type {
   TagColor,
   NamedTag,
   ClippingsTag,
-  SidebarSettings,
   TagSchemaProperty,
   ThemePreference,
   UnlinkedMentions,
@@ -139,6 +137,7 @@ declare global {
       pickNewWorkspaceFolder(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
       onThemeChanged(callback: (preference: string) => void): () => void
+      workspaceSettingsSync?(): WorkspaceSettings
       getWorkspaceSettings(): Promise<WorkspaceSettings>
       setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
       onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
@@ -146,13 +145,10 @@ declare global {
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
-      getPreviewSites(): Promise<PreviewSites>
-      setPreviewSite(site: string, answer: boolean | null): Promise<void>
+      setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       linkOffer(url: string): Promise<boolean>
-      getPreviewReadAhead(): Promise<boolean>
-      setPreviewReadAhead(on: boolean): Promise<void>
-      onPreviewSitesChanged(callback: (sites: PreviewSites) => void): () => void
+      setPreviewReadAhead(on: boolean): Promise<WorkspaceSettings | null>
     }
   }
 }
@@ -457,25 +453,14 @@ export async function openUrl(url: string): Promise<void> {
 // Tell the main process which appearance to give its native surfaces. Best
 // effort on purpose: the window is already painted correctly by CSS, so a
 // failure here is a mismatched scrollbar, never a broken screen.
-/** Each site's answer to "Show previews from …?" (MD3); none under test. */
-export async function getPreviewSites(): Promise<PreviewSites> {
-  try {
-    return await window.aleph.getPreviewSites()
-  } catch {
-    return {}
-  }
-}
-
-export async function setPreviewSite(site: string, answer: boolean | null): Promise<void> {
-  if (typeof window.aleph === 'undefined') return
-  await window.aleph.setPreviewSite(site, answer)
-}
-
-/** The sites' answers, after one given in any window. Returns the unsubscribe; a no-op with no bridge. */
-export function onPreviewSitesChanged(callback: (sites: PreviewSites) => void): () => void {
-  return typeof window.aleph === 'undefined' || typeof window.aleph.onPreviewSitesChanged !== 'function'
-    ? () => {}
-    : window.aleph.onPreviewSitesChanged(callback)
+/**
+ * Keep a site's answer to "Show previews from …?" (MD3), or forget it
+ * (`null`), in the workspace's settings: the settings as they now stand;
+ * null with no bridge.
+ */
+export async function setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null> {
+  if (typeof window.aleph === 'undefined') return null
+  return window.aleph.setPreviewSite(site, answer)
 }
 
 /**
@@ -490,18 +475,10 @@ export async function linkOffer(url: string): Promise<boolean> {
   }
 }
 
-/** Settings › Previews › Read pages before asking. */
-export async function getPreviewReadAhead(): Promise<boolean> {
-  try {
-    return await window.aleph.getPreviewReadAhead()
-  } catch {
-    return true
-  }
-}
-
-export async function setPreviewReadAhead(on: boolean): Promise<void> {
-  if (typeof window.aleph === 'undefined') return
-  await window.aleph.setPreviewReadAhead(on)
+/** Settings › Previews › Read pages before asking: the settings as they now stand; null with no bridge. */
+export async function setPreviewReadAhead(on: boolean): Promise<WorkspaceSettings | null> {
+  if (typeof window.aleph === 'undefined') return null
+  return window.aleph.setPreviewReadAhead(on)
 }
 
 /** A link's preview, fetched by the main process for a site said yes to (MD3). */
@@ -521,13 +498,31 @@ export function onKeymapChanged(callback: (keymap: Keymap) => void): () => void 
     : window.aleph.onKeymapChanged(callback)
 }
 
-/** The workspace's own settings (docs/plans/workspace-settings.md); the defaults with no bridge. */
-export async function getWorkspaceSettings(): Promise<WorkspaceSettings> {
-  if (typeof window.aleph?.getWorkspaceSettings !== 'function') return { ...DEFAULT_WORKSPACE_SETTINGS }
+/**
+ * The workspace's own settings as the window boots, synchronously, so they
+ * apply before the first paint (docs/plans/v2-self-contained-workspace.md);
+ * the defaults with no bridge.
+ */
+export function workspaceSettingsSync(): WorkspaceSettings {
+  if (typeof window.aleph?.workspaceSettingsSync !== 'function') return { ...DEFAULT_WORKSPACE_SETTINGS }
+  try {
+    return window.aleph.workspaceSettingsSync()
+  } catch {
+    return { ...DEFAULT_WORKSPACE_SETTINGS }
+  }
+}
+
+/**
+ * The workspace's own settings (docs/plans/workspace-settings.md), read again
+ * from its folder; null with no bridge, or when the read failed, so the
+ * window keeps what it has.
+ */
+export async function getWorkspaceSettings(): Promise<WorkspaceSettings | null> {
+  if (typeof window.aleph?.getWorkspaceSettings !== 'function') return null
   try {
     return await window.aleph.getWorkspaceSettings()
   } catch {
-    return { ...DEFAULT_WORKSPACE_SETTINGS }
+    return null
   }
 }
 
@@ -981,15 +976,6 @@ export async function setRecordActivity(on: boolean): Promise<void> {
 /** The last `limit` distinct nodes opened, the latest first: the sidebar's Recent. */
 export async function listRecentNodes(limit: number): Promise<BlockWithPlacement[]> {
   return invoke<BlockWithPlacement[]>('list_recent_nodes', { limit })
-}
-
-/** The workspace's sidebar settings (Settings › Sidebar). */
-export async function getSidebarSettings(): Promise<SidebarSettings> {
-  return invoke<SidebarSettings>('get_sidebar_settings')
-}
-
-export async function setSidebarSettings(settings: SidebarSettings): Promise<SidebarSettings> {
-  return invoke<SidebarSettings>('set_sidebar_settings', { settings })
 }
 
 /** The tags a tag extends and the tags below it (T7, docs/plans/t7-tag-inheritance.md). */

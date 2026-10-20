@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { acceleratorOf, type CaptureKeyStatus } from '@aleph/shared'
+import { acceleratorOf, isGlobalAction, type CaptureKeyStatus } from '@aleph/shared'
 import { ACTION_GROUPS, formatKeys } from '../../lib/actions.js'
 import { ACTION_CATALOG, catalogAction } from '../../lib/action-catalog.js'
 import {
   bindKeys,
-  currentOverrides,
   effectiveKeys,
+  globalHolder,
   keysOf,
   resetKeymap,
   setRecordingKeys,
-  useKeymapVersion,
+  useKeymap,
 } from '../../lib/keymap.js'
 import { captureKeyStatus } from '../../lib/ipc.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
@@ -23,13 +23,19 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // Settings' own key belongs to the app menu, which takes it first.
 // Quick capture's keys work in every app (W2): they need Cmd, Ctrl or
 // Option, or are an F key, and its row says when macOS or another app holds
-// them.
+// them. They are this Mac's, and every other action's keys the workspace's
+// (docs/plans/v2-self-contained-workspace.md): an action can't take keys
+// quick capture holds, the line under the list naming it, and Reset all
+// leaves quick capture's alone. An action whose keys it holds, set on
+// another Mac, says so on its row.
+
+const nameOf = (id: string) => catalogAction(id)?.name ?? id
 
 export function ShortcutsSection() {
-  const version = useKeymapVersion()
+  const keymap = useKeymap()
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const changed = Object.keys(currentOverrides()).length > 0
+  const changed = Object.keys(keymap).some((id) => !isGlobalAction(id))
   // The global key as the main process holds it, read again after a change:
   // it takes the keymap first, since it takes calls in order.
   const [globalStatus, setGlobalStatus] = useState<CaptureKeyStatus | null>(null)
@@ -41,7 +47,7 @@ export function ShortcutsSection() {
     return () => {
       live = false
     }
-  }, [version])
+  }, [keymap])
 
   useEffect(() => {
     if (recordingId === null) return
@@ -63,16 +69,17 @@ export function ShortcutsSection() {
       }
       const keys = keysOf(e)
       if (keys === null) return
-      if (catalogAction(id)?.global === true && acceleratorOf(keys) === null) {
-        setNotice(`${catalogAction(id)?.name ?? id} works in every app: its keys need Cmd, Ctrl or Option.`)
+      if (isGlobalAction(id) && acceleratorOf(keys) === null) {
+        setNotice(`${nameOf(id)} works in every app: its keys need Cmd, Ctrl or Option.`)
+        return
+      }
+      const holder = isGlobalAction(id) ? null : globalHolder(keys)
+      if (holder !== null) {
+        setNotice(`${formatKeys(keys)} is ${nameOf(holder)}'s, which works in every app: ${nameOf(id)} keeps its keys.`)
         return
       }
       const took = bindKeys(id, keys)
-      setNotice(
-        took === null
-          ? null
-          : `${formatKeys(keys)} was ${catalogAction(took)?.name ?? took}'s: it has no keys now.`,
-      )
+      setNotice(took === null ? null : `${formatKeys(keys)} was ${nameOf(took)}'s: it has no keys now.`)
       setRecordingId(null)
     }
     window.addEventListener('keydown', onKeyDown, true)
@@ -106,14 +113,22 @@ export function ShortcutsSection() {
         >
           {ACTION_CATALOG.filter((a) => a.group === group).map((a) => {
             const keys = effectiveKeys(a.id)
-            const own = Object.hasOwn(currentOverrides(), a.id)
+            const own = Object.hasOwn(keymap, a.id)
             const recording = recordingId === a.id
-            const unheld = a.global === true && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered
+            const global = isGlobalAction(a.id)
+            const unheld = global && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered
+            const heldBy = !global && keys !== undefined ? globalHolder(keys) : null
             return (
               <SettingsRow
                 key={a.id}
                 label={a.name}
-                description={unheld ? <span className="shortcut-unheld">macOS or another app has these keys: give it others.</span> : undefined}
+                description={
+                  unheld ? (
+                    <span className="shortcut-unheld">macOS or another app has these keys: give it others.</span>
+                  ) : heldBy !== null ? (
+                    <span className="shortcut-unheld">{nameOf(heldBy)} has these keys on this Mac: give it others.</span>
+                  ) : undefined
+                }
               >
                 {own && (
                   <button type="button" className="btn btn--ghost" onClick={() => bindKeys(a.id, undefined)}>

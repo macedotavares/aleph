@@ -319,7 +319,9 @@ two)":
   on the right; a click opens the page.
 - **Asked once per site**, by host without `www.`: "Show previews from
   youtube.com?" under the row, Show or Don't show. Kept in app data
-  (`previewSites`); Settings › Previews lists them, to change or forget.
+  (`previewSites`), and since V2 in the workspace's settings
+  (`docs/plans/v2-self-contained-workspace.md`); Settings › Previews lists
+  them, to change or forget.
 - **Nothing fetched before a yes** (until 2026-10-16: the page is now read
   before the question, unless turned off; see MD3, the offer after the
   commit): the main process checks the answer before it reads anything, reads a card's page and image itself (6 s, 1

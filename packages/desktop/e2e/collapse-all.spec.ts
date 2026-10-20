@@ -124,7 +124,7 @@ ${drawer('cd000000-0000-4000-a000-000000000002')}****** today two
 ${drawer('cd000000-0000-4000-a000-000000000003')}`)
   const { page } = ws
   try {
-    await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ calendar: { continuous: true } }))
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await expect(page.locator('.day-stream')).toBeVisible()

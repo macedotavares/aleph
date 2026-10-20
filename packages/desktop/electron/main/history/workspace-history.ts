@@ -1,7 +1,9 @@
 // A workspace's history: every version of its org file, kept in a git repo
-// of Aleph's own (H1, docs/plans/history.md).
+// of Aleph's own (H1, docs/plans/history.md), with a copy the workspace
+// folder carries (V2, docs/plans/v2-self-contained-workspace.md).
 //
 //   <userData>/workspaces/<key>/history.git   bare, one branch, one file per tree
+//   <folder>/.aleph/history.bundle            a git bundle of every ref in it
 //
 // Aleph commits the text it holds in memory through git's plumbing
 // (`hash-object`, `mktree`, `commit-tree`, `update-ref`), so git never reads
@@ -17,19 +19,42 @@
 // one is dropped, never written over it.
 // History never holds up a save: a failure is logged, and the next commit
 // point tries again.
+//
+// The bundle is how the versions move with the folder: to a new Mac, to a
+// moved folder's new key, into a zip. The open reads it in before anything
+// is committed, and a repo that lacks its versions fetches them: the branch
+// moves forward when the bundle's descends from it, and a line that has
+// diverged is kept under a ref of its own, which every later bundle
+// carries. It is written at close, after the last commit, and on the
+// session's timer, built in app data and renamed in, since `git bundle
+// create` takes a lock beside its output. A write is skipped when the refs
+// are the ones last bundled, and while the folder's bundle holds versions
+// the repo couldn't read in: writing over it would lose them.
 
-import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { changedSections, scanSections, type Sections } from '@aleph/org'
+import { SETTINGS_DIR } from '../workspace-settings.js'
 import { createGit, type Git } from './git.js'
 
 export const HISTORY_REPO = 'history.git'
 const BRANCH = 'refs/heads/main'
 const NO_COMMIT = '0'.repeat(40)
+/** A line of versions from the bundle that diverged from the branch: one ref each, named by its last commit. */
+const KEPT = 'refs/kept/'
+/**
+ * Where a bundle is built in app data. Close builds under a name of its
+ * own: a background write it stops may still hold its lock for a moment.
+ */
+const BUILD = { background: 'history-background.bundle', close: 'history-close.bundle' }
 
 import type { HistoryWriter } from '@aleph/shared'
 export type { HistoryWriter }
+
+/** The workspace folder's copy of its history. */
+export function historyBundlePath(workspaceDir: string): string {
+  return join(workspaceDir, SETTINGS_DIR, 'history.bundle')
+}
 
 export interface HistoryOptions {
   /** The bundled git. */
@@ -40,6 +65,11 @@ export interface HistoryOptions {
   fileName: string
   /** This build (`buildStamp`), named in every commit. */
   build: string
+  /**
+   * The workspace folder's copy of the history (`historyBundlePath`): read
+   * in at open, written at close and by `bundle()`. None is kept without it.
+   */
+  bundle?: string
   now?: () => number
 }
 
@@ -82,10 +112,12 @@ interface Waiting {
   done: boolean
 }
 
-/** Git's id for a blob holding `text`, computed here to compare without git. */
-export function blobId(text: string): string {
-  const bytes = Buffer.from(text, 'utf8')
-  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+/** The folder's bundle as this session last read it in or wrote it. */
+interface Bundled {
+  /** Its refs, a `<commit> <ref>` line each, sorted. */
+  refs: string
+  /** Its file's size and time, null when there was none: another Mac's write changes it. */
+  stamp: string | null
 }
 
 function message(writer: HistoryWriter, build: string, first: boolean, blocks: Set<string>, pages: Set<string>): string {
@@ -119,7 +151,7 @@ export function parseEntry(commit: string, at: number, body: string): HistoryEnt
 
 export class WorkspaceHistory {
   private readonly git: Git
-  /** Upkeep's own runner: close stops a repack, never a commit. */
+  /** Upkeep's own runner, and the background bundle's: close stops them, never a commit. */
   private readonly upkeepGit: Git
   private readonly opts: HistoryOptions
   private readonly now: () => number
@@ -133,6 +165,15 @@ export class WorkspaceHistory {
   private pending: string | null = null
   private pendingSince: number | null = null
   private closed = false
+  /** The folder's bundle as last read in or written; null until its versions are read in. */
+  private bundled: Bundled | null = null
+  private bundleTimer: NodeJS.Timeout | null = null
+  /**
+   * The open moved the branch to the folder's bundle's (a new Mac, a moved
+   * folder, another Mac's versions): the last version was written
+   * elsewhere, so a file that differs from it changed outside Aleph.
+   */
+  fromBundle = false
 
   private constructor(git: Git, opts: HistoryOptions) {
     this.git = git
@@ -141,7 +182,10 @@ export class WorkspaceHistory {
     this.now = opts.now ?? Date.now
   }
 
-  /** Open the workspace's history, made if it is new; null when git can't run. */
+  /**
+   * Open the workspace's history, made if it is new, with the folder's
+   * bundle read in; null when git can't run.
+   */
   static open(opts: HistoryOptions): WorkspaceHistory | null {
     const repo = join(opts.dir, HISTORY_REPO)
     const git = createGit(opts.gitPath, repo)
@@ -151,11 +195,19 @@ export class WorkspaceHistory {
         // Aleph packs the repo itself, off the main process.
         git.runSync(['config', 'gc.auto', '0'])
       }
-      return new WorkspaceHistory(git, opts)
     } catch (err) {
       console.error('[history] git did not start; no history is kept this session:', err)
       return null
     }
+    const history = new WorkspaceHistory(git, opts)
+    if (opts.bundle !== undefined) {
+      try {
+        history.fromBundle = history.driveSync(history.readBundle(opts.bundle))
+      } catch (err) {
+        console.error('[history] the folder’s copy of the history could not be read in; it is not written over:', err)
+      }
+    }
+    return history
   }
 
   /** The text a save wrote. It is committed at the next commit point. */
@@ -185,7 +237,7 @@ export class WorkspaceHistory {
         if (this.closed || item.done) return
         try {
           const made = await this.drive(this.plan(text, writer, item.at))
-          if (made) await this.upkeep()
+          if (made !== null) await this.upkeep()
         } finally {
           item.done = true
           this.waiting = this.waiting.filter(w => w !== item)
@@ -230,11 +282,43 @@ export class WorkspaceHistory {
     if (text !== null) this.commitSync(text, 'aleph', this.now())
   }
 
-  /** Flush and stop: no more commits, and a repack in progress is stopped. */
+  /** Write the folder's bundle in the background, after the commits asked for so far. */
+  bundle(): void {
+    const path = this.opts.bundle
+    if (this.closed || path === undefined) return
+    this.chain = this.chain
+      .then(() => this.drive(this.writeBundle(path, join(this.opts.dir, BUILD.background)), this.upkeepGit))
+      .catch(err => {
+        if (!this.closed) console.error('[history] the folder’s copy of the history was not written:', err)
+      })
+  }
+
+  /** Write the folder's bundle every `ms`, in the background, until close. */
+  bundleEvery(ms: number): void {
+    if (this.closed || this.opts.bundle === undefined) return
+    if (this.bundleTimer !== null) clearInterval(this.bundleTimer)
+    this.bundleTimer = setInterval(() => this.bundle(), ms)
+    this.bundleTimer.unref()
+  }
+
+  /**
+   * Flush, write the folder's bundle, and stop: no more commits, and a
+   * repack or a background bundle in progress is stopped.
+   */
   close(): void {
     if (this.closed) return
+    if (this.bundleTimer !== null) clearInterval(this.bundleTimer)
+    this.bundleTimer = null
     this.upkeepGit.stopAll()
     this.flushSync()
+    // After the last commit, while the process waits.
+    if (this.opts.bundle !== undefined) {
+      try {
+        this.driveSync(this.writeBundle(this.opts.bundle, join(this.opts.dir, BUILD.close)))
+      } catch (err) {
+        console.error('[history] the folder’s copy of the history was not written:', err)
+      }
+    }
     this.closed = true
   }
 
@@ -357,22 +441,124 @@ export class WorkspaceHistory {
     return done
   }
 
-  private async drive(plan: Generator<GitCall, Committed | null, string>): Promise<boolean> {
-    let step = plan.next()
-    while (!step.done) {
-      const out = await this.git.run(step.value.args, step.value.input, step.value.date)
-      step = plan.next(out)
+  /**
+   * Read in the versions the folder's bundle holds and the repo lacks: the
+   * branch moves forward to the bundle's when it descends from it, and a
+   * line that has diverged is kept under a ref of its own. Returns whether
+   * the branch moved.
+   */
+  private *readBundle(path: string): Generator<GitCall, boolean, string> {
+    const stamp = stampOf(path)
+    if (stamp === null) {
+      this.bundled = { refs: '', stamp: null }
+      return false
     }
-    return step.value !== null
+    const refs = refLines(yield { args: ['bundle', 'list-heads', path] })
+    const heads = refs.map(line => line.split(' ') as [commit: string, ref: string])
+    // The branch first, so the other lines are measured against where it lands.
+    heads.sort(([, a], [, b]) => Number(b === BRANCH) - Number(a === BRANCH))
+    let moved = false
+    if (heads.length > 0 && !(yield* this.reaches(heads.map(([commit]) => commit)))) {
+      // The objects alone: each line's ref is placed below.
+      const quietly = ['--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance']
+      yield { args: ['fetch', ...quietly, path, ...heads.map(([, ref]) => ref)] }
+      let main = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+      for (const [commit, ref] of heads) {
+        if (main !== '' && (yield* this.holds(main, commit))) continue
+        if (ref === BRANCH && (main === '' || (yield* this.holds(commit, main)))) {
+          yield { args: ['update-ref', BRANCH, commit, main === '' ? NO_COMMIT : main] }
+          main = commit
+          moved = true
+          continue
+        }
+        yield { args: ['update-ref', `${KEPT}${commit}`, commit] }
+        console.log(`[history] a line in the folder’s copy diverged from this history; kept as ${KEPT}${commit}`)
+      }
+      if (moved) console.log('[history] the versions in the folder’s copy of the history came in')
+    }
+    this.bundled = { refs: refs.join('\n'), stamp }
+    return moved
   }
 
-  private driveSync(plan: Generator<GitCall, Committed | null, string>): boolean {
+  /** Whether the repo's refs reach every one of `commits`; not when it lacks one. */
+  private *reaches(commits: readonly string[]): Generator<GitCall, boolean, string> {
+    try {
+      return (yield { args: ['rev-list', '-n', '1', ...commits, '--not', '--all'] }).trim() === ''
+    } catch {
+      // A commit the repo has never had.
+      return false
+    }
+  }
+
+  /** Whether `commit` is `tip` or one of its ancestors. */
+  private *holds(tip: string, commit: string): Generator<GitCall, boolean, string> {
+    return (yield { args: ['rev-list', '-n', '1', commit, '--not', tip] }).trim() === ''
+  }
+
+  /**
+   * Write the folder's bundle: built at `build`, in app data, then renamed
+   * in. A bundle another Mac wrote since is read in first; the write is
+   * skipped when the refs are the ones last bundled.
+   */
+  private *writeBundle(path: string, build: string): Generator<GitCall, void, string> {
+    if (this.bundled === null || stampOf(path) !== this.bundled.stamp) {
+      try {
+        yield* this.readBundle(path)
+      } catch (err) {
+        console.error('[history] the folder’s copy of the history could not be read in; it is not written over:', err)
+        return
+      }
+    }
+    const refs = refLines(yield { args: ['for-each-ref', '--format=%(objectname) %(refname)'] }).join('\n')
+    if (refs === this.bundled?.refs) return
+    // Left by a write that was stopped before it could let it go.
+    rmSync(`${build}.lock`, { force: true })
+    yield { args: ['bundle', 'create', '--quiet', build, '--all'] }
+    try {
+      // A background write close overtook leaves close's in place.
+      if (!this.closed) moveInto(build, path)
+    } finally {
+      rmSync(build, { force: true })
+    }
+    this.bundled = { refs, stamp: stampOf(path) }
+  }
+
+  /**
+   * Run `plan`'s git calls in the background. A failed call is thrown into
+   * the plan, which may expect it; after close, the plan stops.
+   */
+  private async drive<T>(plan: Generator<GitCall, T, string>, git: Git = this.git): Promise<T> {
     let step = plan.next()
     while (!step.done) {
-      const out = this.git.runSync(step.value.args, step.value.input, step.value.date)
+      if (this.closed) throw new Error('the history was closed')
+      const { args, input, date } = step.value
+      let out: string
+      try {
+        out = await git.run(args, input, date)
+      } catch (err) {
+        step = plan.throw(err)
+        continue
+      }
       step = plan.next(out)
     }
-    return step.value !== null
+    return step.value
+  }
+
+  /** The same, holding the process: at open, at a switch and at quit. */
+  private driveSync<T>(plan: Generator<GitCall, T, string>): T {
+    let step = plan.next()
+    while (!step.done) {
+      const { args, input, date } = step.value
+      let out: string
+      try {
+        out = this.git.runSync(args, input, date)
+      } catch (err) {
+        step = plan.throw(err)
+        continue
+      }
+      step = plan.next(out)
+    }
+    return step.value
   }
 
   /** Pack the loose versions once they pass the thresholds. */
@@ -398,37 +584,38 @@ function parseLog(out: string): HistoryEntry[] {
     })
 }
 
+/** Refs as `bundle list-heads` and `for-each-ref` print them, `<commit> <ref>` a line: HEAD left out, sorted. */
+function refLines(out: string): string[] {
+  return out
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '' && !line.endsWith(' HEAD'))
+    .sort()
+}
+
+/** A file's size and time, to notice it changed; null when there is none. */
+function stampOf(path: string): string | null {
+  const stat = statSync(path, { throwIfNoEntry: false })
+  return stat === undefined ? null : `${stat.size}:${stat.mtimeMs}`
+}
+
 /**
- * A history a workspace left behind when its folder moved: its folder is
- * gone, and its last version is this file's text. Moved into `dir`, as
- * `migrateIndexDir` moves an index at adoption. A folder moved and edited
- * outside Aleph before its next open finds none, and starts a new history.
+ * Rename `from` over `to`, making `to`'s folder when it is new, though
+ * never the workspace folder above it. Across two volumes, a copy beside
+ * `to` is renamed over it.
  */
-export function adoptMovedHistory(
-  workspacesRoot: string,
-  dir: string,
-  readText: () => string,
-  gitPath: string,
-): boolean {
-  if (existsSync(join(dir, HISTORY_REPO))) return false
-  if (!existsSync(workspacesRoot)) return false
-  const blob = blobId(readText())
-  for (const name of readdirSync(workspacesRoot)) {
-    const other = join(workspacesRoot, name)
-    if (other === dir) continue
-    const repo = join(other, HISTORY_REPO)
-    if (!existsSync(join(repo, 'HEAD'))) continue
+function moveInto(from: string, to: string): void {
+  if (!existsSync(dirname(to))) mkdirSync(dirname(to))
+  try {
+    renameSync(from, to)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err
+    const copy = `${to}.tmp`
     try {
-      const note = JSON.parse(readFileSync(join(other, 'workspace.json'), 'utf8')) as { dir?: string }
-      if (note.dir !== undefined && existsSync(note.dir)) continue
-      const listing = createGit(gitPath, repo).runSync(['ls-tree', BRANCH])
-      if (/blob ([0-9a-f]{40})\t/.exec(listing)?.[1] !== blob) continue
-      renameSync(repo, join(dir, HISTORY_REPO))
-      console.log(`[history] the history of a moved workspace came along from ${name}`)
-      return true
-    } catch {
-      // Not this one.
+      copyFileSync(from, copy)
+      renameSync(copy, to)
+    } finally {
+      rmSync(copy, { force: true })
     }
   }
-  return false
 }

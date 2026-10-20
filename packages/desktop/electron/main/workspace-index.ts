@@ -6,14 +6,18 @@
 //   <userData>/workspaces/<key>/unsaved-*.org  an index's edits a file changed under
 //   <userData>/workspaces/<key>/last-open.json how the last open went: kept, recovered or rebuilt
 //   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
-//   <userData>/workspaces/<key>/history.git    every version of the org file (H1, docs/plans/history.md)
+//   <userData>/workspaces/<key>/history.git    every version of the org file (H1, docs/plans/history.md),
+//                                              copied whole into the folder's `.aleph/history.bundle` (V2)
 //   <userData>/workspaces/<key>/capture-draft.json  quick capture's draft until it lands (docs/plans/capture-draft.md)
 //
 // `<key>` is the first 16 hex digits of the SHA-256 of the workspace
 // folder's canonical path (docs/plans/workspace-vault.md), so one folder
-// reached two ways is one key. Everything here is derived or machine-local
-// state, which is exactly why it lives in app data and never in the
-// workspace folder: that folder syncs and backs up whole.
+// reached two ways is one key. Everything here is derived, machine-local, or
+// a working copy of what the folder's `.aleph/` carries whole (the index's
+// trash, positions and widths; History's repo, beside its bundle;
+// docs/plans/v2-self-contained-workspace.md), which is why it lives in app
+// data and never in the workspace folder: that folder syncs and backs up
+// whole.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -45,8 +49,9 @@ export function workspaceIndexDir(appDataDir: string, workspaceDir: string, orgP
 /**
  * Delete what every workspace but those of `keep`, the recent list, kept in
  * its folder. Its history stays, with `workspace.json` to say whose it is:
- * leaving the recents forgets the index, which a load rebuilds, and never
- * the versions, which nothing does (docs/plans/history.md, "Survival").
+ * leaving the recents forgets the index, which a load rebuilds, and keeps
+ * the versions, a spare copy of the folder's bundle (docs/plans/history.md,
+ * "Survival").
  */
 export function pruneWorkspaceIndexes(appDataDir: string, keep: readonly string[]): void {
   const root = join(appDataDir, WORKSPACES_DIR)

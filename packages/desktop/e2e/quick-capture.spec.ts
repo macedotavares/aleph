@@ -323,8 +323,9 @@ test('a shortcut changed in the main window works in an open capture at once', a
     await capture.keyboard.press('Meta+t')
     await expect(capture.locator('.block-tag-input')).toHaveCount(0)
 
-    // Settings › Shortcuts saves through the same call.
-    await page.evaluate(() => window.aleph.setKeymap({ 'row.add-tag': 'Mod+T' }))
+    // Settings › Shortcuts saves through the same call: an action's keys are
+    // the workspace's settings, which every window takes.
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ shortcuts: { 'row.add-tag': 'Mod+T' } }))
     await capture.locator('.capture-window .block-editor-input').click()
     await capture.keyboard.press('Meta+t')
     await expect(capture.locator('.block-tag-input')).toBeFocused()

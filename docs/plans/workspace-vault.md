@@ -45,7 +45,8 @@ Revised 2026-10-14 (user): the folder becomes whole. Everything the user
 made or chose moves into a hidden `.aleph/` in it, Settings and History
 (as one bundle file) included; only what rebuilds and what belongs to the
 machine stays in app data. That is phase 2's first stage, V2, in
-`docs/roadmap.md`.
+`docs/roadmap.md`, planned in `docs/plans/v2-self-contained-workspace.md`
+(2026-10-20), where the activity log stays in app data.
 
 ## Flows
 

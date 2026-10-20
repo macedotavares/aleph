@@ -2,7 +2,7 @@
 // one web link shows, under it, a player (YouTube, Vimeo) or a preview card
 // (the page's title, description and image). Nothing is fetched from a site
 // before the person says yes to it, asked once per site; the answers are
-// kept in app data and listed in Settings › Previews.
+// the workspace's, kept in its settings and listed in Settings › Previews.
 
 /** What shows under a link's row. */
 export interface LinkPreview {
@@ -21,6 +21,36 @@ export interface LinkPreview {
 
 /** Each site's answer: true shows previews from it, false never asks again. */
 export type PreviewSites = Record<string, boolean>
+
+/** Settings › Previews: each site's answer, and whether a link's page is read before its site is asked. */
+export interface PreviewSettings {
+  sites: PreviewSites
+  /**
+   * Read pages before asking: the question comes only with something to
+   * show (2026-10-16). On unless turned off.
+   */
+  readAhead: boolean
+}
+
+export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { sites: {}, readAhead: true }
+
+/** The previews' answers as stored, entries that aren't yes or no dropped. */
+export function readPreviewSites(raw: unknown): PreviewSites {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: PreviewSites = {}
+  for (const [site, yes] of Object.entries(raw as Record<string, unknown>)) if (typeof yes === 'boolean') out[site] = yes
+  return out
+}
+
+/** The previews' settings as stored, read safely: what isn't understood falls back to the defaults. */
+export function readPreviewSettings(raw: unknown): PreviewSettings {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { sites: {}, readAhead: DEFAULT_PREVIEW_SETTINGS.readAhead }
+  const r = raw as Record<string, unknown>
+  return {
+    sites: readPreviewSites(r['sites']),
+    readAhead: typeof r['readAhead'] === 'boolean' ? r['readAhead'] : DEFAULT_PREVIEW_SETTINGS.readAhead,
+  }
+}
 
 /** The site a URL is asked about: its host, without `www.`. Null for a URL that isn't http(s). */
 export function previewSiteOf(url: string): string | null {

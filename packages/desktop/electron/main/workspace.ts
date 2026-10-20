@@ -23,6 +23,7 @@ import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
+import { seedWorkspaceSettings } from './workspace-settings.js'
 
 export type { WorkspaceStatus, WorkspaceStatusKind } from '@aleph/shared'
 
@@ -113,12 +114,32 @@ export function revealWorkspace(appDataDir: string, dir: string): void {
 }
 
 /**
+ * A folder with no settings yet starts from those of the workspace open
+ * now, `from` (docs/plans/v2-self-contained-workspace.md); with none open,
+ * from the defaults. A folder the file can't be written in still opens.
+ */
+function startSettings(dir: string, from: string | null): void {
+  if (from === null) return
+  try {
+    seedWorkspaceSettings(dir, from)
+  } catch (err) {
+    console.error(`[settings] ${dir} starts from the defaults:`, err)
+  }
+}
+
+/**
  * Switch to the workspace folder at `dir`. `switchTo` opens it in place of
  * the current one, through the path a launch takes, and starts the window
  * over on it; each workspace keeps its own index, so a recent one opens as
- * it was left.
+ * it was left. `from` is the folder of the workspace open now, null with
+ * none.
  */
-export function openWorkspaceDir(appDataDir: string, dir: string, switchTo: (dir: string) => void): void {
+export function openWorkspaceDir(
+  appDataDir: string,
+  dir: string,
+  switchTo: (dir: string) => void,
+  from: string | null = null,
+): void {
   if (!existsSync(dir)) throw AppError.invalidInput(`Path does not exist: ${dir}`)
   if (!statSync(dir).isDirectory()) throw AppError.invalidInput(`Not a folder: ${dir}`)
   const files = orgFilesIn(dir)
@@ -132,15 +153,22 @@ export function openWorkspaceDir(appDataDir: string, dir: string, switchTo: (dir
       `A workspace folder holds one .org file; this one has ${files.length} (${files.join(', ')}). Move the others out, or give each its own folder.`,
     )
   }
+  startSettings(dir, from)
   recordWorkspace(appDataDir, dir)
   switchTo(dir)
 }
 
 /**
  * Create an empty workspace: the folder at `target`, with `<name>.org`
- * inside, named after it.
+ * inside, named after it, and the settings of the workspace open now,
+ * `from`, but its name and emoji.
  */
-export function createWorkspace(appDataDir: string, target: string, switchTo: (dir: string) => void): void {
+export function createWorkspace(
+  appDataDir: string,
+  target: string,
+  switchTo: (dir: string) => void,
+  from: string | null = null,
+): void {
   const parent = dirname(target)
   if (!existsSync(parent) || !statSync(parent).isDirectory()) {
     throw AppError.invalidInput(`Not a directory: ${parent}`)
@@ -159,6 +187,7 @@ export function createWorkspace(appDataDir: string, target: string, switchTo: (d
   const content = isFirstRun(appDataDir) ? firstRunOrg() : ''
   mkdirSync(target)
   writeFileSync(join(target, `${workspaceName(name)}.org`), content, 'utf8')
+  startSettings(target, from)
   recordWorkspace(appDataDir, target)
   switchTo(target)
 }

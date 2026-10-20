@@ -9,8 +9,9 @@ import { openDatabase } from '../db/index.js'
 import { openActivityDb } from '../db/activity/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Preferences, PreferenceStore } from '../preferences.js'
+import { readWorkspaceSettings, settingsPath, writeWorkspaceSettings } from '../workspace-settings.js'
 import type { Ctx } from './context.js'
-import { getSidebarSettings, recentNodes, setSidebarSettings } from './sidebar.js'
+import { recentNodes } from './sidebar.js'
 import { trashBlock } from './trash.js'
 import { createActivityLog } from './activity-log.js'
 
@@ -31,7 +32,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-sidebar-'))
   try {
     const db = openDatabase(dir)
-    const prefs: Preferences = { recordActivity: true, keymap: {}, previewSites: {}, previewReadAhead: true }
+    const prefs: Preferences = { recordActivity: true, keymap: {} }
     const preferences: PreferenceStore = { get: () => prefs, set: () => {} }
     const activity = createActivityLog(openActivityDb(dir), { preferences })
     try {
@@ -61,15 +62,21 @@ describe('Recent', () => {
 })
 
 describe('the sidebar settings', () => {
-  it('default when none are kept, and read back as kept, beside the index', () => {
-    withCtx((ctx) => {
-      expect(getSidebarSettings(ctx)).toEqual(DEFAULT_SIDEBAR_SETTINGS)
-      const kept = setSidebarSettings(ctx, { recentCount: 10, sections: [{ id: 'recent', shown: true }, { id: 'pinned', shown: false }] })
-      expect(getSidebarSettings(ctx)).toEqual(kept)
+  it('default when none are kept, and read back as kept, in the workspace’s settings file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-sidebar-settings-'))
+    try {
+      expect(readWorkspaceSettings(dir).sidebar).toEqual(DEFAULT_SIDEBAR_SETTINGS)
+      const kept = writeWorkspaceSettings(dir, {
+        sidebar: { recentCount: 10, sections: [{ id: 'recent', shown: true }, { id: 'pinned', shown: false }] },
+      }).sidebar
+      expect(readWorkspaceSettings(dir).sidebar).toEqual(kept)
       expect(kept.sections.map((s) => s.id)).toEqual(['recent', 'pinned'])
-      writeFileSync(join(ctx.indexDir!, 'sidebar.json'), 'not json', 'utf8')
-      expect(getSidebarSettings(ctx)).toEqual(DEFAULT_SIDEBAR_SETTINGS)
-    })
+      // A section not understood is the defaults, and the others stay.
+      writeFileSync(settingsPath(dir), JSON.stringify({ sidebar: 'not settings', spellcheck: true }), 'utf8')
+      expect(readWorkspaceSettings(dir)).toMatchObject({ sidebar: DEFAULT_SIDEBAR_SETTINGS, spellcheck: true })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('reads what it understands: a bad count goes back to five, a missing list joins the end, shown', () => {

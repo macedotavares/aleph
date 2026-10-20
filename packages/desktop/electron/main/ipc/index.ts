@@ -11,7 +11,17 @@
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
-import { DEFAULT_WORKSPACE_SETTINGS, isThemePreference, type CopyRowsRequest, type Keymap, type RenamedAsset, type WorkspaceSettings } from '@aleph/shared'
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  isThemePreference,
+  readKeymap,
+  settingsEqual,
+  splitKeymap,
+  type CopyRowsRequest,
+  type PreviewSettings,
+  type RenamedAsset,
+  type WorkspaceSettings,
+} from '@aleph/shared'
 import { linkOffer, linkPreview } from '../link-preview.js'
 import { asWindow } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
@@ -23,7 +33,7 @@ import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import type { PreferenceStore } from '../preferences.js'
-import { readWorkspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
+import { readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
 import {
   createWorkspace,
   forgetRecentWorkspace,
@@ -46,7 +56,7 @@ export interface IpcDeps {
   getOrgPath: () => string
   /** Open another workspace folder in place of the current one. */
   switchWorkspace: (dir: string) => void
-  /** The app's preferences, the custom shortcuts among them (K2). */
+  /** This Mac's preferences: Record activity, and the global actions' keys (K2). */
   preferences?: PreferenceStore
   /** File › New Window's, for the palette (W1). */
   newWindow?: () => void
@@ -84,6 +94,21 @@ function scoped(
 }
 
 export function registerIpc(deps: IpcDeps): void {
+  /** The open workspace's folder; null on a setup screen, with none open. */
+  const openDir = (): string | null => {
+    const status = deps.getWorkspaceStatus()
+    return status.status === 'ready' ? status.dir : null
+  }
+  /** Every window keeps the workspace's settings, quick capture's included: all of them take a change. */
+  const tellWindows = (settings: WorkspaceSettings): void => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', settings)
+  }
+  /** The open workspace's previews (MD3), as the main process keeps them: a link's check asks no disk. */
+  const previews = (): PreviewSettings | null => {
+    const dir = openDir()
+    return dir === null ? null : workspaceSettings(dir).previews
+  }
+
   ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
     // Its writes name its window (W1): the others refresh what they show.
     asWindow(event.sender.id, () => invokeChannel(channel, given)))
@@ -159,10 +184,10 @@ export function registerIpc(deps: IpcDeps): void {
   // window could hear it (../url-scheme.ts); the window asks once on mount.
   ipcMain.handle('aleph:take_open_url', () => takeOpenUrl())
 
-  // A copy of rows (docs/plans/rows-on-the-clipboard.md): synchronous, the
-  // only channel that is, since the copy event sets its data before it
-  // returns. A failure travels back as a value; a throw here would leave
-  // the renderer waiting.
+  // A copy of rows (docs/plans/rows-on-the-clipboard.md): synchronous, as
+  // only the boot read of the settings is besides, since the copy event sets
+  // its data before it returns. A failure travels back as a value; a throw
+  // here would leave the renderer waiting.
   ipcMain.on('aleph:copy-rows-sync', (event, request: CopyRowsRequest & { atVersion?: string }) => {
     const live = deps.getCtx()
     try {
@@ -181,25 +206,44 @@ export function registerIpc(deps: IpcDeps): void {
 
   ipcMain.handle('aleph:get_org_path', () => deps.getOrgPath())
   ipcMain.handle('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
+  // A folder with no settings yet starts from the open workspace's (V2).
   ipcMain.handle('aleph:open_workspace_dir', (_e, dir: string) =>
-    openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace),
+    openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()),
   )
   ipcMain.handle('aleph:create_workspace', (_e, dir: string) =>
-    createWorkspace(deps.appDataDir, dir, deps.switchWorkspace),
+    createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()),
   )
   ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
-  // The workspace's own settings, in its folder (docs/plans/workspace-settings.md),
-  // read from the file each time, so a sync's change is read at the next ask.
+  // The workspace's own settings, in its folder (docs/plans/workspace-settings.md,
+  // docs/plans/v2-self-contained-workspace.md). A window reads them as it
+  // boots, synchronously, so the colours and the text apply before its first
+  // paint; the second synchronous channel, beside the copy of rows. A throw
+  // would leave the window waiting, so a failure is the defaults. The setup
+  // screens, with no workspace open, paint the defaults.
+  ipcMain.on('aleph:workspace-settings-sync', event => {
+    try {
+      const dir = openDir()
+      event.returnValue = dir === null ? DEFAULT_WORKSPACE_SETTINGS : readWorkspaceSettings(dir)
+    } catch (err) {
+      console.error('[ipc] workspace-settings-sync failed:', err)
+      event.returnValue = DEFAULT_WORKSPACE_SETTINGS
+    }
+  })
+  // Read again as a window takes focus: a change a sync brought reaches
+  // every window.
   ipcMain.handle('aleph:get_workspace_settings', () => {
-    const dir = deps.getWorkspaceStatus().dir
-    return dir === null ? { ...DEFAULT_WORKSPACE_SETTINGS } : readWorkspaceSettings(dir)
+    const dir = openDir()
+    if (dir === null) return DEFAULT_WORKSPACE_SETTINGS
+    const before = workspaceSettings(dir)
+    const now = readWorkspaceSettings(dir)
+    if (!settingsEqual(before, now)) tellWindows(now)
+    return now
   })
   ipcMain.handle('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) => {
-    const dir = deps.getWorkspaceStatus().dir
-    if (dir === null || patch === null || typeof patch !== 'object') return { ...DEFAULT_WORKSPACE_SETTINGS }
+    const dir = openDir()
+    if (dir === null || patch === null || typeof patch !== 'object') return DEFAULT_WORKSPACE_SETTINGS
     const next = writeWorkspaceSettings(dir, patch)
-    // Every window shows the workspace's name: all of them take the change.
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', next)
+    tellWindows(next)
     return next
   })
   ipcMain.handle('aleph:show_emoji_panel', () => app.showEmojiPanel())
@@ -285,12 +329,12 @@ export function registerIpc(deps: IpcDeps): void {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:theme-changed', preference)
   })
 
-  // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the person's, in
-  // app data, read by every window.
+  // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): here, the global
+  // actions' keys, this Mac's, in app data; the rest of the keymap is the
+  // workspace's, in its settings (V2).
   ipcMain.handle('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
-  ipcMain.handle('aleph:set_keymap', (event, keymap: Keymap) => {
-    const clean: Keymap = {}
-    for (const [id, keys] of Object.entries(keymap ?? {})) if (typeof keys === 'string' || keys === null) clean[id] = keys
+  ipcMain.handle('aleph:set_keymap', (event, keymap: unknown) => {
+    const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })
     // Every other window keeps its own copy, read as it loaded: quick
     // capture and a second window take the new keys at once (2026-10-11).
@@ -303,22 +347,28 @@ export function registerIpc(deps: IpcDeps): void {
 
   // Web embeds (MD3, docs/plans/media-figures.md): each site's answer, a
   // link's preview, shown only for a site said yes to, and whether to ask
-  // about a link, its page read first unless that is turned off.
-  ipcMain.handle('aleph:get_preview_sites', () => deps.preferences?.get().previewSites ?? {})
+  // about a link, its page read first unless that is turned off. They are
+  // the workspace's settings: an answer given in one window, quick
+  // capture's included, shows in all (2026-10-11), and so does the switch.
   ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) => {
-    if (typeof site !== 'string' || site === '') return
-    const next = { ...(deps.preferences?.get().previewSites ?? {}) }
-    if (answer === null) delete next[site]
-    else next[site] = answer === true
-    deps.preferences?.set({ previewSites: next })
-    // Every window keeps its own copy: an answer given in one, quick
-    // capture's included, shows in all (2026-10-11).
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:preview-sites-changed', next)
+    const dir = openDir()
+    if (dir === null || typeof site !== 'string' || site === '') return null
+    const next = updateWorkspaceSettings(dir, ({ previews }) => {
+      const sites = { ...previews.sites }
+      if (answer === null) delete sites[site]
+      else sites[site] = answer === true
+      return { previews: { ...previews, sites } }
+    })
+    tellWindows(next)
+    return next
   })
-  ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(deps.preferences ?? null, String(url)))
-  ipcMain.handle('aleph:link_offer', (_e, url: string) => linkOffer(deps.preferences ?? null, String(url)))
-  ipcMain.handle('aleph:get_preview_read_ahead', () => deps.preferences?.get().previewReadAhead ?? true)
+  ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(previews(), String(url)))
+  ipcMain.handle('aleph:link_offer', (_e, url: string) => linkOffer(previews(), String(url)))
   ipcMain.handle('aleph:set_preview_read_ahead', (_e, on: boolean) => {
-    deps.preferences?.set({ previewReadAhead: on === true })
+    const dir = openDir()
+    if (dir === null) return null
+    const next = updateWorkspaceSettings(dir, ({ previews }) => ({ previews: { ...previews, readAhead: on === true } }))
+    tellWindows(next)
+    return next
   })
 }

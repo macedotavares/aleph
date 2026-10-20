@@ -93,7 +93,7 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     await page.waitForTimeout(500)
     expect(log(ws.dir)).toHaveLength(before)
     const prefs = JSON.parse(readFileSync(join(ws.dir, 'userdata', 'app-preferences.json'), 'utf8')) as unknown
-    // Beside the keymap Settings › Shortcuts keeps there (K2).
+    // Beside the global keys Settings › Shortcuts keeps there, this Mac's (K2).
     expect(prefs).toMatchObject({ recordActivity: false })
 
     // It stays off across a relaunch, and the log stays.

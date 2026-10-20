@@ -5,7 +5,7 @@
 // accent. The node follows the pointer a tick behind, so a fast drag slipped
 // off it and the hover handlers fired over and over.
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphNode, waitForGraph, worldPositions } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 
@@ -231,6 +231,41 @@ test('undo puts the graph back as it was before a drag, and redo puts the drag b
 
     await page.keyboard.press('Meta+Shift+z')
     await expect.poll(async () => Math.abs(((await positions()).get(nodeId)?.x ?? NaN) - dragged.x) < 1, { timeout: 10_000 }).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+// V2 (docs/plans/v2-self-contained-workspace.md): the layout has a copy in
+// the folder's `.aleph/graph-positions.json`, so with the app's data gone, as
+// on a new Mac or after a move, a dragged node is where it was left.
+test('a dragged node keeps its place with the app’s data gone, the folder carrying the layout', async () => {
+  const ws = await launchWith(ORG)
+  type Pos = { nodeId: string; x: number; y: number }
+  const positions = async (page: Page) =>
+    new Map(
+      (await page.evaluate(() =>
+        (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<Pos[]> } }).aleph.invoke('get_graph_positions', {}),
+      )).map((p) => [p.nodeId, p] as const),
+    )
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    const nodeId = (await waitForGraph(page)).nodes[0]!.id
+    await page.waitForTimeout(2500) // the layout settles, and saves
+    const { sx: x, sy: y } = await graphNode(page, nodeId)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 20, y + i * 6)
+    await page.mouse.up()
+    await page.waitForTimeout(2500)
+    const dragged = (await positions(page)).get(nodeId)!
+
+    const reopened = await ws.reopen()
+    await expect.poll(async () => {
+      const now = (await positions(reopened)).get(nodeId)
+      return now !== undefined && Math.abs(now.x - dragged.x) < 1 && Math.abs(now.y - dragged.y) < 1
+    }, { timeout: 10_000 }).toBe(true)
   } finally {
     await ws.close()
   }

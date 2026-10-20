@@ -2,7 +2,8 @@
 // without a load writes the same file, and holds the same graph, as a
 // rebuild of that file. Each case drives a session through the services,
 // writes the file as the flusher does, and opens it twice: the kept index,
-// and a fresh one built from the file.
+// and a fresh one built from the file. Both read one folder, so the fresh
+// one finds the trash list, positions and widths in its `.aleph/` (V2).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,6 +43,10 @@ import { setBlockKind } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
+import { saveGraphPositions } from '../services/graph.js'
+import { setAssetWidth } from '../services/asset-widths.js'
+import { deleteForGood } from '../services/trash-view.js'
+import { WorkspaceCopies } from '../workspace-files.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
 
@@ -122,12 +127,17 @@ function snapshot(db: Database) {
   const hidden = all<{ block_id: string; property_id: string }>(
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
   ).map(r => `${r.block_id} hides ${r.property_id}`)
-  // The trash list is the index's own, as graph positions are: a rebuild in
-  // a fresh folder can't know it (TV1 keeps the rows of blocks the file
-  // left out, for the Trash view). What the file holds is compared.
-  const trash = all<{ block_id: string }>(
-    'SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM blocks) ORDER BY 1',
-  ).map(r => r.block_id)
+  // The trash list whole, with the rows of blocks the file left out (TV1),
+  // and positions and widths: a fresh index reads them from the folder (V2).
+  const trash = all<{ block_id: string; trashed_at: number }>('SELECT block_id, trashed_at FROM trash ORDER BY 1').map(
+    r => `${r.block_id} at ${r.trashed_at}`,
+  )
+  const positions = all<{ node_id: string; x: number; y: number }>(
+    'SELECT node_id, x, y FROM graph_node_positions ORDER BY 1',
+  ).map(r => `${r.node_id} [${r.x}, ${r.y}]`)
+  const widths = all<{ block_id: string; path: string; width: number }>(
+    'SELECT block_id, path, width FROM asset_widths ORDER BY 1, 2',
+  ).map(r => `${r.block_id} ${r.path} ${r.width}`)
   // A trail's question (TQ3), as its drawer names it.
   const trails = all<Record<string, unknown>>(
     'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
@@ -159,14 +169,17 @@ function snapshot(db: Database) {
     views,
     trails,
     trash,
+    positions,
+    widths,
     settings,
     search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
   }
 }
 
 /**
- * `act` on a first open, the file written as the flusher writes it; then the
- * kept index and a fresh rebuild of that file, side by side.
+ * `act` on a first open, the file written as the flusher writes it, and the
+ * folder's copies as the session writes them; then the kept index and a
+ * fresh rebuild of that folder, side by side.
  */
 function session(...acts: Array<(ctx: Ctx) => void>): {
   path: LaunchPath
@@ -194,9 +207,13 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
     writeFileSync(org, source)
     for (const act of acts) {
       const db = open(join(root, 'kept')).db
+      const copies = new WorkspaceCopies(db, root)
+      copies.install()
       act({ db, requestOrgSync: () => markIndexDirty(db) })
       const { text, written } = syncWorkspace(db, org)
       recordOrgFile(db, text, written, 'b')
+      copies.writeTrash()
+      copies.close()
       db.close()
     }
 
@@ -375,6 +392,33 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.search.detail).toEqual([DETAIL])
+  })
+
+  it('after positions saved, images resized, and rows with widths trashed, one deleted for good (V2)', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        saveGraphPositions(ctx, [
+          { nodeId: PERSON, x: 10.4, y: -3.6 },
+          { nodeId: 'tag:task', x: 1, y: 2 },
+        ])
+        setAssetWidth(ctx, PROJECT, 'assets/a.png', 320)
+        setAssetWidth(ctx, STEP, 'assets/b.png', 200)
+        setAssetWidth(ctx, DETAIL, 'assets/c.png', 100)
+        setAssetWidth(ctx, MENTION, 'assets/d.png', 50)
+      },
+      ctx => {
+        deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))
+        trashBlock(ctx, MENTION)
+      },
+      ctx => deleteForGood(ctx, [MENTION]),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.positions).toEqual([`${PERSON} [10, -4]`, 'tag:task [1, 2]'])
+    // A trashed row keeps its width for a restore; the row under it, gone at
+    // the next open, and the row deleted for good lose theirs.
+    expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`])
+    expect(kept.trash.map(t => t.split(' ')[0])).toEqual([STEP])
   })
 
   it('after a field emptied, and a tag field hidden on one block (P3)', () => {

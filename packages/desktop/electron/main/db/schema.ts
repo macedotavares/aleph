@@ -2,9 +2,10 @@
 //
 // The baseline of 2026-10-13: the schema the 47 development migrations had
 // built, written out whole. No index made before it is upgraded: an index at
-// another version is rebuilt from the org file, keeping what lives only in
-// the index (the trash list, graph positions, image widths;
-// `../open-workspace.ts`). A schema change from here on is a migration in
+// another version is rebuilt from the org file, keeping the trash list, graph
+// positions and image widths, which the open reconciles with their copies in
+// the folder's `.aleph/` (`../open-workspace.ts`, `../workspace-files.ts`).
+// A schema change from here on is a migration in
 // `./migrations/`, forward-only, after this baseline.
 //
 // The version is SQLite's `user_version`: the baseline is 1, and each

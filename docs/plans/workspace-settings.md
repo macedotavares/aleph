@@ -14,8 +14,11 @@ planned first, and the Sidebar page's settings move into `.aleph/` with it
 
 Planned 2026-10-18 by the autopilot; questions at the end, answered.
 **Status: the first slice built 2026-10-20 by the autopilot** (As built,
-below): the file, the name and the emoji. The settings that move into it
-are the second slice.
+below): the file, the name and the emoji. **The second slice built the
+same day with V2** (`docs/plans/v2-self-contained-workspace.md`), the
+settings that move into it, spellcheck among them; today's settings
+reached showoff by a one-off script, and a workspace with no settings
+starts from the open one's (As built, the second slice).
 
 ## What lives where today
 
@@ -111,6 +114,37 @@ workspaces' menu and the window's title.
 - Left for the second slice: the colours, the text, Calendar, Previews,
   the shortcuts but the global keys, and the Sidebar page's settings moving
   in, each starting from this Mac's settings as they stand (answer 3).
+
+## As built, the second slice (2026-10-20, with V2)
+
+- `.aleph/settings.json` holds `{ name, emoji, appearance, text, calendar,
+  spellcheck, previews, shortcuts, sidebar }`, the types and their readers
+  in `packages/shared` (`types/workspace.ts`). Each section is read on its
+  own, a bad one as its default; a section equal to its default, by a deep
+  compare (`settingsEqual`), isn't written; the text is sorted and stable,
+  and a write that changes nothing is skipped. Main keeps a cache per
+  folder, read again at a window's focus.
+- A window reads them as it boots, synchronously
+  (`aleph:workspace-settings-sync`, the second synchronous channel beside
+  the copy of rows), so the colours and the text apply before its first
+  paint; the setup screens paint the defaults. One store per window
+  (`src/lib/workspace-settings.ts`) then takes every change, made in any
+  window or brought by a sync, and the storage listeners are gone.
+- The keymap splits by the shared list of global actions (`GLOBAL_ACTIONS`,
+  quick capture's): its keys stay in `app-preferences.json`, the rest is the
+  workspace's. A workspace action can't take a key a global action holds:
+  Settings › Shortcuts names the holder in its notice line, and a row whose
+  keys a global action holds on this Mac says so. Reset all clears the
+  workspace's keys alone.
+- Previews and their read-ahead switch, written to the workspace's
+  settings, reach every window; link checks read main's cache.
+- The Sidebar page lost its own channel and `sidebar.json`.
+- New workspace… and a folder opened with no settings file take the open
+  workspace's sections, never its name or emoji; at its defaults that is
+  `{}`, so the folder has settings of its own from then on.
+- Answer 3 became the script of V2's answer 1: no path in the app reads the
+  old stores, and `preferences.ts` drops the keys that moved at its next
+  write.
 
 ## Tests
 

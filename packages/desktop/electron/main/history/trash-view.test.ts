@@ -13,15 +13,18 @@ import { createBlock } from '../services/blocks.js'
 import { createPlacement, getChildren } from '../services/placements.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import { deleteForGood, emptyTrash, listTrashEntries } from '../services/trash-view.js'
+import { setAssetWidth } from '../services/asset-widths.js'
+import { pruneWorkspaceIndexes } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
 const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 const HOME = '00000000-0000-0000-0000-000000000008'
-const NOTE = 'tv000000-0000-4000-a000-000000000001'
-const CHILD = 'tv000000-0000-4000-a000-000000000002'
-const OTHER = 'tv000000-0000-4000-a000-000000000003'
+// UUIDs, as the trash list's copy in the folder holds them (V2).
+const NOTE = 'ae000000-0000-4000-a000-000000000001'
+const CHILD = 'ae000000-0000-4000-a000-000000000002'
+const OTHER = 'ae000000-0000-4000-a000-000000000003'
 const h = (lvl: number, title: string, id: string) =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-08 Thu 09:00]\n:END:\n`
 const ORG =
@@ -123,10 +126,10 @@ describe('the Trash view', () => {
     const ctx = s.getCtx()!
     // A block no version holds: a field's own value block, trashed when its
     // value went; and an id the file never had.
-    ctx.db.prepare("INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '4', NULL, 1, 1)").run('tv000000-0000-4000-a000-000000000077')
+    ctx.db.prepare("INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '4', NULL, 1, 1)").run('ae000000-0000-4000-a000-000000000077')
     const insert = ctx.db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
-    insert.run('tv000000-0000-4000-a000-000000000077', Date.now())
-    insert.run('tv000000-0000-4000-a000-000000000099', Date.now())
+    insert.run('ae000000-0000-4000-a000-000000000077', Date.now())
+    insert.run('ae000000-0000-4000-a000-000000000099', Date.now())
     trashBlock(ctx, OTHER)
     // The lost id counts as read, so the line reaches its total.
     const progress: TrashProgress[] = []
@@ -183,6 +186,52 @@ describe('the Trash view', () => {
     const text = readFileSync(org, 'utf8')
     expect(text).toContain(`:ID: ${NOTE}`)
     expect(text).toContain(`:ID: ${CHILD}`)
+  })
+
+  // V2: the folder carries the list. A workspace that left the recents lost
+  // its index and kept its history; opened again, its Trash is the list in
+  // the folder's `.aleph/trash.json`.
+  it('lists, restores and empties from the folder’s trash list, in a fresh index', async () => {
+    let s = start()
+    trashBlock(s.getCtx()!, NOTE)
+    trashBlock(s.getCtx()!, OTHER)
+    s.flush()
+    const copy = join(root, 'workspace', '.aleph', 'trash.json')
+    expect(Object.keys(JSON.parse(readFileSync(copy, 'utf8')) as object).sort()).toEqual([NOTE, OTHER])
+    session?.close()
+    session = null
+    pruneWorkspaceIndexes(join(root, 'app'), [])
+    s = start()
+    const ctx = s.getCtx()!
+    expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id IN (?, ?)').get(NOTE, OTHER)).toBeUndefined()
+    expect((await listTrashEntries(ctx)).map(e => e.ids[0]).sort()).toEqual([NOTE, OTHER])
+    restoreBlock(ctx, NOTE)
+    emptyTrash(ctx)
+    s.flush()
+    expect(await listTrashEntries(ctx)).toEqual([])
+    const text = readFileSync(org, 'utf8')
+    expect(text).toContain(`:ID: ${NOTE}`)
+    expect(text).toContain(`:ID: ${CHILD}`)
+    expect(text).not.toContain(`:ID: ${OTHER}`)
+    expect(JSON.parse(readFileSync(copy, 'utf8'))).toEqual({})
+  })
+
+  it('takes the widths of what Delete for good and Empty trash delete', () => {
+    let s = start()
+    let ctx = s.getCtx()!
+    setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
+    setAssetWidth(ctx, OTHER, 'assets/b.png', 200)
+    trashBlock(ctx, NOTE)
+    trashBlock(ctx, OTHER)
+    s = relaunch()
+    ctx = s.getCtx()!
+    const widths = () => ctx.db.prepare('SELECT block_id FROM asset_widths ORDER BY 1').pluck().all()
+    // In the trash, each keeps its width for a restore.
+    expect(widths()).toEqual([NOTE, OTHER])
+    deleteForGood(ctx, [NOTE])
+    expect(widths()).toEqual([OTHER])
+    emptyTrash(ctx)
+    expect(widths()).toEqual([])
   })
 
   it('leaves an empty node out, and shows duplicates from one place as one', async () => {

@@ -5,7 +5,9 @@
 // index, makes the change through Aleph's own services, renders the file
 // with Aleph's serializer, checks the result, and writes it by a rename, so
 // every heading is written as Aleph writes it. A running Aleph reloads it
-// (LR1), and History keeps the version before.
+// (LR1), and History keeps the version before. What the change puts in the
+// trash joins the workspace's trash list, `.aleph/trash.json`, before the
+// file is written, so that reload lists it in the Trash (V2).
 //
 //   pnpm backlog show [<ref>] [--depth N]   the rows under ✅ Tasks (or <ref>), with ids, tags, fields and notes
 //   pnpm backlog apply <ops.json | json>    a batch of changes, written once
@@ -70,6 +72,7 @@ import { movePlacement } from '../electron/main/services/placements.js'
 import { trashBlock } from '../electron/main/services/trash.js'
 import { positionAfterLast, positionBeforeFirst } from '../electron/main/services/positions.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
+import { addToTrashFile, type TrashRow } from '../electron/main/workspace-files.js'
 
 // ✅ Tasks and its lists, as made in the workspace on 2026-10-19.
 const LISTS: Record<string, string> = {
@@ -302,18 +305,27 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
   }
 }
 
-/** The file's text with the ops made, checked; throws when a check fails. */
-export function applyOps(before: string, ops: Op[]): { text: string; log: string[] } {
+/**
+ * The file's text with the ops made, checked, and what they put in the
+ * trash; throws when a check fails.
+ */
+export function applyOps(before: string, ops: Op[]): { text: string; log: string[]; trashed: TrashRow[] } {
   // A full render of a file Aleph didn't write would rewrite headings the
   // ops never touch: refused, so a change writes only what it says.
   const canonical = withIndex(before, (ctx) => renderWorkspace(ctx.db).text === before)
   if (!canonical) throw new Error('the file is not as Aleph writes it (an edit made outside it?): let Aleph save it, then run again')
   const log: string[] = []
+  let trashed: TrashRow[] = []
   const built = withIndex(before, (ctx) => {
     const named = new Map<string, string>()
+    const trash = () => new Map((ctx.db.prepare('SELECT block_id, trashed_at FROM trash').all() as TrashRow[]).map((r) => [r.block_id, r.trashed_at]))
+    const was = trash()
     ctx.db.transaction(() => {
       for (const op of ops) log.push(applyOp(ctx, op, named))
     })()
+    // A trash op's row, a removed last place's, and the template copies
+    // that go with them.
+    trashed = [...trash()].filter(([id, at]) => was.get(id) !== at).map(([id, at]) => ({ block_id: id, trashed_at: at }))
     return renderWorkspace(ctx.db).text
   })
   // The services keep a field's value as text; a load makes each a node of
@@ -321,7 +333,7 @@ export function applyOps(before: string, ops: Op[]): { text: string; log: string
   // and a save of it must write it back unchanged.
   const text = withIndex(built, (ctx) => renderWorkspace(ctx.db).text)
   if (!withIndex(text, (ctx) => renderWorkspace(ctx.db).text === text)) throw new Error('a save of the result would change it: nothing written')
-  return { text, log }
+  return { text, log, trashed }
 }
 
 // --- show -------------------------------------------------------------------------------
@@ -426,13 +438,18 @@ function main(): void {
   } else if (command === 'apply') {
     if (operand === undefined) throw new Error('apply takes the ops: a JSON file or a JSON array')
     const before = readFileSync(orgPath, 'utf8')
-    const { text, log } = applyOps(before, readOps(operand))
+    const { text, log, trashed } = applyOps(before, readOps(operand))
     for (const line of log) console.log(line)
     if (process.argv.includes('--dry-run')) {
       console.log('dry run: nothing written')
       return
     }
     if (readFileSync(orgPath, 'utf8') !== before) throw new Error(`${orgPath} changed while the tool ran: nothing written, run it again`)
+    // The trash list first: a running Aleph reloads at the file's write, and
+    // finds the rows there to list.
+    if (!addToTrashFile(dirname(orgPath), trashed)) {
+      console.log('the trash list in .aleph/ could not be read: what this trashed is in History alone')
+    }
     const tmp = join(dirname(orgPath), `.${basename(orgPath)}.backlog-${randomUUID()}`)
     writeFileSync(tmp, text)
     renameSync(tmp, orgPath)

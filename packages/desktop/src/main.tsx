@@ -8,7 +8,7 @@ import { tween } from './lib/motion.js'
 import { applyStoredThemeEarly, followThemeAcrossWindows } from './hooks/useTheme.js'
 import { applyStoredAppearanceEarly, followAppearanceAcrossWindows } from './hooks/useAppearance.js'
 import { applyStoredTextSettingsEarly, followTextSettingsAcrossWindows } from './hooks/useTextSettings.js'
-import { followSpellcheckAcrossWindows } from './lib/spellcheck.js'
+import { followWorkspaceSettings, loadWorkspaceSettings } from './lib/workspace-settings.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { holdWebLinkClicks } from './lib/web-link-clicks.js'
@@ -25,13 +25,17 @@ import './styles/global.css'
 applyStoredThemeEarly()
 // The theme set in any window reaches this one (W1).
 followThemeAcrossWindows()
+// The workspace's settings, read from the main process before the first
+// paint (docs/plans/v2-self-contained-workspace.md): its colours and its
+// text apply now, and spellcheck reads them as the editors mount.
+loadWorkspaceSettings()
 applyStoredAppearanceEarly()
 applyStoredTextSettingsEarly()
-// And the appearance, the text settings and the spellcheck switch set in any
-// window reach this one at once, through the store they share.
+// A change made in any window, or brought by a sync, reaches this one at
+// once, the colours and the text with it.
+followWorkspaceSettings()
 followAppearanceAcrossWindows()
 followTextSettingsAcrossWindows()
-followSpellcheckAcrossWindows()
 
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()

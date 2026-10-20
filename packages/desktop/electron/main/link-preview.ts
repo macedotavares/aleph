@@ -7,11 +7,11 @@
 // Before the site is asked, its page is read, so the question comes only
 // with something to show (your answer, 2026-10-16), unless Settings ›
 // Previews turns that off; then nothing is fetched before a yes. A site said
-// no to is never read.
+// no to is never read. The answers are the open workspace's, from its
+// settings as the main process keeps them (`workspace-settings.ts`).
 
 import { net } from 'electron'
-import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
-import type { PreferenceStore } from './preferences.js'
+import { playerUrlOf, previewSiteOf, type LinkPreview, type PreviewSettings } from '@aleph/shared'
 
 const PAGE_LIMIT = 1_000_000
 const IMAGE_LIMIT = 2_000_000
@@ -115,9 +115,9 @@ function cachedRead(url: string, site: string): Promise<LinkPreview | null> {
 }
 
 /** The preview of `url`, or null: none for a site not said yes to. */
-export function linkPreview(preferences: PreferenceStore | null, url: string): Promise<LinkPreview | null> {
+export function linkPreview(previews: PreviewSettings | null, url: string): Promise<LinkPreview | null> {
   const site = previewSiteOf(url)
-  if (site === null || preferences?.get().previewSites[site] !== true) return Promise.resolve(null)
+  if (site === null || previews?.sites[site] !== true) return Promise.resolve(null)
   return cachedRead(url, site)
 }
 
@@ -126,11 +126,10 @@ export function linkPreview(preferences: PreferenceStore | null, url: string): P
  * read first; or at once, when pages aren't read before a yes. Never for a
  * site already answered.
  */
-export async function linkOffer(preferences: PreferenceStore | null, url: string): Promise<boolean> {
+export async function linkOffer(previews: PreviewSettings | null, url: string): Promise<boolean> {
   const site = previewSiteOf(url)
   if (site === null) return false
-  const prefs = preferences?.get()
-  if (prefs?.previewSites[site] !== undefined) return false
-  if (prefs?.previewReadAhead === false) return true
+  if (previews !== null && Object.hasOwn(previews.sites, site)) return false
+  if (previews?.readAhead === false) return true
   return (await cachedRead(url, site)) !== null
 }

@@ -2,13 +2,24 @@
 // pruning are on CLAUDE.md's list of critical paths. These run the git the
 // app ships, from dugite's download.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
-import { adoptMovedHistory, blobId, HISTORY_REPO, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
+import { HISTORY_REPO, historyBundlePath, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 
 const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
@@ -123,7 +134,7 @@ describe('a workspace’s history', () => {
   })
 })
 
-describe('surviving the recents and a move', () => {
+describe('surviving the recents', () => {
   it('the prune forgets the index and keeps the history', async () => {
     const data = join(root, 'data')
     const dir = join(data, 'workspaces', workspaceKey(join(root, 'Gone')))
@@ -140,35 +151,193 @@ describe('surviving the recents and a move', () => {
     expect(existsSync(join(dir, 'workspace.json'))).toBe(true)
     expect(existsSync(bare)).toBe(false)
   })
+})
 
-  it('a moved folder finds its history by the file’s last version', () => {
-    const workspaces = join(root, 'workspaces')
-    const old = join(workspaces, 'old')
-    mkdirSync(old, { recursive: true })
-    writeFileSync(join(old, 'workspace.json'), JSON.stringify({ dir: join(root, 'was-here') }))
-    WorkspaceHistory.open(opts(old))!.recordSync(V1, 'aleph')
-    const moved = join(workspaces, 'new')
-    mkdirSync(moved)
-    // An edited file is another workspace's.
-    expect(adoptMovedHistory(workspaces, moved, () => V2, GIT)).toBe(false)
-    expect(adoptMovedHistory(workspaces, moved, () => V1, GIT)).toBe(true)
-    expect(existsSync(join(moved, HISTORY_REPO, 'HEAD'))).toBe(true)
-    expect(existsSync(join(old, HISTORY_REPO))).toBe(false)
+// The folder's copy of the history (V2, docs/plans/v2-self-contained-workspace.md):
+// each history below is a key's repo in app data, and `folder` the workspace
+// folder whose `.aleph/history.bundle` they share.
+describe('the folder’s copy of the history', () => {
+  let folder: string
+  beforeEach(() => {
+    folder = join(root, 'Notes')
+    mkdirSync(folder)
   })
 
-  it('a history whose folder still exists stays where it is', () => {
-    const workspaces = join(root, 'workspaces')
-    const other = join(workspaces, 'other')
-    mkdirSync(other, { recursive: true })
-    writeFileSync(join(other, 'workspace.json'), JSON.stringify({ dir: root }))
-    WorkspaceHistory.open(opts(other))!.recordSync(V1, 'aleph')
-    const copy = join(workspaces, 'copy')
-    mkdirSync(copy)
-    expect(adoptMovedHistory(workspaces, copy, () => V1, GIT)).toBe(false)
+  /** A key's history in app data, carrying the copy in `into`. */
+  const carried = (key: string, into = folder): HistoryOptions => {
+    mkdirSync(join(root, key), { recursive: true })
+    return { ...opts(join(root, key)), bundle: historyBundlePath(into) }
+  }
+  const gitOf = (key: string) => createGit(GIT, join(root, key, HISTORY_REPO))
+  const mainOf = (key: string) => gitOf(key).runSync(['rev-parse', 'main']).trim()
+  const refsOf = (key: string) =>
+    gitOf(key).runSync(['for-each-ref', '--format=%(objectname) %(refname)']).trim().split('\n').sort()
+  /** The refs the copy in `into` holds, HEAD left out. */
+  const copied = (into = folder) =>
+    gitOf('a')
+      .runSync(['bundle', 'list-heads', historyBundlePath(into)])
+      .trim()
+      .split('\n')
+      .filter(line => !line.endsWith(' HEAD'))
+      .sort()
+
+  it('is written at close, after the last commit, built in app data and renamed in', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    // No copy yet: the history starts here.
+    expect(h.fromBundle).toBe(false)
+    h.record(V1, 'aleph')
+    await h.settled()
+    h.saved(V2)
+    h.close()
+    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:Notes.org'])).toBe(V2)
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    // No lock and no temporary file, in the folder or in app data.
+    expect(readdirSync(join(folder, '.aleph'))).toEqual(['history.bundle'])
+    expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
   })
 
-  it('computes git’s own blob id', () => {
-    const id = createGit(GIT, join(root, 'x.git')).runSync(['hash-object', '--stdin'], V1).trim()
-    expect(blobId(V1)).toBe(id)
+  it('rebuilds a repo with the same versions and texts', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(V1, 'aleph')
+    clock += 60_000
+    h.record(V2, 'outside')
+    await h.settled()
+    h.close()
+    // A new Mac, or the folder moved: a key with no repo.
+    const again = WorkspaceHistory.open(carried('b'))!
+    expect(again.fromBundle).toBe(true)
+    const versions = await again.versionsOf('ana')
+    expect(versions).toEqual(await h.versionsOf('ana'))
+    expect(versions.map(v => v.writer)).toEqual(['outside', 'aleph'])
+    for (const v of versions) expect(await again.textAt(v.commit)).toBe(await h.textAt(v.commit))
+    // Its repo is made as a new one is: Aleph packs it itself.
+    expect(gitOf('b').runSync(['config', 'gc.auto']).trim()).toBe('0')
+    again.close()
+  })
+
+  it('is not written again while the refs are the ones last bundled', async () => {
+    const first = WorkspaceHistory.open(carried('a'))!
+    first.record(V1, 'aleph')
+    await first.settled()
+    first.close()
+    const written = statSync(historyBundlePath(folder))
+    const again = WorkspaceHistory.open(carried('a'))!
+    expect(again.fromBundle).toBe(false)
+    // HEAD's text: no version, and nothing new to copy.
+    again.record(V1, 'aleph')
+    again.bundle()
+    await again.settled()
+    again.close()
+    const now = statSync(historyBundlePath(folder))
+    expect([now.ino, now.mtimeMs]).toEqual([written.ino, written.mtimeMs])
+  })
+
+  it('moves the branch forward to a copy that went on from it', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(V1, 'aleph')
+    await h.settled()
+    h.close()
+    // This Mac's repo, as it was before the other Mac went on.
+    cpSync(join(root, 'a', HISTORY_REPO), join(root, 'b', HISTORY_REPO), { recursive: true })
+    const other = WorkspaceHistory.open(carried('a'))!
+    clock += 60_000
+    other.record(V2, 'aleph')
+    await other.settled()
+    other.close()
+    const behind = WorkspaceHistory.open(carried('b'))!
+    expect(behind.fromBundle).toBe(true)
+    expect(mainOf('b')).toBe(mainOf('a'))
+    expect((await behind.versionsOf('ana')).map(v => v.blocks)).toEqual([['ana'], null])
+    behind.close()
+  })
+
+  it('keeps a line that diverged under a ref of its own, and the next copy carries it', async () => {
+    // Another Mac's history, in the folder's copy.
+    const other = WorkspaceHistory.open(carried('a'))!
+    other.record(V1, 'aleph')
+    await other.settled()
+    other.close()
+    // This Mac started a history of its own before the copy had arrived.
+    mkdirSync(join(root, 'b'))
+    const mine = WorkspaceHistory.open(opts(join(root, 'b')))!
+    mine.record(V2, 'aleph')
+    await mine.settled()
+    mine.close()
+    const [ours, theirs] = [mainOf('b'), mainOf('a')]
+    const both = [`${ours} refs/heads/main`, `${theirs} refs/kept/${theirs}`].sort()
+    const again = WorkspaceHistory.open(carried('b'))!
+    // The branch stays this Mac's.
+    expect(again.fromBundle).toBe(false)
+    expect(refsOf('b')).toEqual(both)
+    again.close()
+    expect(copied()).toEqual(both)
+    // A repo rebuilt from that copy has both lines.
+    WorkspaceHistory.open(carried('c'))!.close()
+    expect(refsOf('c')).toEqual(both)
+  })
+
+  it('reads in a copy another Mac wrote while it was open, before writing its own', async () => {
+    const mine = WorkspaceHistory.open(carried('a'))!
+    mine.record(V1, 'aleph')
+    await mine.settled()
+    // Meanwhile another Mac writes the folder's copy, from a history of its own.
+    const elsewhere = join(root, 'Elsewhere')
+    mkdirSync(elsewhere)
+    const other = WorkspaceHistory.open(carried('b', elsewhere))!
+    other.record(V2, 'aleph')
+    await other.settled()
+    other.close()
+    mkdirSync(join(folder, '.aleph'))
+    copyFileSync(historyBundlePath(elsewhere), historyBundlePath(folder))
+    mine.close()
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`, `${mainOf('b')} refs/kept/${mainOf('b')}`].sort())
+  })
+
+  it('never writes over a copy it could not read in', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mkdirSync(join(folder, '.aleph'))
+    const path = historyBundlePath(folder)
+    writeFileSync(path, 'not a bundle\n')
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(V1, 'aleph')
+    await h.settled()
+    h.bundle()
+    await h.settled()
+    h.close()
+    expect(readFileSync(path, 'utf8')).toBe('not a bundle\n')
+    // Nor one cut short, whose versions the repo lacks.
+    const elsewhere = join(root, 'Elsewhere')
+    mkdirSync(elsewhere)
+    const other = WorkspaceHistory.open(carried('b', elsewhere))!
+    other.record(V2, 'aleph')
+    await other.settled()
+    other.close()
+    const whole = readFileSync(historyBundlePath(elsewhere))
+    const cut = whole.subarray(0, whole.length - 30)
+    writeFileSync(path, cut)
+    const fresh = WorkspaceHistory.open(carried('c'))!
+    expect(fresh.fromBundle).toBe(false)
+    fresh.record(V1, 'aleph')
+    await fresh.settled()
+    fresh.close()
+    expect(readFileSync(path).equals(cut)).toBe(true)
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('could not be read in'), expect.anything())
+    errors.mockRestore()
+  })
+
+  it('writes in the background after the commits asked for, and close’s copy stands', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(V1, 'aleph')
+    h.bundle()
+    await h.settled()
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    // Asked for, then overtaken by close, which commits the last text first.
+    h.record(V2, 'aleph')
+    h.bundle()
+    h.close()
+    await h.settled()
+    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:Notes.org'])).toBe(V2)
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
   })
 })

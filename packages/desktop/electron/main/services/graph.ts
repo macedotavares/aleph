@@ -587,10 +587,12 @@ export function saveGraphPositions(ctx: Ctx, positions: GraphPosition[]): void {
   )
   // One transaction for the whole drag-release batch: a partially written
   // layout is worse than none, and this is also what keeps the per-row
-  // INSERT cost off the fsync path.
+  // INSERT cost off the fsync path. In whole pixels, as the folder's copy
+  // keeps them (V2, `../workspace-files.ts`), so the index holds what a
+  // rebuild from that copy holds.
   const write = ctx.db.transaction((items: GraphPosition[]) => {
     for (const p of items) {
-      stmt.run(p.nodeId, p.x, p.y, now)
+      stmt.run(p.nodeId, Math.round(p.x), Math.round(p.y), now)
     }
   })
   write(positions)

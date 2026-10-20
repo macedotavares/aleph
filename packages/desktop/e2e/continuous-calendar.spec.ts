@@ -88,8 +88,11 @@ async function press(page: Page, label: string) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
+/** The workspace's settings file, as it is now. */
+const settingsFile = (dir: string): unknown => JSON.parse(readFileSync(join(dir, '.aleph', 'settings.json'), 'utf8'))
+
 async function continuous(page: Page) {
-  await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+  await page.evaluate(() => window.aleph.setWorkspaceSettings({ calendar: { continuous: true } }))
   await page.reload()
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
   await expect(page.locator('.day-stream')).toBeVisible()
@@ -109,6 +112,8 @@ test('the setting turns the Calendar into one list of days, newest first, today 
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toBeVisible()
     await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    // The workspace's, kept in its folder (docs/plans/v2-self-contained-workspace.md).
+    await expect.poll(() => settingsFile(ws.dir)).toEqual({ calendar: { continuous: true } })
     // Tomorrow above today, yesterday below, each day's rows under its heading.
     const names = await headings(page)
     const at = names.indexOf(`Today, ${dayName(0)}`)
@@ -126,6 +131,7 @@ test('the setting turns the Calendar into one list of days, newest first, today 
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toHaveCount(0)
     await expect(page.locator('.section-title')).toHaveText(`Today, ${dayName(0)}`)
+    await expect.poll(() => settingsFile(ws.dir)).toEqual({})
   } finally {
     await ws.close()
   }
@@ -259,7 +265,7 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
     .replace('****** today two\n', `****** today two\n****** back to [[id:${YESTERDAY}][yesterday]]\n****** further to [[id:${FIVE}][five days ago]]\n`))
   const { page } = ws
   try {
-    await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ calendar: { continuous: true } }))
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     // A link from Home.

@@ -1,9 +1,12 @@
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, in `.aleph/settings.json` in its folder. The name shows
 // in the switcher and the window's title, its folder keeping its own; the
-// emoji beside it; both outlive a relaunch.
+// emoji beside it; both outlive a relaunch. The rest of its settings live
+// there too (docs/plans/v2-self-contained-workspace.md): a folder opened with
+// none starts from the open workspace's, its name its own, and each keeps
+// its own after.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -42,7 +45,8 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await page.keyboard.insertText('🦊')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveText('🦊')
     await expect(page.locator('.settings-workspace-emoji')).toHaveText('🦊')
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ name: 'Notas de casa', emoji: '🦊' })
+    // A window shows a change at once; the main process keeps it just after.
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8'))).toEqual({ name: 'Notas de casa', emoji: '🦊' })
 
     page = await ws.relaunch()
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText('Notas de casa')
@@ -55,7 +59,50 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await page.getByLabel('Workspace name').press('Enter')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText(folder)
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveCount(0)
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({})
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8'))).toEqual({})
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a folder opened with no settings starts from the open workspace’s, and each keeps its own after', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  const hue = () => page.locator('html').evaluate((el) => el.style.getPropertyValue('--chrome-h'))
+  const tint = (chromeHue: number) => ({ chromeHue, chromeSat: 0.25, chromeDepth: 0, accentHue: 30, accentSat: 0.8322 })
+  const switchTo = async (name: string) => {
+    await trigger(page).click()
+    await page
+      .locator('.recent-workspace')
+      .filter({ has: page.locator('.recent-workspace-name', { hasText: name }) })
+      .first()
+      .click()
+    await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText(name, { timeout: 30_000 })
+  }
+  try {
+    await page.evaluate((appearance) => window.aleph.setWorkspaceSettings({ name: 'Casa', appearance }), tint(120))
+    await expect.poll(hue).toBe('120')
+
+    // A second workspace on the recent list, a folder of its own with no settings.
+    const other = join(ws.dir, 'other')
+    mkdirSync(other)
+    writeFileSync(join(other, 'other.org'), '', 'utf8')
+    const configPath = join(ws.dir, 'userdata', 'config.json')
+    const config = JSON.parse(readFileSync(configPath, 'utf8')) as { workspaceDir: string }
+    writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
+
+    // It opens in the open workspace's colours, its name its folder's.
+    await switchTo('other')
+    await expect.poll(hue).toBe('120')
+    expect(JSON.parse(readFileSync(join(other, '.aleph', 'settings.json'), 'utf8'))).toEqual({ appearance: tint(120) })
+
+    // Its own colours from then on, and the first keeps its.
+    await page.evaluate((appearance) => window.aleph.setWorkspaceSettings({ appearance }), tint(200))
+    await expect.poll(hue).toBe('200')
+    await switchTo('Casa')
+    await expect.poll(hue).toBe('120')
+    await switchTo('other')
+    await expect.poll(hue).toBe('200')
   } finally {
     await ws.close()
   }

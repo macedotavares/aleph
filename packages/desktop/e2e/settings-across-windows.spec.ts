@@ -1,10 +1,13 @@
-// The appearance, the text settings and the spellcheck switch set in one
-// window reach every other window at once (W1; TASKS.md, 2026-10-09: the
-// colours reached the other window only at its own next change). They
-// live in the store the windows share, and the `storage` event carries a
-// write to every other window.
+// The workspace's settings set in one window reach every other window at
+// once (W1; TASKS.md, 2026-10-09: the colours reached the other window only
+// at its own next change): the text settings, the spellcheck switch, the
+// colours, the Sidebar page, Calendar and Previews' read-ahead. The main
+// process keeps them in the workspace's folder and tells every window of a
+// change (docs/plans/v2-self-contained-workspace.md).
 
-import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -13,7 +16,14 @@ const ROW = 'sw000000-0000-4000-a000-000000000001'
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** A row to write in
-${drawer(ROW)}`
+${drawer(ROW)}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${ROW}][A row to write in]]
+`
+
+/** The workspace's settings file, as it is now. */
+const settingsFile = (dir: string): unknown => JSON.parse(readFileSync(join(dir, '.aleph', 'settings.json'), 'utf8'))
+const titles = (p: Page) => p.locator('.sidebar-section-title').allTextContents()
+const rail = (p: Page, name: string) => p.locator('.settings-pane-nav .sidebar-item', { hasText: name }).click()
 
 test('a setting changed in one window shows in the other at once', async () => {
   const ws = await launchWith(ORG)
@@ -43,11 +53,44 @@ test('a setting changed in one window shows in the other at once', async () => {
     await expect(editor).toHaveAttribute('spellcheck', 'true', { timeout: 5000 })
 
     // The appearance, as Save writes it.
-    await page.evaluate(() => {
-      localStorage.setItem('aleph.appearance', JSON.stringify({ chromeHue: 120, chromeSat: 0.25, accentHue: 30, accentSat: 0.8322 }))
-    })
+    await page.evaluate(() =>
+      window.aleph.setWorkspaceSettings({ appearance: { chromeHue: 120, chromeSat: 0.25, chromeDepth: 0, accentHue: 30, accentSat: 0.8322 } }),
+    )
     await expect.poll(() => root.evaluate((el) => el.style.getPropertyValue('--chrome-h')), { timeout: 5000 }).toBe('120')
     await expect.poll(() => root.evaluate((el) => el.style.getPropertyValue('--accent-h'))).toBe('30')
+
+    // The Sidebar page: a list hidden in one window leaves the other's sidebar.
+    await expect.poll(() => titles(second)).toContain('Pinned')
+    await rail(page, 'Sidebar')
+    await page.getByRole('switch', { name: 'Show Pinned' }).click()
+    await expect.poll(() => titles(second), { timeout: 5000 }).not.toContain('Pinned')
+
+    // Calendar: the other window's Calendar is one list of days.
+    await rail(page, 'Calendar')
+    await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
+    await gotoSection(second, 'Calendar')
+    await expect(second.locator('.day-stream')).toBeVisible({ timeout: 5000 })
+
+    // Previews' read-ahead: the other window's Settings shows the switch as
+    // this one leaves it.
+    const readAhead = (p: Page) => p.getByRole('switch', { name: 'Read pages before asking' })
+    await second.keyboard.press('Meta+,')
+    await expect(second.locator('.settings-pane')).toBeVisible()
+    await rail(second, 'Previews')
+    await expect(readAhead(second)).toHaveAttribute('aria-checked', 'true')
+    await rail(page, 'Previews')
+    await readAhead(page).click()
+    await expect(readAhead(second)).toHaveAttribute('aria-checked', 'false', { timeout: 5000 })
+
+    // All of it kept in the workspace's folder.
+    await expect.poll(() => settingsFile(ws.dir)).toMatchObject({
+      text: { size: 'large' },
+      spellcheck: true,
+      appearance: { chromeHue: 120, accentHue: 30 },
+      sidebar: { sections: [{ id: 'pinned', shown: false }, { id: 'recent', shown: true }] },
+      calendar: { continuous: true },
+      previews: { readAhead: false },
+    })
   } finally {
     await ws.close()
   }

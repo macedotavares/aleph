@@ -292,7 +292,7 @@ test('a placement remembers its figure, open or closed, when you come back to th
   }
 })
 
-test('the figure resizes by its thumb and keeps the width across a relaunch', async () => {
+test('the figure resizes by its thumb and keeps the width across a relaunch, and with the app’s data gone', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -303,7 +303,8 @@ test('the figure resizes by its thumb and keeps the width across a relaunch', as
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
 
     // Drag the right-edge thumb 140px out; the width persists per block
-    // and path, in SQLite beside graph positions.
+    // and path, in the index beside graph positions, with a copy in the
+    // folder's `.aleph/` (V2).
     await figure.hover()
     const thumb = figure.locator('.attachment-image-thumb')
     const box = (await thumb.boundingBox())!
@@ -332,6 +333,18 @@ test('the figure resizes by its thumb and keeps the width across a relaunch', as
     await expect(relaunched.locator('.attachment-lightbox img')).toHaveCount(1)
     await relaunched.keyboard.press('Escape')
     await expect(relaunched.locator('.attachment-lightbox')).toHaveCount(0)
+
+    // With the app's data gone, as on a new Mac or after a move, the
+    // folder's copy brings the width back. Open or closed is view state,
+    // kept per placement on this Mac, so the figure starts closed there.
+    const reopened = await ws.reopen()
+    await gotoSection(reopened, 'Home')
+    await reopened.locator('.file-chip').click()
+    const again = reopened.locator('.attachment-image')
+    await expect(again).toHaveAttribute('data-sized', 'true')
+    await expect
+      .poll(() => again.evaluate(el => Math.round(el.getBoundingClientRect().width)))
+      .toBe(Math.round(width))
   } finally {
     await ws.close()
   }

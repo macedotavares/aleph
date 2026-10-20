@@ -18,9 +18,9 @@ function firstGrapheme(text: string): string | null {
 }
 
 export function WorkspaceSettingsSection() {
-  const { settings, loaded, update } = useWorkspaceSettings()
+  const { settings, update } = useWorkspaceSettings()
   const [folder, setFolder] = useState('')
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(settings.name ?? '')
   const emojiInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -28,7 +28,6 @@ export function WorkspaceSettingsSection() {
   }, [])
   useEffect(() => setDraft(settings.name ?? ''), [settings.name])
 
-  if (!loaded) return null
   const commitName = () => {
     const name = draft.trim()
     if (name === (settings.name ?? '')) return

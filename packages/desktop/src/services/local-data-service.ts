@@ -54,7 +54,6 @@ import type {
   TagColor,
   NamedTag,
   ClippingsTag,
-  SidebarSettings,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -216,8 +215,6 @@ export interface LocalDataService {
   setRecordActivity(on: boolean): Promise<void>
   /** The last `limit` distinct nodes opened, the latest first (the sidebar's Recent). */
   listRecentNodes(limit: number): Promise<BlockWithPlacement[]>
-  getSidebarSettings(): Promise<SidebarSettings>
-  setSidebarSettings(settings: SidebarSettings): Promise<SidebarSettings>
   /** A node's versions, newest first (H2). Always the live workspace's. */
   historyVersions(blockId: string): Promise<NodeVersion[]>
   /** Open the node's page as it was at `commit`, for reading. */
@@ -528,8 +525,6 @@ class ElectronLocalDataService implements LocalDataService {
   getRecordActivity() { return ipc.getRecordActivity() }
   setRecordActivity(on: boolean) { return ipc.setRecordActivity(on) }
   listRecentNodes(limit: number) { return ipc.listRecentNodes(limit) }
-  getSidebarSettings() { return ipc.getSidebarSettings() }
-  setSidebarSettings(settings: SidebarSettings) { return ipc.setSidebarSettings(settings) }
   historyVersions(blockId: string) { return ipc.historyVersions(blockId) }
   historyOpen(commit: string, blockId: string) { return ipc.historyOpen(commit, blockId) }
   historyClose() { return ipc.historyClose() }

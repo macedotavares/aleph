@@ -1,14 +1,15 @@
-// An image row's resized width (A2, docs/plans/attachments.md): a local
-// convenience in SQLite beside graph positions. It survives a load — the
-// wipe is an allowlist asset_widths is kept off — so the width outlives the
-// session the way the trash list does.
+// An image row's resized width (A2, docs/plans/attachments.md): kept in
+// the index beside graph positions. It survives a load — the wipe is an
+// allowlist asset_widths is kept off — so the width outlives the session the
+// way the trash list does, and the folder keeps a copy of it (V2).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { WorkspaceCopies } from '../workspace-files.js'
 import type { Ctx } from './context.js'
 import { getAssetWidth, setAssetWidth } from './asset-widths.js'
 
@@ -19,13 +20,14 @@ const SOURCE =
   `** Library\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:CREATED: ${STAMP}\n:END:\n` +
   `*** [[file:assets/shot.png][shot.png]]\n:PROPERTIES:\n:ID: ${BLOCK}\n:CREATED: ${STAMP}\n:END:\n`
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+/** `fn` on a loaded index, its folder standing in for the workspace's. */
+function withCtx<T>(fn: (ctx: Ctx, dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-asset-widths-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
+      return fn({ db, requestOrgSync: () => {} }, dir)
     } finally {
       db.close()
     }
@@ -63,6 +65,25 @@ describe('asset widths', () => {
       setAssetWidth(ctx, BLOCK, SHOT, 420)
       loadWorkspace(ctx.db, SOURCE)
       expect(getAssetWidth(ctx, BLOCK, SHOT)).toBe(420)
+    })
+  })
+
+  it('reaches the folder’s copy, follows a renamed file, and leaves it when cleared (V2)', () => {
+    withCtx((ctx, dir) => {
+      const copies = new WorkspaceCopies(ctx.db, dir)
+      copies.install()
+      const copy = () => JSON.parse(readFileSync(join(dir, '.aleph', 'image-widths.json'), 'utf8')) as unknown
+      setAssetWidth(ctx, BLOCK, SHOT, 341.7)
+      copies.flushLayout()
+      expect(copy()).toEqual({ [BLOCK]: { [SHOT]: 342 } })
+      // As a rename of the file in assets/ moves its width (asset-links.ts).
+      ctx.db.prepare('UPDATE asset_widths SET path = ? WHERE path = ?').run('assets/renamed.png', SHOT)
+      copies.flushLayout()
+      expect(copy()).toEqual({ [BLOCK]: { 'assets/renamed.png': 342 } })
+      setAssetWidth(ctx, BLOCK, 'assets/renamed.png', null)
+      copies.flushLayout()
+      expect(copy()).toEqual({})
+      copies.close()
     })
   })
 })

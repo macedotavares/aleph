@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPosition, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery, type SidebarSettings } from '@aleph/shared'
+import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPosition, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -303,8 +303,6 @@ export const HANDLERS: Record<string, Handler> = {
   get_record_activity: c => c.activity?.isRecording() ?? false,
   set_record_activity: (c, x) => c.activity?.setRecording(a<boolean>(x, 'on')),
   list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
-  get_sidebar_settings: c => sidebar.getSidebarSettings(c),
-  set_sidebar_settings: (c, x) => sidebar.setSidebarSettings(c, a<SidebarSettings>(x, 'settings')),
 
   // --- a node's history (H2, docs/plans/history.md) ---------------------------
   // Always the live workspace's, history open or not (`ipc/index.ts`).

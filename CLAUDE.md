@@ -128,14 +128,18 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 
 The workspace is a single `.org` file. This is the canonical store for the private graph.
 SQLite is a derived index, one per workspace, kept between launches: it must always be
-what a load of the org file would build. Anything the user makes must reach the file;
-only local conveniences (the trash list, graph positions) live in SQLite alone.
+what a load of the org file would build. Anything the user makes must reach the file.
+The trash list, graph positions and image widths, which a load can't rebuild, live in
+the index with a copy of each in the folder's hidden `.aleph/`, reconciled at every
+open, beside the workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`).
 A view the user configures (a search node's query, a sort, filter or group, a trail)
 is something they make: it is a block in the file. Transient view state (collapse,
 scroll, window) stays out of it.
 
 Version history is git, kept out of sight: one repo per workspace in app data
-(`workspaces/<key>/history.git`), with the workspace folder as its work tree. Never
+(`workspaces/<key>/history.git`), with the workspace folder as its work tree, and every
+version carried in the folder as one file, `.aleph/history.bundle`, from which an open
+with no repo rebuilds it (V2). Never
 put a `.git`, a lock file or a live database in the workspace folder, which syncs
 (`docs/plans/workspace-vault.md`; the design is `docs/roadmap.md`, Versioning and
 history).

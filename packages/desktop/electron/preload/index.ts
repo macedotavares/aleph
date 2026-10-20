@@ -105,10 +105,10 @@ const api = {
 
   /**
    * A copy or cut of selected rows, as its clipboard flavours
-   * (docs/plans/rows-on-the-clipboard.md). Synchronous on purpose, and the
-   * only call that is: a copy event must set its data before it returns,
-   * and the subtrees live in the main process. Throws what the main process
-   * threw.
+   * (docs/plans/rows-on-the-clipboard.md). Synchronous on purpose, as only
+   * the boot read of the settings is besides: a copy event must set its data
+   * before it returns, and the subtrees live in the main process. Throws
+   * what the main process threw.
    */
   copyRowsSync(request: unknown): unknown {
     const reply = ipcRenderer.sendSync('aleph:copy-rows-sync', request) as
@@ -188,7 +188,16 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:theme-changed', listener)
   },
 
-  /** The workspace's own settings, in its folder (docs/plans/workspace-settings.md). */
+  /**
+   * The workspace's own settings, in its folder (docs/plans/workspace-settings.md),
+   * as the window boots: synchronous, so the colours and the text apply
+   * before its first paint (docs/plans/v2-self-contained-workspace.md). The
+   * defaults with no workspace open.
+   */
+  workspaceSettingsSync(): unknown {
+    return ipcRenderer.sendSync('aleph:workspace-settings-sync')
+  },
+  /** The same, read again from the folder: a window's focus asks for a sync's change. */
   getWorkspaceSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_workspace_settings'),
   setWorkspaceSettings: (patch: Record<string, unknown>): Promise<unknown> =>
     ipcRenderer.invoke('aleph:set_workspace_settings', patch),
@@ -201,7 +210,7 @@ const api = {
   /** macOS's character picker, for the workspace's emoji. */
   showEmojiPanel: (): Promise<void> => ipcRenderer.invoke('aleph:show_emoji_panel'),
 
-  /** Custom shortcuts (K2): the keys the person changed, by action. */
+  /** Custom shortcuts (K2): the keys the person gave the global actions, this Mac's, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
   onKeymapChanged(callback: (keymap: Record<string, string | null>) => void): () => void {
@@ -210,19 +219,15 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
 
-  /** Web embeds (MD3): each site's answer, a link's preview, and whether to ask about it. */
-  getPreviewSites: (): Promise<Record<string, boolean>> => ipcRenderer.invoke('aleph:get_preview_sites'),
-  setPreviewSite: (site: string, answer: boolean | null): Promise<void> =>
+  /**
+   * Web embeds (MD3): a site's answer and whether to ask about a link, kept
+   * in the workspace's settings, each answering with them; a link's preview.
+   */
+  setPreviewSite: (site: string, answer: boolean | null): Promise<unknown> =>
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
   linkOffer: (url: string): Promise<boolean> => ipcRenderer.invoke('aleph:link_offer', url),
-  getPreviewReadAhead: (): Promise<boolean> => ipcRenderer.invoke('aleph:get_preview_read_ahead'),
-  setPreviewReadAhead: (on: boolean): Promise<void> => ipcRenderer.invoke('aleph:set_preview_read_ahead', on),
-  onPreviewSitesChanged(callback: (sites: Record<string, boolean>) => void): () => void {
-    const listener = (_e: unknown, sites: Record<string, boolean>) => callback(sites)
-    ipcRenderer.on('aleph:preview-sites-changed', listener)
-    return () => ipcRenderer.removeListener('aleph:preview-sites-changed', listener)
-  },
+  setPreviewReadAhead: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:set_preview_read_ahead', on),
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

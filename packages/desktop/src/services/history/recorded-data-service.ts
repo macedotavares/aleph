@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, KeepTrailRequest, ReplaceTrailPathRequest, SidebarSettings, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, KeepTrailRequest, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -497,8 +497,6 @@ export class RecordedLocalDataService implements LocalDataService {
   getRecordActivity() { return this.raw.getRecordActivity() }
   setRecordActivity(on: boolean) { return this.raw.setRecordActivity(on) }
   listRecentNodes(limit: number) { return this.raw.listRecentNodes(limit) }
-  getSidebarSettings() { return this.raw.getSidebarSettings() }
-  setSidebarSettings(settings: SidebarSettings) { return this.raw.setSidebarSettings(settings) }
   historyVersions(blockId: string) { return this.raw.historyVersions(blockId) }
   historyOpen(commit: string, blockId: string) { return this.raw.historyOpen(commit, blockId) }
   historyClose() { return this.raw.historyClose() }

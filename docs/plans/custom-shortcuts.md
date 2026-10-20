@@ -39,7 +39,10 @@ After K1, whose list of actions it reads.
   before the window. The list shows it, its button disabled.
 - **Where they live**: app data (`app-preferences.json`, `keymap`), the
   person's keys wherever they work, read by every window, and by quick
-  capture's global key (W2) later.
+  capture's global key (W2) later. Since V2 (2026-10-20,
+  `docs/plans/v2-self-contained-workspace.md`) the keymap is the
+  workspace's, in `.aleph/settings.json`, and only the global keys stay in
+  app data.
 - **The brackets**: a key named by a symbol (`[`, `.`) matches the
   character the layout types, with or without Option, which is how a
   Portuguese layout types `[` (Option+8). Back and Forward's own handler

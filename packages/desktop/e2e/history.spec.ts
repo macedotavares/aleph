@@ -2,7 +2,9 @@
 // app's own git, shipped in Resources, commits every version of the org file
 // to a repo in app data. An edit, then a quit: the last version names the
 // block, and holds the file as Aleph left it. A relaunch with nothing new
-// adds no version.
+// adds no version. And the folder carries a copy (V2,
+// docs/plans/v2-self-contained-workspace.md): a relaunch with fresh app data
+// finds every version in `.aleph/history.bundle`.
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -47,6 +49,32 @@ test('an edit, then a quit, is a version that names the block', async () => {
     await ws.relaunch()
     await ws.app.close()
     expect(git('log', '--format=%s', 'main').trim().split('\n')).toHaveLength(subjects.length)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a relaunch with fresh app data finds every version in the folder’s copy', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    // The open's versions: the file as found, then what the open wrote.
+    await ws.app.close()
+    const workspaces = join(ws.dir, 'userdata', 'workspaces')
+    const repo = join(workspaces, readdirSync(workspaces)[0]!, 'history.git')
+    const git = (...args: string[]) =>
+      execFileSync(GIT, args, { env: { GIT_DIR: repo, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }, encoding: 'utf8' })
+    const versions = git('log', '--format=%H %s', 'main')
+    expect(versions.trim().split('\n').length).toBeGreaterThan(1)
+    // Written at quit, after the last commit: its branch is the repo's.
+    const bundle = join(ws.dir, '.aleph', 'history.bundle')
+    expect(git('bundle', 'list-heads', bundle)).toContain(`${git('rev-parse', 'main').trim()} refs/heads/main`)
+    // Built in app data and renamed in: no lock and no temporary file in the folder.
+    expect(readdirSync(join(ws.dir, '.aleph')).filter(name => /\.(lock|tmp)$/.test(name))).toEqual([])
+
+    // The index and the repo go with app data; the folder brings the versions back.
+    await ws.reopen()
+    await ws.app.close()
+    expect(git('log', '--format=%H %s', 'main')).toBe(versions)
   } finally {
     await ws.close()
   }

@@ -11,16 +11,30 @@
 // nothing is written after a failed load, because writing an index that does
 // not hold the file would replace the user's notes. The old index stays as it
 // was, too.
+//
+// What a load can't rebuild, the trash list, graph positions and image
+// widths, has a copy in the workspace folder's `.aleph/` (V2,
+// docs/plans/v2-self-contained-workspace.md). Every open reconciles the two
+// by the rules in `workspace-files.ts`: a kept index in place, a rebuild by
+// seeding the result before its load, so the load's passes see the trash.
 
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { existsSync, readFileSync, renameSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { compactUnwritten, needsRebuild, settleFieldSources, settleTrails } from './org-sync/compact.js'
 import { serializeWorkspace, syncWorkspace } from './org-sync/sync.js'
 import { hashText, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
+import {
+  readCopies,
+  readRecords,
+  reconcileKept,
+  seedCopies,
+  settleCopies,
+  type LocalCopies,
+} from './workspace-files.js'
 
 /**
  * How the open went. `kept`: the index as it was. `recovered`: the open
@@ -51,7 +65,11 @@ export interface OpenOptions {
    * committed before the open writes it, and after an edit made outside
    * Aleph, Aleph's version first when the index held one the file lacks.
    */
-  history?: { record(text: string, writer: HistoryWriter): void }
+  history?: {
+    record(text: string, writer: HistoryWriter): void
+    /** Its last version came from the folder's bundle (V2): it was written elsewhere. */
+    readonly fromBundle?: boolean
+  }
   now?: () => number
 }
 
@@ -72,6 +90,9 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   } catch (error) {
     return { ok: false, error }
   }
+  // The folder's copies, read once for the open's rules (V2).
+  const folder = dirname(orgPath)
+  const copies = readCopies(folder, now())
 
   // The file as found goes into the history once, before anything writes it.
   const found = content
@@ -83,8 +104,8 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   }
 
   let kept: Database | null = null
-  // An index at a version this build doesn't read is rebuilt, with what
-  // lives only in it read straight off its tables.
+  // An index at a version this build doesn't read is rebuilt, with what a
+  // load can't rebuild read straight off its tables.
   let stale: LocalState | null = null
   if (existsSync(join(dir, DB_FILENAME))) {
     try {
@@ -134,7 +155,13 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
-            return done(kept, path)
+            // The folder's copies, reconciled in place. A trash list that
+            // changed for a block the index holds takes the load's passes:
+            // the index is rebuilt.
+            if (reconcileKept(kept, copies)) {
+              settleCopies(kept, folder, copies, now())
+              return done(kept, path)
+            }
           }
         }
       }
@@ -143,8 +170,11 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
     }
   }
 
-  recordFound('aleph')
-  const local = kept === null ? stale : readLocalState(kept)
+  // A history read in from the folder's bundle holds no word of what Aleph
+  // last wrote here: a file that differs from its last version changed
+  // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md).
+  recordFound(opts.history?.fromBundle === true ? 'outside' : 'aleph')
+  const local = (kept === null ? stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   try {
     kept?.close()
   } catch {
@@ -153,7 +183,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
 
   let db: Database
   try {
-    db = rebuildInto(dir, content, opts.load, local)
+    db = rebuildInto(dir, content, opts.load, { ...local, ...seedCopies(local, copies) })
   } catch (error) {
     return { ok: false, error }
   }
@@ -164,6 +194,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
+  settleCopies(db, folder, copies, now())
   return done(db, 'rebuilt')
 }
 
@@ -173,13 +204,10 @@ function writeAndRecord(db: Database, orgPath: string, build: string, now: numbe
   return text
 }
 
-/** What lives only in the index: the trash list, the graph's node
- *  positions, and image rows' resized widths (A2); and the placements' ids,
- *  which a load mints afresh. */
-interface LocalState {
-  trash: Array<{ block_id: string; trashed_at: number }>
-  positions: Array<{ node_id: string; x: number; y: number; updated_at: number }>
-  assetWidths: Array<{ block_id: string; path: string; width: number; updated_at: number }>
+/** What a load can't rebuild: the trash list, the graph's node positions,
+ *  and image rows' resized widths (A2), with the record of their copies in
+ *  the folder (V2); and the placements' ids, which a load mints afresh. */
+interface LocalState extends LocalCopies {
   /**
    * The windows key each row by its placement's id, and so do a row's
    * collapse state and the undo steps: a rebuild that kept them would
@@ -189,6 +217,9 @@ interface LocalState {
    */
   placements: Array<{ id: string; block_id: string; parent_id: string | null }>
 }
+
+/** No old index, or one that can't be read: the folder's copies alone. */
+const NO_LOCAL_STATE: LocalState = { trash: [], positions: [], assetWidths: [], records: new Map(), placements: [] }
 
 function readLocalState(db: Database): LocalState | null {
   try {
@@ -200,10 +231,11 @@ function readLocalState(db: Database): LocalState | null {
       assetWidths: db
         .prepare('SELECT block_id, path, width, updated_at FROM asset_widths')
         .all() as LocalState['assetWidths'],
+      records: readRecords(db),
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
     }
   } catch (err) {
-    console.error('[startup] the old index could not be read; its trash list and graph positions go:', err)
+    console.error('[startup] the old index could not be read; its trash list, graph positions and widths come from the folder alone:', err)
     return null
   }
 }
@@ -215,7 +247,7 @@ function readStaleLocalState(path: string): LocalState | null {
     db = new Sqlite(path, { readonly: true })
     return readLocalState(db)
   } catch (err) {
-    console.error('[startup] the old index could not be read; its trash list and graph positions go:', err)
+    console.error('[startup] the old index could not be read; its trash list, graph positions and widths come from the folder alone:', err)
     return null
   } finally {
     db?.close()
@@ -244,31 +276,29 @@ function rebuildInto(
   dir: string,
   content: string,
   load: OpenOptions['load'],
-  local: LocalState | null,
+  local: LocalState,
 ): Database {
   const fresh = `${DB_FILENAME}.new`
   removeIndex(dir, fresh)
   const db = openDatabase(dir, fresh)
   try {
-    if (local !== null) {
-      // The trash list names blocks the load has not made yet.
-      db.pragma('foreign_keys = OFF')
-      db.transaction(() => {
-        const trash = db.prepare('INSERT OR IGNORE INTO trash (block_id, trashed_at) VALUES (?, ?)')
-        for (const r of local.trash) trash.run(r.block_id, r.trashed_at)
-        const position = db.prepare(
-          'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)',
-        )
-        for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
-        const width = db.prepare(
-          'INSERT OR IGNORE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)',
-        )
-        for (const r of local.assetWidths) width.run(r.block_id, r.path, r.width, r.updated_at)
-      })()
-      db.pragma('foreign_keys = ON')
-    }
+    // The trash list names blocks the load has not made yet.
+    db.pragma('foreign_keys = OFF')
+    db.transaction(() => {
+      const trash = db.prepare('INSERT OR IGNORE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+      for (const r of local.trash) trash.run(r.block_id, r.trashed_at)
+      const position = db.prepare(
+        'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)',
+      )
+      for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
+      const width = db.prepare(
+        'INSERT OR IGNORE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)',
+      )
+      for (const r of local.assetWidths) width.run(r.block_id, r.path, r.width, r.updated_at)
+    })()
+    db.pragma('foreign_keys = ON')
     load(db, content)
-    if (local !== null) keepPlacementIds(db, local.placements)
+    keepPlacementIds(db, local.placements)
     db.close()
   } catch (err) {
     try {

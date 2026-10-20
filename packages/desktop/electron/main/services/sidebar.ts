@@ -7,17 +7,13 @@
 // Trash. With the log off (Settings › Storage › Record activity), Recent
 // holds what it had.
 //
-// The settings are the workspace's: `sidebar.json` beside its index in app
-// data, until workspace settings move them into its `.aleph/` folder.
+// The settings are the workspace's, in its `.aleph/settings.json`
+// (`../workspace-settings.ts`), kept and read as the rest of its settings.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { ANCHOR_BLOCK_IDS, readSidebarSettings, type BlockWithPlacement, type SidebarSettings } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, type BlockWithPlacement } from '@aleph/shared'
 import { getBlockRows } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
-
-const FILE_NAME = 'sidebar.json'
 
 /** Views read at a time, newest first, while Recent fills. */
 const PAGE = 64
@@ -53,23 +49,4 @@ export function recentNodes(ctx: Ctx, limit: number): BlockWithPlacement[] {
     const row = rows.get(id)
     return row === undefined ? [] : [row]
   })
-}
-
-/** The workspace's sidebar settings, or the defaults. */
-export function getSidebarSettings(ctx: Ctx): SidebarSettings {
-  if (ctx.indexDir === undefined) return readSidebarSettings(null)
-  const path = join(ctx.indexDir, FILE_NAME)
-  if (!existsSync(path)) return readSidebarSettings(null)
-  try {
-    return readSidebarSettings(JSON.parse(readFileSync(path, 'utf8')))
-  } catch {
-    return readSidebarSettings(null)
-  }
-}
-
-/** Keep the workspace's sidebar settings, read back as stored. */
-export function setSidebarSettings(ctx: Ctx, settings: SidebarSettings): SidebarSettings {
-  const clean = readSidebarSettings(settings)
-  if (ctx.indexDir !== undefined) writeFileSync(join(ctx.indexDir, FILE_NAME), `${JSON.stringify(clean, null, 2)}\n`, 'utf8')
-  return clean
 }

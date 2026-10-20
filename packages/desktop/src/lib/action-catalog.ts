@@ -13,11 +13,6 @@ export interface CatalogAction {
   keys?: string
   /** The keys belong to the app menu, which takes them before the window: not rebindable. */
   fixed?: boolean
-  /**
-   * The keys work in every app, held by the main process (quick capture,
-   * W2): they need Cmd, Ctrl or Option, or are an F key.
-   */
-  global?: boolean
 }
 
 export const ACTION_CATALOG: readonly CatalogAction[] = [
@@ -90,7 +85,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', fixed: true },
   { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab' },
   { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab' },
-  { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS, global: true },
+  { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS },
   { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z' },
   { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z' },
 ]

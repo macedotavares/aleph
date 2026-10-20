@@ -49,10 +49,25 @@ export function isAppearanceSettings(value: unknown): value is AppearanceSetting
   )
 }
 
+const isRecord = (raw: unknown): raw is Record<string, unknown> =>
+  raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+
+/**
+ * The colours as stored, read safely. A knob the record was saved without
+ * takes its default (the depth came after the first records, 2026-10-19);
+ * one that isn't understood gives the designed palette.
+ */
+export function readAppearanceSettings(raw: unknown): AppearanceSettings {
+  const merged: unknown = isRecord(raw) ? { ...DEFAULT_APPEARANCE, ...raw } : raw
+  if (!isAppearanceSettings(merged)) return { ...DEFAULT_APPEARANCE }
+  const { chromeHue, chromeSat, chromeDepth, accentHue, accentSat } = merged
+  return { chromeHue, chromeSat, chromeDepth, accentHue, accentSat }
+}
+
 /**
  * Text settings (E2, docs/plans/text-settings.md): the face of what you
  * write, the text size and the page's width, each a step, each a token.
- * View state, kept on this machine.
+ * The workspace's, kept in its settings (docs/plans/v2-self-contained-workspace.md).
  */
 export type TextFace = 'default' | 'serif' | 'mono'
 export type TextSize = 'small' | 'default' | 'large'
@@ -74,4 +89,11 @@ export function isTextSettings(v: unknown): v is TextSettings {
     (s['size'] === 'small' || s['size'] === 'default' || s['size'] === 'large') &&
     (s['width'] === 'standard' || s['width'] === 'wide' || s['width'] === 'full')
   )
+}
+
+/** The text settings as stored, read safely: a step left out takes its default; one not understood gives the defaults. */
+export function readTextSettings(raw: unknown): TextSettings {
+  const merged: unknown = isRecord(raw) ? { ...DEFAULT_TEXT_SETTINGS, ...raw } : raw
+  if (!isTextSettings(merged)) return { ...DEFAULT_TEXT_SETTINGS }
+  return { face: merged.face, size: merged.size, width: merged.width }
 }

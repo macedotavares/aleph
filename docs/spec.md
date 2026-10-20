@@ -323,10 +323,11 @@ writes over an edit made outside. The phone never writes the file
 (phase 2), and multiplayer has to settle what the file means for shared
 blocks (phase 4).
 
-**What lives only in SQLite.** The trash list, the graph's node positions and
-the schema version survive a rebuild, and the record of the file describes
-it. They are local conveniences; losing the index loses them and nothing
-else.
+**What the index keeps beside the file.** The trash list, the graph's node
+positions and image widths survive a rebuild. Since V2 (phase 2) each has a
+copy in the folder's `.aleph/`, written whole and reconciled at every open, so
+a new Mac or a moved folder finds them, and losing the index loses nothing.
+The schema version and the record of the file describe the index itself.
 
 ### 3.3 Two Layers, Clean Interface
 
@@ -488,9 +489,12 @@ at its root plus whatever Aleph writes beside it (since 2026-10-02, V1,
 `docs/plans/workspace-vault.md`); the folder is the unit to move, sync and
 back up, and one is open at a time. What lives in the folder is what should
 survive sync, backup and restore; derived and machine-local state stays in
-app data. Phase 2 opens with V2, which moves everything the user made or
-chose into the folder: Settings, History as one bundle file, the trash,
-graph positions, image widths and the activity log (roadmap, phase 2).
+app data. Since V2 (phase 2's first stage,
+`docs/plans/v2-self-contained-workspace.md`) the folder carries everything
+the user made or chose, in a hidden `.aleph/`: the workspace's settings,
+History as one bundle file, and copies of the trash list, graph positions
+and image widths. The index, the vectors and the activity log stay in app
+data.
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
   dialog naming a new folder, which gets `<Name>.org` inside), "Open
@@ -514,10 +518,15 @@ graph positions, image widths and the activity log (roadmap, phase 2).
   a lock left by a crash is taken over.
 - **The workspace's own settings** live in `.aleph/settings.json` in its
   folder, carried with it (since 2026-10-20,
-  `docs/plans/workspace-settings.md`): for now its name, which stands apart
-  from its folder's and shows in the switcher, the recent workspaces and the
-  window's title, and an emoji beside it, both set in Settings › Workspace.
-  A key at its default isn't written; History versions the org file alone.
+  `docs/plans/workspace-settings.md`): its name, which stands apart from its
+  folder's and shows in the switcher, the recent workspaces and the window's
+  title, and an emoji beside it, both set in Settings › Workspace; and since
+  V2 the colours, the text settings, spellcheck, Calendar's continuous
+  scrolling, the previews' answers, the shortcuts but the global keys, and
+  the Sidebar page. The theme, the global keys and Record activity stay this
+  Mac's. They apply before the window's first paint, and a workspace with no
+  settings starts from the open one's. A key at its default isn't written;
+  History versions the org file alone.
 - **The switcher** in the sidebar lists up to five recent workspaces, each
   with its own name and emoji, the open one ticked, with Show in Finder and Remove on hover, then
   "New workspace…" and "Open…". A switch saves the choice, writes what is
@@ -525,13 +534,16 @@ graph positions, image widths and the activity log (roadmap, phase 2).
   which reloads; there is no relaunch (P1).
 - **App data** lives in the user-data directory (on macOS,
   `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
-  folder and the recents), `app-preferences.json` (Record activity, §11.15),
+  folder and the recents), `app-preferences.json` (Record activity, §11.15, and the global keys),
   `workspaces/<key>/` (one per recent workspace: its index, `index.db`; its
-  semantic vectors, `vectors.db`; its activity log, `activity.db`;
+  semantic vectors, `vectors.db`; its activity log, `activity.db`; History's
+  repo, `history.git`, rebuilt from the folder's bundle when it is missing;
   `workspace.json`, naming its folder and file; `last-open.json`, how the
   last open went), and crash and startup logs. `<key>` is a hash of the
-  workspace folder's real path. A workspace that leaves the recents takes
-  its index folder with it.
+  workspace folder's real path, so a moved folder gets a new key: its index
+  and vectors rebuild, its activity log starts empty, and the rest comes
+  from `.aleph/`. A workspace that leaves the recents takes its index folder
+  with it, and its `history.git` stays.
 - **The index** is kept per workspace and caught up with the file at each
   open (§3.2). One that won't open is deleted and built again. A file that
   won't load is left exactly as it was, and so is the old index: the app
@@ -597,8 +609,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   else, no text, children or note, goes with it, one undoable step) and a
   right-edge thumb that
   drags the width between a minimum and the row's width. Widths persist
-  per block and image in SQLite beside graph positions, a local
-  convenience. Its kind is the file's: an image; a PDF's first page, drawn
+  per block and image in the index beside graph positions, with a copy in
+  `.aleph/image-widths.json` (V2). Its kind is the file's: an image; a PDF's first page, drawn
   by pdf.js on paper white, a click opening the whole PDF in Aleph's own
   viewer in place (MD2, 2026-10-15, `docs/plans/media-figures.md`: pdf.js's
   component viewer under Aleph's chrome, with search, zoom and thumbnails;
@@ -647,8 +659,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   known from its address; a site said no to is never read. Settings ›
   Previews › Read pages before asking (on by default) turns the read off,
   and then the question comes unread and nothing is fetched from a site
-  before a yes. The answer is kept in app data and listed in Settings ›
-  Previews, a switch per site, where it changes or is forgotten (the
+  before a yes. The answer is the workspace's, kept in its settings
+  (V2), and listed in Settings › Previews, a switch per site, where it changes or is forgotten (the
   trash beside it). Quick capture's draft shows no embed. The main
   process fetches a card's page and image (6 s, 1 MB and 2 MB at most) and
   hands the image over as data, so the window reaches no site but a
@@ -674,8 +686,10 @@ that holds pills or chips puts their canonical syntax on the clipboard
 
 Bring your own sync. The org file can sit in any folder that iCloud, Dropbox,
 Syncthing or git keeps in step, and each device builds its own index from it.
-It is safe while one machine runs Aleph at a time: Aleph neither watches the
-file nor checks it before writing. On one machine the workspace lock keeps a
+It is safe while one machine runs Aleph at a time. Aleph reloads a file
+changed outside it and never writes over one (LR1), and reconciles the copies
+in `.aleph/` at each open (V2), but two Macs with the workspace open at once
+race on the trash and the graph's layout. On one machine the workspace lock keeps a
 second copy off it (§4.2); across machines, nothing does. The phone reads a snapshot the desktop writes
 into the synced folder and sends its captures in files of their own (phase
 2, §9.7). Aleph-managed sync, once
@@ -1397,7 +1411,7 @@ tags, values, or a link to it.
   reads it. Choosing another opening view is not built. In the continuous
   mode (below) opening makes no day.
 - **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
-  Calendar, off by default and kept on this Mac: the Calendar's own page is
+  Calendar, off by default and kept in the workspace's settings: the Calendar's own page is
   every date in one list, newest first, opening with today's heading under
   the trail, a week of days ahead above it. Past that week the list holds
   only the days that exist, each under a line saying how far ahead it is
@@ -2001,7 +2015,9 @@ it, and at its right when it went; its rows open under it, read-only, to
 see what you are deleting. The trash list keeps only ids and times: the
 next open drops a trashed block's rows, and the view reads each one back
 from history (§8.5), from the newest version of the file that holds its
-`:ID:`. A block stays until it is deleted for good or the trash is emptied.
+`:ID:`. The list has a copy in `.aleph/trash.json` and History travels in the
+folder's bundle (V2), so another Mac lists and restores the same blocks. A
+block stays until it is deleted for good or the trash is emptied.
 While the list is read, a line says so, with how many blocks are back from
 history so far; "The trash is empty" shows only once the list is known
 empty.
@@ -2099,7 +2115,10 @@ Designed, and in no phase yet.
   around an edit made outside Aleph, and at quit and at a switch. Each
   names its writer, Aleph or an edit outside it, and the blocks and pages it
   changed; a block's versions are the commits that name it, kept with no
-  cap. Leaving the recents keeps a workspace's history. **A node's
+  cap. Leaving the recents keeps a workspace's history. The folder carries
+  every version as one file, `.aleph/history.bundle`, written at quit, at a
+  switch and every 30 minutes; an open with no repo, on a new Mac or after a
+  move, rebuilds it from the bundle (V2). **A node's
   history** (H2, 2026-10-08): "History" on a row's menu or the title's
   shows the node's page as it was at each version, read-only, under a bar
   (Older, Newer, every version by day, Restore, Close); links in it stay in
@@ -3500,12 +3519,12 @@ another. The twelve tag colours keep their fixed values and names under any
 chrome; only their derived washes follow the surface. Edits preview live and persist only on
 Save; closing discards what was not saved. "Use defaults" stages the
 designed palette; "Revert" returns to the last save. The theme applies at
-once, as a discrete setting. The choice persists locally, like the theme,
-and never enters the org file
+once, as a discrete setting. The colours are the workspace's, kept in its
+settings (V2), the theme this Mac's; neither enters the org file
 (`docs/plans/appearance-settings.md`).
 
 **Text settings** (E2, 2026-10-09, `docs/plans/text-settings.md`), in the
-same section, each a step that applies at once and stays on this machine:
+same section, each a step that applies at once, kept in the workspace's settings (V2):
 Font, the face of what you write (rows, titles and notes; the chrome keeps
 the UI's): Default (SF Pro), Serif (New York) or Mono (IBM Plex Mono);
 Text size, Small, Default or Large, the body at 14, 15 or 17px with every
@@ -3623,8 +3642,9 @@ in stage N3.
 
 The org file is the primary export. A user can copy or move it at any time,
 and read it in Emacs or any Org tool. Aleph rewrites it after each burst of
-edits, and at a launch that rebuilt the index, in its own canonical layout. The graph's layout, the
-trash list and view state (collapse, sidebar width, theme) are not in it.
+edits, and at a launch that rebuilt the index, in its own canonical layout. The graph's layout,
+the trash list and the workspace's settings live beside it in `.aleph/` (V2); view state
+(collapse, sidebar width, theme) stays on the Mac.
 
 ### 15.2 Manual Export (X1, deferred 2026-09-30)
 

@@ -111,7 +111,7 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
   const ws = await launchWith(CALENDAR)
   const { page } = ws
   try {
-    await page.evaluate(() => localStorage.setItem('aleph.calendarContinuous', 'true'))
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ calendar: { continuous: true } }))
     await page.reload()
     const today = page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: 'Today' }) })
     await expect(today).toBeVisible()

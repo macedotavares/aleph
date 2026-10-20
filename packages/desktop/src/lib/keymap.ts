@@ -1,6 +1,10 @@
 // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): the keys the person
 // gave each action, over the catalog's defaults, and how a key press is
-// read against them.
+// read against them. A global action's keys (quick capture's, which work in
+// every app) are this Mac's, in app data; every other action's are the
+// workspace's, in its settings (docs/plans/v2-self-contained-workspace.md).
+// A workspace's action can't take keys a global action holds, and Reset all
+// leaves those alone: a binding in one workspace changes no other.
 //
 // Keys are written `Mod+Shift+K`: `Mod` is Cmd on the Mac and Ctrl
 // elsewhere. A letter matches its key on the layout, or its place; a digit
@@ -9,76 +13,97 @@
 // a Portuguese layout types `[` (Option+8): Cmd+[ is Cmd+Option+8 there.
 
 import { useSyncExternalStore } from 'react'
-import type { Keymap } from '@aleph/shared'
+import { isGlobalAction, splitKeymap, type Keymap } from '@aleph/shared'
 import { getKeymap, onKeymapChanged, setKeymap } from './ipc.js'
 import { IS_MAC, isModKey } from './keys.js'
 import { ACTION_CATALOG, catalogAction } from './action-catalog.js'
+import { changeWorkspaceSettings, subscribeWorkspaceSettings, workspaceSettings } from './workspace-settings.js'
 
-let overrides: Keymap = {}
-let version = 0
+/** This Mac's keys for the global actions. */
+let macKeys: Keymap = {}
 const listeners = new Set<() => void>()
 
-function changed(next: Keymap): void {
-  overrides = next
-  version += 1
+function setMacKeys(next: Keymap): void {
+  macKeys = splitKeymap(next).global
   for (const l of listeners) l()
 }
 
 let listening = false
 
 /**
- * Read the person's keys from app data, once at start, and take the keys
- * set in another window as they change (2026-10-11: quick capture kept the
- * keys it opened with).
+ * Read this Mac's keys for the global actions from app data, once at start,
+ * and take the keys set in another window as they change (2026-10-11: quick
+ * capture kept the keys it opened with). The workspace's come with its
+ * settings.
  */
 export async function loadKeymap(): Promise<void> {
   if (!listening) {
     listening = true
-    onKeymapChanged(changed)
+    onKeymapChanged(setMacKeys)
   }
-  changed(await getKeymap())
+  setMacKeys(await getKeymap())
 }
 
-/** The keys the person changed. */
+let merged: { shortcuts: Keymap; mac: Keymap; keymap: Keymap } | null = null
+
+/** The keys the person changed: the workspace's, and this Mac's for the global actions. */
 export function currentOverrides(): Keymap {
-  return overrides
+  const shortcuts = workspaceSettings().shortcuts
+  if (merged === null || merged.shortcuts !== shortcuts || merged.mac !== macKeys) {
+    merged = { shortcuts, mac: macKeys, keymap: { ...shortcuts, ...macKeys } }
+  }
+  return merged.keymap
 }
 
 /**
  * Give `id` new keys (`null` for none), or its default back (`undefined`).
- * Keys another action has are taken from it: it has none until reset.
- * Returns the action that lost them.
+ * Keys another action of its own kind has are taken from it: it has none
+ * until reset. A workspace's action is refused keys a global action holds,
+ * and a global action takes none from a workspace's. Returns the action that
+ * lost them.
  */
 export function bindKeys(id: string, keys: string | null | undefined): string | null {
-  const next: Keymap = { ...overrides }
+  const global = isGlobalAction(id)
+  if (!global && keys !== undefined && keys !== null && globalHolder(keys) !== null) return null
+  const next: Keymap = { ...(global ? macKeys : workspaceSettings().shortcuts) }
   let took: string | null = null
   if (keys !== undefined && keys !== null) {
     for (const other of allIdsWithKeys(keys)) {
-      if (other === id) continue
+      if (other === id || isGlobalAction(other) !== global) continue
       next[other] = null
       took = other
     }
   }
   if (keys === undefined || keys === catalogAction(id)?.keys) delete next[id]
   else next[id] = keys
-  changed(next)
-  void setKeymap(next).catch((err: unknown) => console.error('keymap not saved', err))
+  if (global) {
+    setMacKeys(next)
+    void setKeymap(next).catch((err: unknown) => console.error('keymap not saved', err))
+  } else {
+    void changeWorkspaceSettings({ shortcuts: next })
+  }
   return took
 }
 
-/** Every action back to its default keys. */
+/** Every action back to its default keys, but the global actions': theirs are this Mac's. */
 export function resetKeymap(): void {
-  changed({})
-  void setKeymap({}).catch((err: unknown) => console.error('keymap not saved', err))
+  void changeWorkspaceSettings({ shortcuts: {} })
 }
 
 /** The keys `id` answers to now: the person's, else `fallback` or its default. */
 export function effectiveKeys(id: string, fallback?: string): string | undefined {
+  const overrides = currentOverrides()
   if (Object.hasOwn(overrides, id)) return overrides[id] ?? undefined
   return fallback ?? catalogAction(id)?.keys
 }
 
+/** The global action holding `keys` on this Mac, which takes them before any window; null for none. */
+export function globalHolder(keys: string): string | null {
+  return allIdsWithKeys(keys).find(isGlobalAction) ?? null
+}
+
 function allIdsWithKeys(keys: string): string[] {
+  const overrides = currentOverrides()
   const ids = new Set<string>()
   for (const [id, k] of Object.entries(overrides)) if (k !== null && sameKeys(k, keys)) ids.add(id)
   // A default the person hasn't changed counts too.
@@ -89,15 +114,18 @@ function defaultsWith(keys: string): string[] {
   return ACTION_CATALOG.filter((a) => a.keys !== undefined && sameKeys(a.keys, keys)).map((a) => a.id)
 }
 
-/** Re-render on a change of keys. */
-export function useKeymapVersion(): number {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l)
-      return () => listeners.delete(l)
-    },
-    () => version,
-  )
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  const stop = subscribeWorkspaceSettings(listener)
+  return () => {
+    listeners.delete(listener)
+    stop()
+  }
+}
+
+/** The keys the person changed, as `currentOverrides`; re-renders on a change, in any window. */
+export function useKeymap(): Keymap {
+  return useSyncExternalStore(subscribe, currentOverrides)
 }
 
 // --- reading a key press --------------------------------------------------------

@@ -394,8 +394,7 @@ function SidebarFolded() {
  * 2026-10-18). Each hides itself while it has nothing to list.
  */
 function SidebarLists() {
-  const { settings, loaded } = useSidebarSettings()
-  if (!loaded) return null
+  const { settings } = useSidebarSettings()
   return (
     <>
       {settings.sections.map(({ id, shown }) => {

@@ -1,7 +1,8 @@
 // The Trash (TV1, docs/plans/trash-view.md): a trashed row listed with where
 // it was, its rows opening under it read-only, restored to its place with
 // one undo step; after a relaunch, read back from history; deleted for good,
-// and the trash emptied.
+// and the trash emptied; with the app's data gone, listed from the folder's
+// copy and read back through History's bundle (V2).
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,14 +11,14 @@ import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
-const NOTE = 'tw000000-0000-4000-a000-000000000001'
+const NOTE = 'af000000-0000-4000-a000-000000000001'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** A note to lose
 ${drawer(NOTE)}**** a row under it
-${drawer('tw000000-0000-4000-a000-000000000002')}*** The next one
-${drawer('tw000000-0000-4000-a000-000000000003')}`
+${drawer('af000000-0000-4000-a000-000000000002')}*** The next one
+${drawer('af000000-0000-4000-a000-000000000003')}`
 
 const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 
@@ -93,19 +94,40 @@ test('after a relaunch the trash reads it back from history; Delete for good and
   }
 })
 
+// V2 (docs/plans/v2-self-contained-workspace.md): the folder carries the
+// trash list in `.aleph/trash.json` and History in its bundle, so a new Mac
+// or a moved folder, with no index and no repo, lists the row and restores it.
+test('with the app’s data gone, the folder’s copy lists the row, and Restore puts it back', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    await trashTheNote(ws)
+    const page = await ws.reopen()
+    await gotoSection(page, 'Trash')
+    const entry = page.locator('.trash-entry')
+    await expect(entry).toHaveCount(1)
+    await expect(entry.locator('.block-editor-input').first()).toHaveText('A note to lose')
+    await entry.getByRole('button', { name: 'Restore' }).click()
+    await expect(page.locator('.trash-empty')).toBeVisible()
+    await expect.poll(() => readOrg(ws)).toContain(NOTE)
+    await expect.poll(() => readFileSync(join(ws.dir, '.aleph', 'trash.json'), 'utf8')).toBe('{}\n')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a trashed row keeps its text beside its actions, with its embed and note on lines below', async () => {
   // A row that is one web link, with a note under it: in the Trash the
   // text and the actions share the first line, and the embed's question
   // and the note take full lines under the text, as in the outline. With
   // the row set to `nowrap` the embed stayed on the text's line and the
   // text wrapped a character a line (your report, 2026-10-09).
-  const LINK = 'tw000000-0000-4000-a000-000000000009'
+  const LINK = 'af000000-0000-4000-a000-000000000009'
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** https://www.youtube.com/watch?v=aaaaaaaaaaa
 ${drawer(LINK)}A note under the link.
 *** The next one
-${drawer('tw000000-0000-4000-a000-000000000003')}`
+${drawer('af000000-0000-4000-a000-000000000003')}`
   const ws = await launchWith(source)
   const { page } = ws
   try {

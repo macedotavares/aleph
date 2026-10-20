@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { loadWorkspace } from './org-sync/load.js'
+import { syncWorkspace } from './org-sync/sync.js'
+import { recordOrgFile } from './org-file-state.js'
+import { openWorkspaceIndex } from './open-workspace.js'
+import { setAssetWidth } from './services/asset-widths.js'
+import { saveGraphPositions } from './services/graph.js'
+import { trashBlock } from './services/trash.js'
+import { WorkspaceCopies } from './workspace-files.js'
 import { pruneWorkspaceIndexes, workspaceIndexDir, workspaceKey } from './workspace-index.js'
 
 function withRoot<T>(fn: (root: string) => T): T {
@@ -48,6 +57,53 @@ describe('a workspace’s index folder', () => {
       pruneWorkspaceIndexes(data, [a])
       expect(existsSync(dirA)).toBe(true)
       expect(existsSync(dirB)).toBe(false)
+    })
+  })
+
+  // V2: what a load can't rebuild has its copy in the workspace folder.
+  it('leaves the trash list, positions and widths to the folder when it goes', () => {
+    withRoot(root => {
+      const NOTE = 'aa000000-0000-4000-a000-000000000001'
+      const KEPT = 'aa000000-0000-4000-a000-000000000002'
+      const h = (lvl: number, title: string, id: string) =>
+        `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-20 Tue 09:00]\n:END:\n`
+      const data = join(root, 'data')
+      const ws = join(root, 'Notes')
+      const org = join(ws, 'Notes.org')
+      mkdirSync(ws)
+      writeFileSync(
+        org,
+        h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+          h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+          h(3, 'A note', NOTE) +
+          h(3, 'Another', KEPT),
+      )
+      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+      const open = () => {
+        const opened = openWorkspaceIndex(workspaceIndexDir(data, ws, org), org, opts)
+        if (!opened.ok) throw opened.error
+        return opened
+      }
+      const first = open().db
+      const copies = new WorkspaceCopies(first, ws)
+      copies.install()
+      const ctx = { db: first, requestOrgSync: () => {} }
+      setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
+      saveGraphPositions(ctx, [{ nodeId: KEPT, x: 1, y: 2 }])
+      trashBlock(ctx, NOTE)
+      const { text, written } = syncWorkspace(first, org)
+      recordOrgFile(first, text, written, 'b')
+      copies.writeTrash()
+      copies.close()
+      first.close()
+
+      pruneWorkspaceIndexes(data, [])
+      const again = open()
+      expect(again.path).toBe('rebuilt')
+      expect(again.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([NOTE])
+      expect(again.db.prepare('SELECT node_id, x, y FROM graph_node_positions').all()).toEqual([{ node_id: KEPT, x: 1, y: 2 }])
+      expect(again.db.prepare('SELECT block_id, width FROM asset_widths').all()).toEqual([{ block_id: NOTE, width: 300 }])
+      again.db.close()
     })
   })
 })

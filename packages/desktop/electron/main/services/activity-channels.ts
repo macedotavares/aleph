@@ -314,8 +314,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_record_activity: READ,
   set_record_activity: UPKEEP,
   list_recent_nodes: READ,
-  get_sidebar_settings: READ,
-  set_sidebar_settings: UPKEEP,
   // A node's history (H2): opening a version reads; a Restore is an action.
   history_versions: READ,
   history_open: READ,

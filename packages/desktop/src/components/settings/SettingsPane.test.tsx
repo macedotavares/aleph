@@ -4,14 +4,45 @@
 // way — discards what was not saved. The theme stays immediate, as it was
 // in the profile menu. The strips' pixels are canvas and live in the e2e
 // spec; here the keyboard drives them, which exercises the same path.
+//
+// The colours, the text and spellcheck are the workspace's settings
+// (docs/plans/v2-self-contained-workspace.md), which the main process keeps:
+// here a bridge stands in for it, holding them and taking each write.
 
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { DEFAULT_APPEARANCE } from '@aleph/shared'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { DEFAULT_APPEARANCE, DEFAULT_WORKSPACE_SETTINGS, readAppearanceSettings, type WorkspaceSettings } from '@aleph/shared'
+import { followWorkspaceSettings, loadWorkspaceSettings } from '../../lib/workspace-settings.js'
 import { SettingsPane } from './SettingsPane.js'
+
+/** The workspace's settings as the main process keeps them, and each write the window sent. */
+let kept: WorkspaceSettings
+let writes: Array<Partial<WorkspaceSettings>>
+/** The main process's word of a change made in another window. */
+let tell: ((settings: WorkspaceSettings) => void) | null = null
+
+function workspace(seed: Partial<WorkspaceSettings> = {}): void {
+  kept = { ...DEFAULT_WORKSPACE_SETTINGS, ...seed }
+  writes = []
+  vi.stubGlobal('aleph', {
+    workspaceSettingsSync: () => kept,
+    setWorkspaceSettings: async (patch: Partial<WorkspaceSettings>) => {
+      writes.push(patch)
+      kept = { ...kept, ...patch }
+      return kept
+    },
+    onWorkspaceSettingsChanged: (callback: (settings: WorkspaceSettings) => void) => {
+      tell = callback
+      return () => {}
+    },
+  })
+  // The window's boot read.
+  loadWorkspaceSettings()
+}
 
 // jsdom has no matchMedia; the pane asks it which palette is drawing.
 beforeEach(() => {
+  workspace()
   localStorage.clear()
   document.documentElement.removeAttribute('data-theme')
   for (const prop of ['--chrome-h', '--chrome-s', '--chrome-depth', '--accent-h', '--accent-c', '--accent-l', '--accent-l-dark']) {
@@ -34,7 +65,8 @@ const rootHue = (): string => document.documentElement.style.getPropertyValue('-
 const rootProp = (name: string): string => document.documentElement.style.getPropertyValue(name)
 // A strip steps by a hundredth, Shift by a twentieth, rounded to a thousandth.
 const stepHue = (hue: number, step: number) => (Math.round((hue / 360 + step) * 1000) / 1000) * 360
-const stored = (): unknown => JSON.parse(localStorage.getItem('aleph.appearance') ?? 'null')
+/** The colours the window wrote, the last of them; undefined for none. */
+const savedColours = () => writes.flatMap((w) => (w.appearance === undefined ? [] : [w.appearance])).at(-1)
 
 describe('SettingsPane', () => {
   it('offers the three theme preferences and applies a choice at once', () => {
@@ -53,9 +85,10 @@ describe('SettingsPane', () => {
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
     const hue = stepHue(DEFAULT_APPEARANCE.chromeHue, 0.01)
     expect(Number(rootHue())).toBeCloseTo(hue, 6)
-    expect(stored()).toBeNull()
+    expect(savedColours()).toBeUndefined()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect((stored() as { chromeHue: number }).chromeHue).toBeCloseTo(hue, 6)
+    expect(savedColours()?.chromeHue).toBeCloseTo(hue, 6)
+    expect(kept.appearance.chromeHue).toBeCloseTo(hue, 6)
   })
 
   it('discards an unsaved preview when the pane goes, however it goes', () => {
@@ -66,20 +99,41 @@ describe('SettingsPane', () => {
     unmount()
     // Back to the saved values — the defaults, whose knobs come off the root.
     expect(rootHue()).toBe('')
-    expect(stored()).toBeNull()
+    expect(savedColours()).toBeUndefined()
   })
 
   it('keeps what was saved when an unsaved edit on top is discarded', () => {
-    localStorage.setItem(
-      'aleph.appearance',
-      JSON.stringify({ ...DEFAULT_APPEARANCE, chromeHue: 140 }),
-    )
+    workspace({ appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } })
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight', shiftKey: true })
     expect(Number(rootHue())).toBeCloseTo(stepHue(140, 0.05), 6)
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
     expect(rootHue()).toBe('140')
-    expect((stored() as { chromeHue: number }).chromeHue).toBe(140)
+    expect(savedColours()).toBeUndefined()
+    expect(kept.appearance.chromeHue).toBe(140)
+  })
+
+  it('shows a save made in another window at once, and keeps an unsaved draft through the next', () => {
+    if (tell === null) followWorkspaceSettings()
+    render(<SettingsPane onClose={() => {}} />)
+    act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } }))
+    expect(rootHue()).toBe('140')
+    fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
+    act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 200 } }))
+    expect(Number(rootHue())).toBeCloseTo(stepHue(140, 0.01), 6)
+    // Reverted, the window draws what the other saved last.
+    fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
+    expect(rootHue()).toBe('200')
+  })
+
+  it('keeps a text step and the spellcheck switch in the workspace’s settings at once', () => {
+    render(<SettingsPane onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
+    expect(document.documentElement.getAttribute('data-text-size')).toBe('large')
+    expect(writes).toContainEqual({ text: { face: 'default', size: 'large', width: 'standard' } })
+    fireEvent.click(screen.getByRole('switch', { name: 'Spellcheck' }))
+    expect(screen.getByRole('switch', { name: 'Spellcheck' })).toHaveAttribute('aria-checked', 'true')
+    expect(writes).toContainEqual({ spellcheck: true })
   })
 
   it('a click outside does nothing; Esc and the close button dismiss', () => {
@@ -106,17 +160,14 @@ describe('SettingsPane', () => {
   })
 
   it('Use defaults stages the designed palette; Save makes it stick', () => {
-    localStorage.setItem(
-      'aleph.appearance',
-      JSON.stringify({ ...DEFAULT_APPEARANCE, chromeHue: 140 }),
-    )
+    workspace({ appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } })
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Use defaults' }))
     expect(rootHue()).toBe('')
-    // Staged, not saved: the stored tint still says 140.
-    expect((stored() as { chromeHue: number }).chromeHue).toBe(140)
+    // Staged: the workspace's tint still says 140.
+    expect(kept.appearance.chromeHue).toBe(140)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect((stored() as { chromeHue: number }).chromeHue).toBe(DEFAULT_APPEARANCE.chromeHue)
+    expect(savedColours()?.chromeHue).toBe(DEFAULT_APPEARANCE.chromeHue)
   })
 
   it('the accent axis bottoms out on the safe floor, never grey', () => {
@@ -137,10 +188,8 @@ describe('SettingsPane', () => {
   })
 
   it('loads a record saved before the depth, its colours as they were', () => {
-    localStorage.setItem(
-      'aleph.appearance',
-      JSON.stringify({ chromeHue: 263.77, chromeSat: 0.1266, accentHue: 13.59, accentSat: 1 }),
-    )
+    // The main process reads the file's record so.
+    workspace({ appearance: readAppearanceSettings({ chromeHue: 263.77, chromeSat: 0.1266, accentHue: 13.59, accentSat: 1 }) })
     render(<SettingsPane onClose={() => {}} />)
     expect(screen.getByRole('slider', { name: 'Accent hue' })).toHaveAttribute('aria-valuetext', '14°')
     expect(screen.getByRole('slider', { name: 'Chrome depth' })).toHaveAttribute('aria-valuenow', '0')

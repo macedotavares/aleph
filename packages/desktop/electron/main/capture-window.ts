@@ -207,7 +207,10 @@ export async function overCapture<T>(sender: WebContents, open: () => Promise<T>
   }
 }
 
-/** Hold the key the keymap gives quick capture, letting go of the last. */
+/**
+ * Hold the key quick capture has, letting go of the last: a global action's
+ * keys are this Mac's, in its preferences, never a workspace's.
+ */
 export function refreshCaptureKey(): void {
   if (deps === null) return
   if (held !== null) {

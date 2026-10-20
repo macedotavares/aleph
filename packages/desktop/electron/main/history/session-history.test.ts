@@ -2,17 +2,20 @@
 // the file as found at every open, what the saves wrote when a row is left,
 // after a quiet stretch or ten minutes of unbroken editing, the last of it at
 // close, and an outside edit's versions: the file's, then what Aleph wrote
-// back (LR1).
+// back (LR1). And the folder's copy of the history (V2,
+// docs/plans/v2-self-contained-workspace.md): written at close and every half
+// hour, and read in by an open whose key has no history.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { updateBlock } from '../services/blocks.js'
+import { workspaceKey } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 import { createGit } from './git.js'
-import { HISTORY_REPO } from './workspace-history.js'
+import { HISTORY_REPO, historyBundlePath } from './workspace-history.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -53,24 +56,35 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-function start(): WorkspaceSession {
+const folder = () => join(root, 'workspace')
+
+function start(dir = folder()): WorkspaceSession {
   const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, GIT)
-  s.open({ path: org, dir: join(root, 'workspace'), status: 'ready' })
+  s.open({ path: join(dir, 'notes.org'), dir, status: 'ready' })
   session = s
   return s
 }
 
-/** The repo in the workspace's index folder. */
-function repo(): string {
-  const workspaces = join(root, 'app', 'workspaces')
-  return join(workspaces, readdirSync(workspaces)[0]!, HISTORY_REPO)
+/** The repo in the index folder of the workspace in `dir`. */
+function repo(dir = folder()): string {
+  return join(root, 'app', 'workspaces', workspaceKey(dir), HISTORY_REPO)
 }
 /** Each version's subject, newest first. */
 function subjects(): string[] {
   const out = createGit(GIT, repo()).runSync(['log', '--format=%s', 'main'])
   return out.split('\n').filter(s => s !== '')
 }
+/** Each version, newest first. */
+const versions = (dir = folder()) => createGit(GIT, repo(dir)).runSync(['log', '--format=%H %s', 'main'])
 const headText = () => createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:notes.org'])
+const main = () => createGit(GIT, repo()).runSync(['rev-parse', 'main']).trim()
+/** The refs in the folder's copy of the history, HEAD left out. */
+const copied = () =>
+  createGit(GIT, repo())
+    .runSync(['bundle', 'list-heads', historyBundlePath(folder())])
+    .trim()
+    .split('\n')
+    .filter(line => !line.endsWith(' HEAD'))
 const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
 
 describe('a session’s history', () => {
@@ -209,5 +223,92 @@ describe('a session’s history', () => {
     s.close()
     session = null
     expect(readFileSync(org, 'utf8')).toContain('Typed without history')
+  })
+})
+
+describe('the folder’s copy of the history', () => {
+  it('is written at close, after the last commit', () => {
+    const s = start()
+    updateBlock(s.getCtx()!, NOTE, 'Typed a second before quitting', null)
+    s.close()
+    session = null
+    expect(headText()).toContain('Typed a second before quitting')
+    expect(copied()).toEqual([`${main()} refs/heads/main`])
+  })
+
+  it('is written by a switch, for the workspace it leaves', () => {
+    const s = start()
+    updateBlock(s.getCtx()!, NOTE, 'Typed before the switch', null)
+    const other = join(root, 'other')
+    mkdirSync(other)
+    writeFileSync(join(other, 'notes.org'), ORG)
+    s.open({ path: join(other, 'notes.org'), dir: other, status: 'ready' })
+    expect(headText()).toContain('Typed before the switch')
+    expect(copied()).toEqual([`${main()} refs/heads/main`])
+    // The one opened has none until its own close.
+    expect(existsSync(historyBundlePath(other))).toBe(false)
+  })
+
+  it('is written every half hour, until the session closes', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    await settled(s)
+    updateBlock(s.getCtx()!, NOTE, 'Typed in the first half hour', null)
+    await vi.advanceTimersByTimeAsync(29 * 60_000)
+    await settled(s)
+    expect(existsSync(historyBundlePath(folder()))).toBe(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+    await settled(s)
+    expect(headText()).toContain('Typed in the first half hour')
+    expect(copied()).toEqual([`${main()} refs/heads/main`])
+    s.close()
+    session = null
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('brings every version back to an open with no history in app data', async () => {
+    const s = start()
+    await settled(s)
+    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    s.close()
+    session = null
+    const before = versions()
+    rmSync(join(root, 'app', 'workspaces'), { recursive: true, force: true })
+    const again = start()
+    await settled(again)
+    expect(versions()).toBe(before)
+  })
+
+  it('a file edited outside Aleph since is a version of its own, on the copy’s last', async () => {
+    const s = start()
+    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    s.close()
+    session = null
+    const before = versions()
+    rmSync(join(root, 'app', 'workspaces'), { recursive: true, force: true })
+    writeFileSync(org, readFileSync(org, 'utf8').replace('Typed in Aleph', 'Edited in Emacs'))
+    const again = start()
+    await settled(again)
+    expect(subjects()[0]).toBe('An edit outside Aleph: 1 block')
+    expect(versions().endsWith(before)).toBe(true)
+    expect(headText()).toContain('Edited in Emacs')
+    // One history: its first version is the one it started with.
+    expect(createGit(GIT, repo()).runSync(['rev-list', '--max-parents=0', 'main']).trim().split('\n')).toHaveLength(1)
+  })
+
+  it('a moved folder keeps its history under its new key; the old key’s repo stays', async () => {
+    const s = start()
+    updateBlock(s.getCtx()!, NOTE, 'Typed before the move', null)
+    s.close()
+    session = null
+    const before = versions()
+    const left = repo()
+    const moved = join(root, 'moved')
+    renameSync(folder(), moved)
+    const again = start(moved)
+    await settled(again)
+    expect(repo(moved)).not.toBe(left)
+    expect(versions(moved)).toBe(before)
+    expect(existsSync(join(left, 'HEAD'))).toBe(true)
   })
 })

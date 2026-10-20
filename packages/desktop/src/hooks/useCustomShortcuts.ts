@@ -10,8 +10,9 @@ import { collapseAll } from '../lib/collapse-all.js'
  * Custom shortcuts (K2, docs/plans/custom-shortcuts.md), in every window
  * that edits rows: the main one and quick capture's (W2).
  *
- * The person's keys, read once; a press of keys given to an action runs it,
- * and the old keys of an action given others do nothing. Ahead of every
+ * The person's keys, the workspace's and this Mac's (lib/keymap.ts), followed
+ * as they change; a press of keys given to an action runs it, and the old
+ * keys of an action given others do nothing. Ahead of every
  * other key handler (the window, in its capture), and never for a press an
  * action itself makes (`pressKeys`, untrusted), nor while Settings records
  * keys. The actions on the text being edited go with it: an action with a

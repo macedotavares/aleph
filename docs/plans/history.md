@@ -235,11 +235,14 @@ call then.
 
 - **Leaving the recents**: `pruneWorkspaceIndexes` deletes a forgotten
   workspace's index files and keeps `history.git` and `workspace.json`.
-- **A moved folder**: an open whose key has no history looks for one whose
-  workspace folder no longer exists and whose HEAD blob is the file's own
-  blob, and moves it in, as `migrateIndexDir` moves an index at adoption. A
-  folder moved and edited outside Aleph before its next open starts a new
-  history; the old one stays on disk.
+- **A moved folder, or a new Mac** (since V2, 2026-10-20,
+  `docs/plans/v2-self-contained-workspace.md`): the folder carries every
+  version in `.aleph/history.bundle`, written at quit, at a switch and every
+  30 minutes, and an open whose key has no repo rebuilds it from the bundle.
+  A bundle holding versions the repo lacks is fetched at open: `main` moves
+  forward, or a diverged line is kept under a ref of its own. Until V2 an
+  open looked for a repo whose folder was gone and whose HEAD blob was the
+  file's own, and moved it in; the bundle replaced that.
 - **Time Machine** backs app data up, so the history has the Mac's backup.
 
 ### Upkeep

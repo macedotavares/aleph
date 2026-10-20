@@ -31,10 +31,11 @@ import { openWorkspaceIndex } from './open-workspace.js'
 import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
 import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
+import { WorkspaceCopies } from './workspace-files.js'
 import { settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
-import { adoptMovedHistory, WorkspaceHistory } from './history/workspace-history.js'
+import { historyBundlePath, WorkspaceHistory } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
@@ -49,6 +50,13 @@ const IDLE_CHECK_MS = 30_000
  * stretch the idle check takes.
  */
 const HISTORY_MAX_WAIT_MS = 10 * 60_000
+
+/**
+ * How often the history's copy in the workspace folder is brought up to
+ * date, besides at a switch and at quit (V2,
+ * docs/plans/v2-self-contained-workspace.md).
+ */
+const HISTORY_BUNDLE_MS = 30 * 60_000
 
 export interface OpenRequest {
   /** Build the index again from the file, whatever its record says. */
@@ -107,6 +115,8 @@ interface OpenWorkspace {
   flush: () => void
   /** The writer of the index open now: a reload builds a new index, and a new writer. */
   writer: () => OrgWriter
+  /** The folder's copies beside the index open now (V2), new with each index too. */
+  copies: () => WorkspaceCopies
   semantic: SemanticIndex | null
   history: WorkspaceHistory | null
 }
@@ -151,16 +161,18 @@ export function createWorkspaceSession(
     // workspace folder itself is `next.dir` (docs/plans/workspace-vault.md).
     const dir = workspaceIndexDir(appDataDir, next.dir ?? orgPath, orgPath)
     // Every version of the file, in a repo beside the index (H1,
-    // docs/plans/history.md). A workspace whose folder moved finds its
-    // history by the file's content.
+    // docs/plans/history.md), with the copy the folder carries read in
+    // before the file as found is committed: a moved folder, or a new Mac,
+    // brings its versions (V2, docs/plans/v2-self-contained-workspace.md).
     let history: WorkspaceHistory | null = null
     if (gitPath !== null) {
-      try {
-        adoptMovedHistory(join(appDataDir, 'workspaces'), dir, () => readFileSync(orgPath, 'utf8'), gitPath)
-      } catch (err) {
-        console.error('[history] looking for a moved workspace’s history failed:', err)
-      }
-      history = WorkspaceHistory.open({ gitPath, dir, fileName: basename(orgPath), build })
+      history = WorkspaceHistory.open({
+        gitPath,
+        dir,
+        fileName: basename(orgPath),
+        build,
+        bundle: historyBundlePath(next.dir ?? dirname(orgPath)),
+      })
     }
     const opened = openWorkspaceIndex(dir, orgPath, {
       load,
@@ -208,6 +220,9 @@ export function createWorkspaceSession(
       history.saved(lastWritten)
       history.commitPending()
     }
+    // The folder's copy of the history is written every half hour, and at
+    // the switch or the quit that closes it.
+    history?.bundleEvery(HISTORY_BUNDLE_MS)
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md).
     const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
@@ -224,6 +239,10 @@ export function createWorkspaceSession(
     // the open's own writes are in the file already.
     let writer = new OrgWriter(db)
     writer.install()
+    // And heard for the folder's copies (V2): the trash list is written with
+    // each save, positions and widths a second after their last change.
+    let copies = new WorkspaceCopies(db, dirname(orgPath))
+    copies.install()
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
     let dirty = false
@@ -263,6 +282,8 @@ export function createWorkspaceSession(
     const commit = (text: string, written: Set<string>, unwritten?: readonly string[]) => {
       writeOrgText(orgPath, text)
       recordOrgFile(db, text, written, build, Date.now(), unwritten)
+      // Every write to the trash asks for a save: its list follows the file.
+      copies.writeTrash()
       stamp = stampOf(orgPath)
       lastWritten = text
       dirty = false
@@ -419,6 +440,9 @@ export function createWorkspaceSession(
       // must be closed first; a text that won't load leaves it as it was.
       cancel()
       writer.uninstall()
+      // Positions and widths still waiting reach their files, which the
+      // reload then reconciles.
+      copies.close()
       db.close()
       const opened = openWorkspaceIndex(dir, orgPath, { load, build, rebuild: true, ...(pending ? { content } : {}) })
       if (!opened.ok) {
@@ -432,6 +456,8 @@ export function createWorkspaceSession(
         }
         writer = new OrgWriter(db)
         writer.install()
+        copies = new WorkspaceCopies(db, dirname(orgPath))
+        copies.install()
         if (current !== null) current.ctx = { ...current.ctx, db }
         startWatching()
         // The edit Aleph held is still in the index; a save waits for the
@@ -441,6 +467,8 @@ export function createWorkspaceSession(
       db = opened.db
       writer = new OrgWriter(db)
       writer.install()
+      copies = new WorkspaceCopies(db, dirname(orgPath))
+      copies.install()
       if (current !== null) current.ctx = { ...current.ctx, db }
       dirty = false
       cutAtSave = false
@@ -575,6 +603,8 @@ export function createWorkspaceSession(
     const flush = () => {
       cancel()
       if (stopped) return
+      // Positions and widths still waiting on their second (V2).
+      copies.flushLayout()
       if (dirty && changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) {
         let theirs: string | null = null
         try {
@@ -595,6 +625,8 @@ export function createWorkspaceSession(
           history?.recordSync(merged.text, 'aleph')
           // The record goes, so the next open rebuilds from the file.
           db.prepare('DELETE FROM org_file_state').run()
+          // The trash list follows the merge, for that rebuild to seed.
+          copies.writeTrash()
           dirty = false
           return
         }
@@ -629,6 +661,7 @@ export function createWorkspaceSession(
       cancel,
       flush,
       writer: () => writer,
+      copies: () => copies,
       semantic,
       history,
     }
@@ -652,17 +685,21 @@ export function createWorkspaceSession(
     flush()
     const { ctx, release, semantic, history } = current
     const writer = current.writer()
+    const copies = current.copies()
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
     current = null
-    // The last version, committed while the process waits; the versions open
-    // for reading go with the session.
+    // The last version, committed while the process waits, then the
+    // folder's copy of the history, before the index and the lock go; the
+    // versions open for reading go with the session.
     ctx.versions?.closeAll()
     history?.close()
     semantic?.stop()
     ctx.activity?.close()
     try {
+      // The folder's copies, last, while the index is still open.
+      copies.close()
       writer.uninstall()
       ctx.db.close()
     } catch (err) {

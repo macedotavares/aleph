@@ -2076,3 +2076,53 @@ decoration went. A link opens its node in the main view and the pane
 stays. Three answers of the author's settled before code, each the
 recommendation: a helper pane, the tool on top of the side pane, and the
 rows as kept. TQ5 ends TQ.
+
+## Phase 2, V2 — the self-contained workspace (✅ shipped 2026-10-20)
+
+Moved from `docs/roadmap.md`'s phase 2 when it shipped:
+
+Decided 2026-10-14 (author): the workspace folder holds everything the
+user made or chose, so moving it, syncing it or zipping it loses nothing.
+It extends V1's boundary (`docs/plans/workspace-vault.md`), which kept the
+trash list, graph positions and image widths machine-local and called the
+folder "restorable almost whole".
+
+- **In the folder**, in a hidden `.aleph/` beside the org file, as files
+  written whole: Settings (the colours, text and Calendar settings the
+  renderer keeps in localStorage today, spellcheck, and the shortcuts and
+  the preview answers in `app-preferences.json`; the theme, the global
+  keys and Record activity stay this Mac's, the author's answers of
+  2026-10-16 and 18), the trash, graph positions and image widths. The
+  activity log stays in app data (2026-10-20): a moved folder starts it
+  empty.
+- **History as one bundle file.** The working repo stays in app data, and
+  Aleph rewrites `.aleph/history.bundle`, every version in one file, at
+  quit and every half hour. An open whose app data has no history (a new
+  Mac, a moved folder) rebuilds the repo from the bundle. A git repo in
+  the synced folder stays banned (CLAUDE.md): iCloud syncs its many small
+  files one at a time and can evict them to free space. The bundle
+  replaces History's adoption of a moved folder by its file's content
+  (`docs/plans/history.md`, Survival), which goes.
+- **Settings belong to the workspace.** A new workspace starts with the
+  open one's settings, then keeps its own.
+- **In app data still**: what rebuilds (the index, under a second on
+  `showoff.org`; the vectors, about 20 s) and what belongs to the machine
+  (recents, window state, recovery files, the lock).
+- **Today's state moves by a one-off script**, dry-run on a copy first:
+  `showoff`'s settings, History and the SQLite-only conveniences, under
+  the standing rule against product code for dev-stage state. How the
+  friend's build moves is the plan's question.
+- CLAUDE.md's "only local conveniences (the trash list, graph positions)
+  live in SQLite alone" changes in V2's commit, with spec §3.2 and §4.2.
+
+What shipped (`docs/plans/v2-self-contained-workspace.md`, and its As
+built): `.aleph/settings.json` holds the workspace's settings, read
+synchronously as a window boots, the theme, the global keys and Record
+activity staying this Mac's; the trash list, graph positions and image
+widths keep the index as their working copy, with a copy of each in
+`.aleph/`, reconciled at every open by a record of each file's hash; and
+`.aleph/history.bundle` carries every version, rebuilt into a repo by an
+open that has none, a diverged line kept as `refs/kept/<commit>`. Two
+answers of the author's settled before code: today's settings moved by a
+one-off script, the friend picking theirs again, and the activity log
+staying in app data. Built by three agents at once, one per area.

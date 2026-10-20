@@ -6,13 +6,14 @@
 // labelled with its number alone.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { WorkspaceCopies } from '../workspace-files.js'
 import type { Ctx } from './context.js'
-import { getGraphData, getGraphMembership } from './graph.js'
+import { getGraphData, getGraphMembership, saveGraphPositions } from './graph.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -41,13 +42,14 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** role
 ${drawer(ROLE, ':TYPE: text\n:MULTI: false\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
 
-function withCtx<T>(source: string, fn: (ctx: Ctx) => T): T {
+/** `fn` on a loaded index, its folder standing in for the workspace's. */
+function withCtx<T>(source: string, fn: (ctx: Ctx, dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-graph-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, source)
-      return fn({ db, requestOrgSync: () => {} })
+      return fn({ db, requestOrgSync: () => {} }, dir)
     } finally {
       db.close()
     }
@@ -93,6 +95,27 @@ describe('the graph', () => {
       getGraphData(ctx)
       const kept = ctx.db.prepare('SELECT node_id FROM graph_node_positions ORDER BY node_id').pluck().all()
       expect(kept).toEqual([ANA, ROLE, 'tag:person'].sort())
+    })
+  })
+
+  // V2: the folder keeps a copy of the layout, in whole pixels; the prune's
+  // trim reaches it with the next write.
+  it('trims the folder’s copy of the layout too', () => {
+    withCtx(SOURCE, (ctx, dir) => {
+      const copies = new WorkspaceCopies(ctx.db, dir)
+      copies.install()
+      const GONE = 'fa000000-0000-4000-a000-0000000000ff'
+      saveGraphPositions(ctx, [
+        { nodeId: GONE, x: 1.2, y: 2 },
+        { nodeId: ANA, x: 3, y: 4.6 },
+      ])
+      copies.flushLayout()
+      const copy = () => JSON.parse(readFileSync(join(dir, '.aleph', 'graph-positions.json'), 'utf8')) as unknown
+      expect(copy()).toEqual({ [ANA]: [3, 5], [GONE]: [1, 2] })
+      getGraphData(ctx)
+      copies.flushLayout()
+      expect(copy()).toEqual({ [ANA]: [3, 5] })
+      copies.close()
     })
   })
 

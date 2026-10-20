@@ -1,29 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  DEFAULT_APPEARANCE,
-  isAppearanceSettings,
-  type AppearanceSettings,
-} from '@aleph/shared'
+import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import { appearanceToCss } from '../lib/appearance-color.js'
+import { changeWorkspaceSettings, subscribeWorkspaceSettings, workspaceSettings } from '../lib/workspace-settings.js'
 
-const STORAGE_KEY = 'aleph.appearance'
+// The chrome tint and the accent are the workspace's, kept in its settings
+// (docs/plans/v2-self-contained-workspace.md) and read before the first
+// paint, so a tinted workspace never paints the stock blue for a frame.
 
-function readStored(): AppearanceSettings {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw !== null) {
-      const parsed: unknown = JSON.parse(raw)
-      // A key the record was saved without takes its default: the depth
-      // came after the first records (2026-10-19).
-      const merged: unknown = typeof parsed === 'object' && parsed !== null ? { ...DEFAULT_APPEARANCE, ...parsed } : parsed
-      if (isAppearanceSettings(merged)) return merged
-    }
-  } catch {
-    // A private window, cleared site data and a stale shape all land here.
-    // The tint is a convenience, so the designed palette is the right answer.
-  }
-  return { ...DEFAULT_APPEARANCE }
-}
+/** The colours the workspace keeps. */
+const saved = (): AppearanceSettings => workspaceSettings().appearance
+
+/** A draft is previewed in this window's Settings: a save elsewhere leaves the screen to it. */
+let drafting = false
 
 /**
  * Write the knobs tokens.css derives the palette from. At the defaults
@@ -69,45 +57,49 @@ export function useAppearance(): {
   /** Back to the last saved values, on screen too. */
   discard: () => void
 } {
-  const [appearance, setAppearance] = useState<AppearanceSettings>(readStored)
-  // What localStorage holds. A ref beside the state, so an unmount-time
-  // discard (the pane closing) reads it without a render in between.
-  const saved = useRef<AppearanceSettings>(appearance)
+  const [appearance, setAppearance] = useState<AppearanceSettings>(saved)
+  // What the workspace keeps, and the draft, as refs beside the state, so an
+  // unmount-time discard (the pane closing) and Save read them without a
+  // render in between.
+  const kept = useRef<AppearanceSettings>(appearance)
+  const draft = useRef<AppearanceSettings>(appearance)
   const [dirty, setDirty] = useState(false)
 
   const preview = useCallback((next: AppearanceSettings) => {
+    draft.current = next
     setAppearance(next)
-    setDirty(!sameAppearance(next, saved.current))
+    const changed = !sameAppearance(next, kept.current)
+    setDirty(changed)
+    drafting = changed
     apply(next)
   }, [])
 
   const save = useCallback(() => {
-    setAppearance(current => {
-      saved.current = current
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(current))
-      } catch {
-        // Not remembering the tint is survivable; it is already applied.
-      }
-      return current
-    })
+    const current = draft.current
+    kept.current = current
+    drafting = false
     setDirty(false)
+    void changeWorkspaceSettings({ appearance: current })
   }, [])
 
   const discard = useCallback(() => {
-    setAppearance(saved.current)
+    draft.current = kept.current
+    drafting = false
+    setAppearance(kept.current)
     setDirty(false)
-    apply(saved.current)
+    apply(kept.current)
   }, [])
 
-  // A save in another window (W1): it is what discard returns to, and what
-  // this window draws unless a draft is being previewed here.
+  // A save in another window (W1), or a sync's: it is what discard returns
+  // to, and what this window draws unless a draft is being previewed here.
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
-  useEffect(() => onStoredChange(() => {
-    const next = readStored()
-    saved.current = next
+  useEffect(() => subscribeWorkspaceSettings(() => {
+    const next = saved()
+    if (sameAppearance(next, kept.current)) return
+    kept.current = next
     if (dirtyRef.current) return
+    draft.current = next
     setAppearance(next)
     apply(next)
   }), [])
@@ -115,27 +107,27 @@ export function useAppearance(): {
   return { appearance, dirty, preview, save, discard }
 }
 
-/** Calls `fn` when another window of Aleph writes the stored appearance. */
-function onStoredChange(fn: () => void): () => void {
-  const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) fn() }
-  window.addEventListener('storage', onStorage)
-  return () => window.removeEventListener('storage', onStorage)
-}
-
 /**
- * The appearance saved in any window reaches this one at once (W1,
- * docs/plans/tabs-and-windows.md; TASKS.md, 2026-10-09): every window shares
- * the store, and the `storage` event fires in every other window of the
- * same origin when one writes it. Installed at boot, beside the theme's.
+ * The colours saved in any window, or brought by a sync, reach this one at
+ * once (W1, docs/plans/tabs-and-windows.md; TASKS.md, 2026-10-09), from the
+ * window's store of the workspace's settings, unless a draft is previewed
+ * here. Installed at boot, beside the theme's.
  */
 export function followAppearanceAcrossWindows(): void {
-  onStoredChange(() => apply(readStored()))
+  let shown = saved()
+  subscribeWorkspaceSettings(() => {
+    const next = saved()
+    if (drafting || sameAppearance(next, shown)) return
+    shown = next
+    apply(next)
+  })
 }
 
 /**
- * Apply the stored tint before React mounts, beside the theme's early apply:
- * without it a tinted workspace paints the stock blue for a frame at launch.
+ * Apply the workspace's tint before React mounts, beside the theme's early
+ * apply: without it a tinted workspace paints the stock blue for a frame at
+ * launch.
  */
 export function applyStoredAppearanceEarly(): void {
-  apply(readStored())
+  apply(saved())
 }

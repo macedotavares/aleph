@@ -54,7 +54,8 @@ export interface Workspace {
    *
    * The index is kept between launches since P1
    * (docs/plans/p1-index-outlives-launch.md), so this deletes it first: the
-   * new launch builds it from the file alone. `relaunch` keeps it.
+   * new launch builds it from the folder alone, the org file and `.aleph/`
+   * (V2). `relaunch` keeps it.
    *
    * Mutates `page` and `app` in place so a caller can keep using `ws`.
    */

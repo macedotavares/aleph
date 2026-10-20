@@ -8,13 +8,12 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // many nodes Recent lists, and which of the sidebar's lists show: Pinned
 // and Recent for now, more to come. Their order is set on the sidebar
 // itself, by dragging (TASKS.md, Sidebar, 2026-10-19). They are the
-// workspace's, and apply at once, as the theme does.
+// workspace's, kept in its settings, and apply at once in every window.
 
 const NAMES: Record<SidebarSectionId, string> = { pinned: 'Pinned', recent: 'Recent' }
 
 export function SidebarSettingsSection() {
-  const { settings, loaded, update } = useSidebarSettings()
-  if (!loaded) return null
+  const { settings, update } = useSidebarSettings()
   const counts = RECENT_COUNTS.map((n) => ({ id: String(n), label: String(n) }))
   const setShown = (id: SidebarSectionId, shown: boolean) =>
     update({ ...settings, sections: settings.sections.map((s) => (s.id === id ? { ...s, shown } : s)) })

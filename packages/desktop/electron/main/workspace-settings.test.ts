@@ -1,12 +1,23 @@
-// `.aleph/settings.json` (docs/plans/workspace-settings.md): the defaults,
-// a write read back, a broken or foreign file, the keys at their default
-// left out, the temporary file gone after a write.
+// `.aleph/settings.json` (docs/plans/workspace-settings.md,
+// docs/plans/v2-self-contained-workspace.md): the defaults, a write read
+// back, a broken or foreign file, each section read on its own, the sections
+// at their default left out, stable sorted text, the temporary file gone
+// after a write, what a folder holds kept until a write or a read, and a new
+// folder starting from the open workspace's sections.
 
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readWorkspaceSettings, settingsPath, SETTINGS_DIR, writeWorkspaceSettings } from './workspace-settings.js'
+import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR_SETTINGS, DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
+import {
+  readWorkspaceSettings,
+  seedWorkspaceSettings,
+  settingsPath,
+  SETTINGS_DIR,
+  workspaceSettings,
+  writeWorkspaceSettings,
+} from './workspace-settings.js'
 
 function withFolder(run: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-ws-settings-'))
@@ -17,36 +28,142 @@ function withFolder(run: (dir: string) => void): void {
   }
 }
 
+const fileOf = (dir: string): unknown => JSON.parse(readFileSync(settingsPath(dir), 'utf8'))
+const TINT = { ...DEFAULT_APPEARANCE, accentHue: 16 }
+
 describe('workspace settings', () => {
   it('reads the defaults from a folder with none', () =>
     withFolder((dir) => {
-      expect(readWorkspaceSettings(dir)).toEqual({ name: null, emoji: null })
+      expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
     }))
 
   it('reads back what was written, and writes only what differs from the default', () =>
     withFolder((dir) => {
-      expect(writeWorkspaceSettings(dir, { name: 'Notas', emoji: '🦊' })).toEqual({ name: 'Notas', emoji: '🦊' })
-      expect(readWorkspaceSettings(dir)).toEqual({ name: 'Notas', emoji: '🦊' })
+      expect(writeWorkspaceSettings(dir, { name: 'Notas', emoji: '🦊' })).toMatchObject({ name: 'Notas', emoji: '🦊' })
+      expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, name: 'Notas', emoji: '🦊' })
       writeWorkspaceSettings(dir, { emoji: null })
-      expect(JSON.parse(readFileSync(settingsPath(dir), 'utf8'))).toEqual({ name: 'Notas' })
+      expect(fileOf(dir)).toEqual({ name: 'Notas' })
       writeWorkspaceSettings(dir, { name: '  ' })
-      expect(JSON.parse(readFileSync(settingsPath(dir), 'utf8'))).toEqual({})
+      expect(fileOf(dir)).toEqual({})
+    }))
+
+  it('leaves a section at its default unwritten, compared by value', () =>
+    withFolder((dir) => {
+      writeWorkspaceSettings(dir, {
+        appearance: { ...DEFAULT_APPEARANCE },
+        sidebar: { recentCount: 5, sections: [{ id: 'pinned', shown: true }, { id: 'recent', shown: true }] },
+        previews: { sites: {}, readAhead: true },
+        text: { face: 'serif', size: 'default', width: 'standard' },
+      })
+      expect(fileOf(dir)).toEqual({ text: { face: 'serif', size: 'default', width: 'standard' } })
+    }))
+
+  it('writes stable sorted text', () =>
+    withFolder((dir) => {
+      writeWorkspaceSettings(dir, {
+        previews: { sites: { 'youtube.com': true, 'arxiv.org': false }, readAhead: false },
+        name: 'Notas',
+        appearance: TINT,
+        spellcheck: true,
+      })
+      const text = readFileSync(settingsPath(dir), 'utf8')
+      const file = JSON.parse(text) as { appearance: object }
+      expect(Object.keys(file)).toEqual(['appearance', 'name', 'previews', 'spellcheck'])
+      expect(Object.keys(file.appearance)).toEqual(['accentHue', 'accentSat', 'chromeDepth', 'chromeHue', 'chromeSat'])
+      expect(text.indexOf('arxiv.org')).toBeLessThan(text.indexOf('youtube.com'))
+      // The same settings again give the same text, and no write: the file is the one renamed in.
+      const written = statSync(settingsPath(dir)).ino
+      writeWorkspaceSettings(dir, { name: 'Notas', spellcheck: true })
+      expect(readFileSync(settingsPath(dir), 'utf8')).toBe(text)
+      expect(statSync(settingsPath(dir)).ino).toBe(written)
     }))
 
   it('reads a broken or foreign file as the defaults', () =>
     withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
       writeFileSync(settingsPath(dir), '{"name": "Not', 'utf8')
-      expect(readWorkspaceSettings(dir)).toEqual({ name: null, emoji: null })
+      expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
       writeFileSync(settingsPath(dir), '["a list"]', 'utf8')
-      expect(readWorkspaceSettings(dir)).toEqual({ name: null, emoji: null })
+      expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
       writeFileSync(settingsPath(dir), '{"name": 3, "emoji": "📚"}', 'utf8')
-      expect(readWorkspaceSettings(dir)).toEqual({ name: null, emoji: '📚' })
+      expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, emoji: '📚' })
+    }))
+
+  it('reads each section on its own: one not understood is its default, the others kept', () =>
+    withFolder((dir) => {
+      mkdirSync(join(dir, SETTINGS_DIR))
+      writeFileSync(
+        settingsPath(dir),
+        JSON.stringify({
+          appearance: { ...TINT, accentHue: 400 },
+          text: { face: 'mono', size: 'large', width: 'full' },
+          calendar: { continuous: true },
+          spellcheck: 'on',
+          previews: { sites: { 'youtube.com': true }, readAhead: false },
+          // Quick capture's keys are this Mac's: never the workspace's.
+          shortcuts: { 'row.add-tag': 'Mod+T', 'app.quick-capture': 'Ctrl+Alt+J', 'text.bold': 7 },
+          sidebar: 'wide',
+        }),
+        'utf8',
+      )
+      expect(readWorkspaceSettings(dir)).toEqual({
+        ...DEFAULT_WORKSPACE_SETTINGS,
+        text: { face: 'mono', size: 'large', width: 'full' },
+        calendar: { continuous: true },
+        previews: { sites: { 'youtube.com': true }, readAhead: false },
+        shortcuts: { 'row.add-tag': 'Mod+T' },
+        sidebar: DEFAULT_SIDEBAR_SETTINGS,
+      })
+    }))
+
+  it('keeps what a folder holds until a write or a read takes the file again', () =>
+    withFolder((dir) => {
+      writeWorkspaceSettings(dir, { spellcheck: true })
+      // A sync's change, which the folder's kept settings haven't read.
+      writeFileSync(settingsPath(dir), JSON.stringify({ spellcheck: true, calendar: { continuous: true } }), 'utf8')
+      expect(workspaceSettings(dir).calendar.continuous).toBe(false)
+      // A write starts from the file, the sync's change kept.
+      expect(writeWorkspaceSettings(dir, { appearance: TINT })).toMatchObject({ calendar: { continuous: true }, appearance: TINT })
+      expect(workspaceSettings(dir)).toMatchObject({ spellcheck: true, calendar: { continuous: true }, appearance: TINT })
+      writeFileSync(settingsPath(dir), '{}', 'utf8')
+      expect(workspaceSettings(dir).spellcheck).toBe(true)
+      expect(readWorkspaceSettings(dir).spellcheck).toBe(false)
+      expect(workspaceSettings(dir).spellcheck).toBe(false)
     }))
 
   it('leaves no temporary file behind', () =>
     withFolder((dir) => {
       writeWorkspaceSettings(dir, { name: 'Notas' })
       expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
+    }))
+})
+
+describe('a folder with no settings yet', () => {
+  it('starts from the open workspace’s sections, its name and emoji its own', () =>
+    withFolder((root) => {
+      const open = join(root, 'open')
+      const fresh = join(root, 'fresh')
+      mkdirSync(open)
+      mkdirSync(fresh)
+      writeWorkspaceSettings(open, { name: 'Notas', emoji: '🦊', appearance: TINT, shortcuts: { 'row.add-tag': 'Mod+T' } })
+      seedWorkspaceSettings(fresh, open)
+      expect(fileOf(fresh)).toEqual({ appearance: TINT, shortcuts: { 'row.add-tag': 'Mod+T' } })
+      expect(readWorkspaceSettings(fresh)).toMatchObject({ name: null, emoji: null, appearance: TINT })
+    }))
+
+  it('keeps its own once it has them, and is written even when the open workspace’s are the defaults', () =>
+    withFolder((root) => {
+      const open = join(root, 'open')
+      const plain = join(root, 'plain')
+      const own = join(root, 'own')
+      for (const dir of [open, plain, own]) mkdirSync(dir)
+      seedWorkspaceSettings(plain, open)
+      expect(fileOf(plain)).toEqual({})
+      writeWorkspaceSettings(own, { spellcheck: true })
+      writeWorkspaceSettings(open, { appearance: TINT })
+      seedWorkspaceSettings(own, open)
+      seedWorkspaceSettings(plain, open)
+      expect(fileOf(own)).toEqual({ spellcheck: true })
+      expect(fileOf(plain)).toEqual({})
     }))
 })

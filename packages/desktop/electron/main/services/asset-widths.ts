@@ -1,7 +1,9 @@
 // The width an image row was resized to (A2, docs/plans/attachments.md):
-// a local convenience in SQLite beside the graph's node positions (decided
-// 2026-10-02), never written to the org file. Kept across loads and carried
-// into a rebuilt index (open-workspace.ts, LocalState).
+// kept in the index beside the graph's node positions (decided 2026-10-02),
+// never written to the org file. Kept across loads and carried into a
+// rebuilt index (open-workspace.ts, LocalState), with a copy in the folder's
+// `.aleph/image-widths.json` that a change reaches a second later (V2,
+// workspace-files.ts).
 
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'

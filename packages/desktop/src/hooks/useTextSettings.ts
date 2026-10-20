@@ -1,25 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_TEXT_SETTINGS, isTextSettings, type TextSettings } from '@aleph/shared'
+import { useCallback } from 'react'
+import { DEFAULT_TEXT_SETTINGS, type TextSettings } from '@aleph/shared'
+import {
+  changeWorkspaceSettings,
+  subscribeWorkspaceSettings,
+  useWorkspaceSetting,
+  workspaceSettings,
+} from '../lib/workspace-settings.js'
 
 // Text settings (E2, docs/plans/text-settings.md): the face of what you
 // write, the text size and the page's width, from Settings › Appearance.
 // Each is a step tokens.css reads from an attribute on the root; a choice
-// applies at once and is kept on this machine, as the theme is.
-
-const STORAGE_KEY = 'aleph.textSettings'
-
-function readStored(): TextSettings {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw !== null) {
-      const parsed: unknown = JSON.parse(raw)
-      if (isTextSettings(parsed)) return parsed
-    }
-  } catch {
-    // A view setting: the defaults are a fine answer.
-  }
-  return { ...DEFAULT_TEXT_SETTINGS }
-}
+// applies at once and is the workspace's, kept in its settings
+// (docs/plans/v2-self-contained-workspace.md).
 
 /** The steps as attributes on the root; a default takes its attribute off. */
 function apply(s: TextSettings): void {
@@ -34,41 +26,32 @@ function apply(s: TextSettings): void {
 }
 
 export function useTextSettings(): { settings: TextSettings; change: (patch: Partial<TextSettings>) => void } {
-  const [settings, setSettings] = useState<TextSettings>(readStored)
   // A change in another window (W1) shows here, in the pane too.
-  useEffect(() => onStoredChange(() => setSettings(readStored())), [])
+  const settings = useWorkspaceSetting('text')
   const change = useCallback((patch: Partial<TextSettings>) => {
-    setSettings(prev => {
-      const next = { ...prev, ...patch }
-      apply(next)
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      } catch {
-        // Applied already; only remembering it failed.
-      }
-      return next
-    })
+    const next = { ...workspaceSettings().text, ...patch }
+    apply(next)
+    void changeWorkspaceSettings({ text: next })
   }, [])
   return { settings, change }
 }
 
 /** Before React mounts, beside the theme's and the tint's early apply. */
 export function applyStoredTextSettingsEarly(): void {
-  apply(readStored())
-}
-
-/** Calls `fn` when another window of Aleph writes the stored text settings. */
-function onStoredChange(fn: () => void): () => void {
-  const onStorage = (e: StorageEvent) => { if (e.key === STORAGE_KEY) fn() }
-  window.addEventListener('storage', onStorage)
-  return () => window.removeEventListener('storage', onStorage)
+  apply(workspaceSettings().text)
 }
 
 /**
- * The text settings changed in any window reach this one at once (W1;
- * TASKS.md, 2026-10-09): the `storage` event fires in every other window
- * of the same origin when one writes the store. Installed at boot.
+ * The text settings changed in any window, or by a sync, reach this one at
+ * once (W1; TASKS.md, 2026-10-09), from the window's store of the
+ * workspace's settings. Installed at boot.
  */
 export function followTextSettingsAcrossWindows(): void {
-  onStoredChange(() => apply(readStored()))
+  let shown = workspaceSettings().text
+  subscribeWorkspaceSettings(() => {
+    const next = workspaceSettings().text
+    if (next === shown) return
+    shown = next
+    apply(next)
+  })
 }

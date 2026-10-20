@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { bindKeys, effectiveKeys, eventMatches, keysOf, resetKeymap } from './keymap.js'
+import { QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS } from '@aleph/shared'
+import { bindKeys, currentOverrides, effectiveKeys, eventMatches, globalHolder, keysOf, resetKeymap } from './keymap.js'
 import { IS_MAC } from './keys.js'
+import { workspaceSettings } from './workspace-settings.js'
 
 const MOD = IS_MAC ? { metaKey: true } : { ctrlKey: true }
 const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
 
-afterEach(() => resetKeymap())
+afterEach(() => {
+  resetKeymap()
+  bindKeys(QUICK_CAPTURE_ACTION, undefined)
+})
 
 describe('a press read against keys (K2)', () => {
   it('matches a letter by the layout or its place, with the modifiers exact', () => {
@@ -53,5 +58,43 @@ describe('recording keys (K2)', () => {
     expect(effectiveKeys('text.bold')).toBe('Mod+B')
     resetKeymap()
     expect(effectiveKeys('text.italic')).toBe('Mod+I')
+  })
+})
+
+describe('the keymap split (V2)', () => {
+  it('keeps a global action’s keys this Mac’s, and every other action’s the workspace’s', () => {
+    bindKeys(QUICK_CAPTURE_ACTION, 'Ctrl+Alt+J')
+    bindKeys('row.add-tag', 'Mod+Shift+K')
+    expect(workspaceSettings().shortcuts).toEqual({ 'row.add-tag': 'Mod+Shift+K' })
+    expect(currentOverrides()).toEqual({ 'row.add-tag': 'Mod+Shift+K', [QUICK_CAPTURE_ACTION]: 'Ctrl+Alt+J' })
+    expect(effectiveKeys(QUICK_CAPTURE_ACTION)).toBe('Ctrl+Alt+J')
+  })
+
+  it('refuses a workspace’s action the keys a global action holds, which keeps them', () => {
+    expect(globalHolder(QUICK_CAPTURE_KEYS)).toBe(QUICK_CAPTURE_ACTION)
+    expect(bindKeys('row.note', QUICK_CAPTURE_KEYS)).toBeNull()
+    expect(effectiveKeys('row.note')).toBe('Alt+Enter')
+    expect(effectiveKeys(QUICK_CAPTURE_ACTION)).toBe(QUICK_CAPTURE_KEYS)
+    expect(workspaceSettings().shortcuts).toEqual({})
+    // Given others, quick capture lets its default go.
+    bindKeys(QUICK_CAPTURE_ACTION, 'Ctrl+Alt+J')
+    expect(globalHolder(QUICK_CAPTURE_KEYS)).toBeNull()
+    bindKeys('row.note', QUICK_CAPTURE_KEYS)
+    expect(effectiveKeys('row.note')).toBe(QUICK_CAPTURE_KEYS)
+  })
+
+  it('takes no keys from a workspace’s action for a global one: the global key holds them on this Mac', () => {
+    expect(bindKeys(QUICK_CAPTURE_ACTION, 'Mod+B')).toBeNull()
+    expect(effectiveKeys('text.bold')).toBe('Mod+B')
+    expect(globalHolder('Mod+B')).toBe(QUICK_CAPTURE_ACTION)
+    expect(workspaceSettings().shortcuts).toEqual({})
+  })
+
+  it('resets every action but the global ones', () => {
+    bindKeys(QUICK_CAPTURE_ACTION, 'Ctrl+Alt+J')
+    bindKeys('text.bold', 'Mod+Shift+B')
+    resetKeymap()
+    expect(effectiveKeys('text.bold')).toBe('Mod+B')
+    expect(effectiveKeys(QUICK_CAPTURE_ACTION)).toBe('Ctrl+Alt+J')
   })
 })
