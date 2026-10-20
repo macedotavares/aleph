@@ -21,6 +21,7 @@ import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { OrgWriter } from './org-sync/org-writer.js'
+import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
@@ -35,8 +36,9 @@ import { WorkspaceCopies } from './workspace-files.js'
 import { settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
-import { historyBundlePath, WorkspaceHistory } from './history/workspace-history.js'
+import { historyBundlePath, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
+import { PhoneCaptures } from './phone-captures.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
@@ -117,6 +119,8 @@ interface OpenWorkspace {
   writer: () => OrgWriter
   /** The folder's copies beside the index open now (V2), new with each index too. */
   copies: () => WorkspaceCopies
+  /** The phone's snapshot (M2): one for the session, reading the index open now at each call. */
+  snapshots: SnapshotWriter
   semantic: SemanticIndex | null
   history: WorkspaceHistory | null
 }
@@ -243,6 +247,15 @@ export function createWorkspaceSession(
     // each save, positions and widths a second after their last change.
     let copies = new WorkspaceCopies(db, dirname(orgPath))
     copies.install()
+    // The phone's snapshot of the graph (M2, docs/plans/m2-snapshot-and-captures.md),
+    // written into `.aleph/` once the saves settle, and at quit. It reads the
+    // index and the writer open now, which a reload replaces, at each call.
+    const snapshots = new SnapshotWriter({
+      folder: dirname(orgPath),
+      ctx: () => (stopped || !db.open ? null : (current?.ctx ?? null)),
+      data: () => writer.currentData(),
+      pending: () => dirty || timer !== null,
+    })
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
     let dirty = false
@@ -257,6 +270,8 @@ export function createWorkspaceSession(
     let watcher: FSWatcher | null = null
     let watchTimer: NodeJS.Timeout | null = null
     let watchPoll: NodeJS.Timeout | null = null
+    /** The phone's captures (M2), filed as they arrive: watched while the file is. */
+    const captures = new PhoneCaptures(dirname(orgPath), file => fileFromPhone(file))
 
     // A save that differs from a full render is a bug in the writer: it is
     // written down where it can be found, and the full render is written.
@@ -279,9 +294,11 @@ export function createWorkspaceSession(
 
     // Every write records what it put in the file, in the same tick as the
     // render, so no write from the window lands between the two.
-    const commit = (text: string, written: Set<string>, unwritten?: readonly string[]) => {
+    const commit = (text: string, written: Set<string>, unwritten?: readonly string[], by: HistoryWriter = 'aleph') => {
       writeOrgText(orgPath, text)
       recordOrgFile(db, text, written, build, Date.now(), unwritten)
+      // The phone's captures the file now holds leave their files, and not before (M2).
+      captures.written()
       // Every write to the trash asks for a save: its list follows the file.
       copies.writeTrash()
       stamp = stampOf(orgPath)
@@ -289,9 +306,16 @@ export function createWorkspaceSession(
       dirty = false
       // A save is the semantic index's cue: it embeds what changed.
       semantic?.changed()
+      // And the phone's snapshot's, which follows once the saves settle (M2).
+      snapshots.saved()
       if (history !== null) {
-        history.saved(text)
-        if (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
+        // A filing of the phone's captures is a version of its own (M2).
+        if (by === 'phone') {
+          history.record(text, 'phone')
+        } else {
+          history.saved(text)
+          if (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
+        }
       }
       cutAtSave = false
       scheduleIdleCheck()
@@ -324,8 +348,8 @@ export function createWorkspaceSession(
       await history.settled()
     }
 
-    /** Render what changed and write it. */
-    const save = () => {
+    /** Render what changed and write it; `by` names its version's writer. */
+    const save = (by: HistoryWriter = 'aleph') => {
       const start = performance.now()
       let out
       try {
@@ -346,7 +370,7 @@ export function createWorkspaceSession(
         }
       }
       try {
-        commit(text, written, unwritten)
+        commit(text, written, unwritten, by)
       } catch (err) {
         writer.reset('a write failed')
         throw err
@@ -492,6 +516,8 @@ export function createWorkspaceSession(
       )
       onReload({ changed: [...changes.blocks], headings: changes.blocks.size, conflicts })
       notifyGraphChanged()
+      // The phone's snapshot follows the file, as it follows a save (M2).
+      snapshots.saved()
       return 'reloaded'
     }
 
@@ -507,6 +533,28 @@ export function createWorkspaceSession(
       if (result === 'wait') requestOrgSync()
     }
 
+    /**
+     * File the phone's captures (M2, docs/plans/m2-snapshot-and-captures.md).
+     * A file changed outside Aleph loads first, and the reload starts the
+     * intake again. What Aleph holds is saved and committed, then the filing
+     * is saved at once: a version of its own, writer `phone`.
+     */
+    const fileFromPhone = (file: (ctx: Ctx) => number): boolean => {
+      const ctx = current?.ctx
+      if (stopped || ctx === undefined || ctx.db !== db || !db.open) return false
+      if (changedOutside(orgPath, readOrgFileState(db)?.sha256, stamp)) return false
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      if (dirty) save()
+      history?.commitPending()
+      if (file(ctx) === 0) return true
+      // The filing asked for the debounced save: it is made now.
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      save('phone')
+      return true
+    }
+
     const cancel = () => {
       if (timer !== null) clearTimeout(timer)
       timer = null
@@ -518,6 +566,7 @@ export function createWorkspaceSession(
       watchPoll = null
       watcher?.close()
       watcher = null
+      captures.stop()
     }
 
     // The folder, since a sync service or an editor often replaces the file
@@ -525,6 +574,8 @@ export function createWorkspaceSession(
     // fire it too, and find the file as they left it.
     const startWatching = () => {
       if (watcher !== null || watchPoll !== null || stopped) return
+      // And the phone's captures' folder, whose waiting captures file now (M2).
+      captures.start()
       const name = basename(orgPath)
       try {
         watcher = watch(dirname(orgPath), (_event, file) => {
@@ -536,6 +587,8 @@ export function createWorkspaceSession(
         console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
       }
       watchPoll = setInterval(() => {
+        // The poll reads the captures' folder too.
+        captures.poll()
         if (watchTimer !== null || stopped) return
         const now = stampOf(orgPath)
         if (now?.size !== stamp?.size || now?.mtimeMs !== stamp?.mtimeMs) watchSoon(0)
@@ -564,7 +617,9 @@ export function createWorkspaceSession(
       if (dirty) return
       dirty = true
       const persist = () => {
-        if (!db.open) return
+        // A save since then, as a filing of the phone's captures makes at
+        // once, wrote the change: nothing is left to mark.
+        if (!db.open || !dirty) return
         try {
           markIndexDirty(db)
         } catch (err) {
@@ -662,10 +717,14 @@ export function createWorkspaceSession(
       flush,
       writer: () => writer,
       copies: () => copies,
+      snapshots,
       semantic,
       history,
     }
     startWatching()
+    // A snapshot of another file than the one the index holds (an edit made
+    // while Aleph was closed) is written again.
+    void snapshots.opened()
   }
 
   function flush(): void {
@@ -678,6 +737,8 @@ export function createWorkspaceSession(
     } catch (err) {
       console.error('[org] final sync failed:', err)
     }
+    // The phone's snapshot, after the final save.
+    current.snapshots.flush()
   }
 
   function close(): void {
@@ -689,6 +750,8 @@ export function createWorkspaceSession(
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
+    // And the phone's snapshot writes nothing more.
+    current.snapshots.close()
     current = null
     // The last version, committed while the process waits, then the
     // folder's copy of the history, before the index and the lock go; the

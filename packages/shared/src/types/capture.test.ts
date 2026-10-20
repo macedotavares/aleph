@@ -1,5 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import { acceleratorOf, QUICK_CAPTURE_KEYS } from './capture.js'
+import { acceleratorOf, captureDay, isPhoneCapture, newCaptureDraft, QUICK_CAPTURE_KEYS } from './capture.js'
+
+const ID = 'c0000000-0000-4000-a000-000000000001'
+const capture = (patch: Record<string, unknown> = {}) => ({
+  version: 1,
+  day: '2026-10-20',
+  draft: { ...newCaptureDraft(ID, 1_760_950_200_000), content: 'Call Ana' },
+  ...patch,
+})
+
+describe('isPhoneCapture', () => {
+  it('reads a capture as the phone writes it, its id in either case', () => {
+    expect(isPhoneCapture(capture())).toBe(true)
+    expect(isPhoneCapture(capture({ draft: { ...capture().draft, id: ID.toUpperCase() } }))).toBe(true)
+    expect(isPhoneCapture(JSON.parse(JSON.stringify(capture())))).toBe(true)
+  })
+
+  it('refuses another version, or no draft', () => {
+    expect(isPhoneCapture(capture({ version: 2 }))).toBe(false)
+    expect(isPhoneCapture(capture({ draft: undefined }))).toBe(false)
+    expect(isPhoneCapture(capture({ draft: { ...capture().draft, tags: 'idea' } }))).toBe(false)
+    expect(isPhoneCapture(null)).toBe(false)
+    expect(isPhoneCapture('{"version":1}')).toBe(false)
+  })
+
+  it('refuses an id the org file could not carry as an :ID:', () => {
+    for (const id of ['', 'not-a-uuid', `${ID}\n:ID: other`, ` ${ID}`]) {
+      expect(isPhoneCapture(capture({ draft: { ...capture().draft, id } }))).toBe(false)
+    }
+  })
+
+  it('refuses a day that is no date', () => {
+    for (const day of ['2026-02-30', '2026-13-01', '20-10-2026', '2026-10-20 ', '2026-10-20T09:00', '2026-10-20/2026-10-21', 20261020]) {
+      expect(isPhoneCapture(capture({ day }))).toBe(false)
+    }
+  })
+})
+
+describe('captureDay', () => {
+  it('reads a day as a date', () => {
+    expect(captureDay('2026-10-20')).toEqual({ y: 2026, m: 10, d: 20 })
+    expect(captureDay('2024-02-29')).toEqual({ y: 2024, m: 2, d: 29 })
+    expect(captureDay('2025-02-29')).toBeNull()
+    expect(captureDay('')).toBeNull()
+    // A year the calendar's headings can't carry.
+    expect(captureDay('0999-01-01')).toBeNull()
+  })
+})
 
 describe('acceleratorOf', () => {
   it('turns the default keys into the accelerator Electron registers', () => {

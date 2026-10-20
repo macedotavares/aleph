@@ -1,0 +1,599 @@
+// The phone's snapshot of the graph (M2, docs/plans/m2-snapshot-and-captures.md):
+// `.aleph/snapshot.json` in the workspace folder, written whole once the
+// saves settle, and read by the phone, which never reads the org file.
+//
+// It is built whole each time from the writer's model (`OrgWriter.currentData`,
+// P2): the rows, tags, child order, clones, notes, tasks and colours. The
+// writer drains its trigger tables at each save, and what a row shows reaches
+// past the blocks a save touched (a clone, an orphan), so a snapshot patched
+// as the file is would need a tracker of its own; built whole, it costs
+// milliseconds. Beside the model it reads what the windows read: the clone
+// rule, the Library's orphans, the Calendar's days, a list's view order and
+// the filled values. It holds what the file holds, as a load would read it
+// back: what the last save left out (an empty day, the rows under a trashed
+// block) stays out, and so do the Trash, graph positions, widths, activity,
+// and a view's settings beyond the order it gives. Times go to the minute,
+// as the file keeps them.
+//
+// Every search node's results follow the build, off the save path: each
+// query takes a turn of the event loop of its own, and a clause by meaning
+// asks the vectors the Mac already holds.
+//
+// When (your answer, 2026-10-20): 10 s after the last save, at most 60 s
+// after the first save it hasn't taken, after a reload from the file, at
+// open when the snapshot names another file than the index's record, and at
+// quit. A quit can't wait for a search: it writes the outline with the last
+// run's results and says so (`resultsSha256`), and the next open runs them.
+
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  CODE_KIND,
+  DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+  HOME_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  SNAPSHOT_FILE,
+  TAGS_BLOCK_ID,
+  blockTitleText,
+  isTagColorName,
+  linkPieces,
+  type BlockKind,
+  type BlockWithPlacement,
+  type GraphSnapshot,
+  type LinkPiece,
+  type PrimitiveType,
+  type SnapshotNode,
+  type SnapshotRun,
+  type TagColorName,
+} from '@aleph/shared'
+import { placementKey, type SerializeData } from '@aleph/org'
+import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
+import { writeCopyText } from '../workspace-files.js'
+import { SETTINGS_DIR } from '../workspace-settings.js'
+import { listCalendarDays } from '../services/calendar-blocks.js'
+import { soleLinkTarget } from '../services/canonical.js'
+import type { Ctx } from '../services/context.js'
+import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
+import { libraryOrphans } from '../services/library-filing.js'
+import { batchPlaceCounts, cloneRule } from '../services/placements.js'
+import { executeSearchQuery, getSearchQuery } from '../services/search.js'
+import { getBlockView, placeInView } from '../services/views.js'
+
+/** How long after the last save the snapshot waits for quiet. */
+export const SNAPSHOT_QUIET_MS = 10_000
+
+/** How long after the first save it hasn't taken it waits at most. */
+export const SNAPSHOT_MAX_WAIT_MS = 60_000
+
+const KINDS: Record<BlockKind, true> = {
+  search: true,
+  code: true,
+  quote: true,
+  trail: true,
+  options: true,
+  fields: true,
+  template: true,
+}
+
+const TYPES: Record<PrimitiveType, true> = {
+  text: true,
+  number: true,
+  date: true,
+  boolean: true,
+  'search-result': true,
+}
+
+/** A kind the index holds that the app knows; one typed in Emacs that it doesn't is none. */
+const kindOf = (kind: string | undefined): BlockKind | undefined =>
+  kind !== undefined && Object.hasOwn(KINDS, kind) ? (kind as BlockKind) : undefined
+
+/** A definition's type; one the app doesn't know reads as text, as its cells do. */
+const typeOf = (type: string): PrimitiveType => (Object.hasOwn(TYPES, type) ? (type as PrimitiveType) : 'text')
+
+/** A time as the file keeps it: to the minute. */
+const toMinute = (ms: number): number => Math.floor(ms / 60_000) * 60_000
+
+// --- a row's text -------------------------------------------------------------------
+
+/** A row's text as the snapshot carries it. */
+interface RowText {
+  title: string
+  runs?: SnapshotRun[]
+}
+
+function runOf(p: LinkPiece): SnapshotRun {
+  const em = p.em.length > 0 ? { em: p.em } : {}
+  switch (p.kind) {
+    case 'text':
+      return { t: 'text', s: p.text, ...em }
+    case 'code':
+      return { t: 'code', s: p.text, ...em }
+    case 'link':
+      return { t: 'link', s: p.label, id: p.id, ...em }
+    case 'web':
+      return { t: 'web', s: p.label, href: p.href, ...em }
+    case 'file':
+      return { t: 'file', s: p.label, path: p.path, ...em }
+  }
+}
+
+/** `content` read as the windows read it (`linkPieces`): runs only when it holds markup. */
+function readRowText(content: string, kind: BlockKind | undefined): RowText {
+  const title = blockTitleText({ content, kind: kind ?? null })
+  // A code block's code is drawn whole, as code (C3).
+  if (kind === CODE_KIND) return content === '' ? { title } : { title, runs: [{ t: 'code', s: content }] }
+  const pieces = linkPieces(content)
+  if (pieces.every(p => p.kind === 'text' && p.em.length === 0)) return { title }
+  return { title, runs: pieces.map(runOf) }
+}
+
+/**
+ * Each text's read, kept from one build to the next: a build reads again
+ * only the texts that changed. Reading all of showoff's rows takes about
+ * 40 ms.
+ */
+export class TextReads {
+  private last = new Map<string, RowText>()
+  private next = new Map<string, RowText>()
+
+  read(content: string, kind: BlockKind | undefined): RowText {
+    // A kind holds no NUL, so the key splits one way.
+    const key = `${kind ?? ''}\u0000${content}`
+    const text = this.next.get(key) ?? this.last.get(key) ?? readRowText(content, kind)
+    this.next.set(key, text)
+    return text
+  }
+
+  /** A build is done: what it didn't read goes. */
+  settle(): void {
+    this.last = this.next
+    this.next = new Map()
+  }
+}
+
+// --- the build ----------------------------------------------------------------------
+
+interface FieldOf {
+  field: string
+  values: Array<{ value: string; ref: string | null }>
+}
+
+/**
+ * Every block's fields that hold a value, filled as the windows count it
+ * (`VALUE_IS_FILLED_SQL`), in the drawer's order. A field whose definition
+ * the file leaves out (one in the trash) shows nothing, as on the Mac; a key
+ * no definition names goes by the key.
+ */
+function filledFields(ctx: Ctx, defs: ReadonlySet<string>): Map<string, FieldOf[]> {
+  const rows = ctx.db
+    .prepare(
+      'SELECT bp.id AS row, bp.block_id AS holder, bp.property_id AS property, bp.key AS key, ' +
+        'bpv.value AS value, bpv.ref_block_id AS ref FROM block_properties bp ' +
+        'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+        'LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id ' +
+        `WHERE ${VALUE_IS_FILLED_SQL} ` +
+        'ORDER BY bp.block_id, bp.created_at ASC, bp.rowid ASC, bpv.position ASC, bpv.rowid ASC',
+    )
+    .all() as Array<{ row: string; holder: string; property: string | null; key: string; value: string; ref: string | null }>
+  const out = new Map<string, FieldOf[]>()
+  let row: string | null = null
+  let field: FieldOf | null = null
+  for (const r of rows) {
+    if (r.property !== null && !defs.has(r.property)) continue
+    if (r.row !== row || field === null) {
+      row = r.row
+      field = { field: r.property ?? `key:${r.key}`, values: [] }
+      const list = out.get(r.holder)
+      if (list) list.push(field)
+      else out.set(r.holder, [field])
+    }
+    field.values.push({ value: r.value, ref: r.ref })
+  }
+  return out
+}
+
+/** A list's row as a view reads it: its text, times and box. */
+function viewRow(data: SerializeData, id: string, parent: string): BlockWithPlacement {
+  const [content, createdAt, updated] = data.blocks.get(id)!
+  const task = data.taskStates.get(id)
+  return {
+    block: {
+      id,
+      content,
+      type: null,
+      kind: kindOf(data.blockKinds.get(id)) ?? null,
+      createdAt,
+      updatedAt: updated ?? createdAt,
+      ...(task === undefined ? {} : { task }),
+    },
+    placement: { id: placementKey(id, parent), blockId: id, parentId: parent, position: '', createdAt },
+    placementCount: 0,
+    referenceCount: 0,
+  }
+}
+
+/**
+ * The snapshot of the index as `data` holds it, the writer's model, with no
+ * search results yet (`searchResults`). Null when the index holds no record
+ * of the file: it would name none.
+ *
+ * Call it with no save on its way: what the last save left out of the file
+ * (`org_unwritten`) is what the snapshot leaves out.
+ */
+export function buildSnapshot(ctx: Ctx, data: SerializeData, opts: { texts?: TextReads } = {}): GraphSnapshot | null {
+  const db = ctx.db
+  const record = readOrgFileState(db)
+  if (record === null) return null
+  const texts = opts.texts ?? new TextReads()
+  const unwritten = new Set(unwrittenBlocks(db))
+  const defs = new Set(data.propDefs.map(d => d.id))
+  const fieldsOf = filledFields(ctx, defs)
+
+  // What a load of the file would hold: what the walk from Root reaches,
+  // every definition, whose heading is written under Properties whatever
+  // its places, and the values of what it holds.
+  const reached = new Set<string>()
+  const stack = [...defs].reverse()
+  stack.push(ROOT_BLOCK_ID)
+  while (stack.length > 0) {
+    const id = stack.pop()!
+    if (reached.has(id) || unwritten.has(id) || !data.blocks.has(id)) continue
+    reached.add(id)
+    for (const f of fieldsOf.get(id) ?? []) for (const v of f.values) if (v.ref !== null) stack.push(v.ref)
+    const children = data.children.get(id) ?? []
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!)
+  }
+
+  // The clone rule (`placements.ts`), asked only about the rows it can make
+  // a clone: a block with two places or more, a reference, a stand-in's
+  // target. Any other row has one place at most, and none is a clone.
+  const places = new Map<string, number>()
+  const candidates = new Set<string>()
+  for (const [parent, list] of data.children) {
+    for (const id of list) {
+      places.set(id, (places.get(id) ?? 0) + 1)
+      if (data.referencePlacements.has(placementKey(id, parent))) candidates.add(id)
+    }
+  }
+  for (const [id, n] of places) if (n >= 2) candidates.add(id)
+  for (const [id, [content]] of data.blocks) {
+    if (!content.includes('[[')) continue
+    const target = soleLinkTarget(content)
+    if (target !== null && target !== id) candidates.add(target)
+  }
+  const counts = batchPlaceCounts(ctx, [...candidates].filter(id => reached.has(id)))
+
+  // A list in its view (V1): sorted, grouped, done tasks left out.
+  const views = new Set(db.prepare('SELECT block_id FROM block_views').pluck().all() as string[])
+  const rowsOf = (parent: string): NonNullable<SnapshotNode['rows']> => {
+    let ids = (data.children.get(parent) ?? []).filter(id => reached.has(id))
+    const view = views.has(parent) ? getBlockView(db, parent) : null
+    if (view !== null && ids.length > 0) {
+      ids = placeInView(db, view, ids.map(id => viewRow(data, id, parent)))
+        .map((row, index) => ({ row, index }))
+        .sort((a, b) => (a.row.view?.rank ?? a.index) - (b.row.view?.rank ?? b.index))
+        .map(e => e.row.block.id)
+    }
+    return ids.map(id => {
+      const ref = data.referencePlacements.has(placementKey(id, parent))
+      const c = counts.get(id)
+      const clone = c !== undefined && cloneRule(parent, ref, c.places, c.filed)
+      return { id, ...(ref ? { ref: true as const } : {}), ...(clone ? { clone: true as const } : {}) }
+    })
+  }
+
+  const fields = new Map<string, GraphSnapshot['fields'][string]>()
+  for (const def of data.propDefs) fields.set(def.id, { name: def.name, type: typeOf(def.type), multi: def.multi })
+
+  const orphans = libraryOrphans(db)
+  const nodes: Record<string, SnapshotNode> = {}
+  for (const id of reached) {
+    const [content, created, updated] = data.blocks.get(id)!
+    const kind = kindOf(data.blockKinds.get(id))
+    const text = texts.read(content, kind)
+    const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
+    if (text.runs !== undefined) node.runs = text.runs
+    if (kind !== undefined) node.kind = kind
+    const note = data.notes.get(id)
+    if (note !== undefined && note !== '') node.note = note
+    const task = data.taskStates.get(id)
+    if (task !== undefined) node.task = task
+    const closedAt = data.closedAt.get(id)
+    if (task === 'done' && closedAt !== undefined) node.closedAt = toMinute(closedAt)
+    const tags = data.tags.get(id)
+    if (tags !== undefined && tags.length > 0) node.tags = tags
+    const aliases = data.aliases.get(id)
+    if (aliases !== undefined && aliases.length > 0) node.aliases = aliases
+    const held = (fieldsOf.get(id) ?? []).flatMap(f => {
+      const values = f.values.flatMap(v => (v.ref === null ? [v.value] : reached.has(v.ref) ? [v.ref] : []))
+      return values.length === 0 ? [] : [{ field: f.field, values }]
+    })
+    if (held.length > 0) {
+      node.fields = held
+      for (const f of held) {
+        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'text', multi: true })
+      }
+    }
+    const rows = rowsOf(id)
+    if (rows.length > 0) node.rows = rows
+    if (orphans.has(id)) node.orphan = true
+    nodes[id] = node
+  }
+
+  const days = new Map<string, string>()
+  for (const d of listCalendarDays(db)) {
+    // Two days of one date (a copy an edit outside Aleph made): the one a date opens.
+    if (reached.has(d.blockId) && !days.has(d.iso)) days.set(d.iso, d.blockId)
+  }
+
+  const tags = new Map<string, { id: string; color?: TagColorName; extends?: string[] }>()
+  for (const id of data.children.get(TAGS_BLOCK_ID) ?? []) {
+    const name = data.blocks.get(id)?.[0] ?? ''
+    if (!reached.has(id) || name === '' || tags.has(name)) continue
+    const color = data.tagColors.get(id)
+    const parents = data.tagExtends.get(id) ?? []
+    tags.set(name, {
+      id,
+      ...(color !== undefined && isTagColorName(color) ? { color } : {}),
+      ...(parents.length > 0 ? { extends: parents } : {}),
+    })
+  }
+
+  texts.settle()
+  return {
+    version: 1,
+    writtenAt: Date.now(),
+    orgSha256: record.sha256,
+    resultsSha256: '',
+    roots: {
+      home: HOME_BLOCK_ID,
+      library: LIBRARY_BLOCK_ID,
+      calendar: DAYS_BLOCK_ID,
+      tags: TAGS_BLOCK_ID,
+      pinned: (data.children.get(FAVORITES_BLOCK_ID) ?? []).filter(id => reached.has(id)),
+    },
+    // Built as maps: a tag's name can be a key every object has (`constructor`).
+    days: Object.fromEntries(days),
+    tags: Object.fromEntries(tags),
+    fields: Object.fromEntries(fields),
+    nodes,
+  }
+}
+
+// --- the search results -------------------------------------------------------------
+
+/** A turn of the event loop: a window's call waits no longer than one query. */
+const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve))
+
+/**
+ * Every search node's results, as the node lists them (`executeSearchQuery`),
+ * each query in a turn of its own. Null when `stop` says the run is over: the
+ * session closed, or a reload replaced the index.
+ */
+export async function searchResults(
+  ctx: Ctx,
+  snapshot: GraphSnapshot,
+  stop: () => boolean = () => false,
+): Promise<Map<string, string[]> | null> {
+  const out = new Map<string, string[]>()
+  for (const [id, node] of Object.entries(snapshot.nodes)) {
+    if (node.kind !== 'search') continue
+    await nextTurn()
+    if (stop() || !ctx.db.open) return null
+    const query = getSearchQuery(ctx, id)
+    if (query === null) continue
+    let found: BlockWithPlacement[]
+    try {
+      found = await executeSearchQuery(ctx, id, query)
+    } catch (err) {
+      if (stop() || !ctx.db.open) return null
+      console.error(`[snapshot] the search node ${id} could not be run; it lists nothing:`, err)
+      continue
+    }
+    out.set(id, found.map(r => r.block.id))
+  }
+  return stop() ? null : out
+}
+
+/** `snapshot` with `results` on its search nodes, run on the file `sha`; a result it doesn't hold is left out. */
+export function withResults(
+  snapshot: GraphSnapshot,
+  results: ReadonlyMap<string, readonly string[]>,
+  sha: string,
+): GraphSnapshot {
+  for (const [id, ids] of results) {
+    if (!Object.hasOwn(snapshot.nodes, id)) continue
+    const node = snapshot.nodes[id]!
+    if (node.kind !== 'search') continue
+    const held = ids.filter(r => Object.hasOwn(snapshot.nodes, r))
+    if (held.length > 0) node.results = held
+  }
+  snapshot.resultsSha256 = sha
+  return snapshot
+}
+
+// --- the file -----------------------------------------------------------------------
+
+function isGraphSnapshot(raw: unknown): raw is GraphSnapshot {
+  if (raw === null || typeof raw !== 'object') return false
+  const s = raw as Record<string, unknown>
+  return (
+    s['version'] === 1 &&
+    typeof s['orgSha256'] === 'string' &&
+    typeof s['resultsSha256'] === 'string' &&
+    s['nodes'] !== null &&
+    typeof s['nodes'] === 'object'
+  )
+}
+
+/** The snapshot in the workspace folder `folder`, read without blocking; null for none, or one it can't read. */
+export async function readSnapshot(folder: string): Promise<GraphSnapshot | null> {
+  try {
+    const raw: unknown = JSON.parse(await readFile(join(folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8'))
+    return isGraphSnapshot(raw) ? raw : null
+  } catch {
+    return null
+  }
+}
+
+/** The search results a snapshot holds, by node. */
+function resultsOf(snapshot: GraphSnapshot): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const [id, node] of Object.entries(snapshot.nodes)) {
+    const results = (node as { results?: unknown } | null)?.results
+    if (Array.isArray(results)) out.set(id, results.filter((r): r is string => typeof r === 'string'))
+  }
+  return out
+}
+
+/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it. */
+export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = Date.now()): void {
+  snapshot.writtenAt = now
+  writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
+}
+
+// --- the session's writes -----------------------------------------------------------
+
+/** What a session gives its snapshot, read at each call: a reload replaces the index and its writer. */
+export interface SnapshotSession {
+  /** The workspace folder: the snapshot goes in its `.aleph/`. */
+  folder: string
+  /** The session's context, or null once it writes nothing more. */
+  ctx(): Ctx | null
+  /** The writer's model brought up to the index (`OrgWriter.currentData`). */
+  data(): SerializeData
+  /** A save is on its way: the snapshot waits for it, to name the file that save writes. */
+  pending(): boolean
+}
+
+/**
+ * A session's snapshots: the timers, the run of the search results, and the
+ * last run's results, which a quit writes again. Its timers belong to the
+ * session and end with it. Nothing here throws: a snapshot that can't be
+ * built or written is logged, and the next save tries again.
+ */
+export class SnapshotWriter {
+  private timer: NodeJS.Timeout | null = null
+  /** The first save the snapshot hasn't taken, and the last. */
+  private first: number | null = null
+  private last = 0
+  private running = false
+  private closed = false
+  /** The last run's results, and the file they were run on. */
+  private results: Map<string, string[]> | null = null
+  private resultsSha = ''
+  private readonly texts = new TextReads()
+
+  constructor(private readonly session: SnapshotSession) {}
+
+  /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
+  saved(now: number = Date.now()): void {
+    if (this.closed) return
+    this.first ??= now
+    this.last = now
+    this.arm(now)
+  }
+
+  /**
+   * At open: a snapshot that names another file than the index's record (an
+   * edit made while Aleph was closed), or whose results were run on another,
+   * follows as a save's does. Its results stand for a quit's until a run.
+   */
+  async opened(): Promise<void> {
+    const found = await readSnapshot(this.session.folder)
+    if (this.closed) return
+    try {
+      const ctx = this.session.ctx()
+      if (ctx === null) return
+      if (found !== null && this.results === null) {
+        this.results = resultsOf(found)
+        this.resultsSha = found.resultsSha256
+      }
+      const record = readOrgFileState(ctx.db)?.sha256
+      if (found === null || found.orgSha256 !== record || found.resultsSha256 !== record) this.saved()
+    } catch (err) {
+      console.error('[snapshot] the snapshot could not be checked at open:', err)
+    }
+  }
+
+  /**
+   * At quit and at a switch, after the last save: what is due, now, with the
+   * last run's results. A save that didn't land leaves the snapshot as it
+   * was, for the next open to write.
+   */
+  flush(): void {
+    if (this.closed) return
+    this.disarm()
+    if ((this.first === null && !this.running) || this.session.pending()) return
+    try {
+      const ctx = this.session.ctx()
+      if (ctx === null) return
+      const snapshot = this.build(ctx)
+      if (snapshot === null) return
+      writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
+    } catch (err) {
+      console.error('[snapshot] the last snapshot could not be written:', err)
+    }
+  }
+
+  /** Nothing more is written; a run still out drops what it built. */
+  close(): void {
+    this.closed = true
+    this.disarm()
+  }
+
+  private arm(now: number): void {
+    this.disarm()
+    if (this.first === null) return
+    const at = Math.min(this.last + SNAPSHOT_QUIET_MS, this.first + SNAPSHOT_MAX_WAIT_MS)
+    this.timer = setTimeout(() => {
+      this.timer = null
+      void this.run()
+    }, Math.max(0, at - now))
+  }
+
+  private disarm(): void {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  /** The snapshot as of now; it takes every save so far, built or not, so a failure waits for the next. */
+  private build(ctx: Ctx): GraphSnapshot | null {
+    this.first = null
+    return buildSnapshot(ctx, this.session.data(), { texts: this.texts })
+  }
+
+  private async run(): Promise<void> {
+    // A run still out starts the next when it ends; a save on its way arms
+    // the timer again.
+    if (this.closed || this.running || this.session.pending()) return
+    const ctx = this.session.ctx()
+    if (ctx === null) return
+    this.running = true
+    try {
+      const start = performance.now()
+      const snapshot = this.build(ctx)
+      if (snapshot === null) return
+      const built = performance.now() - start
+      const searched = performance.now()
+      const results = await searchResults(ctx, snapshot, () => this.closed || this.session.ctx()?.db !== ctx.db)
+      if (results === null) return
+      this.results = results
+      this.resultsSha = snapshot.orgSha256
+      const written = performance.now()
+      writeSnapshot(this.session.folder, withResults(snapshot, results, snapshot.orgSha256))
+      console.log(
+        `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches in ` +
+          `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,
+      )
+    } catch (err) {
+      console.error('[snapshot] the snapshot could not be written:', err)
+    } finally {
+      this.running = false
+      // Saves made while it ran start the next.
+      if (!this.closed && this.first !== null) this.arm(Date.now())
+    }
+  }
+}

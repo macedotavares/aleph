@@ -1,4 +1,6 @@
 import type { TaskState } from './block.js'
+import type { CalendarDate } from '../calendar-names.js'
+import { dayString, parseDateValue } from '../date-value.js'
 
 /**
  * Quick capture (W2, docs/plans/tabs-and-windows.md): a global key opens a
@@ -28,7 +30,10 @@ export const CAPTURE_SHADOW_ROOM = 32
  * button lands it in today. Saved with the app, never in the workspace file.
  */
 export interface CaptureDraft {
-  /** The id the window's row goes by. The row that lands gets its own. */
+  /**
+   * The id the window's row goes by. The row that lands gets its own; a
+   * phone's capture keeps it (`PhoneCapture`).
+   */
   id: string
   content: string
   note: string
@@ -60,6 +65,48 @@ export function isCaptureDraft(v: unknown): v is CaptureDraft {
     d['tags'].every((t) => typeof t === 'string') &&
     (d['task'] === null || d['task'] === 'todo' || d['task'] === 'done') &&
     typeof d['createdAt'] === 'number'
+  )
+}
+
+/** The folder in the workspace the phone writes its captures to, one file each. */
+export const PHONE_CAPTURES_DIR = 'captures'
+
+/**
+ * A capture made on the phone (M2, docs/plans/m2-snapshot-and-captures.md):
+ * the file `captures/<id>.json` in the workspace folder, the id being the
+ * draft's. The desktop files it at the end of its day, the day made if
+ * needed, and deletes the file. The row keeps the draft's id as its `:ID:`
+ * and its time as `:CREATED:`, so a file that syncs twice files once.
+ */
+export interface PhoneCapture {
+  version: 1
+  /** The day it was made, `2026-10-20`, on the phone's clock: the day it lands under. */
+  day: string
+  draft: CaptureDraft
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** The date a capture's day names, `2026-10-20`; null for any other text or an impossible date. */
+export function captureDay(day: string): CalendarDate | null {
+  const v = parseDateValue(day)
+  if (v === null || v.end !== null || v.start.time !== null || dayString(v.start) !== day) return null
+  return { y: v.start.y, m: v.start.m, d: v.start.d }
+}
+
+/**
+ * Whether `v` is a phone's capture, as its file is read: a draft whose id is
+ * a UUID, since it becomes the row's `:ID:` as written, and a real day.
+ */
+export function isPhoneCapture(v: unknown): v is PhoneCapture {
+  if (typeof v !== 'object' || v === null) return false
+  const c = v as Record<string, unknown>
+  return (
+    c['version'] === 1 &&
+    typeof c['day'] === 'string' &&
+    captureDay(c['day']) !== null &&
+    isCaptureDraft(c['draft']) &&
+    UUID.test(c['draft'].id)
   )
 }
 

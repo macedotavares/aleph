@@ -132,6 +132,9 @@ what a load of the org file would build. Anything the user makes must reach the 
 The trash list, graph positions and image widths, which a load can't rebuild, live in
 the index with a copy of each in the folder's hidden `.aleph/`, reconciled at every
 open, beside the workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`).
+The phone reads the graph from `.aleph/snapshot.json`, which the desktop writes once its
+saves settle, and sends each capture as `captures/<id>.json`, which the desktop files
+under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).
 A view the user configures (a search node's query, a sort, filter or group, a trail)
 is something they make: it is a block in the file. Transient view state (collapse,
 scroll, window) stays out of it.

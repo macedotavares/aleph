@@ -51,6 +51,18 @@ compact snapshot of it is about 2.06 MB, built in about 27 ms by SQL, and
 about 5 ms to build, stringify and write in Node from the shape alone. The
 search results' cost is measured in the stage.
 
+**Measured in the stage** (2026-10-20, read-only, the file loaded into a
+throwaway index): 5,940 nodes, every live block, 1,337 of them with runs;
+1,666 lists holding 6,611 rows (170 clones, 59 references); 1,171 nodes
+with fields; 61 search nodes, 43 with results, 1,932 results in all. The
+snapshot is 2.78 MB: titles 0.81, runs 0.62, rows 0.31, the ids as keys
+0.24, fields 0.22, times 0.17, results 0.08. A session's first build takes
+159 ms, the next ones 42 to 47 ms on the main process, of which the
+Library's orphans take about 28; the 61 queries take 405 to 486 ms in all,
+one per turn of the event loop, the slowest 10.5 ms; stringify 6 to 7 ms
+and the write 10 to 12 ms. Filing one capture under today takes 17.8 ms,
+and its save's render 5.6 ms.
+
 ## The snapshot
 
 Types first: `packages/shared/src/types/snapshot.ts`, the contract between
@@ -175,8 +187,53 @@ None new. A filed capture arrives as U3b's arrivals do.
 - e2e, a new `phone-capture.spec.ts`: a file put in `captures/` shows under
   its day with no reload, and the snapshot holds it.
 
+## As built (2026-10-20)
+
+Built by two agents at once, the snapshot and the filer, then checked
+together. Where it departs from the plan above:
+
+- **The snapshot** (`electron/main/org-sync/snapshot.ts`, the contract in
+  `packages/shared/src/types/snapshot.ts`). A node is reached by walking
+  from the root, with every field's definition and the values of the nodes
+  reached; what the last save left out of the file (`org_unwritten`) is
+  left out, so the snapshot equals one built from a fresh load, which its
+  test holds. Fields come from one query on the filled rule
+  (`VALUE_IS_FILLED_SQL`), and a key no definition names reads as
+  `key:<key>`, text and multi, as a block's properties do. Times are
+  floored to the minute, the file's precision. A code block is one code
+  run. The clone rule runs only on the rows that can be clones, and each
+  row's text read is kept between builds.
+- **The text reader** moved to `packages/shared/src/row-text.ts`
+  (`linkPieces`, `contentPieces`, `blockTitleText` and their kin);
+  `render-links.ts` reads through it.
+- **When it's written** (`SnapshotWriter`): it also waits for a save on its
+  way, and a save during a run starts the next. At quit the process can't
+  wait for a search, so the snapshot carries the last run's results and
+  names the file they ran on (`resultsSha256`), and the next open runs them
+  again.
+- **The filer** (`electron/main/phone-captures.ts`): any `.json` in
+  `captures/` is filed by its draft's id, so a sync's conflict copy lands
+  once; a file a pass can't read twice unchanged is logged once and stays.
+  A file changed outside Aleph loads first, through LR1's reload, which
+  starts the intake again. Tags take Org's form (`canonicalTagName`). The
+  windows hear the filing as a write from another window. History's
+  version reads "Captured on the phone: N blocks", its writer labelled
+  "the phone". The first capture after the phone makes `captures/` waits
+  for the 5 s poll, since LR1's watch reads only the org file's name.
+- **The dirty mark** a write defers to the next turn is skipped when a save
+  has written the change since, as a filing saves at once.
+- **The case that a snapshot write reloads nothing** is in
+  `live-reload.test.ts`, beside Aleph's own saves, where the reload
+  listener is.
+
 ## Limits
 
+- At quit the search results are the last run's, up to a minute old; the
+  next open runs them again.
+- Each snapshot holds the main process for about 45 to 65 ms, the queries
+  spread over turns of the event loop.
+- The phone should write its capture's id in lowercase, as Aleph's ids
+  are (M4).
 - Written whole, the snapshot reaches about 35 MB at P2's 100,000 blocks;
   shards would start from the writer's dirty set (`org-writer.ts:229`).
 - The phone sees edits up to a minute late, and an edit made in Emacs

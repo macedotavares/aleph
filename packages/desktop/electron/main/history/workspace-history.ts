@@ -126,9 +126,11 @@ function message(writer: HistoryWriter, build: string, first: boolean, blocks: S
     ? 'History starts'
     : writer === 'outside'
       ? `An edit outside Aleph: ${n} ${n === 1 ? 'block' : 'blocks'}`
-      : n === 0
-        ? 'The file changed'
-        : `${n} ${n === 1 ? 'block' : 'blocks'} changed`
+      : writer === 'phone'
+        ? `Captured on the phone: ${n} ${n === 1 ? 'block' : 'blocks'}`
+        : n === 0
+          ? 'The file changed'
+          : `${n} ${n === 1 ? 'block' : 'blocks'} changed`
   const lines = [summary, '', `Writer: ${writer}`, `Build: ${build}`]
   if (!first) {
     if (n > 0) lines.push(`Blocks: ${[...blocks].join(' ')}`)
@@ -144,7 +146,8 @@ export function parseEntry(commit: string, at: number, body: string): HistoryEnt
     return line === undefined ? null : line.slice(name.length + 2)
   }
   const first = body.startsWith('History starts')
-  const writer = field('Writer') === 'outside' ? 'outside' : 'aleph'
+  const named = field('Writer')
+  const writer: HistoryWriter = named === 'outside' || named === 'phone' ? named : 'aleph'
   const list = (name: string) => (field(name) ?? '').split(' ').filter(s => s !== '')
   return { commit, at, writer, blocks: first ? null : list('Blocks'), pages: first ? [] : list('Pages') }
 }

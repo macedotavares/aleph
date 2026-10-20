@@ -74,6 +74,17 @@ describe('a workspace’s history', () => {
     expect(subjects).toEqual(['1 block changed', 'An edit outside Aleph: 1 block', 'History starts'])
   })
 
+  it('names a filing of the phone’s captures, and reads its writer back (M2)', async () => {
+    const h = WorkspaceHistory.open(opts(root))!
+    h.record(V1, 'aleph')
+    h.record(`${V1}*** Captured on the way\n${drawer('capture')}`, 'phone')
+    await h.settled()
+    expect(commits(root)[0]).toMatch(/^Captured on the phone: \d+ blocks\|Writer: phone\n[\s\S]*Blocks: .*\bcapture\b/)
+    const [filed, first] = await h.versionsOf('capture')
+    expect(filed!.writer).toBe('phone')
+    expect(first!.writer).toBe('aleph')
+  })
+
   it('commits at close while the process waits, after the background ones', async () => {
     const h = WorkspaceHistory.open(opts(root))!
     h.record(V1, 'aleph')

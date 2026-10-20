@@ -1394,6 +1394,11 @@ export function createBlock(
   blockType: string | null,
   requestedParentId: string | null,
   requestedPosition: string,
+  /**
+   * The id and the time made the block keeps when they come with it: a
+   * phone's capture keeps its own (M2). Otherwise a new id, and now.
+   */
+  given: { id?: string; created?: number } = {},
 ): BlockWithPlacement {
   const { db } = ctx
 
@@ -1450,12 +1455,13 @@ export function createBlock(
   if (underProperties) assertDefinitionNameFree(db, content, null)
 
   const now = nowMs()
-  const blockId = randomUUID()
+  const blockId = given.id ?? randomUUID()
+  const createdAt = given.created ?? now
   const placementId = randomUUID()
 
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(blockId, content, blockType, now, now)
+  ).run(blockId, content, blockType, createdAt, now)
   if (underProperties) ensureDefinitionRow(db, blockId, now)
 
   // `parentId = null` means "orphan block, not placed in the tree" —
@@ -1496,7 +1502,7 @@ export function createBlock(
       content,
       type: blockType as ContentKind | null,
       kind: null,
-      createdAt: now,
+      createdAt,
       updatedAt: now,
     },
     placement: {

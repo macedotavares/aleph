@@ -1,11 +1,9 @@
 // ---------------------------------------------------------------------------
 // Inline link rendering helpers (shared by OutlineItem and HoistTitle)
 //
-// Org links use the form `[[id:UUID][LABEL]]`. LABEL may itself contain
-// nested links — this happens when a block whose own content already
-// includes a link gets referenced via `[[id:UUID][copied-content]]`. The
-// helpers in this module handle that nesting by tracking bracket depth
-// rather than relying on a non-greedy regex that breaks on nested `]]`.
+// A row's text is read in @aleph/shared (`linkPieces`, `row-text.ts`), where
+// the main process reads it too, for the phone's snapshot. What is here
+// draws it, and what only a window needs: URLs, chips, the editor's marks.
 // ---------------------------------------------------------------------------
 
 export function escapeHtml(s: string): string {
@@ -13,20 +11,16 @@ export function escapeHtml(s: string): string {
 }
 
 import {
-  UNTITLED_SEARCH_LABEL,
-  codeTitle,
+  contentPieces,
   emphasisKey,
   figureKindOf,
   formatOrgFileLink,
-  readStyled,
+  linkPieces,
   readWebLinkAt,
-  unescapeOrgLabel,
   writeInline,
   type Emphasis,
   type InlinePiece,
-  type InlineSegment,
   type OrgCodeMark,
-  dateBlockLabel,
 } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
@@ -149,175 +143,9 @@ export function hasLinks(content: string): boolean {
   return content.includes('[[id:') || content.includes('[[file:')
 }
 
-interface LinkToken {
-  type: 'link'
-  id: string
-  label: string
-  /** The link as written, for a writer that puts it back. */
-  raw: string
-  em: Emphasis[]
-}
-
-/** `[[file:assets/…][label]]` — an attachment (docs/plans/attachments.md). */
-interface FileToken {
-  type: 'file'
-  path: string
-  label: string
-  raw: string
-  em: Emphasis[]
-}
-
-/** `[[https://…][label]]`, a web link with a label, or `[[https://…]]`, whose label is its address. */
-interface WebToken {
-  type: 'web'
-  href: string
-  label: string
-  raw: string
-  em: Emphasis[]
-}
-
-interface TextToken {
-  type: 'text'
-  value: string
-  em: Emphasis[]
-}
-
-/** Inline code (C2, docs/plans/code-and-type.md): `~code~` in the file. */
-interface CodeToken {
-  type: 'code'
-  value: string
-  mark: OrgCodeMark
-  em: Emphasis[]
-}
-
-type Token = LinkToken | FileToken | WebToken | TextToken | CodeToken
-type LinkLike = Omit<LinkToken, 'em'> | Omit<FileToken, 'em'> | Omit<WebToken, 'em'>
-
-// Walk content and split into a flat list of top-level tokens. A link's
-// label is recursively flattened to plain text — nested inner links lose
-// their styling, since the outer link already represents the reference.
-// The text around the links is read for inline code and emphasis, the links
-// kept whole, as Org reads it (`readStyled`): an emphasis can hold a link
-// (E1, docs/plans/inline-emphasis.md).
-function tokenize(content: string): Token[] {
-  const segments: InlineSegment[] = []
-  const links: LinkLike[] = []
-  let i = 0
-  let textStart = 0
-  const pushText = (from: number, to: number) => {
-    segments.push({ kind: 'text', text: content.slice(from, to) })
-  }
-
-  while (i < content.length) {
-    const web = content.startsWith('[[http', i) ? readWebLinkAt(content, i) : null
-    if (web !== null) {
-      if (textStart < i) pushText(textStart, i)
-      const raw = content.slice(i, web.end)
-      links[segments.length] = { type: 'web', href: web.href, label: web.label ?? web.href, raw }
-      segments.push({ kind: 'atom', text: raw })
-      i = web.end
-      textStart = i
-      continue
-    }
-    const isId = content.startsWith('[[id:', i)
-    const isFile = !isId && content.startsWith('[[file:', i)
-    if (!isId && !isFile) {
-      i++
-      continue
-    }
-    const headLen = isId ? 5 : 7
-    // Find end of the target — the first single `]` after the scheme.
-    // Neither a UUID nor an assets path contains `]`, so this is unambiguous.
-    const idEnd = content.indexOf(']', i + headLen)
-    if (idEnd < 0 || content[idEnd + 1] !== '[') {
-      i++
-      continue
-    }
-    // Walk the label, counting nested links so the closing `]]` we accept
-    // actually closes the outer link.
-    const labelStart = idEnd + 2
-    let depth = 1
-    let j = labelStart
-    while (j < content.length) {
-      if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
-        depth++
-        j += 5
-      } else if (content[j] === ']' && content[j + 1] === ']') {
-        if (depth === 1) break
-        depth--
-        j += 2
-      } else {
-        j++
-      }
-    }
-    if (j >= content.length) {
-      // Unbalanced — give up and treat from `i` as plain text.
-      i++
-      continue
-    }
-    if (textStart < i) pushText(textStart, i)
-    const target = content.slice(i + headLen, idEnd)
-    const rawLabel = content.slice(labelStart, j)
-    const label = unescapeOrgLabel(flattenLabel(rawLabel))
-    const raw = content.slice(i, j + 2)
-    links[segments.length] = isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw }
-    segments.push({ kind: 'atom', text: raw })
-    i = j + 2
-    textStart = i
-  }
-
-  if (textStart < content.length) pushText(textStart, content.length)
-  return readStyled(segments).map((p): Token => {
-    if (p.kind === 'atom') return { ...links[p.index]!, em: p.em }
-    if (p.kind === 'code') return { type: 'code', value: p.text, mark: p.mark, em: p.em }
-    return { type: 'text', value: p.text, em: p.em }
-  })
-}
-
-/**
- * What a row's content holds, in order: text, inline code, and links, each
- * with its emphasis (E1), empty for none.
- */
-export type LinkPiece =
-  | { kind: 'text'; text: string; em: Emphasis[] }
-  | { kind: 'code'; text: string; mark: OrgCodeMark; em: Emphasis[] }
-  | { kind: 'link'; id: string; label: string; em: Emphasis[] }
-  | { kind: 'file'; path: string; label: string; em: Emphasis[] }
-  | { kind: 'web'; href: string; label: string; em: Emphasis[] }
-
-/**
- * `content` as pieces, read the one way every renderer reads a row's links:
- * the editor's first paint and its writes, the static renderers, and plain
- * text. A label holding a link reads flattened, so the outer link is the
- * one pill.
- */
-export function linkPieces(content: string): LinkPiece[] {
-  return tokenize(content).map((t): LinkPiece => {
-    if (t.type === 'text') return { kind: 'text', text: t.value, em: t.em }
-    if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark, em: t.em }
-    if (t.type === 'file') return { kind: 'file', path: t.path, label: t.label, em: t.em }
-    if (t.type === 'web') return { kind: 'web', href: t.href, label: t.label, em: t.em }
-    return { kind: 'link', id: t.id, label: t.label, em: t.em }
-  })
-}
-
-function flattenLabel(content: string): string {
-  // Content with a line break is a code block's (C3): it goes by its first
-  // line with text, as written, since code holds no links.
-  if (content.includes('\n')) return codeTitle(content)
-  return tokenize(content).map((t) => (t.type === 'text' || t.type === 'code' ? t.value : t.label)).join('')
-}
-
-/** The pieces a writer needs: text, code, and each link as written, with their emphasis. */
-export function contentPieces(content: string): InlinePiece[] {
-  return tokenize(content).map((t): InlinePiece =>
-    t.type === 'text'
-      ? { kind: 'text', text: t.value, em: t.em }
-      : t.type === 'code'
-        ? { kind: 'code', text: t.value, mark: t.mark, em: t.em }
-        : { kind: 'raw', text: t.raw, em: t.em },
-  )
-}
+// A row's text, read, lives in @aleph/shared, where the phone's snapshot
+// reads it in the main process too.
+export { blockTitleText, contentToPlainText, linkPieces, untitledLabel, type LinkPiece } from '@aleph/shared'
 
 /**
  * Two rows' text as one, for a merge or a paste. Plain concatenation can
@@ -334,7 +162,7 @@ export { backtickPieces, textToContent } from '@aleph/shared'
 
 /** The `[[file:…]]` attachments named in `content`, in order. */
 export function fileLinksIn(content: string): Array<{ path: string; label: string }> {
-  return tokenize(content).flatMap((t) => (t.type === 'file' ? [{ path: t.path, label: t.label }] : []))
+  return linkPieces(content).flatMap((p) => (p.kind === 'file' ? [{ path: p.path, label: p.label }] : []))
 }
 
 /**
@@ -368,15 +196,10 @@ export function removeFileLink(content: string, path: string): string {
  * and label. A sole image's figure opens by default under its chip (A2,
  * docs/plans/attachments.md). */
 export function parseSoleFileLink(content: string): { path: string; label: string } | null {
-  const tokens = tokenize(content.trim())
-  if (tokens.length !== 1) return null
-  const only = tokens[0]!
-  return only.type === 'file' ? { path: only.path, label: only.label } : null
-}
-
-/** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */
-export function contentToPlainText(content: string): string {
-  return flattenLabel(content)
+  const pieces = linkPieces(content.trim())
+  if (pieces.length !== 1) return null
+  const only = pieces[0]!
+  return only.kind === 'file' ? { path: only.path, label: only.label } : null
 }
 
 /**
@@ -385,51 +208,30 @@ export function contentToPlainText(content: string): string {
  * (`inlineCodeHtml`), which `contentToPlainText` leaves out.
  */
 export function contentToVisibleText(content: string): string {
-  return tokenize(content)
-    .map((t) => (t.type === 'text' ? t.value : t.type === 'code' ? `\`${t.value}\`` : t.label))
+  return linkPieces(content)
+    .map((p) => (p.kind === 'text' ? p.text : p.kind === 'code' ? `\`${p.text}\`` : p.label))
     .join('')
-}
-
-/**
- * A block's title as plain text, for surfaces that name a block (crumbs,
- * link labels). A search node with no title of its own is named by its kind
- * (`untitledLabel`); every other block reads as its content.
- */
-export function blockTitleText(block: { content: string; kind?: string | null }): string {
-  if (block.kind === 'code') return codeTitle(block.content)
-  // A Date value's own block (DT1) reads as the cell shows it.
-  const date = dateBlockLabel(block.content)
-  if (date !== null) return date
-  const text = flattenLabel(block.content)
-  const untitled = untitledLabel(block.kind)
-  return untitled !== undefined && text.trim() === '' ? untitled : text
-}
-
-/** What an empty title reads as for a kind that names itself: a search node's. */
-export function untitledLabel(kind: string | null | undefined): string | undefined {
-  if (kind === 'search') return UNTITLED_SEARCH_LABEL
-  return undefined
 }
 
 /** If content is exactly one org link and nothing else, return its id and label. */
 export function parseSoleLink(content: string): { id: string; label: string } | null {
   const trimmed = content.trim()
-  const tokens = tokenize(trimmed)
-  if (tokens.length !== 1) return null
-  const only = tokens[0]!
-  if (only.type !== 'link') return null
+  const pieces = linkPieces(trimmed)
+  if (pieces.length !== 1) return null
+  const only = pieces[0]!
+  if (only.kind !== 'link') return null
   return { id: only.id, label: only.label }
 }
 
 /** Replace [[id:uuid][label]] with styled spans. Plain-text segments
  * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
-  return emphasisRuns(tokenize(content), (t) => {
-    if (t.type === 'text') return linkifyTextToHtml(t.value)
-    if (t.type === 'code') return inlineCodeHtml(t.value, t.mark)
-    if (t.type === 'file') return fileChipHtml(t.path, t.label)
-    if (t.type === 'web') return webLinkHtml(t.href, t.label, false)
-    return linkHtml(t.id, t.label)
+  return emphasisRuns(linkPieces(content), (p) => {
+    if (p.kind === 'text') return linkifyTextToHtml(p.text)
+    if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
+    if (p.kind === 'file') return fileChipHtml(p.path, p.label)
+    if (p.kind === 'web') return webLinkHtml(p.href, p.label, false)
+    return linkHtml(p.id, p.label)
   })
 }
 

@@ -4,8 +4,11 @@
 /** The id a row a version removed is put back under, in the view of that version: `ghost-<id>`. */
 export const GHOST_PREFIX = 'ghost-'
 
-/** Who made a version. */
-export type HistoryWriter = 'aleph' | 'outside'
+/**
+ * Who made a version: Aleph's saves, an edit made outside Aleph, or the
+ * phone's captures as the desktop filed them (M2).
+ */
+export type HistoryWriter = 'aleph' | 'outside' | 'phone'
 
 /** One version of a node's page, as the list shows it. */
 export interface NodeVersion {

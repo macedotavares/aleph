@@ -2126,3 +2126,32 @@ open that has none, a diverged line kept as `refs/kept/<commit>`. Two
 answers of the author's settled before code: today's settings moved by a
 one-off script, the friend picking theirs again, and the activity log
 staying in app data. Built by three agents at once, one per area.
+
+## Phase 2, M2 — the desktop half (✅ shipped 2026-10-21)
+
+Moved from `docs/roadmap.md`'s phase 2 when it shipped:
+
+3. **M2 — The desktop half** (S–M). The snapshot writer, 10 s after the
+   last save and at most a minute behind (the author's answer of
+   2026-10-20), every search node's results in it; the service that files
+   captures under their day, with no-data-loss tests, on LR1's watcher.
+   Buildable and testable before the phone exists, and built ahead of M1's
+   phone half at the author's word (2026-10-20), M1's desktop measurement
+   in it ([`plans/m2-snapshot-and-captures.md`](./plans/m2-snapshot-and-captures.md)).
+
+What shipped (`docs/plans/m2-snapshot-and-captures.md`, and its As
+built): `.aleph/snapshot.json`, the graph as the phone reads it, its shape
+in `packages/shared` the contract between the two apps: every live node
+with its title, its text as runs the desktop has already read, its rows as
+the desktop lists them, its tags, fields, note and task state, and every
+search node's results, equal to the snapshot a fresh load of the file
+builds. It is written 10 s after the last save, at most a minute after the
+first save it hasn't taken, and at quit. On showoff it is 2.78 MB, built
+and written in about 65 ms, its 61 searches about half a second spread
+over the event loop. A capture is `captures/<id>.json`, filed at the end
+of its day with its id and time, the day made in date order if needed, and
+its file deleted once the org file holds it; each filing is a version of
+its own in History, by the phone. The text reader moved to
+`packages/shared` (`row-text.ts`). Two answers of the author's settled
+before code: the snapshot's cadence, and every search node's results in
+it. Built by two agents at once, the snapshot and the filer.

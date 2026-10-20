@@ -493,8 +493,9 @@ app data. Since V2 (phase 2's first stage,
 `docs/plans/v2-self-contained-workspace.md`) the folder carries everything
 the user made or chose, in a hidden `.aleph/`: the workspace's settings,
 History as one bundle file, and copies of the trash list, graph positions
-and image widths. The index, the vectors and the activity log stay in app
-data.
+and image widths; since M2, the phone's snapshot of the graph beside them,
+and the phone's captures in `captures/` until the desktop files them. The
+index, the vectors and the activity log stay in app data.
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
   dialog naming a new folder, which gets `<Name>.org` inside), "Open
@@ -2113,7 +2114,8 @@ Designed, and in no phase yet.
   open, when a row is left (at the save its edit waits for, since
   2026-10-18), 30 s after the last save, every 10 minutes of unbroken editing,
   around an edit made outside Aleph, and at quit and at a switch. Each
-  names its writer, Aleph or an edit outside it, and the blocks and pages it
+  names its writer, Aleph, an edit outside it or the phone's captures (M2),
+  and the blocks and pages it
   changed; a block's versions are the commits that name it, kept with no
   cap. Leaving the recents keeps a workspace's history. The folder carries
   every version as one file, `.aleph/history.bundle`, written at quit, at a
@@ -2245,6 +2247,17 @@ it.
   §3.11, kept small because it never edits.
 - **iPhone only, through iCloud Drive**, installed by TestFlight in this
   phase.
+- **The desktop half is built** (M2, 2026-10-20,
+  `docs/plans/m2-snapshot-and-captures.md`). The snapshot is
+  `.aleph/snapshot.json`, its shape in `packages/shared` the contract
+  between the two apps: every live node with its title, its text as runs
+  the desktop has already read, its rows as the desktop lists them, its
+  tags, fields, note and task state, and every search node's results. It
+  is written 10 s after the last save, at most a minute behind, and at
+  quit. A capture is `captures/<id>.json`, a capture draft and its day:
+  the desktop files it at the end of that day, keeping its id and time,
+  and deletes the file once the org file holds it; it is a version of its
+  own in History, by the phone, and no undo step on the Mac.
 
 The decisions behind it are in the roadmap, phase 2 (answered 2026-10-14).
 

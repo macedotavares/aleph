@@ -1,0 +1,608 @@
+// The phone's snapshot (M2, docs/plans/m2-snapshot-and-captures.md). Built
+// from the session's writer, it is the snapshot a fresh load of the file the
+// session wrote builds, as P1's kept index is the index a rebuild makes
+// (./kept-index.test.ts); its rows are the rows the windows list; and it is
+// written on its cadence, at quit, and never once the session is gone.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
+import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from '../org-file-state.js'
+import { openWorkspaceIndex } from '../open-workspace.js'
+import {
+  addPropertyValue,
+  addTag,
+  addTagProperty,
+  createBlock,
+  createPropertyDefinition,
+  getBlockProperties,
+  getOrCreateDate,
+  setBlockNote,
+  setTaskState,
+  updateBlock,
+} from '../services/blocks.js'
+import type { Ctx } from '../services/context.js'
+import { deleteRendering } from '../services/delete-rendering.js'
+import { createPlacement, getChildren, pinBlock } from '../services/placements.js'
+import { setBlockKind, setSearchQuery } from '../services/search.js'
+import { setBlockView } from '../services/views.js'
+import { WorkspaceCopies } from '../workspace-files.js'
+import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
+import { loadWorkspace } from './load.js'
+import { OrgWriter } from './org-writer.js'
+import { loadSerializeData } from './serialize-data.js'
+import { buildSnapshot, searchResults, SnapshotWriter, withResults } from './snapshot.js'
+import { writeOrgText } from './sync.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const STAMP = '[2026-09-30 Wed 12:00]'
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const CALENDAR = '00000000-0000-0000-0000-000000000003'
+const TAGS = '00000000-0000-0000-0000-000000000004'
+const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+const FAVORITES = '00000000-0000-0000-0000-000000000006'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PROJECT = 'fd000000-0000-4000-a000-000000000001'
+const STEP = 'fd000000-0000-4000-a000-000000000002'
+const DETAIL = 'fd000000-0000-4000-a000-000000000003'
+const PERSON = 'fd000000-0000-4000-a000-000000000004'
+const MENTION = 'fd000000-0000-4000-a000-000000000005'
+const WRITE = 'fd000000-0000-4000-a000-000000000006'
+const ORPHAN = 'fd000000-0000-4000-a000-000000000007'
+const TASK = 'fa000000-0000-4000-a000-000000000001'
+const STATUS = 'fb000000-0000-4000-a000-000000000001'
+const TODO = 'fc000000-0000-4000-a000-000000000001'
+const DONE = 'fc000000-0000-4000-a000-000000000003'
+
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+
+// A project with a step and a detail under it; a person mentioned from
+// another row, with a key no definition names; a #task with a status field,
+// Todo and Done; a node the Library holds alone.
+const SOURCE =
+  h(1, 'Root', ROOT) +
+  h(2, 'Home', HOME) +
+  h(3, 'Project', PROJECT) +
+  h(4, 'A step', STEP) +
+  h(5, 'A detail', DETAIL) +
+  h(3, 'Ana', PERSON, ':nickname: Aninhas\n') +
+  h(3, `Lunch with [[id:${PERSON}][Ana]]`, MENTION) +
+  h(3, 'TODO Write the thing  :task:', WRITE, `:status: [[id:${TODO}][Todo]]\n`) +
+  h(2, 'Library', LIBRARY) +
+  h(3, 'A thought filed alone', ORPHAN) +
+  h(2, 'Calendar', CALENDAR) +
+  h(2, 'Tags', TAGS) +
+  h(3, 'task', TASK, `:COLOR: teal\n:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`) +
+  h(4, 'Fields', 'fe000000-0000-4000-a000-000000000001', ':KIND: fields\n') +
+  `***** [[ref:${STATUS}][status]]\n` +
+  h(2, 'Properties', PROPERTIES) +
+  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
+  h(5, 'Todo', TODO) +
+  h(5, 'Done', DONE) +
+  h(2, 'Favorites', FAVORITES)
+
+const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+
+function openIndex(dir: string, org: string): Database {
+  const opened = openWorkspaceIndex(dir, org, opts)
+  if (!opened.ok) throw opened.error
+  return opened.db
+}
+
+/** The snapshot of `ctx`'s index with its search results, as a run writes it. */
+async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<GraphSnapshot> {
+  const snapshot = buildSnapshot(ctx, data)
+  if (snapshot === null) throw new Error('the index holds no record of the file')
+  const results = await searchResults(ctx, snapshot)
+  return withResults(snapshot, results!, snapshot.orgSha256)
+}
+
+/**
+ * A snapshot without what a load mints: the id of a value written whole on
+ * its holder's line, which reads as its text, as a value with no block of its
+ * own does; and the times of a block with no heading of its own. `text` is
+ * the file the load read.
+ */
+function comparable(s: GraphSnapshot, text: string) {
+  const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gm)].map(m => m[1]!))
+  const minted = new Set(Object.keys(s.nodes).filter(id => !text.includes(id)))
+  const valueOf = (v: string): string => {
+    if (Object.hasOwn(s.nodes, v) && !minted.has(v)) return v
+    const node = s.nodes[v]
+    return `value ${JSON.stringify(node === undefined ? { title: v } : { title: node.title, runs: node.runs })}`
+  }
+  const nodes: Record<string, Partial<SnapshotNode>> = {}
+  for (const [id, node] of Object.entries(s.nodes)) {
+    if (minted.has(id)) continue
+    const { created, updated, ...rest } = node
+    const kept: Partial<SnapshotNode> = headed.has(id) ? { ...rest, created, updated } : rest
+    if (node.fields !== undefined) kept.fields = node.fields.map(f => ({ field: f.field, values: f.values.map(valueOf) }))
+    nodes[id] = kept
+  }
+  return { roots: s.roots, days: s.days, tags: s.tags, fields: s.fields, nodes }
+}
+
+/** `v` as JSON with every object's keys in order, at every depth. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_key, x: unknown) =>
+    x !== null && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0)))
+      : x,
+  )
+
+/** The two snapshots side by side, with only what differs spelled out. */
+function expectSame(live: GraphSnapshot, rebuilt: GraphSnapshot, text: string): void {
+  const a = comparable(live, text)
+  const b = comparable(rebuilt, text)
+  const diffs: string[] = []
+  for (const key of ['roots', 'days', 'tags', 'fields'] as const) {
+    if (canonical(a[key]) !== canonical(b[key])) diffs.push(`${key}:\n  live:    ${canonical(a[key])}\n  rebuilt: ${canonical(b[key])}`)
+  }
+  for (const id of new Set([...Object.keys(a.nodes), ...Object.keys(b.nodes)])) {
+    const x = canonical(a.nodes[id] ?? null)
+    const y = canonical(b.nodes[id] ?? null)
+    if (x !== y) diffs.push(`${id}:\n  live:    ${x}\n  rebuilt: ${y}`)
+  }
+  expect(diffs.join('\n')).toBe('')
+}
+
+/** A list in its view's order, as the window lays it out (`lib/view-rows.ts`). */
+function inViewOrder(items: BlockWithPlacement[]): BlockWithPlacement[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => (a.item.view?.rank ?? a.index) - (b.item.view?.rank ?? b.index))
+    .map(e => e.item)
+}
+
+const placementOf = (ctx: Ctx, blockId: string, parentId: string) =>
+  ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
+
+/** A minute on: times the file keeps to the minute stay apart. */
+const aMinuteOn = () => vi.setSystemTime(Date.now() + 60_000)
+
+describe('the snapshot is the one a fresh load of the file builds', () => {
+  let root: string
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // Inside a minute: the file keeps it, and the snapshot, to the minute.
+    vi.setSystemTime(new Date(2026, 9, 20, 9, 0, 30, 250))
+    root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('over clones, references, the Library, days, fields, a view, a search node and runs', async () => {
+    const org = join(root, 'w.org')
+    writeFileSync(org, SOURCE)
+    const db = openIndex(join(root, 'live'), org)
+    const writer = new OrgWriter(db)
+    writer.install()
+    const copies = new WorkspaceCopies(db, root)
+    copies.install()
+    const ctx: Ctx = { db, requestOrgSync: () => markIndexDirty(db) }
+    let fresh: Database | null = null
+    try {
+      // A row with a link, code, emphasis and a web link.
+      updateBlock(ctx, STEP, `See *[[id:${PERSON}][Ana]]* run ~pnpm backlog~ and /this/, on [[https://example.com][the site]]`, null)
+      // A clone, and a mention's clone, a reference.
+      createPlacement(ctx, DETAIL, HOME, 'zz')
+      createPlacement(ctx, PERSON, PROJECT, 'zz', true)
+      aMinuteOn()
+      // Fields: an option, a number with no block of its own, a value holding a pill.
+      addTag(ctx, PROJECT, 'task')
+      const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
+      const company = createPropertyDefinition(ctx, 'company', 'text', true)
+      addTagProperty(ctx, 'task', rating.id)
+      addTagProperty(ctx, 'task', company.id)
+      const fields = getBlockProperties(ctx, PROJECT)
+      addPropertyValue(ctx, fields.find(f => f.propertyId === STATUS)!, 'Done', DONE)
+      addPropertyValue(ctx, fields.find(f => f.propertyId === rating.id)!, '5', null)
+      const withAna = createBlock(ctx, `[[id:${PERSON}][Ana]] and Rui`, null, null, 'a0')
+      addPropertyValue(ctx, fields.find(f => f.propertyId === company.id)!, 'Ana and Rui', withAna.block.id)
+      setBlockNote(ctx, PROJECT, 'Why this matters.')
+      pinBlock(ctx, PROJECT)
+      aMinuteOn()
+      setTaskState(ctx, WRITE, 'done')
+      aMinuteOn()
+      // A day visited and left empty, and one written on.
+      const emptyDay = getOrCreateDate(ctx, 2026, 10, 19).dayId
+      const { dayId, monthId } = getOrCreateDate(ctx, 2026, 10, 20)
+      const onTheDay = createBlock(ctx, 'Written on the day', null, dayId, 'a0')
+      // A code block.
+      const snippet = createBlock(ctx, '', null, PROJECT, 'zzz')
+      setBlockKind(ctx, snippet.block.id, 'code')
+      updateBlock(ctx, snippet.block.id, 'echo one\necho two', null)
+      // A row with a row under it, deleted.
+      const scrap = createBlock(ctx, 'Scrap', null, HOME, 'zzzz')
+      const scrapChild = createBlock(ctx, 'Under the scrap', null, scrap.block.id, 'a0')
+      deleteRendering(ctx, placementOf(ctx, scrap.block.id, HOME))
+      // A search node for the tasks, and Home sorted by text, done tasks hidden.
+      const search = createBlock(ctx, 'Open tasks', null, HOME, 'zzzzz')
+      setBlockKind(ctx, search.block.id, 'search')
+      setSearchQuery(ctx, search.block.id, { filter: { kind: 'tag', op: 'has-any', tags: ['task'] } })
+      setBlockView(ctx, HOME, { sort: { by: 'text', propertyId: null, desc: true }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
+      aMinuteOn()
+
+      // Saved as the session saves it (`workspace-session.ts`).
+      const out = writer.render()
+      writeOrgText(org, out.text)
+      recordOrgFile(db, out.text, out.written, 'b', Date.now(), out.unwritten)
+      copies.writeTrash()
+      const live = await snapshotOf(ctx, writer.currentData())
+
+      fresh = openIndex(join(root, 'fresh'), org)
+      const rebuilt = await snapshotOf({ db: fresh, requestOrgSync: () => {} })
+      expectSame(live, rebuilt, out.text)
+
+      expect(live.orgSha256).toBe(hashText(out.text))
+      expect(live.resultsSha256).toBe(live.orgSha256)
+      const n = live.nodes
+      // Runs, only where the text has markup.
+      expect(n[STEP]).toMatchObject({
+        title: 'See Ana run pnpm backlog and this, on the site',
+        runs: [
+          { t: 'text', s: 'See ' },
+          { t: 'link', s: 'Ana', id: PERSON, em: ['bold'] },
+          { t: 'text', s: ' run ' },
+          { t: 'code', s: 'pnpm backlog' },
+          { t: 'text', s: ' and ' },
+          { t: 'text', s: 'this', em: ['italic'] },
+          { t: 'text', s: ', on ' },
+          { t: 'web', s: 'the site', href: 'https://example.com' },
+        ],
+      })
+      expect(n[DETAIL]!.runs).toBeUndefined()
+      expect(n[snippet.block.id]).toMatchObject({ kind: 'code', title: 'echo one', runs: [{ t: 'code', s: 'echo one\necho two' }] })
+      // Clones and the reference.
+      expect(n[STEP]!.rows).toEqual([{ id: DETAIL, clone: true }])
+      expect(n[PROJECT]!.rows).toContainEqual({ id: PERSON, ref: true, clone: true })
+      // Home in its view: by text, high to low, the done tasks left out
+      // (the project's status, Done, ticks its box).
+      expect(n[PROJECT]!.task).toBe('done')
+      expect(n[HOME]!.rows!.map(r => r.id)).toEqual([search.block.id, MENTION, PERSON, DETAIL])
+      expect(n[HOME]!.rows!.find(r => r.id === DETAIL)).toEqual({ id: DETAIL, clone: true })
+      // The Library's orphan, the pin, the days.
+      expect(n[ORPHAN]!.orphan).toBe(true)
+      expect(n[LIBRARY]!.rows).toContainEqual({ id: ORPHAN })
+      expect(live.roots).toEqual({ home: HOME, library: LIBRARY, calendar: CALENDAR, tags: TAGS, pinned: [PROJECT] })
+      expect(live.days).toEqual({ '2026-10-20': dayId })
+      expect(n[monthId]!.rows).toEqual([{ id: dayId }])
+      expect(n[dayId]!.rows).toEqual([{ id: onTheDay.block.id }])
+      // Fields: an option by its node, a number as its text, a value with a pill as its node.
+      expect(n[PROJECT]!.fields).toEqual([
+        { field: STATUS, values: [DONE] },
+        { field: rating.id, values: ['5'] },
+        { field: company.id, values: [withAna.block.id] },
+      ])
+      expect(n[withAna.block.id]).toMatchObject({ title: 'Ana and Rui', runs: [{ t: 'link', s: 'Ana', id: PERSON }, { t: 'text', s: ' and Rui' }] })
+      expect(n[PERSON]!.fields).toEqual([{ field: 'key:nickname', values: [expect.any(String)] }])
+      expect(live.fields).toMatchObject({
+        [STATUS]: { name: 'status', type: 'text', multi: false },
+        [rating.id]: { name: 'rating', type: 'number', multi: false },
+        'key:nickname': { name: 'nickname', type: 'text', multi: true },
+      })
+      expect(live.tags['task']).toEqual({ id: TASK, color: 'teal' })
+      // The task, done, its note, the search node's results, newest edit first.
+      expect(n[WRITE]).toMatchObject({ task: 'done', closedAt: new Date(2026, 9, 20, 9, 2).getTime(), tags: ['task'] })
+      expect(n[PROJECT]!.note).toBe('Why this matters.')
+      expect(n[search.block.id]!.results).toEqual([WRITE, PROJECT])
+      expect(n[onTheDay.block.id]!.created).toBe(new Date(2026, 9, 20, 9, 3).getTime())
+      // Left out: the deleted row and the row under it, the empty day.
+      for (const id of [scrap.block.id, scrapChild.block.id, emptyDay]) expect(n[id]).toBeUndefined()
+
+      // Every list holds the rows a window lists (`getChildren`), in its view's order.
+      for (const [id, node] of Object.entries(n)) {
+        const listed = inViewOrder(getChildren(ctx, id))
+          .filter(r => Object.hasOwn(n, r.block.id))
+          .map(r => ({ id: r.block.id, ...(r.placement.isReference === true ? { ref: true } : {}), ...(r.isClone === true ? { clone: true } : {}) }))
+        expect(node.rows ?? [], node.title).toEqual(listed)
+      }
+    } finally {
+      copies.close()
+      writer.uninstall()
+      db.close()
+      fresh?.close()
+    }
+  })
+})
+
+// --- when it's written -------------------------------------------------------------
+
+const SEARCH = 'fd000000-0000-4000-a000-000000000010'
+const WITH_SEARCH = SOURCE.replace(
+  h(3, 'Ana', PERSON, ':nickname: Aninhas\n'),
+  h(3, 'Ana', PERSON, ':nickname: Aninhas\n') +
+    h(3, 'Tasks', SEARCH, `:KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["task"]}}\n`),
+)
+
+// The clock is faked but for setImmediate: a run takes its searches a real
+// turn of the event loop each, and the test lets them pass (`turns`).
+const FAKED = { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] } satisfies Parameters<typeof vi.useFakeTimers>[0]
+
+/** Real turns of the event loop: enough for a run's searches to finish. */
+async function turns(n = 20): Promise<void> {
+  for (let k = 0; k < n; k++) await new Promise<void>(resolve => setImmediate(resolve))
+}
+
+/** `ms` on the faked clock, then the turns a run that started takes. */
+async function after(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms)
+  await turns()
+}
+
+describe('the snapshot’s cadence', () => {
+  let root: string
+  let org: string
+  let db: Database
+  let writer: OrgWriter
+  let ctx: Ctx
+  let pending = false
+  let open = true
+
+  const file = () => join(root, '.aleph', 'snapshot.json')
+  const written = (): GraphSnapshot | null => (existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as GraphSnapshot) : null)
+  const snapshots = () =>
+    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), data: () => writer.currentData(), pending: () => pending })
+  /** An edit, saved as the session saves it. */
+  const edit = (text: string) => {
+    updateBlock(ctx, STEP, text, null)
+    const out = writer.render()
+    writeOrgText(org, out.text)
+    recordOrgFile(db, out.text, out.written, 'b', Date.now(), out.unwritten)
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers(FAKED)
+    vi.setSystemTime(new Date(2026, 9, 20, 9, 0, 0))
+    root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-cadence-'))
+    org = join(root, 'w.org')
+    writeFileSync(org, WITH_SEARCH)
+    db = openIndex(join(root, 'index'), org)
+    writer = new OrgWriter(db)
+    writer.install()
+    ctx = { db, requestOrgSync: () => {} }
+    pending = false
+    open = true
+  })
+  afterEach(() => {
+    writer.uninstall()
+    db.close()
+    vi.useRealTimers()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('is written 10 s after the last save', async () => {
+    const s = snapshots()
+    edit('A first step')
+    s.saved()
+    await after(9_999)
+    expect(written()).toBeNull()
+    await after(1)
+    const snapshot = written()!
+    expect(snapshot.nodes[STEP]!.title).toBe('A first step')
+    expect(snapshot.orgSha256).toBe(readOrgFileState(db)!.sha256)
+    expect(snapshot.resultsSha256).toBe(snapshot.orgSha256)
+    expect(snapshot.nodes[SEARCH]!.results).toEqual([WRITE])
+    s.close()
+  })
+
+  it('waits at most 60 s after the first save it hasn’t taken', async () => {
+    const s = snapshots()
+    for (let k = 0; k < 12; k++) {
+      edit(`Step, edit ${k}`)
+      s.saved()
+      await after(5_000)
+      if (k < 11) expect(written()).toBeNull()
+    }
+    // The twelfth save was at 55 s: the snapshot came at 60 s, with it.
+    const snapshot = written()!
+    expect(snapshot.nodes[STEP]!.title).toBe('Step, edit 11')
+    expect(snapshot.writtenAt).toBe(new Date(2026, 9, 20, 9, 1, 0).getTime())
+    s.close()
+  })
+
+  it('waits for a save on its way, then follows it', async () => {
+    const s = snapshots()
+    edit('Saved')
+    s.saved()
+    pending = true
+    await after(60_000)
+    expect(written()).toBeNull()
+    pending = false
+    edit('Saved again')
+    s.saved()
+    // Past its wait, it follows the save at once.
+    await after(0)
+    expect(written()!.nodes[STEP]!.title).toBe('Saved again')
+    s.close()
+  })
+
+  it('at quit, writes what is due with the last run’s results, and says whose they are', async () => {
+    const s = snapshots()
+    edit('Before the run')
+    s.saved()
+    await after(10_000)
+    const first = written()!
+    expect(first.nodes[SEARCH]!.results).toEqual([WRITE])
+    // The task taken off its tag: a run now would list nothing.
+    ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
+    edit('After the run')
+    s.saved()
+    await after(3_000)
+    s.flush()
+    const quit = written()!
+    expect(quit.nodes[STEP]!.title).toBe('After the run')
+    expect(quit.nodes[WRITE]!.tags).toBeUndefined()
+    expect(quit.orgSha256).toBe(readOrgFileState(db)!.sha256)
+    // The results are the run's, and say so: the next open runs them again.
+    expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(quit.resultsSha256).toBe(first.orgSha256)
+    // Nothing due: a second flush writes nothing.
+    vi.setSystemTime(Date.now() + 1_000)
+    s.flush()
+    expect(written()!.writtenAt).toBe(quit.writtenAt)
+    s.close()
+  })
+
+  it('at quit with no run yet, writes the outline with the results it opened with', async () => {
+    const before = snapshots()
+    edit('Before')
+    before.saved()
+    await after(10_000)
+    const opened = written()!
+    before.close()
+    // The next session: opened, an edit, a quit within its quiet.
+    const s = snapshots()
+    await s.opened()
+    edit('After')
+    s.saved()
+    s.flush()
+    const quit = written()!
+    expect(quit.nodes[STEP]!.title).toBe('After')
+    expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(quit.resultsSha256).toBe(opened.orgSha256)
+    s.close()
+  })
+
+  it('writes nothing once closed, a run still out included', async () => {
+    const s = snapshots()
+    edit('Saved')
+    s.saved()
+    s.close()
+    await after(60_000)
+    expect(written()).toBeNull()
+
+    const t = snapshots()
+    t.saved()
+    // The timer fires; the run is built, and waits on its first search.
+    vi.advanceTimersByTime(10_000)
+    t.close()
+    await turns()
+    expect(written()).toBeNull()
+    t.flush()
+    expect(written()).toBeNull()
+  })
+
+  it('writes nothing for a session that writes nothing more', async () => {
+    const s = snapshots()
+    edit('Saved')
+    s.saved()
+    open = false
+    await after(60_000)
+    s.flush()
+    expect(written()).toBeNull()
+    s.close()
+  })
+
+  it('at open, writes again a snapshot of another file, or of results run on another', async () => {
+    const s = snapshots()
+    await s.opened()
+    // None yet: one follows, as after a save.
+    await after(10_000)
+    const first = written()!
+    expect(first.orgSha256).toBe(readOrgFileState(db)!.sha256)
+    s.close()
+
+    // As the index's record: nothing is written.
+    const t = snapshots()
+    await t.opened()
+    await after(60_000)
+    expect(written()!.writtenAt).toBe(first.writtenAt)
+    t.close()
+
+    // Results run on another file, as a quit leaves them.
+    writeFileSync(file(), JSON.stringify({ ...first, resultsSha256: 'another' }))
+    const u = snapshots()
+    await u.opened()
+    await after(10_000)
+    expect(written()!.resultsSha256).toBe(first.orgSha256)
+    u.close()
+
+    // Another file: an edit made while Aleph was closed.
+    edit('Edited while closed')
+    const v = snapshots()
+    await v.opened()
+    await after(10_000)
+    expect(written()!.nodes[STEP]!.title).toBe('Edited while closed')
+    v.close()
+  })
+
+  it('logs a snapshot it can’t write, and the next save tries again', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = snapshots()
+    // `.aleph` taken by a file: nothing can go in it.
+    writeFileSync(join(root, '.aleph'), '')
+    edit('Saved')
+    s.saved()
+    await after(10_000)
+    expect(errors).toHaveBeenCalledWith('[snapshot] the snapshot could not be written:', expect.anything())
+    rmSync(join(root, '.aleph'))
+    edit('Saved again')
+    s.saved()
+    await after(10_000)
+    expect(written()!.nodes[STEP]!.title).toBe('Saved again')
+    s.close()
+    errors.mockRestore()
+  })
+})
+
+describe('a session’s snapshot', () => {
+  let root: string
+  let session: WorkspaceSession | null = null
+
+  beforeEach(() => {
+    vi.useFakeTimers(FAKED)
+    vi.setSystemTime(new Date(2026, 9, 20, 9, 0, 0))
+    root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-session-'))
+    mkdirSync(join(root, 'workspace'), { recursive: true })
+  })
+  afterEach(() => {
+    session?.close()
+    session = null
+    vi.useRealTimers()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('is written at open, after a save’s quiet, and at quit, and never after', async () => {
+    const folder = join(root, 'workspace')
+    const org = join(folder, 'notes.org')
+    writeFileSync(org, WITH_SEARCH)
+    const file = join(folder, '.aleph', 'snapshot.json')
+    const written = () => JSON.parse(readFileSync(file, 'utf8')) as GraphSnapshot
+    const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+    s.open({ path: org, dir: folder, status: 'ready' })
+    session = s
+    // The open reads the folder's snapshot, of which there is none yet.
+    await turns()
+    await after(10_000)
+    expect(written().orgSha256).toBe(readOrgFileState(s.getCtx()!.db)!.sha256)
+    expect(written().nodes[SEARCH]!.results).toEqual([WRITE])
+
+    updateBlock(s.getCtx()!, STEP, 'Typed in Aleph', null)
+    // The save, a second after the edit; the snapshot, 10 s after the save.
+    await after(1_000 + 9_000)
+    expect(written().nodes[STEP]!.title).toBe('A step')
+    await after(1_000)
+    expect(written().nodes[STEP]!.title).toBe('Typed in Aleph')
+
+    // Typed a second before quitting: the quit's save and its snapshot.
+    updateBlock(s.getCtx()!, STEP, 'Typed before quitting', null)
+    await after(1_000)
+    s.close()
+    session = null
+    const quit = written()
+    expect(quit.nodes[STEP]!.title).toBe('Typed before quitting')
+    expect(quit.orgSha256).toBe(hashText(readFileSync(org, 'utf8')))
+    await after(120_000)
+    expect(written().writtenAt).toBe(quit.writtenAt)
+  })
+})

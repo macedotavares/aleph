@@ -1,0 +1,75 @@
+import type { Emphasis } from '../org-code.js'
+import type { BlockKind, PrimitiveType, TaskState } from './block.js'
+import type { TagColorName } from './tag-color.js'
+
+// The graph as the phone reads it (M2, docs/plans/m2-snapshot-and-captures.md):
+// a snapshot the desktop writes whole into the workspace folder's `.aleph/`
+// after its saves settle. The phone never reads the org file: a row's text
+// comes as runs the desktop has already read, its rows in the order the
+// desktop lists them, and a search node with the results the desktop finds.
+
+/** The snapshot's name in the workspace folder's `.aleph/`. */
+export const SNAPSHOT_FILE = 'snapshot.json'
+
+export interface GraphSnapshot {
+  version: 1
+  /** When it was written, in ms. */
+  writtenAt: number
+  /** The org file it was built from: its SHA-256, as the index records it. */
+  orgSha256: string
+  /**
+   * The org file its search results were run on. `orgSha256`, unless a quit
+   * wrote the outline after the last run (the quit can't wait for a search);
+   * the next open then runs them again.
+   */
+  resultsSha256: string
+  /** The outline's tops, and the pins in the sidebar's order. */
+  roots: { home: string; library: string; calendar: string; tags: string; pinned: string[] }
+  /** Each calendar day's id by its date, `2026-10-20`. */
+  days: Record<string, string>
+  /** Each tag by its name, in Org form (`displayTagName` shows it). */
+  tags: Record<string, { id: string; color?: TagColorName; extends?: string[] }>
+  /**
+   * Each field by its definition's id. A key no definition names, kept as
+   * Emacs wrote it, is `key:` and the key, typed as text.
+   */
+  fields: Record<string, { name: string; type: PrimitiveType; multi: boolean }>
+  nodes: Record<string, SnapshotNode>
+}
+
+/** A live block the outline reaches, or a field's value. */
+export interface SnapshotNode {
+  /** Its text as plain text: for search, and for a row with no markup. */
+  title: string
+  /** Its text as runs, only when it holds markup; a code block's code is one run. */
+  runs?: SnapshotRun[]
+  kind?: BlockKind
+  note?: string
+  task?: TaskState
+  /** When a done task was ticked, in ms, to the minute as the file keeps it. */
+  closedAt?: number
+  /** In ms, to the minute as the file keeps them. */
+  created: number
+  updated: number
+  /** By name, in Org form. */
+  tags?: string[]
+  /** Its other names (docs/plans/other-names.md). */
+  aliases?: string[]
+  /** The fields holding a value, in the drawer's order: each value a node's id, or its text when it has none. */
+  fields?: Array<{ field: string; values: string[] }>
+  /** The rows under it as the desktop lists them: in its view's order, done tasks left out when it hides them. */
+  rows?: Array<{ id: string; ref?: true; clone?: true }>
+  /** A search node's results, in its order. */
+  results?: string[]
+  /** An orphan (O7): untagged, in the Library, with no place outside it and nothing referencing it. */
+  orphan?: true
+}
+
+/** A stretch of a row's text: plain, inline code, or a link, with its emphasis (E1). */
+export type SnapshotRun = { s: string; em?: Emphasis[] } & (
+  | { t: 'text' }
+  | { t: 'code' }
+  | { t: 'link'; id: string }
+  | { t: 'web'; href: string }
+  | { t: 'file'; path: string }
+)

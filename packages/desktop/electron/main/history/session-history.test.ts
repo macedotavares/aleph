@@ -2,7 +2,8 @@
 // the file as found at every open, what the saves wrote when a row is left,
 // after a quiet stretch or ten minutes of unbroken editing, the last of it at
 // close, and an outside edit's versions: the file's, then what Aleph wrote
-// back (LR1). And the folder's copy of the history (V2,
+// back (LR1); a filing of the phone's captures, a version of its own (M2).
+// And the folder's copy of the history (V2,
 // docs/plans/v2-self-contained-workspace.md): written at close and every half
 // hour, and read in by an open whose key has no history.
 
@@ -21,6 +22,7 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
 const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'hh000000-0000-4000-a000-000000000001'
+const CAPTURE = 'cafe0000-0000-4000-a000-0000000000c1'
 const ORG = `* Root
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
@@ -86,6 +88,14 @@ const copied = () =>
     .split('\n')
     .filter(line => !line.endsWith(' HEAD'))
 const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+async function until(check: () => boolean, ms = 4000): Promise<void> {
+  const end = Date.now() + ms
+  while (!check()) {
+    if (Date.now() > end) throw new Error('timed out')
+    await sleep(25)
+  }
+}
 
 describe('a session’s history', () => {
   it('starts with the file as found, then what the open wrote, and a reopen adds nothing', async () => {
@@ -212,6 +222,29 @@ describe('a session’s history', () => {
     expect(merge).toMatch(/blocks? changed$/)
     expect(headText()).toContain('Typed in Aleph')
     expect(headText()).toContain('Appended in Emacs')
+  })
+
+  it('a capture filed from the phone is a version of its own, after what Aleph held unsaved (M2)', async () => {
+    mkdirSync(join(folder(), 'captures'))
+    const s = start()
+    await settled(s)
+    await sleep(250)
+    const before = subjects().length
+    updateBlock(s.getCtx()!, NOTE, 'Typed just before the capture came', null)
+    const file = join(folder(), 'captures', `${CAPTURE}.json`)
+    const draft = { id: CAPTURE, content: 'Captured on the train', note: '', tags: [], task: null, createdAt: Date.now() }
+    writeFileSync(file, JSON.stringify({ version: 1, day: '2026-10-18', draft }))
+    await until(() => !existsSync(file))
+    await settled(s)
+    expect(subjects()).toHaveLength(before + 2)
+    const [filed, typed] = subjects()
+    expect(filed).toMatch(/^Captured on the phone: \d+ blocks$/)
+    expect(typed).toBe('1 block changed')
+    expect(createGit(GIT, repo()).runSync(['log', '-1', '--format=%B', 'main'])).toContain('Writer: phone')
+    expect(headText()).toContain(`:ID: ${CAPTURE}\n`)
+    const earlier = createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:notes.org'])
+    expect(earlier).toContain('Typed just before the capture came')
+    expect(earlier).not.toContain('Captured on the train')
   })
 
   it('keeps no history without git, and the session runs as before', () => {

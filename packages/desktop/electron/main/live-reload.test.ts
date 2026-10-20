@@ -2,11 +2,11 @@
 // outside Aleph while it runs reaches the index within a second, with no
 // question. Nothing pending: the index reloads from the file in place.
 // Aleph holding an unsaved edit: the two merge by heading. Aleph's own saves
-// reload nothing, and a file still being written waits. The launch cases are
-// in open-workspace.test.ts.
+// and the phone's snapshot reload nothing, and a file still being written
+// waits. The launch cases are in open-workspace.test.ts.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceReload } from '@aleph/shared'
@@ -94,6 +94,15 @@ describe('live reload', () => {
     await sleep(800)
     expect(heard).toHaveLength(0)
   })
+
+  it('reloads nothing for the phone’s snapshot, written in the folder’s .aleph/', async () => {
+    await started()
+    // The open's snapshot, 10 s after it (M2).
+    const snapshot = join(root, 'workspace', '.aleph', 'snapshot.json')
+    await until(() => existsSync(snapshot), 12_000)
+    await sleep(800)
+    expect(heard).toHaveLength(0)
+  }, 20_000)
 
   it('merges an edit Aleph holds unsaved with one made outside in the same second', async () => {
     const s = await started()

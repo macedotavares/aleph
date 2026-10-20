@@ -29,7 +29,7 @@ function whatChanged(v: NodeVersion): string {
   return below === '' ? 'rows below' : below
 }
 
-const writerOf = (v: NodeVersion) => (v.writer === 'outside' ? 'outside Aleph' : 'Aleph')
+const writerOf = (v: NodeVersion) => (v.writer === 'outside' ? 'outside Aleph' : v.writer === 'phone' ? 'the phone' : 'Aleph')
 
 export function HistoryBar() {
   const { state, show, restore, close } = useHistory()

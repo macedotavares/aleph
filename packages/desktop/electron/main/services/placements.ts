@@ -280,7 +280,7 @@ export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, num
  * filed (a property definition, a day) keeps the older rule: only its
  * reference placements are clones, as a definition's Fields bindings are.
  */
-function cloneRule(parentId: string | null, isReference: boolean, places: number, filed: boolean): boolean {
+export function cloneRule(parentId: string | null, isReference: boolean, places: number, filed: boolean): boolean {
   if (parentId === LIBRARY_BLOCK_ID || places < 1) return false
   if (filed) return places >= 2 || isReference
   return isReference && places >= 2
@@ -298,7 +298,7 @@ function cloneRule(parentId: string | null, isReference: boolean, places: number
  * place is a wrapper keeps its entry. Found through the text index in one
  * query.
  */
-function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
+export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
   const out = new Map<string, { places: number; filed: boolean }>()
   if (blockIds.length === 0) return out
   // A block listed twice (a mention with two placements) is counted once:
