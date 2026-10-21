@@ -36,7 +36,37 @@ export function WorkspaceSettingsSection() {
   return (
     <SettingsPage>
       <SettingsGroup title="Name and emoji">
-        <SettingsRow label="Name" description="Shown in the switcher, the recent workspaces and the window's title. Its folder keeps its own.">
+        {/* One row, the emoji first, as the switcher shows them (your Inbox,
+            2026-10-20); its remove button stays with it, before the name. */}
+        <SettingsRow
+          label="Name"
+          description="The emoji and the name show in the switcher and the recent workspaces, the name in the window's title. Its folder keeps its own."
+        >
+          <button
+            type="button"
+            className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
+            title="Choose the workspace's emoji"
+            onClick={() => {
+              // The picker types into whatever has focus: a field of our own.
+              emojiInput.current?.focus()
+              void showEmojiPanel()
+            }}
+          >
+            {settings.emoji ?? 'Emoji…'}
+          </button>
+          {settings.emoji !== null && <RemoveButton onClick={() => void update({ emoji: null })} title="Remove the emoji" />}
+          <input
+            ref={emojiInput}
+            className="settings-workspace-emoji-input"
+            aria-label="Workspace emoji"
+            tabIndex={-1}
+            value=""
+            onChange={(e) => {
+              const emoji = firstGrapheme(e.target.value.trim())
+              if (emoji !== null) void update({ emoji })
+              e.target.blur()
+            }}
+          />
           <input
             className="input settings-workspace-name"
             aria-label="Workspace name"
@@ -53,32 +83,6 @@ export function WorkspaceSettingsSection() {
                 e.stopPropagation()
                 setDraft(settings.name ?? '')
               }
-            }}
-          />
-        </SettingsRow>
-        <SettingsRow label="Emoji" description="Beside its name.">
-          <button
-            type="button"
-            className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
-            onClick={() => {
-              // The picker types into whatever has focus: a field of our own.
-              emojiInput.current?.focus()
-              void showEmojiPanel()
-            }}
-          >
-            {settings.emoji ?? 'Choose…'}
-          </button>
-          {settings.emoji !== null && <RemoveButton onClick={() => void update({ emoji: null })} title="Remove the emoji" />}
-          <input
-            ref={emojiInput}
-            className="settings-workspace-emoji-input"
-            aria-label="Workspace emoji"
-            tabIndex={-1}
-            value=""
-            onChange={(e) => {
-              const emoji = firstGrapheme(e.target.value.trim())
-              if (emoji !== null) void update({ emoji })
-              e.target.blur()
             }}
           />
         </SettingsRow>

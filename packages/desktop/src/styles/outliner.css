@@ -6690,11 +6690,14 @@ button.day-heading-label:hover {
   color: var(--ink-faint);
 }
 
-/* Settings › Workspace (docs/plans/workspace-settings.md): the name's field
-   at the rows' control width, and the emoji's button showing it at the
-   body size. The picker types into a field kept out of sight. */
+/* Settings › Workspace (docs/plans/workspace-settings.md): the emoji's
+   button, showing it at the body size, then the name's field, on one row
+   (your Inbox, 2026-10-20). The field is 20px under the rows' control
+   width, so the two fit beside the label in the pane's default width; at
+   200px they took 271px of the 268 there and wrapped under it. The picker
+   types into a field kept out of sight. */
 .settings-workspace-name {
-  width: 200px;
+  width: 180px;
 }
 
 .settings-workspace-emoji.has-emoji {
