@@ -228,8 +228,9 @@ aleph/
 ```
 
 New capabilities are added as new packages. `packages/org` came with the
-Electron port; `packages/embeddings` (semantic search, phase 1) and
-`packages/mobile` (phase 2) are planned.
+Electron port; `packages/embeddings` (semantic search, phase 1) is
+planned. `packages/mobile` (phase 2, 2026-10-21) holds the iPhone app's
+Xcode project, with no `package.json`, so pnpm and Turborepo pass it by.
 
 `packages/api` is a skeleton today: Express and tRPC with one
 `blocks.health` query and a Supabase client left from Draft 16. Phase 3
@@ -2264,6 +2265,18 @@ it.
   the desktop files it at the end of that day, keeping its id and time,
   and deletes the file once the org file holds it; it is a version of its
   own in History, by the phone, and no undo step on the Mac.
+- **The phone half is built** (M1, M3, M4, 2026-10-21,
+  `docs/plans/m3-read.md`, `docs/plans/m4-capture.md`), in
+  `packages/mobile`. The app reads the folder picked in Files, re-reading
+  the snapshot when a file presenter on `.aleph/` hears it change. Its
+  root mirrors the desktop's sidebar (Today, Home, Calendar, Library,
+  Tags, the pins) and it opens on Today. A node's page shows its title
+  with its tags, its note and fields, its rows, which the bullet opens in
+  place, and the nodes that link to it; a tap on a row or a link opens its
+  node. A capture is one row, its `#words` its tags, with a note and a
+  task's box; it shows under its day, faded, until a snapshot holds it.
+  Search (M5) is next. It is signed with a personal team today, installed
+  from Xcode, until the Developer Program's team brings TestFlight.
 
 The decisions behind it are in the roadmap, phase 2 (answered 2026-10-14).
 

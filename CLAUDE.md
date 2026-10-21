@@ -15,8 +15,10 @@ product or its development, use judgement and ask. Never justify a change
 by "the spec says so".
 
 **The backlog lives in the workspace**, under 🔘 Aleph › ✅ Tasks in
-`~/Documents/showoff/showoff.org` (`aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65`),
-since 2026-10-19 (`docs/plans/backlog-in-aleph.md`). The user writes bugs and
+`showoff.org` (`aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65`),
+since 2026-10-19 (`docs/plans/backlog-in-aleph.md`). The workspace folder
+sits in iCloud Drive since 2026-10-21,
+`~/Library/Mobile Documents/com~apple~CloudDocs/showoff/`. The user writes bugs and
 ideas in its Inbox, in Aleph, and it is the only place items live. Read and
 change it with `pnpm backlog` in `packages/desktop` (`scripts/backlog.ts`):
 `show` prints rows with their ids, tags, fields and notes; `apply` makes a
