@@ -13,9 +13,13 @@ struct RowView: View {
 
     @Environment(Graph.self) private var graph
     @Environment(Navigator.self) private var nav
+    /// The first line's height, which the bullet and the box centre on.
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
+    /// Half the space between two rows, above and below each.
+    @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
 
-    static let indent: CGFloat = 20
+    /// The desktop's 24 px a level.
+    static let indent: CGFloat = 24
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -24,23 +28,24 @@ struct RowView: View {
                 TaskBox(done: task == "done")
                     .frame(height: line)
                     .padding(.leading, 2)
-                    .padding(.trailing, 6)
+                    .padding(.trailing, 8)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 RowContent(id: row.node, node: node)
                 if let note = node.note, !note.isEmpty {
                     Text(note)
                         .font(.footnote)
                         .foregroundStyle(Ink.muted)
+                        .lineSpacing(2)
                 }
                 if isOpen, let fields = node.fields, !fields.isEmpty {
                     FieldsView(fields: fields)
-                        .padding(.top, 2)
+                        .padding(.top, 3)
                 }
             }
-            .padding(.vertical, 2)
             Spacer(minLength: 0)
         }
+        .padding(.vertical, gap)
         .opacity(pending ? 0.6 : 1)
         .padding(.leading, CGFloat(row.depth) * Self.indent)
         .background(alignment: .leading) { guides }
@@ -53,7 +58,6 @@ struct RowView: View {
         let content = !row.cycle && Outline.hasContent(node)
         return Bullet(glyph: glyph, tint: tint, closedWithContent: content && !isOpen)
             .frame(height: line)
-            .padding(.top, 2)
             .frame(width: 24, alignment: .leading)
             .padding(.trailing, 4)
             // The bullet's hit area is wider than its column, 44 pt with the row's start.
@@ -129,6 +133,8 @@ struct RowContent: View {
     var font: Font = .body
 
     @Environment(Graph.self) private var graph
+    /// Leading near the desktop's line 1.5.
+    @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 3
 
     var body: some View {
         switch node.kind {
@@ -153,6 +159,7 @@ struct RowContent: View {
     private var text: some View {
         Text(RowText.text(of: node, tags: graph.snapshot?.tags ?? [:], isTag: graph.derived.tagOf[id] != nil))
             .font(font)
+            .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)
             .fixedSize(horizontal: false, vertical: true)
@@ -177,6 +184,7 @@ struct FieldsView: View {
                     Text(values(f.values))
                         .foregroundStyle(Ink.ink)
                         .tint(Ink.accentHover)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.subheadline)
             }

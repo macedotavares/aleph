@@ -24,9 +24,9 @@ struct NodePage: View {
         let rows = Outline.rows(of: id, in: s, open: open)
         let backlinks = graph.derived.backlinks[id] ?? []
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 1) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 header(node, in: s)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 16)
                 ForEach(rows) { row in
                     if let child = s.nodes[row.node] {
                         RowView(row: row, node: child, isOpen: open.contains(row.id)) { toggle(row.id) }
@@ -49,8 +49,9 @@ struct NodePage: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.bottom, 40)
+            .outlineType()
         }
         .titleOnceScrolled(title ?? node.title)
         .captureButton()
@@ -100,17 +101,18 @@ struct TodayPage: View {
             NodePage(id: id, title: title)
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.title2.weight(.semibold)).foregroundStyle(Ink.ink)
-                        .padding(.bottom, 12)
+                        .padding(.bottom, 16)
                     if graph.pending(on: today).isEmpty {
                         Text("Nothing yet today.").foregroundStyle(Ink.faint)
                     }
                     PendingRows(day: today)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.top, 8)
+                .outlineType()
             }
             .titleOnceScrolled(title)
             .captureButton()
@@ -145,8 +147,25 @@ private struct TitleOnceScrolled: ViewModifier {
     }
 }
 
+/// A page's type, a Dynamic Type step above the system's: body 19 pt at the
+/// default size, the notes, chips and fields with it. The accessibility sizes
+/// stay as they are.
+private struct OutlineType: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        let sizes = DynamicTypeSize.allCases
+        let next = size.isAccessibilitySize ? size : sizes.firstIndex(of: size).map { sizes[$0 + 1] } ?? size
+        content.dynamicTypeSize(next)
+    }
+}
+
 extension View {
     func titleOnceScrolled(_ title: String) -> some View {
         modifier(TitleOnceScrolled(title: title))
+    }
+
+    func outlineType() -> some View {
+        modifier(OutlineType())
     }
 }

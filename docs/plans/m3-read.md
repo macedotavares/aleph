@@ -72,14 +72,18 @@ checked by screenshot against the desktop.
 | Inline code | Plex Mono 0.92 em, ink 7 % ground | SF Mono 0.92 em, same ground |
 | Emphasis | bold, italic, underline, strike, highlight | same |
 | Tags | chips at the row's right edge, tag glyph, colour on a 10 % ground | after the text, `#name` in the colour on its ground |
-| Note | under the text, 12 px, ink-muted | same, 13 pt |
+| Note | under the text, 12 px, ink-muted | same, footnote (15 pt) |
 | Fields | a Properties table under an open row | name and values, one line each, under an open row and at the top of a page |
 | Code block | mono, ink 7 % ground, radius 6 | same, no syntax colours |
 | Quote | 3 px rule at the left | same |
 | Search node | a Search panel, then the results as rows | the results as rows |
 | Day | label 19 px semibold, no bullet | the date as the page's title |
-| Text | system 15 px, line 1.5 | system body (17 pt, Dynamic Type) |
-| Indent | 24 px a level, a 1 px guide | 20 pt a level, the guide |
+| Text | system 15 px, line 1.5 | system body a Dynamic Type step above the system's (19 pt at the default size), 3 pt leading, 12 pt between rows; bullets and boxes scale with it |
+| Indent | 24 px a level, a 1 px guide | same |
+
+Revised 2026-10-21, your word that the outline felt cramped: the text was
+17 pt with the system's leading, 5 pt between rows, 20 pt a level and a
+16 pt margin; the page's margin is 20 pt now.
 
 ## States
 

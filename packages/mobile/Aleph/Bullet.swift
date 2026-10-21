@@ -21,17 +21,22 @@ struct Bullet: View {
     var tint: Color?
     var closedWithContent = false
 
+    // The glyphs follow the text's size, as the desktop's em-sized bullet does.
+    @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 6
+    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 16
+    @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 10
+
     var body: some View {
         ZStack {
             Circle()
                 .fill(solid.opacity(0.3))
-                .frame(width: 16, height: 16)
+                .frame(width: disc, height: disc)
                 .opacity(closedWithContent ? 1 : 0)
             switch glyph {
             case .dot:
-                Circle().fill(solid).frame(width: 6, height: 6)
+                Circle().fill(solid).frame(width: dot, height: dot)
             case .diamond:
-                Rectangle().fill(solid).frame(width: 5.657, height: 5.657).rotationEffect(.degrees(45))
+                Rectangle().fill(solid).frame(width: dot * 0.943, height: dot * 0.943).rotationEffect(.degrees(45))
             case .search:
                 line("magnifyingglass")
             case .tag:
@@ -42,8 +47,8 @@ struct Bullet: View {
                 line("clock")
             case .field(let type):
                 switch type {
-                case "text": Text("T").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.faint)
-                case "number": Text("#").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.faint)
+                case "text": Text("T").font(.system(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
+                case "number": Text("#").font(.system(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
                 case "date": line("calendar")
                 case "boolean": line("checkmark.circle")
                 default: line("line.3.horizontal.decrease")
@@ -57,14 +62,16 @@ struct Bullet: View {
 
     private func line(_ symbol: String) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 10, weight: .regular))
+            .font(.system(size: mark, weight: .regular))
             .foregroundStyle(tint ?? Ink.faint)
     }
 }
 
-/// A task's box: 14 pt, radius 4; ticked, filled with the accent.
+/// A task's box: 14 pt at the default text size, radius 4; ticked, filled with the accent.
 struct TaskBox: View {
     let done: Bool
+
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 14
 
     var body: some View {
         ZStack {
@@ -74,10 +81,10 @@ struct TaskBox: View {
                 .strokeBorder(done ? Ink.accent : Ink.faint, lineWidth: 1.5)
             if done {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.system(size: side * 0.57, weight: .bold))
                     .foregroundStyle(Color(light: 0xffffff, dark: 0x14151c))
             }
         }
-        .frame(width: 14, height: 14)
+        .frame(width: side, height: side)
     }
 }
