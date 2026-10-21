@@ -38,8 +38,8 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
 import { copyRows } from '../services/rows-clipboard.js'
-import { parseOrgDate, type PasteReceipt } from '@aleph/shared'
-import { setBlockKind } from '../services/search.js'
+import { CODE_KIND, QUOTE_KIND, parseOrgDate, type PasteReceipt } from '@aleph/shared'
+import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
@@ -142,6 +142,8 @@ function snapshot(db: Database) {
   const trails = all<Record<string, unknown>>(
     'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
   )
+  // A search node's question, as its drawer's `:QUERY:` names it.
+  const queries = all<Record<string, unknown>>('SELECT block_id, query_json FROM block_search_queries ORDER BY 1')
   // A list's view (V1), as the file names it.
   const views = all<Record<string, unknown>>(
     'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ORDER BY 1',
@@ -168,6 +170,7 @@ function snapshot(db: Database) {
     hidden,
     views,
     trails,
+    queries,
     trash,
     positions,
     widths,
@@ -562,6 +565,22 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(opened).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.trails).toEqual([expect.objectContaining({ from_id: MENTION, to_id: PERSON, to_label: 'Ana Lima' })])
+  })
+
+  it('after search nodes: one turned into a code block, one into a quote, one kept', () => {
+    // The file writes `:QUERY:` for a search node alone, so a load gives the
+    // other two no question; the session keeps theirs for an undo.
+    const { path, kept, rebuilt } = session(ctx => {
+      for (const id of [STEP, DETAIL, MENTION]) {
+        setBlockKind(ctx, id, 'search')
+        setSearchQuery(ctx, id, { filter: { kind: 'text', text: 'ana', exact: false } })
+      }
+      setBlockKind(ctx, STEP, CODE_KIND)
+      setBlockKind(ctx, DETAIL, QUOTE_KIND)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.queries.map(q => q['block_id'])).toEqual([MENTION])
   })
 
   it('after clippings from a PDF: made out of page order, one cloned, one turned back, one trashed (MD2)', () => {

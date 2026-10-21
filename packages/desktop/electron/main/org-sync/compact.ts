@@ -125,6 +125,16 @@ export function settleTrails(db: Database): void {
 }
 
 /**
+ * A search node's question as the file keeps it: a block turned into a code
+ * block or a quote keeps its query in the session, for an undo that turns
+ * it back, and the file writes `:QUERY:` for a search node alone, so the
+ * row goes.
+ */
+export function settleSearchQueries(db: Database): void {
+  db.prepare("DELETE FROM block_search_queries WHERE block_id NOT IN (SELECT id FROM blocks WHERE kind = 'search')").run()
+}
+
+/**
  * A view as the file keeps it (V1): a field the file leaves out (a
  * definition in the trash, or gone) is named by nothing, so the sort or the
  * group on it goes, and so does its place among the fields the rows show;
