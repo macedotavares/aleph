@@ -18,7 +18,9 @@ import { syncBuiltinESMExports } from 'node:module'
 import { basename } from 'node:path'
 import Database from 'better-sqlite3'
 import type { Statement } from 'better-sqlite3'
-import { app, ipcMain } from 'electron'
+// Types alone: the services that import this module also run outside
+// Electron (`pnpm backlog`), where 'electron' has no `app` to import.
+import type { App, IpcMain } from 'electron'
 import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@aleph/shared'
 
 export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
@@ -351,7 +353,7 @@ export function auditSend(channel: string, payload: unknown): void {
   busy(currentScope())
 }
 
-function patchIpc(): void {
+function patchIpc(app: App, ipcMain: IpcMain): void {
   const handle = ipcMain.handle.bind(ipcMain)
   ipcMain.handle = (channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown) =>
     handle(channel, (event, ...args) => {
@@ -404,11 +406,11 @@ function take(): AuditMain {
  * Patch what the counters read, and hand a probe its handle. Runs first in
  * the main process, before the IPC is registered.
  */
-export function installAudit(): void {
+export function installAudit(electron: { app: App; ipcMain: IpcMain }): void {
   if (!AUDIT) return
   patchSql()
   patchFiles()
-  patchIpc()
+  patchIpc(electron.app, electron.ipcMain)
   ;(globalThis as unknown as { __alephAudit: unknown }).__alephAudit = {
     take,
     reset: () => {

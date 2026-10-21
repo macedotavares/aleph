@@ -4,7 +4,7 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
-import { app, BrowserWindow, net, protocol, screen, session as electronSession, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -35,7 +35,7 @@ import { installAudit } from './audit.js'
 
 // The efficiency audit's counters, before anything they count runs
 // (`ALEPH_AUDIT=1`, ./audit.ts); nothing without the switch.
-installAudit()
+installAudit({ app, ipcMain })
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
