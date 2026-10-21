@@ -28,6 +28,7 @@ import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
+import { auditCall } from '../audit.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
@@ -133,7 +134,10 @@ export function registerIpc(deps: IpcDeps): void {
     )
   })
 
-  const invokeChannel = (channel: string, given: Record<string, unknown>): unknown => {
+  const invokeChannel = (channel: string, given: Record<string, unknown>): unknown =>
+    auditCall(channel, given, () => runChannel(channel, given))
+
+  const runChannel = (channel: string, given: Record<string, unknown>): unknown => {
     const handler = HANDLERS[channel]
     if (handler === undefined) throw new Error(`Unknown channel: ${channel}`)
 

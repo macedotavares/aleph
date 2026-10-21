@@ -4,6 +4,7 @@
 // asks it to search.
 
 import { utilityProcess, type UtilityProcess } from 'electron'
+import { auditSend } from '../audit.js'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
 import type { SemanticHit, SemanticStatus } from '@aleph/shared'
@@ -54,7 +55,10 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   let nextId = 1
   const waiting = new Map<number, { resolve: (reply: WorkerReply) => void; reject: (err: Error) => void }>()
 
-  const send = (message: WorkerRequest) => worker?.postMessage(message)
+  const send = (message: WorkerRequest) => {
+    auditSend(`semantic:${message.type}`, message)
+    worker?.postMessage(message)
+  }
 
   function start(): UtilityProcess | null {
     if (worker !== null || stopped) return worker

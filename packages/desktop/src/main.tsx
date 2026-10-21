@@ -1,3 +1,5 @@
+// First: the audit's commit hook must be in place before react-dom loads (lib/audit.ts).
+import './lib/audit.js'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { MotionConfig } from 'motion/react'

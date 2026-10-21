@@ -31,6 +31,11 @@ import { captureInFront, installQuickCapture, isCaptureWindow } from './capture-
 import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
 import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
+import { installAudit } from './audit.js'
+
+// The efficiency audit's counters, before anything they count runs
+// (`ALEPH_AUDIT=1`, ./audit.ts); nothing without the switch.
+installAudit()
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the

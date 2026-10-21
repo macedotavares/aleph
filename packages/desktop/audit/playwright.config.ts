@@ -1,0 +1,18 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { defineConfig } from '@playwright/test'
+
+// The efficiency audit's probe (docs/plans/efficiency-audit.md): one run
+// measures every gesture on one workspace, in order, against the PACKAGED
+// app. On demand, kept apart from the e2e suite.
+//
+//   pnpm package && AUDIT_LABEL=6k pnpm efficiency
+//   AUDIT_WORKSPACE=<folder> AUDIT_LABEL=25k pnpm efficiency
+export default defineConfig({
+  testDir: '.',
+  workers: 1,
+  fullyParallel: false,
+  timeout: 4 * 60 * 60_000,
+  reporter: [['list']],
+  outputDir: join(tmpdir(), 'aleph-audit-output'),
+})

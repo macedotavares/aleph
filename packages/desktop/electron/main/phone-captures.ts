@@ -27,6 +27,7 @@
 
 import { rmSync, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
+import { auditScope } from './audit.js'
 import { join } from 'node:path'
 import { isPhoneCapture, PHONE_CAPTURES_DIR, type PhoneCapture } from '@aleph/shared'
 import { asWindow } from './ipc/graph-changed.js'
@@ -161,7 +162,7 @@ export class PhoneCaptures {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       this.timer = null
-      void this.pass()
+      void auditScope('captures-poll', () => this.pass())
     }, SETTLE_MS)
   }
 
@@ -173,7 +174,7 @@ export class PhoneCaptures {
     this.running = true
     try {
       const found = await this.read()
-      if (found.length > 0 && !this.stopped) this.fileAll(found)
+      if (found.length > 0 && !this.stopped) auditScope('captures', () => this.fileAll(found))
     } catch (err) {
       // A save that failed leaves the files: the next pass finds them filed, and its save carries them.
       console.error('[captures] the pass failed; the next one tries again:', err)

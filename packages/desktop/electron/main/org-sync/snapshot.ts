@@ -26,6 +26,7 @@
 // run's results and says so (`resultsSha256`), and the next open runs them.
 
 import { readFile } from 'node:fs/promises'
+import { auditScope } from '../audit.js'
 import { join } from 'node:path'
 import {
   CODE_KIND,
@@ -594,7 +595,7 @@ export class SnapshotWriter {
     const at = Math.min(this.last + SNAPSHOT_QUIET_MS, this.first + SNAPSHOT_MAX_WAIT_MS)
     this.timer = setTimeout(() => {
       this.timer = null
-      void this.run()
+      void auditScope('snapshot', () => this.run())
     }, Math.max(0, at - now))
   }
 

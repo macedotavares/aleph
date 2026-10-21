@@ -1,0 +1,421 @@
+// The efficiency audit's counters, in the main process
+// (docs/plans/efficiency-audit.md, EA1).
+//
+//   ALEPH_AUDIT=1
+//
+// With the switch on, every IPC call and round trip, every SQL statement
+// run, every file written, renamed, removed or read, every git command
+// History runs, and every message to a window is counted, with its time and
+// size, under the scope that made it: `ipc:<channel>` for a call, or the
+// name a background job runs under (`auditScope`). A probe reads them from
+// `globalThis.__alephAudit` (`take` returns what happened since the last
+// one). With it off nothing is patched, and `auditScope` and `auditCall`
+// call straight through.
+
+import { AsyncLocalStorage } from 'node:async_hooks'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { basename } from 'node:path'
+import Database from 'better-sqlite3'
+import type { Statement } from 'better-sqlite3'
+import { app, ipcMain } from 'electron'
+import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@aleph/shared'
+
+export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
+
+/**
+ * Background jobs that tick with nothing pressed: their work is counted, and
+ * doesn't keep a probe waiting for quiet (`quietFor`).
+ */
+const TICKS = new Set(['watch-poll', 'captures-poll', 'activity-sample'])
+
+const scopes = AUDIT ? new AsyncLocalStorage<string>() : null
+
+const OUTSIDE = '(none)'
+
+function currentScope(): string {
+  return scopes?.getStore() ?? OUTSIDE
+}
+
+interface SqlCount extends AuditSql {
+  /** The last run's text and arguments, to explain its plan with. */
+  source: string
+  args: unknown[]
+  database: Database.Database
+}
+
+interface State {
+  since: number
+  calls: Map<string, AuditIpcCall>
+  trips: Map<string, AuditIpcCall>
+  sql: Map<string, SqlCount>
+  files: Map<string, AuditFile>
+  git: Map<string, AuditTally & { bytes: number; scopes: Record<string, number> }>
+  sends: Map<string, { count: number; bytes: number }>
+  scopes: Map<string, AuditTally>
+}
+
+function fresh(): State {
+  return {
+    since: performance.now(),
+    calls: new Map(),
+    trips: new Map(),
+    sql: new Map(),
+    files: new Map(),
+    git: new Map(),
+    sends: new Map(),
+    scopes: new Map(),
+  }
+}
+
+let state = fresh()
+/** When the last work outside the ticks happened. */
+let lastBusy = performance.now()
+/** Counting stops while the audit asks SQLite for its plans. */
+let paused = false
+/** Plans already asked, by statement. */
+const plans = new Map<string, string[]>()
+
+function busy(scope: string): void {
+  if (!TICKS.has(scope)) lastBusy = performance.now()
+}
+
+function size(value: unknown): number {
+  if (value === undefined) return 0
+  try {
+    return JSON.stringify(value)?.length ?? 0
+  } catch {
+    return 0
+  }
+}
+
+function tally<T extends AuditTally>(map: Map<string, T>, key: string, make: () => T, ms: number): T {
+  let t = map.get(key)
+  if (t === undefined) {
+    t = make()
+    map.set(key, t)
+  }
+  t.count += 1
+  t.ms += ms
+  return t
+}
+
+function settle<T>(out: T, done: (value: unknown) => void): T {
+  if (out instanceof Promise) {
+    return out.then(
+      v => {
+        done(v)
+        return v
+      },
+      err => {
+        done(undefined)
+        throw err
+      },
+    ) as T
+  }
+  done(out)
+  return out
+}
+
+/**
+ * Run `fn` as the background job `scope`: what it does, and what it starts,
+ * is counted under that name. An async `fn` is timed until it settles.
+ */
+export function auditScope<T>(scope: string, fn: () => T): T {
+  if (scopes === null) return fn()
+  const start = performance.now()
+  return scopes.run(scope, () =>
+    settle(fn(), () => {
+      tally(state.scopes, scope, () => ({ count: 0, ms: 0 }), performance.now() - start)
+      busy(scope)
+    }),
+  )
+}
+
+/** One call through `aleph:invoke`, under the scope `ipc:<channel>`. */
+export function auditCall<T>(channel: string, args: unknown, fn: () => T): T {
+  if (scopes === null) return fn()
+  const start = performance.now()
+  return auditScope(`ipc:${channel}`, () =>
+    settle(fn(), value => {
+      const t = tally(state.calls, channel, () => ({ count: 0, ms: 0, bytesIn: 0, bytesOut: 0 }), performance.now() - start)
+      t.bytesIn += size(args)
+      t.bytesOut += size(value)
+    }),
+  )
+}
+
+/** A git command History ran: its subcommand, time and bytes in and out. */
+export function auditGit(args: readonly string[], ms: number, bytes: number): void {
+  if (scopes === null || paused) return
+  const scope = currentScope()
+  const t = tally(state.git, args[0] ?? '?', () => ({ count: 0, ms: 0, bytes: 0, scopes: {} as Record<string, number> }), ms)
+  t.bytes += bytes
+  t.scopes[scope] = (t.scopes[scope] ?? 0) + 1
+  busy(scope)
+}
+
+/** SQL texts with a placeholder list as long as their input count as one. */
+function sqlKey(sql: string): string {
+  return sql.replace(/\?(\s*,\s*\?)+/g, '?…').replace(/\s+/g, ' ').trim()
+}
+
+function countSql(stmt: Statement, ms: number, args: unknown[], changes: number, rows: number): void {
+  if (paused) return
+  const scope = currentScope()
+  const db = (stmt as unknown as { database: Database.Database }).database
+  const name = basename(db.name)
+  const key = `${name}\u0000${sqlKey(stmt.source)}`
+  let t = state.sql.get(key)
+  if (t === undefined) {
+    t = { sql: sqlKey(stmt.source), db: name, count: 0, ms: 0, changes: 0, rows: 0, scopes: {}, source: stmt.source, args, database: db }
+    state.sql.set(key, t)
+  }
+  t.count += 1
+  t.ms += ms
+  t.changes += changes
+  t.rows += rows
+  t.source = stmt.source
+  t.args = args
+  t.database = db
+  t.scopes[scope] = (t.scopes[scope] ?? 0) + 1
+  busy(scope)
+}
+
+function patchSql(): void {
+  const probe = new Database(':memory:')
+  const proto = Object.getPrototypeOf(probe.prepare('SELECT 1')) as Record<string, (...a: unknown[]) => unknown>
+  probe.close()
+  const run = proto['run']!
+  const get = proto['get']!
+  const all = proto['all']!
+  const iterate = proto['iterate']!
+  proto['run'] = function (this: Statement, ...args: unknown[]) {
+    const start = performance.now()
+    const out = run.apply(this, args) as { changes: number }
+    countSql(this, performance.now() - start, args, out.changes, 0)
+    return out
+  }
+  proto['get'] = function (this: Statement, ...args: unknown[]) {
+    const start = performance.now()
+    const out = get.apply(this, args)
+    countSql(this, performance.now() - start, args, 0, out === undefined ? 0 : 1)
+    return out
+  }
+  proto['all'] = function (this: Statement, ...args: unknown[]) {
+    const start = performance.now()
+    const out = all.apply(this, args) as unknown[]
+    countSql(this, performance.now() - start, args, 0, out.length)
+    return out
+  }
+  proto['iterate'] = function (this: Statement, ...args: unknown[]) {
+    const start = performance.now()
+    const it = iterate.apply(this, args) as IterableIterator<unknown>
+    let ms = performance.now() - start
+    let rows = 0
+    let counted = false
+    const stmt = this
+    const end = () => {
+      if (counted) return
+      counted = true
+      countSql(stmt, ms, args, 0, rows)
+    }
+    return {
+      next() {
+        const s = performance.now()
+        const r = it.next()
+        ms += performance.now() - s
+        if (r.done === true) end()
+        else rows += 1
+        return r
+      },
+      return(value?: unknown) {
+        end()
+        return it.return?.(value) ?? { done: true, value }
+      },
+      [Symbol.iterator]() {
+        return this
+      },
+    }
+  }
+  const exec = Database.prototype.exec
+  Database.prototype.exec = function (this: Database.Database, source: string) {
+    const start = performance.now()
+    const out = exec.call(this, source)
+    countSql({ source, database: this } as unknown as Statement, performance.now() - start, [], 0, 0)
+    return out
+  }
+}
+
+/** The tables a statement's plan reads whole. */
+function scansOf(t: SqlCount): string[] {
+  const key = `${t.db}\u0000${t.sql}`
+  const known = plans.get(key)
+  if (known !== undefined) return known
+  let found: string[] = []
+  if (/^\s*(SELECT|WITH|UPDATE|DELETE|INSERT)/i.test(t.sql) && t.database.open) {
+    paused = true
+    try {
+      const rows = t.database.prepare(`EXPLAIN QUERY PLAN ${t.source}`).all(...t.args) as Array<{ detail: string }>
+      found = rows
+        .map(r => r.detail)
+        .filter(d => d.startsWith('SCAN ') && !d.startsWith('SCAN CONSTANT ROW'))
+        .map(d => d.slice('SCAN '.length))
+    } catch {
+      // A table its run made and dropped since (the writer's temporary
+      // triggers' tables): no plan.
+    } finally {
+      paused = false
+    }
+  }
+  plans.set(key, found)
+  return found
+}
+
+type FileOp = AuditFile['op']
+
+function countFile(op: FileOp, path: unknown, bytes: number, ms: number): void {
+  if (paused) return
+  const scope = currentScope()
+  const p = typeof path === 'string' ? path : path instanceof URL ? path.pathname : Buffer.isBuffer(path) ? path.toString() : `fd ${String(path)}`
+  const t = tally<AuditFile>(state.files, `${op}\u0000${p}`, () => ({ op, path: p, count: 0, bytes: 0, ms: 0, scopes: {} }), ms)
+  t.bytes += bytes
+  t.scopes[scope] = (t.scopes[scope] ?? 0) + 1
+  busy(scope)
+}
+
+function bytesOf(data: unknown): number {
+  if (typeof data === 'string') return Buffer.byteLength(data)
+  if (ArrayBuffer.isView(data)) return data.byteLength
+  return 0
+}
+
+function patchFiles(): void {
+  const f = fs as unknown as Record<string, (...a: unknown[]) => unknown>
+  const sync = (name: string, op: FileOp, bytes: (args: unknown[], out: unknown) => number = () => 0) => {
+    const inner = f[name]!
+    f[name] = function (...args: unknown[]) {
+      const start = performance.now()
+      const out = inner.apply(fs, args)
+      countFile(op, args[0], bytes(args, out), performance.now() - start)
+      return out
+    }
+  }
+  sync('writeFileSync', 'write', a => bytesOf(a[1]))
+  sync('appendFileSync', 'append', a => bytesOf(a[1]))
+  sync('writeSync', 'write', a => bytesOf(a[1]))
+  sync('renameSync', 'rename')
+  sync('copyFileSync', 'copy')
+  sync('rmSync', 'remove')
+  sync('unlinkSync', 'remove')
+  sync('readFileSync', 'read', (_a, out) => bytesOf(out))
+  sync('statSync', 'stat')
+  sync('existsSync', 'stat')
+  sync('readdirSync', 'list')
+
+  const p = fs.promises as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+  const later = (name: string, op: FileOp, bytes: (args: unknown[], out: unknown) => number = () => 0) => {
+    const inner = p[name]!
+    p[name] = function (...args: unknown[]) {
+      const start = performance.now()
+      return inner.apply(fs.promises, args).then(out => {
+        countFile(op, args[0], bytes(args, out), performance.now() - start)
+        return out
+      })
+    }
+  }
+  later('writeFile', 'write', a => bytesOf(a[1]))
+  later('rename', 'rename')
+  later('rm', 'remove')
+  later('readFile', 'read', (_a, out) => bytesOf(out))
+  later('stat', 'stat')
+  later('readdir', 'list')
+  // The modules' named exports follow the object's.
+  syncBuiltinESMExports()
+}
+
+function countSend(channel: string, args: unknown): void {
+  let t = state.sends.get(channel)
+  if (t === undefined) {
+    t = { count: 0, bytes: 0 }
+    state.sends.set(channel, t)
+  }
+  t.count += 1
+  t.bytes += size(args)
+}
+
+/** A message to another process than a window's: the semantic index's worker. */
+export function auditSend(channel: string, payload: unknown): void {
+  if (scopes === null || paused) return
+  countSend(channel, payload)
+  busy(currentScope())
+}
+
+function patchIpc(): void {
+  const handle = ipcMain.handle.bind(ipcMain)
+  ipcMain.handle = (channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown) =>
+    handle(channel, (event, ...args) => {
+      const start = performance.now()
+      return settle(listener(event, ...args), value => {
+        const t = tally(state.trips, channel, () => ({ count: 0, ms: 0, bytesIn: 0, bytesOut: 0 }), performance.now() - start)
+        t.bytesIn += size(args)
+        t.bytesOut += size(value)
+      })
+    })
+  const on = ipcMain.on.bind(ipcMain)
+  ipcMain.on = ((channel: string, listener: (event: Electron.IpcMainEvent, ...args: unknown[]) => void) =>
+    on(channel, (event, ...args) => {
+      const start = performance.now()
+      listener(event, ...args)
+      const t = tally(state.trips, channel, () => ({ count: 0, ms: 0, bytesIn: 0, bytesOut: 0 }), performance.now() - start)
+      t.bytesIn += size(args)
+      t.bytesOut += size(event.returnValue)
+    })) as typeof ipcMain.on
+
+  app.on('web-contents-created', (_event, contents) => {
+    const send = contents.send.bind(contents)
+    contents.send = (channel: string, ...args: unknown[]) => {
+      countSend(channel, args)
+      send(channel, ...args)
+    }
+  })
+}
+
+function take(): AuditMain {
+  const out: AuditMain = {
+    calls: Object.fromEntries(state.calls),
+    trips: Object.fromEntries(state.trips),
+    sql: [...state.sql.values()].map(t => {
+      const scans = scansOf(t)
+      const { source: _source, args: _args, database: _database, ...counted } = t
+      return scans.length > 0 ? { ...counted, scans } : counted
+    }),
+    files: [...state.files.values()],
+    git: Object.fromEntries(state.git),
+    sends: Object.fromEntries(state.sends),
+    scopes: Object.fromEntries(state.scopes),
+    span: performance.now() - state.since,
+  }
+  state = fresh()
+  return out
+}
+
+/**
+ * Patch what the counters read, and hand a probe its handle. Runs first in
+ * the main process, before the IPC is registered.
+ */
+export function installAudit(): void {
+  if (!AUDIT) return
+  patchSql()
+  patchFiles()
+  patchIpc()
+  ;(globalThis as unknown as { __alephAudit: unknown }).__alephAudit = {
+    take,
+    reset: () => {
+      state = fresh()
+    },
+    /** How long nothing but the ticks has run, in ms. */
+    quietFor: () => performance.now() - lastBusy,
+  }
+  console.log('[audit] counting (ALEPH_AUDIT=1)')
+}

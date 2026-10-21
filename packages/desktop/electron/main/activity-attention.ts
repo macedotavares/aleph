@@ -5,6 +5,7 @@
 
 import { powerMonitor, type BrowserWindow } from 'electron'
 import type { ActivityLog } from './services/activity-log.js'
+import { auditScope } from './audit.js'
 
 /** How often idle time is read while the window has focus. */
 const SAMPLE_MS = 5_000
@@ -21,7 +22,7 @@ export function watchAttention(win: BrowserWindow, log: () => ActivityLog | null
   win.on('focus', () => {
     log()?.windowFocus(true)
     stop()
-    timer = setInterval(() => log()?.idleSample(powerMonitor.getSystemIdleTime()), SAMPLE_MS)
+    timer = setInterval(() => auditScope('activity-sample', () => log()?.idleSample(powerMonitor.getSystemIdleTime())), SAMPLE_MS)
   })
   win.on('blur', () => {
     stop()

@@ -91,6 +91,8 @@ import type {
 declare global {
   interface Window {
     aleph: {
+      /** The efficiency audit's switch (`lib/audit.ts`). */
+      audit?: boolean
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>>
       onGraphChanged(callback: (change: { from: number[] }) => void): () => void

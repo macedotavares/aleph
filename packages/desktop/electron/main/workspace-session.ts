@@ -15,6 +15,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, readFileSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { auditScope } from './audit.js'
 import { basename, dirname, join } from 'node:path'
 import { changedSections, mergeOrg, scanSections } from '@aleph/org'
 import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
@@ -404,7 +405,7 @@ export function createWorkspaceSession(
 
     const scheduleIdleCheck = () => {
       if (idleTimer !== null) clearTimeout(idleTimer)
-      idleTimer = setTimeout(() => {
+      idleTimer = setTimeout(() => auditScope('idle-check', () => {
         idleTimer = null
         if (!db.open) return
         // A save on its way, or an outside edit the watcher will reload:
@@ -418,7 +419,7 @@ export function createWorkspaceSession(
         }
         // A quiet stretch: what the saves wrote becomes a version.
         history?.commitPending()
-      }, IDLE_CHECK_MS)
+      }), IDLE_CHECK_MS)
     }
 
     /**
@@ -591,18 +592,18 @@ export function createWorkspaceSession(
       } catch (err) {
         console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
       }
-      watchPoll = setInterval(() => {
+      watchPoll = setInterval(() => auditScope('watch-poll', () => {
         // The poll reads the captures' folder too.
         captures.poll()
         if (watchTimer !== null || stopped) return
         const now = stampOf(orgPath)
         if (now?.size !== stamp?.size || now?.mtimeMs !== stamp?.mtimeMs) watchSoon(0)
-      }, WATCH_POLL_MS)
+      }), WATCH_POLL_MS)
       watchPoll.unref()
     }
     const watchSoon = (waited: number) => {
       if (watchTimer !== null) clearTimeout(watchTimer)
-      watchTimer = setTimeout(() => {
+      watchTimer = setTimeout(() => auditScope('watch-reload', () => {
         watchTimer = null
         if (current?.ctx.db !== db || stopped) return
         try {
@@ -611,7 +612,7 @@ export function createWorkspaceSession(
         } catch (err) {
           console.error('[org] the reload from the file failed:', err)
         }
-      }, WATCH_SETTLE_MS)
+      }), WATCH_SETTLE_MS)
     }
 
     // The first change after a write marks the index, so an open after a
@@ -641,7 +642,7 @@ export function createWorkspaceSession(
       if (stopped) return
       markDirty()
       if (timer !== null) clearTimeout(timer)
-      timer = setTimeout(() => {
+      timer = setTimeout(() => auditScope('org-save', () => {
         timer = null
         if (stopped) return
         try {
@@ -649,7 +650,7 @@ export function createWorkspaceSession(
         } catch (err) {
           console.error('[org] background sync failed:', err)
         }
-      }, ORG_FLUSH_DEBOUNCE_MS)
+      }), ORG_FLUSH_DEBOUNCE_MS)
       // A write that stales the org file changed the graph: the window hears
       // it too, so a search node on screen runs again.
       notifyGraphChanged()

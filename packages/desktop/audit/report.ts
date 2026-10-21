@@ -1,0 +1,186 @@
+#!/usr/bin/env -S npx tsx
+// The efficiency audit's tables (docs/plans/efficiency-audit.md), from the
+// runs `pnpm efficiency` saved in `audit/results/`.
+//
+//   pnpm efficiency:report                         every gesture, one row a size
+//   pnpm efficiency:report --gesture "type a word" one gesture in detail, every size
+//   pnpm efficiency:report 6k 25k                  only these runs, in this order
+//
+// A gesture whose counts grow with the workspace while its effect stays the
+// same is a finding: the overview marks a count that grew more than twice
+// from the smallest run to the largest.
+
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { Measured, Run } from './harness.js'
+
+const dir = resolve(import.meta.dirname, 'results')
+const args = process.argv.slice(2)
+let gesture: string | null = null
+let top = 12
+const labels: string[] = []
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--gesture') gesture = args[++i]!
+  else if (args[i] === '--top') top = Number(args[++i])
+  else labels.push(args[i]!)
+}
+
+const runs: Run[] = (labels.length > 0 ? labels.map(l => `${l}.json`) : readdirSync(dir).filter(f => f.endsWith('.json')))
+  .map(f => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Run)
+  .sort((a, b) => (labels.length > 0 ? 0 : a.blocks - b.blocks))
+
+/** A path with the run's folders named. */
+function short(path: string): string {
+  return path.replace(/^.*\/aleph-audit-[^/]+\/workspace/, '<workspace>').replace(/^.*\/aleph-audit-[^/]+\/userdata/, '<appdata>')
+}
+
+interface Row {
+  busy: number
+  calls: number
+  trips: number
+  statements: number
+  sqlMs: number
+  rowsRead: number
+  changed: number
+  writes: number
+  writtenKB: number
+  commits: number
+  renders: number
+  globalBumps: number
+  longTaskMs: number
+  mainCpu: number
+  windowCpu: number
+}
+
+function row(m: Measured): Row {
+  const written = m.main.files.filter(f => f.op === 'write' || f.op === 'append')
+  return {
+    busy: Math.round(m.busy),
+    calls: Object.values(m.main.calls).reduce((n, c) => n + c.count, 0),
+    trips: Object.values(m.main.trips).reduce((n, c) => n + c.count, 0),
+    statements: m.main.sql.reduce((n, s) => n + s.count, 0),
+    sqlMs: Math.round(m.main.sql.reduce((n, s) => n + s.ms, 0)),
+    rowsRead: m.main.sql.reduce((n, s) => n + s.rows, 0),
+    changed: m.main.sql.reduce((n, s) => n + s.changes, 0),
+    writes: written.reduce((n, f) => n + f.count, 0),
+    writtenKB: Math.round(written.reduce((n, f) => n + f.bytes, 0) / 1024),
+    commits: m.window.commits.count,
+    renders: m.window.commits.rendered,
+    globalBumps: m.window.bumps['*'] ?? 0,
+    longTaskMs: Math.round(m.window.longTasks.ms),
+    mainCpu: m.cpu['Browser'] ?? 0,
+    windowCpu: m.cpu['Tab'] ?? 0,
+  }
+}
+
+const COLUMNS: Array<[keyof Row, string]> = [
+  ['busy', 'busy ms'],
+  ['calls', 'calls'],
+  ['trips', 'trips'],
+  ['statements', 'SQL'],
+  ['sqlMs', 'SQL ms'],
+  ['rowsRead', 'rows read'],
+  ['changed', 'rows changed'],
+  ['writes', 'file writes'],
+  ['writtenKB', 'KB written'],
+  ['commits', 'commits'],
+  ['renders', 'renders'],
+  ['globalBumps', 'global bumps'],
+  ['longTaskMs', 'long tasks ms'],
+  ['mainCpu', 'main cpu ms'],
+  ['windowCpu', 'window cpu ms'],
+]
+
+const table = (head: string[], rows: string[][]) =>
+  [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n')
+
+const gestures = [...new Set(runs.flatMap(r => r.results.map(m => m.gesture)))]
+const find = (run: Run, g: string) => run.results.find(m => m.gesture === g)
+
+function overview(): void {
+  console.log(`Runs: ${runs.map(r => `${r.label} (${r.blocks.toLocaleString('en')} blocks)`).join(', ')}\n`)
+  for (const g of gestures) {
+    const rows = runs.map(r => {
+      const m = find(r, g)
+      return m === undefined ? null : row(m)
+    })
+    const first = rows.find(r => r !== null)
+    const last = [...rows].reverse().find(r => r !== null)
+    console.log(`### ${g}\n`)
+    console.log(
+      table(
+        ['', ...COLUMNS.map(([, h]) => h)],
+        runs.map((r, i) => {
+          const v = rows[i]
+          if (v === null) return [r.label, ...COLUMNS.map(() => '–')]
+          return [
+            r.label,
+            ...COLUMNS.map(([k]) => {
+              // Grew more than twice from the smallest run.
+              const grew = runs.length > 1 && v === last && first !== undefined && first !== last && v[k] > 2 * first[k] && v[k] >= 10
+              return `${v[k].toLocaleString('en')}${grew ? ' ▲' : ''}`
+            }),
+          ]
+        }),
+      ),
+    )
+    console.log('')
+  }
+}
+
+function detail(name: string): void {
+  for (const run of runs) {
+    const m = find(run, name)
+    if (m === undefined) continue
+    console.log(`## ${name}, ${run.label} (${run.blocks.toLocaleString('en')} blocks): ${Math.round(m.busy)} ms busy\n`)
+    const calls = Object.entries(m.main.calls).sort((a, b) => b[1].ms - a[1].ms).slice(0, top)
+    console.log(table(['call', 'count', 'ms', 'KB out'], calls.map(([c, t]) => [c, `${t.count}`, `${Math.round(t.ms)}`, `${Math.round(t.bytesOut / 1024)}`])))
+    console.log('')
+    const sql = [...m.main.sql].sort((a, b) => b.ms - a.ms).slice(0, top)
+    console.log(
+      table(
+        ['statement', 'db', 'runs', 'ms', 'rows', 'changed', 'by', 'scans'],
+        sql.map(s => [
+          `\`${s.sql.slice(0, 110).replace(/\|/g, '\\|')}\``,
+          s.db,
+          `${s.count}`,
+          `${Math.round(s.ms)}`,
+          `${s.rows}`,
+          `${s.changes}`,
+          Object.entries(s.scopes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} ${n}`).join(', '),
+          (s.scans ?? []).join('; '),
+        ]),
+      ),
+    )
+    console.log('')
+    const files = m.main.files.filter(f => f.op !== 'stat').sort((a, b) => b.bytes - a.bytes || b.count - a.count).slice(0, top)
+    if (files.length > 0) {
+      console.log(
+        table(
+          ['file', 'op', 'count', 'KB', 'ms', 'by'],
+          files.map(f => [short(f.path), f.op, `${f.count}`, `${Math.round(f.bytes / 1024)}`, `${Math.round(f.ms)}`, Object.keys(f.scopes).join(', ')]),
+        ),
+      )
+      console.log('')
+    }
+    const git = Object.entries(m.main.git)
+    if (git.length > 0) console.log(`git: ${git.map(([c, t]) => `${c} ×${t.count} ${Math.round(t.ms)} ms`).join(', ')}\n`)
+    const sends = Object.entries(m.main.sends)
+    if (sends.length > 0) console.log(`to the windows: ${sends.map(([c, t]) => `${c} ×${t.count} (${Math.round(t.bytes / 1024)} KB)`).join(', ')}\n`)
+    console.log(`scopes: ${Object.entries(m.main.scopes).sort((a, b) => b[1].ms - a[1].ms).slice(0, top).map(([k, t]) => `${k} ×${t.count} ${Math.round(t.ms)} ms`).join(', ')}\n`)
+    const comps = Object.entries(m.window.commits.byComponent).sort((a, b) => b[1] - a[1]).slice(0, top)
+    console.log(
+      `window: ${m.window.commits.count} commits, ${m.window.commits.rendered} renders (${m.window.commits.mounted} mounts, ${m.window.commits.unmounted} unmounts); ` +
+        `${comps.map(([c, n]) => `${c} ${n}`).join(', ')}\n`,
+    )
+    console.log(`bumps: ${JSON.stringify(m.window.bumps)}; listeners notified: ${JSON.stringify(m.window.notified)}`)
+    console.log(
+      `long tasks: ${m.window.longTasks.count} (${Math.round(m.window.longTasks.ms)} ms, longest ${Math.round(m.window.longTasks.longest)}); ` +
+        `long frames: ${m.window.longFrames.count} (${Math.round(m.window.longFrames.ms)} ms, blocking ${Math.round(m.window.longFrames.blocking)})`,
+    )
+    console.log(`cpu ms: ${JSON.stringify(m.cpu)}\n`)
+  }
+}
+
+if (gesture !== null) detail(gesture)
+else overview()

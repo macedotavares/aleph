@@ -34,6 +34,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { auditScope } from './audit.js'
 import { join } from 'node:path'
 import { ANCHOR_IDS } from '@aleph/org'
 import { hashText } from './org-file-state.js'
@@ -584,7 +585,7 @@ export class WorkspaceCopies {
       this.queued = false
       if (this.closed) return
       if (this.timer !== null) clearTimeout(this.timer)
-      this.timer = setTimeout(() => this.flushLayout(), LAYOUT_DEBOUNCE_MS)
+      this.timer = setTimeout(() => auditScope('layout-copies', () => this.flushLayout()), LAYOUT_DEBOUNCE_MS)
     })
   }
 }

@@ -6,6 +6,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
 import { snapshotRowLayouts } from '../lib/row-layout-group.js'
 import { historyScope } from '../lib/history-scope.js'
+import { auditBump, auditNotify } from '../lib/audit.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -229,6 +230,7 @@ export function DataVersionProvider({
   const notify = useCallback((topics: string[]) => {
     for (const topic of topics) {
       versions.current.set(topic, (versions.current.get(topic) ?? 0) + 1)
+      auditNotify(topic, listeners.current.get(topic)?.size ?? 0)
       listeners.current.get(topic)?.forEach(cb => cb())
     }
   }, [])
@@ -255,6 +257,7 @@ export function DataVersionProvider({
   }, [])
 
   const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
+    auditBump(topics)
     const global = topics === undefined || topics.length === 0
     const listTopics = global ? [] : [...new Set(topics.filter(t => t.startsWith(CHILDREN_PREFIX)))]
     if (!global) {

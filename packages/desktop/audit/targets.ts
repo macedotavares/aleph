@@ -1,0 +1,76 @@
+// What the gestures act on, found in the workspace's file by its shape, so
+// the same catalogue runs on showoff and on any workspace grown from it.
+
+export interface Targets {
+  /** The node with the most rows of its own, outside the calendar. */
+  page: { id: string; title: string; rows: number }
+  /** The day with the most rows, the latest of the busiest. */
+  day: { id: string; title: string; rows: number }
+  /** The tag on the most rows. */
+  tag: { id: string; name: string; rows: number }
+  /** A word in the page's title, for Cmd+F and the pickers. */
+  word: string
+}
+
+interface Heading {
+  line: number
+  level: number
+  text: string
+  id: string | null
+  kind: string | null
+  children: number
+}
+
+const SYSTEM = /^00000000-0000-0000-0000-0000000000/
+
+function headings(text: string): Heading[] {
+  const lines = text.split('\n')
+  const out: Heading[] = []
+  const open: Heading[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\*+) (.*)$/.exec(lines[i]!)
+    if (m === null) {
+      const h = out.at(-1)
+      if (h === undefined) continue
+      const id = /^:ID: (\S+)/.exec(lines[i]!)
+      if (id !== null && h.id === null) h.id = id[1]!
+      const kind = /^:KIND: (\S+)/.exec(lines[i]!)
+      if (kind !== null) h.kind = kind[1]!
+      continue
+    }
+    const h: Heading = { line: i, level: m[1]!.length, text: m[2]!, id: null, kind: null, children: 0 }
+    while (open.length > 0 && open.at(-1)!.level >= h.level) open.pop()
+    if (open.length > 0) open.at(-1)!.children += 1
+    open.push(h)
+    out.push(h)
+  }
+  return out
+}
+
+export function findTargets(org: string): Targets {
+  const all = headings(org)
+  const top = (name: string) => all.find(h => h.level === 2 && h.text === name)
+  const calendar = top('Calendar')!
+  const tagsAt = top('Tags')!
+  const inCalendar = (h: Heading) => h.line > calendar.line && h.line < tagsAt.line
+
+  const pages = all.filter(h => h.id !== null && !SYSTEM.test(h.id) && h.kind === null && h.level > 2 && !inCalendar(h))
+  const page = pages.reduce((a, b) => (b.children > a.children ? b : a))
+
+  const days = all.filter(h => inCalendar(h) && /^\d{4}-\d{2}-\d{2} \w+$/.test(h.text) && h.id !== null)
+  const day = days.reduce((a, b) => (b.children >= a.children ? b : a))
+
+  const tags = all.filter(h => h.level === 3 && h.line > tagsAt.line && h.id !== null && /^[^\s[]+$/.test(h.text))
+  const headingLines = all.map(h => h.text)
+  const counted = tags.map(t => ({ t, rows: headingLines.filter(l => l.includes(`:${t.text}:`)).length }))
+  const tag = counted.reduce((a, b) => (b.rows > a.rows ? b : a))
+
+  const title = page.text.replace(/\[\[[^\]]*\]\[([^\]]*)\]\]/g, '$1')
+  const word = title.split(/\s+/).find(w => /^\p{L}{4,}$/u.test(w)) ?? 'reun'
+  return {
+    page: { id: page.id!, title, rows: page.children },
+    day: { id: day.id!, title: day.text, rows: day.children },
+    tag: { id: tag.t.id!, name: tag.t.text, rows: tag.rows },
+    word: word.slice(0, 4).toLowerCase(),
+  }
+}

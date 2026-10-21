@@ -8,6 +8,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 const api = {
+  /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
+  audit: process.env['ALEPH_AUDIT'] === '1',
+
   /**
    * Call a data-layer channel. `channel` is validated against the handler
    * registry in the main process; an unknown one rejects rather than

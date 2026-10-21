@@ -96,7 +96,7 @@ a higher cap, and its numbers go in the ledger beside the others.
 ### E. A ledger, and fixes in order
 
 `docs/efficiency-audit.md`, kept as `docs/architecture-audit.md` is: each
-finding with its counts at the three sizes, its fix and its test, ordered
+finding with its counts at the four sizes, its fix and its test, ordered
 by cost times how often it runs. Each fix is one commit with a test that
 counts (IPC calls, statements, bytes written for a gesture), as
 `e2e/tags-page-keys.spec.ts` counts property reads; counts don't flake
@@ -113,12 +113,72 @@ before a release, as the tests are today, kept out of the build.
 
 1. **EA1, the counters and the harness**: the switch, the counters, the
    probe that prints a gesture's table, the workspace generator.
-2. **EA2, the measure**: every gesture at the three sizes, and the code
+2. **EA2, the measure**: every gesture at the four sizes, and the code
    reading of D; the ledger written, nothing fixed.
 3. **EA3 onward, the fixes**, in the ledger's order, a stage per group
    that shares code (refreshes, landings, whole-workspace reads,
    background writes).
 4. **The budgets**, from the counts once the fixes land.
+
+## EA1, as built (2026-10-21)
+
+Run it:
+
+```sh
+cd packages/desktop
+pnpm package
+pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir>
+AUDIT_LABEL=6k pnpm efficiency                          # a copy of showoff
+AUDIT_WORKSPACE=<dir> AUDIT_LABEL=25k pnpm efficiency   # a grown one
+pnpm efficiency:report                                  # every gesture, a row a size
+pnpm efficiency:report --gesture "type a word"          # one gesture in detail
+```
+
+- **The counters.** `electron/main/audit.ts` and `src/lib/audit.ts`, off
+  unless `ALEPH_AUDIT=1`. With it on, the main process patches better-sqlite3's
+  statements (runs, time, rows read, rows changed, and the tables a
+  statement's plan scans whole), `node:fs` (writes, renames, removals, reads,
+  stats and listings, by path), `ipcMain` (round trips, both ways' bytes) and
+  each window's `send`; `auditCall` counts each call through `aleph:invoke`,
+  `auditGit` History's git commands, `auditSend` the semantic worker's
+  messages. Work is filed under its scope, carried by an `AsyncLocalStorage`:
+  `ipc:<channel>` for a call, or the background job's name (`org-save`,
+  `idle-check`, `snapshot`, `history-commit`, `history-bundle`,
+  `watch-reload`, `captures`, `layout-copies`, and the ticks `watch-poll`,
+  `captures-poll` and `activity-sample`, whose work is counted but never
+  keeps a probe waiting). A window
+  installs React's developer-tools hook before react-dom loads and walks
+  each commit for the components whose function ran (production keeps
+  their names), and counts data-version bumps by topic, the listeners each
+  reached, long tasks and long animation frames. Read through
+  `globalThis.__alephAudit` and `window.__alephAudit`: `take`, `reset`,
+  `quietFor`.
+- **The sizes.** `scripts/grow-workspace.ts` repeats the source's Library
+  rows and its calendar year, each copy with ids of its own and a year
+  further back, until the file holds the blocks asked; Home, the tags,
+  fields and options, and the attachments stay one, shared. Showoff's 5,473
+  blocks give 5,076 a copy: 25,772, 51,157 and 101,917 blocks for the three
+  sizes, files of 10, 19 and 39 MB. The proportions are showoff's exactly,
+  with one schema, as a workspace grows by writing.
+- **The probe.** `audit/harness.ts` clones the folder, opens it in the
+  packaged app hidden, and measures each gesture: counters reset, the
+  gesture, a wait until both processes have been quiet 1.5 s (the save, a
+  second after the last write, is the gesture's), the counters taken with
+  each process's CPU time. A gesture that saved is followed by its save's
+  later work, measured as `<gesture>, after`: the phone's snapshot once
+  saves pause 10 s, the idle check and History's commit at 30 s. The open
+  waits for the semantic index's first build before its `after`, since a
+  workspace in use has one. `audit/gestures.spec.ts` holds the catalogue;
+  `audit/targets.ts` finds what the gestures act on by the file's shape (the
+  node with the most rows, the busiest day, the most used tag). Results go
+  to `audit/results/<label>.json`, kept out of git. `AUDIT_APP` names
+  another build of the app, so a probe can run beside an Aleph in use
+  without `pnpm package` replacing it:
+  `electron-builder --mac --dir -c.directories.output=<dir>` after
+  `electron-vite build`.
+- **100,000 blocks** runs alone, by hand, with the machine otherwise quiet:
+  the app holds the index in memory, about 500 MB, which the vitest guard
+  doesn't cover.
 
 ## Your answers, 2026-10-21
 

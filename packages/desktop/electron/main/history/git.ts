@@ -9,6 +9,7 @@
 import { execFile, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { auditGit } from '../audit.js'
 
 export interface Git {
   /**
@@ -58,6 +59,7 @@ export function createGit(binary: string, gitDir: string): Git {
   const running = new Set<ReturnType<typeof execFile>>()
   return {
     run(args, input, date) {
+      const start = performance.now()
       return new Promise((resolve, reject) => {
         const child = execFile(
           binary,
@@ -65,6 +67,7 @@ export function createGit(binary: string, gitDir: string): Git {
           { env: gitEnvironment(binary, gitDir, date), maxBuffer: MAX_OUTPUT, encoding: 'utf8' },
           (err, stdout, stderr) => {
             running.delete(child)
+            auditGit(args, performance.now() - start, (input?.length ?? 0) + stdout.length)
             if (err) reject(new Error(`git ${args[0]}: ${stderr.trim() || err.message}`))
             else resolve(stdout)
           },
@@ -75,12 +78,14 @@ export function createGit(binary: string, gitDir: string): Git {
       })
     },
     runSync(args, input, date) {
+      const start = performance.now()
       const out = spawnSync(binary, [...args], {
         env: gitEnvironment(binary, gitDir, date),
         input: input ?? '',
         maxBuffer: MAX_OUTPUT,
         encoding: 'utf8',
       })
+      auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
       if (out.status !== 0) throw new Error(`git ${args[0]}: ${out.stderr.trim()}`)
       return out.stdout

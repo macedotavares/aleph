@@ -1,0 +1,90 @@
+// What the efficiency audit counts (docs/plans/efficiency-audit.md, EA1).
+//
+// The counters run only with `ALEPH_AUDIT=1`, in the main process and in
+// each window. A probe resets them, runs a gesture, and takes both: the
+// main process's from `globalThis.__alephAudit`, a window's from
+// `window.__alephAudit`. Every count is what happened since the last take.
+
+/** Who did the work: `ipc:<channel>` for a call, or a background job's name. */
+export type AuditScope = string
+
+/** One kind of call or statement, summed. */
+export interface AuditTally {
+  count: number
+  ms: number
+}
+
+export interface AuditIpcCall extends AuditTally {
+  /** The arguments' size, JSON, summed. */
+  bytesIn: number
+  /** The answers' size, JSON, summed. */
+  bytesOut: number
+}
+
+export interface AuditSql extends AuditTally {
+  sql: string
+  /** The database file's name: `index.db`, `activity.db`, a version's scratch index. */
+  db: string
+  /** Rows a `run` changed, summed: a write that changes nothing shows as 0. */
+  changes: number
+  /** Rows `all` and `iterate` returned, summed. */
+  rows: number
+  /** The runs per scope that made them. */
+  scopes: Record<AuditScope, number>
+  /** The tables its plan reads whole (`SCAN t`), if any. */
+  scans?: string[]
+}
+
+export interface AuditFile {
+  op: 'write' | 'append' | 'rename' | 'copy' | 'remove' | 'read' | 'stat' | 'list'
+  /** The path, with the workspace folder and the app's data folder named as `<workspace>` and `<appdata>`. */
+  path: string
+  count: number
+  bytes: number
+  ms: number
+  scopes: Record<AuditScope, number>
+}
+
+export interface AuditMain {
+  /** Calls through `aleph:invoke` and `aleph:invoke_many`, by channel. */
+  calls: Record<string, AuditIpcCall>
+  /** Round trips, by IPC channel: `aleph:invoke_many` is one for many calls. */
+  trips: Record<string, AuditIpcCall>
+  sql: AuditSql[]
+  files: AuditFile[]
+  /** History's git commands, by subcommand. */
+  git: Record<string, AuditTally & { bytes: number; scopes: Record<AuditScope, number> }>
+  /** Messages to the windows, by channel. */
+  sends: Record<string, { count: number; bytes: number }>
+  /** Each scope's own time: an IPC handler's, a background job's. */
+  scopes: Record<AuditScope, AuditTally>
+  /** The span the take covers, in ms. */
+  span: number
+}
+
+export interface AuditCommits {
+  /** React commits. */
+  count: number
+  /** Components whose function ran, summed over the commits. */
+  rendered: number
+  mounted: number
+  unmounted: number
+  /** Renders by component name; the production build's names are short. */
+  byComponent: Record<string, number>
+}
+
+export interface AuditRenderer {
+  commits: AuditCommits
+  /**
+   * Data-version bumps by topic: `*` for a refresh of everything,
+   * `children:` for the lists named, other topics by their name.
+   */
+  bumps: Record<string, number>
+  /** Callbacks notified, by topic: how far a bump reached. */
+  notified: Record<string, number>
+  /** Long tasks (over 50 ms): their count and summed time. */
+  longTasks: AuditTally & { longest: number }
+  /** Long animation frames: their count, time and blocking time. */
+  longFrames: AuditTally & { blocking: number; longest: number }
+  span: number
+}

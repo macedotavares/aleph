@@ -32,6 +32,7 @@
 // the repo couldn't read in: writing over it would lose them.
 
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
 import { changedSections, scanSections, type Sections } from '@aleph/org'
 import { SETTINGS_DIR } from '../workspace-settings.js'
@@ -236,7 +237,7 @@ export class WorkspaceHistory {
     const item: Waiting = { text, writer, at: this.now(), done: false }
     this.waiting.push(item)
     this.chain = this.chain
-      .then(async () => {
+      .then(() => auditScope('history-commit', async () => {
         if (this.closed || item.done) return
         try {
           const made = await this.drive(this.plan(text, writer, item.at))
@@ -245,7 +246,7 @@ export class WorkspaceHistory {
           item.done = true
           this.waiting = this.waiting.filter(w => w !== item)
         }
-      })
+      }))
       .catch(err => {
         // A commit close made while this one ran wins the race: no loss.
         if (!this.closed) console.error('[history] a version was not kept:', err)
@@ -300,7 +301,7 @@ export class WorkspaceHistory {
   bundleEvery(ms: number): void {
     if (this.closed || this.opts.bundle === undefined) return
     if (this.bundleTimer !== null) clearInterval(this.bundleTimer)
-    this.bundleTimer = setInterval(() => this.bundle(), ms)
+    this.bundleTimer = setInterval(() => auditScope('history-bundle', () => this.bundle()), ms)
     this.bundleTimer.unref()
   }
 
