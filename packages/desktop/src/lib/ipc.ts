@@ -41,7 +41,6 @@ import type {
   PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
-  SettledTagChild,
   TagContainerKind,
   AncestorEntry,
   Block,
@@ -1269,15 +1268,6 @@ export async function addTagSlotRow(tagBlockId: string, kind: TagContainerKind):
   return invoke<AddedTagSlotRow>('add_tag_slot_row', { tagBlockId, kind })
 }
 
-/** Which containers a row on a tag page could become. */
-/** A plain row just left on a tag page: becomes a container, or goes into Template. */
-export async function settleTagChild(blockId: string): Promise<SettledTagChild | null> {
-  return invoke<SettledTagChild | null>('settle_tag_child', { blockId })
-}
-
-export async function unsettleTagChild(receipt: SettledTagChild): Promise<void> {
-  return invoke<void>('unsettle_tag_child', { receipt })
-}
 
 /** The definition's `Options` container block id, or null while it is freeform. */
 export async function getOptionsContainer(defId: string): Promise<string | null> {

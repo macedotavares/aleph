@@ -999,11 +999,15 @@ identified by `:KIND:`:
 
 A tag has its Fields from the start, empty (2026-10-13), whether it is
 typed as `#tag`, named in the Tags list, or typed under Tags in Emacs (the
-load gives it one). The page offers "+ Add field" after Fields and "+ Add
-template content" until a Template exists. A new row typed directly on the
-tag waits for its name, then moves into the Template, whatever the name
-("Fields" and "Template" included); named rows, drags and pastes go into
-the Template at once. No row becomes a container by its name or a menu.
+load gives it one). Its rows hold its configuration alone
+(2026-10-21, `docs/plans/tag-page-config-only.md`), on its page and under
+it on the Tags page: Fields ends in "+ Add field" and Template in "+ Add
+template content", and while the tag has no Template one is drawn, written
+to the file by its first row. A list with no rows stays open. Enter on
+Fields or Template makes a row inside it; Enter at the end of the tag's own
+row rings, as Shift+Tab out of either list does. A row dragged, pasted or
+Tabbed onto the tag goes into its Template. No row becomes a container by
+its name or a menu.
 
 **Children.** A tag names one tag, or none, that a row made under one of
 its blocks takes, set on a `◦ Children` settings row under Extends and kept

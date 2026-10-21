@@ -1,4 +1,4 @@
-import type { PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, SettledTagChild, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
+import type { PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -130,10 +130,6 @@ export type Command =
   // Template copies kept as their rows' own when a tag replace took their
   // tag (docs/plans/tag-deletion.md): undo puts their marks back.
   | { kind: 'clearTemplateMarks'; marks: ClearedTemplateMark[] }
-  // A plain row on a tag page that became a container, or went into
-  // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
-  // the operation again and keeps the fresh receipt, like the bind above.
-  | { kind: 'settleTagChild'; receipt: SettledTagChild }
   // A page restored from a past version (H2, docs/plans/history.md): undo
   // writes the receipt's rows before, redo its rows after.
   | { kind: 'restoreVersion'; receipt: RestoreReceipt; pageId: string }

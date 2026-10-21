@@ -1,10 +1,10 @@
-import { RowList } from '../contexts/RowsModelContext.js'
+import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
@@ -26,7 +26,10 @@ import { useIsCalendarBlock } from '../hooks/useIsCalendarBlock.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
-import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { isDrawnTemplate, tagSlotKind, withTagSlots } from '../lib/tag-slots.js'
+import { useAddTagSlotRow } from '../hooks/useAddTagSlotRow.js'
+import { AddBlockRow } from './AddBlockRow.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -415,7 +418,7 @@ function OutlineItemRow({
     collapseKey ?? (hasDefinitionRows ? `propdef:${rowKey}` : rowKey)
   const { collapsed: storedCollapsed } = useBlockCollapse(effectiveCollapseKey)
   // A day in the continuous calendar (VZ2) is always open: its rows are the day.
-  const collapsed = decoration.dayHeading === true ? false : storedCollapsed
+  const stateCollapsed = decoration.dayHeading === true ? false : storedCollapsed
   // A definition with no name yet is one the user just created: it opens
   // onto its settings, so a new property shows at once what can be set.
   // Once it has a name it reads as a name, collapsed, like every other.
@@ -600,7 +603,7 @@ function OutlineItemRow({
   const referencesOpen = expansionAllowed && references.isOpen(rowKey)
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
-  const { items: storedChildren } = useChildren(item.block.id)
+  const { items: storedChildren, loading: childrenLoading } = useChildren(item.block.id)
   // Track whether this row has ever had children — gate for the reactive
   // wrapper-collapse effect below. Without it, the effect would fire on
   // initial mount (when children are briefly [] during the first fetch)
@@ -613,14 +616,27 @@ function OutlineItemRow({
   // The row and everything under it: while the user works in there, a
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
-  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, collapsed })
+  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, collapsed: stateCollapsed })
   // A surface that leaves `children` out of its slots shows none, and the
   // row has nothing to open: a date value links to its day
   // (docs/plans/clones-pills-links.md, decision 6).
+  // An open tag's rows end in its Template, drawn while it has none
+  // (docs/plans/tag-page-config-only.md), once its rows have loaded.
+  const tagRows = useMemo(
+    () => (isLiveTag && decoration.editors && !childrenLoading ? withTagSlots(item.block.id, storedChildren) : storedChildren),
+    [isLiveTag, decoration.editors, childrenLoading, item.block.id, storedChildren],
+  )
   const children = !decoration.belowSlots.includes('children')
     ? NO_ROWS
-    : isSearchKind ? searchChildren : storedChildren
+    : isSearchKind ? searchChildren : tagRows
+  const addTagSlotRow = useAddTagSlotRow()
+  // A tag's Fields or Template: a list that ends in its + row
+  // (docs/plans/tag-page-config-only.md). One with no rows yet, a drawn
+  // Template among them, is open whatever its state: its + row is all it
+  // holds, and nothing in it folds.
+  const slotKind = tagContext && parentKind == null ? tagSlotKind(item.block.kind) : null
   const hasChildren = children.length > 0
+  const collapsed = slotKind !== null && !hasChildren ? false : stateCollapsed
   // A tag's `Fields` lists the fields it inherits first (T7), so it has
   // something under it even with no bindings of its own.
   const inheritedFields = useInheritedTagFields(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
@@ -784,8 +800,37 @@ function OutlineItemRow({
     const placement = item.placement
     if (placement === null) return
       if (atLibraryTop) { ringRowBell(divRef.current); return }
+      // A tag holds its configuration alone (docs/plans/tag-page-config-only.md):
+      // Enter at the end of an open tag rings, as at its page's title; at its
+      // start it still makes the tag above.
+      if (isTagBlock && hasSettingsRows && !collapsed && (head !== '' || opts.below === true)) {
+        ringRowBell(divRef.current)
+        return
+      }
       if (isProcessing.current) return
       isProcessing.current = true
+      // Enter on Fields or Template makes a first row inside, open or
+      // closed, empty or not, wherever the caret is, and opens it.
+      if (slotKind !== null) {
+        try {
+          let made: string | null = null
+          await historyStore.batch('enter-split', async () => {
+            const created = await localDataService.createBlock(
+              '',
+              null,
+              item.block.id,
+              generateKeyBetween(null, storedChildren[0]?.placement.position ?? null),
+            )
+            made = created.block.id
+          }, item.block.id)
+          ensureExpanded(effectiveCollapseKey)
+          bump([`children:${item.block.id}`])
+          if (made !== null) ctx.requestFocus(made)
+        } finally {
+          isProcessing.current = false
+        }
+        return
+      }
       // Enter on a task makes another task (O8, user 2026-09-26): the new
       // row gets an unticked box, in the same undo step.
       const carryTask = async (newBlockId: string) => {
@@ -887,6 +932,12 @@ function OutlineItemRow({
       siblings,
       selfIndex,
       taskState,
+      isTagBlock,
+      hasSettingsRows,
+      slotKind,
+      storedChildren,
+      ensureExpanded,
+      effectiveCollapseKey,
     ],
   )
 
@@ -1342,6 +1393,15 @@ function OutlineItemRow({
         // this, the freshly-indented child is hidden and the user can't
         // continue typing into it.
         ensureExpanded(target.placement.id)
+        // A row of the Tags page Tabbed under the tag above goes into its
+        // Template (C2): open that too, so the caret follows the row.
+        if (isTagBlock) {
+          const template = (await localDataService.getChildren(target.block.id)).find((c) => c.block.kind === TEMPLATE_KIND)
+          if (template !== undefined) {
+            ensureExpanded(template.placement.id)
+            bump([`children:${template.block.id}`])
+          }
+        }
         // forcePendingFocus, not requestFocus: the block unmounts from this parent and
         // remounts under target, so the focusMap entry for this block is stale.
         ctx.forcePendingFocus(item.block.id, caretCol)
@@ -1361,7 +1421,7 @@ function OutlineItemRow({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural])
+  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural, isTagBlock])
 
   const handleShiftTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -2546,17 +2606,6 @@ function OutlineItemRow({
       bump()
       return
     }
-    // A plain row left directly on a tag page goes into its Template (C2),
-    // whatever its name. The main process answers null for any other row.
-    if (tagContext && parentKind == null && item.block.kind == null && content.trim().length > 0) {
-      const settled = await localDataService.settleTagChild(item.block.id)
-      if (settled !== null) {
-        historyStore.run({ kind: 'settleTagChild', receipt: settled }, item.block.id)
-        ensureExpanded(settled.containerPlacementId)
-        bump()
-        return
-      }
-    }
     if (content.length === 0 && tags.length === 0) {
       // Clones and blocks with children are preserved when blank — auto-trash
       // would silently destroy meaningful structure. The empty row stays put
@@ -2882,6 +2931,16 @@ function OutlineItemRow({
   // from inside the row's body by `<RowList>`, so they sit under this row.
   const entries = viewEntries(children)
   const childKeys = hasChildren && !collapsed ? entryRowKeys(entries, item.block.id) : []
+  // A tag's Fields and Template each end in their + row, open, on its page
+  // and on the Tags page alike (docs/plans/tag-page-config-only.md). A
+  // drawn Template's reads read-only and keeps it; a read-only outline's
+  // written lists take none.
+  const tagSlotAddRow = slotKind !== null && !collapsed && (!readOnly || isDrawnTemplate(item.block.id)) ? (
+    <AddBlockRow
+      label={slotKind === FIELDS_KIND ? 'Add field' : 'Add template content'}
+      onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)}
+    />
+  ) : null
 
   // Calendar blocks get a simplified, non-editable render. The display
   // label comes from the decoration's `contentLabel` field — for day
@@ -3280,7 +3339,7 @@ function OutlineItemRow({
       // Skipping the height entrance animation prevents the
       // animation-locks-at-loading-height stagger we hit before.
       asyncBelow={portalLinkId !== null || referencesOpen}
-      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || hasInheritedFields || isSearchKind || hasSettingsRows || belowSlotAppend != null) ? (
+      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || hasInheritedFields || isSearchKind || hasSettingsRows || tagSlotAddRow !== null || belowSlotAppend != null) ? (
         <>
           {hasSettingsRows && !collapsed && (
             isPropertyDefinition
@@ -3371,7 +3430,7 @@ function OutlineItemRow({
             // the real rows flew into the value cell and faded out, leaving
             // their space empty on every visit to the day.
             const childDisableMorph = !decoration.motion || isSearchKind
-            return (
+            const childRow = (
               <OutlineItem
                 key={child.block.id}
                 item={child}
@@ -3394,7 +3453,15 @@ function OutlineItemRow({
                 disableMorph={childDisableMorph}
               />
             )
+            // A tag's Template drawn from no block reads read-only, and is
+            // no row to select: only its + row acts.
+            return isDrawnTemplate(child.block.id) ? (
+              <ReadOnlyRows key={child.block.id}>
+                <HiddenRows>{childRow}</HiddenRows>
+              </ReadOnlyRows>
+            ) : childRow
           })}
+          {tagSlotAddRow}
           {belowSlotAppend}
         </>
       ) : null}

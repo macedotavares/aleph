@@ -120,6 +120,17 @@ export function useOutlinerContext() {
   return useContext(OutlinerContext)
 }
 
+/**
+ * Rows read-only inside an editable outline, as a read-only shell's are: a
+ * tag's Template drawn while it has none (docs/plans/tag-page-config-only.md),
+ * which no block stands behind.
+ */
+export function ReadOnlyRows({ children }: { children: React.ReactNode }) {
+  const outer = useContext(OutlinerContext)
+  const value = useMemo(() => ({ ...outer, readOnly: true }), [outer])
+  return <OutlinerContext.Provider value={value}>{children}</OutlinerContext.Provider>
+}
+
 // Focusable rows for keyboard navigation: contentEditable editors AND
 // non-editable pill widgets (resting clone / sole-link rows). Both carry
 // `data-block-id`; the widget additionally carries `data-pill-widget`. The

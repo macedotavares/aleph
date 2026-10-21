@@ -492,15 +492,6 @@ export interface AddedTagSlotRow {
 }
 
 /**
- * What `settleTagChild` did with a plain row typed directly under a tag.
- *
- * A tag holds `Fields` and `Template` and nothing else. A row named
- * "Fields" or "Template", where the tag lacks that container, becomes it
- * (`promoted`); any other row goes into `Template` (`moved`). The receipt
- * names every id, so `unsettleTagChild` can put the row back exactly — the
- * move cannot be undone with `movePlacement`, which would route it back.
- */
-/**
  * A field taken off a block ("Remove from this block"): its row and its
  * values as they were, and whether a tag's binding left it hidden there.
  * Undo puts the rows back and shows the field; redo takes it off again.
@@ -513,17 +504,6 @@ export interface HiddenBlockField {
   values: Array<Record<string, unknown>>
   /** The hide marked the field hidden on the block (a tag binds it). */
   hidden: boolean
-}
-
-/** A row typed on a tag, moved into its Template: what undo puts back. */
-export interface SettledTagChild {
-  blockId: string
-  placementId: string
-  fromParentId: string
-  fromPosition: string
-  containerId: string
-  containerPlacementId: string
-  containerCreated: boolean
 }
 
 // What deleting a tag would cost, for the confirmation that precedes it.

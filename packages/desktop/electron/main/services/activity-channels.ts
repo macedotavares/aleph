@@ -232,8 +232,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   add_tag_slot_row: {
     target: (x, r) => ({ ...madeRow(field(r, 'row')), detail: { tag: x['tagBlockId'], slot: x['kind'] } }),
   },
-  settle_tag_child: UPKEEP,
-  unsettle_tag_child: RECEIPT,
   get_property_definitions: READ,
   get_property_definition: READ,
   get_or_create_today: UPKEEP,

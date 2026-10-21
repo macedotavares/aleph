@@ -31,7 +31,7 @@ import type {
   ReferenceEntry,
   UnlinkedMentions,
 } from '@aleph/shared'
-import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
+import { DAYS_BLOCK_ID, FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -758,18 +758,20 @@ export function movePlacement(
     .prepare('SELECT block_id, parent_id FROM placements WHERE id = ?')
     .get(placementId) as { block_id: string; parent_id: string | null } | undefined
   if (before === undefined) throw AppError.notFound(placementId)
-  // Moved directly onto a tag, a plain block goes into its Template (C2) —
-  // except one already in that Template: Shift+Tab out of it would only put
-  // it back at the end, so it is refused rather than silently relocated.
+  // Moved directly onto a tag, a plain block goes into its Template (C2).
+  // A row of the tag's own Fields or Template is refused (Shift+Tab out of
+  // either rings): a tag holds its configuration alone, and out of Template
+  // the row would only go back to its end
+  // (docs/plans/tag-page-config-only.md).
   if (
     requestedParentId !== null &&
     before.parent_id !== requestedParentId &&
     before.parent_id !== null &&
     isTagBlock(ctx, requestedParentId) &&
-    getTagContainer(ctx, requestedParentId, TEMPLATE_KIND) === before.parent_id &&
-    blockShape(ctx, before.block_id).kind === null
+    (getTagContainer(ctx, requestedParentId, TEMPLATE_KIND) === before.parent_id ||
+      getTagContainer(ctx, requestedParentId, FIELDS_KIND) === before.parent_id)
   ) {
-    throw AppError.invalidInput('Template content stays in Template.')
+    throw AppError.invalidInput('A tag’s rows stay in its Fields or Template.')
   }
   const newParentId =
     before.parent_id === requestedParentId

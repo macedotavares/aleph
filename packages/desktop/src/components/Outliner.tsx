@@ -1,10 +1,10 @@
-import { useRowList, useRowStop } from '../contexts/RowsModelContext.js'
+import { HiddenRows, useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, TEMPLATE_KIND, TRAIL_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -20,8 +20,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordConvertToClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { attachRelabel, beginTextEdit, flushTextEdit, recordConvertToClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { RelatedSection } from './RelatedSection.js'
@@ -57,7 +56,8 @@ import { WINDOW_FROM } from '../lib/row-window.js'
 import { entryRowFacts } from '../lib/row-facts.js'
 import type { RowFacts } from '../lib/visible-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
-import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { isDrawnTemplate, withTagSlots } from '../lib/tag-slots.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { RowWindow } from './outliner/RowWindow.js'
 import { anchorComposition, caretInInlineCode, clearFormatting, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
@@ -551,6 +551,10 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         // typed meanwhile waits and goes there, as a row's Enter does (U3a).
         const hold = holdEnterTyping(el)
         addFirstChild().then((id) => hold.landIn(id), () => hold.release())
+      } else if (el !== null && atEnd && (isTagTitle || isTagBlock)) {
+        // A tag holds its configuration alone: a row goes into Fields or
+        // Template, and Enter here rings (docs/plans/tag-page-config-only.md).
+        ringRowBell(el)
       }
       return
     }
@@ -835,7 +839,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           focusRequest={noteSlot.focusRequest}
           onEmptied={noteSlot.onEmptied}
           // A search node's rows are its results: nothing to add above them.
-          onEnter={block?.kind === 'search' ? undefined : () => { void addFirstChild() }}
+          // A tag's are its Fields and Template, and the note's Enter rings.
+          onEnter={block?.kind === 'search' ? undefined : isTagTitle || isTagBlock ? () => ringRowBell(ref.current) : () => { void addFirstChild() }}
           onFocusChange={noteSlot.onFocusChange}
           variant="title"
         />
@@ -979,11 +984,18 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // The Library root (O7) can list only its orphans.
   const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
   const orphansOnly = useOrphansOnly(hoistedBlockId)
+  // A tag's page ends its rows in its Template, drawn while it has none
+  // (docs/plans/tag-page-config-only.md), once its rows have loaded.
+  const onTagPage = hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID
+  const tagItems = useMemo(
+    () => (onTagPage && !storedLoading ? withTagSlots(hoistedBlockId, storedItems) : storedItems),
+    [onTagPage, storedLoading, hoistedBlockId, storedItems],
+  )
   const items = isSearchKind
     ? searchItems
     : orphansOnly
       ? storedItems.filter((i) => i.orphan === true)
-      : storedItems
+      : tagItems
   const loading = isSearchKind ? false : storedLoading
   const { bump } = useDataVersion()
 
@@ -1022,31 +1034,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     )
   }, [handleAppendChild])
 
-  // A tag page's two add rows (C1). Each creates an empty row inside its
-  // container, and the container itself the first time, so a bare tag has
-  // nothing in the org file until the user asks for a field or a template.
-  const { ensureExpanded } = useCollapseContext()
-  const handleAddSlotRow = useCallback(async (kind: TagContainerKind) => {
-    const added = await localDataService.addTagSlotRow(hoistedBlockId, kind)
-    // One undo step: the row, and the container when this made it. Replay
-    // runs in reverse, so undo trashes the row first, then the container.
-    await historyStore.batch('add-tag-slot-row', async () => {
-      if (added.containerCreated) {
-        historyStore.run({ kind: 'createBlock', blockId: added.containerId }, added.containerId)
-      }
-      historyStore.run({
-        kind: 'createBlock',
-        blockId: added.row.block.id,
-        placementId: added.row.placement.id,
-        parentId: added.containerId,
-        position: added.row.placement.position,
-        content: '',
-      }, added.row.block.id)
-    }, added.row.block.id)
-    ensureExpanded(added.containerPlacementId)
-    bump([`children:${hoistedBlockId}`, `children:${added.containerId}`])
-    ctx.requestFocus(added.row.block.id)
-  }, [hoistedBlockId, bump, ctx, ensureExpanded])
 
 // What a nested `OutlineItem` gets from its parent, the hoisted view has
   // to supply itself — otherwise a row behaves differently purely because
@@ -1092,13 +1079,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   }, [ctx.containerRef, offersStart, handleAppendChild])
 
 
-  // On a tag page "Add field" belongs to Fields: right after the Fields
-  // container, or where it will be created (Fields sorts first) when there
-  // is none yet. "Add template content" only exists to make the Template
-  // container; once it is there, rows are added inside it like any list.
-  const fieldsIndex = isTagPage ? items.findIndex(i => i.block.kind === FIELDS_KIND) : -1
-  const hasTemplate = isTagPage && items.some(i => i.block.kind === TEMPLATE_KIND)
-
   // The page's rows in the view's order, for the visible-rows model
   // (`lib/visible-rows.ts`); an empty outline's add row is a stop after them.
   const entries = useMemo(() => viewEntries(items), [items])
@@ -1131,10 +1111,20 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
-  const addFieldRow = showAddRow && isTagPage && (
-    <AddBlockRow key="add-field" label="Add field" onAdd={() => handleAddSlotRow(FIELDS_KIND)} />
+  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined) => (
+    <OutlineItem
+      item={row}
+      parentBlockId={hoistedBlockId}
+      parentKind={hoistedBlock?.kind ?? null}
+      tagContext={tagContext}
+      grandparentBlockId={null}
+      siblings={items}
+      selfIndex={index}
+      viewPrev={prev}
+      ancestorIds={[...hoistStack, hoistedBlockId]}
+      onHoist={onHoist}
+    />
   )
-
   // One rendering of an entry, windowed or not (rule §10).
   const renderEntry = (entry: ViewEntry) => entry.kind === 'group' ? (
     // A list with a view shows in its order, a group's head before its
@@ -1146,22 +1136,14 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       ancestorIds={[...hoistStack, hoistedBlockId]}
       onHoist={onHoist}
     />
+  ) : isDrawnTemplate(entry.item.block.id) ? (
+    // A tag's Template drawn from no block reads read-only, and is no row
+    // to select: only its + row acts (docs/plans/tag-page-config-only.md).
+    <ReadOnlyRows key={entry.item.block.id}>
+      <HiddenRows>{renderRow(entry.item, entry.index, entry.prev)}</HiddenRows>
+    </ReadOnlyRows>
   ) : (
-    <Fragment key={entry.item.block.id}>
-      <OutlineItem
-        item={entry.item}
-        parentBlockId={hoistedBlockId}
-        parentKind={hoistedBlock?.kind ?? null}
-        tagContext={tagContext}
-        grandparentBlockId={null}
-        siblings={items}
-        selfIndex={entry.index}
-        viewPrev={entry.prev}
-        ancestorIds={[...hoistStack, hoistedBlockId]}
-        onHoist={onHoist}
-      />
-      {entry.index === fieldsIndex && addFieldRow}
-    </Fragment>
+    <Fragment key={entry.item.block.id}>{renderRow(entry.item, entry.index, entry.prev)}</Fragment>
   )
 
   return (
@@ -1169,7 +1151,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       {orphansOnly && items.length === 0 && (
         <div className="outliner-empty">No orphans.</div>
       )}
-      {fieldsIndex === -1 && hasTemplate && addFieldRow}
       {hoistedBlock?.kind === FIELDS_KIND && (
         // Hoisted into a tag's Fields: the fields it inherits come first
         // here too (T7).
@@ -1179,10 +1160,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(entries[i]!)} />
       ) : (
         entries.map(renderEntry)
-      )}
-      {fieldsIndex === -1 && !hasTemplate && addFieldRow}
-      {showAddRow && isTagPage && !hasTemplate && (
-        <AddBlockRow label="Add template content" onAdd={() => handleAddSlotRow(TEMPLATE_KIND)} />
       )}
       {showAddRow && !isTagPage && (
         // With no rows, the + is where the caret goes from the title: an

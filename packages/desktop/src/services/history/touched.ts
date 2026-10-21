@@ -74,10 +74,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'bindTypedFieldRow':
         blocks.add(c.bound.defId)
         break
-      case 'settleTagChild':
-        blocks.add(c.receipt.blockId)
-        placements.add(c.receipt.placementId)
-        break
       case 'restoreVersion':
         for (const id of c.receipt.blocks) blocks.add(id)
         break

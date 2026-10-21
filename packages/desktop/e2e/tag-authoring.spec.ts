@@ -4,6 +4,11 @@
 // adding it to the Tags outline […] however, the same isn't true for adding
 // properties to it. even if i add a "Fields" node, nothing in there allows
 // me to configure its properties." docs/plans/tag-property-creation.md, S3.
+//
+// Since 2026-10-21 a tag's rows hold its configuration alone
+// (docs/plans/tag-page-config-only.md): Fields and Template each end in their
+// + row, Template is drawn while there is none, Enter on either makes a row
+// inside, Enter at the tag's end rings, and nothing leaves them for the tag.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -73,7 +78,7 @@ test.describe('a new tag, given fields from its page', () => {
 })
 
 test.describe('a new tag, and "Fields" typed under it', () => {
-  test('the tag has its Fields at once; a row typed "Fields" is template content; rows typed in Fields bind', async () => {
+  test('the tag has its Fields at once; a row typed "Fields" is template content; Enter on Fields makes a field inside', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
@@ -94,13 +99,12 @@ test.describe('a new tag, and "Fields" typed under it', () => {
       await expect.poll(() => withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\n\*\*\*\* Template\n\*\*\*\*\* Fields\n/)
       expect(orgText(ws.dir).match(/:KIND: fields/g)?.length).toBe(2)
 
-      // The tag's own Fields, first under it: a row typed in it is a field.
+      // The tag's own Fields, first under it: Enter on it makes its first
+      // row inside, and a row typed there is a field.
       const fieldsEditor = row(page, 'Fields').locator('.block-editor-input').first()
       await fieldsEditor.click()
       await page.keyboard.press('End')
       await page.keyboard.press('Enter')
-      await page.waitForTimeout(400)
-      await page.keyboard.press('Tab')
       await page.waitForTimeout(400)
       await page.keyboard.type('director')
       await blurEditor(page)
@@ -126,6 +130,62 @@ test.describe('renaming a tag row', () => {
       await gotoSection(page, 'Library')
       await expect(page.locator('.block-tag', { hasText: 'tasks' }).first()).toBeVisible()
       expect(orgText(ws.dir)).toContain('Write the thing  :tasks:')
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
+test.describe('a tag holds its configuration alone', () => {
+  test('Template is drawn until it has a row; Enter in a list makes a row inside it, and nothing else makes a row on the tag', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoTagsRoot(page)
+      // On the Tags page, the open tag ends in its Template, drawn, and each
+      // list in its + row; `status` has a row, so Fields opens to show it.
+      await row(page, 'task').locator('.outline-item-bullet').first().click()
+      await expect(row(page, 'Template')).toBeVisible()
+      await row(page, 'Fields').locator('.outline-item-bullet').first().click()
+      await expect(page.locator('.outline-item-add-label')).toHaveText(['Add field', 'Add template content'])
+      expect(orgText(ws.dir)).not.toMatch(/:KIND: template/)
+
+      // Enter at the end of the open tag rings: no row, on the tag or beside it.
+      const before = orgText(ws.dir)
+      const tagEditor = row(page, 'task').locator('.block-editor-input').first()
+      await tagEditor.click()
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      expect(orgText(ws.dir)).toBe(before)
+
+      // Its page: Enter at the title's end rings too.
+      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(700)
+      await page.locator('.hoist-title').click()
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      expect(orgText(ws.dir)).toBe(before)
+
+      // Enter on the open Fields makes its first row inside, above `status`;
+      // Shift+Tab can't take it out to the tag.
+      const fields = row(page, 'Fields').locator('.block-editor-input').first()
+      await fields.click()
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(500)
+      await page.keyboard.press('Shift+Tab')
+      await page.waitForTimeout(500)
+      await page.keyboard.type('genre')
+      await blurEditor(page)
+      await expect.poll(() => orgText(ws.dir)).toMatch(/:KIND: fields\n:END:\n\*+ \[\[ref:[0-9a-f-]+\]\[genre\]\]\n\*+ \[\[ref:[0-9a-f-]+\]\[status\]\]/)
+
+      // The drawn Template's + row makes Template with its first row.
+      await page.locator('.outline-item-add-row', { hasText: 'Add template content' }).click()
+      await page.waitForTimeout(500)
+      await page.keyboard.type('Ingredients')
+      await blurEditor(page)
+      await expect.poll(() => withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\n\*\*\*\* Template\n\*\*\*\*\* Ingredients\n/)
     } finally {
       await ws.close()
     }

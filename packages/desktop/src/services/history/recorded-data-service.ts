@@ -14,7 +14,6 @@ import type {
   Block,
   NodeNames,
   BoundFieldRow,
-  SettledTagChild,
   PromotedAdhocKey,
   TagContainerKind,
   BlockKind,
@@ -224,8 +223,6 @@ export class RecordedLocalDataService implements LocalDataService {
   // The next five are recorded by their callers, which own the receipts —
   // `Outliner`'s labelled add rows and `OutlineItem`'s blur and menu.
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return this.raw.addTagSlotRow(tagBlockId, kind) }
-  settleTagChild(blockId: string) { return this.raw.settleTagChild(blockId) }
-  unsettleTagChild(receipt: SettledTagChild) { return this.raw.unsettleTagChild(receipt) }
 
   // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
   movePlacement(

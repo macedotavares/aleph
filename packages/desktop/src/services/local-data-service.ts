@@ -29,7 +29,6 @@ import type {
   PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
-  SettledTagChild,
   TagContainerKind,
   Block,
   BlockKind,
@@ -379,8 +378,6 @@ export interface LocalDataService {
   promoteAdhocKey(key: string): Promise<PromotedAdhocKey>
   unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void>
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
-  settleTagChild(blockId: string): Promise<SettledTagChild | null>
-  unsettleTagChild(receipt: SettledTagChild): Promise<void>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
   getOrCreateToday(): Promise<CalendarPath>
@@ -681,8 +678,6 @@ class ElectronLocalDataService implements LocalDataService {
   unpromoteAdhocKey(receipt: PromotedAdhocKey) { return touchesDefinitions(ipc.unpromoteAdhocKey(receipt)) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
   // Promoting a row to Fields binds its children, which can mint definitions.
-  settleTagChild(blockId: string) { return touchesDefinitions(ipc.settleTagChild(blockId)) }
-  unsettleTagChild(receipt: SettledTagChild) { return touchesDefinitions(ipc.unsettleTagChild(receipt)) }
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }
   getPropertyDefinition(id: string) { return ipc.getPropertyDefinition(id) }
   getOrCreateToday() { return ipc.getOrCreateToday() }

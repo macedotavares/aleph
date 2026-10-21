@@ -13,11 +13,7 @@ import { generateKeyBetween } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { addTag, createBlock, getTagContainer, renameTag, updateBlock } from '../services/blocks.js'
 import { getChildren, movePlacement } from '../services/placements.js'
-import {
-  addTagSlotRow,
-  settleTagChild,
-  unsettleTagChild,
-} from '../services/tag-containers.js'
+import { addTagSlotRow } from '../services/tag-containers.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
@@ -188,49 +184,32 @@ describe('+ Add field / + Add template content (C1)', () => {
   })
 })
 
-describe('a row typed directly on a tag (C2, C3)', () => {
-  it('named "Fields" or "Template" goes into Template like any other row', () => {
-    // Miguel's answer of 2026-10-13: a tag has its Fields from the start,
-    // and no name makes a container.
-    const [kinds, bound, template, withFields] = withCtx((ctx) => {
-      const row = typeOn(ctx, RECIPE, 'Fields', ['servings', 'cuisine'])
-      settleTagChild(ctx, row.block.id)
-      settleTagChild(ctx, typeOn(ctx, BOOK, 'Template').block.id)
+describe('a row made on a tag (C2)', () => {
+  // No row is typed on a tag (docs/plans/tag-page-config-only.md): one made
+  // there goes into Template at once, empty or named, whatever its name.
+  it('goes into Template at once, empty or named, "Fields" and "Template" too', () => {
+    const [onTag, template, bound, kind] = withCtx((ctx) => {
+      createBlock(ctx, '', null, RECIPE, 'a5')
+      const fields = typeOn(ctx, RECIPE, 'Fields', ['servings'])
+      typeOn(ctx, RECIPE, 'Template')
       return [
-        kindOf(ctx, row.block.id),
-        bindings(ctx, 'recipe'),
+        names(ctx, RECIPE),
         names(ctx, getTagContainer(ctx, RECIPE, 'template')!),
-        names(ctx, getTagContainer(ctx, BOOK, 'template')!),
+        bindings(ctx, 'recipe'),
+        kindOf(ctx, fields.block.id),
       ] as const
     })
-    expect(kinds).toBeNull()
+    expect(onTag).toEqual(['Fields', 'Template'])
+    expect(template).toEqual(['', 'Fields', 'Template'])
     expect(bound).toEqual([])
-    expect(template).toEqual(['Fields'])
-    expect(withFields).toContain('Template')
+    expect(kind).toBeNull()
   })
 
-  it('any other name goes into Template, seeding the tagged blocks; undo puts it back', () => {
+  it('seeds the tagged blocks from Template', () => {
     withCtx((ctx) => {
-      const row = typeOn(ctx, RECIPE, 'Ingredients')
-      const receipt = settleTagChild(ctx, row.block.id)!
-      const template = getTagContainer(ctx, RECIPE, 'template')!
-      expect(names(ctx, template)).toEqual(['Ingredients'])
+      typeOn(ctx, RECIPE, 'Ingredients')
+      expect(names(ctx, getTagContainer(ctx, RECIPE, 'template')!)).toEqual(['Ingredients'])
       expect(names(ctx, PASTA)).toEqual(['Ingredients'])
-
-      unsettleTagChild(ctx, receipt)
-      expect(names(ctx, RECIPE)).toEqual(['Fields', 'Ingredients'])
-      expect(getTagContainer(ctx, RECIPE, 'template')).toBeNull()
-      expect(names(ctx, PASTA)).toEqual([])
-    })
-  })
-
-  it('a named row created on a tag goes straight into Template; an empty one waits', () => {
-    withCtx((ctx) => {
-      createBlock(ctx, 'Method', null, RECIPE, 'a5')
-      const template = getTagContainer(ctx, RECIPE, 'template')!
-      expect(names(ctx, template)).toEqual(['Method'])
-      createBlock(ctx, '', null, RECIPE, 'a6')
-      expect(names(ctx, RECIPE)).toEqual(['Fields', 'Template', ''])
     })
   })
 })
@@ -257,12 +236,14 @@ describe('moves onto a tag', () => {
     })
   })
 
-  it('refuses Shift+Tab out of Template and a field out of Fields', () => {
+  it('refuses Shift+Tab out of Template or Fields, a field or a row not named yet', () => {
     withCtx((ctx) => {
       const swept = getChildren(ctx, TEMPLATE)[0]!.placement.id
-      expect(() => movePlacement(ctx, swept, BOOK, 'zz')).toThrow(/stays in Template/)
+      expect(() => movePlacement(ctx, swept, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
       const field = getChildren(ctx, FIELDS)[0]!.placement.id
-      expect(() => movePlacement(ctx, field, BOOK, 'zz')).toThrow(/stays in its tag/)
+      expect(() => movePlacement(ctx, field, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
+      const unnamed = addTagSlotRow(ctx, BOOK, 'fields').row.placement.id
+      expect(() => movePlacement(ctx, unnamed, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
     })
   })
 })
@@ -295,7 +276,7 @@ describe('the file is stable', () => {
   it('is byte-stable after authoring through every path', () => {
     const [once, twice] = withCtx((ctx) => {
       addTagSlotRow(ctx, RECIPE, 'template')
-      settleTagChild(ctx, typeOn(ctx, RECIPE, 'Fields', ['servings']).block.id)
+      typeOn(ctx, RECIPE, 'Fields', ['servings'])
       const first = serializeWorkspace(ctx.db)
       loadWorkspace(ctx.db, first)
       return [first, serializeWorkspace(ctx.db)] as const

@@ -1454,9 +1454,9 @@ export function createBlock(
     }
   }
 
-  // A named row created directly under a tag goes into its Template (C2,
-  // ./tag-containers.ts). An empty one stays until the user names it.
-  const routedParent = routeUnderTag(ctx, requestedParentId, { id: null, kind: null, content })
+  // A row created directly under a tag goes into its Template (C2,
+  // ./tag-containers.ts): no row is typed on a tag.
+  const routedParent = routeUnderTag(ctx, requestedParentId, { id: null, kind: null })
   const parentId = routedParent
   const position =
     routedParent === requestedParentId ? requestedPosition : positionAfterLast(db, routedParent as string)

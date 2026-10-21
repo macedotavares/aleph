@@ -146,6 +146,9 @@ test.describe('an ad-hoc key in the Fields picker', () => {
       await gotoSection(page, 'Tags')
       await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
+      // `+ Add field` ends Fields, which holds `status` and opens to show it.
+      const fields = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Fields$/ }) }).first()
+      if (await page.locator('.outline-item-add-row', { hasText: 'Add field' }).count() === 0) await fields.locator('.outline-item-bullet').click()
       await page.locator('.outline-item-add-row', { hasText: 'Add field' }).click()
       await page.waitForTimeout(700)
       const entry = page.locator('.field-candidate', { hasText: 'Create property from “Mood”' })

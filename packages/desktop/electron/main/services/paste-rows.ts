@@ -604,7 +604,7 @@ function resolveSlot(ctx: Ctx, target: PasteTarget): Slot {
   }
   assertCanHoldRows(ctx, slot.parentId)
   // Rows pasted onto a tag go into its Template, after what is there (C2).
-  const routed = routeUnderTag(ctx, slot.parentId, { id: null, kind: null, content: 'row' })
+  const routed = routeUnderTag(ctx, slot.parentId, { id: null, kind: null })
   if (routed !== null && routed !== slot.parentId) {
     const last = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ?', { pluck: true }).get(routed) as string | null
     slot = { parentId: routed, lower: last ?? null, upper: null, replace: null }

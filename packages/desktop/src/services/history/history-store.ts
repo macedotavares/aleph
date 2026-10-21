@@ -576,9 +576,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.bound.placeholderId
     case 'promoteAdhocKey':
       return cmd.receipt.definitionId
-    case 'settleTagChild':
     case 'renameTag':
-      return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
+      return cmd.blockId
     case 'setTagExtends':
     case 'setTagChildTag':
     case 'setTagTask':
@@ -821,15 +820,6 @@ async function applyCommand(
         // bind mints fresh placement ids. Keep the command pointing at what
         // is actually on disk so the next undo reverses the right rows.
         if (again !== null) cmd.bound = again
-      }
-      return
-    }
-    case 'settleTagChild': {
-      if (dir === 'undo') {
-        await svc.unsettleTagChild(cmd.receipt)
-      } else {
-        const again = await svc.settleTagChild(cmd.receipt.blockId)
-        if (again !== null) cmd.receipt = again
       }
       return
     }
