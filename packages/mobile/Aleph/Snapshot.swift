@@ -1,0 +1,119 @@
+import Foundation
+
+// The graph as the desktop writes it, `.aleph/snapshot.json` (M2). The
+// contract is `packages/shared/src/types/snapshot.ts`; these structs follow
+// it by hand. The phone never reads the org file.
+
+/// The snapshot's place in the workspace folder.
+nonisolated let snapshotPath = ".aleph/snapshot.json"
+
+nonisolated struct GraphSnapshot: Decodable, Sendable {
+    let version: Int
+    /// When it was written, in ms.
+    let writtenAt: Double
+    /// The org file it was built from, its SHA-256.
+    let orgSha256: String
+    /// The org file its search results were run on.
+    let resultsSha256: String
+    let roots: Roots
+    /// Each calendar day's id by its date, `2026-10-20`.
+    let days: [String: String]
+    /// Each tag by its name, in Org form.
+    let tags: [String: Tag]
+    /// Each field by its definition's id.
+    let fields: [String: Field]
+    let nodes: [String: SnapshotNode]
+}
+
+nonisolated struct Roots: Decodable, Sendable {
+    let home: String
+    let library: String
+    let calendar: String
+    let tags: String
+    /// The pins in the sidebar's order.
+    let pinned: [String]
+}
+
+nonisolated struct Tag: Decodable, Sendable {
+    let id: String
+    let color: String?
+    let extends: [String]?
+}
+
+nonisolated struct Field: Decodable, Sendable {
+    let name: String
+    /// `text`, `number`, `date`, `boolean` or `search-result`.
+    let type: String
+    let multi: Bool
+}
+
+/// A live block the outline reaches, or a field's value.
+nonisolated struct SnapshotNode: Decodable, Sendable {
+    /// Its text as plain text.
+    let title: String
+    /// Its text as runs, only when it holds markup.
+    let runs: [SnapshotRun]?
+    /// `search`, `code`, `quote`, `trail`, `options`, `fields` or `template`.
+    let kind: String?
+    let note: String?
+    /// `todo` or `done`.
+    let task: String?
+    /// When a done task was ticked, in ms.
+    let closedAt: Double?
+    let created: Double
+    let updated: Double
+    /// By name, in Org form.
+    let tags: [String]?
+    let aliases: [String]?
+    /// The fields holding a value: each value a node's id, or its text when it has none.
+    let fields: [FieldValues]?
+    /// The rows under it as the desktop lists them.
+    let rows: [Row]?
+    /// A search node's results, in its order.
+    let results: [String]?
+    let orphan: Bool?
+}
+
+nonisolated struct FieldValues: Decodable, Sendable {
+    let field: String
+    let values: [String]
+}
+
+nonisolated struct Row: Decodable, Sendable {
+    let id: String
+    let ref: Bool?
+    let clone: Bool?
+}
+
+/// A stretch of a row's text: plain, inline code, or a link, with its emphasis.
+nonisolated struct SnapshotRun: Decodable, Sendable {
+    enum Kind: Sendable, Equatable {
+        case text
+        case code
+        case link(id: String)
+        case web(href: String)
+        case file(path: String)
+    }
+
+    let s: String
+    /// `bold`, `italic`, `underline`, `strike`, `highlight`.
+    let em: [String]?
+    let kind: Kind
+
+    private enum Key: String, CodingKey { case s, em, t, id, href, path }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        s = try c.decode(String.self, forKey: .s)
+        em = try c.decodeIfPresent([String].self, forKey: .em)
+        switch try c.decode(String.self, forKey: .t) {
+        case "text": kind = .text
+        case "code": kind = .code
+        case "link": kind = .link(id: try c.decode(String.self, forKey: .id))
+        case "web": kind = .web(href: try c.decode(String.self, forKey: .href))
+        case "file": kind = .file(path: try c.decode(String.self, forKey: .path))
+        case let t:
+            throw DecodingError.dataCorruptedError(forKey: .t, in: c, debugDescription: "A run of kind \(t)")
+        }
+    }
+}

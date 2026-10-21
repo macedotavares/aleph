@@ -48,7 +48,7 @@ Decided with the plan (2026-09-29):
 | Phase | State |
 |---|---|
 | **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day, and TQ2, its meaning hops, on 2026-10-20, and TQ3, the trail node and Keep, the same day. TQ4, Y found by meaning in Connect…'s picker, shipped the same day; the blocks between X and Y are parked. TQ5, the answer in a helper pane as the trail's own rows, joined and shipped the same day at the author's word, and ended TQ. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. |
-| **2 — Mobile companion** | Started 2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, its first stage, shipped the same day, and M2, the desktop half, on 2026-10-21, ahead of M1's phone half, which needs the Developer Program. |
+| **2 — Mobile companion** | Started 2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, its first stage, shipped the same day, and M2, the desktop half, on 2026-10-21, ahead of M1's phone half. M1, the spike, M3, read, and M4, capture, shipped together on 2026-10-21 at the author's word (read and capture in five hours), and showoff moved into iCloud Drive the same evening, which ended V2. M5, search, is next. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
 | **5 — Federation** | Not planned. Decide-first list only. |
@@ -760,8 +760,10 @@ The folder carries the workspace's settings, History as one bundle file,
 and copies of the trash list, graph positions and image widths; the
 activity log stays in app data. Its write-up is archived
 ([`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md)), the plan
-is [`plans/v2-self-contained-workspace.md`](./plans/v2-self-contained-workspace.md),
-and the move into iCloud Drive that ends it is the author's step.
+is [`plans/v2-self-contained-workspace.md`](./plans/v2-self-contained-workspace.md).
+The move into iCloud Drive that ends it was made on 2026-10-21, once M1
+showed the setup works: `iCloud Drive/showoff`, with a link at
+`~/Documents/showoff` until every script and session reads the new path.
 
 ### Stages
 
@@ -769,24 +771,18 @@ and the move into iCloud Drive that ends it is the author's step.
    above. It ends with the workspace moved into iCloud Drive. Started
    2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit, with
    today's settings moved by a one-off script.
-2. **M1 — Spike** (S). The snapshot of `showoff.org` read on the phone
-   from iCloud Drive (its size and the time to write it measured in M2:
-   2.78 MB, built and written in about 65 ms), whether its temporary file
-   uploads too, and a capture file written on the phone reaching the Mac.
-   Needs Xcode and the Developer Program. Planned 2026-10-21
-   ([`plans/m1-spike.md`](./plans/m1-spike.md)): a copy of showoff in
-   iCloud Drive, the folder picked in Files, and its code the start of
-   `packages/mobile`.
+2. **M1 — Spike** (S, ✅ shipped 2026-10-21). Its write-up is archived
+   ([`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md)), its
+   measurements are in [`plans/m1-spike.md`](./plans/m1-spike.md).
 3. **M2 — The desktop half** (S–M, ✅ shipped 2026-10-21). The snapshot,
    `.aleph/snapshot.json`, and the filer of the phone's captures, built
    ahead of M1's phone half at the author's word; its write-up is archived
    ([`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md)), the plan
    is [`plans/m2-snapshot-and-captures.md`](./plans/m2-snapshot-and-captures.md).
-4. **M3 — Read** (M–L). The SwiftUI app over the snapshot: Home, Calendar,
-   Library, a node's outline, links, tags, fields and notes, read-only.
-   The row checklist.
-5. **M4 — Capture, phone half** (S). The capture sheet, and today's day
-   with its pending captures.
+4. **M3 — Read** (M–L, ✅ shipped 2026-10-21). Archived with M1; the plan
+   is [`plans/m3-read.md`](./plans/m3-read.md).
+5. **M4 — Capture, phone half** (S, ✅ shipped 2026-10-21). Archived with
+   M1; the plan is [`plans/m4-capture.md`](./plans/m4-capture.md).
 6. **M5 — Search** (S–M). Keyword search: an FTS5 index the phone builds
    from the snapshot, with the desktop's accent fold.
 

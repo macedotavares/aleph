@@ -147,14 +147,58 @@ cellular for the latency:
 6. **An evicted snapshot**: after `evictUbiquitousItem` on the phone, the
    time to read it again.
 
+## Measured, 2026-10-21
+
+Your answer of the same day: the four checks the app rests on ran first,
+and 2, 5 and 6's longer runs (ten writes, cellular, airplane mode,
+eviction) wait for Diagnostics, beside M3. From an iPhone 15 Pro on iOS
+27.0, on Wi-Fi, with the spike's copy in `iCloud Drive/Aleph spike/`.
+
+1. **`.aleph/` reaches the phone**, and the app reads into it by path.
+   The snapshot stays where it is.
+2. **The file presenter is the notice.** An `NSFilePresenter` on `.aleph/`
+   hears each change to `snapshot.json` (and to each other file there).
+   The metadata query in the external documents' scope gathers 0 items for
+   a folder picked in Files, and goes. The app's own iCloud container isn't
+   needed. The return to the front reads again, as a fallback.
+3. **The phone's cost**: the first read of the 2.8 MB snapshot downloaded
+   in 1.4 s, read in 3 ms and decoded in 78 ms; a later one, already
+   brought down by the presenter's notice, downloaded in 15 ms and decoded
+   in 62 ms. One file serves at this size.
+4. **The temporary file never uploads.** `brctl monitor` on the Mac shows
+   `snapshot.json` alone uploading (2.8 MB in about 5 s), and no `.tmp`
+   reaches the phone: the rename lands about 10 ms after the temporary file
+   opens, before iCloud looks. `workspace-files.ts` stays as it is.
+5. **A capture's round trip: 25.0 s**, from the phone's write to the
+   snapshot holding it on the phone: the Mac filed it, wrote the snapshot
+   about 10 s after its save, and the phone read it 7.6 s after that. A
+   capture written on the Mac into the copy's `captures/` filed, with its
+   snapshot, in 14 s.
+
 ## What it hands to M3
 
-- The change notice the app relies on.
-- Whether the snapshot can stay one file (2.78 MB today, about 35 MB at
-  P2's 100,000 blocks, M2's limits) or needs shards or compression soon.
-- The app's own iCloud container, only if no notice fires for a picked
-  folder.
-- The `Codable` structs: kept by hand, or generated from the TypeScript.
+- **The notice**: the file presenter, with a read on return to the front.
+- **One file**: the snapshot stays whole for now; 78 ms to decode 2.8 MB
+  leaves room before P2's 35 MB asks for shards.
+- **No container**: the picked folder serves.
+- **The structs stay by hand**, held to the desktop by two fixtures in
+  `packages/shared/fixtures/`: `snapshot.json`, written by the desktop's
+  `snapshot.test.ts` with `ALEPH_WRITE_FIXTURES=1`, which the phone's tests
+  decode; and `phone-capture.json`, which the phone's encoder writes byte
+  for byte and `isPhoneCapture` reads.
+
+## As built
+
+- **Signing** is the author's personal team (`4TF2JKYGG9`), which Xcode
+  lists as a Personal Team: its profiles last 7 days, and the developer
+  is trusted on the phone once. The Developer Program's team, which
+  TestFlight needs, takes its place when Xcode lists it.
+- **The phone needs Auto-Lock off** while Xcode mounts its developer disk
+  image: a lock during the mount leaves "needs to be unlocked" until the
+  cable is plugged in again.
+- **Claude drives the phone from the Mac**: `xcrun devicectl device
+  process launch … -- -AlephRoute <id>` opens a page (debug builds), and
+  `devicectl device capture screenshot` takes it.
 
 ## Tests
 

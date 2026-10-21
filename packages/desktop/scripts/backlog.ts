@@ -14,7 +14,7 @@
 //   pnpm backlog apply … --dry-run          the same, with the file left as it is
 //   pnpm backlog watch                      a line on stdout for each row that lands in the Inbox
 //
-// `--org <file>` names another workspace file (default ~/Documents/showoff/showoff.org).
+// `--org <file>` names another workspace file (default showoff's, in iCloud Drive since 2026-10-21).
 //
 // A ref is a block id or a unique start of one (8 characters or more), a
 // list (`tasks`, `inbox`, `next-up`, `open`, `parked`, `done`), an area
@@ -426,7 +426,7 @@ function readOps(source: string): Op[] {
 }
 
 function main(): void {
-  const orgPath = resolve(arg('org')?.replace(/^~/, homedir()) ?? join(homedir(), 'Documents/showoff/showoff.org'))
+  const orgPath = resolve(arg('org')?.replace(/^~/, homedir()) ?? join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff/showoff.org'))
   const valued = new Set(['--org', '--depth'])
   const [command, operand] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !valued.has(all[i - 1] ?? ''))
   if (command === 'show') {

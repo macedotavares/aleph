@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// A node's page: its title with its tags, its note and fields, its rows as
+/// the outline (a search node's results), and the nodes that link to it.
+struct NodePage: View {
+    let id: String
+    /// The title a day's page takes, in place of the node's.
+    var title: String?
+
+    @Environment(Graph.self) private var graph
+    @Environment(Navigator.self) private var nav
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        if let s = graph.snapshot, let node = s.nodes[id] {
+            page(node, in: s)
+        } else if graph.snapshot != nil {
+            ContentUnavailableView("Not in the graph any more", systemImage: "questionmark.circle", description: Text("It was trashed on the Mac, or moved out of reach."))
+        }
+    }
+
+    private func page(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
+        let rows = Outline.rows(of: id, in: s, open: open)
+        let backlinks = graph.derived.backlinks[id] ?? []
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 1) {
+                header(node, in: s)
+                    .padding(.bottom, 12)
+                ForEach(rows) { row in
+                    if let child = s.nodes[row.node] {
+                        RowView(row: row, node: child, isOpen: open.contains(row.id)) { toggle(row.id) }
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                if let day = graph.derived.dayOf[id] {
+                    PendingRows(day: day)
+                }
+                if !backlinks.isEmpty {
+                    Text("Linked from")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Ink.faint)
+                        .padding(.top, 24)
+                        .padding(.bottom, 4)
+                    ForEach(backlinks, id: \.self) { from in
+                        if let node = s.nodes[from] {
+                            RowView(row: VisibleRow(id: "linked:\(from)", node: from, depth: 0, ref: false, clone: false, cycle: false), node: node, isOpen: false) {}
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 40)
+        }
+        .titleOnceScrolled(title ?? node.title)
+        .captureButton()
+        .onAppear { openAllForScreenshots(in: s) }
+    }
+
+    private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let title {
+                Text(title).font(.title2.weight(.semibold)).foregroundStyle(Ink.ink)
+            } else {
+                RowContent(id: id, node: node, font: .title2.weight(.semibold))
+            }
+            if let note = node.note, !note.isEmpty {
+                Text(note).font(.subheadline).foregroundStyle(Ink.muted)
+            }
+            if let fields = node.fields, !fields.isEmpty {
+                FieldsView(fields: fields).padding(.top, 4)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    /// `-AlephOpenAll YES` opens every row three levels down, to check a page by screenshot.
+    private func openAllForScreenshots(in s: GraphSnapshot) {
+        #if DEBUG
+        guard UserDefaults.standard.bool(forKey: "AlephOpenAll"), open.isEmpty else { return }
+        for _ in 0..<3 { open.formUnion(Outline.rows(of: id, in: s, open: open).map(\.id)) }
+        #endif
+    }
+
+    private func toggle(_ key: String) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy) {
+            if open.contains(key) { open.remove(key) } else { open.insert(key) }
+        }
+    }
+}
+
+/// Today: the day node of the phone's date, or an empty day when the desktop hasn't made it.
+struct TodayPage: View {
+    @Environment(Graph.self) private var graph
+
+    var body: some View {
+        let today = dayString(.now)
+        let title = Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        if let id = graph.snapshot?.days[today] {
+            NodePage(id: id, title: title)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.title2.weight(.semibold)).foregroundStyle(Ink.ink)
+                        .padding(.bottom, 12)
+                    if graph.pending(on: today).isEmpty {
+                        Text("Nothing yet today.").foregroundStyle(Ink.faint)
+                    }
+                    PendingRows(day: today)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            }
+            .titleOnceScrolled(title)
+            .captureButton()
+        }
+    }
+}
+
+/// A day's page title, `Tuesday, 21 October`, from its date.
+func dayTitle(_ day: String) -> String? {
+    let parts = day.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3,
+          let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    else { return nil }
+    return date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+}
+
+/// The page's title in the bar once the page has scrolled its own title away:
+/// the page shows it first, in full, with its tags.
+private struct TitleOnceScrolled: ViewModifier {
+    let title: String
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top > 44
+            } action: { _, now in
+                scrolled = now
+            }
+            .navigationTitle(scrolled ? title : "")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension View {
+    func titleOnceScrolled(_ title: String) -> some View {
+        modifier(TitleOnceScrolled(title: title))
+    }
+}

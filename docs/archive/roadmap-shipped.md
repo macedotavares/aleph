@@ -2155,3 +2155,39 @@ its own in History, by the phone. The text reader moved to
 `packages/shared` (`row-text.ts`). Two answers of the author's settled
 before code: the snapshot's cadence, and every search node's results in
 it. Built by two agents at once, the snapshot and the filer.
+
+## Phase 2, M1, M3 and M4 — the phone half (✅ shipped 2026-10-21)
+
+Moved from `docs/roadmap.md`'s phase 2 when they shipped:
+
+2. **M1 — Spike** (S). The snapshot of `showoff.org` read on the phone
+   from iCloud Drive (its size and the time to write it measured in M2:
+   2.78 MB, built and written in about 65 ms), whether its temporary file
+   uploads too, and a capture file written on the phone reaching the Mac.
+   Needs Xcode and the Developer Program. Planned 2026-10-21
+   ([`plans/m1-spike.md`](./plans/m1-spike.md)): a copy of showoff in
+   iCloud Drive, the folder picked in Files, and its code the start of
+   `packages/mobile`.
+4. **M3 — Read** (M–L). The SwiftUI app over the snapshot: Home, Calendar,
+   Library, a node's outline, links, tags, fields and notes, read-only.
+   The row checklist.
+5. **M4 — Capture, phone half** (S). The capture sheet, and today's day
+   with its pending captures.
+
+What shipped, in one session at the author's word (read and capture in
+five hours): `packages/mobile`, a SwiftUI app over the workspace folder
+picked in Files. M1 measured on an iPhone 15 Pro: `.aleph/` reaches the
+phone, an `NSFilePresenter` on it is the change notice (a metadata query
+finds nothing for a picked folder), the snapshot decodes in about 70 ms,
+its temporary file never uploads, and a capture's round trip took 25 s
+(`plans/m1-spike.md`, Measured). M3 opens on Today over a list that
+mirrors the desktop's sidebar; a node's page shows its title with its
+tags, note, fields, its rows (opened in place from the bullet, the
+desktop's disc on a closed row), and the nodes linking to it; links open
+their node; the rows were checked against the desktop's by screenshots
+taken from the Mac (`plans/m3-read.md`). M4's sheet takes one row, its
+`#words` as tags, a note and a box, and each day shows its captures until
+a snapshot holds them (`plans/m4-capture.md`). The contract is held by two
+fixtures in `packages/shared/fixtures/`. The deferred measurements (ten
+writes, cellular, airplane mode, eviction) wait in Diagnostics. showoff
+moved into `iCloud Drive/showoff` the same evening, which ended V2.
