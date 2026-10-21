@@ -2613,7 +2613,10 @@ function OutlineItemRow({
       if (shown !== null && divRef.current && serializeEditorDOM(divRef.current) !== shown) {
         setEditorContent(divRef.current, shown)
       }
-      bump()
+      // A name left as it was changes nothing, and refreshes nothing: the
+      // whole page's refresh at every tag the arrows passed stalled them
+      // (your report, 2026-10-21).
+      if (shown !== null) bump()
       return
     }
     if (content.length === 0 && tags.length === 0) {

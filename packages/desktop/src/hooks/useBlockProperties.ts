@@ -74,6 +74,8 @@ export function useBlockProperties(blockId: string) {
 
   /** The block and version of the last read, to tell an edit's read from a load. */
   const lastRead = useRef<{ blockId: string; version: number } | null>(null)
+  const readRef = useRef(read)
+  readRef.current = read
   useEffect(() => {
     let cancelled = false
     localDataService.getBlockProperties(blockId).then((fresh) => {
@@ -81,6 +83,12 @@ export function useBlockProperties(blockId: string) {
       primed.delete(blockId)
       const edited = lastRead.current?.blockId === blockId && lastRead.current.version !== version
       lastRead.current = { blockId, version }
+      // A read that changed nothing changes nothing. A write anywhere bumps
+      // every row's properties, and each row landing its read re-rendered
+      // the whole outline at once: on the Tags page, half a second a
+      // refresh (your report, 2026-10-21).
+      const shown = readRef.current
+      if (shown?.blockId === blockId && JSON.stringify(shown.properties) === JSON.stringify(fresh)) return
       const update = () => setRead({ blockId, properties: fresh })
       if (edited) land(update)
       else update()
