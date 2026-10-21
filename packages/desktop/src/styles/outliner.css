@@ -2901,6 +2901,10 @@ span.file-chip-thumb {
   background: none;
   border: none;
   padding: 8px 10px 6px;
+  /* Room before Home, so the trigger's chip and Home's highlight read as
+     two things (your Inbox, 2026-10-20): the list's own 1px gap set them
+     edge to edge. */
+  margin-bottom: var(--space-4);
   cursor: pointer;
   text-align: left;
   font: inherit;
