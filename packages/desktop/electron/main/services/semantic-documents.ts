@@ -13,6 +13,7 @@ import {
   calendarLabel,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
+import { liveBlocks } from './library-filing.js'
 import { canonicalParents } from './placements.js'
 import { blockLabel } from './code-blocks.js'
 
@@ -81,7 +82,11 @@ const LETTER = /\p{L}/u
  * the Library's is the whole workspace.
  */
 export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}): SemanticDocument[] {
-  const rows = ctx.db
+  // What the outline holds (`liveBlocks`): the rows of a block in the Trash
+  // go with it, though the Trash names it alone, so a pass drops their
+  // vectors and Restore brings them back.
+  const live = liveBlocks(ctx.db)
+  const rows = (ctx.db
     .prepare(
       `SELECT b.id, b.content, b.note, b.kind,
               EXISTS(SELECT 1 FROM placements c WHERE c.parent_id = b.id) AS has_children
@@ -89,7 +94,8 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
         WHERE b.id NOT IN (SELECT block_id FROM trash)
           AND EXISTS(SELECT 1 FROM placements p WHERE p.block_id = b.id)`,
     )
-    .all() as Array<{ id: string; content: string; note: string; kind: string | null; has_children: number }>
+    .all() as Array<{ id: string; content: string; note: string; kind: string | null; has_children: number }>)
+    .filter((r) => live.has(r.id))
   const byId = new Map(rows.map((r) => [r.id, r]))
 
   const parent = canonicalParents(ctx)

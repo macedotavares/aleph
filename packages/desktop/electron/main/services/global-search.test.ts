@@ -11,7 +11,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { namedFrom, searchAll, searchMatches } from './global-search.js'
-import { trashBlock } from './trash.js'
+import { restoreBlock, trashBlock } from './trash.js'
 import { setBlockNote } from './blocks.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
@@ -30,6 +30,7 @@ const NOEMI_BARE = id(9)
 const NOELIA = id(10)
 const DAY = id(11)
 const NICKNAMED = id(12)
+const UNDER = id(13)
 
 // Three hundred rows of other text: bm25's weights come from the whole
 // index, and a handful of rows ranks nothing the way a workspace does.
@@ -43,6 +44,7 @@ const SOURCE =
   `*** Loja online Lusomar\n${drawer(SHOP)}` +
   `*** Reunião com a Lusomar\n${drawer(MEETING)}` +
   `*** Receita de bacalhau\n${drawer(COD)}` +
+  `**** Zanzibar, a nota do bacalhau\n${drawer(UNDER)}` +
   `*** Lusomar, o projecto antigo\n${drawer(OLD)}` +
   `*** Lusomar\n${drawer(NAMED)}` +
   `*** Notas da Lusomar: a Lusomar paga, a Lusomar decide\n${drawer(TWICE)}` +
@@ -107,6 +109,18 @@ describe('Matches', () => {
   it('leaves out the trash', () => {
     trashBlock(ctx, OLD)
     expect(ids('lusomar')).not.toContain(OLD)
+  })
+
+  it('leaves out the rows of a block in the Trash, which go with it, and Restore brings them back', async () => {
+    // The Trash names the trashed block alone; its rows leave the outline
+    // with it (your Inbox, 2026-10-20: two trashed trails' rows listed).
+    expect(ids('zanzibar')).toEqual([UNDER])
+    trashBlock(ctx, COD)
+    expect(ids('zanzibar')).toEqual([])
+    expect(ids('za')).not.toContain(UNDER)
+    expect((await searchAll(ctx, 'zanzibar')).map((r) => r.block.id)).toEqual([])
+    restoreBlock(ctx, COD)
+    expect(ids('zanzibar')).toEqual([UNDER])
   })
 
   it('answers two letters with the prefix search', () => {

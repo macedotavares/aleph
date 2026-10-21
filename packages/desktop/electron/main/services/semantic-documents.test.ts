@@ -10,6 +10,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { documentText, listSemanticDocuments, type SemanticDocument } from './semantic-documents.js'
+import { restoreBlock, trashBlock } from './trash.js'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -37,13 +38,14 @@ const SOURCE =
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
   `*** autor\n${drawer(id(12), ':TYPE: text\n')}`
 
-function docs(): Map<string, SemanticDocument> {
+function docs(change: (ctx: Ctx) => void = () => {}): Map<string, SemanticDocument> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-semantic-docs-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, SOURCE)
       const ctx: Ctx = { db, requestOrgSync: () => {} }
+      change(ctx)
       return new Map(listSemanticDocuments(ctx, { rows: true }).map((d) => [d.blockId, d]))
     } finally {
       db.close()
@@ -81,6 +83,18 @@ describe('semantic documents', () => {
     expect(documentText(doc(1), 'text')).toBe('Risotto de cogumelos\nPara os dias de chuva.')
     expect(documentText(doc(1), 'fields')).toBe('Risotto de cogumelos\nPara os dias de chuva.\n#receita\nautor: Mãe')
     expect(documentText(doc(3), 'full')).toBe(documentText(doc(3), 'path'))
+  })
+
+  it('leave out the rows of a block in the Trash, which go with it, until it is restored', () => {
+    // The Trash names the trashed block alone (your Inbox, 2026-10-20).
+    const trashed = docs((ctx) => trashBlock(ctx, id(1)))
+    for (const n of [1, 2, 3]) expect(trashed.has(id(n))).toBe(false)
+    expect(trashed.has(id(9))).toBe(true)
+    const restored = docs((ctx) => {
+      trashBlock(ctx, id(1))
+      restoreBlock(ctx, id(1))
+    })
+    for (const n of [1, 2, 3]) expect(restored.has(id(n))).toBe(true)
   })
 
   it('hold the rows under a block, in outline order', () => {

@@ -260,9 +260,12 @@ describe('searchBlocks', () => {
 
   it('still finds a node whose chain has no canonical', () => {
     // The live "lara" pair. Resolving it is impossible, so it must at least
-    // stay reachable.
+    // stay reachable. Each has a place, as the pair had: a block with none
+    // is out of the outline, and no search lists it (2026-10-21).
     insertBlock('a', link('b', 'zelda'))
+    insertPlacement('p-a', 'a', LIBRARY_BLOCK_ID, 'a0')
     insertBlock('b', link('a', 'zelda'))
+    insertPlacement('p-b', 'b', LIBRARY_BLOCK_ID, 'a1')
     const results = searchBlocks(ctx, 'zelda')
     expect(results.map((r) => r.block.id).sort()).toEqual(['a', 'b'])
   })

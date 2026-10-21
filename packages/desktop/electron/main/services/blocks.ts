@@ -80,7 +80,7 @@ import {
 import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarOrder, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'
-import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
@@ -1003,11 +1003,12 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
             'AND b.id NOT IN (SELECT block_id FROM trash)',
           [LIBRARY_BLOCK_ID, ...missing],
         ).map(toSearchItem)
-  const merged = [...hits]
+  const all = [...hits]
   for (const item of extra) {
-    const at = merged.findIndex((h) => h.block.updatedAt < item.block.updatedAt)
-    merged.splice(at === -1 ? merged.length : at, 0, item)
+    const at = all.findIndex((h) => h.block.updatedAt < item.block.updatedAt)
+    all.splice(at === -1 ? all.length : at, 0, item)
   }
+  const merged = inOutline(ctx, all)
   // The block named what was typed, whole, or one of whose other names is,
   // leads; the rest keep their order by date (Miguel's look of 2026-10-10:
   // "Marta Pereira" sat under two tasks edited later that mention her).
@@ -1025,8 +1026,8 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
 
 /**
  * The search rows of `ids`, in that order, drawn as `searchBlocks` draws
- * them: clones folded into their node, trashed blocks left out, tags and
- * path filled in. Cmd+F's two groups list their hits through it
+ * them: clones folded into their node, what the outline doesn't hold left
+ * out, tags and path filled in. Cmd+F's two groups list their hits through it
  * (docs/plans/s3-search-box.md).
  */
 export function searchRowsFor(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
@@ -1042,7 +1043,18 @@ export function searchRowsFor(ctx: Ctx, ids: readonly string[]): BlockWithPlacem
     return [item.block.id, item] as const
   }))
   const ordered = ids.map((id) => byId.get(id)).filter((x): x is BlockWithPlacement => x !== undefined)
-  return decorateSearchItems(ctx, canonicalizeSearchHits(ctx, ordered))
+  return decorateSearchItems(ctx, inOutline(ctx, canonicalizeSearchHits(ctx, ordered)))
+}
+
+/**
+ * The hits the outline holds (`liveAmong`): the rows of a block in the
+ * Trash go with it, though the Trash names it alone. Asked after clones
+ * fold into their node, so a clone under a trashed block still finds its
+ * node where it lives.
+ */
+function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] {
+  const live = liveAmong(ctx.db, items.map((i) => i.block.id))
+  return items.filter((i) => live.has(i.block.id))
 }
 
 /**
@@ -1067,7 +1079,7 @@ export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>)
     // into the block it links to.
     within === undefined ? [LIBRARY_BLOCK_ID, limit * 4] : [LIBRARY_BLOCK_ID, JSON.stringify([...within]), limit * 4],
   )
-  const items = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
+  const items = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
     .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))
     .slice(0, limit)
   return decorateSearchItems(ctx, items)

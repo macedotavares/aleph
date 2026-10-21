@@ -59,6 +59,13 @@ describe('recentBlocks', () => {
     for (const id of ['blank', 'orphan', 'gone', 'def']) expect(ids).not.toContain(id)
   })
 
+  it('leaves out the rows of a block in the Trash, which go with it', () => {
+    block('parent', 'A list', 10)
+    block('row', 'A row of the list', 20, 'parent')
+    db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 0)').run('parent')
+    expect(recentBlocks(ctx).map((b) => b.block.id)).not.toContain('row')
+  })
+
   it('stops at its limit', () => {
     for (let i = 0; i < 20; i++) block(`b${i}`, `Note ${i}`, i + 1)
     expect(recentBlocks(ctx, 5)).toHaveLength(5)

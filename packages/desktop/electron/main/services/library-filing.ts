@@ -58,6 +58,59 @@ export function liveBlocks(db: Database): Set<string> {
   return new Set(ids)
 }
 
+/**
+ * Those of `ids` that `liveBlocks` holds, read upward from each: a block out
+ * of the trash with a place under a live block, or the value of one. The
+ * Trash names a trashed block alone, and its rows leave the outline with it,
+ * so a search that asks "not in the trash" lists them; it asks this of its
+ * few hits, where the whole workspace's read costs a keystroke 9 ms on
+ * showoff (2026-10-21).
+ */
+export function liveAmong(db: Database, ids: readonly string[]): Set<string> {
+  return liveAmongAsking(db, ids, new Set())
+}
+
+/**
+ * Up by places first, which settles nearly every hit at once; then, for a
+ * walk that stopped short of Root, whether a block holding what it stopped
+ * at as a value is live. Walked in one query, a value step led from a node
+ * many rows hold to every holder's whole path: 680 rows a hit, 50 ms for a
+ * picker's query on showoff. `asking` holds the blocks a caller up the
+ * stack is settling, so a cycle of values settles as dead.
+ */
+function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlySet<string>): Set<string> {
+  const live = new Set<string>()
+  if (ids.length === 0) return live
+  const up = statement(
+    db,
+    'WITH RECURSIVE up(start, id) AS (' +
+      'SELECT value, value FROM json_each(?) WHERE value NOT IN (SELECT block_id FROM trash) ' +
+      'UNION SELECT u.start, p.parent_id FROM up u CROSS JOIN placements p ON p.block_id = u.id ' +
+      'WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (SELECT block_id FROM trash)' +
+      ') SELECT start, id FROM up',
+  ).all(JSON.stringify(ids)) as Array<{ start: string; id: string }>
+  const reachedBy = new Map<string, string[]>()
+  for (const { start, id } of up) {
+    if (id === ROOT_BLOCK_ID) live.add(start)
+    else reachedBy.set(id, [...(reachedBy.get(id) ?? []), start])
+  }
+  const open = [...reachedBy].filter(([id, starts]) => !asking.has(id) && starts.some((s) => !live.has(s))).map(([id]) => id)
+  if (open.length === 0) return live
+  // The blocks holding those as a value (FD5), whose children are written under it.
+  const holders = statement(
+    db,
+    'SELECT v.ref_block_id AS value, bp.block_id AS holder FROM block_property_values v ' +
+      'JOIN block_properties bp ON bp.id = v.property_id ' +
+      'WHERE v.ref_block_id IN (SELECT value FROM json_each(?)) AND bp.block_id NOT IN (SELECT block_id FROM trash)',
+  ).all(JSON.stringify(open)) as Array<{ value: string; holder: string }>
+  if (holders.length === 0) return live
+  const liveHolders = liveAmongAsking(db, [...new Set(holders.map((h) => h.holder))], new Set([...asking, ...open]))
+  for (const { value, holder } of holders) {
+    if (liveHolders.has(holder)) for (const start of reachedBy.get(value) ?? []) live.add(start)
+  }
+  return live
+}
+
 /** Anchors, schema and the calendar have homes of their own and are never filed. */
 function filedApart(db: Database, blockId: string): boolean {
   return ANCHOR_BLOCK_IDS.has(blockId) || isSchemaBlock(db, blockId) || isCalendarBlock(db, blockId)
