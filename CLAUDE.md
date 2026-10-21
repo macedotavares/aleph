@@ -97,6 +97,15 @@ hygiene as the architecture audit: shipped items marked, no silent
 additions. When the user asks "what's next?", check both alongside the
 forward roadmap.
 
+The efficiency ledger lives at `docs/efficiency-audit.md` (since
+2026-10-21): every read and write a gesture makes that its work doesn't
+need, counted at four sizes up to 100,000 blocks, against the target of
+1,000,000 blocks with every gesture a quarter second or less. Read it
+**before** adding a read or write path, a background job, or anything that
+runs per row or per write, and measure a change with `pnpm efficiency`
+(`docs/plans/efficiency-audit.md`). Same hygiene as the other two; check it
+with them when the user asks "what's next?".
+
 These instructions apply to every session. Follow them without exception.
 
 ---

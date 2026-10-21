@@ -5,6 +5,7 @@
 //   pnpm efficiency:report                         every gesture, one row a size
 //   pnpm efficiency:report --gesture "type a word" one gesture in detail, every size
 //   pnpm efficiency:report 6k 25k                  only these runs, in this order
+//   pnpm efficiency:report 25k --log               the app's own lines: opens, saves, reloads
 //
 // A gesture whose counts grow with the workspace while its effect stays the
 // same is a finding: the overview marks a count that grew more than twice
@@ -18,10 +19,12 @@ const dir = resolve(import.meta.dirname, 'results')
 const args = process.argv.slice(2)
 let gesture: string | null = null
 let top = 12
+let log = false
 const labels: string[] = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--gesture') gesture = args[++i]!
   else if (args[i] === '--top') top = Number(args[++i])
+  else if (args[i] === '--log') log = true
   else labels.push(args[i]!)
 }
 
@@ -132,7 +135,7 @@ function detail(name: string): void {
   for (const run of runs) {
     const m = find(run, name)
     if (m === undefined) continue
-    console.log(`## ${name}, ${run.label} (${run.blocks.toLocaleString('en')} blocks): ${Math.round(m.busy)} ms busy\n`)
+    console.log(`## ${name}, ${run.label} (${run.blocks.toLocaleString('en')} blocks)${m.path === undefined ? '' : `, ${m.path}`}: ${Math.round(m.busy)} ms busy\n`)
     const calls = Object.entries(m.main.calls).sort((a, b) => b[1].ms - a[1].ms).slice(0, top)
     console.log(table(['call', 'count', 'ms', 'KB out'], calls.map(([c, t]) => [c, `${t.count}`, `${Math.round(t.ms)}`, `${Math.round(t.bytesOut / 1024)}`])))
     console.log('')
@@ -182,5 +185,6 @@ function detail(name: string): void {
   }
 }
 
-if (gesture !== null) detail(gesture)
+if (log) for (const run of runs) console.log(`## ${run.label}\n\n${(run.log ?? []).join('\n')}\n`)
+else if (gesture !== null) detail(gesture)
 else overview()

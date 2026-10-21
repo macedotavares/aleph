@@ -1,0 +1,300 @@
+# Aleph Efficiency Audit — the ledger
+
+> **Living document.** Every read and write Aleph makes that its work
+> doesn't need, counted per gesture at four sizes, with its cause and the
+> direction of its fix. The plan and the instrument are
+> [`plans/efficiency-audit.md`](./plans/efficiency-audit.md); this is what
+> they found. Kept as [`architecture-audit.md`](./architecture-audit.md)
+> is: a fixed finding is marked `(✅ fixed <date> <commit>)`, never
+> deleted, and its numbers are measured again.
+>
+> **For future sessions:** read this before adding a read or a write path,
+> a background job, or anything that runs per row or per write; and when
+> the user asks "what's next?", alongside the roadmap and the other two
+> ledgers.
+
+Last full measure: 2026-10-21 (EA2), on the packaged app with
+`ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
+101,917 blocks (showoff grown by `pnpm grow-workspace`). The target, set
+the same evening: **1,000,000 blocks, every gesture a quarter of a second
+or less** (the plan, "Your answers, 2026-10-21, the evening").
+
+To measure again:
+
+```sh
+cd packages/desktop
+electron-vite build && electron-builder --mac --dir -c.directories.output=<dir>   # a build apart from the Aleph in use
+AUDIT_APP=<dir>/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_LABEL=6k pnpm efficiency
+AUDIT_APP=… AUDIT_WORKSPACE=<grown folder> AUDIT_LABEL=25k pnpm efficiency
+pnpm efficiency:report                       # every gesture, one row a size
+pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, files, scopes, renders
+```
+
+## Reading the numbers
+
+- **busy** runs from the gesture to the last work it caused, in the main
+  process or the window. A gesture that saved has its save's later work on
+  a line of its own, `<gesture>, after`: the phone's snapshot 10 s after
+  the last save, the idle check and History's commit at 30 s.
+- **Counts are exact and repeat run to run**; times move with the machine's
+  load. The runs shared the machine with an Aleph in use.
+- **The grown workspaces repeat showoff's Library**, its search nodes
+  included: 61, 221, 421 and 821 search nodes at the four sizes. A total
+  over every search node overstates the large sizes; the cost of one query
+  is the honest figure, and it is given.
+- **They have no History**, so the Trash, which reads History, is measured
+  at showoff's size alone.
+- **Not measured**: what iCloud uploads of what Aleph writes into the
+  folder (since 2026-10-21 the workspace is in iCloud Drive), the semantic
+  worker's own reads and writes (it is another process; its CPU is
+  counted), and the phone.
+- **Projections to 1,000,000 blocks** take the per-run cost as growing
+  with the workspace, as every statement below did from 6k to 100k.
+
+## The ledger, by cost and how often
+
+| | Finding | 6k | 25k | 50k | 100k | How often |
+|---|---|---|---|---|---|---|
+| E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
+| E2 | Statements that read a whole table, per row or per write | 0.6 ms a reference count | 3.1 ms | 6.3 ms | 17.7 ms | every row on screen, every write |
+| E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
+| E4 | The Trash reads every past version back from History | 14.6 s, 1.9M statements | (no History) | | | every visit, and every refresh while it shows |
+| E5 | Writes that change nothing, and saves that write the whole file anyway | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
+| E6 | Live search reruns every search node on screen at every write | 8 ms a query | 27 ms | 47 ms | 79 ms | every write, per search node in view |
+| E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
+| E8 | A change from outside rebuilds the whole index | 5.3 s | 6.7 s | 11 s | 60 s | every outside edit |
+| E9 | Each row reads for itself as it mounts | 507 calls a page | 507 | 507 | 507 | every page, every expand |
+| E10 | One row's change renders the whole page | 1,257 renders | 1,257 | 1,257 | 1,855 | every open and close of a row |
+| E11 | Refreshes of everything | 219 calls an undo | 252 | 293 | 363 | undo, redo, restore, a capture, a reload, about 55 sites |
+| E12 | The semantic index's first build | 5 min of CPU | 27 min | 58 min | 2 h | once per workspace and model |
+
+Each finding below gives its numbers, its cause in the code, the
+direction of its fix and the test that will hold it. The fixes are planned
+in the refactor plan that follows this ledger.
+
+---
+
+### E1 — A save's later work: the snapshot runs every search node, and History waits behind it *(critical)*
+
+Ten seconds after writing stops, the desktop builds the phone's snapshot
+(M2): the whole graph, and the results of every search node, written whole
+to `.aleph/snapshot.json`. It runs on the main process, statement after
+statement, so every call from the window waits behind it. History's commit
+at 30 s hands the whole file to `git hash-object` through a pipe the main
+process's event loop feeds, so it waits too.
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| The snapshot | 0.6 s | 8.9 s | 37.8 s | 198 s |
+| Search queries run, and each one's time | 61 × 7 ms | 221 × 35 ms | 421 × 79 ms | 821 × 222 ms |
+| Written into the folder | 2.8 MB | 13.3 MB | 26.5 MB | 52.9 MB |
+| History's commit | 0.09 s | 0.2 s | 15.2 s | 147 s |
+| `hash-object` alone, outside the app | 0.04 s | 0.12 s | 0.22 s | 0.43 s |
+| The idle check (a full render, hashed) | 0.07 s | 0.2 s | 0.4 s | 1.3 s |
+
+While it runs, a call from the window waits: at 100k the probe's
+`semantic_status` calls took 440 ms each on average. At 1,000,000 blocks a
+query projects to about 2 s, so even showoff's 61 search nodes would cost
+two minutes after every pause.
+
+**Cause.** `org-sync/snapshot.ts` (`buildSnapshot`, `searchResults`);
+every query scans the workspace (E2); all of it synchronous on the main
+process. **Fix**, as answered: the snapshot written as what changed, and
+search results kept current by the machinery of E6, off the main process.
+History's commit reads its text without waiting on the snapshot.
+**Test**: a one-word edit's later work runs only the search queries its
+write could change and writes only what changed, counted.
+
+### E2 — Statements that read a whole table, per row or per write *(critical)*
+
+The counters ask SQLite for each statement's plan; these scan a whole
+table, so their cost per run grows with the workspace. They are why the
+same gesture, making the same calls, is 5 to 45 times slower at 100k.
+
+| Statement | Where | 6k | 25k | 50k | 100k | Runs in the catalogue |
+|---|---|---|---|---|---|---|
+| A row's reference count (FTS and placements) | every row on screen | 0.6 ms | 3.1 ms | 6.3 ms | 17.7 ms | ~970 |
+| Who links to a block, by `instr(content, '[[id:…')` | a row's children, the snapshot, moves and deletes | 0.7 ms | 3.0 ms | 6.0 ms | 17.2 ms | 37 → 511 |
+| A search node's query, in update order | every search node shown, the snapshot | 8.3 ms | 27 ms | 47 ms | 79 ms | ~95 |
+| Inverse relations, references by field | every node page | 1.2 ms | 7.4 ms | 18 ms | 39 ms | 103 |
+| Tag lineage counts | a row's tags, lists | 0.15 ms | 0.67 ms | 1.4 ms | 3.2 ms | ~3,300 |
+| The walk of every live block (`WITH RECURSIVE live`), for the Library's filing | every tag, move, delete and restore | 13 ms | 60 ms | 131 ms | 282 ms | 12 |
+| Whole lists read at every refresh: tagged blocks, clippings, file nodes | every write that reaches the window | 2–3 ms | 5–8 ms | 13–20 ms | 22–93 ms | 16 each |
+
+What it does to gestures that make the same number of calls at every size:
+
+| Gesture | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Home | 0.3 s | 1.0 s | 2.1 s | 4.2 s |
+| A page (67 rows) | 0.4 s | 0.6 s | 1.3 s | 4.0 s |
+| A tag's page (202 rows on screen) | 0.6 s | 1.6 s | 2.9 s | 7.4 s |
+| The Library | 0.3 s | 1.0 s | 3.0 s | 13.4 s |
+| Cmd+Opt+→ | 0.9 s | 1.4 s | 2.9 s | 7.3 s |
+| Undo | 1.4 s | 1.5 s | 2.7 s | 5.2 s |
+
+**Fix.** A table of links (from, to), kept on write, for every "who links
+here"; an ancestors table, or a live flag kept on write, in place of the
+recursive walk; counts kept on write; search queries that use indexes on
+their tags, fields and kinds, with the scan in update order only as a last
+resort. **Test**: a budget that fails when a statement on a gesture's
+path scans `blocks` or `placements` whole (the counters report `scans`).
+
+### E3 — The Graph lays itself out on the window's main thread, and goes on after you leave it *(critical at scale)*
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| The Graph's own long tasks | 0.4 s | 6.2 s | 10.6 s | 23.3 s |
+| Long tasks in the gestures that followed it | none | 14 s, 26 s, 5 s | 40 s, 78 s, 25 s | about 7 minutes |
+
+At 100k the window was so busy after leaving the Graph that the Trash's
+button and the arrows' first row couldn't be reached in 30 s; the arrows
+carried 338 s of long tasks and opening one row 59 s. The arrows themselves
+cost 37 to 41 calls at every size and 0.5 s at 6k.
+
+**Cause.** `GraphView.tsx` runs a d3-force simulation on the window's main
+thread; `App.tsx` keeps the view mounted, hidden, after you leave
+(`graph-keeper`), and the simulation stops only at unmount. **Fix**: the
+simulation pauses when the view hides (plain); the layout moves to a
+worker; at 1,000,000 blocks the Graph needs another way to show the graph,
+a product decision. The probe missed the tail: it counted the window quiet,
+since the simulation neither commits nor refreshes. Its quiet will count
+long tasks too.
+
+### E4 — The Trash reads every past version back from History *(critical)*
+
+Opening the Trash at showoff's size: 100 calls, **1.9 million statements**,
+7.5 s of SQL, 64 `git cat-file`, 14.6 s busy. It loads 38 past versions of
+the workspace into scratch indexes to find what each trashed row looked
+like. The cost grows with History's length times the workspace's size, and
+the grown workspaces, having no History, can't show it. While it shows, a
+refresh of everything lists again: 13.7 s inside one live reload.
+
+**Cause.** `services/trash-view.ts` (`listTrashEntries`) through
+`history/version-indexes.ts`. **Fix**: the entries kept in the index and
+in `.aleph/trash.json`, which V2 already keeps (plain). **Test**: opening
+the Trash runs no git command and a number of statements independent of
+History's length.
+
+### E5 — Writes that change nothing, and saves that write the whole file anyway *(high, plain)*
+
+`getOrCreateDate` (`services/blocks.ts`) asks for a save whether or not it
+made the day. Every open of the app and every visit to the Calendar
+therefore writes the whole org file, 2 / 9.5 / 19 / 38 MB, though nothing
+changed, and sets off E1's whole chain: at 100k, three minutes of snapshot
+and History for nothing. The save itself writes even when its text is the
+text it wrote last, which is why an open that kept its index still wrote.
+
+**Fix**: a save is asked for only by a change; a save whose text equals
+the last writes nothing and starts no snapshot and no commit. **Test**:
+opening the app and the Calendar on an unchanged workspace writes nothing.
+
+### E6 — Live search reruns every search node on screen at every write *(high)*
+
+Every write the main process makes reaches each window (`graph-changed`),
+and every search node on screen runs its whole query again: 8 / 27 / 47 /
+79 ms a query, per search node in view, per write (E2's scan). **Fix**, as
+answered: a write re-tests only the blocks it touched against each query
+on screen; a query that can't be checked that way reruns when writing
+pauses. The same machinery keeps the phone's results current (E1).
+
+### E7 — Every save rewrites the whole org file *(high, design)*
+
+2 / 9.5 / 19 / 38 MB a save, written into the synced folder, which uploads
+it; History hashes and keeps each version whole. Emacs opens the single
+file in 4.6 s at 25k and 10.6 s at 100k (walking its 123,000 headings,
+6.4 s); at 1,000,000 blocks the file would be about 390 MB. **Fix**, as
+answered: a folder of org files, a save writing only the files that
+changed.
+
+### E8 — A change from outside rebuilds the whole index *(high)*
+
+A one-word edit made outside Aleph: 5.3 / 6.7 / 11.2 / 60.4 s busy, 79,000
+/ 322,000 / 625,000 / 1.2 million statements, then a refresh of everything
+(26,000 renders). **Cause**: `workspace-session.ts` (`reloadFromFile`)
+builds the index again from the whole text (LR1). **Fix**: a reload that
+takes only the changed files and headings, and refreshes only the lists
+they show; built for two writers, the phone included.
+
+### E9 — Each row reads for itself as it mounts *(medium-high)*
+
+A row asks six to eight questions as it mounts: its reference count, its
+fields, its children, whether it is a clone, its place count, whether it
+can be ticked, its inverse relations, the block. A page of 67 rows makes
+507 calls; a tag's 202 rows, 1,645; Cmd+Opt+→, 2,401 calls in 364 round
+trips. The counts stay put across sizes; each call grows with E2. **Fix**:
+one read per list, returning each row's decorations. **Test**: opening a
+page makes a number of calls independent of its rows.
+
+### E10 — One row's change renders the whole page *(medium)*
+
+Opening or closing one row of a 67-row page renders 1,257 components, the
+whole page, with no read; Cmd+Opt+← renders 6,500; Cmd+Opt+→ 17,700. The
+counts follow the page's size and stay flat as the workspace grows. **Fix**: a collapse
+change renders its row and what it shows or hides.
+
+### E11 — Refreshes of everything *(medium)*
+
+An undo: 219 / 252 / 293 / 363 calls, 9,800 to 10,500 statements, 2,100 to
+6,100 renders, 1.4 to 5.2 s busy. About 55 call sites refresh everything:
+History opened and closed (justified: every list reads from the version);
+restore, delete for good and empty the Trash; some 25 field and property
+edits (`PropertyValueOutlineItem`, `PropertyField`, `usePropertyDefinitions`,
+`useTagProperties`); tag renames, deletes and replacements; Turn into
+property; a tag's task setting; undo and redo (`services/history/record.ts`);
+a paste's collapse states; a live reload; a write made in another window.
+**Fix**: each narrowed to what its write changed, or its reason written
+beside it.
+
+### E12 — The semantic index's first build *(design)*
+
+Its worker's CPU over the first build: 5 min at 6k, 27 min at 25k, 58 min
+at 50k, 2 hours at 100k; about 20 hours at 1,000,000 blocks. A product
+decision for the refactor plan.
+
+---
+
+## Measured and fine
+
+- **Typing**: a word is 22 calls and one save at every size; the save's
+  later work is E1.
+- **Cmd+F**: 4 or 5 calls and 0.4–0.6 s at every size.
+- **The arrows**: 37 to 41 calls for 20 presses, one activity event a
+  caret move, at every size (their long tasks at 25k and above are E3's).
+- **Collapse all**: 5 calls at every size.
+- **History's bundle**: 0.2 s and 1.7 MB for 644 versions, written only
+  when History has a version the last bundle lacks.
+- **A minute idle**: no work beyond the polls of the folder and the
+  captures (each a stat and a listing every 5 s).
+
+## To check
+
+- **A day's page grows with the years**: 141 / 173 / 213 / 293 calls and
+  892 to 2,541 renders for the same day as the workspace gains years.
+  Whether the page shows the other years' same day by design, and what it
+  should cost.
+- **iCloud and dotted paths**: outl keeps its files undotted because iCloud
+  "drops dotted paths during cross-device sync"; the phone reads
+  `.aleph/snapshot.json`. To confirm on the phone.
+
+## The probe's own gaps (EA1 follow-ups)
+
+- The window's quiet ignores long tasks, which let E3's tail into the
+  gestures after the Graph. It will count them, and the Graph moves to the
+  catalogue's end.
+- At 100k the phone capture and the live reload carried a snapshot (E1)
+  inside their own measure.
+- Grown workspaces have no History: `pnpm grow-workspace` will grow one,
+  for the Trash and History's costs at scale.
+
+## How this ledger plugs into the plans
+
+The refactor plan takes these findings in groups that share code, each a
+stage with a counting test: the no-op writes (E5) and the Graph's tail
+(E3), first and small; the Trash's entries (E4); the whole-table
+statements (E2); reads per list, renders and narrowed refreshes (E9, E10,
+E11); incremental search and the snapshot as changes (E6, E1); the folder
+of org files and the reload per file (E7, E8). The decisions it raises
+(the Graph at 1,000,000 blocks, the semantic index's first build, what the
+files hold besides the graph, a second Mac, the logs per device) go to the
+user before code. The budgets (`pnpm test:budgets`) come last, from the
+counts the fixes reach.

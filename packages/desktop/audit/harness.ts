@@ -11,7 +11,7 @@
 // Never the workspace itself: the copy is a clone in a temporary folder, its
 // app data beside it, and both go when the run ends.
 
-import { constants, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
@@ -50,6 +50,8 @@ export interface Measured {
   cpu: Record<string, number>
   /** The wait for quiet gave up. */
   timedOut?: boolean
+  /** An open's path: `kept`, `recovered` or `rebuilt` (`last-open.json`). */
+  path?: string
 }
 
 export interface Run {
@@ -58,6 +60,8 @@ export interface Run {
   blocks: number
   started: string
   results: Measured[]
+  /** The main process's own lines about opens, saves, reloads and History, as it printed them. */
+  log: string[]
 }
 
 export interface Session {
@@ -74,18 +78,30 @@ export interface Session {
   close(): Promise<void>
 }
 
-/** The workspace folder to copy: `AUDIT_WORKSPACE`, or showoff. */
+/**
+ * The workspace folder to copy: `AUDIT_WORKSPACE`, or showoff. Its real
+ * path: `~/Documents/showoff` is a link to iCloud Drive since 2026-10-21, and
+ * a copy of the link would be the workspace itself.
+ */
 export function sourceFolder(): string {
-  return resolve((process.env['AUDIT_WORKSPACE'] ?? '~/Documents/showoff').replace(/^~/, homedir()))
+  return realpathSync(resolve((process.env['AUDIT_WORKSPACE'] ?? '~/Documents/showoff').replace(/^~/, homedir())))
 }
 
-async function launch(userData: string): Promise<{ app: ElectronApplication; page: Page }> {
+/** The main process's lines a run keeps. */
+const LOGGED = /^\[(startup|org|history|snapshot|captures|audit)\]/
+
+async function launch(userData: string, log: string[]): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     executablePath: APP,
     args: [`--user-data-dir=${userData}`],
     env: { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_AUDIT: '1' } as Record<string, string>,
     timeout: 600_000,
   })
+  const keep = (chunk: Buffer) => {
+    for (const line of chunk.toString().split('\n')) if (LOGGED.test(line)) log.push(`${new Date().toISOString().slice(11, 23)} ${line}`)
+  }
+  app.process().stdout?.on('data', keep)
+  app.process().stderr?.on('data', keep)
   const page = await app.firstWindow()
   await page.waitForSelector('.sidebar-item-label', { timeout: 600_000 })
   return { app, page }
@@ -142,7 +158,7 @@ export function summary(m: Measured): string {
     .map(([k, ms]) => `${k.replace(/^Utility:/, '')} ${ms}`)
     .join(', ')
   return (
-    `${m.gesture}: ${Math.round(m.busy)} ms busy; ${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
+    `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.busy)} ms busy; ${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
     `${written.length} writes (${Math.round(bytes / 1024)} KB); ${m.window.commits.count} commits, ${m.window.commits.rendered} renders; ` +
     `${m.window.bumps['*'] ?? 0} global bumps; long tasks ${Math.round(m.window.longTasks.ms)} ms; cpu ms: ${cpu}` +
     (m.timedOut === true ? ' (gave up waiting for quiet)' : '')
@@ -156,7 +172,8 @@ export function summary(m: Measured): string {
 export async function openSession(label: string, source = sourceFolder()): Promise<Session> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-audit-'))
   const dir = join(root, 'workspace')
-  cpSync(source, dir, { recursive: true, mode: constants.COPYFILE_FICLONE })
+  // Every link inside followed too: the copy holds files, never a way back to the workspace.
+  cpSync(realpathSync(source), dir, { recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE })
   const orgName = readdirSync(dir).find(f => f.endsWith('.org'))
   if (orgName === undefined) throw new Error(`no .org file in ${source}`)
   const userData = join(root, 'userdata')
@@ -164,9 +181,9 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: dir }))
 
   const blocks = readFileSync(join(dir, orgName), 'utf8').split('\n:ID: ').length - 1
-  const run: Run = { label, source, blocks, started: new Date().toISOString(), results: [] }
+  const run: Run = { label, source, blocks, started: new Date().toISOString(), results: [], log: [] }
   const started = Date.now()
-  let { app, page } = await launch(userData)
+  let { app, page } = await launch(userData, run.log)
 
   /**
    * Wait until neither process has worked for `quiet` ms, counted from the
@@ -213,7 +230,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
     async relaunch() {
       await app.close()
       const relaunched = Date.now()
-      const next = await launch(userData)
+      const next = await launch(userData, run.log)
       app = next.app
       page = next.page
       await measureOpen('open, index kept', relaunched)
@@ -222,6 +239,19 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       await app.close().catch(() => {})
       rmSync(root, { recursive: true, force: true })
     },
+  }
+
+  /** How the last open went, as the app wrote it down. */
+  function lastOpen(): string | undefined {
+    const root = join(userData, 'workspaces')
+    for (const key of readdirSync(root)) {
+      try {
+        return (JSON.parse(readFileSync(join(root, key, 'last-open.json'), 'utf8')) as { path: string }).path
+      } catch {
+        // Another folder.
+      }
+    }
+    return undefined
   }
 
   /** The work a gesture set off for later, until it has been quiet for `SETTLE_MS`. */
@@ -254,7 +284,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   async function measureOpen(gesture: string, since: number): Promise<void> {
     const { busy, timedOut } = await waitQuiet(QUIET_MS * 2, 600_000, since)
     const [main, win, cpu] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app)])
-    const open: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent({}, cpu), ...(timedOut ? { timedOut } : {}) }
+    const open: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent({}, cpu), path: lastOpen(), ...(timedOut ? { timedOut } : {}) }
     run.results.push(open)
     console.log(summary(open))
     await indexed()

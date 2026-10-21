@@ -111,10 +111,13 @@ before a release, as the tests are today, kept out of the build.
 
 ## Stages
 
-1. **EA1, the counters and the harness**: the switch, the counters, the
-   probe that prints a gesture's table, the workspace generator.
-2. **EA2, the measure**: every gesture at the four sizes, and the code
-   reading of D; the ledger written, nothing fixed.
+1. **EA1, the counters and the harness** (✅ shipped 2026-10-21, 45c1ce10):
+   the switch, the counters, the probe that prints a gesture's table, the
+   workspace generator.
+2. **EA2, the measure** (✅ shipped 2026-10-21): every gesture at the four
+   sizes, and the code reading of D; the ledger,
+   [`docs/efficiency-audit.md`](../efficiency-audit.md), written, nothing
+   fixed.
 3. **EA3 onward, the fixes**, in the ledger's order, a stage per group
    that shares code (refreshes, landings, whole-workspace reads,
    background writes).
@@ -179,6 +182,39 @@ pnpm efficiency:report --gesture "type a word"          # one gesture in detail
 - **100,000 blocks** runs alone, by hand, with the machine otherwise quiet:
   the app holds the index in memory, about 500 MB, which the vitest guard
   doesn't cover.
+
+## Your answers, 2026-10-21, the evening
+
+Asked with the worst case in view (a decade of daily notes or a large
+import, years of History, the folder in iCloud with the phone and a second
+Mac, multiplayer later), after the first numbers: "i don't want aleph
+failing on people months or years after they've decided to commit to it."
+
+1. **Scale: 1,000,000 blocks**, every gesture a quarter second or less.
+   Everything is paged and stored per node, the index included; nothing a
+   gesture does reads the whole workspace.
+2. **The file: a folder of .org files.** A save writes only the files that
+   changed. Emacs reads them all; links across files work as org-roam's do.
+   The single file goes. This reverses P2's Decide first, answered
+   2026-10-05 (one file, at a target of 100,000 blocks, before the folder
+   moved into iCloud and before the phone); confirmed after the question
+   was put again with the numbers: a single file of about 390 MB at the
+   target, rewritten and uploaded at every save, and slow to open in Emacs.
+3. **The phone gives up nothing: always current.** The desktop works out
+   which search nodes a write could change and reruns only those; the
+   snapshot is written as what changed.
+4. **Live search gives up nothing.** A write re-tests only the blocks it
+   touched against each query on screen; a query that can't be checked that
+   way reruns when writing pauses. The same machinery keeps the phone's
+   results current (3).
+5. **The phone will edit.** Planned since phase 2's question 7
+   (2026-10-14: read-only apart from capture for phase 2, editing with
+   phase 4's sync); your reminder the same evening. The folder, the
+   snapshot written as what changed, and a reload that takes only the
+   changed headings are designed for two writers from the start: the
+   desktop and the phone changing the same workspace through iCloud.
+
+The refactor is planned once the ledger is written.
 
 ## Your answers, 2026-10-21
 

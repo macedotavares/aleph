@@ -25,19 +25,13 @@ const label = process.env['AUDIT_LABEL'] ?? 'run'
  * on a link or a chip that would open something.
  */
 async function clickRow(page: Page, index: number): Promise<void> {
-  const box = await page.evaluate((i) => {
-    const editors = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .block-editor-input[contenteditable="true"]')].filter(e => {
-      const r = e.getBoundingClientRect()
-      const onScreen = r.width > 0 && r.height > 0 && r.left > 260 && r.top > 60 && r.bottom < window.innerHeight - 20
-      // The page's own rows: a reference below them edits its block, but Enter and Tab don't apply there.
-      const own = e.closest('.references-section, .property-table') === null
-      return onScreen && own && e.children.length === 0 && (e.textContent ?? '').trim().length > 3
-    })
-    const e = i < 0 ? editors.at(i) : editors[i]
-    if (e === undefined) return null
-    const r = e.getBoundingClientRect()
-    return { x: r.left + 3, y: r.top + r.height / 2 }
-  }, index)
+  // A page opened after a heavy one can take seconds to show its rows at the larger sizes.
+  const deadline = Date.now() + 20_000
+  let box = await plainRow(page, index)
+  while (box === null && Date.now() < deadline) {
+    await page.waitForTimeout(250)
+    box = await plainRow(page, index)
+  }
   if (box === null) throw new Error('no plain row on screen')
   await page.mouse.click(box.x, box.y)
   await page.evaluate(() => {
@@ -51,8 +45,26 @@ async function clickRow(page: Page, index: number): Promise<void> {
   })
 }
 
-const openUrl = (s: Session, url: string) =>
-  s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), url)
+/** Where to click the `index`th plain row on screen, or null while there is none. */
+function plainRow(page: Page, index: number): Promise<{ x: number; y: number } | null> {
+  return page.evaluate((i) => {
+    const editors = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .block-editor-input[contenteditable="true"]')].filter(e => {
+      const r = e.getBoundingClientRect()
+      const onScreen = r.width > 0 && r.height > 0 && r.left > 260 && r.top > 60 && r.bottom < window.innerHeight - 20
+      // The page's own rows: a reference below them edits its block, but Enter and Tab don't apply there.
+      const own = e.closest('.references-section, .property-table') === null
+      return onScreen && own && e.children.length === 0 && (e.textContent ?? '').trim().length > 3
+    })
+    const e = i < 0 ? editors.at(i) : editors[i]
+    if (e === undefined) return null
+    const r = e.getBoundingClientRect()
+    return { x: r.left + 3, y: r.top + r.height / 2 }
+  }, index)
+}
+
+async function openUrl(s: Session, url: string): Promise<void> {
+  await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), url)
+}
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 
@@ -163,10 +175,11 @@ test('the gestures', async () => {
     }, { prepare: () => gotoSection(s.page, 'Trash') })
 
     // Finding.
+    // From the page: the Trash, left on screen, lists again at every refresh of everything.
     await step('Cmd+F, typing', async () => {
       await s.page.keyboard.press('Meta+f')
       await s.page.locator('.global-search-input').pressSequentially(t.word, { delay: 80 })
-    })
+    }, { prepare: onPage })
     await s.page.keyboard.press('Escape')
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
