@@ -1,0 +1,14 @@
+{
+  "day" : "2026-10-20",
+  "draft" : {
+    "content" : "Call Ana about the frame",
+    "createdAt" : 1760950200000,
+    "id" : "c0000000-0000-4000-a000-000000000001",
+    "note" : "Before Friday",
+    "tags" : [
+      "idea"
+    ],
+    "task" : null
+  },
+  "version" : 1
+}

@@ -1,0 +1,200 @@
+import SwiftUI
+
+/// One row of a page's outline: the bullet, which opens the row's children
+/// in place, a task's box, the text with its tags, the note, and, while
+/// open, the fields. A tap anywhere else opens the row's node. A capture
+/// the Mac hasn't filed is a row too, faded, with a clock for its bullet.
+struct RowView: View {
+    let row: VisibleRow
+    let node: SnapshotNode
+    let isOpen: Bool
+    var pending = false
+    let toggle: () -> Void
+
+    @Environment(Graph.self) private var graph
+    @Environment(Navigator.self) private var nav
+    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
+
+    static let indent: CGFloat = 20
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            bullet
+            if let task = node.task {
+                TaskBox(done: task == "done")
+                    .frame(height: line)
+                    .padding(.leading, 2)
+                    .padding(.trailing, 6)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                RowContent(id: row.node, node: node)
+                if let note = node.note, !note.isEmpty {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(Ink.muted)
+                }
+                if isOpen, let fields = node.fields, !fields.isEmpty {
+                    FieldsView(fields: fields)
+                        .padding(.top, 2)
+                }
+            }
+            .padding(.vertical, 2)
+            Spacer(minLength: 0)
+        }
+        .opacity(pending ? 0.6 : 1)
+        .padding(.leading, CGFloat(row.depth) * Self.indent)
+        .background(alignment: .leading) { guides }
+        .contentShape(Rectangle())
+        .onTapGesture { if !pending { nav.open(row.node) } }
+        .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+    }
+
+    private var bullet: some View {
+        let content = !row.cycle && Outline.hasContent(node)
+        return Bullet(glyph: glyph, tint: tint, closedWithContent: content && !isOpen)
+            .frame(height: line)
+            .padding(.top, 2)
+            .frame(width: 24, alignment: .leading)
+            .padding(.trailing, 4)
+            // The bullet's hit area is wider than its column, 44 pt with the row's start.
+            .contentShape(Rectangle().inset(by: -10))
+            .onTapGesture {
+                if content { toggle() } else if !pending { nav.open(row.node) }
+            }
+            .accessibilityLabel(content ? (isOpen ? "Close" : "Open") : "Go to")
+    }
+
+    /// The desktop's guides: a 1 pt line at each level the row is under.
+    private var guides: some View {
+        ZStack(alignment: .leading) {
+            ForEach(0..<row.depth, id: \.self) { level in
+                Rectangle()
+                    .fill(Ink.surfaceActive)
+                    .frame(width: 1)
+                    .offset(x: CGFloat(level) * Self.indent + 10)
+            }
+        }
+    }
+
+    private var glyph: Bullet.Glyph {
+        if pending { return .pending }
+        if row.cycle { return .cycle }
+        if node.kind == "search" { return .search }
+        if graph.derived.tagOf[row.node] != nil { return .tag }
+        if let field = graph.snapshot?.fields[row.node] { return .field(type: field.type) }
+        if row.clone || row.ref || RowText.isSoleLink(node) { return .diamond }
+        return .dot
+    }
+
+    /// A tagged row takes its first tag's colour, and a tag's own row its own.
+    private var tint: Color? {
+        guard let tag = graph.derived.tagOf[row.node] ?? node.tags?.first else { return nil }
+        return TagColors.paint(graph.snapshot?.tags[tag]?.color).bullet
+    }
+}
+
+extension SnapshotNode {
+    /// A capture's row as it will land: its text, tags, note and box.
+    init(pending c: PhoneCapture) {
+        self.init(
+            title: c.draft.content, runs: nil, kind: nil, note: c.draft.note.isEmpty ? nil : c.draft.note,
+            task: c.draft.task, closedAt: nil, created: c.draft.createdAt, updated: c.draft.createdAt,
+            tags: c.draft.tags.isEmpty ? nil : c.draft.tags, aliases: nil, fields: nil, rows: nil, results: nil, orphan: nil
+        )
+    }
+}
+
+/// The captures of a day the Mac hasn't filed, as rows at the day's end.
+struct PendingRows: View {
+    let day: String
+
+    @Environment(Graph.self) private var graph
+
+    var body: some View {
+        ForEach(graph.pending(on: day), id: \.draft.id) { c in
+            RowView(
+                row: VisibleRow(id: "pending:\(c.draft.id)", node: c.draft.id, depth: 0, ref: false, clone: false, cycle: false),
+                node: SnapshotNode(pending: c), isOpen: false, pending: true
+            ) {}
+            .transition(.opacity)
+        }
+    }
+}
+
+/// A row's text: a code block in its box, a quote with its rule, any other
+/// row its runs and tags.
+struct RowContent: View {
+    let id: String
+    let node: SnapshotNode
+    var font: Font = .body
+
+    @Environment(Graph.self) private var graph
+
+    var body: some View {
+        switch node.kind {
+        case "code":
+            Text(node.runs?.first?.s ?? node.title)
+                .font(.system(.callout, design: .monospaced))
+                .padding(.vertical, 6)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Ink.codeGround, in: RoundedRectangle(cornerRadius: 6))
+        case "quote":
+            text
+                .padding(.leading, 6)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Ink.ruleStrong).frame(width: 3)
+                }
+        default:
+            text
+        }
+    }
+
+    private var text: some View {
+        Text(RowText.text(of: node, tags: graph.snapshot?.tags ?? [:], isTag: graph.derived.tagOf[id] != nil))
+            .font(font)
+            .foregroundStyle(Ink.ink)
+            .tint(Ink.accentHover)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A row's fields, one line each: the field's name, then its values, a
+/// value that is a node a link to it.
+struct FieldsView: View {
+    let fields: [FieldValues]
+
+    @Environment(Graph.self) private var graph
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(fields, id: \.field) { f in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(graph.snapshot?.fields[f.field]?.name ?? f.field)
+                        .foregroundStyle(Ink.faint)
+                        .frame(width: 96, alignment: .leading)
+                        .lineLimit(1)
+                    Text(values(f.values))
+                        .foregroundStyle(Ink.ink)
+                        .tint(Ink.accentHover)
+                }
+                .font(.subheadline)
+            }
+        }
+    }
+
+    private func values(_ values: [String]) -> AttributedString {
+        var out = AttributedString()
+        for (i, v) in values.enumerated() {
+            if i > 0 { out += AttributedString(", ") }
+            if let node = graph.snapshot?.nodes[v] {
+                var a = AttributedString(node.title)
+                a.link = RowText.url(of: v)
+                out += a
+            } else {
+                out += AttributedString(v)
+            }
+        }
+        return out
+    }
+}

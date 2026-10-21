@@ -243,6 +243,11 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       fresh = openIndex(join(root, 'fresh'), org)
       const rebuilt = await snapshotOf({ db: fresh, requestOrgSync: () => {} })
       expectSame(live, rebuilt, out.text)
+      // The fixture the phone's tests decode (packages/mobile, ContractTests.swift):
+      // written again with `ALEPH_WRITE_FIXTURES=1` when the contract changes.
+      if (process.env['ALEPH_WRITE_FIXTURES'] === '1') {
+        writeFileSync(new URL('../../../../shared/fixtures/snapshot.json', import.meta.url), JSON.stringify(live, null, 2) + '\n')
+      }
 
       expect(live.orgSha256).toBe(hashText(out.text))
       expect(live.resultsSha256).toBe(live.orgSha256)

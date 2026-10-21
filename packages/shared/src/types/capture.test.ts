@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { acceleratorOf, captureDay, isPhoneCapture, newCaptureDraft, QUICK_CAPTURE_KEYS } from './capture.js'
 
@@ -14,6 +15,11 @@ describe('isPhoneCapture', () => {
     expect(isPhoneCapture(capture())).toBe(true)
     expect(isPhoneCapture(capture({ draft: { ...capture().draft, id: ID.toUpperCase() } }))).toBe(true)
     expect(isPhoneCapture(JSON.parse(JSON.stringify(capture())))).toBe(true)
+  })
+
+  it('reads the capture the phone app writes (packages/mobile, CaptureWriter.swift)', () => {
+    const file = readFileSync(new URL('../../fixtures/phone-capture.json', import.meta.url), 'utf8')
+    expect(isPhoneCapture(JSON.parse(file))).toBe(true)
   })
 
   it('refuses another version, or no draft', () => {

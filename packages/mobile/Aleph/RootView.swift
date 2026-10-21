@@ -1,0 +1,176 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Where the app is: the list at the root, then the pages pushed over it.
+enum Route: Hashable {
+    case today
+    case node(String)
+    case diagnostics
+}
+
+@Observable
+final class Navigator {
+    /// The app opens on Today, pushed over the list.
+    var path: [Route] = [.today]
+    var choosingFolder = false
+    var capturing = false
+
+    init() {
+        #if DEBUG
+        // `-AlephRoute <id>` opens on a node's page, to check it by screenshot.
+        if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = [.node(id)] }
+        #endif
+    }
+
+    func open(_ id: String) {
+        path.append(.node(id))
+    }
+}
+
+/// The app: the folder, the graph's states, and the navigation stack.
+struct RootView: View {
+    @Environment(WorkspaceFolder.self) private var folder
+    @Environment(\.scenePhase) private var phase
+    @State private var graph = Graph()
+    @State private var nav = Navigator()
+
+    var body: some View {
+        @Bindable var nav = nav
+        content
+            .environment(graph)
+            .environment(nav)
+            .environment(\.openURL, OpenURLAction { url in
+                if let id = RowText.node(of: url) {
+                    nav.open(id)
+                    return .handled
+                }
+                return .systemAction
+            })
+            .sheet(isPresented: $nav.capturing) {
+                CaptureSheet()
+                    .environment(graph)
+                    .presentationDetents([.medium, .large])
+            }
+            .fileImporter(isPresented: $nav.choosingFolder, allowedContentTypes: [.folder]) { result in
+                switch result {
+                case .success(let url): folder.choose(url)
+                case .failure(let error): log("picker failed: \(error.localizedDescription)")
+                }
+            }
+            .task(id: folder.url) {
+                if let url = folder.url { await graph.open(url) }
+            }
+            .onChange(of: phase) {
+                if phase == .active { graph.foreground() }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        @Bindable var nav = nav
+        if folder.url == nil {
+            ContentUnavailableView {
+                Label("No workspace", systemImage: "folder")
+            } description: {
+                Text(folder.failure ?? "Choose the workspace folder in iCloud Drive.")
+            } actions: {
+                Button("Choose Folder") { nav.choosingFolder = true }
+                    .buttonStyle(.borderedProminent)
+            }
+        } else if graph.snapshot == nil {
+            switch graph.state {
+            case .failed(let why):
+                ContentUnavailableView {
+                    Label("Can't read the workspace", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(why)
+                } actions: {
+                    Button("Try Again") { Task { await graph.refresh() } }
+                    Button("Choose Folder") { nav.choosingFolder = true }
+                }
+            case .reading(let status?):
+                ProgressView("Snapshot \(status)")
+            default:
+                ProgressView()
+            }
+        } else {
+            NavigationStack(path: $nav.path) {
+                SidebarView()
+                    .navigationDestination(for: Route.self) { route in
+                        switch route {
+                        case .today: TodayPage()
+                        case .node(let id): NodePage(id: id, title: graph.derived.dayOf[id].flatMap(dayTitle))
+                        case .diagnostics: DiagnosticsView()
+                        }
+                    }
+            }
+        }
+    }
+}
+
+/// The list at the root, the desktop's sidebar: Today, Home, Calendar,
+/// Library, Tags, then the pins.
+struct SidebarView: View {
+    @Environment(Graph.self) private var graph
+    @Environment(WorkspaceFolder.self) private var folder
+
+    var body: some View {
+        if let s = graph.snapshot {
+            List {
+                Section {
+                    NavigationLink(value: Route.today) { Label("Today", systemImage: "sun.max") }
+                    NavigationLink(value: Route.node(s.roots.home)) { Label("Home", systemImage: "house") }
+                    NavigationLink(value: Route.node(s.roots.calendar)) { Label("Calendar", systemImage: "calendar") }
+                    NavigationLink(value: Route.node(s.roots.library)) { Label("Library", systemImage: "books.vertical") }
+                    NavigationLink(value: Route.node(s.roots.tags)) { Label("Tags", systemImage: "tag") }
+                }
+                if !s.roots.pinned.isEmpty {
+                    Section("Pinned") {
+                        ForEach(s.roots.pinned, id: \.self) { id in
+                            if let node = s.nodes[id] {
+                                NavigationLink(value: Route.node(id)) {
+                                    Text(node.title).lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink(value: Route.diagnostics) { Label("Diagnostics", systemImage: "stethoscope") }
+                } footer: {
+                    footer(s)
+                }
+            }
+            .navigationTitle(folder.url?.lastPathComponent ?? "Aleph")
+            .refreshable { await graph.refresh() }
+            .captureButton()
+        }
+    }
+
+    private func footer(_ s: GraphSnapshot) -> some View {
+        let written = Date(timeIntervalSince1970: s.writtenAt / 1000)
+        var line = "As of \(written.formatted(date: .abbreviated, time: .shortened))"
+        if case .failed(let why) = graph.state { line += ". The last read failed: \(why)" }
+        return Text(line)
+    }
+}
+
+/// The capture button, at the foot of every screen: a capture lands under
+/// today whatever the screen.
+private struct CaptureButton: ViewModifier {
+    @Environment(Navigator.self) private var nav
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button("Capture", systemImage: "square.and.pencil") { nav.capturing = true }
+            }
+        }
+    }
+}
+
+extension View {
+    func captureButton() -> some View {
+        modifier(CaptureButton())
+    }
+}
