@@ -115,47 +115,66 @@ test('with the app’s data gone, the folder’s copy lists the row, and Restore
   }
 })
 
-test('a trashed row keeps its text beside its actions, with its embed and note on lines below', async () => {
-  // A row that is one web link, with a note under it: in the Trash the
-  // text and the actions share the first line, and the embed's question
-  // and the note take full lines under the text, as in the outline. With
-  // the row set to `nowrap` the embed stayed on the text's line and the
-  // text wrapped a character a line (your report, 2026-10-09).
-  const LINK = 'af000000-0000-4000-a000-000000000009'
+test('a trashed row is as wide as in the outline, with when it went and its actions on its path’s line', async () => {
+  // Your look, 2026-10-21: beside its time and two text buttons, a long
+  // row wrapped in half the column. Now the row keeps an outline row's
+  // width, the time sits at the right of the path's line, the path folds
+  // before it, and Restore and Delete for good are icons shown on hover.
+  // The same text sits twice in the file: at the top of Home, measured in
+  // the outline, and under a deep path, trashed.
+  const LONG = 'af000000-0000-4000-a000-000000000010'
+  const text = 'A long row that wraps in the outline, '.repeat(6).trim()
+  let deep = ''
+  for (let i = 0; i < 8; i++) {
+    deep += `${'*'.repeat(i + 3)} A level of the path with a long name ${i}\n${drawer(`af000000-0000-4000-a000-00000000002${i}`)}`
+  }
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** https://www.youtube.com/watch?v=aaaaaaaaaaa
-${drawer(LINK)}A note under the link.
-*** The next one
-${drawer('af000000-0000-4000-a000-000000000003')}`
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${text}
+${drawer('af000000-0000-4000-a000-000000000011')}${deep}${'*'.repeat(11)} ${text}
+${drawer(LONG)}`
   const ws = await launchWith(source)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await page.locator('.block-editor-input', { hasText: /youtube\.com/ }).click()
-    await page.keyboard.press('Meta+Shift+Backspace')
-    await expect.poll(() => readOrg(ws)).not.toContain(LINK)
+    const outlineWidth = await page
+      .locator('.block-editor-input', { hasText: text })
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().width)
+    await page.evaluate(
+      (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId }),
+      LONG,
+    )
+    await expect.poll(() => readOrg(ws)).not.toContain(LONG)
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
     await expect(entry).toHaveCount(1)
-    await expect(entry.locator('.web-embed')).toBeVisible()
-    await expect(entry.locator('.block-note')).toHaveValue('A note under the link.')
+    await expect(entry.locator('.crumb-more')).toBeVisible()
     const boxes = await entry.evaluate((el) => {
       const box = (sel: string) => {
         const r = el.querySelector(sel)!.getBoundingClientRect()
-        return { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height }
+        return { top: r.top, bottom: r.bottom, left: r.left, width: r.width }
       }
-      return { text: box('.block-editor-input'), extras: box('.trash-entry-extras'), embed: box('.web-embed'), note: box('.block-note') }
+      const crumbs = [...el.querySelectorAll('.crumb-slot:not(.crumb-slot--folded)')].map((c) => c.getBoundingClientRect().right)
+      return {
+        text: box('.block-editor-input').width,
+        line: box('.trash-entry-line'),
+        row: box('.references-entry-row'),
+        when: box('.trash-entry-when'),
+        crumbsRight: Math.max(...crumbs),
+      }
     })
-    // The text holds its line: one line tall, and most of the row wide.
-    expect(boxes.text.height).toBeLessThan(30)
-    expect(boxes.text.width).toBeGreaterThan(200)
-    // The actions sit on that line, at its right.
-    expect(boxes.extras.top).toBeLessThan(boxes.text.bottom)
-    expect(boxes.extras.left).toBeGreaterThan(boxes.text.left + boxes.text.width - 1)
-    // The embed and the note come under it, each on a line of its own.
-    expect(boxes.embed.top).toBeGreaterThanOrEqual(boxes.text.bottom - 1)
-    expect(boxes.note.top).toBeGreaterThanOrEqual(boxes.embed.bottom - 1)
+    expect(Math.abs(boxes.text - outlineWidth)).toBeLessThan(2)
+    expect(boxes.when.top).toBeGreaterThanOrEqual(boxes.line.top)
+    expect(boxes.when.bottom).toBeLessThanOrEqual(boxes.row.top + 8)
+    expect(boxes.crumbsRight).toBeLessThanOrEqual(boxes.when.left)
+    // Icons alone, at rest out of sight, shown while the entry is pointed at.
+    const restore = entry.getByRole('button', { name: 'Restore' })
+    await expect(restore).toHaveText('')
+    await page.mouse.move(1, 1)
+    await expect(restore).toHaveCSS('opacity', '0')
+    await entry.hover()
+    await expect(restore).toHaveCSS('opacity', '1')
   } finally {
     await ws.close()
   }

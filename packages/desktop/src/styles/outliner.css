@@ -1665,8 +1665,9 @@ code.inline-code {
 }
 
 /* The Trash (TV1, docs/plans/trash-view.md): a section title and Empty
-   trash on one line, then each trashed block as a references entry: its
-   path above, the row read-only, when it went and its two actions after. */
+   trash on one line, then each trashed block as a references entry: a line
+   with its path, when it went and its two actions, then the row read-only,
+   as wide as an outline row (your look, 2026-10-21). */
 .trash-header {
   display: flex;
   align-items: baseline;
@@ -1683,54 +1684,58 @@ code.inline-code {
   padding: var(--space-3) 0;
 }
 
-/* An entry's path starts near the bullet column's edge, not at the
-   text's: the crumb's own 3px hover padding is pulled back, and the first
-   label begins 4px in from where the outline does (your second look,
-   2026-10-09; flush with the edge read too far left). */
-.references-entry.trash-entry .crumbs--compact {
-  padding-left: 4px;
-  margin-left: -3px;
-}
-
-/* The row keeps its first line for its text and its extras: the text cell
-   gives way (it wraps inside itself, with no floor, below), and when it
-   went with the two actions sit at the right, centred on the text's first
-   line. The row still wraps, as every row does: what sits under the text,
-   a note, figures, a web embed, takes a full line below it. Set to
-   `nowrap` (the first fix, 2026-10-09), it kept an embed on the text's
-   line and squeezed the text to a character a line. */
-.trash-entry .outline-item-row {
-  /* The actions end where Empty trash does, at the view's right edge: no
-     breathing room on the row's right (your second look, 2026-10-09). */
-  padding-right: 0;
-}
-
-/* The two buttons keep the extras' gap alone: their inline margin, meant
-   for a lone "Link this" after a row's badges, doubled the space here. */
-.trash-entry-extras .references-entry-link-button {
-  margin-left: 0;
-}
-
-/* No floor: the cell's basis is 0, so it never pushes the extras to a
-   second line, however long its text. */
-.trash-entry .block-title-cell {
-  min-width: 0;
-}
-
-.trash-entry-extras {
-  display: inline-flex;
+/* An entry's line: its path, then when it went and the two actions at the
+   right, where Empty trash ends. It sits on its row as a References
+   entry's path does, with the path's top padding and pull. An entry with
+   no path keeps the line, so every entry reads the same. With the row's
+   first line given back to its text, a row wraps as wide as an outline's,
+   where it was squeezed beside the actions (2026-10-09 to 2026-10-21). */
+.trash-entry-line {
+  display: flex;
   align-items: center;
-  flex: none;
-  height: calc(2 * var(--row-first-line-center));
   gap: var(--space-3);
-  margin-left: auto;
-  padding-left: var(--space-4);
+  padding-top: 2px;
+  margin-bottom: calc(-1 * var(--space-2));
 }
 
+/* The path takes the line's room and no more, so it folds (CrumbPath's
+   `…`) before it reaches the time. It starts near the bullet column's
+   edge, not at the text's: the crumb's own 3px hover padding is pulled
+   back, and the first label begins 4px in from where the outline does
+   (your second look, 2026-10-09; flush with the edge read too far left). */
+.trash-entry .trash-entry-line > .crumbs--compact {
+  flex: 1 1 0;
+  padding: 0 0 0 4px;
+  margin: 0 0 0 -3px;
+}
+
+/* With no path, the time keeps to the right. */
 .trash-entry-when {
+  flex: none;
+  margin-left: auto;
   color: var(--ink-faint);
   font-size: var(--type-caption-size);
   white-space: nowrap;
+}
+
+/* Restore and Delete for good, icon only, at the line's height: a step
+   under `.btn--icon`'s 28px, its outer size trimmed to the path's so the
+   line stays as tall as a path alone. They show, instantly as a row's
+   hover does (motion rule 2), while the entry is under the pointer or
+   holds focus, where a key would act; at rest they keep their place, so
+   the time never shifts. */
+.trash-entry-line .trash-entry-action {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-block: -1px;
+  font-size: var(--icon-sm);
+  opacity: 0;
+}
+
+.trash-entry:hover .trash-entry-action,
+.trash-entry:focus-within .trash-entry-action {
+  opacity: 1;
 }
 
 /* The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), in
@@ -1777,7 +1782,7 @@ code.inline-code {
 }
 
 /* A result's line: its disclosure, then its buttons at the right, Keep and
-   Dismiss, or Kept alone (TQ3), on the line's centre, the Trash's pair. */
+   Dismiss, or Kept alone (TQ3), on the line's centre. */
 .connect-result-line {
   display: flex;
   align-items: center;

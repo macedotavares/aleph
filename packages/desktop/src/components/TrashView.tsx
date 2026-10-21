@@ -15,6 +15,7 @@ import {
 } from "../contexts/NavigationContext.js";
 import { listingRow } from "../lib/decoration.js";
 import { EntryPath } from "./Crumbs.js";
+import { Icon } from "./Icon.js";
 import { OutlineItem } from "./OutlineItem.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { OutlinerShell } from "./outliner/OutlinerShell.js";
@@ -22,8 +23,9 @@ import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, read back from history when the index no longer holds it. Each is
-// a row as any row is (`OutlineItem`, rule §10), with where it was above it
-// and when it went at its right; its rows open under it, read-only as it is
+// a row as any row is (`OutlineItem`, rule §10), as wide as an outline's,
+// with where it was and when it went on the line above it; its rows open
+// under it, read-only as it is
 // (the shell's `readOnly`), to see what you are deleting. Restore puts it
 // back where it was, one undo step; Delete for good, and Empty trash, ask
 // first. While the list is read, a line says so, with how many blocks are
@@ -119,22 +121,49 @@ export function TrashView() {
           <RowList rank={[RANK.children]} keys={(entries ?? []).map((t) => t.entry.placement.id)} />
           {entries?.map((t) => (
             <div key={t.ids[0]} className="references-entry trash-entry">
-              <EntryPath
-                ancestors={t.entry.ancestors}
-                onNavigate={(index) => {
-                  const target = t.entry.ancestors[index];
-                  if (!target) return;
-                  const path = t.entry.ancestors
-                    .slice(0, index)
-                    .map((a) => a.blockId);
-                  navigateToBlock(
-                    target.blockId,
-                    path,
-                    seenPathFrom(path),
-                    "reference",
-                  );
-                }}
-              />
+              {/* Where it was, folding before it reaches when it went; the
+                  two actions after, shown while the entry is pointed at or
+                  holds focus. The row below keeps an outline row's width. */}
+              <div className="trash-entry-line">
+                <EntryPath
+                  ancestors={t.entry.ancestors}
+                  onNavigate={(index) => {
+                    const target = t.entry.ancestors[index];
+                    if (!target) return;
+                    const path = t.entry.ancestors
+                      .slice(0, index)
+                      .map((a) => a.blockId);
+                    navigateToBlock(
+                      target.blockId,
+                      path,
+                      seenPathFrom(path),
+                      "reference",
+                    );
+                  }}
+                />
+                <span className="trash-entry-when">
+                  {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
+                  {whenTrashed(t.trashedAt)}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--icon trash-entry-action"
+                  aria-label="Restore"
+                  title="Restore"
+                  onClick={() => void restore(t.ids[0]!)}
+                >
+                  <Icon name="arrow_undo" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--icon trash-entry-action"
+                  aria-label="Delete for good"
+                  title="Delete for good…"
+                  onClick={() => setAsking({ ids: t.ids, all: false })}
+                >
+                  <Icon name="delete" size={16} />
+                </button>
+              </div>
               <div className="references-entry-row">
                 <OutlineItem
                   item={t.entry}
@@ -162,28 +191,6 @@ export function TrashView() {
                       onSelect: () => setAsking({ ids: t.ids, all: false }),
                     },
                   ]}
-                  rowExtrasAppend={
-                    <span className="trash-entry-extras">
-                      <span className="trash-entry-when">
-                        {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
-                        {whenTrashed(t.trashedAt)}
-                      </span>
-                      <button
-                        type="button"
-                        className="references-entry-link-button"
-                        onClick={() => void restore(t.ids[0]!)}
-                      >
-                        Restore
-                      </button>
-                      <button
-                        type="button"
-                        className="references-entry-link-button"
-                        onClick={() => setAsking({ ids: t.ids, all: false })}
-                      >
-                        Delete for good
-                      </button>
-                    </span>
-                  }
                 />
               </div>
             </div>

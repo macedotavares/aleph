@@ -2011,9 +2011,11 @@ trashed node is struck through in subdued ink and goes nowhere.
 
 **The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section
 folded at the sidebar's bottom. It lists every trashed block, newest first,
-each a read-only row with its children folded under it, where it was above
-it, and at its right when it went; its rows open under it, read-only, to
-see what you are deleting. The trash list keeps only ids and times: the
+each a read-only row as wide as an outline row, with its children folded
+under it, and a line above it with where it was, folded to fit, and at its
+right when it went, then Restore and Delete for good as two icons shown
+while the entry is pointed at; its rows open under it, read-only, to see
+what you are deleting. The trash list keeps only ids and times: the
 next open drops a trashed block's rows, and the view reads each one back
 from history (§8.5), from the newest version of the file that holds its
 `:ID:`. The list has a copy in `.aleph/trash.json` and History travels in the
