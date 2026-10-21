@@ -60,15 +60,16 @@ typing; tag a row; set a field; drag a row; paste rows; undo and redo;
 delete and restore; a save settling; a live reload; a phone capture
 filed; a minute idle.
 
-### C. Three sizes
+### C. Four sizes
 
-Each gesture at three sizes: a copy of showoff (about 6,000 blocks), and
-two generated workspaces of 25,000 and 50,000 blocks shaped like showoff
-(days, tags with fields and templates, clones, links, search nodes,
-attachments), made by a script from showoff's proportions. Anything whose
-counts or time grow with size while the gesture's effect stays the same is
-a finding. 100,000 blocks doesn't fit under the test memory guard; 25,000
-and 50,000 give the slope.
+Each gesture at four sizes: a copy of showoff (about 6,000 blocks), and
+generated workspaces of 25,000, 50,000 and 100,000 blocks shaped like
+showoff (days, tags with fields and templates, clones, links, search
+nodes, attachments), made by a script from showoff's proportions. Anything
+whose counts or time grow with size while the gesture's effect stays the
+same is a finding. 100,000 blocks doesn't fit under the test memory guard
+(a load took about 500 MB): it runs by hand, alone, under a watchdog with
+a higher cap, and its numbers go in the ledger beside the others.
 
 ### D. Read the code for what the gestures miss
 
@@ -119,14 +120,14 @@ before a release, as the tests are today, kept out of the build.
    background writes).
 4. **The budgets**, from the counts once the fixes land.
 
-## Questions before code
+## Your answers, 2026-10-21
 
-1. The sizes: 25,000 and 50,000 blocks, or larger ones measured outside
-   the test guard?
-2. The background writes (the phone's snapshot after each settle, the
-   history bundle on an interval): measured and ledgered with the rest, or
-   decided now (written only when what they hold changed, or less often)?
-3. The counters: kept in the app behind `ALEPH_AUDIT=1` for later
-   sessions, or held in the probe harness alone?
-4. Live search (a search node on screen runs its query at every write, by
-   design): kept as it is and budgeted, or one of the questions for EA2?
+1. The sizes: 25,000 and 50,000 blocks, and 100,000 too, measured by hand
+   outside the test guard (section C).
+2. The background writes (the phone's snapshot, History's bundle):
+   measured and ledgered with the rest; their fix is planned from the
+   numbers.
+3. The counters stay in the app, off by default, behind `ALEPH_AUDIT=1`,
+   so a later session measures a change the same way.
+4. Live search: measured like the rest; a change to its design comes back
+   to you as a question.
