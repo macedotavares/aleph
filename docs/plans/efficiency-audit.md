@@ -216,6 +216,117 @@ failing on people months or years after they've decided to commit to it."
 
 The refactor is planned once the ledger is written.
 
+## Notes for the refactor plan (2026-10-21, the night)
+
+What the conversation after the answers established, for the session that
+writes the refactor plan. Each item is an input to a decision still to be
+put to you, with what it would reverse.
+
+**Your standing words.** "i only really care about the target … i care
+about Aleph in the very long run." "Plain text is the principle; org was
+just me trying to leverage existing syntax and parsing": you would drop Org
+for another plain-text format that is safer and forces no significant
+trade-off. "i'm ok with reverting past decisions", and every conflict with
+a recorded decision, or with a fundamental principle, is raised before it
+is followed.
+
+**The format: Org or another plain text.** Compared on what Aleph needs,
+Org holds identity (`org-id`), typed fields (property drawers), timestamps,
+task states with their closing time, and notes apart from children in one
+documented standard, with independent readers (Emacs, pandoc, Beorg and
+Plain Org on the iPhone). Markdown has no standard for any of them: each is
+one dialect's convention (Logseq's, outl's), identity needs an `id::` line
+or a sidecar matched back by heuristics, and other tools read the text with
+its outline's meaning lost. Org's one cost is its drawer: an ID takes three
+lines (`:PROPERTIES:`, `:ID:`, `:END:`), folded to one in Emacs, shown whole
+elsewhere, where a dialect's `id::` takes one. Claude's recommendation:
+keep Org; the audit's costs come from one file and from the index's
+queries, and no format change removes them. Yours to decide in the plan.
+
+**Trimming the drawers, losing nothing.** In the 25,000-block copy
+(showoff's proportions) drawers are 72% of the file's lines, 98% of them
+holding only `:ID:`, `:CREATED:` and `:UPDATED:`, and 77% of blocks have
+`:UPDATED:` equal to `:CREATED:` at the minute, which is Org's precision.
+Three trims: `:UPDATED:` written only when its minute differs; the creation
+time carried in a time-ordered ID (UUIDv7) for new blocks, `:CREATED:`
+written only when it differs from the ID's time (an import, a copy keeping
+its date; Emacs alone then shows no stamp, the companion can); `:ID:` kept,
+since a second writer and phase 4 depend on identity in the file. A typical
+block goes from five drawer lines to three, the file about a quarter
+shorter. They amend CLAUDE.md's serialization rule 1 and the row ids and
+times decision of 2026-09-29, so they are put to you. A gap the trims
+don't touch: the trash list with its rows, graph positions and image widths
+live in `.aleph/` (V2, 2026-10-20), outside the org files; whether the files
+should hold them, the Trash above all, is a decision.
+
+**One file or a folder, again.** Splice-writing only the changed bytes (an
+idea from another session) doesn't save the single file at the target: an
+edit that changes the length shifts everything after it, a crash-safe write
+goes through a temporary file and a rename (the whole file), iCloud most
+likely uploads whole files, History keeps every version whole, and Emacs
+opens the file in 4.6 s at 25,000 blocks and 10.6 s at 100,000 (walking its
+123,000 headings, 6.4 s); at 1,000,000 blocks, about 390 MB. The folder is
+needed for the target; its own design task is a move across two files that
+stays whole if the app stops between the writes (rule 3: a second heading
+with a loaded ID becomes a copy).
+
+**Two writers through iCloud.** The known answer is one append-only log per
+device in the synced folder: no file has two writers, so iCloud never makes
+conflict copies, and each device merges the others' logs
+([tonsky](https://tonsky.me/blog/crdt-filesync/)). outl does exactly this
+over iCloud Drive, Markdown as the source of truth, Kleppmann's tree CRDT
+with moves, a log per device, IDs in a per-page JSON sidecar (block
+properties stay in the file as `key:: value`); its notes record the cost of
+matching blocks back to IDs after an outside edit, among them a repair that
+deleted 708 blocks ([outl](https://github.com/outlmd/outl)). Loro implements
+the movable-tree CRDT with Swift bindings
+([loro-swift](https://github.com/loro-dev/loro-swift)); Automerge has Swift
+too. Aleph's capture files are a first form of it. Inputs to decide: the
+phone writes only its own log and the desktop applies it, which keeps phase
+2's "the phone never writes the org file" literally true, its cost a phone
+edit reaching the files only while a desktop runs, as captures do; a second
+Mac, two desktops writing the files (one owner, or a merge by heading as
+live reload does); and the source of truth, the logs as transport applied
+then deleted (CLAUDE.md's first rule holds) or the CRDT as truth with the
+files a projection (phase 4's open question).
+
+**Live search and the snapshot kept current.** Incremental view
+maintenance: TanStack DB compiles queries into differential-dataflow
+pipelines (d2ts), about 0.7 ms to update one row of a sorted 100,000-item
+collection ([TanStack DB](https://tanstack.com/db/latest/docs/overview)).
+First approach for Aleph: re-test a write's touched blocks against each
+query in SQL, with indexes; d2ts for what SQL can't update by delta.
+
+**The walks.** A closure table measured 0.3 ms against 12 ms for a
+recursive walk in one case study; Aleph's walk of every live block runs
+13 ms at 6k and 282 ms at 100k per write (E2).
+
+**A folder at scale elsewhere.** org-roam users report 6–7 minutes to build
+10,000 files and about a minute a launch; Obsidian grows sluggish near
+100,000 notes, the graph switched off. Aleph's kept index must check files
+by size and modification time and parse only the changed ones, never all
+of them.
+
+**iCloud.** Whole-file uploads are likely (forum reports only); iOS doesn't
+download new files on its own; reads and writes need `NSFileCoordinator`;
+one 2025 report has a metadata query seeing only its folder's direct
+children; outl keeps its sidecars undotted because iCloud "drops dotted
+paths during cross-device sync", which `.aleph/snapshot.json` must be
+checked against on the phone.
+
+**Logseq**, the cautionary case: it moved its store to SQLite after large
+graphs froze, and its two-way Markdown mirror was still unshipped in May
+2026. Files stay canonical at the target only if the index carries the
+speed and the files carry only what changed.
+
+**Decisions the plan puts to you**, each with what it reverses: the format
+(Org, recommended); the drawer trims (rule 1, 2026-09-29); what the files
+hold besides the graph (V2, 2026-10-20); phone editing through a log per
+device (phase 2's decided list, question 7); a second Mac; the source of
+truth with logs (CLAUDE.md's first rule, phase 4); the Graph at 1,000,000
+blocks; the semantic index's first build at 1,000,000 blocks, about 20
+hours of CPU.
+
 ## Your answers, 2026-10-21
 
 1. The sizes: 25,000 and 50,000 blocks, and 100,000 too, measured by hand
