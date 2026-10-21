@@ -14,6 +14,12 @@
 // Cmd+Opt+← closed nothing. A field under a tag's Fields folds under its
 // `propdef:` key, and the keys folded it by its placement, so an open field
 // stayed open and every press stopped at it.
+//
+// Filed 2026-10-21, the same day: a Fields showing only inherited fields was
+// open whatever its state, and every press stopped at it. Each row now says
+// whether a fold reaches it, and a press never stalls at a level it couldn't
+// close (docs/plans/levels-never-stall.md). The last test walks every kind of
+// row the Tags page shows.
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
@@ -177,6 +183,77 @@ test('on the Tags page Cmd+Opt+← closes an open field, then each level above i
     // The third level is the field's own rows.
     for (let i = 0; i < 3; i++) await page.keyboard.press('Meta+Alt+ArrowRight')
     await expect(option).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+const D = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const AUTHOR = 'b1000000-0000-4000-a000-0000000000a1'
+/**
+ * Every kind of row the Tags page shows: `book` with a field of its own and
+ * Template rows; `novel` extending it, its Fields showing only inherited
+ * fields and its Template drawn; `bare`, an empty Fields and a drawn
+ * Template; and the field `author`, which opens onto its settings and
+ * Options.
+ */
+const EVERY_KIND = `* Root
+${D('00000000-0000-0000-0000-000000000001')}** Library
+${D('00000000-0000-0000-0000-000000000002')}** Tags
+${D('00000000-0000-0000-0000-000000000004')}*** book
+${D('b1000000-0000-4000-a000-000000000001')}**** Fields
+${D('b1000000-0000-4000-a000-000000000002', ':KIND: fields\n')}***** [[ref:${AUTHOR}][author]]
+**** Template
+${D('b1000000-0000-4000-a000-000000000003', ':KIND: template\n')}***** Chapter one
+${D('b1000000-0000-4000-a000-000000000004')}*** novel
+${D('b1000000-0000-4000-a000-000000000011', ':EXTENDS: book\n')}**** Fields
+${D('b1000000-0000-4000-a000-000000000012', ':KIND: fields\n')}*** bare
+${D('b1000000-0000-4000-a000-000000000021')}**** Fields
+${D('b1000000-0000-4000-a000-000000000022', ':KIND: fields\n')}** Properties
+${D('00000000-0000-0000-0000-000000000005')}*** author
+${D(AUTHOR, ':TYPE: text\n:MULTI: false\n')}**** Options
+${D('b1000000-0000-4000-a000-0000000000a2', ':KIND: options\n')}***** an author
+${D('b1000000-0000-4000-a000-0000000000a3')}`
+
+test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, whatever kind of row is open, with the caret in a row or nothing focused', async () => {
+  const ws = await launchWith(EVERY_KIND)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Tags')
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.outline-item-row')].filter((r) => (r as HTMLElement).offsetParent !== null).length)
+    const press = async (key: string) => {
+      await page.keyboard.press(key)
+      await page.waitForTimeout(700)
+      return shown()
+    }
+    // The page with every tag closed.
+    const tags = await shown()
+    for (const caret of [false, true]) {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      // Open level by level until nothing new opens.
+      let count = tags
+      for (let i = 0; i < 8; i++) {
+        const next = await press('Meta+Alt+ArrowRight')
+        if (next === count) break
+        count = next
+      }
+      // The field opens onto its settings and Options.
+      await expect(page.getByRole('button', { name: 'Type: Text' })).toBeVisible()
+      if (caret) {
+        // The caret in a Template row, as you had it in pessoa's.
+        await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Template$/ }) }).first().locator('.block-editor-input').click()
+        await page.keyboard.press('End')
+      }
+      // Each press closes one level, fewer rows each time, down to the tags.
+      const seen = [count]
+      for (let i = 0; i < 8 && count > tags; i++) {
+        const next = await press('Meta+Alt+ArrowLeft')
+        expect(next, `press ${i + 1} of Cmd+Opt+← after ${seen.join(', ')} rows`).toBeLessThan(count)
+        count = next
+        seen.push(count)
+      }
+      expect(count).toBe(tags)
+    }
   } finally {
     await ws.close()
   }

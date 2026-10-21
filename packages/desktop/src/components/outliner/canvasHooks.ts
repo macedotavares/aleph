@@ -1263,7 +1263,7 @@ export function useOutlinerShortcuts(
         // Open every row at the deepest currently-rendered level. Their
         // children — depth+1 — become visible. Setting collapsed=false on
         // a leaf is a no-op for visibility; the set entry sits harmlessly.
-        const opening = rows.filter((row, i) => depths[i] === maxDepth && !row.stayOpen && row.placementId !== null)
+        const opening = rows.filter((row, i) => depths[i] === maxDepth && row.foldable && row.placementId !== null)
         if (opening.length === 0) return
         const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: collapseKeyOf(row)!, collapsed: false })))
         // A step that would show more rows than Aleph shows at ease asks
@@ -1294,28 +1294,38 @@ export function useOutlinerShortcuts(
           ...(caret?.blockId != null ? [{ label: 'Hoist into this row', keys: 'Mod+.', run: hoistFocused }] : []),
         ])
       } else {
-        // Close every row whose direct children are currently visible at
-        // the deepest such depth — the horizon moves up one level. Walk
-        // from the deepest rendered depth toward 0 looking for the first
-        // depth that has any expanded-with-children rows.
-        let targetDepth = -1
-        for (let d = maxDepth; d >= 0; d--) {
-          const someExpanded = rows.some(
-            (row, i) => depths[i] === d && row.open && !row.stayOpen,
-          )
-          if (someExpanded) { targetDepth = d; break }
-        }
-        if (targetDepth < 0) return
-        const updates: Array<{ key: string; collapsed: boolean }> = []
-        rows.forEach((row, i) => {
-          if (depths[i] !== targetDepth) return
-          if (!row.open || row.stayOpen) return
+        // Close every row whose children are on screen at the deepest such
+        // depth: the horizon moves up one level. A row a fold can't reach
+        // (`foldable`) is no level to close. Once the fold lands, a row it
+        // folded that is still open is logged and counts as closed for this
+        // press, which closes the level above: a press never stalls at a
+        // level it couldn't close (docs/plans/levels-never-stall.md).
+        const stuck = new Set<string>()
+        const closes = (row: VisibleRow): string | undefined => {
           const key = collapseKeyOf(row)
-          if (key === undefined) return
-          updates.push({ key, collapsed: true })
-        })
-        if (updates.length === 0) return
-        collapseKeepingFocus(updates)
+          return row.open && row.foldable && key !== undefined && !stuck.has(key) ? key : undefined
+        }
+        for (;;) {
+          const now = rowsInContainer()
+          let targetDepth = -1
+          for (let d = maxDepth; d >= 0 && targetDepth < 0; d--) {
+            if (now.some((row) => row.depth === d && closes(row) !== undefined)) targetDepth = d
+          }
+          if (targetDepth < 0) return
+          const keys = now.filter((row) => row.depth === targetDepth).map(closes).filter((k): k is string => k !== undefined)
+          collapseKeepingFocus(keys.map((key) => ({ key, collapsed: true })))
+          const folded = new Set(keys)
+          const stillOpen = () => rowsInContainer().filter((row) => row.open && folded.has(collapseKeyOf(row) ?? ''))
+          const until = performance.now() + 300
+          while (stillOpen().length > 0 && performance.now() < until) await rendered()
+          const left = stillOpen()
+          if (left.length === 0) return
+          console.warn(
+            '[levels] a fold left these rows open; the press closes the level above:',
+            left.map((row) => `${collapseKeyOf(row)} ${row.content.slice(0, 40)}`),
+          )
+          for (const row of left) stuck.add(collapseKeyOf(row)!)
+        }
       }
     }
 
@@ -1358,15 +1368,16 @@ export function useOutlinerShortcuts(
     // Collapse All: every open row on screen, and every row the store holds
     // open in the page, mounted or not, as the main process reads the
     // page's rows (`placementsUnder`), so a row opened later shows its own
-    // rows closed. A row that stays open (a day of the continuous calendar)
-    // stays open; one write, as the levels' keys are.
+    // rows closed. A row a fold can't reach (a day of the continuous
+    // calendar, a tag's list with nothing in it) stays open; one write, as
+    // the levels' keys are.
     async function collapseAll() {
       const keep = new Set<string>()
       const keys = new Set<string>()
       for (const row of rowsInContainer()) {
         const key = collapseKeyOf(row)
         if (row.placementId === null || key === undefined) continue
-        if (row.stayOpen) keep.add(key)
+        if (!row.foldable) keep.add(key)
         else if (row.open) keys.add(key)
       }
       const { pageId, openKeys } = ctxRef.current

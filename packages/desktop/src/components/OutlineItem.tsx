@@ -16,7 +16,7 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
-import { useInheritedTagFields } from '../hooks/useTagExtends.js'
+import { useInheritedTagFieldsLoaded } from '../hooks/useTagExtends.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
@@ -631,16 +631,26 @@ function OutlineItemRow({
     : isSearchKind ? searchChildren : tagRows
   const addTagSlotRow = useAddTagSlotRow()
   // A tag's Fields or Template: a list that ends in its + row
-  // (docs/plans/tag-page-config-only.md). One with no rows yet, a drawn
-  // Template among them, is open whatever its state: its + row is all it
-  // holds, and nothing in it folds.
+  // (docs/plans/tag-page-config-only.md).
   const slotKind = tagContext && parentKind == null ? tagSlotKind(item.block.kind) : null
   const hasChildren = children.length > 0
-  const collapsed = slotKind !== null && !hasChildren ? false : stateCollapsed
   // A tag's `Fields` lists the fields it inherits first (T7), so it has
   // something under it even with no bindings of its own.
-  const inheritedFields = useInheritedTagFields(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
+  const { value: inheritedFields, loaded: inheritedLoaded } = useInheritedTagFieldsLoaded(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
   const hasInheritedFields = inheritedFields.length > 0
+  // Open whatever its state, and so out of a fold's reach: a calendar day
+  // in the continuous calendar, its rows the day; a tag's drawn Template;
+  // and a tag's list that shows nothing, its own rows or inherited ones,
+  // once both are read, its + row all it holds. Read too early, a list
+  // with rows still loading looked empty, out of reach, and a quick
+  // Cmd+Opt+→ passed it by. The row reports it (`foldable`), from this one
+  // value, so the level keys never fold a row that can't close
+  // (docs/plans/levels-never-stall.md).
+  const openWhatever =
+    decoration.dayHeading === true ||
+    isDrawnTemplate(item.block.id) ||
+    (slotKind !== null && !childrenLoading && inheritedLoaded && !hasChildren && !hasInheritedFields)
+  const collapsed = openWhatever ? false : stateCollapsed
   const { properties } = useBlockProperties(item.block.id)
   // A search node's too: its tags bind fields as any node's do (2026-10-11).
   // A value row's too (2026-10-13): the same node shows the same fields
@@ -2954,6 +2964,7 @@ function OutlineItemRow({
           blockId={item.block.id}
           placementId={item.placement?.id}
           collapseKey={effectiveCollapseKey}
+          foldable={!openWhatever}
           propertyValueId={propertyValueId}
           propertyId={propertyId}
           libraryEntry={isLibraryEntry}
@@ -3049,6 +3060,7 @@ function OutlineItemRow({
       // A day heading (VZ2) is the day, in the main render for its slots.
       calendar={isCalendarBlock || decoration.dayHeading === true}
       stayOpen={decoration.dayHeading === true}
+      foldable={!openWhatever}
       pillMode={isPill || isVirtualPill}
       {...(decoration.dayHeading === true ? { itemClassName: 'is-day-heading' } : {})}
       {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true || decoration.dayHeading === true

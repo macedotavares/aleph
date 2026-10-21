@@ -69,6 +69,13 @@ export interface RowFacts {
   calendar: boolean
   /** Open whatever its collapse state says: a day in the continuous calendar, its rows the day. No level to close. */
   stayOpen: boolean
+  /**
+   * A fold reaches it: false for a row open whatever its state, a day of the
+   * continuous calendar or a tag's list with nothing in it
+   * (docs/plans/levels-never-stall.md). The level keys and Collapse All
+   * leave such a row be.
+   */
+  foldable: boolean
   task: TaskState | null
   /** The block's content, as stored. */
   content: string

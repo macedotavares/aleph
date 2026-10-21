@@ -20,12 +20,25 @@ const IDLE_TOPIC = 'tag-extends-idle'
  * write that changed nothing here.
  */
 export function useWriteFresh<T>(key: string | null, empty: T, load: (key: string) => Promise<T>): T {
+  return useWriteFreshLoaded(key, empty, load).value
+}
+
+/**
+ * `useWriteFresh`, and whether the value is the one read for this key: until
+ * the first read lands it is `empty`, which a caller may not take for "none".
+ */
+export function useWriteFreshLoaded<T>(
+  key: string | null,
+  empty: T,
+  load: (key: string) => Promise<T>,
+): { value: T; loaded: boolean } {
   // With no key there is nothing to refresh. Every outline row calls
   // `useInheritedTagFields`, and only a `Fields` row passes a tag, so the
   // others listen on a topic nothing bumps: the write topic would re-render
   // every row at every saved keystroke.
   const version = useTopicVersion(key === null ? IDLE_TOPIC : GRAPH_CHANGED_TOPIC)
   const [value, setValue] = useState<T>(empty)
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
   useEffect(() => {
     if (key === null) {
       setValue(empty)
@@ -36,13 +49,14 @@ export function useWriteFresh<T>(key: string | null, empty: T, load: (key: strin
       .then((next) => {
         if (cancelled) return
         setValue(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+        setLoadedFor(key)
       })
       .catch(() => {})
     return () => { cancelled = true }
     // `empty` and `load` are module constants at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, version])
-  return value
+  return { value, loaded: key === null || loadedFor === key }
 }
 
 /**
@@ -66,5 +80,12 @@ const NO_FIELDS: InheritedTagField[] = []
 
 /** The fields `tag` has through the tags it extends, in its page's order. */
 export function useInheritedTagFields(tag: string | null): InheritedTagField[] {
-  return useWriteFresh(tag, NO_FIELDS, t => localDataService.getInheritedTagFields(t))
+  return useInheritedTagFieldsLoaded(tag).value
 }
+
+/** `useInheritedTagFields`, and whether they have been read for this tag. */
+export function useInheritedTagFieldsLoaded(tag: string | null): { value: InheritedTagField[]; loaded: boolean } {
+  return useWriteFreshLoaded(tag, NO_FIELDS, loadInheritedFields)
+}
+
+const loadInheritedFields = (tag: string) => localDataService.getInheritedTagFields(tag)

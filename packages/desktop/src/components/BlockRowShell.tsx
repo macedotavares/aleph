@@ -67,6 +67,8 @@ interface BlockRowShellProps {
   calendar?: boolean | undefined
   /** Open whatever `collapsed` says, as a day in the continuous calendar is: the outline's levels leave it be. */
   stayOpen?: boolean | undefined
+  /** False for a row open whatever its state: a fold doesn't reach it (`RowFacts.foldable`). */
+  foldable?: boolean | undefined
   /** The row is a listing of its block (a search result, a References
    *  entry, a value), not a position in the tree: a neighbour's merge
    *  must not join it. */
@@ -157,6 +159,7 @@ export function BlockRowShell({
   text = '',
   calendar = false,
   stayOpen = false,
+  foldable = true,
   notTreePosition = false,
   libraryEntry = false,
   propertyValueId,
@@ -231,10 +234,11 @@ export function BlockRowShell({
       hidden,
       calendar,
       stayOpen,
+      foldable,
       task,
       content: text,
     })
-  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, task, text])
+  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, foldable, task, text])
   useLayoutEffect(() => () => rows.removeEntry(rowId), [rows, rowId])
 
   // A node's history in view (H2): what the version added, changed or

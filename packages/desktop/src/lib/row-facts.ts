@@ -33,6 +33,7 @@ export function entryRowFacts(
     hidden: false,
     calendar: decoration.bullet === 'calendar-readonly' && decoration.contentCell === null,
     stayOpen: false,
+    foldable: true,
     task: taskable ? (item.block.task ?? null) : null,
     content: item.block.content,
   }
