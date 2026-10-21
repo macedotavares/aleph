@@ -47,6 +47,12 @@ export interface RowFacts {
   key: string
   blockId: string | null
   placementId: string | null
+  /**
+   * The key its children fold under, when the row says: a field's
+   * definition folds under `propdef:`, a value under `propvalue:`, a cycle
+   * under `cycle:` (`OutlineItem`). Null: its placement's.
+   */
+  collapseKey: string | null
   parentBlockId: string | null
   propertyValueId: string | null
   propertyId: string | null

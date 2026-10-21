@@ -9,9 +9,14 @@
 // then did nothing. A clone collapsed while its source was open kept its
 // body mounted at zero height, so the outline still counted it open and
 // every press stopped there.
+//
+// Filed 2026-10-19, with a recording on 2026-10-20: on the Tags page
+// Cmd+Opt+← closed nothing. A field under a tag's Fields folds under its
+// `propdef:` key, and the keys folded it by its placement, so an open field
+// stayed open and every press stopped at it.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 
 const ORG = ONE_PROPERTY_ONE_TAG.replace(
   '*** in progress',
@@ -131,6 +136,47 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
     await expect(page.locator('.block-editor-input', { hasText: /^a row today$/ })).toBeVisible()
     const stored = await page.evaluate((store) => JSON.parse(localStorage.getItem(store) ?? '[]') as string[], CALENDAR_STATE)
     expect(stored).toContain(dayKey)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The field `status` with its Options under it: a row of its own, as a
+// field holding its values' source has one.
+const WITH_OPTION = ONE_PROPERTY_ONE_TAG.replace(
+  `:ID: ${IDS.STATUS}\n:CREATED: [2026-09-23 Wed 09:00]\n:TYPE: text\n:MULTI: false\n:END:\n`,
+  `:ID: ${IDS.STATUS}\n:CREATED: [2026-09-23 Wed 09:00]\n:TYPE: text\n:MULTI: false\n:END:\n**** Options\n:PROPERTIES:\n:ID: cc000000-0000-4000-a000-000000000009\n:CREATED: [2026-09-23 Wed 09:00]\n:KIND: options\n:END:\n***** an option of status\n`,
+)
+
+test('on the Tags page Cmd+Opt+← closes an open field, then each level above it, and Cmd+Opt+→ opens the field', async () => {
+  const ws = await launchWith(WITH_OPTION)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Tags')
+    const fields = page.locator('.block-editor-input', { hasText: /^Fields$/ })
+    const status = page.locator(`.outline-item-row[data-row-block-id="${IDS.STATUS}"]`)
+    // Open, a field shows its settings and its Options.
+    const option = page.getByRole('button', { name: 'Type: Text' })
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await expect(status).toBeVisible()
+    await expect(option).toHaveCount(0)
+    // Opened by its bullet, as you had it open.
+    await status.locator('.outline-item-bullet').click()
+    await expect(option).toBeVisible()
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await expect(option).toHaveCount(0)
+    await expect(status).toBeVisible()
+    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await expect(status).toHaveCount(0)
+    await expect(fields).toBeVisible()
+    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await expect(fields).toHaveCount(0)
+    // The third level is the field's own rows.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Meta+Alt+ArrowRight')
+    await expect(option).toBeVisible()
   } finally {
     await ws.close()
   }

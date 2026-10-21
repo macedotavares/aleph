@@ -2894,6 +2894,7 @@ function OutlineItemRow({
         <BlockRowShell
           blockId={item.block.id}
           placementId={item.placement?.id}
+          collapseKey={effectiveCollapseKey}
           propertyValueId={propertyValueId}
           propertyId={propertyId}
           libraryEntry={isLibraryEntry}
@@ -2977,6 +2978,7 @@ function OutlineItemRow({
       {...(isSearchKind ? { itemRef: searchRegionRef } : {})}
       blockId={item.block.id}
       placementId={item.placement?.id}
+      collapseKey={effectiveCollapseKey}
       propertyValueId={propertyValueId}
       propertyId={propertyId}
       libraryEntry={isLibraryEntry}

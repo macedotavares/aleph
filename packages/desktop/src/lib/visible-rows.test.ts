@@ -6,6 +6,7 @@ function facts(key: string, extra: Partial<RowFacts> = {}): RowFacts {
     key,
     blockId: `b:${key}`,
     placementId: key.startsWith('value:') ? null : key,
+    collapseKey: null,
     parentBlockId: null,
     propertyValueId: key.startsWith('value:') ? key.slice(6) : null,
     propertyId: null,

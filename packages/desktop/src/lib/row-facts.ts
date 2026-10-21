@@ -24,6 +24,7 @@ export function entryRowFacts(
     key: item.placement.id,
     blockId: item.block.id,
     placementId: item.placement.id,
+    collapseKey: null,
     parentBlockId,
     propertyValueId: null,
     propertyId: null,

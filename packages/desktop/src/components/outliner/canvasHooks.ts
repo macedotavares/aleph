@@ -1183,9 +1183,15 @@ export function useOutlinerShortcuts(
       return model.rowAt(document.activeElement)
     }
 
-    /** The key a row's children fold under: its placement's, or a value's own. */
+    /**
+     * The key a row's children fold under: the one the row reports (a
+     * field's definition folds under `propdef:`), else its placement's, or
+     * a value's own. Folded by its placement, an open definition stayed
+     * open, and Cmd+Opt+← found it at every press and closed nothing
+     * (your recording, 2026-10-20: the Tags page wouldn't close back).
+     */
     function collapseKeyOf(row: VisibleRow): string | undefined {
-      return row.placementId ?? (row.propertyValueId !== null ? `propvalue:${row.propertyValueId}` : undefined)
+      return row.collapseKey ?? row.placementId ?? (row.propertyValueId !== null ? `propvalue:${row.propertyValueId}` : undefined)
     }
 
     // When the user invokes a row-targeted shortcut with nothing focused
@@ -1259,7 +1265,7 @@ export function useOutlinerShortcuts(
         // a leaf is a no-op for visibility; the set entry sits harmlessly.
         const opening = rows.filter((row, i) => depths[i] === maxDepth && !row.stayOpen && row.placementId !== null)
         if (opening.length === 0) return
-        const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: row.placementId!, collapsed: false })))
+        const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: collapseKeyOf(row)!, collapsed: false })))
         // A step that would show more rows than Aleph shows at ease asks
         // first (docs/plans/expansion-guard.md): the toast's Proceed takes
         // it, on its button or these same keys; Hoist into this row opens
@@ -1304,8 +1310,8 @@ export function useOutlinerShortcuts(
         rows.forEach((row, i) => {
           if (depths[i] !== targetDepth) return
           if (!row.open || row.stayOpen) return
-          const key = row.placementId
-          if (key === null) return
+          const key = collapseKeyOf(row)
+          if (key === undefined) return
           updates.push({ key, collapsed: true })
         })
         if (updates.length === 0) return
@@ -1358,9 +1364,10 @@ export function useOutlinerShortcuts(
       const keep = new Set<string>()
       const keys = new Set<string>()
       for (const row of rowsInContainer()) {
-        if (row.placementId === null) continue
-        if (row.stayOpen) keep.add(row.placementId)
-        else if (row.open) keys.add(row.placementId)
+        const key = collapseKeyOf(row)
+        if (row.placementId === null || key === undefined) continue
+        if (row.stayOpen) keep.add(key)
+        else if (row.open) keys.add(key)
       }
       const { pageId, openKeys } = ctxRef.current
       if (pageId !== null) {

@@ -55,6 +55,8 @@ interface BlockRowShellProps {
   // Stamped on the row so multi-selection actions (move up/down) can locate
   // the placement and its parent without a service round-trip per row.
   placementId?: string | undefined
+  /** The key its children fold under, for the keyboard's folds: `OutlineItem`'s, a definition's `propdef:` among them. */
+  collapseKey?: string | undefined
   parentBlockId?: string
   // What the row tells the visible-rows model about itself besides its
   // identity (`lib/visible-rows.ts`): the selection's task cycle reads the
@@ -149,6 +151,7 @@ export function BlockRowShell({
   itemRef,
   blockId,
   placementId,
+  collapseKey,
   parentBlockId,
   task = null,
   text = '',
@@ -219,6 +222,7 @@ export function BlockRowShell({
       key: rowKey,
       blockId: blockId ?? null,
       placementId: placementId ?? null,
+      collapseKey: collapseKey ?? null,
       parentBlockId: parentBlockId ?? null,
       propertyValueId: propertyValueId ?? null,
       propertyId: propertyId ?? null,
@@ -230,7 +234,7 @@ export function BlockRowShell({
       task,
       content: text,
     })
-  }, [rows, rowId, parentRow, rowKey, blockId, placementId, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, task, text])
+  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, task, text])
   useLayoutEffect(() => () => rows.removeEntry(rowId), [rows, rowId])
 
   // A node's history in view (H2): what the version added, changed or
