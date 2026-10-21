@@ -2254,7 +2254,7 @@ it.
   the desktop has already read, its rows as the desktop lists them, its
   tags, fields, note and task state, and every search node's results. It
   is written 10 s after the last save, at most a minute behind, and at
-  quit. A capture is `captures/<id>.json`, a capture draft and its day:
+  quit, which waits up to 2 s for its searches. A capture is `captures/<id>.json`, a capture draft and its day:
   the desktop files it at the end of that day, keeping its id and time,
   and deletes the file once the org file holds it; it is a version of its
   own in History, by the phone, and no undo step on the Mac.

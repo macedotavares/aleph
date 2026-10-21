@@ -20,6 +20,7 @@ import {
   createPropertyDefinition,
   getBlockProperties,
   getOrCreateDate,
+  removeTag,
   setBlockNote,
   setTaskState,
   updateBlock,
@@ -426,7 +427,7 @@ describe('the snapshot’s cadence', () => {
     s.close()
   })
 
-  it('at quit, writes what is due with the last run’s results, and says whose they are', async () => {
+  it('at a switch, writes what is due with the last run’s results, and says whose they are', async () => {
     const s = snapshots()
     edit('Before the run')
     s.saved()
@@ -453,14 +454,14 @@ describe('the snapshot’s cadence', () => {
     s.close()
   })
 
-  it('at quit with no run yet, writes the outline with the results it opened with', async () => {
+  it('at a switch with no run yet, writes the outline with the results it opened with', async () => {
     const before = snapshots()
     edit('Before')
     before.saved()
     await after(10_000)
     const opened = written()!
     before.close()
-    // The next session: opened, an edit, a quit within its quiet.
+    // The next session: opened, an edit, a switch within its quiet.
     const s = snapshots()
     await s.opened()
     edit('After')
@@ -470,6 +471,52 @@ describe('the snapshot’s cadence', () => {
     expect(quit.nodes[STEP]!.title).toBe('After')
     expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
     expect(quit.resultsSha256).toBe(opened.orgSha256)
+    s.close()
+  })
+
+  it('at quit, runs the searches again for what is due, and writes their results', async () => {
+    const s = snapshots()
+    edit('Before the run')
+    s.saved()
+    await after(10_000)
+    const first = written()!
+    // The task taken off its tag: the quit's run lists nothing.
+    ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
+    edit('After the run')
+    s.saved()
+    await after(3_000)
+    const quitting = s.finish(2_000)
+    await turns()
+    await quitting
+    const quit = written()!
+    expect(quit.nodes[STEP]!.title).toBe('After the run')
+    expect(quit.nodes[SEARCH]!.results).toBeUndefined()
+    expect(quit.resultsSha256).toBe(quit.orgSha256)
+    expect(quit.orgSha256).not.toBe(first.orgSha256)
+    // Nothing due: a second quit writes nothing.
+    vi.setSystemTime(Date.now() + 1_000)
+    await s.finish(2_000)
+    expect(written()!.writtenAt).toBe(quit.writtenAt)
+    s.close()
+  })
+
+  it('at quit, past its wait, writes the last run’s results', async () => {
+    const s = snapshots()
+    edit('Before the run')
+    s.saved()
+    await after(10_000)
+    const first = written()!
+    ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
+    edit('After the run')
+    s.saved()
+    // The wait runs out before the searches' first turn.
+    const quitting = s.finish(2_000)
+    vi.advanceTimersByTime(2_000)
+    await quitting
+    const quit = written()!
+    expect(quit.nodes[STEP]!.title).toBe('After the run')
+    expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(quit.resultsSha256).toBe(first.orgSha256)
     s.close()
   })
 
@@ -604,5 +651,33 @@ describe('a session’s snapshot', () => {
     expect(quit.orgSha256).toBe(hashText(readFileSync(org, 'utf8')))
     await after(120_000)
     expect(written().writtenAt).toBe(quit.writtenAt)
+  })
+
+  it('at quit, waits for its searches on the quit’s save, then closes', async () => {
+    const folder = join(root, 'workspace')
+    const org = join(folder, 'notes.org')
+    writeFileSync(org, WITH_SEARCH)
+    const file = join(folder, '.aleph', 'snapshot.json')
+    const written = () => JSON.parse(readFileSync(file, 'utf8')) as GraphSnapshot
+    const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+    s.open({ path: org, dir: folder, status: 'ready' })
+    session = s
+    await turns()
+    await after(10_000)
+    expect(written().nodes[SEARCH]!.results).toEqual([WRITE])
+
+    // The task taken off its tag a second before quitting.
+    removeTag(s.getCtx()!, WRITE, 'task')
+    await after(1_000)
+    const quitting = s.quit(2_000)
+    await turns()
+    await quitting
+    session = null
+    const quit = written()
+    expect(quit.nodes[WRITE]!.tags).toBeUndefined()
+    expect(quit.nodes[SEARCH]!.results).toBeUndefined()
+    expect(quit.resultsSha256).toBe(quit.orgSha256)
+    expect(quit.orgSha256).toBe(hashText(readFileSync(org, 'utf8')))
+    expect(s.getCtx()).toBeNull()
   })
 })

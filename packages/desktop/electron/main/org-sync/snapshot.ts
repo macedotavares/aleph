@@ -67,6 +67,9 @@ export const SNAPSHOT_QUIET_MS = 10_000
 /** How long after the first save it hasn't taken it waits at most. */
 export const SNAPSHOT_MAX_WAIT_MS = 60_000
 
+/** How long a quit waits for the snapshot's searches (the author's answer of 2026-10-21). */
+export const SNAPSHOT_QUIT_WAIT_MS = 2_000
+
 const KINDS: Record<BlockKind, true> = {
   search: true,
   code: true,
@@ -470,9 +473,10 @@ export interface SnapshotSession {
 
 /**
  * A session's snapshots: the timers, the run of the search results, and the
- * last run's results, which a quit writes again. Its timers belong to the
- * session and end with it. Nothing here throws: a snapshot that can't be
- * built or written is logged, and the next save tries again.
+ * last run's results, which a switch, or a quit past its wait, writes again.
+ * Its timers belong to the session and end with it. Nothing here throws: a
+ * snapshot that can't be built or written is logged, and the next save tries
+ * again.
  */
 export class SnapshotWriter {
   private timer: NodeJS.Timeout | null = null
@@ -519,9 +523,9 @@ export class SnapshotWriter {
   }
 
   /**
-   * At quit and at a switch, after the last save: what is due, now, with the
-   * last run's results. A save that didn't land leaves the snapshot as it
-   * was, for the next open to write.
+   * At a switch, and at the close a quit makes, after the last save: what is
+   * due, now, with the last run's results. A save that didn't land leaves the
+   * snapshot as it was, for the next open to write.
    */
   flush(): void {
     if (this.closed) return
@@ -535,6 +539,46 @@ export class SnapshotWriter {
       writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
+    }
+  }
+
+  /**
+   * At quit, after the last save: what is due, with its searches run again,
+   * the quit waiting `ms` for them at most; past that, the last run's
+   * results, as `flush` writes them. The close that follows stops a run
+   * still out.
+   */
+  async finish(ms: number): Promise<void> {
+    if (this.closed) return
+    this.disarm()
+    if ((this.first === null && !this.running) || this.session.pending()) return
+    const ctx = this.session.ctx()
+    if (ctx === null) return
+    let late = false
+    let timer: NodeJS.Timeout | undefined
+    const waited = new Promise<null>(resolve => {
+      timer = setTimeout(() => {
+        late = true
+        resolve(null)
+      }, ms)
+    })
+    try {
+      const snapshot = this.build(ctx)
+      if (snapshot === null) return
+      const stop = () => late || this.closed || this.session.ctx()?.db !== ctx.db
+      const results = await Promise.race([searchResults(ctx, snapshot, stop), waited])
+      // Closed meanwhile, or a reload replaced the index: the close writes
+      // the snapshot of the new one.
+      if (this.closed || (results === null && !late)) return
+      if (results !== null) {
+        this.results = results
+        this.resultsSha = snapshot.orgSha256
+      }
+      writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
+    } catch (err) {
+      console.error('[snapshot] the last snapshot could not be written:', err)
+    } finally {
+      clearTimeout(timer)
     }
   }
 

@@ -27,6 +27,10 @@ note and a task box (3).
 2. It carries every search node's results, so ✅ Tasks › Parked and the
    other 60 list on the phone what they list on the Mac.
 
+**Your answer, 2026-10-21**, after the build: the quit waits for the
+snapshot's searches, at most 2 s, with the app hidden at once; past that it
+writes the last run's results. Built in the commit after M2's.
+
 Settled in planning, from the mapping of 2026-10-20:
 
 - The snapshot is `.aleph/snapshot.json`, built whole from the writer's
@@ -207,10 +211,13 @@ together. Where it departs from the plan above:
   (`linkPieces`, `contentPieces`, `blockTitleText` and their kin);
   `render-links.ts` reads through it.
 - **When it's written** (`SnapshotWriter`): it also waits for a save on its
-  way, and a save during a run starts the next. At quit the process can't
-  wait for a search, so the snapshot carries the last run's results and
-  names the file they ran on (`resultsSha256`), and the next open runs them
-  again.
+  way, and a save during a run starts the next. At quit the app hides, and
+  the quit waits for the searches to run again on its save
+  (`SnapshotWriter.finish`, `SNAPSHOT_QUIT_WAIT_MS`, your answer of
+  2026-10-21), through the session's `quit`, which `before-quit` holds the
+  quit for once; a second Cmd+Q waits for the first. Past the wait, and at
+  a switch, the snapshot carries the last run's results and names the file
+  they ran on (`resultsSha256`), and the next open runs them again.
 - **The filer** (`electron/main/phone-captures.ts`): any `.json` in
   `captures/` is filed by its draft's id, so a sync's conflict copy lands
   once; a file a pass can't read twice unchanged is logged once and stays.
@@ -228,8 +235,10 @@ together. Where it departs from the plan above:
 
 ## Limits
 
-- At quit the search results are the last run's, up to a minute old; the
-  next open runs them again.
+- At a switch, and at a quit whose searches take longer than 2 s, the
+  search results are the last run's, up to a minute old; the next open runs
+  them again.
+- A logout or a shutdown while the quit waits is untested.
 - Each snapshot holds the main process for about 45 to 65 ms, the queries
   spread over turns of the event loop.
 - The phone should write its capture's id in lowercase, as Aleph's ids

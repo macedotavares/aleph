@@ -1,9 +1,9 @@
 // The phone's snapshot (M2, docs/plans/m2-snapshot-and-captures.md), in the
 // packaged app: the graph as the phone reads it, `.aleph/snapshot.json` in
 // the workspace folder, written 10 s after the open, 10 s after the last
-// save, and at quit. A row's text comes as runs, a list's rows in the
-// window's order, and a search node with its results: the phone never reads
-// the org file.
+// save, and at quit, which runs the searches again for its save. A row's
+// text comes as runs, a list's rows in the window's order, and a search node
+// with its results: the phone never reads the org file.
 
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -86,6 +86,9 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
     const quit = readSnapshot(ws.dir)!
     expect(quit.nodes[HOME]!.rows!.map(r => quit.nodes[r.id]!.title)).toContain('typed before quitting')
     expect(quit.orgSha256).toBe(sha256(orgText(ws.dir)))
+    // Its searches ran again on the quit's file (the author's answer of 2026-10-21).
+    expect(quit.resultsSha256).toBe(quit.orgSha256)
+    expect(quit.nodes[SEARCH]).toMatchObject({ results: [IDEA] })
   } finally {
     await ws.close()
   }

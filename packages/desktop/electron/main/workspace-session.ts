@@ -105,6 +105,11 @@ export interface WorkspaceSession {
   flush(): void
   /** Flush, then close the index and let the file go. */
   close(): void
+  /**
+   * At quit: the final save, then the phone's snapshot with its searches run
+   * again, waiting `ms` for them at most (M2), then close.
+   */
+  quit(ms: number): Promise<void>
 }
 
 interface OpenWorkspace {
@@ -727,7 +732,7 @@ export function createWorkspaceSession(
     void snapshots.opened()
   }
 
-  function flush(): void {
+  function finalSave(): void {
     if (current === null) return
     try {
       // A rename still being typed relabels before the final save
@@ -737,8 +742,23 @@ export function createWorkspaceSession(
     } catch (err) {
       console.error('[org] final sync failed:', err)
     }
+  }
+
+  function flush(): void {
+    if (current === null) return
+    finalSave()
     // The phone's snapshot, after the final save.
     current.snapshots.flush()
+  }
+
+  async function quit(ms: number): Promise<void> {
+    const quitting = current
+    if (quitting === null) return
+    finalSave()
+    // The phone's snapshot runs its searches again for that save (M2).
+    await quitting.snapshots.finish(ms)
+    // Unless a switch closed it meanwhile.
+    if (current === quitting) close()
   }
 
   function close(): void {
@@ -778,5 +798,6 @@ export function createWorkspaceSession(
     open,
     flush,
     close,
+    quit,
   }
 }

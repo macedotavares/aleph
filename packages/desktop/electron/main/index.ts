@@ -30,6 +30,7 @@ import { watchAttention } from './activity-attention.js'
 import { captureInFront, installQuickCapture, isCaptureWindow } from './capture-window.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
+import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
@@ -447,9 +448,27 @@ void app.whenReady().then(() => {
 })
 
 // One last synchronous write before exit, so the final second of edits is not
-// lost to the debounce; then the index closes and the file is let go.
-app.on('before-quit', () => {
-  session?.close()
+// lost to the debounce; then the phone's snapshot runs its searches again for
+// it, the app hidden and the quit held for them at most 2 s (M2); then the
+// index closes and the file is let go. A second Cmd+Q waits for the first.
+let quitHeld = false
+let quitReady = false
+app.on('before-quit', event => {
+  if (quitReady) {
+    session?.close()
+    return
+  }
+  event.preventDefault()
+  if (quitHeld) return
+  quitHeld = true
+  if (process.platform === 'darwin') app.hide()
+  else for (const win of BrowserWindow.getAllWindows()) win.hide()
+  void (session?.quit(SNAPSHOT_QUIT_WAIT_MS) ?? Promise.resolve())
+    .catch(err => console.error('[org] the quit could not close the workspace:', err))
+    .finally(() => {
+      quitReady = true
+      app.quit()
+    })
 })
 
 app.on('window-all-closed', () => {
