@@ -11,10 +11,13 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { executeSearchQuery } from './search.js'
 import { setBlockNote } from './blocks.js'
+import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const SEARCH = 'tx000000-0000-4000-a000-000000000001'
 const MEETING = 'tx000000-0000-4000-a000-000000000002'
+const LIST = 'tx000000-0000-4000-a000-000000000003'
+const UNDER = 'tx000000-0000-4000-a000-000000000004'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
 const SOURCE = `* Root
@@ -24,6 +27,10 @@ ${drawer(SEARCH, ':KIND: search\n')}*** Meeting with Lusomar
 ${drawer(MEETING)}Decidimos as acções da próxima semana
 *** Receita de bacalhau
 *** Shopping list
+*** A list
+${drawer(LIST)}**** Zanzibar, under the list
+${drawer(UNDER)}*** Zanzibar, on Home
+*** Zanzibar, on Home again
 ** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}`
 
@@ -66,5 +73,26 @@ describe('the Text criterion', () => {
       setBlockNote(ctx, MEETING, 'Trazer o portátil')
       expect(await run(ctx, text('portátil'))).toEqual(['Meeting with Lusomar'])
       expect(await run(ctx, text('próxima'))).toEqual([])
+    }))
+})
+
+describe('the rows of a block in the Trash', () => {
+  // The Trash names the trashed block alone; its rows leave the outline
+  // with it, and a search node lists none of them (2026-10-21).
+  it('are left out', () =>
+    withCtx(async (ctx) => {
+      expect(await run(ctx, text('zanzibar'))).toContain('Zanzibar, under the list')
+      trashBlock(ctx, LIST)
+      expect((await run(ctx, text('zanzibar'))).sort()).toEqual(['Zanzibar, on Home', 'Zanzibar, on Home again'])
+    }))
+
+  it('take no place in a node’s limit', () =>
+    withCtx(async (ctx) => {
+      // The row under the list is the newest edit, so the first fetch of two
+      // holds it; the node still lists two.
+      ctx.db.prepare('UPDATE blocks SET updated_at = (SELECT MAX(updated_at) FROM blocks) + 1000 WHERE id = ?').run(UNDER)
+      trashBlock(ctx, LIST)
+      const listed = (await executeSearchQuery(ctx, SEARCH, { filter: text('zanzibar'), limit: 2 })).map((r) => r.block.content)
+      expect(listed.sort()).toEqual(['Zanzibar, on Home', 'Zanzibar, on Home again'])
     }))
 })

@@ -14,6 +14,7 @@ import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
+import { liveAmong } from './library-filing.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -1118,11 +1119,22 @@ async function matchSearchQuery(
     bound.push(id)
   }
   bound.push(...params)
-  bound.push(fetchLimit)
 
   // Raw mode: the SELECT list repeats column names across `b` and `p`
   // (`id`, `created_at`), which an object-keyed row would collapse.
-  const rows = ctx.db.prepare(sql).raw().all(...bound) as unknown[][]
+  const select = ctx.db.prepare(sql).raw()
+  // What the outline holds (`liveAmong`): the rows of a block in the Trash
+  // go with it, though the Trash names it alone. Asked of the rows fetched;
+  // when it drops some from a full fetch, the fetch asks for that many more.
+  let rows: unknown[][] = []
+  for (let fetched = fetchLimit; ; ) {
+    const all = select.all(...bound, fetched) as unknown[][]
+    const live = liveAmong(ctx.db, all.map((row) => row[0] as string))
+    rows = all.filter((row) => live.has(row[0] as string))
+    if (rows.length >= fetchLimit || all.length < fetched) break
+    fetched += fetchLimit - rows.length
+  }
+  rows = rows.slice(0, fetchLimit)
 
   const results = rows.map((row) => {
     const placementCount = row[11] as number
