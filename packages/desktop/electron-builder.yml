@@ -48,7 +48,11 @@ npmRebuild: true
 
 mac:
   category: public.app-category.productivity
-  icon: build/icon.icns
+  # The Icon Composer icon, light, dark and tinted as macOS draws them
+  # (macOS 26 and later): compiled by Xcode's `actool` into the bundle's
+  # Assets.car, which needs Xcode 26 or later to build. The same run makes
+  # the .icns that macOS 25 and earlier show.
+  icon: build/icon.icon
   target:
     # Both targets on purpose. `zip` is what generates the update metadata;
     # dropping it to ship only a disk image forecloses auto-update later with
