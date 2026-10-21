@@ -773,7 +773,10 @@ and the move into iCloud Drive that ends it is the author's step.
    from iCloud Drive (its size and the time to write it measured in M2:
    2.78 MB, built and written in about 65 ms), whether its temporary file
    uploads too, and a capture file written on the phone reaching the Mac.
-   Needs Xcode and the Developer Program.
+   Needs Xcode and the Developer Program. Planned 2026-10-21
+   ([`plans/m1-spike.md`](./plans/m1-spike.md)): a copy of showoff in
+   iCloud Drive, the folder picked in Files, and its code the start of
+   `packages/mobile`.
 3. **M2 — The desktop half** (S–M, ✅ shipped 2026-10-21). The snapshot,
    `.aleph/snapshot.json`, and the filer of the phone's captures, built
    ahead of M1's phone half at the author's word; its write-up is archived
