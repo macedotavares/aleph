@@ -17,8 +17,10 @@ final class Navigator {
 
     init() {
         #if DEBUG
-        // `-AlephRoute <id>` opens on a node's page, to check it by screenshot.
+        // `-AlephRoute <id>` opens on a node's page, and `-AlephChooseFolder YES`
+        // with the folder's picker up, to check them by screenshot.
         if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = [.node(id)] }
+        if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
         #endif
     }
 
@@ -46,11 +48,6 @@ struct RootView: View {
                 }
                 return .systemAction
             })
-            .sheet(isPresented: $nav.capturing) {
-                CaptureSheet()
-                    .environment(graph)
-                    .presentationDetents([.medium, .large])
-            }
             .fileImporter(isPresented: $nav.choosingFolder, allowedContentTypes: [.folder]) { result in
                 switch result {
                 case .success(let url): folder.choose(url)
@@ -103,6 +100,12 @@ struct RootView: View {
                         }
                     }
             }
+            // Its own level: two presentations on one view can keep one from showing.
+            .sheet(isPresented: $nav.capturing) {
+                CaptureSheet()
+                    .environment(graph)
+                    .presentationDetents([.medium, .large])
+            }
         }
     }
 }
@@ -112,6 +115,7 @@ struct RootView: View {
 struct SidebarView: View {
     @Environment(Graph.self) private var graph
     @Environment(WorkspaceFolder.self) private var folder
+    @Environment(Navigator.self) private var nav
 
     var body: some View {
         if let s = graph.snapshot {
@@ -141,6 +145,11 @@ struct SidebarView: View {
                 }
             }
             .navigationTitle(folder.url?.lastPathComponent ?? "Aleph")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Workspace Folder", systemImage: "folder") { nav.choosingFolder = true }
+                }
+            }
             .refreshable { await graph.refresh() }
             .captureButton()
         }

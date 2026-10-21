@@ -20,6 +20,12 @@ never edits.
 desktop, which has no chevron: a row with content shows the desktop's
 disc behind its bullet while closed. The bullet's hit area is 44 pt wide.
 
+**As built, 2026-10-21**: the root list carries a folder button at its
+top right, which opens the folder's picker: switching from the spike's
+copy to showoff showed that Diagnostics hid it. The capture sheet sits on
+the navigation stack, apart from the picker, since two presentations on
+one view can keep one from showing.
+
 ## What a screen reads
 
 - **The graph** (`Graph.swift`): the decoded snapshot, read on the change
