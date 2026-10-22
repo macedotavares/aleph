@@ -375,16 +375,30 @@ export function createWorkspaceSession(
           unwritten = undefined
         }
       }
+      const how =
+        out.full === null
+          ? `${out.read} blocks and ${out.lists} child lists read, ${out.rendered} placements rendered`
+          : `everything rendered: ${out.full}`
+      if (text === lastWritten) {
+        // The text the file holds already: nothing is written, and no
+        // version, snapshot or semantic pass follows (E5,
+        // docs/efficiency-audit.md). The index is recorded as matching the
+        // file, and the folder's trash list follows the index.
+        recordOrgFile(db, text, written, build, Date.now(), unwritten)
+        captures.written()
+        copies.writeTrash()
+        dirty = false
+        if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
+        cutAtSave = false
+        console.log(`[org] nothing to write in ${Math.round(performance.now() - start)} ms (${how})`)
+        return
+      }
       try {
         commit(text, written, unwritten, by)
       } catch (err) {
         writer.reset('a write failed')
         throw err
       }
-      const how =
-        out.full === null
-          ? `${out.read} blocks and ${out.lists} child lists read, ${out.rendered} placements rendered`
-          : `everything rendered: ${out.full}`
       console.log(`[org] saved in ${Math.round(performance.now() - start)} ms (${how})`)
     }
 
@@ -640,6 +654,10 @@ export function createWorkspaceSession(
     // signal here, so file I/O never sits on the keystroke path.
     function requestOrgSync(): void {
       if (stopped) return
+      // A write that changed nothing the file holds leaves no trace: no mark,
+      // no save and no window told (E5, docs/efficiency-audit.md). An edit
+      // still waiting for its save keeps it asked for.
+      if (!dirty && !writer.changed()) return
       markDirty()
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => auditScope('org-save', () => {

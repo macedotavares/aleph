@@ -11,8 +11,13 @@
 // The triggers and their table are temporary: they live in the connection
 // that writes the index, need no migration, and go when it closes. A
 // rollback takes their rows with it.
+//
+// An update that changes no column records nothing, and the tables read
+// whole at every save record that they changed, so the session can tell a
+// write that changed nothing the file holds (`changed`): it then asks for no
+// save and tells no window (E5, docs/efficiency-audit.md).
 
-import type { Database } from 'better-sqlite3'
+import type { Database, Statement } from 'better-sqlite3'
 import { serialize, type OwnLinesCache, type SerializeData } from '@aleph/org'
 import { holdsRows, isAnchor } from '../org-file-state.js'
 import { SerializeModel } from './serialize-data.js'
@@ -20,6 +25,8 @@ import { SerializeModel } from './serialize-data.js'
 const CHANGES = 'temp.org_changes'
 /** Parents whose child lists changed: only these lists are read again. */
 const PARENTS = 'temp.org_changed_parents'
+/** The tables read whole that changed: they name no block, and stale the file. */
+const GLOBALS = 'temp.org_changed_globals'
 
 /**
  * The tables the writer reads per block, and the ids a row names: the block
@@ -54,6 +61,15 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['tag_clippings', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_children', r => [[`${r}.tag_id`, CHANGES], [`${r}.child_id`, CHANGES]]],
 ]
+/** The tables read whole at every save that name no block: the tags' bindings and the preamble. */
+const READ_WHOLE = ['tag_properties', 'org_preamble'] as const
+const EVENTS = ['insert', 'update', 'delete'] as const
+
+/** An update's condition: a column changed. One that writes what was there records nothing. */
+function whenChanged(db: Database, table: string): string {
+  const columns = db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table) as string[]
+  return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
+}
 
 /** Above this share of the index changed, a full read costs less than limited ones. */
 const FULL_READ_SHARE = 0.25
@@ -116,6 +132,7 @@ export class OrgWriter {
    */
   private readonly holds = new Map<string, boolean>()
   private coldReason = 'the first save of the session'
+  private anyChange: Statement | null = null
 
   constructor(private readonly db: Database) {}
 
@@ -124,11 +141,17 @@ export class OrgWriter {
     const db = this.db
     db.exec(`CREATE TABLE IF NOT EXISTS ${CHANGES} (id TEXT PRIMARY KEY)`)
     db.exec(`CREATE TABLE IF NOT EXISTS ${PARENTS} (id TEXT PRIMARY KEY)`)
+    db.exec(`CREATE TABLE IF NOT EXISTS ${GLOBALS} (name TEXT PRIMARY KEY)`)
+    const trigger = (table: string, event: (typeof EVENTS)[number], body: string) =>
+      db.exec(
+        `CREATE TEMP TRIGGER IF NOT EXISTS org_changes_${table}_${event} ` +
+          `AFTER ${event.toUpperCase()} ON main.${table} ${event === 'update' ? whenChanged(db, table) : ''} BEGIN ${body} END`,
+      )
     for (const [table, ids] of WATCHED) {
       for (const [event, rows] of [
-        ['INSERT', ['new']],
-        ['UPDATE', ['new', 'old']],
-        ['DELETE', ['old']],
+        ['insert', ['new']],
+        ['update', ['new', 'old']],
+        ['delete', ['old']],
       ] as const) {
         const inserts = rows
           .flatMap(r => ids(r))
@@ -140,24 +163,39 @@ export class OrgWriter {
               `AND NOT EXISTS (SELECT 1 FROM ${into} WHERE id = ${expr});`,
           )
           .join(' ')
-        db.exec(
-          `CREATE TEMP TRIGGER IF NOT EXISTS org_changes_${table}_${event.toLowerCase()} ` +
-            `AFTER ${event} ON main.${table} BEGIN ${inserts} END`,
-        )
+        trigger(table, event, inserts)
       }
     }
+    for (const table of READ_WHOLE) {
+      for (const event of EVENTS) {
+        trigger(table, event, `INSERT INTO ${GLOBALS} (name) SELECT '${table}' WHERE NOT EXISTS (SELECT 1 FROM ${GLOBALS} WHERE name = '${table}');`)
+      }
+    }
+    this.anyChange = db.prepare(
+      `SELECT EXISTS (SELECT 1 FROM ${CHANGES}) OR EXISTS (SELECT 1 FROM ${PARENTS}) OR EXISTS (SELECT 1 FROM ${GLOBALS})`,
+    ).pluck()
   }
 
   /** Stop recording; the connection may close after. */
   uninstall(): void {
-    for (const [table] of WATCHED) {
-      for (const event of ['insert', 'update', 'delete']) {
+    for (const table of [...WATCHED.map(([t]) => t), ...READ_WHOLE]) {
+      for (const event of EVENTS) {
         this.db.exec(`DROP TRIGGER IF EXISTS temp.org_changes_${table}_${event}`)
       }
     }
+    this.anyChange = null
     this.db.exec(`DROP TABLE IF EXISTS ${CHANGES}`)
     this.db.exec(`DROP TABLE IF EXISTS ${PARENTS}`)
+    this.db.exec(`DROP TABLE IF EXISTS ${GLOBALS}`)
     this.reset('the writer stopped')
+  }
+
+  /**
+   * Whether a write since the last render changed what the file holds. A
+   * writer not recording says so, since it can't tell.
+   */
+  changed(): boolean {
+    return this.anyChange === null || this.anyChange.get() === 1
   }
 
   /**
@@ -214,6 +252,7 @@ export class OrgWriter {
     const parents = db.prepare(`SELECT id FROM ${PARENTS}`).pluck().all() as string[]
     db.prepare(`DELETE FROM ${CHANGES}`).run()
     db.prepare(`DELETE FROM ${PARENTS}`).run()
+    db.prepare(`DELETE FROM ${GLOBALS}`).run()
 
     let full: string | null = null
     let read = changed.length

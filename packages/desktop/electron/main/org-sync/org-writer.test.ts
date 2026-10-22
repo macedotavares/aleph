@@ -511,6 +511,51 @@ describe('a tag change writes what it touches (P3)', () => {
   })
 })
 
+describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
+  it('records nothing for a write that changes nothing the file holds, and the rest as before', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      let asked = 0
+      const ctx: Ctx = { db, requestOrgSync: () => { asked++ } }
+      const writer = new OrgWriter(db)
+      writer.install()
+      writer.render()
+      expect(writer.changed()).toBe(false)
+      // Rows written as they were: an update, and an upsert of the same value.
+      db.prepare('UPDATE blocks SET content = content, updated_at = updated_at WHERE id = ?').run(STEP)
+      db.prepare('UPDATE placements SET position = position WHERE block_id = ?').run(STEP)
+      expect(writer.changed()).toBe(false)
+      // A day found asks for no save; a day made does.
+      getOrCreateDate(ctx, 2026, 9, 30)
+      expect(asked).toBe(0)
+      expect(writer.changed()).toBe(false)
+      getOrCreateDate(ctx, 2026, 10, 1)
+      expect(asked).toBe(1)
+      expect(writer.changed()).toBe(true)
+      expect(writer.render().text).toBe(serializeWorkspace(db))
+      expect(writer.changed()).toBe(false)
+      // A column changed is a change, as before.
+      updateBlock(ctx, STEP, 'A step, retold', null)
+      expect(writer.changed()).toBe(true)
+      writer.render()
+      // The tables read whole name no block, and still stale the file.
+      db.prepare('UPDATE tag_properties SET required = 1 - required WHERE tag = ?').run('task')
+      expect(writer.changed()).toBe(true)
+      expect(writer.render().text).toBe(serializeWorkspace(db))
+      db.prepare('INSERT OR REPLACE INTO org_preamble (id, text) VALUES (1, ?)').run('#+TITLE: Notes')
+      expect(writer.changed()).toBe(true)
+      expect(writer.render().text).toBe(serializeWorkspace(db))
+      expect(writer.changed()).toBe(false)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('a random walk over the same operations', () => {
   it('2,000 steps, each save equal to a full render', async () => {
     await withWorkspace(async (ctx, check) => {

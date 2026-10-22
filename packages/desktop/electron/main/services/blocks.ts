@@ -3563,13 +3563,15 @@ export function getOrCreateDate(
   const now = nowMs()
   const [yearText, monthText, dayText] = calendarHeadings(year, month, day)
 
-  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearText, now)
-  const monthId = findOrCreateCalendarChild(ctx.db, yearId, 2, monthText, now)
-  const dayId = findOrCreateCalendarChild(ctx.db, monthId, 3, dayText, now)
+  const yearNode = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearText, now)
+  const monthNode = findOrCreateCalendarChild(ctx.db, yearNode.id, 2, monthText, now)
+  const dayNode = findOrCreateCalendarChild(ctx.db, monthNode.id, 3, dayText, now)
 
-  ctx.requestOrgSync()
+  // A day found asks for no save. Asked at every find, every open and every
+  // visit to the Calendar wrote the whole file (E5, docs/efficiency-audit.md).
+  if (yearNode.made || monthNode.made || dayNode.made) ctx.requestOrgSync()
 
-  return { dayId, monthId, yearId }
+  return { dayId: dayNode.id, monthId: monthNode.id, yearId: yearNode.id }
 }
 
 /**
@@ -3581,17 +3583,17 @@ function localToday(): [number, number, number] {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
 }
 
-/** `depth`: 1 for a year, 2 for a month, 3 for a day. */
+/** `depth`: 1 for a year, 2 for a month, 3 for a day. `made`: it wasn't there. */
 function findOrCreateCalendarChild(
   db: Database,
   parentId: string,
   depth: number,
   heading: string,
   now: number,
-): string {
+): { id: string; made: boolean } {
   const existing = findCalendarChild(db, parentId, depth, heading)
   if (existing !== null) {
-    return existing
+    return { id: existing, made: false }
   }
   // Create new
   const blockId = randomUUID()
@@ -3604,7 +3606,7 @@ function findOrCreateCalendarChild(
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, parentId, nextPos, now)
-  return blockId
+  return { id: blockId, made: true }
 }
 
 /**
