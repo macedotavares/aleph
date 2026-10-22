@@ -120,7 +120,8 @@ before a release, as the tests are today, kept out of the build.
    fixed.
 3. **EA3 onward, the fixes**, in the ledger's order, a stage per group
    that shares code (refreshes, landings, whole-workspace reads,
-   background writes).
+   background writes). Planned 2026-10-22 in
+   [`efficiency-refactor.md`](./efficiency-refactor.md): EA3 to EA13.
 4. **The budgets**, from the counts once the fixes land.
 
 ## EA1, as built (2026-10-21)

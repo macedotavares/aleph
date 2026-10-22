@@ -67,10 +67,13 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E10 | One row's change renders the whole page | 1,257 renders | 1,257 | 1,257 | 1,855 | every open and close of a row |
 | E11 | Refreshes of everything | 219 calls an undo | 252 | 293 | 363 | undo, redo, restore, a capture, a reload, about 55 sites |
 | E12 | The semantic index's first build | 5 min of CPU | 27 min | 58 min | 2 h | once per workspace and model |
+| E13 | The semantic pass after every save reads every document | 0.14 s of CPU | 0.81 s | 1.43 s | 3.07 s | every save |
+| E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
-in the refactor plan that follows this ledger.
+in [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)
+(2026-10-22), which added E13 and E14 from EA2's own runs.
 
 ---
 
@@ -251,6 +254,37 @@ Its worker's CPU over the first build: 5 min at 6k, 27 min at 25k, 58 min
 at 50k, 2 hours at 100k; about 20 hours at 1,000,000 blocks. A product
 decision for the refactor plan.
 
+### E13 — The semantic pass after every save reads every document *(high)*
+
+Added 2026-10-22, in planning, from EA2's runs. A save is the semantic
+index's cue, and its pass builds every block's document, hashes each, and
+compares the hashes with the stored ones to find the few that changed. The
+worker's CPU after a one-word save: 0.14 / 0.81 / 1.43 / 3.07 s (`type a
+word, after`; `tag a row, after` the same), about 30 s a save at 1,000,000
+blocks. It runs in its own process, so no call waits on it; a core and the
+battery do.
+
+**Cause.** `semantic/indexer.ts` (`runPass`) through
+`services/semantic-documents.ts` (`listSemanticDocuments`, which walks every
+live block). **Fix**: the pass takes the save's change set, the blocks that
+changed and the documents that read them (a document holds the block's
+parent and grandparent, tags and fields); a whole pass only for a new model.
+**Test**: a one-word save embeds one document and reads a number of
+documents independent of the workspace.
+
+### E14 — A new build rebuilds the whole index *(high at scale)*
+
+Added 2026-10-22, in planning, from EA2's runs. The kept index opens with
+no load only for the build that loaded it (P1), so the first open after
+every update of the app builds the index again from the file: 3.6 / 4.6 /
+7.7 / 17.4 s busy, where the kept index opens in 2.2 / 2.8 / 3.2 / 5.5 s.
+Minutes at 1,000,000 blocks.
+
+**Cause.** `open-workspace.ts` (`openWorkspaceIndex`): the index's record
+names the build that wrote it. **Fix**: a rebuild when the load's rules
+change, or one in the background with the kept index serving; it reverses
+P1's rule, so it is put to the user in its stage.
+
 ---
 
 ## Measured and fine
@@ -285,16 +319,35 @@ decision for the refactor plan.
   inside their own measure.
 - Grown workspaces have no History: `pnpm grow-workspace` will grow one,
   for the Trash and History's costs at scale.
+- `busy` runs to the last work a gesture causes, its save included. The
+  target names the felt time, from the input to the last frame the gesture
+  changes; the probe will measure it beside `busy` (added 2026-10-22).
+- Memory isn't counted. Three things hold the whole workspace: the writer's
+  model and rendered lines, the snapshot's reads of every text, and the
+  semantic worker's vectors at 1.5 KB a block. The probe will read each
+  process's heap and resident memory at a gesture's end.
+- At rest the window isn't idle: over a minute with nothing pressed, 1.3 s
+  of CPU in the window and 2.6 s in the GPU process, at every size. What
+  runs is to find.
 
 ## How this ledger plugs into the plans
 
-The refactor plan takes these findings in groups that share code, each a
-stage with a counting test: the no-op writes (E5) and the Graph's tail
-(E3), first and small; the Trash's entries (E4); the whole-table
-statements (E2); reads per list, renders and narrowed refreshes (E9, E10,
-E11); incremental search and the snapshot as changes (E6, E1); the folder
-of org files and the reload per file (E7, E8). The decisions it raises
-(the Graph at 1,000,000 blocks, the semantic index's first build, what the
-files hold besides the graph, a second Mac, the logs per device) go to the
-user before code. The budgets (`pnpm test:budgets`) come last, from the
-counts the fixes reach.
+The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)
+(2026-10-22), takes these findings in groups that share code, each a stage
+with a counting test:
+
+| Stage | Findings |
+|---|---|
+| EA3 — Nothing for nothing | E5, E3's plain half, History's wait (E1), the probe's gaps |
+| EA4 — The Trash from the index | E4 |
+| EA5 — Statements that read what they need | E2 |
+| EA6 — Every write says what it changed | E11, E9, E10 |
+| EA7 — Search kept current, and the phone's own store | E6, E1 |
+| EA8 — The semantic index by change | E13, E12 |
+| EA9 — Long lists by window | the lists that grow without bound |
+| EA10 — A reload that takes what changed | E8, E14 |
+| EA11 — The folder of org files | E7, the idle check |
+| EA12 — The Graph at a million | E3 |
+| EA13 — The budgets | `pnpm test:budgets`, and a run at 1,000,000 blocks |
+
+The decisions it raises go to the user before code, in its Decide first.

@@ -47,12 +47,12 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day, and TQ2, its meaning hops, on 2026-10-20, and TQ3, the trail node and Keep, the same day. TQ4, Y found by meaning in Connect…'s picker, shipped the same day; the blocks between X and Y are parked. TQ5, the answer in a helper pane as the trail's own rows, joined and shipped the same day at the author's word, and ended TQ. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. |
-| **2 — Mobile companion** | Started 2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, its first stage, shipped the same day, and M2, the desktop half, on 2026-10-21, ahead of M1's phone half. M1, the spike, M3, read, and M4, capture, shipped together on 2026-10-21 at the author's word (read and capture in five hours), and showoff moved into iCloud Drive the same evening, which ended V2. M5, search, is next. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day, and TQ2, its meaning hops, on 2026-10-20, and TQ3, the trail node and Keep, the same day. TQ4, Y found by meaning in Connect…'s picker, shipped the same day; the blocks between X and Y are parked. TQ5, the answer in a helper pane as the trail's own rows, joined and shipped the same day at the author's word, and ended TQ. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. The efficiency audit, EA1 and EA2, measured every gesture up to 100,000 blocks on 2026-10-21; its refactor, EA3 to EA15, planned 2026-10-22, goes ahead of everything else. |
+| **2 — Mobile companion** | Started 2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, its first stage, shipped the same day, and M2, the desktop half, on 2026-10-21, ahead of M1's phone half. M1, the spike, M3, read, and M4, capture, shipped together on 2026-10-21 at the author's word (read and capture in five hours), and showoff moved into iCloud Drive the same evening, which ended V2. M5, search, was next; on 2026-10-22 it folded into M6, the phone a peer of the CRDT, which with M7, editing on the phone, follows the efficiency refactor. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
-| **4 — Multiplayer** | Not planned. Decide-first list only. |
+| **4 — Multiplayer** | Not planned. Decide-first list; its CRDT (Loro, pending EA7) and sync between your own devices answered 2026-10-22, built in phase 1's EA13. |
 | **5 — Federation** | Not planned. Decide-first list only. |
-| **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R4, R6, R12 open; R9 found shipped. [`design-system.md`](./design-system.md): D8 open; D10 decided 2026-10-09, to do. Both run alongside phase 1. |
+| **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R4, R6, R12 open; R9 found shipped. [`design-system.md`](./design-system.md): D8 open; D10 decided 2026-10-09, to do. [`efficiency-audit.md`](./efficiency-audit.md): E1 to E14 open, their fixes the EA stages. All three run alongside phase 1. |
 
 The Parts this roadmap used until 2026-09-29 are mapped to phases under
 [Former Parts](#former-parts).
@@ -151,7 +151,9 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → DT1 ✅ → DT2 ✅ → DT3 ✅ → E1 ✅ → K1 ✅ → K2 ✅ → TV1 ✅ → ST1 ✅ → V1 ✅ → FD ✅ → MD1 ✅ → MD2 ✅ → MD3 ✅
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
-→ TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅ → VZ3
+→ TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
+→ EA1 ✅ → EA2 ✅ → EA3 → EA4 → EA5 → EA6 → EA7 → EA8 → EA9 → EA10 → EA11 → EA12 → EA13 → EA14 → EA15
+→ (phase 2's M6 and M7) → VZ3
 ```
 
 Rationale:
@@ -212,6 +214,13 @@ Rationale:
   the author's word, after using Connect…: it goes before VZ3, since it
   reworks what TQ1 and TQ3 built while they are fresh (✅ shipped
   2026-10-20).
+- **The efficiency refactor ahead of everything else** (added
+  2026-10-22): EA3 to EA15 ([EA](#ea--a-million-blocks)), at the author's
+  word of 2026-10-21, the refactor of whatever the audit shows is needed
+  once it is planned. Phase 2's M6 and M7 follow it, by the author's answer
+  of 2026-10-22, and VZ3 waits for them, as it waited for M1 to M4
+  (Claude's reading of those answers, 2026-10-22); EA10 reworks the
+  visible-rows model VZ3 stands on.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -286,7 +295,9 @@ linear:
 | A tag deleted | linear in its carriers: 671 ms for 7,500 (P3) |
 
 **Goal**: such a workspace opens in about a second, and a read or a write
-costs what it touches.
+costs what it touches. Taken further on 2026-10-21 by EA's target, a
+million blocks with every gesture a quarter of a second
+([EA](#ea--a-million-blocks)).
 
 **Stages**:
 1. **P1 — The index outlives the launch** (✅ shipped 2026-09-30). One
@@ -314,6 +325,9 @@ half, for a Library of that size: a page of 5,000 rows opens in 157 ms on
   top-level node or per year. Emacs, git and sync services all feel it.
   **Answered 2026-10-05: one file.** P2's plan is
   [`plans/p2-saves-write-what-changed.md`](./plans/p2-saves-write-what-changed.md).
+  **Reversed 2026-10-21: a folder of `.org` files**, put again with the
+  numbers at a million blocks (a file of about 390 MB, rewritten and
+  uploaded at every save); built in EA12.
 - P3's derived field rows, or stored rows written set-based. **Answered
   2026-10-05: derived.** A tag field hidden on one block is written
   (`:HIDDEN:`). P3's plan is
@@ -322,6 +336,48 @@ half, for a Library of that size: a page of 5,000 rows opens in 157 ms on
   block, by design (live templates). **Answered 2026-10-05: keep, written
   set-based.** Keep, or copy a row onto a block when
   it is first edited there.
+
+### EA — A million blocks
+
+From the efficiency audit (EA1 and EA2, 2026-10-21,
+[`plans/efficiency-audit.md`](./plans/efficiency-audit.md)), whose ledger
+is [`efficiency-audit.md`](./efficiency-audit.md): every read and write a
+gesture makes that its work doesn't need, measured at four sizes up to
+100,000 blocks. The author's answers of 2026-10-21 set the target:
+**1,000,000 blocks, every gesture a quarter of a second or less**; a folder
+of `.org` files; the phone always current; live search by change; all of it
+designed for two writers. The refactor's plan, with the author's answers of
+2026-10-22 to its eight questions, is
+[`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md).
+
+| Stage | What | Size | Status |
+|---|---|---|---|
+| EA1 | The counters and the probe | M | ✅ shipped 2026-10-21 |
+| EA2 | The measure, and the ledger | M | ✅ shipped 2026-10-21 |
+| EA3 | Nothing for nothing: no-op writes, the Graph at rest, History off the event loop, the probe's gaps | S–M | |
+| EA4 | The Trash from the index, its rows in `.aleph/trash.org` | M | |
+| EA5 | Statements that read what they need: links kept on write, liveness per id, search from an index | L | |
+| EA6 | Every write says what it changed: change sets, narrowed refreshes, one read per list | L | |
+| EA7 | The CRDT, measured: Loro at a million blocks on the Mac and the iPhone | M | |
+| EA8 | Search kept current | L | |
+| EA9 | The semantic index by change, int8 vectors, the GPU measured | M–L | |
+| EA10 | Long lists by window | M–L | |
+| EA11 | A reload that takes what changed; a new build keeps the index | L | |
+| EA12 | The folder of org files, the drawer trimmed | XL | |
+| EA13 | Devices in sync through the CRDT, a second Mac included | XL | |
+| EA14 | The Graph at a million: a neighbourhood | M–L | |
+| EA15 | The budgets, and a run at a million blocks | M | |
+
+**Decided 2026-10-22** (the plan's Decide first): the Trash's rows in
+`.aleph/trash.org`; a CRDT holds the truth between devices now, Loro
+pending EA7's measure, the org files its projection; the phone edits in
+phase 2 through its own log, as a full peer holding the document (M6, M7);
+semantic vectors as int8, a GPU path measured; Org kept; the drawer
+trimmed, `:UPDATED:` only when it differs and `:CREATED:` carried by the
+UUIDv7 ids of new rows; the Graph opens on a neighbourhood, which brings
+the local graph back. Put in their stages: the document's shape (EA7), when
+a new build rebuilds (EA11), what one file holds (EA12), and vectors shared
+between Macs (EA9).
 
 ### Verification template (T and X stages)
 
@@ -650,11 +706,14 @@ layer the brief proposed is parked.
 
 **Goal.** Aleph in the pocket, kept slim: read any node of the graph, follow
 its links, search, and capture into today's day node. The phone edits
-nothing else.
+nothing else until M7, which makes it an editor as a peer of the CRDT
+(2026-10-22, the efficiency refactor's questions 3 and 4).
 
 **Decided (2026-09-29).**
 - **The whole graph, read-only.** Browse from Home, the Calendar and the
   Library; follow links and mentions; see tags, fields and notes.
+  Reversed for phase 2 on 2026-10-22: the phone edits, as a full peer of
+  the CRDT, in M6 and M7, after the efficiency refactor.
 - **The inbox is today's day node.** A capture lands under the day it was
   made, the way Tana and Logseq capture. Sorting captures means moving rows
   off the day node, on the desktop.
@@ -663,7 +722,9 @@ nothing else.
   Captures go to files of their own in the same folder, one per capture
   (question 1), and the desktop files each one under its day. The org file
   keeps a single writer, the sync service has no conflict to resolve, and
-  nothing here is thrown away when phase 4 brings its own sync.
+  nothing here is thrown away when phase 4 brings its own sync. Holds after
+  2026-10-22: the phone writes its CRDT updates to a file of its own, the
+  Macs write the org files, and the snapshot retires with M6.
 - **Native SwiftUI.** A read-only SwiftUI outline is a second renderer of
   blocks: a documented exception to CLAUDE.md rule §10, kept small because
   it never edits. The JS parser in JavaScriptCore, decided with it, gave way
@@ -729,6 +790,9 @@ nothing else.
    capture. Flagged 2026-10-07 by the comparison with other tools, where
    all four edit on the phone. The desktop stays the org file's one
    writer; editing on the phone comes back with phase 4's sync.
+   **Reversed 2026-10-22**: the phone edits in phase 2, right after the
+   efficiency refactor, through its own log as a full peer of the CRDT
+   (`plans/efficiency-refactor.md`, questions 2 to 4; M6, M7).
 8. **How the graph reaches the phone** (raised 2026-10-14, from the notes'
    three ways): answered 2026-10-14, a fourth way. After each save the
    desktop writes a snapshot of the graph into the synced folder: JSON,
@@ -740,7 +804,9 @@ nothing else.
    contract between the two apps. The cost: the phone sees the graph as of
    the desktop's last save, so an edit made in Emacs while Aleph is closed
    reaches it once Aleph opens. The snapshot holds no lock and is no live
-   database, so CLAUDE.md's rule for the folder holds.
+   database, so CLAUDE.md's rule for the folder holds. **Superseded by M6**
+   (2026-10-22): the phone holds the CRDT document and builds its store
+   from it; until then EA8 keeps the snapshot's searches current.
 9. **What the workspace folder carries** (raised 2026-10-14: a move into
    iCloud gives the folder a new path, and its app data is keyed by the
    path, `workspace-index.ts`): answered 2026-10-14, everything the user
@@ -783,8 +849,19 @@ showed the setup works: `iCloud Drive/showoff`, with a link at
    is [`plans/m3-read.md`](./plans/m3-read.md).
 5. **M4 — Capture, phone half** (S, ✅ shipped 2026-10-21). Archived with
    M1; the plan is [`plans/m4-capture.md`](./plans/m4-capture.md).
-6. **M5 — Search** (S–M). Keyword search: an FTS5 index the phone builds
-   from the snapshot, with the desktop's accent fold.
+6. **M5 — Search** (S–M). Keyword search: an FTS5 index the phone builds,
+   with the desktop's accent fold. Folded into M6 on 2026-10-22, Claude's
+   call from the answers that make the phone a peer: its index lives in the
+   store M6 builds from the document.
+7. **M6 — The phone a peer** (L–XL, added 2026-10-22). After the efficiency
+   refactor: the CRDT document on the phone (EA7 measures it there), the
+   phone's store built from it, keyword search in that store, its search
+   nodes run there, and the snapshot retired. Its plan settles how the
+   phone runs a search node and its clauses by meaning.
+8. **M7 — Editing on the phone** (L, added 2026-10-22). The SwiftUI outline
+   edits, and the phone's operations go into its own file in the folder;
+   new rows take UUIDv7 ids. Rule §10's exception for the SwiftUI outline
+   widens, and M3's checklist with it.
 
 ---
 
@@ -1026,11 +1103,17 @@ mechanism, a CRDT (Yjs or Automerge), and nothing more is planned.
   shared subtree is a second one. Either the org file becomes a projection
   of it on each collaborator's disk, or shared subtrees live outside the org
   file. Either answer amends that rule, so it gets its own decision.
+  **Answered for your own devices, 2026-10-22**: a CRDT holds the truth and
+  the org files are its projection (EA13); a subtree shared with another
+  person stays this phase's question.
 - **The author's own devices.** Whether the same machinery becomes sync
   between the author's devices, retiring phase 2's capture files, or the
   capture files stay as the offline path. `TASKS.md`'s "Sync between your
-  own devices" waits for this phase (2026-10-08).
-- **Yjs or Automerge.**
+  own devices" waits for this phase (2026-10-08). **Answered 2026-10-22**:
+  the same machinery, built in EA13; the capture files fold into the
+  phone's own log (M6, M7).
+- **Yjs or Automerge.** **Loro, 2026-10-22**, pending EA7's measure at a
+  million blocks, with Automerge measured beside it if Loro misses.
 - **Where changes travel**: through the publishing instance
   (`packages/api`), peer to peer, or a relay. CLAUDE.md rule §9 (no
   server-side in-memory shared state) binds any relay.
@@ -1197,8 +1280,8 @@ its answer, and no gap carries `[ASK FIRST]` any more.
   once Claude's third pick here, shipped 2026-10-07.
 - **Phase 4**: sync between the author's devices.
 - **Parked**, each with what brings it back: tables, math, diagrams,
-  formulas and rollups, find and replace, the local graph and its filters,
-  reminders, the web clipper, plugins, the API's reading and writing part,
+  formulas and rollups, find and replace, the local graph and its filters
+  (the local graph back on 2026-10-22, in EA14), reminders, the web clipper, plugins, the API's reading and writing part,
   vim mode, themes and custom CSS, cover images, links in notes, T5, T8's
   views, and generative AI.
 
@@ -1310,6 +1393,18 @@ Settled questions, kept here so they aren't relitigated:
 - **A property value can hold children**, and a value several blocks
   share is a clone under the outline's clone rules. Joins phase 1 in FD.
   *(2026-10-09)*
+- **Scale, again: a million blocks**, every gesture a quarter of a second
+  or less; a folder of `.org` files, reversing P2's one file; the phone
+  always current, and live search by change. The efficiency audit's
+  answers; see [EA](#ea--a-million-blocks). *(2026-10-21)*
+- **A CRDT holds the truth between devices** (Loro, pending EA7), the org
+  files its projection; the phone a full peer that edits in phase 2 (M6,
+  M7), reversing phase 2's question 7; Org kept; the drawer trimmed, with
+  `:CREATED:` carried by the UUIDv7 ids of new rows; the Trash's rows in
+  `.aleph/trash.org`; semantic vectors as int8; the Graph on a
+  neighbourhood. See [EA](#ea--a-million-blocks) and
+  [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md).
+  *(2026-10-22)*
 
 ---
 
