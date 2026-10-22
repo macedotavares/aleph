@@ -207,10 +207,15 @@ test('the gestures', async () => {
     await step('ten seconds idle, profiled', () => pause(s.page, 10_000), { quiet: 500, profile: true })
     // The Graph last: its layout held the window for minutes after it at the
     // larger sizes, inside the gestures that followed (E3). Leaving it is a
-    // gesture of its own, the ten seconds after it included.
+    // gesture of its own, the ten seconds after it included. Home is pressed
+    // where it sits, as a person's click arrives: a locator's click first
+    // waits for frames, and a tick of the layout holds one a second and a
+    // half at 25,000 blocks.
+    const home = await s.page.locator('.sidebar-item-label', { hasText: 'Home' }).first().boundingBox()
     await step('the Graph', () => gotoSection(s.page, 'Graph'))
     await step('leaving the Graph', async () => {
-      await gotoSection(s.page, 'Home')
+      if (home === null) throw new Error('no Home in the sidebar')
+      await s.page.mouse.click(home.x + home.width / 2, home.y + home.height / 2)
       await pause(s.page, 10_000)
     })
     await s.relaunch()

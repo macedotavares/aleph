@@ -1,5 +1,5 @@
 import { displayTagName } from '@aleph/shared'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   forceCollide,
   forceLink,
@@ -267,9 +267,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const [buildTick, setBuildTick] = useState(0)
   const needsBuildRef = useRef(false)
   // Hidden, the scene rests; shown, it goes on (the build effect's `rest`).
-  // A rebuild due at this show makes a scene of its own instead.
+  // A rebuild due at this show makes a scene of its own instead. At the
+  // commit that hides the view, before the next frame: at 25,000 blocks a
+  // tick of the layout holds the window a second and a half, and an effect
+  // after the paint let another start.
   const restRef = useRef<((rest: boolean) => void) | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!shown) restRef.current?.(true)
     else if (!needsBuildRef.current) restRef.current?.(false)
   }, [shown])

@@ -29,6 +29,10 @@ test('leaving the Graph while its layout settles stops it, and coming back goes 
   try {
     await gotoSection(page, 'Graph')
     await waitForGraph(page)
+    // A settling run on cue: the first layout ends a second after the
+    // build, and a flipped switch starts another (it re-arranges the graph).
+    await expect.poll(async () => (await graphScene(page)).settling, { timeout: 15_000 }).toBe(false)
+    await page.locator('.graph-control-row', { hasText: 'Show tags' }).click()
     expect((await graphScene(page)).settling).toBe(true)
 
     // Left mid-layout: nothing moves while the view hides.
