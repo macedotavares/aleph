@@ -123,12 +123,22 @@ async function launch(userData: string, log: string[]): Promise<{ app: ElectronA
     env: { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_AUDIT: '1' } as Record<string, string>,
     timeout: 600_000,
   })
+  const now = () => new Date().toISOString().slice(11, 23)
+  // The app's own lines are kept with the run, and printed as they come, so
+  // a run that dies says where.
   const keep = (chunk: Buffer) => {
-    for (const line of chunk.toString().split('\n')) if (LOGGED.test(line)) log.push(`${new Date().toISOString().slice(11, 23)} ${line}`)
+    for (const line of chunk.toString().split('\n')) {
+      if (!LOGGED.test(line)) continue
+      log.push(`${now()} ${line}`)
+      console.log(`${now()} ${line}`)
+    }
   }
   app.process().stdout?.on('data', keep)
   app.process().stderr?.on('data', keep)
+  app.process().on('exit', (code, signal) => console.log(`${now()} [probe] the app exited (${code ?? signal})`))
   const page = await app.firstWindow()
+  page.on('crash', () => console.log(`${now()} [probe] the window crashed`))
+  page.on('close', () => console.log(`${now()} [probe] the window closed`))
   await page.waitForSelector('.sidebar-item-label', { timeout: 600_000 })
   return { app, page }
 }
