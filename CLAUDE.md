@@ -161,7 +161,9 @@ workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`). The tras
 its blocks' rows in the index across opens, and as Org in `.aleph/trash.org`, each entry
 written as the org file writes the block where it stood, with `:TRASHED:` and the places
 it held; a rebuild loads it with the org file, and a session writes it before the org
-file (EA4, `docs/plans/ea4-trash-from-the-index.md`).
+file. A row that hangs only under a trashed block has a trash row of its own naming that
+block (`root_id`, settled by `settleTrashHeld`), so every statement that leaves the trash
+out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`).
 The phone reads the graph from `.aleph/snapshot.json`, which the desktop writes once its
 saves settle, and sends each capture as `captures/<id>.json`, which the desktop files
 under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).

@@ -438,9 +438,10 @@ Takes E4, by question 1's answer.
 - A rebuild seeds the index from it, as V2 seeds the trash list
   (`open-workspace.ts`). `kept-index.test.ts` holds the kept index equal to
   a load of the org file and the trash file.
-- `listTrashEntries` (`services/trash-view.ts:191`) lists from the index, by
-  window; `reviveTrashed`, its reads of History and `lostIds` go. Restore,
-  Delete for good and Empty trash work on the index and the file.
+- `listTrashEntries` (`services/trash-view.ts:191`) lists from the index;
+  its window comes with EA10's (your answer of 2026-10-22). `reviveTrashed`,
+  its reads of History and `lostIds` go. Restore, Delete for good and Empty
+  trash work on the index and the file.
 - `scripts/backlog.ts` adds a trashed row's Org with its id
   (`addToTrashFile`). Showoff's `trash.json` is converted once, by a script
   that reads its rows from History.
@@ -614,6 +615,11 @@ the Trash; and the ledger's "a day's page grows with the years".
   lacks.
 - VZ3 (nested windows inside a day, branch `vz3-nested-windows`) works on
   the same model, and is planned with this stage's in view.
+- **Paging is acceptable** where a window can't be had: a page of rows, the
+  next a press away, as many apps do. Your answer of 2026-10-22, asked in
+  EA4 about the Trash's window: "that would be acceptable anywhere if there
+  was no other alternative. many apps do that. in trash, especially, i'd be
+  ok with it."
 
 **Test**: opening the Library at 100k reads a number of rows independent of
 its length; scrolling to its end reads the windows it shows.

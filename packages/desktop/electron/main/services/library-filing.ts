@@ -60,15 +60,19 @@ export function liveBlocks(db: Database): Set<string> {
 
 /**
  * Those of `ids` that `liveBlocks` holds, read upward from each: a block out
- * of the trash with a place under a live block, or the value of one. The
- * Trash names a trashed block alone, and its rows leave the outline with it,
- * so a search that asks "not in the trash" lists them; it asks this of its
- * few hits, where the whole workspace's read costs a keystroke 9 ms on
- * showoff (2026-10-21).
+ * of the trash with a place under a live block, or the value of one. A
+ * search asks this of its few hits, where the whole workspace's read costs a
+ * keystroke 9 ms on showoff (2026-10-21). Since EA4 the trash holds the rows
+ * under a trashed block too (`trash-held.ts`), whose settle asks it of the
+ * trash's `entries` alone, the rows it holds not yet settled.
  */
-export function liveAmong(db: Database, ids: readonly string[]): Set<string> {
-  return liveAmongAsking(db, ids, new Set())
+export function liveAmong(db: Database, ids: readonly string[], trash: 'all' | 'entries' = 'all'): Set<string> {
+  return liveAmongAsking(db, ids, new Set(), trash === 'all' ? TRASHED : TRASH_ENTRIES)
 }
+
+/** The blocks the trash holds, and its entries alone. */
+const TRASHED = 'SELECT block_id FROM trash'
+const TRASH_ENTRIES = 'SELECT block_id FROM trash WHERE root_id IS NULL'
 
 /**
  * Up by places first, which settles nearly every hit at once; then, for a
@@ -78,15 +82,15 @@ export function liveAmong(db: Database, ids: readonly string[]): Set<string> {
  * picker's query on showoff. `asking` holds the blocks a caller up the
  * stack is settling, so a cycle of values settles as dead.
  */
-function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlySet<string>): Set<string> {
+function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlySet<string>, trashed: string): Set<string> {
   const live = new Set<string>()
   if (ids.length === 0) return live
   const up = statement(
     db,
     'WITH RECURSIVE up(start, id) AS (' +
-      'SELECT value, value FROM json_each(?) WHERE value NOT IN (SELECT block_id FROM trash) ' +
+      `SELECT value, value FROM json_each(?) WHERE value NOT IN (${trashed}) ` +
       'UNION SELECT u.start, p.parent_id FROM up u CROSS JOIN placements p ON p.block_id = u.id ' +
-      'WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (SELECT block_id FROM trash)' +
+      `WHERE p.parent_id IS NOT NULL AND p.parent_id NOT IN (${trashed})` +
       ') SELECT start, id FROM up',
   ).all(JSON.stringify(ids)) as Array<{ start: string; id: string }>
   const reachedBy = new Map<string, string[]>()
@@ -101,10 +105,10 @@ function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlyS
     db,
     'SELECT v.ref_block_id AS value, bp.block_id AS holder FROM block_property_values v ' +
       'JOIN block_properties bp ON bp.id = v.property_id ' +
-      'WHERE v.ref_block_id IN (SELECT value FROM json_each(?)) AND bp.block_id NOT IN (SELECT block_id FROM trash)',
+      `WHERE v.ref_block_id IN (SELECT value FROM json_each(?)) AND bp.block_id NOT IN (${trashed})`,
   ).all(JSON.stringify(open)) as Array<{ value: string; holder: string }>
   if (holders.length === 0) return live
-  const liveHolders = liveAmongAsking(db, [...new Set(holders.map((h) => h.holder))], new Set([...asking, ...open]))
+  const liveHolders = liveAmongAsking(db, [...new Set(holders.map((h) => h.holder))], new Set([...asking, ...open]), trashed)
   for (const { value, holder } of holders) {
     if (liveHolders.has(holder)) for (const start of reachedBy.get(value) ?? []) live.add(start)
   }

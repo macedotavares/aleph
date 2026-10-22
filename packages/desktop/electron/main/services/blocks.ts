@@ -81,6 +81,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarOrder, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling } from './library-filing.js'
+import { settleTrashHeld } from './trash-held.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
@@ -612,29 +613,14 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
   // Every former carrier is filed on the rule's other terms now.
   reconcileLibraryFiling(ctx, ...carriers)
 
-  // The tag block and everything under it — `Fields`, `Template`, and the
-  // binding rows inside them. Trashing only the root would leave their
-  // placements pointing at a trashed parent: invisible in the org file,
-  // because the serializer walks down from Root and never reaches them, but
-  // still sitting in SQLite until the next full load drops them.
+  // The tag block to the trash, and with it what hangs only under it, its
+  // `Fields` and `Template` (`settleTrashHeld`, EA4). A field its `Fields`
+  // binds lives under Properties and stays: until 2026-10-22 the delete
+  // walked every placement under the tag, a binding's among them, and took
+  // the fields it bound into the trash.
   if (tagBlockId !== null) {
-    const frontier = [tagBlockId]
-    const seen = new Set<string>()
-    for (;;) {
-      const id = frontier.pop()
-      if (id === undefined) break
-      if (seen.has(id)) continue
-      seen.add(id)
-      const children = db
-        .prepare('SELECT block_id FROM placements WHERE parent_id = ?')
-        .pluck()
-        .all(id) as string[]
-      frontier.push(...children)
-    }
-    const insertTrash = db.prepare(
-      'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)',
-    )
-    for (const id of seen) insertTrash.run(id, now)
+    db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(tagBlockId, now)
+    settleTrashHeld(db)
   }
 
   // The boxes the tag gave go, unless another tag makes the block a task (T9).

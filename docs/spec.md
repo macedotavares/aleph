@@ -2038,8 +2038,13 @@ minute) and a `:TRASHED_FROM:` line for each place it held: the parent and
 the row before it there. A rebuild loads it with the org file, each entry
 put back under its parent, still trashed, so another Mac or a moved folder
 lists and restores the same blocks. A trashed tag is written as a tag and a
-trashed field as a definition, each an entry of its own. A block stays
-until it is deleted for good or the trash is emptied. "The trash is empty"
+trashed field as a definition, each an entry of its own. Every row that
+hangs only under a trashed block is held with it, a trash row of its own
+naming its entry, so References, reference counts, inverse relations and
+the Graph leave it out as the outline does, and Restore brings it back with
+the entry. Deleting a tag holds its Fields and Template, and leaves the
+fields they bind. A block stays until it is deleted for good or the trash
+is emptied. "The trash is empty"
 shows only once the list is known empty.
 
 - **Restore** puts the block back under the parent it had, at its place, as
@@ -4018,7 +4023,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `block_views` | a list's view: its sort, its group's field, whether it hides done tasks (V1) |
 | `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
 | `org_preamble` | the lines before the first heading |
-| `trash` | trashed block IDs and when; their rows stay across opens, and a rebuild loads them from `.aleph/trash.org` (EA4, §8.1) |
+| `trash` | trashed block IDs and when, and for a row held with a trashed block, that block (`root_id`); their rows stay across opens, and a rebuild loads them from `.aleph/trash.org` (EA4, §8.1) |
 | `graph_node_positions` | graph layout; survives the rebuild |
 | `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |
 | `org_unwritten` | the blocks that write left out of both files, dropped at the next open (P1, EA4) |

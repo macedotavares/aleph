@@ -350,7 +350,11 @@ describe('opening a workspace', () => {
       expect(path).toBe('kept')
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
       expect(contentOf(db, 'child-1')).toBe('Under the note')
-      expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([NOTE])
+      // The note is the entry, and the row under it is held with it.
+      expect(db.prepare('SELECT block_id, root_id FROM trash ORDER BY root_id IS NOT NULL').all()).toEqual([
+        { block_id: NOTE, root_id: null },
+        { block_id: 'child-1', root_id: NOTE },
+      ])
       expect(db.prepare('SELECT COUNT(*) FROM org_unwritten').pluck().get()).toBe(0)
       expect(readFileSync(org, 'utf8')).not.toContain(NOTE)
       expect(trashText(org)).toContain(':ID: child-1')

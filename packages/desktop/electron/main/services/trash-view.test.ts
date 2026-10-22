@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock } from './blocks.js'
-import { createPlacement, getChildren } from './placements.js'
+import { countBlockMentions, createPlacement, getBlockReferences, getChildren } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, listTrashEntries } from './trash-view.js'
 import { setAssetWidth } from './asset-widths.js'
@@ -266,7 +266,8 @@ describe('the Trash view', () => {
     expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([tags.block.id, field.block.id])
   })
 
-  it('restores a field a deleted tag took with it, bound again to the live tags alone, after a relaunch', () => {
+  // 2026-10-22: deleting a tag put the fields its Fields bound in the trash.
+  it('deleting a tag leaves the fields it binds, bound to the other tags, after a relaunch too', () => {
     let s = start()
     let ctx = s.getCtx()!
     const field = createPropertyDefinition(ctx, 'subject', 'text', false)
@@ -275,14 +276,51 @@ describe('the Trash view', () => {
       addTagProperty(ctx, tag, field.id)
     }
     deleteTag(ctx, 'gone')
-    s = relaunch()
-    ctx = s.getCtx()!
-    expect(listTrashEntries(ctx).map(e => e.entry.block.content)).toContain('subject')
-    restoreBlock(ctx, field.id)
     const bound = () => ctx.db.prepare('SELECT tag FROM tag_properties WHERE property_id = ? ORDER BY tag').pluck().all(field.id)
     expect(bound()).toEqual(['kept'])
-    expect(ctx.db.prepare('SELECT type FROM property_definitions WHERE id = ?').pluck().get(field.id)).toBe('text')
-    s.flush()
+    expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(field.id)).toBeUndefined()
+    s = relaunch()
+    ctx = s.getCtx()!
+    expect(listTrashEntries(ctx).map(e => e.entry.block.content)).toEqual(['gone'])
+    expect(bound()).toEqual(['kept'])
     expect(readFileSync(org, 'utf8')).toContain(`:ID: ${field.id}`)
+  })
+
+  // A row inside a trashed block is the trash's: a search, References and a
+  // reference count leave it out, after a relaunch as before it.
+  it('holds the rows under a trashed block, and lets them go with a restore', () => {
+    let s = start()
+    let ctx = s.getCtx()!
+    const held = () => ctx.db.prepare('SELECT block_id, root_id FROM trash WHERE root_id IS NOT NULL').all()
+    trashBlock(ctx, NOTE)
+    expect(held()).toEqual([{ block_id: CHILD, root_id: NOTE }])
+    s = relaunch()
+    ctx = s.getCtx()!
+    expect(held()).toEqual([{ block_id: CHILD, root_id: NOTE }])
+    restoreBlock(ctx, NOTE)
+    expect(held()).toEqual([])
+    expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+  })
+
+  // The case EA4 settled (your answer of 2026-10-22, the thorough option): a
+  // meeting's notes go to the trash, a row under them mentioning Ana. Until
+  // EA4 the next open dropped the row; since, the trash holds it, and Ana's
+  // References and count leave it out from the delete on.
+  it('leaves a row the trash holds out of References and the reference count, across a relaunch', () => {
+    let s = start()
+    let ctx = s.getCtx()!
+    const mentions = createBlock(ctx, `Lunch with [[id:${OTHER}][Another]]`, null, CHILD, 'a0')
+    const listed = () => getBlockReferences(ctx, OTHER, 50, 0, 50, 0, 50, 0, null).mentionedIn.map(m => m.block.id)
+    expect(countBlockMentions(ctx, OTHER)).toBe(1)
+    expect(listed()).toEqual([mentions.block.id])
+    trashBlock(ctx, NOTE)
+    expect(countBlockMentions(ctx, OTHER)).toBe(0)
+    expect(listed()).toEqual([])
+    s = relaunch()
+    ctx = s.getCtx()!
+    expect(countBlockMentions(ctx, OTHER)).toBe(0)
+    expect(listed()).toEqual([])
+    restoreBlock(ctx, NOTE)
+    expect(countBlockMentions(ctx, OTHER)).toBe(1)
   })
 })

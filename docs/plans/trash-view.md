@@ -33,6 +33,10 @@ relaunch the trash knows what was trashed, and nothing of what it held.
 
 ## The design
 
+*Since EA4 (2026-10-22, `docs/plans/ea4-trash-from-the-index.md`) the index
+keeps a trashed block's rows across opens and `.aleph/trash.org` holds them,
+so nothing is read back from history; the rest of this design stands.*
+
 **Reading a trashed block back.** When the Trash view lists, every trash
 row whose block the index no longer holds is read back from history: the
 newest version of the file that holds its `:ID:` (the versions that name

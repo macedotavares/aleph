@@ -3,13 +3,16 @@
 //
 // Trashing is a row in `trash`, never a DELETE — restore has to be able to put
 // the block back exactly where it was, and the org writer decides what to emit
-// by joining against this table.
+// by joining against this table. The trashed block is an entry; the rows that
+// hang only under it are held with it, each a row naming it
+// (`settleTrashHeld`, EA4), and come back with it.
 
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import { fieldsParentsOfBlock, reconcileTagFields } from './blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'
+import { settleTrashHeld } from './trash-held.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   const now = nowMs()
@@ -28,6 +31,8 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   // Everything below is gone from the outline with it: a clone with another
   // place may leave the Library, whatever a row below stood in for too.
   reconcileSubtree(ctx, blockId)
+  // And the rows that hang only under it go with it.
+  settleTrashHeld(ctx.db)
 
   ctx.requestOrgSync()
 }
@@ -99,7 +104,7 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): void {
-  const info = ctx.db.prepare('DELETE FROM trash WHERE block_id = ?').run(blockId)
+  const info = ctx.db.prepare('DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
 
   if (info.changes === 0) {
     throw AppError.notFound(blockId)
@@ -117,6 +122,8 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
       .pluck()
       .get(blockId, TAGS_BLOCK_ID) as number | undefined) ?? 0
   if (isTag !== 0) ensureTagColors(ctx.db)
+  // The rows it held come back with it.
+  settleTrashHeld(ctx.db)
 
   ctx.requestOrgSync()
 }

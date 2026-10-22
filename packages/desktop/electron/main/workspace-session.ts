@@ -35,6 +35,7 @@ import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies } from './workspace-files.js'
 import { TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenBeside } from './workspace-trash.js'
+import { TrashHeldWatch } from './services/trash-held.js'
 import { renderTrash, type RenderedTrash } from './org-sync/trash-render.js'
 import { settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
@@ -127,6 +128,8 @@ interface OpenWorkspace {
   writer: () => OrgWriter
   /** The folder's copies beside the index open now (V2), new with each index too. */
   copies: () => WorkspaceCopies
+  /** The watch on what the trash holds (EA4), new with each index too. */
+  trashHeld: () => TrashHeldWatch
   /** The phone's snapshot (M2): one for the session, reading the index open now at each call. */
   snapshots: SnapshotWriter
   semantic: SemanticIndex | null
@@ -259,6 +262,9 @@ export function createWorkspaceSession(
     let copies = new WorkspaceCopies(db, dirname(orgPath))
     copies.install()
     let trashFile = new TrashFile(db, dirname(orgPath))
+    // And the rows the trash holds follow its entries (EA4).
+    let trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
     // The phone's snapshot of the graph (M2, docs/plans/m2-snapshot-and-captures.md),
     // written into `.aleph/` once the saves settle, and at quit. It reads the
     // index and the writer open now, which a reload replaces, at each call.
@@ -501,6 +507,7 @@ export function createWorkspaceSession(
       // must be closed first; a text that won't load leaves it as it was.
       cancel()
       writer.uninstall()
+      trashHeld.uninstall()
       // Positions and widths still waiting reach their files, which the
       // reload then reconciles.
       copies.close()
@@ -520,6 +527,8 @@ export function createWorkspaceSession(
         copies = new WorkspaceCopies(db, dirname(orgPath))
         copies.install()
         trashFile = new TrashFile(db, dirname(orgPath))
+        trashHeld = new TrashHeldWatch(db)
+        trashHeld.install()
         if (current !== null) current.ctx = { ...current.ctx, db }
         startWatching()
         // The edit Aleph held is still in the index; a save waits for the
@@ -532,6 +541,8 @@ export function createWorkspaceSession(
       copies = new WorkspaceCopies(db, dirname(orgPath))
       copies.install()
       trashFile = new TrashFile(db, dirname(orgPath))
+      trashHeld = new TrashHeldWatch(db)
+      trashHeld.install()
       if (current !== null) current.ctx = { ...current.ctx, db }
       dirty = false
       cutAtSave = false
@@ -686,6 +697,9 @@ export function createWorkspaceSession(
     // signal here, so file I/O never sits on the keystroke path.
     function requestOrgSync(): void {
       if (stopped) return
+      // A write that changed what the trash holds: its held rows first, so
+      // every read after it leaves them out (EA4).
+      trashHeld.settle()
       // A write that changed nothing the file holds leaves no trace: no mark,
       // no save and no window told (E5, docs/efficiency-audit.md). An edit
       // still waiting for its save keeps it asked for.
@@ -774,6 +788,7 @@ export function createWorkspaceSession(
       flush,
       writer: () => writer,
       copies: () => copies,
+      trashHeld: () => trashHeld,
       snapshots,
       semantic,
       history,
@@ -819,6 +834,7 @@ export function createWorkspaceSession(
     const { ctx, release, semantic, history } = current
     const writer = current.writer()
     const copies = current.copies()
+    const trashHeld = current.trashHeld()
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
@@ -836,6 +852,7 @@ export function createWorkspaceSession(
       // The folder's copies, last, while the index is still open.
       copies.close()
       writer.uninstall()
+      trashHeld.uninstall()
       ctx.db.close()
     } catch (err) {
       console.error('[org] failed to close the index:', err)

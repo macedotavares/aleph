@@ -34,15 +34,17 @@ export interface ShownTrash {
 }
 
 /**
- * The trashed blocks the Trash shows, newest first: held by the index, with
+ * The trash's entries the Trash shows, newest first: held by the index, with
  * a place, and with something in them (text, a row under it, a value, a
- * tag). An empty row was never shown, and neither is an unnamed tag.
+ * tag). An empty row was never shown, and neither is an unnamed tag. A row
+ * held with an entry (`trash-held.ts`) is the entry's, and shows under it.
  */
 export function trashShown(db: Database): ShownTrash[] {
   return db
     .prepare(
       `SELECT t.block_id AS id, t.trashed_at AS at FROM trash t JOIN blocks b ON b.id = t.block_id
-        WHERE EXISTS (SELECT 1 FROM placements p WHERE p.block_id = t.block_id)
+        WHERE t.root_id IS NULL
+          AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = t.block_id)
           AND (TRIM(b.content) != ''
             OR EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = t.block_id)
             OR EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
@@ -112,9 +114,9 @@ export function trashEntries(db: Database, shown: readonly ShownTrash[], live: (
 /** The trash file, and what it holds. */
 export interface RenderedTrash {
   text: string
-  /** Every block it writes in full: the org file leaves them out, and the next open keeps them. */
+  /** Every block it writes in full, the rows the trash holds: the org file leaves them out, and the next open keeps them. */
   held: Set<string>
-  /** The trashed blocks it writes, each with its `:TRASHED:`. */
+  /** The trash's entries it writes, each with its `:TRASHED:`. */
   trashed: Set<string>
   /** Every block the text reads: a write to one renders it again. */
   reads: Set<string>
@@ -193,7 +195,7 @@ export function renderTrash(db: Database, mainWritten: ReadonlySet<string>): Ren
   const fullIds = JSON.stringify([...full])
   const trashedAt = new Map(
     (
-      db.prepare('SELECT block_id, trashed_at FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').all(fullIds) as Array<{
+      db.prepare('SELECT block_id, trashed_at FROM trash WHERE root_id IS NULL AND block_id IN (SELECT value FROM json_each(?))').all(fullIds) as Array<{
         block_id: string
         trashed_at: number
       }>

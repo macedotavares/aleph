@@ -118,6 +118,10 @@ write to `app-preferences.json` drops the previews and the keymap. Then
 
 ## Trash, graph positions, image widths
 
+*Since EA4 (2026-10-22, `docs/plans/ea4-trash-from-the-index.md`) the trash's
+copy is `.aleph/trash.org`, its rows as Org, which a rebuild loads with the
+org file; `trash.json` is gone. Positions and widths stand as below.*
+
 The index keeps each as its working copy, as now: about 200 queries read
 the trash (`NOT IN trash`), and the graph and the figures read the other
 two. `.aleph/` gets a durable copy of each.

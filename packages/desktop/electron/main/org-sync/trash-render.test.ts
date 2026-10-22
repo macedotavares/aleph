@@ -146,11 +146,13 @@ describe('the trash file', () => {
       deleteTag(ctx, 'book')
       const { trash, loaded, trashBack } = roundTrip(ctx, again)
       expect(trash).toMatch(new RegExp(`^\\* book\\n:PROPERTIES:\\n:ID: ${TAG}\\n:CREATED: \\S+ \\S+ \\S+\\n:UPDATED: \\S+ \\S+ \\S+\\n:COLOR: teal\\n:TRASHED: `, 'm'))
-      // Its binding's definition, which the delete put in the trash too, is
-      // an entry of its own, under Properties, and a placement line in Fields.
-      expect(trash).toMatch(new RegExp(`^\\* rating\\n:PROPERTIES:\\n:ID: ${RATING}\\n`, 'm'))
+      // The field it bound stays under Properties: in the trash file a
+      // placement line in the tag's Fields, a binding no load makes.
+      expect(trash).not.toMatch(new RegExp(`^\\* rating\\n`, 'm'))
       expect(trash).toContain(`*** [[ref:${RATING}][rating]]\n`)
       expect(loaded.prepare('SELECT type FROM property_definitions WHERE id = ?').pluck().get(RATING)).toBe('number')
+      expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(RATING)).toBeUndefined()
+      expect(loaded.prepare('SELECT COUNT(*) FROM tag_properties WHERE property_id = ?').pluck().get(RATING)).toBe(0)
       expect(loaded.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(TAG)).toBe('teal')
       expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TAG)).toBeDefined()
       expect(trashBack).toBe(trash)

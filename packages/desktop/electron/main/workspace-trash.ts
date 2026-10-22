@@ -93,12 +93,12 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
 /**
  * The blocks the next open drops (`org_unwritten`): those the org file
  * leaves out that hold rows (`leftOut`) and the trash file doesn't hold, and
- * every trashed block the trash file leaves out, with its trash row.
+ * every block in the trash the trash file leaves out, with its trash row.
  */
 export function unwrittenBeside(db: Database, leftOut: readonly string[], trash: RenderedTrash): string[] {
   const out = new Set(leftOut.filter(id => !trash.held.has(id)))
   for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) {
-    if (!trash.trashed.has(id)) out.add(id)
+    if (!trash.held.has(id)) out.add(id)
   }
   return [...out]
 }

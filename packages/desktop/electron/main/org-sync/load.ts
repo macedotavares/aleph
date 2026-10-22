@@ -41,6 +41,7 @@ import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calenda
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
+import { settleTrashHeld } from '../services/trash-held.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { readDrawerView, writeViewRow } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -243,6 +244,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       pendingChildren,
     })
 
+    // The rows the trash's entries hold are the trash's, for the passes to
+    // read as a session does (EA4).
+    settleTrashHeld(db)
     runRepairPasses(db, now, trashedSet, held, opts, pendingExtends, pendingTagTasks, pendingChildren)
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
@@ -984,9 +988,10 @@ function runRepairPasses(
   //    its trash record, e.g. the user re-added it by editing the file. The
   //    trash file's own blocks stay trashed (EA4); one the org file holds
   //    again never left it (`graftTrash`).
-  db.prepare('DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks) AND block_id NOT IN (SELECT value FROM json_each(?))').run(
-    JSON.stringify([...held]),
-  )
+  // The rows an entry holds are settled from the entries (16).
+  db.prepare(
+    'DELETE FROM trash WHERE root_id IS NULL AND block_id IN (SELECT id FROM blocks) AND block_id NOT IN (SELECT value FROM json_each(?))',
+  ).run(JSON.stringify([...held]))
 
   // 1a. The tags each tag extends (T7), by the names the file gives. Before
   //     3a renames any tag, so a name means what the file says, and before
@@ -1115,4 +1120,7 @@ function runRepairPasses(
   //     nodes, clones in two or more places, link targets with no place, and
   //     orphans. Last, so it sees every placement the passes above settled.
   reconcileAllLibraryFiling(db)
+
+  // 16. What the trash holds, after the places the passes changed (EA4).
+  settleTrashHeld(db)
 }

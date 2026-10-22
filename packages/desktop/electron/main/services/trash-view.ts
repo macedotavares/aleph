@@ -17,6 +17,7 @@ import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths } from './placements.js'
+import { settleTrashHeld } from './trash-held.js'
 
 /** `rootId` and every block under it in `db`, through every placement. */
 function subtree(db: Database, rootId: string): string[] {
@@ -119,6 +120,7 @@ export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   db.transaction(() => {
     for (const id of owned) widths.run(id)
   })()
+  settleTrashHeld(db)
   ctx.requestOrgSync()
 }
 

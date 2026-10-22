@@ -34,6 +34,7 @@ import {
 } from './org-sync/compact.js'
 import { renderWorkspace, serializeWorkspace, writeOrgText } from './org-sync/sync.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
+import { settleTrashHeld } from './services/trash-held.js'
 import { hashText, leftOut, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
 import {
@@ -189,6 +190,8 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
+            // What the trash holds, settled however the session ended (EA4).
+            settleTrashHeld(kept)
             // A trash file gone from the folder, or unreadable, is written
             // again from the index; its record says nothing of it now.
             if (trashFile.kind !== 'text') {

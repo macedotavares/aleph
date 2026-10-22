@@ -133,9 +133,9 @@ function snapshot(db: Database) {
   // The trash whole, to the minute the trash file keeps when each went
   // (EA4), and positions and widths: a fresh index reads them from the
   // folder (V2).
-  const trash = all<{ block_id: string; trashed_at: number }>('SELECT block_id, trashed_at FROM trash ORDER BY 1').map(
-    r => `${r.block_id} at ${Math.floor(r.trashed_at / 60_000)}`,
-  )
+  const trash = all<{ block_id: string; trashed_at: number; root_id: string | null }>(
+    'SELECT block_id, trashed_at, root_id FROM trash ORDER BY 1',
+  ).map(r => `${r.block_id} at ${Math.floor(r.trashed_at / 60_000)}${r.root_id === null ? '' : ` with ${r.root_id}`}`)
   const positions = all<{ node_id: string; x: number; y: number }>(
     'SELECT node_id, x, y FROM graph_node_positions ORDER BY 1',
   ).map(r => `${r.node_id} [${r.x}, ${r.y}]`)
@@ -424,9 +424,11 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expectSame(kept, rebuilt)
     expect(kept.positions).toEqual([`${PERSON} [10, -4]`, 'tag:task [1, 2]'])
     // A trashed row keeps its width for a restore, and so does the row under
-    // it, which the trash keeps since EA4; the row deleted for good loses its.
+    // it, which the trash holds with it since EA4; the row deleted for good
+    // loses its.
     expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`])
-    expect(kept.trash.map(t => t.split(' ')[0])).toEqual([STEP])
+    expect(kept.trash.map(t => t.split(' ')[0]).sort()).toEqual([STEP, DETAIL].sort())
+    expect(kept.trash.find(t => t.startsWith(DETAIL))).toContain(`with ${STEP}`)
   })
 
   it('after a field emptied, and a tag field hidden on one block (P3)', () => {
@@ -515,12 +517,13 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expectSame(kept, rebuilt)
   })
 
-  it('after a tag is deleted, by a rebuild', () => {
+  it('after a tag is deleted, kept, the fields it bound left where they are', () => {
     const { path, kept, rebuilt } = session(ctx => {
       deleteTag(ctx, 'task')
     })
-    expect(path).toBe('rebuilt')
+    expect(path).toBe('kept')
     expectSame(kept, rebuilt)
+    expect(kept.trash.map(t => t.split(' ')[0])).not.toContain(STATUS)
   })
 
   it('after code blocks: made, given a language, tagged, cloned, copied by a template, and one undone (C3)', () => {
@@ -699,7 +702,12 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.trash.map(t => t.split(' ')[0]).sort()).toEqual([PROJECT, DETAIL].sort())
+    // The two entries, and the rows they hold: the step between them, and
+    // the template's copy on the project.
+    const entries = kept.trash.filter(t => !t.includes(' with ')).map(t => t.split(' ')[0])
+    expect(entries.sort()).toEqual([PROJECT, DETAIL].sort())
+    expect(kept.trash.find(t => t.startsWith(STEP))).toContain(`with ${PROJECT}`)
+    expect(kept.listed).toEqual([PROJECT])
   })
 
   it('after a tag is deleted: rebuilt once, then kept, the tag in the trash with its colour', () => {
@@ -710,10 +718,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.trashFile).toContain(':COLOR: teal')
-    // Deleting a tag trashes the fields its Fields bind, through their
-    // placements there (TASKS.md, 2026-10-22): each listed on its own.
-    expect(kept.listed).toContain(TASK)
-    expect(kept.listed).toContain(STATUS)
+    // The tag alone: the fields its Fields bind live on (until 2026-10-22
+    // the delete took them into the trash).
+    expect(kept.listed).toEqual([TASK])
   })
 
   it('after a field is deleted: rebuilt once, then kept, the definition in the trash with its options', () => {
