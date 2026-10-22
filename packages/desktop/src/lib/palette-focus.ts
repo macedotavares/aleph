@@ -1,6 +1,6 @@
 // What the palette gives back when it closes (K1, docs/plans/command-palette.md):
 // the element that had the focus when it opened, its selection, and, for a
-// row, its held blur (`insert-link.ts`): the row the palette opened over
+// row, its held blur (`row-hold.ts`): the row the palette opened over
 // stays as it was, an empty row and a lone link included, until the
 // palette lets it go.
 

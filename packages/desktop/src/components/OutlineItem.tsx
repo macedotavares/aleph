@@ -64,7 +64,7 @@ import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
 import { getCursorOffsetWithin, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
-import { isHeldForInsert, SETTLE_BLUR_EVENT } from '../lib/insert-link.js'
+import { isRowHeld, SETTLE_BLUR_EVENT } from '../lib/row-hold.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
@@ -2551,9 +2551,10 @@ function OutlineItemRow({
     resetPillOnBlur()
     handleEditorBlur()
     fieldPicker.onBlur()
-    // Cmd+F, opened over this row, holds it: the box may link into it, and
-    // the policy below runs when the box lets it go (lib/insert-link.ts).
-    if (isHeldForInsert(divRef.current)) return
+    // Cmd+F's box or the file picker, opened over this row, holds it: the
+    // box may link into it, the picker's files land in it, and the policy
+    // below runs when they let it go (lib/row-hold.ts).
+    if (isRowHeld(divRef.current)) return
     // A past version in view (H2), or a read-only outline (the Trash):
     // nothing to settle.
     if (historyInView() || readOnly) return
@@ -2682,7 +2683,8 @@ function OutlineItemRow({
     }
   }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind, readOnly])
 
-  // The box let the row go with no link: the blur it held runs now.
+  // The box or the picker let the row go with the caret elsewhere: the
+  // blur it held runs now.
   useEffect(() => {
     const el = divRef.current
     if (!el) return

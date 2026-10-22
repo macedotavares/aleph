@@ -495,6 +495,67 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
   }
 })
 
+test('Attach file… on an empty row keeps the row while the picker has the window, and the file lands in it', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    const file = join(ws.dir, 'cover.txt')
+    writeFileSync(file, 'a cover')
+    // The picker answers when the test says, as a person picks.
+    await ws.app.evaluate(({ dialog }) => {
+      const g = globalThis as { picking?: boolean; answer?: (files: string[]) => void }
+      dialog.showOpenDialog = (async () => {
+        g.picking = true
+        const files = await new Promise<string[]>(r => { g.answer = r })
+        g.picking = false
+        return { canceled: files.length === 0, filePaths: files }
+      }) as typeof dialog.showOpenDialog
+    })
+    const picking = () => ws.app.evaluate(() => (globalThis as { picking?: boolean }).picking === true)
+    const answer = (files: string[]) =>
+      ws.app.evaluate((_e, f) => (globalThis as { answer?: (files: string[]) => void }).answer?.(f), files)
+    // The picker's panel takes the window's focus: the page hears what
+    // Chromium sends as the window resigns key, then gets it back. A
+    // second's wait between, as a person picks; the empty row the + made
+    // went to the trash in it (the critical item, 2026-10-21).
+    const pickWithTheWindowAway = async (files: string[]) => {
+      await page.locator('.block-editor-input:focus').click({ button: 'right' })
+      await page.locator('.block-context-menu-item', { hasText: 'Attach file…' }).click()
+      await expect.poll(picking).toBe(true)
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        el.dispatchEvent(new FocusEvent('blur'))
+        el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+        window.dispatchEvent(new FocusEvent('blur'))
+      })
+      await page.waitForTimeout(1000)
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        window.dispatchEvent(new FocusEvent('focus'))
+        el.dispatchEvent(new FocusEvent('focus'))
+        el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      })
+      await answer(files)
+    }
+    await focusNewHomeRow(page)
+    const rows = page.locator('.outline-item-row[data-row-key]')
+    await expect(rows).toHaveCount(3)
+
+    // Cancelled: the empty row stays, with the caret, and lets go.
+    await pickWithTheWindowAway([])
+    await page.waitForTimeout(400)
+    await expect(rows).toHaveCount(3)
+    await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+
+    // Picked: the file lands in the row.
+    await pickWithTheWindowAway([file])
+    await expect(page.locator('.block-editor-input:focus .file-chip-label')).toHaveText('cover.txt')
+    await expect.poll(() => orgText(ws.dir)).toContain('*** [[file:assets/cover.txt][cover.txt]]')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Settings › Storage counts the attachments, and Clean up trashes the unused', async () => {
   const ws = await launchWith(ORG)
   try {
