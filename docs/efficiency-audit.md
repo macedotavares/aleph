@@ -13,9 +13,9 @@
 > the user asks "what's next?", alongside the roadmap and the other two
 > ledgers.
 
-Measured again 2026-10-22 (EA3) at 5,526, 25,907 and 51,417 blocks, the
-grown workspaces carrying showoff's 668 versions of History; each finding
-EA3 fixed gives its numbers then.
+Measured again 2026-10-22 (EA3) at 5,526, 25,907, 51,417 and 102,477
+blocks, the grown workspaces carrying showoff's 668 versions of History;
+each finding EA3 fixed gives its numbers then.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -62,7 +62,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22) | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
 | E2 | Statements that read a whole table, per row or per write | 0.6 ms a reference count | 3.1 ms | 6.3 ms | 17.7 ms | every row on screen, every write |
 | E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
-| E4 | The Trash reads every past version back from History | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22 | 23 s with a grown History | 32 s, a 1.2 GB heap | | every visit, and every refresh while it shows |
+| E4 | The Trash reads every past version back from History | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22 | 23 s with a grown History | 32 s, a 1.2 GB heap | 69 s, a 1.6 GB heap | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write | 8 ms a query | 27 ms | 47 ms | 79 ms | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
@@ -122,11 +122,12 @@ again with a grown History:
 | | 6k | 25k | 50k | 100k |
 |---|---|---|---|---|
 | History's commit, EA2 | 0.09 s | 0.2 s | 15.2 s | 147 s |
-| History's commit, EA3 | 0.10 s | 0.26 s | 1.6 s | – |
-| of it, `hash-object` | 0.03 s | 0.10 s | 0.37 s | – |
+| History's commit, EA3 | 0.10 s | 0.26 s | 1.6 s | 5.4 s |
+| of it, `hash-object` | 0.03 s | 0.10 s | 0.37 s | 1.1 s |
 
 The commit's other steps still take a turn of the event loop each, between
-the snapshot's queries: the rest of the 1.6 s at 50k. The snapshot itself,
+the snapshot's queries: the rest of the 1.6 s at 50k and of the 5.4 s at
+100k. The snapshot itself,
 the rest of E1, is EA8's. `workspace-history.test.ts` commits 10 MB while
 the loop is held 50 ms at a time: under a second, where it took 5 s.
 
@@ -194,11 +195,14 @@ the ten seconds after:
 
 | | 6k | 25k | 50k | 100k |
 |---|---|---|---|---|
-| The Graph, its own long tasks | 0.5 s | 63 s | 64 s | – |
-| Leaving it: busy, and its long tasks | 0.3 s, none | 17 s, 15.7 s, before the rest moved to the commit (db008cf7) | 6.0 s, 4.6 s | – |
+| The Graph, its own long tasks | 0.5 s | 63 s | 64 s | 74 s, still settling when the probe gave up at a minute |
+| Leaving it: busy, and its long tasks | 0.3 s, none | 17 s, 15.7 s, before the rest moved to the commit (db008cf7) | 6.0 s, 4.6 s | 18.7 s, 15.3 s |
 
 Leaving still costs the tick of the layout in flight, up to 5.5 s at 50k,
-and the page you go to: Home's reads at 50k (E2). The other half, the
+and the page you go to: Home's reads at 50k (E2). At 100k a tick can hold
+the window 20 s, and leaving carries two long tasks of 7.6 s: the tick in
+flight, and one more, a second tick or Home's first render (1,286 rows
+mounting, 3 s of related blocks), which the probe can't tell apart. The other half, the
 layout off the window's thread and the Graph opening on a neighbourhood, is
 EA14's. `e2e/graph-rest.spec.ts`.
 
@@ -218,10 +222,10 @@ the Trash runs no git command and a number of statements independent of
 History's length.
 
 **With a History at every size** (2026-10-22, EA3's grown workspaces carry
-showoff's 668 versions): the Trash costs 6.9 / 23 / 31.7 s at 6k / 25k /
-50k, all of it `list_trash_entries` on the main process, reading 13 past
-versions back with `git cat-file`. The main process's heap reaches 280 MB,
-647 MB and 1.2 GB while it does. EA2's 25k and 50k figures had no History,
+showoff's 668 versions): the Trash costs 6.9 / 23 / 31.7 / 69 s at 6k /
+25k / 50k / 100k, all of it `list_trash_entries` on the main process,
+reading 13 past versions back with `git cat-file`. The main process's heap
+reaches 280 MB, 647 MB, 1.2 GB and 1.6 GB while it does. EA2's 25k and 50k figures had no History,
 and carried the Graph's layout, which ran on into the gesture after it.
 
 ### E5 — Writes that change nothing, and saves that write the whole file anyway *(high, plain)*
@@ -248,12 +252,12 @@ semantic pass. Written into the folder, measured again:
 | | 6k | 25k | 50k | 100k |
 |---|---|---|---|---|
 | An open with the index kept, EA2: the file, then the snapshot | 1.9 + 2.7 MB | 9.3 + 13 MB | 18.6 + 26 MB | 37 + 52 MB |
-| The same, EA3 | 0 | 0 | 0 | – |
+| The same, EA3 | 0 | 0 | 0 | 0 |
 | A visit to the Calendar, EA2 | 1.9 + 2.7 MB | 9.3 + 13 MB | 18.6 + 26 MB | 37 + 52 MB |
-| The same, EA3 | 0 | 0 | 0 | – |
+| The same, EA3 | 0 | 0 | 0 | 0 |
 
 Neither hashes the text or commits a version any more; EA2's open ran
-`hash-object` twice, 2 s at 50k. `nothing-for-nothing.test.ts` holds the
+`hash-object` twice, 2 s at 50k and 4 s at 100k. `nothing-for-nothing.test.ts` holds the
 three at the session's level.
 
 ### E6 — Live search reruns every search node on screen at every write *(high)*

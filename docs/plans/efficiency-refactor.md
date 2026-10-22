@@ -417,12 +417,13 @@ db008cf7, 0fad675a, 1dfa59c6):
   saved about 40% of the GPU's share in the test window, with coarser
   fades, and weren't taken. It stays as it is, the cost accepted (your
   answer of 2026-10-22).
-- **Measured again** at 6k, 25k and 50k: an open with the index kept, and a
-  visit to the Calendar, write nothing into the folder, where they wrote
-  the file and then the snapshot (1.9 + 2.7 MB at 6k to 18.6 + 26 MB at
-  50k); a save's History commit at 50k takes 1.6 s, `hash-object` 0.37 s of
-  it, where it took 15.2 s behind the snapshot. The numbers are in the
-  ledger, under E1, E3, E4 and E5.
+- **Measured again** at 6k, 25k, 50k and 100k: an open with the index
+  kept, and a visit to the Calendar, write nothing into the folder, where
+  they wrote the file and then the snapshot (1.9 + 2.7 MB at 6k to 37 +
+  52 MB at 100k); a save's History commit takes 1.6 s at 50k and 5.4 s at
+  100k, where it took 15.2 s and 147 s behind the snapshot. The e2e suite
+  passes, 697 of 697. The numbers are in the ledger, under E1, E3, E4 and
+  E5.
 
 ### EA4 — The Trash from the index (M)
 
