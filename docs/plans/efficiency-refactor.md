@@ -346,7 +346,7 @@ EA13 at least), one PR, the ledger's findings marked `(✅ fixed <date>
 <commit>)` with their numbers measured again at 6k, 25k and 50k (100k by
 hand), and a test that counts.
 
-### EA3 — Nothing for nothing (S–M)
+### EA3 — Nothing for nothing (S–M) (✅ shipped 2026-10-22)
 
 Takes E5, E3's plain half, History's wait behind the snapshot (E1), and the
 probe's gaps.
@@ -376,6 +376,53 @@ probe's gaps.
 nothing into the folder and commits no version (the counters' files and
 git); leaving the Graph, the window has no long task in the next 10 s; a
 History commit during a snapshot takes git's own time.
+
+**As built, 2026-10-22** (3302b020, 2f6abb07, 617f482d, 2bff91df,
+db008cf7, 0fad675a, 1dfa59c6):
+
+- **Nothing for nothing.** `OrgWriter.changed()` says whether a write since
+  the last render touched what the file holds: the update triggers run only
+  when a column changed (a `WHEN` over every column, read from the table at
+  install), and `tag_properties` and `org_preamble`, read whole at every
+  save, note that they changed in a table of their own.
+  `requestOrgSync` returns at once when nothing changed and no edit waits.
+  A save whose text is the one last written skips the file, History, the
+  snapshot and the semantic pass, and still records the index as matching
+  the file (its dirty mark, the blocks it leaves out), writes the trash
+  list when it changed and lets the phone's filed captures go.
+  `electron/main/nothing-for-nothing.test.ts`, and a case in
+  `org-writer.test.ts`.
+- **History** writes the commit's text to a file in app data for
+  `hash-object -w --no-filters`, one file a driver as the bundle's builds,
+  and works out the blob's id itself first: a text HEAD holds, every open's,
+  writes nothing and asks git for no hash. `workspace-history.test.ts`.
+- **The Graph rests** at the commit that hides it, by a layout effect: the
+  layout stops where it stands, no frame paints, and it goes on when the
+  view shows. The scene the specs read says `settling`.
+  `e2e/graph-rest.spec.ts`. Leaving still costs the tick in flight, up to
+  5.5 s at 50k, until EA14.
+- **The probe's gaps**: the felt time (`AuditRenderer.felt`: DOM changes,
+  the end of an animation that ends, the Graph's canvas frames); long tasks
+  and frames in the window's quiet; the Graph last, and leaving it measured
+  over ten seconds, pressed where Home sits; resident memory per process
+  and both heaps at each gesture's end; ten seconds idle profiled, with the
+  animations running; `pnpm grow-workspace --history`, through
+  `git fast-import`; and the app's own lines printed as they come.
+- **Found at rest**: the caret's breath, about 3.5 s of CPU a minute with
+  the caret in a row, nothing else running (E15). Three ways to draw the
+  same breath more cheaply were built and measured, in the test window and
+  in yours, and none saved: its fades as CSS transitions, then as web
+  animations (your first answer, the same breath with fewer frames), and
+  your idea, an animated GIF masking the accent. Fades drawn in a few steps
+  saved about 40% of the GPU's share in the test window, with coarser
+  fades, and weren't taken. It stays as it is, the cost accepted (your
+  answer of 2026-10-22).
+- **Measured again** at 6k, 25k and 50k: an open with the index kept, and a
+  visit to the Calendar, write nothing into the folder, where they wrote
+  the file and then the snapshot (1.9 + 2.7 MB at 6k to 18.6 + 26 MB at
+  50k); a save's History commit at 50k takes 1.6 s, `hash-object` 0.37 s of
+  it, where it took 15.2 s behind the snapshot. The numbers are in the
+  ledger, under E1, E3, E4 and E5.
 
 ### EA4 — The Trash from the index (M)
 

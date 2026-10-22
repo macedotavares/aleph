@@ -257,7 +257,9 @@ whose text is one link marks a placement of another block (§7.1, §18.1).
 1. An edit in the renderer calls the local data service, which crosses the
    preload bridge to the main process.
 2. A main-process service writes SQLite synchronously and asks for an org
-   sync.
+   sync. A write that changed nothing the file holds (a row written as it
+   was, a day found) asks for none, and no window hears of it (since
+   2026-10-22, EA3, `docs/plans/efficiency-refactor.md`).
 3. After 1 s without further writes, the writer checks that the file still
    holds what Aleph last wrote, reads again only the blocks the writes
    touched (temporary triggers on the index record them), renders their
@@ -266,6 +268,8 @@ whose text is one link marks a placement of another block (§7.1, §18.1).
    (since 2026-10-05, P2, `docs/plans/p2-saves-write-what-changed.md`: a
    one-row edit saves in 45 ms at 50,000 blocks, where a full render took
    half a second). The text is byte for byte what a full render writes.
+   A text the file holds already is not written, and no version, snapshot
+   or semantic pass follows it (EA3).
 4. On quit, and before a workspace switch, a final write runs
    synchronously; then a full render is compared with the file, and
    written when the two differ. The same check runs once 30 s after a save
@@ -3319,9 +3323,13 @@ another. The rest of the graph stays pinned, and a drag never drifts the
 layout. On release everything settles, re-pins and what moved is saved. A
 press that doesn't move moves nothing.
 
-Positions live in the index, keyed by block ID, so they survive a reload, a
-rebuild and a workspace switch, and are lost only with the index. "Reset
-layout" clears them all.
+Leaving the Graph keeps it as it was, the camera included. A layout still
+settling stops where it stands and nothing is painted while the view is
+away; back, the layout goes on from there (since 2026-10-22, EA3).
+
+Positions live in the index, keyed by block ID, with a copy in the
+workspace folder's `.aleph/` (V2), so they survive a reload, a rebuild, a
+workspace switch and a lost index. "Reset layout" clears them all.
 
 ### 12.6 Interaction
 

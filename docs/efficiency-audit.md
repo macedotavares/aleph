@@ -13,6 +13,10 @@
 > the user asks "what's next?", alongside the roadmap and the other two
 > ledgers.
 
+Measured again 2026-10-22 (EA3) at 5,526, 25,907 and 51,417 blocks, the
+grown workspaces carrying showoff's 668 versions of History; each finding
+EA3 fixed gives its numbers then.
+
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
 101,917 blocks (showoff grown by `pnpm grow-workspace`). The target, set
@@ -55,11 +59,11 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 
 | | Finding | 6k | 25k | 50k | 100k | How often |
 |---|---|---|---|---|---|---|
-| E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
+| E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22) | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
 | E2 | Statements that read a whole table, per row or per write | 0.6 ms a reference count | 3.1 ms | 6.3 ms | 17.7 ms | every row on screen, every write |
-| E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
-| E4 | The Trash reads every past version back from History | 14.6 s, 1.9M statements | (no History) | | | every visit, and every refresh while it shows |
-| E5 | Writes that change nothing, and saves that write the whole file anyway | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
+| E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
+| E4 | The Trash reads every past version back from History | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22 | 23 s with a grown History | 32 s, a 1.2 GB heap | | every visit, and every refresh while it shows |
+| E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write | 8 ms a query | 27 ms | 47 ms | 79 ms | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
 | E8 | A change from outside rebuilds the whole index | 5.3 s | 6.7 s | 11 s | 60 s | every outside edit |
@@ -69,6 +73,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E12 | The semantic index's first build | 5 min of CPU | 27 min | 58 min | 2 h | once per workspace and model |
 | E13 | The semantic pass after every save reads every document | 0.14 s of CPU | 0.81 s | 1.43 s | 3.07 s | every save |
 | E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
+| E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -107,6 +112,23 @@ search results kept current by the machinery of E6, off the main process.
 History's commit reads its text without waiting on the snapshot.
 **Test**: a one-word edit's later work runs only the search queries its
 write could change and writes only what changed, counted.
+
+**History's wait ✅ fixed 2026-10-22** (EA3, 2f6abb07, 617f482d): git
+reads the commit's text from a file in app data, one for each of its
+drivers, and a text HEAD holds is checked by its blob id, worked out in the
+process, with nothing written. A save's commit during the snapshot, measured
+again with a grown History:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| History's commit, EA2 | 0.09 s | 0.2 s | 15.2 s | 147 s |
+| History's commit, EA3 | 0.10 s | 0.26 s | 1.6 s | – |
+| of it, `hash-object` | 0.03 s | 0.10 s | 0.37 s | – |
+
+The commit's other steps still take a turn of the event loop each, between
+the snapshot's queries: the rest of the 1.6 s at 50k. The snapshot itself,
+the rest of E1, is EA8's. `workspace-history.test.ts` commits 10 MB while
+the loop is held 50 ms at a time: under a second, where it took 5 s.
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -163,6 +185,23 @@ a product decision. The probe missed the tail: it counted the window quiet,
 since the simulation neither commits nor refreshes. Its quiet will count
 long tasks too.
 
+**The plain half ✅ fixed 2026-10-22** (EA3, 2bff91df, db008cf7): the
+layout stops where it stands at the commit that hides the view, nothing is
+painted while it's away, and it goes on when the view shows. The probe now
+counts long tasks in its quiet and measures the Graph last, so the
+layout's whole cost lands in its own gesture, with leaving it measured over
+the ten seconds after:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| The Graph, its own long tasks | 0.5 s | 63 s | 64 s | – |
+| Leaving it: busy, and its long tasks | 0.3 s, none | 17 s, 15.7 s, before the rest moved to the commit (db008cf7) | 6.0 s, 4.6 s | – |
+
+Leaving still costs the tick of the layout in flight, up to 5.5 s at 50k,
+and the page you go to: Home's reads at 50k (E2). The other half, the
+layout off the window's thread and the Graph opening on a neighbourhood, is
+EA14's. `e2e/graph-rest.spec.ts`.
+
 ### E4 — The Trash reads every past version back from History *(critical)*
 
 Opening the Trash at showoff's size: 100 calls, **1.9 million statements**,
@@ -178,6 +217,13 @@ in `.aleph/trash.json`, which V2 already keeps (plain). **Test**: opening
 the Trash runs no git command and a number of statements independent of
 History's length.
 
+**With a History at every size** (2026-10-22, EA3's grown workspaces carry
+showoff's 668 versions): the Trash costs 6.9 / 23 / 31.7 s at 6k / 25k /
+50k, all of it `list_trash_entries` on the main process, reading 13 past
+versions back with `git cat-file`. The main process's heap reaches 280 MB,
+647 MB and 1.2 GB while it does. EA2's 25k and 50k figures had no History,
+and carried the Graph's layout, which ran on into the gesture after it.
+
 ### E5 — Writes that change nothing, and saves that write the whole file anyway *(high, plain)*
 
 `getOrCreateDate` (`services/blocks.ts`) asks for a save whether or not it
@@ -190,6 +236,25 @@ text it wrote last, which is why an open that kept its index still wrote.
 **Fix**: a save is asked for only by a change; a save whose text equals
 the last writes nothing and starts no snapshot and no commit. **Test**:
 opening the app and the Calendar on an unchanged workspace writes nothing.
+
+**✅ Fixed 2026-10-22** (EA3, 3302b020): `getOrCreateDate` asks for a save
+only when it made a year, a month or a day. The writer's update triggers
+record only a column that changed, and the two tables it reads whole, the
+tags' bindings and the preamble, record that they changed, so a write that
+changes nothing the file holds asks for no save and tells no window. A save
+whose text is the file's writes nothing and cues no version, snapshot or
+semantic pass. Written into the folder, measured again:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| An open with the index kept, EA2: the file, then the snapshot | 1.9 + 2.7 MB | 9.3 + 13 MB | 18.6 + 26 MB | 37 + 52 MB |
+| The same, EA3 | 0 | 0 | 0 | – |
+| A visit to the Calendar, EA2 | 1.9 + 2.7 MB | 9.3 + 13 MB | 18.6 + 26 MB | 37 + 52 MB |
+| The same, EA3 | 0 | 0 | 0 | – |
+
+Neither hashes the text or commits a version any more; EA2's open ran
+`hash-object` twice, 2 s at 50k. `nothing-for-nothing.test.ts` holds the
+three at the session's level.
 
 ### E6 — Live search reruns every search node on screen at every write *(high)*
 
@@ -285,6 +350,33 @@ names the build that wrote it. **Fix**: a rebuild when the load's rules
 change, or one in the background with the kept index serving; it reverses
 P1's rule, so it is put to the user in its stage.
 
+### E15 — At rest, the caret's breath keeps the window drawing *(accepted)*
+
+Added 2026-10-22, in EA3, answering what runs at rest (the probe's gaps,
+below). Measured in your own window: the probe's hidden one draws a
+little even with nothing to draw, so it can't judge this. With Aleph in
+front and untouched, the caret in a row costs about 40 ms of the GPU
+process's CPU and 18 ms of the window's every second, 3.5 s a minute;
+with no caret showing, nothing runs at all, 0 in both. The caret breathes
+for ever, a loop of keyframes (`aleph-caret-breathe`, `global.css`, D47),
+and the compositor draws every frame of its second, the solid half
+included. It is off whenever the window isn't in front, so the cost is
+the minutes the caret sits in a row while you read.
+
+Tried and measured, then dropped: the two fades as CSS transitions timed
+by `useDrawnCaret` (in the hidden window, what the loop cost); each fade a
+web animation of its own (in your window, about 50 ms of the GPU process
+and 27 of the window a second); and your idea, the breath as an animated
+GIF of 14 grey frames masking the accent, with frames only during the
+fades (42 to 51, and 15 to 20). Chromium keeps drawing while animations
+start that often. Only changes with no animation cost almost nothing, as
+the reduced-motion blink does, and a breath needs its fades.
+
+**Decided 2026-10-22**: the breath stays as it is, its cost accepted (your
+words: "if no other solution comes up, let's keep it as accepted"). Left
+open, and taken by neither answer: a breath that rests after some seconds
+still, and fades drawn in a few steps.
+
 ---
 
 ## Measured and fine
@@ -298,7 +390,8 @@ P1's rule, so it is put to the user in its stage.
 - **History's bundle**: 0.2 s and 1.7 MB for 644 versions, written only
   when History has a version the last bundle lacks.
 - **A minute idle**: no work beyond the polls of the folder and the
-  captures (each a stat and a listing every 5 s).
+  captures (each a stat and a listing every 5 s), and, with the caret in a
+  row, its breath (E15).
 
 ## To check
 
@@ -314,21 +407,30 @@ P1's rule, so it is put to the user in its stage.
 
 - The window's quiet ignores long tasks, which let E3's tail into the
   gestures after the Graph. It will count them, and the Graph moves to the
-  catalogue's end.
+  catalogue's end. (✅ 2026-10-22, EA3: the quiet counts long tasks and
+  frames, the Graph is measured last, and leaving it is a gesture of its
+  own, over the ten seconds after.)
 - At 100k the phone capture and the live reload carried a snapshot (E1)
   inside their own measure.
 - Grown workspaces have no History: `pnpm grow-workspace` will grow one,
-  for the Trash and History's costs at scale.
+  for the Trash and History's costs at scale. (✅ 2026-10-22, EA3:
+  `--history` grows every version of the source's, 668 for showoff, with the
+  file, by the same copies.)
 - `busy` runs to the last work a gesture causes, its save included. The
   target names the felt time, from the input to the last frame the gesture
   changes; the probe will measure it beside `busy` (added 2026-10-22).
+  (✅ 2026-10-22, EA3: `window.felt`, to the last change the window showed.)
 - Memory isn't counted. Three things hold the whole workspace: the writer's
   model and rendered lines, the snapshot's reads of every text, and the
   semantic worker's vectors at 1.5 KB a block. The probe will read each
-  process's heap and resident memory at a gesture's end.
+  process's heap and resident memory at a gesture's end. (✅ 2026-10-22,
+  EA3: each process's resident memory and the main process's and the
+  window's heaps, at every gesture's end.)
 - At rest the window isn't idle: over a minute with nothing pressed, 1.3 s
   of CPU in the window and 2.6 s in the GPU process, at every size. What
-  runs is to find.
+  runs is to find. (✅ found 2026-10-22, EA3: the caret's breath, E15,
+  accepted. Ten seconds idle take a profile of the window and list the
+  animations running.)
 
 ## How this ledger plugs into the plans
 
@@ -341,13 +443,15 @@ with a counting test:
 | EA3 — Nothing for nothing | E5, E3's plain half, History's wait (E1), the probe's gaps |
 | EA4 — The Trash from the index | E4 |
 | EA5 — Statements that read what they need | E2 |
-| EA6 — Every write says what it changed | E11, E9, E10 |
-| EA7 — Search kept current, and the phone's own store | E6, E1 |
-| EA8 — The semantic index by change | E13, E12 |
-| EA9 — Long lists by window | the lists that grow without bound |
-| EA10 — A reload that takes what changed | E8, E14 |
-| EA11 — The folder of org files | E7, the idle check |
-| EA12 — The Graph at a million | E3 |
-| EA13 — The budgets | `pnpm test:budgets`, and a run at 1,000,000 blocks |
+| EA6 — Every write says what it changed | E11, E9, E10, E2's whole lists |
+| EA7 — The CRDT, measured | Loro at a million blocks, on the Mac and the iPhone |
+| EA8 — Search kept current | E6, E1's queries |
+| EA9 — The semantic index by change | E13, E12 |
+| EA10 — Long lists by window | the lists that grow without bound |
+| EA11 — A reload that takes what changed | E8, E14 |
+| EA12 — The folder of org files | E7, the idle check |
+| EA13 — Devices in sync | the CRDT between your devices, a second Mac included |
+| EA14 — The Graph at a million | E3's other half |
+| EA15 — The budgets | `pnpm test:budgets`, and a run at 1,000,000 blocks |
 
 The decisions it raises go to the user before code, in its Decide first.
