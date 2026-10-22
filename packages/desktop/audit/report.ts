@@ -38,6 +38,8 @@ function short(path: string): string {
 }
 
 interface Row {
+  /** Null in a run from before the probe measured it (EA3). */
+  felt: number | null
   busy: number
   calls: number
   trips: number
@@ -53,11 +55,14 @@ interface Row {
   longTaskMs: number
   mainCpu: number
   windowCpu: number
+  residentMB: number | null
 }
 
 function row(m: Measured): Row {
   const written = m.main.files.filter(f => f.op === 'write' || f.op === 'append')
+  const resident = m.memory === undefined ? null : Object.values(m.memory.resident).reduce((n, v) => n + v, 0)
   return {
+    felt: m.window.felt === undefined ? null : Math.round(m.window.felt),
     busy: Math.round(m.busy),
     calls: Object.values(m.main.calls).reduce((n, c) => n + c.count, 0),
     trips: Object.values(m.main.trips).reduce((n, c) => n + c.count, 0),
@@ -73,10 +78,12 @@ function row(m: Measured): Row {
     longTaskMs: Math.round(m.window.longTasks.ms),
     mainCpu: m.cpu['Browser'] ?? 0,
     windowCpu: m.cpu['Tab'] ?? 0,
+    residentMB: resident === null ? null : Math.round(resident),
   }
 }
 
 const COLUMNS: Array<[keyof Row, string]> = [
+  ['felt', 'felt ms'],
   ['busy', 'busy ms'],
   ['calls', 'calls'],
   ['trips', 'trips'],
@@ -92,6 +99,7 @@ const COLUMNS: Array<[keyof Row, string]> = [
   ['longTaskMs', 'long tasks ms'],
   ['mainCpu', 'main cpu ms'],
   ['windowCpu', 'window cpu ms'],
+  ['residentMB', 'MB resident'],
 ]
 
 const table = (head: string[], rows: string[][]) =>
@@ -119,9 +127,12 @@ function overview(): void {
           return [
             r.label,
             ...COLUMNS.map(([k]) => {
+              const n = v[k]
+              if (n === null) return '–'
+              const from = first?.[k] ?? null
               // Grew more than twice from the smallest run.
-              const grew = runs.length > 1 && v === last && first !== undefined && first !== last && v[k] > 2 * first[k] && v[k] >= 10
-              return `${v[k].toLocaleString('en')}${grew ? ' ▲' : ''}`
+              const grew = runs.length > 1 && v === last && from !== null && first !== last && n > 2 * from && n >= 10
+              return `${n.toLocaleString('en')}${grew ? ' ▲' : ''}`
             }),
           ]
         }),
@@ -135,7 +146,8 @@ function detail(name: string): void {
   for (const run of runs) {
     const m = find(run, name)
     if (m === undefined) continue
-    console.log(`## ${name}, ${run.label} (${run.blocks.toLocaleString('en')} blocks)${m.path === undefined ? '' : `, ${m.path}`}: ${Math.round(m.busy)} ms busy\n`)
+    const felt = m.window.felt === undefined ? '' : `${Math.round(m.window.felt)} ms felt, `
+    console.log(`## ${name}, ${run.label} (${run.blocks.toLocaleString('en')} blocks)${m.path === undefined ? '' : `, ${m.path}`}: ${felt}${Math.round(m.busy)} ms busy\n`)
     const calls = Object.entries(m.main.calls).sort((a, b) => b[1].ms - a[1].ms).slice(0, top)
     console.log(table(['call', 'count', 'ms', 'KB out'], calls.map(([c, t]) => [c, `${t.count}`, `${Math.round(t.ms)}`, `${Math.round(t.bytesOut / 1024)}`])))
     console.log('')
@@ -181,7 +193,20 @@ function detail(name: string): void {
       `long tasks: ${m.window.longTasks.count} (${Math.round(m.window.longTasks.ms)} ms, longest ${Math.round(m.window.longTasks.longest)}); ` +
         `long frames: ${m.window.longFrames.count} (${Math.round(m.window.longFrames.ms)} ms, blocking ${Math.round(m.window.longFrames.blocking)})`,
     )
-    console.log(`cpu ms: ${JSON.stringify(m.cpu)}\n`)
+    console.log(`cpu ms: ${JSON.stringify(m.cpu)}`)
+    if (m.memory !== undefined) {
+      const resident = Object.entries(m.memory.resident).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.replace(/^Utility:/, '')} ${v}`).join(', ')
+      console.log(`memory MB: resident ${resident}; heaps: main ${m.memory.heap.main}, window ${m.memory.heap.window}`)
+    }
+    if (m.profile !== undefined) {
+      console.log('')
+      console.log(table(['the window ran', 'at', 'ms'], m.profile.map(r => [`\`${r.fn}\``, r.at, `${r.ms}`])))
+    }
+    if (m.animations !== undefined) {
+      const running = m.animations.map(a => `${a.name} on ${a.target}${a.iterations === null ? ', for ever' : ''}`)
+      console.log(`\nanimations running at its end: ${running.length === 0 ? 'none' : running.join('; ')}`)
+    }
+    console.log('')
   }
 }
 

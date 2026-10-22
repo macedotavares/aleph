@@ -6,6 +6,9 @@
 // the data-version bumps and how many listeners each reached, and its long
 // tasks and long animation frames. A probe reads them from
 // `window.__alephAudit` (`take` returns what happened since the last one).
+// It also keeps when the page last changed, for the felt time: from a
+// gesture's input to the last change it showed (EA3,
+// docs/plans/efficiency-refactor.md).
 //
 // React reports its commits to a developer-tools hook it looks for as
 // react-dom loads, in production builds too; the window installs one, so
@@ -53,8 +56,16 @@ function fresh(): State {
 }
 
 let state = fresh()
-/** When the window last committed or bumped. */
+/** When the window last worked: a commit, a bump, a long task or frame, a frame of the Graph. */
 let lastBusy = performance.now()
+/** When the page last changed what it shows. */
+let lastChange = 0
+
+/** A frame of the Graph's canvas, which no element's change shows. */
+export function auditFrame(): void {
+  if (!AUDIT) return
+  lastBusy = lastChange = performance.now()
+}
 
 function nameOf(fiber: Fiber): string {
   const type = fiber.type as { displayName?: string; name?: string; render?: { displayName?: string; name?: string } } | null
@@ -129,6 +140,7 @@ function take(): AuditRenderer {
     notified: state.notified,
     longTasks: state.longTasks,
     longFrames: state.longFrames,
+    felt: lastChange > state.since ? lastChange - state.since : 0,
     span: performance.now() - state.since,
   }
   state = fresh()
@@ -154,12 +166,18 @@ function install(): void {
       if (COMPONENT_TAGS.has(fiber.tag)) state.commits.unmounted += 1
     },
   }
+  // Long tasks and frames are work: the window isn't quiet while its main
+  // thread is held, though nothing commits (the Graph's layout, E3).
+  const worked = (e: PerformanceEntry) => {
+    lastBusy = Math.max(lastBusy, e.startTime + e.duration)
+  }
   try {
     new PerformanceObserver(list => {
       for (const e of list.getEntries()) {
         state.longTasks.count += 1
         state.longTasks.ms += e.duration
         state.longTasks.longest = Math.max(state.longTasks.longest, e.duration)
+        worked(e)
       }
     }).observe({ type: 'longtask' })
     new PerformanceObserver(list => {
@@ -168,10 +186,28 @@ function install(): void {
         state.longFrames.ms += e.duration
         state.longFrames.blocking += e.blockingDuration ?? 0
         state.longFrames.longest = Math.max(state.longFrames.longest, e.duration)
+        worked(e)
       }
     }).observe({ type: 'long-animation-frame' })
   } catch (err) {
     console.error('[audit] the long-task observers could not start:', err)
+  }
+  // What the page shows changed: an element, the end of an animation that
+  // ends (one that repeats for ever, the caret's, never does), and a web
+  // animation's, which fires no event of its own.
+  const changed = () => {
+    lastChange = performance.now()
+  }
+  new MutationObserver(changed).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+  for (const type of ['animationend', 'animationcancel', 'transitionend', 'transitioncancel']) {
+    document.addEventListener(type, changed, true)
+  }
+  const animate = Element.prototype.animate
+  Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+    const a = animate.apply(this, args)
+    changed()
+    if (a.effect?.getComputedTiming().iterations !== Infinity) a.finished.then(changed, changed)
+    return a
   }
   ;(window as unknown as { __alephAudit: unknown }).__alephAudit = {
     take,

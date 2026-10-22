@@ -75,7 +75,7 @@ test('the gestures', async () => {
   const failed: string[] = []
 
   /** A gesture measured; set-up before it, `prepare`, is not. */
-  const step = async (name: string, act: () => Promise<void>, opts: { prepare?: () => Promise<void>; quiet?: number; max?: number; settle?: boolean } = {}) => {
+  const step = async (name: string, act: () => Promise<void>, opts: { prepare?: () => Promise<void>; quiet?: number; max?: number; settle?: boolean; profile?: boolean } = {}) => {
     try {
       if (opts.prepare !== undefined) {
         await opts.prepare()
@@ -99,7 +99,6 @@ test('the gestures', async () => {
     await step('a tag', () => openUrl(s, `aleph://id/${t.tag.id}`))
     await step('Properties', () => gotoSection(s.page, 'Properties'))
     await step('the Library', () => gotoSection(s.page, 'Library'))
-    await step('the Graph', () => gotoSection(s.page, 'Graph'))
     await step('the Trash', () => gotoSection(s.page, 'Trash'))
 
     // Moving through a page.
@@ -202,6 +201,18 @@ test('the gestures', async () => {
       renameSync(join(folder, `.${id}.json.tmp`), join(folder, `${id}.json`))
     }, { quiet: 6000 })
     await step('a minute idle', () => pause(s.page, 60_000), { quiet: 500 })
+    // What runs in the window with nothing pressed, by function, and the
+    // animations that keep the GPU drawing. Apart from the minute: the
+    // profiler's own sampling costs the window CPU.
+    await step('ten seconds idle, profiled', () => pause(s.page, 10_000), { quiet: 500, profile: true })
+    // The Graph last: its layout held the window for minutes after it at the
+    // larger sizes, inside the gestures that followed (E3). Leaving it is a
+    // gesture of its own, the ten seconds after it included.
+    await step('the Graph', () => gotoSection(s.page, 'Graph'))
+    await step('leaving the Graph', async () => {
+      await gotoSection(s.page, 'Home')
+      await pause(s.page, 10_000)
+    })
     await s.relaunch()
   } finally {
     console.log(`saved ${saveRun(s.run)}${failed.length > 0 ? `; failed: ${failed.join(', ')}` : ''}`)

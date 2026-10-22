@@ -5,8 +5,9 @@
 // counters in the main process and the window, runs, waits until both have
 // been quiet for a moment (a save, a second after the last write, is part
 // of its gesture), and takes them, with each process's CPU time over the
-// same span. The results go to `audit/results/<label>.json`, which
-// `report.ts` reads.
+// same span, its memory at the end, and the felt time: from the input to
+// the last change the window showed. The results go to
+// `audit/results/<label>.json`, which `report.ts` reads.
 //
 // Never the workspace itself: the copy is a clone in a temporary folder, its
 // app data beside it, and both go when the run ends.
@@ -14,7 +15,7 @@
 import { constants, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import { _electron as electron, type CDPSession, type ElectronApplication, type Page } from 'playwright'
 import type { AuditMain, AuditRenderer } from '@aleph/shared'
 
 /**
@@ -38,16 +39,37 @@ export const SETTLE_MS = 25_000
 /** The scopes that mean a gesture saved: a write's save, or the phone's captures filed. */
 const SAVES = ['org-save', 'captures']
 
+/** Memory at a gesture's end, MB. */
+export interface Memory {
+  /** Each kind of process's resident memory. */
+  resident: Record<string, number>
+  /** The JS heap in use: the main process's and the window's. */
+  heap: { main: number; window: number }
+}
+
+/** A function the window ran, by its own time over the gesture (`profile`). */
+export interface Ran {
+  fn: string
+  /** Its file, line and column. */
+  at: string
+  ms: number
+}
+
 export interface Measured {
   gesture: string
   /** How long driving the gesture took, ms, before the wait for quiet. */
   acted: number
-  /** From the gesture's start until the last work it caused, ms. */
+  /** From the gesture's start until the last work it caused, ms. The felt time is `window.felt`. */
   busy: number
   main: AuditMain
   window: AuditRenderer
   /** CPU time each kind of process spent over the span, ms. */
   cpu: Record<string, number>
+  memory?: Memory
+  /** What ran in the window, by function: a gesture measured with `profile`. */
+  profile?: Ran[]
+  /** The animations running at its end, with `profile`: what keeps the GPU process drawing. */
+  animations?: Array<{ name: string; target: string; iterations: number | null }>
   /** The wait for quiet gave up. */
   timedOut?: boolean
   /** An open's path: `kept`, `recovered` or `rebuilt` (`last-open.json`). */
@@ -71,8 +93,12 @@ export interface Session {
   dir: string
   orgPath: string
   run: Run
-  /** `settle` waits for the later work even when the gesture didn't save itself (a reload from the file). */
-  measure(gesture: string, act: () => Promise<void>, opts?: { quiet?: number; max?: number; settle?: boolean }): Promise<Measured>
+  /**
+   * `settle` waits for the later work even when the gesture didn't save
+   * itself (a reload from the file); `profile` takes the window's CPU
+   * profile over the gesture, and the animations running at its end.
+   */
+  measure(gesture: string, act: () => Promise<void>, opts?: { quiet?: number; max?: number; settle?: boolean; profile?: boolean }): Promise<Measured>
   /** Quit and launch again, the index kept, as a user's relaunch does. */
   relaunch(): Promise<void>
   close(): Promise<void>
@@ -109,16 +135,78 @@ async function launch(userData: string, log: string[]): Promise<{ app: ElectronA
 
 type Cpu = Record<string, number>
 
-async function cpuNow(app: ElectronApplication): Promise<Cpu> {
+/** Each kind of process's CPU time so far, ms, and its resident memory now, MB. */
+async function metricsNow(app: ElectronApplication): Promise<{ cpu: Cpu; resident: Record<string, number> }> {
   return app.evaluate(({ app: a }) => {
-    const out: Record<string, number> = {}
+    const cpu: Record<string, number> = {}
+    const resident: Record<string, number> = {}
     for (const m of a.getAppMetrics()) {
       const kind = m.type === 'Utility' ? `Utility:${m.name ?? m.serviceName ?? '?'}` : m.type
       const seconds = (m.cpu as { cumulativeCPUUsage?: number }).cumulativeCPUUsage ?? 0
-      out[kind] = (out[kind] ?? 0) + seconds * 1000
+      cpu[kind] = (cpu[kind] ?? 0) + seconds * 1000
+      resident[kind] = (resident[kind] ?? 0) + m.memory.workingSetSize / 1024
     }
-    return out
+    return { cpu, resident }
   })
+}
+
+const cpuNow = async (app: ElectronApplication): Promise<Cpu> => (await metricsNow(app)).cpu
+
+const mb = (n: number) => Math.round(n * 10) / 10
+
+/** Memory at the end of a gesture: what each process holds, and the two JS heaps. */
+async function memoryNow(app: ElectronApplication, cdp: CDPSession): Promise<Memory> {
+  const [{ resident }, main, win] = await Promise.all([
+    metricsNow(app),
+    app.evaluate(() => process.memoryUsage().heapUsed),
+    cdp.send('Runtime.getHeapUsage'),
+  ])
+  return {
+    resident: Object.fromEntries(Object.entries(resident).map(([k, v]) => [k, mb(v)])),
+    heap: { main: mb(main / 1_048_576), window: mb(win.usedSize / 1_048_576) },
+  }
+}
+
+/** What `topSelf` reads of a CPU profile (CDP's `Profiler.Profile`). */
+interface CpuProfile {
+  nodes: Array<{ id: number; callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number } }>
+  samples?: number[]
+  timeDeltas?: number[]
+}
+
+/** The functions with the most time of their own in `profile`. */
+function topSelf(profile: CpuProfile, n: number): Ran[] {
+  const self = new Map<number, number>()
+  const samples = profile.samples ?? []
+  const deltas = profile.timeDeltas ?? []
+  for (let i = 0; i < samples.length; i++) self.set(samples[i]!, (self.get(samples[i]!) ?? 0) + (deltas[i] ?? 0) / 1000)
+  const byFn = new Map<string, Ran>()
+  for (const node of profile.nodes) {
+    const ms = self.get(node.id) ?? 0
+    if (ms === 0) continue
+    const f = node.callFrame
+    const at = f.url === '' ? '' : `${f.url.replace(/^.*\//, '')}:${f.lineNumber + 1}:${f.columnNumber + 1}`
+    const key = `${f.functionName}@${at}`
+    const ran = byFn.get(key) ?? { fn: f.functionName || '(anonymous)', at, ms: 0 }
+    ran.ms += ms
+    byFn.set(key, ran)
+  }
+  return [...byFn.values()].sort((a, b) => b.ms - a.ms).slice(0, n).map(r => ({ ...r, ms: Math.round(r.ms) }))
+}
+
+/** The animations running in the window now, and what each moves. */
+function runningAnimations(page: Page): Promise<NonNullable<Measured['animations']>> {
+  return page.evaluate(() =>
+    document.getAnimations().filter(a => a.playState === 'running').map(a => {
+      const target = (a.effect as KeyframeEffect | null)?.target ?? null
+      const iterations = a.effect?.getComputedTiming().iterations ?? null
+      return {
+        name: (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? a.id,
+        target: target === null ? '' : `${target.tagName.toLowerCase()}${[...target.classList].map(c => `.${c}`).join('')}`,
+        iterations: iterations === Infinity ? null : iterations,
+      }
+    }),
+  )
 }
 
 function cpuSpent(before: Cpu, after: Cpu): Cpu {
@@ -157,10 +245,13 @@ export function summary(m: Measured): string {
     .filter(([, ms]) => ms > 0)
     .map(([k, ms]) => `${k.replace(/^Utility:/, '')} ${ms}`)
     .join(', ')
+  const resident = Object.values(m.memory?.resident ?? {}).reduce((n, v) => n + v, 0)
   return (
-    `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.busy)} ms busy; ${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
+    `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.window.felt)} ms felt, ${Math.round(m.busy)} ms busy; ` +
+    `${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
     `${written.length} writes (${Math.round(bytes / 1024)} KB); ${m.window.commits.count} commits, ${m.window.commits.rendered} renders; ` +
-    `${m.window.bumps['*'] ?? 0} global bumps; long tasks ${Math.round(m.window.longTasks.ms)} ms; cpu ms: ${cpu}` +
+    `${m.window.bumps['*'] ?? 0} global bumps; long tasks ${Math.round(m.window.longTasks.ms)} ms; cpu ms: ${cpu}; ` +
+    `${Math.round(resident)} MB resident, heaps ${m.memory?.heap.main ?? '?'} and ${m.memory?.heap.window ?? '?'} MB` +
     (m.timedOut === true ? ' (gave up waiting for quiet)' : '')
   )
 }
@@ -184,6 +275,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   const run: Run = { label, source, blocks, started: new Date().toISOString(), results: [], log: [] }
   const started = Date.now()
   let { app, page } = await launch(userData, run.log)
+  let cdp = await page.context().newCDPSession(page)
 
   /**
    * Wait until neither process has worked for `quiet` ms, counted from the
@@ -214,14 +306,25 @@ export async function openSession(label: string, source = sourceFolder()): Promi
     orgPath: join(dir, orgName),
     run,
     async measure(gesture, act, opts = {}) {
+      if (opts.profile === true) {
+        await cdp.send('Profiler.enable')
+        await cdp.send('Profiler.setSamplingInterval', { interval: 1000 })
+        await cdp.send('Profiler.start')
+      }
       await Promise.all([mainAudit(app).reset(), windowAudit(page).reset()])
       const before = await cpuNow(app)
       const start = Date.now()
       await act()
       const acted = Date.now() - start
       const { busy, timedOut } = await waitQuiet(opts.quiet ?? QUIET_MS, opts.max ?? 60_000, start)
-      const [main, win, after] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app)])
-      const m: Measured = { gesture, acted, busy, main, window: win, cpu: cpuSpent(before, after), ...(timedOut ? { timedOut } : {}) }
+      const [main, win, after, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
+      const m: Measured = { gesture, acted, busy, main, window: win, cpu: cpuSpent(before, after), memory, ...(timedOut ? { timedOut } : {}) }
+      if (opts.profile === true) {
+        const { profile } = (await cdp.send('Profiler.stop')) as unknown as { profile: CpuProfile }
+        await cdp.send('Profiler.disable')
+        m.profile = topSelf(profile, 15)
+        m.animations = await runningAnimations(page)
+      }
       run.results.push(m)
       console.log(summary(m))
       if (opts.settle === true || SAVES.some(scope => scope in main.scopes)) await settle(`${gesture}, after`, after)
@@ -233,6 +336,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       const next = await launch(userData, run.log)
       app = next.app
       page = next.page
+      cdp = await page.context().newCDPSession(page)
       await measureOpen('open, index kept', relaunched)
     },
     async close() {
@@ -258,8 +362,8 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   async function settle(gesture: string, cpuBefore: Cpu): Promise<void> {
     const start = Date.now()
     const { busy, timedOut } = await waitQuiet(SETTLE_MS, 300_000, start)
-    const [main, win, cpu] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app)])
-    const m: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent(cpuBefore, cpu), ...(timedOut ? { timedOut } : {}) }
+    const [main, win, cpu, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
+    const m: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent(cpuBefore, cpu), memory, ...(timedOut ? { timedOut } : {}) }
     run.results.push(m)
     console.log(summary(m))
   }
@@ -283,8 +387,8 @@ export async function openSession(label: string, source = sourceFolder()): Promi
    */
   async function measureOpen(gesture: string, since: number): Promise<void> {
     const { busy, timedOut } = await waitQuiet(QUIET_MS * 2, 600_000, since)
-    const [main, win, cpu] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app)])
-    const open: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent({}, cpu), path: lastOpen(), ...(timedOut ? { timedOut } : {}) }
+    const [main, win, cpu, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
+    const open: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent({}, cpu), memory, path: lastOpen(), ...(timedOut ? { timedOut } : {}) }
     run.results.push(open)
     console.log(summary(open))
     await indexed()

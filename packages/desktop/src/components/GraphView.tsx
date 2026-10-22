@@ -21,6 +21,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
 import { useTagColors } from '../hooks/useTagColors.js'
+import { auditFrame } from '../lib/audit.js'
 import { chromeInset } from '../lib/chrome.js'
 import { tagTintVar } from '../lib/tag-tint.js'
 import {
@@ -1167,6 +1168,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const fading = advanceFades(now)
       const view = fitCanvas()
       paintGraph(ctx, scene, camera, view, { paints, channels, gradients })
+      auditFrame()
       if (fading) requestFrame()
     }
     const resizeObserver = new ResizeObserver(() => requestFrame())

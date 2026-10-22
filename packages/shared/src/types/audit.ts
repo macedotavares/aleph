@@ -86,5 +86,12 @@ export interface AuditRenderer {
   longTasks: AuditTally & { longest: number }
   /** Long animation frames: their count, time and blocking time. */
   longFrames: AuditTally & { blocking: number; longest: number }
+  /**
+   * The felt time, in ms: from the take's start, the gesture's input, to the
+   * last change the page showed (a change to its elements, the end of an
+   * animation that ends, a frame of the Graph's canvas). 0 when nothing
+   * changed. The frame that shows a change follows it within one.
+   */
+  felt: number
   span: number
 }

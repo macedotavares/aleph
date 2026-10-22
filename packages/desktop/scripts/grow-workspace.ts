@@ -2,7 +2,7 @@
 // A workspace grown from another, for the efficiency audit's sizes
 // (docs/plans/efficiency-audit.md, EA1, section C).
 //
-//   pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir>
+//   pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir> [--history [N]]
 //
 // The grown workspace is the source with its content repeated: the
 // Library's rows and the calendar's year are copied, each copy with ids of
@@ -17,12 +17,21 @@
 //
 // The folder gets the org file, a copy of `assets/` (a clone, on APFS),
 // and the source's `.aleph/` settings, trash list, graph positions and
-// image widths; no snapshot and no history, which the first open makes.
+// image widths; no snapshot, which the first open makes.
+//
+// `--history` grows the source's History too (EA3,
+// docs/plans/efficiency-refactor.md): each of its versions, or the last `N`,
+// grown as the file is, by the same number of copies, with its writer, its
+// time and its message, the blocks and pages it names joined by their
+// copies'. They go into the folder's `.aleph/history.bundle`, which the
+// first open reads in, so the Trash and History measure at the size with a
+// past as long as the source's. Without it the folder has no history.
 // The source is only read.
 
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
@@ -33,8 +42,10 @@ function arg(name: string): string | undefined {
 const from = resolve((arg('from') ?? '~/Documents/showoff').replace(/^~/, homedir()))
 const target = Number(arg('blocks'))
 const out = arg('out')
+/** `--history`: every version; `--history N`: the last N. */
+const history = args.includes('--history') ? (Number.isInteger(Number(arg('history'))) ? Number(arg('history')) : Infinity) : null
 if (!Number.isFinite(target) || target <= 0 || out === undefined) {
-  console.error('usage: pnpm grow-workspace --from <workspace folder> --blocks <n> --out <folder>')
+  console.error('usage: pnpm grow-workspace --from <workspace folder> --blocks <n> --out <folder> [--history [N]]')
   process.exit(1)
 }
 const outDir = resolve(out)
@@ -48,54 +59,10 @@ if (orgName === undefined) {
   console.error(`no .org file in ${from}`)
   process.exit(1)
 }
-const lines = readFileSync(join(from, orgName), 'utf8').split('\n')
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
 const level = (line: string): number => /^(\*+) /.exec(line)?.[1]!.length ?? 0
-
-/** The line of the first heading at `lvl` whose text is `text`, from `start`. */
-function headingAt(lvl: number, text: string, start = 0): number {
-  const i = lines.findIndex((l, n) => n >= start && level(l) === lvl && l.slice(lvl + 1).trim() === text)
-  if (i === -1) throw new Error(`no heading "${'*'.repeat(lvl)} ${text}"`)
-  return i
-}
-
-/** Where a heading's subtree ends: the next heading at its level or above. */
-function subtreeEnd(at: number): number {
-  const lvl = level(lines[at]!)
-  for (let i = at + 1; i < lines.length; i++) {
-    const l = level(lines[i]!)
-    if (l > 0 && l <= lvl) return i
-  }
-  return lines.length
-}
-
-/** The first line after a heading's drawer and note: where its children start. */
-function childrenStart(at: number): number {
-  let i = at + 1
-  while (i < lines.length && level(lines[i]!) === 0) i++
-  return i
-}
-
-const library = headingAt(2, 'Library')
-const libraryRows = lines.slice(childrenStart(library), subtreeEnd(library))
-const calendar = headingAt(2, 'Calendar')
-const calendarEnd = subtreeEnd(calendar)
-const years = lines
-  .map((l, i) => ({ l, i }))
-  .filter(({ l, i }) => i > calendar && i < calendarEnd && level(l) === 3)
-const yearAt = years.at(-1)!.i
-const year = Number(lines[yearAt]!.slice(4).trim())
-if (!Number.isInteger(year)) throw new Error(`the calendar's last year is not a year: ${lines[yearAt]}`)
-const yearRows = lines.slice(yearAt, subtreeEnd(yearAt))
-
 const blocks = (text: string[]) => text.filter(l => l.startsWith(':ID: ')).length
-const base = blocks(lines)
-const perCopy = blocks(libraryRows) + blocks(yearRows)
-const copies = Math.max(0, Math.ceil((target - base) / perCopy))
-
-/** The ids the copied rows define: each copy gives them ids of its own. */
-const defined = new Set([...libraryRows, ...yearRows].filter(l => l.startsWith(':ID: ')).map(l => l.slice(5).trim()))
 
 function copyId(copy: number, id: string): string {
   const h = createHash('sha1').update(`${copy}:${id}`).digest('hex')
@@ -104,37 +71,94 @@ function copyId(copy: number, id: string): string {
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-function copyRows(rows: string[], copy: number, shiftYear: boolean): string[] {
-  const to = year - copy
-  return rows.map(line => {
-    let next = line.replace(UUID, id => (defined.has(id) ? copyId(copy, id) : id))
-    if (!shiftYear || level(line) === 0) return next
-    // The year, its months and its days: `*** 2026`, `**** 2026-01 January`, `***** 2026-01-05 Monday`.
-    const day = /^(\*+ )(\d{4})-(\d{2})-(\d{2}) \w+$/.exec(next)
-    if (day !== null) {
-      const weekday = WEEKDAYS[new Date(Date.UTC(to, Number(day[3]) - 1, Number(day[4]))).getUTCDay()]
-      return `${day[1]}${to}-${day[3]}-${day[4]} ${weekday}`
+interface Grown {
+  lines: string[]
+  copies: number
+  /** The ids the copied rows define: each copy gives them ids of its own. */
+  defined: Set<string>
+  base: number
+  libraryBlocks: number
+  yearBlocks: number
+  year: number
+}
+
+/** `lines` grown by `copies` copies, or by as many as reach the target. */
+function grow(lines: string[], copies?: number): Grown {
+  /** The line of the first heading at `lvl` whose text is `text`, from `start`. */
+  function headingAt(lvl: number, text: string, start = 0): number {
+    const i = lines.findIndex((l, n) => n >= start && level(l) === lvl && l.slice(lvl + 1).trim() === text)
+    if (i === -1) throw new Error(`no heading "${'*'.repeat(lvl)} ${text}"`)
+    return i
+  }
+
+  /** Where a heading's subtree ends: the next heading at its level or above. */
+  function subtreeEnd(at: number): number {
+    const lvl = level(lines[at]!)
+    for (let i = at + 1; i < lines.length; i++) {
+      const l = level(lines[i]!)
+      if (l > 0 && l <= lvl) return i
     }
-    next = next.replace(new RegExp(`^(\\*+ )${year}(-\\d{2} \\w+)?$`), (_m, stars: string, month?: string) => `${stars}${to}${month ?? ''}`)
-    return next
-  })
+    return lines.length
+  }
+
+  /** The first line after a heading's drawer and note: where its children start. */
+  function childrenStart(at: number): number {
+    let i = at + 1
+    while (i < lines.length && level(lines[i]!) === 0) i++
+    return i
+  }
+
+  const library = headingAt(2, 'Library')
+  const libraryRows = lines.slice(childrenStart(library), subtreeEnd(library))
+  const calendar = headingAt(2, 'Calendar')
+  const calendarEnd = subtreeEnd(calendar)
+  const years = lines
+    .map((l, i) => ({ l, i }))
+    .filter(({ l, i }) => i > calendar && i < calendarEnd && level(l) === 3)
+  const yearAt = years.at(-1)!.i
+  const year = Number(lines[yearAt]!.slice(4).trim())
+  if (!Number.isInteger(year)) throw new Error(`the calendar's last year is not a year: ${lines[yearAt]}`)
+  const yearRows = lines.slice(yearAt, subtreeEnd(yearAt))
+
+  const base = blocks(lines)
+  const perCopy = blocks(libraryRows) + blocks(yearRows)
+  const n = copies ?? Math.max(0, Math.ceil((target - base) / perCopy))
+  const defined = new Set([...libraryRows, ...yearRows].filter(l => l.startsWith(':ID: ')).map(l => l.slice(5).trim()))
+
+  function copyRows(rows: string[], copy: number, shiftYear: boolean): string[] {
+    const to = year - copy
+    return rows.map(line => {
+      let next = line.replace(UUID, id => (defined.has(id) ? copyId(copy, id) : id))
+      if (!shiftYear || level(line) === 0) return next
+      // The year, its months and its days: `*** 2026`, `**** 2026-01 January`, `***** 2026-01-05 Monday`.
+      const day = /^(\*+ )(\d{4})-(\d{2})-(\d{2}) \w+$/.exec(next)
+      if (day !== null) {
+        const weekday = WEEKDAYS[new Date(Date.UTC(to, Number(day[3]) - 1, Number(day[4]))).getUTCDay()]
+        return `${day[1]}${to}-${day[3]}-${day[4]} ${weekday}`
+      }
+      next = next.replace(new RegExp(`^(\\*+ )${year}(-\\d{2} \\w+)?$`), (_m, stars: string, month?: string) => `${stars}${to}${month ?? ''}`)
+      return next
+    })
+  }
+
+  const grown: string[] = []
+  const libraryEnd = subtreeEnd(library)
+  for (let i = 0; i < lines.length; i++) {
+    if (i === yearAt) {
+      // The older years first, as the calendar orders them.
+      for (let c = n; c >= 1; c--) grown.push(...copyRows(yearRows, c, true))
+    }
+    if (i === libraryEnd) {
+      for (let c = 1; c <= n; c++) grown.push(...copyRows(libraryRows, c, false))
+    }
+    grown.push(lines[i]!)
+  }
+  return { lines: grown, copies: n, defined, base, libraryBlocks: blocks(libraryRows), yearBlocks: blocks(yearRows), year }
 }
 
-const grown: string[] = []
-const libraryEnd = subtreeEnd(library)
-for (let i = 0; i < lines.length; i++) {
-  if (i === yearAt) {
-    // The older years first, as the calendar orders them.
-    for (let c = copies; c >= 1; c--) grown.push(...copyRows(yearRows, c, true))
-  }
-  if (i === libraryEnd) {
-    for (let c = 1; c <= copies; c++) grown.push(...copyRows(libraryRows, c, false))
-  }
-  grown.push(lines[i]!)
-}
-
+const grown = grow(readFileSync(join(from, orgName), 'utf8').split('\n'))
 mkdirSync(outDir, { recursive: true })
-writeFileSync(join(outDir, orgName), grown.join('\n'))
+writeFileSync(join(outDir, orgName), grown.lines.join('\n'))
 if (existsSync(join(from, 'assets'))) {
   cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
 }
@@ -145,6 +169,114 @@ for (const f of kept) {
 }
 
 console.log(
-  `${orgName}: ${base} blocks, ${perCopy} a copy (the Library's ${blocks(libraryRows)}, ${year}'s ${blocks(yearRows)}); ` +
-    `${copies} copies, ${year - copies} to ${year - 1}: ${blocks(grown)} blocks in ${outDir}`,
+  `${orgName}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
+    `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${outDir}`,
 )
+
+// --- the History ----------------------------------------------------------------
+
+/** The git the app ships. */
+const GIT = resolve(import.meta.dirname, '../node_modules/dugite/git/bin/git')
+
+function git(gitDir: string, argv: string[]): string {
+  const run = spawnSync(GIT, argv, { env: { ...process.env, GIT_DIR: gitDir }, encoding: 'utf8', maxBuffer: 1 << 30 })
+  if (run.status !== 0) throw new Error(`git ${argv.join(' ')}: ${run.stderr}`)
+  return run.stdout
+}
+
+/** A message's lists joined by the copies of what they name, its summary's count with them. */
+function grownMessage(message: string, defined: Set<string>, copies: number): string {
+  const lines = message.split('\n')
+  let blocksNamed: number | null = null
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(Blocks|Pages): (.*)$/.exec(lines[i]!)
+    if (m === null) continue
+    const ids = m[2]!.split(' ').filter(s => s !== '')
+    const all = ids.flatMap(id => (defined.has(id) ? [id, ...Array.from({ length: copies }, (_, c) => copyId(c + 1, id))] : [id]))
+    lines[i] = `${m[1]}: ${all.join(' ')}`
+    if (m[1] === 'Blocks') blocksNamed = all.length
+  }
+  if (blocksNamed !== null) {
+    const n = blocksNamed
+    lines[0] = lines[0]!.replace(/\d+ blocks?/, `${n} ${n === 1 ? 'block' : 'blocks'}`)
+  }
+  return lines.join('\n')
+}
+
+async function growHistory(last: number, copies: number): Promise<void> {
+  const bundle = join(from, '.aleph', 'history.bundle')
+  if (!existsSync(bundle)) {
+    console.error(`no history in ${from} (.aleph/history.bundle)`)
+    process.exit(1)
+  }
+  const scratch = mkdtempSync(join(tmpdir(), 'aleph-grow-history-'))
+  try {
+    const source = join(scratch, 'source.git')
+    const grownRepo = join(scratch, 'grown.git')
+    git(source, ['init', '--bare', '--quiet'])
+    git(source, ['fetch', '--quiet', '--no-tags', bundle, 'refs/heads/main:refs/heads/main'])
+    git(grownRepo, ['init', '--bare', '--quiet', '--initial-branch=main'])
+    const all = git(source, ['rev-list', '--reverse', 'refs/heads/main']).split('\n').filter(s => s !== '')
+    const commits = all.slice(Math.max(0, all.length - last))
+
+    // Every version through fast-import, which packs them as it goes, each
+    // blob against the one before it.
+    const importer = spawn(GIT, ['fast-import', '--quiet', '--done'], { env: { ...process.env, GIT_DIR: grownRepo }, stdio: ['pipe', 'inherit', 'inherit'] })
+    const exited = new Promise<number | null>(r => importer.on('close', r))
+    let broken: Error | null = null
+    importer.stdin.on('error', err => {
+      broken = err
+    })
+    const write = (chunk: string | Buffer) =>
+      new Promise<void>((ok, fail) => {
+        if (broken !== null) fail(broken)
+        else if (importer.stdin.write(chunk)) ok()
+        else importer.stdin.once('drain', ok)
+      })
+    const data = async (text: string) => {
+      const bytes = Buffer.from(text, 'utf8')
+      await write(`data ${bytes.length}\n`)
+      await write(bytes)
+      await write('\n')
+    }
+    let unchanged = 0
+    for (const [n, commit] of commits.entries()) {
+      const raw = git(source, ['cat-file', 'commit', commit])
+      const split = raw.indexOf('\n\n')
+      const headers = raw.slice(0, split).split('\n')
+      const message = raw.slice(split + 2)
+      const author = headers.find(h => h.startsWith('author '))!.slice('author '.length)
+      const committer = headers.find(h => h.startsWith('committer '))!.slice('committer '.length)
+      const blob = /blob ([0-9a-f]{40})\t/.exec(git(source, ['ls-tree', commit]))![1]!
+      const text = git(source, ['cat-file', 'blob', blob])
+      let grownText = text
+      let grownMsg = message
+      try {
+        const g = grow(text.split('\n'), copies)
+        grownText = g.lines.join('\n')
+        grownMsg = grownMessage(message, g.defined, copies)
+      } catch {
+        // A version without the Library or a year stays as it was.
+        unchanged++
+      }
+      await write(`commit refs/heads/main\nauthor ${author}\ncommitter ${committer}\n`)
+      await data(grownMsg)
+      await write(`M 100644 inline ${orgName}\n`)
+      await data(grownText)
+      if ((n + 1) % 50 === 0) console.log(`  ${n + 1} of ${commits.length} versions`)
+    }
+    await write('done\n')
+    importer.stdin.end()
+    const code = await exited
+    if (code !== 0) throw new Error(`git fast-import exited with ${code}`)
+    git(grownRepo, ['bundle', 'create', '--quiet', join(outDir, '.aleph', 'history.bundle'), 'refs/heads/main'])
+    console.log(
+      `History: ${commits.length} of ${all.length} versions grown into .aleph/history.bundle` +
+        (unchanged > 0 ? `, ${unchanged} kept as they were (no Library or year)` : ''),
+    )
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+if (history !== null) await growHistory(history, grown.copies)
