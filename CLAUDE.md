@@ -36,7 +36,7 @@ in Open whose text is the outcome sentence, tagged with its type (`#bug`,
 `#backlog`, which extends `#tarefa`). Its note is the Filed line with the
 user's words; its children are the labelled rows (`Claude, filing:`,
 `Your answer, <date>:`, `Claude, <date>:`, `Status:`). `#backlog`'s fields:
-`Flags` (Critical, Ask first), `Plan`, `Brings it back`, `Commit`. Through
+`Flags` (Critical, Ask first), `Plan`, `Brings it back`, `Commit`, `App`. Through
 `#tarefa` it has `iniciativa`, the item's phase: one of the six
 `#iniciativa` nodes under 🔘 Aleph (Phase 1 to Phase 5, and Unscheduled),
 each part of 🔘 Aleph by its `projecto`; `estado`, its state (`activo`
@@ -46,6 +46,21 @@ item takes Phase 1 and `activo` unless it waits for a later phase. Work
 starting on an item sets `em curso`. Parked is a search node (`#backlog`,
 `estado` `pausado`): parking an item sets `pausado`, gives it Unscheduled
 or its phase, and takes it out of its area; the item lives in the Library.
+One backlog serves both apps (since 2026-10-22,
+`docs/plans/backlog-in-aleph.md`, The apps): `App` names the apps an
+item's work changes, Desktop, Phone or Server (`packages/api`), one or
+more. The area stays what the user sees, and the phase says when. Filing
+sets `App` from the user's words. The phone reads the graph and captures
+into today, and edits nothing else, so typing, editing, dragging,
+Settings, History and the Graph are Desktop. "Phone", "iPhone",
+"mobile", or a screenshot with iOS's status bar is Phone. A change to
+what a row or a page shows is Desktop and Phone, since the phone draws
+its rows itself (M3's row checklist); so are the snapshot and the filing
+of captures. An item about the docs or the backlog itself takes none.
+When the words fit both apps and nothing picks one, ask, in one question,
+before filing or coding. A capture made on the phone stays on its day
+until the user moves it to the Inbox. The Phone search under ✅ Tasks
+lists the open items that carry Phone.
 A shipped item is ticked right after the
 implementation's commit, with its `Status:` row and the commit in `Commit`;
 each filing moves the items ticked before it to Done

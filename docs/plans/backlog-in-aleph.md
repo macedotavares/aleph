@@ -309,3 +309,49 @@ the tool's.
   Aleph's, each in its own commit, filed in the backlog. The tool's ops and
   this schema are the backlog's alone: no app code names ✅ Tasks, its
   lists or `#backlog`.
+
+## The apps (2026-10-22)
+
+With the phone app built (phase 2, M1 to M4), you asked: "now that we're
+building a mobile app as well, how shall we organize the backlog? one per
+app? using tags to distinguish what applies to one, both, or the backend?
+how will you know what i'm talking about when i start a new session?"
+
+Your answers, 2026-10-22:
+
+- One backlog, with a field for the app. Two backlogs would cut in half
+  the work that crosses between the apps (the snapshot is their contract,
+  the desktop files the phone's captures, the phone's row checklist moves
+  with every desktop row), and the roadmap is one queue. An item's type
+  is its one tag, and Flags set the pattern for a facet: a field with
+  fixed options.
+- A capture made on the phone stays on its day until you move it to the
+  Inbox; the watch reads the Inbox alone.
+- Claude adds the field, through `pnpm backlog`.
+
+**The field**: `App` on `#backlog`, text, several values, fixed options
+Desktop, Phone and Server (`packages/api`), `:app:` in a drawer. It names
+the apps an item's work changes. The area stays what you see, and the
+phase says when: phase 2 held desktop work (V2, M2), and a phone bug filed
+after it still belongs to the phone.
+
+**As set**: on the 63 items open or parked (39 and 24). Phone on 14, each
+also Desktop: what a row or a page shows (block styles, icons, tables,
+math, diagrams, cover images, the special bullets' colour, pills in a
+note, numbers by locale), and UI translation, sync between your devices,
+Aleph's version, `:ORIGIN:` and reminders. Server on one, the Tauri and
+Supabase leftovers. None on two, the Dependable Ideas brief and where the
+archived items are, which concern the docs and the backlog. Done keeps
+its items as they were: they are desktop work.
+
+**The Phone search**, under ✅ Tasks after Open bugs: `#backlog`, open,
+`estado` other than `pausado`, `App` holding Phone; newest first, with
+each result's path, as Open bugs shows them. Run through Aleph's own
+query on the file: it finds the 6 open items that carry Phone.
+
+**How a session knows**: CLAUDE.md's backlog section holds the rule. The
+phone reads and captures, and edits nothing else, so typing, editing,
+dragging, Settings, History and the Graph are Desktop; "phone", "iPhone",
+"mobile", or a screenshot with iOS's status bar is Phone; a change to what
+a row or a page shows is both. When your words fit both apps and nothing
+picks one, Claude asks, in one question, before filing or coding.
