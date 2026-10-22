@@ -1,0 +1,49 @@
+// The Graph at rest (EA3, docs/plans/efficiency-refactor.md; E3 in
+// docs/efficiency-audit.md). The view stays mounted when you leave it, and
+// its layout ran on behind the page you went to: at 100,000 blocks, minutes
+// of long tasks in every gesture after it. Hidden, the layout stops where it
+// stands and nothing is painted; shown again, it goes on from there.
+
+import { expect, test } from '@playwright/test'
+import { graphScene, waitForGraph, worldPositions } from './graph.js'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-09-30 Wed 09:00]'
+const id = (n: number) => `cd000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+const drawer = (i: string) => `:PROPERTIES:\n:ID: ${i}\n:CREATED: ${STAMP}\n:END:\n`
+const N = 600
+let rows = ''
+for (let i = 1; i <= N; i++) {
+  const a = (i % N) + 1
+  const b = ((i * 7) % N) + 1
+  rows += `*** Node ${i} [[id:${id(a)}][Node ${a}]] [[id:${id(b)}][Node ${b}]]  :t:\n${drawer(id(i))}`
+}
+const ORG = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}${rows}`
+
+const moved = (a: Record<string, [number, number]>, b: Record<string, [number, number]>) =>
+  Object.keys(a).filter(k => Math.hypot(a[k]![0] - b[k]![0], a[k]![1] - b[k]![1]) > 0.5).length
+
+test('leaving the Graph while its layout settles stops it, and coming back goes on from there', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    expect((await graphScene(page)).settling).toBe(true)
+
+    // Left mid-layout: nothing moves while the view hides.
+    await gotoSection(page, 'Home')
+    const left = await worldPositions(page)
+    expect((await graphScene(page)).settling).toBe(false)
+    await page.waitForTimeout(1500)
+    expect(moved(left, await worldPositions(page))).toBe(0)
+
+    // Back: the layout goes on from where it stood, and settles.
+    await gotoSection(page, 'Graph')
+    expect((await graphScene(page)).settling).toBe(true)
+    await expect.poll(async () => (await graphScene(page)).settling, { timeout: 20_000 }).toBe(false)
+    expect(moved(left, await worldPositions(page))).toBeGreaterThan(0)
+  } finally {
+    await ws.close()
+  }
+})

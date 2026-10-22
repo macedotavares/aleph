@@ -74,6 +74,8 @@ type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
  */
 export interface GraphSnapshot {
   camera: GraphCamera
+  /** The layout still running: false once it has settled, and while the view hides. */
+  settling: boolean
   /** The veils' progress, 0 to 1. */
   dim: number
   hovered: string | null
@@ -263,6 +265,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // Bumped when a deferred rebuild is due; the build effect depends on it.
   const [buildTick, setBuildTick] = useState(0)
   const needsBuildRef = useRef(false)
+  // Hidden, the scene rests; shown, it goes on (the build effect's `rest`).
+  // A rebuild due at this show makes a scene of its own instead.
+  const restRef = useRef<((rest: boolean) => void) | null>(null)
+  useEffect(() => {
+    if (!shown) restRef.current?.(true)
+    else if (!needsBuildRef.current) restRef.current?.(false)
+  }, [shown])
   useEffect(() => {
     if (shown && needsBuildRef.current) {
       needsBuildRef.current = false
@@ -1143,7 +1152,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     function paint(now: number) {
       frame = 0
-      if (!alive) return
+      // Hidden, nothing is painted; the show paints what changed meanwhile.
+      if (!alive || !shownRef.current) return
       if (ticked) {
         ticked = false
         syncPositions()
@@ -1607,6 +1617,31 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     reflowRef.current = reflow
 
+    // Hidden, the Graph rests (E3, docs/efficiency-audit.md): a layout still
+    // settling stops where it stands, and no frame is painted. It ran on
+    // after the view hid, at 100,000 blocks for minutes. Shown again, the
+    // layout goes on from there, and a frame paints what changed meanwhile.
+    let resting = false
+    function rest(hidden: boolean) {
+      if (hidden) {
+        if (!resting && sim.alpha() >= sim.alphaMin()) {
+          sim.stop()
+          resting = true
+        }
+        if (frame !== 0) {
+          cancelAnimationFrame(frame)
+          frame = 0
+        }
+        return
+      }
+      if (resting) {
+        resting = false
+        sim.restart()
+      }
+      requestFrame()
+    }
+    restRef.current = rest
+
     // The scene as drawn, for probes and specs.
     function snapshot(): GraphSnapshot {
       syncPositions()
@@ -1614,6 +1649,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const m = screenMeasures(k, scene.nodeSize)
       return {
         camera: { ...camera },
+        settling: !resting && sim.alpha() >= sim.alphaMin(),
         dim: scene.dim,
         hovered: hoveredIndex === -1 ? null : simNodes[hoveredIndex]!.id,
         searching: scene.matches !== null,
@@ -1673,6 +1709,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       applyTintsRef.current = null
       applyTuningRef.current = null
       reflowRef.current = null
+      restRef.current = null
       delete probeHost.__graph
       if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
