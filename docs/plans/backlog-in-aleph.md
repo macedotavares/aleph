@@ -344,6 +344,11 @@ Supabase leftovers. None on two, the Dependable Ideas brief and where the
 archived items are, which concern the docs and the backlog. Done keeps
 its items as they were: they are desktop work.
 
+**The tool** gained two things for it: a `define` op, which makes a field
+on a tag as a new row in its Fields does (the definition, its Options when
+its values are fixed, the binding), and a `query` and `view` on `add`,
+which make the row a search node with its view.
+
 **The Phone search**, under ✅ Tasks after Open bugs: `#backlog`, open,
 `estado` other than `pausado`, `App` holding Phone; newest first, with
 each result's path, as Open bugs shows them. Run through Aleph's own

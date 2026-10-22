@@ -197,7 +197,9 @@ Aleph's own services, beside a running Aleph or with none.
 `packages/desktop/scripts/backlog.ts` is the one that does: it loads the file
 into a throwaway index, makes its ops with the main-process services
 (`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
-`removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`), renders
+`removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`, and
+for a new field or search node `createPropertyDefinition`, `addTagProperty`,
+`setSearchQuery`, `setBlockView`), renders
 with the serializer, checks that a save of the result writes it back
 unchanged, and writes by a rename. It refuses a file that changed while it ran,
 or one a full render would rewrite elsewhere. A running Aleph reloads the

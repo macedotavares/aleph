@@ -25,7 +25,8 @@
 //
 // The ops, as a JSON array:
 //   { "op": "add", "parent": ref, "text": "…", "note"?: "…", "tags"?: ["bug"],
-//     "fields"?: { "Plan": "docs/plans/x.md" }, "at"?: at, "as"?: "name", "created"?: when }
+//     "fields"?: { "Plan": "docs/plans/x.md" }, "at"?: at, "as"?: "name", "created"?: when,
+//     "query"?: { "filter": … }, "view"?: { "sort": …, "showPath": true } }   a query makes it a search node
 //   { "op": "move", "id": ref, "from"?: ref, "to": ref, "at"?: at }
 //   { "op": "text", "id": ref, "text": "…" }
 //   { "op": "note", "id": ref, "note": "…" }                 ("" clears it)
@@ -36,6 +37,8 @@
 //   { "op": "tick", "id": ref, "on"?: when } | { "op": "untick", "id": ref }
 //   { "op": "remove", "id": ref, "from"?: ref }              its place under `from`; the row goes with its last place
 //   { "op": "trash", "id": ref }                             the row to the trash, every place of it with it
+//   { "op": "define", "tag": "backlog", "field": "App", "type"?: "text", "multi"?: true,
+//     "options"?: ["Desktop", "Phone"] }                     a new field on the tag; options make its values fixed
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
@@ -49,7 +52,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } f
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { flattenOrgLabel, scanSections } from '@aleph/org'
-import { generateKeyBetween, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, type BlockView, type SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
@@ -57,7 +60,9 @@ import type { Ctx } from '../electron/main/services/context.js'
 import {
   addPropertyValue,
   addTag,
+  addTagProperty,
   createBlock,
+  createPropertyDefinition,
   getOptionsContainer,
   getPropertyDefinitions,
   removePropertyValue,
@@ -66,9 +71,12 @@ import {
   setTaskState,
   syncTagTemplate,
   updateBlock,
+  updatePropertyDefinition,
 } from '../electron/main/services/blocks.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { movePlacement } from '../electron/main/services/placements.js'
+import { setBlockKind, setSearchQuery } from '../electron/main/services/search.js'
+import { setBlockView } from '../electron/main/services/views.js'
 import { trashBlock } from '../electron/main/services/trash.js'
 import { positionAfterLast, positionBeforeFirst } from '../electron/main/services/positions.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
@@ -89,7 +97,7 @@ type Db = Ctx['db']
 type FieldValue = string | { ref: string }
 type At = 'first' | 'last' | { after: string }
 type Op =
-  | { op: 'add'; parent: string; text: string; note?: string; tags?: string[]; fields?: Record<string, FieldValue | FieldValue[]>; at?: At; as?: string; created?: string }
+  | { op: 'add'; parent: string; text: string; note?: string; tags?: string[]; fields?: Record<string, FieldValue | FieldValue[]>; at?: At; as?: string; created?: string; query?: SearchQuery; view?: Partial<BlockView> }
   | { op: 'move'; id: string; from?: string; to: string; at?: At }
   | { op: 'text'; id: string; text: string }
   | { op: 'note'; id: string; note: string }
@@ -100,6 +108,7 @@ type Op =
   | { op: 'untick'; id: string }
   | { op: 'remove'; id: string; from?: string }
   | { op: 'trash'; id: string }
+  | { op: 'define'; tag: string; field: string; type?: string; multi?: boolean; options?: string[] }
 
 // --- the file ---------------------------------------------------------------------
 
@@ -236,6 +245,11 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       for (const [field, values] of Object.entries(op.fields ?? {})) {
         for (const v of Array.isArray(values) ? values : [values]) addFieldValue(ctx, id, field, v, named)
       }
+      if (op.query !== undefined) {
+        setBlockKind(ctx, id, 'search')
+        setSearchQuery(ctx, id, op.query)
+      }
+      if (op.view !== undefined) setBlockView(ctx, id, { ...NO_VIEW, ...op.view })
       if (op.created !== undefined) {
         const t = localTime(op.created)
         db.prepare('UPDATE blocks SET created_at = ?, updated_at = ? WHERE id = ?').run(t, t, id)
@@ -299,6 +313,20 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       const id = ref(op.id)
       trashBlock(ctx, id)
       return `trashed ${id}`
+    }
+    case 'define': {
+      // What a new field in a tag's Fields makes: its definition under
+      // Properties, its Options when its values are fixed, and the binding.
+      if (getPropertyDefinitions(ctx).some((d) => d.name === op.field)) throw new Error(`a field named “${op.field}” exists already`)
+      const def = createPropertyDefinition(ctx, op.field, op.type ?? 'text', op.multi ?? false).id
+      if (op.options !== undefined) {
+        updatePropertyDefinition(ctx, def, { valuesMode: 'fixed' })
+        const container = getOptionsContainer(ctx, def)
+        if (container === null) throw new Error(`a ${op.type ?? 'text'} field takes no options`)
+        for (const name of op.options) createBlock(ctx, name, null, container, positionAfterLast(db, container))
+      }
+      addTagProperty(ctx, op.tag, def)
+      return `defined ${op.field} on #${op.tag}: ${def}`
     }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)
