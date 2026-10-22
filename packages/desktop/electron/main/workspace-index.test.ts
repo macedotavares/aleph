@@ -6,9 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { loadWorkspace } from './org-sync/load.js'
-import { syncWorkspace } from './org-sync/sync.js'
-import { recordOrgFile } from './org-file-state.js'
-import { openWorkspaceIndex } from './open-workspace.js'
+import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { saveGraphPositions } from './services/graph.js'
 import { trashBlock } from './services/trash.js'
@@ -61,7 +59,7 @@ describe('a workspace’s index folder', () => {
   })
 
   // V2: what a load can't rebuild has its copy in the workspace folder.
-  it('leaves the trash list, positions and widths to the folder when it goes', () => {
+  it('leaves the trash, positions and widths to the folder when it goes', () => {
     withRoot(root => {
       const NOTE = 'aa000000-0000-4000-a000-000000000001'
       const KEPT = 'aa000000-0000-4000-a000-000000000002'
@@ -78,7 +76,7 @@ describe('a workspace’s index folder', () => {
           h(3, 'A note', NOTE) +
           h(3, 'Another', KEPT),
       )
-      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+      const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), build: 'b' }
       const open = () => {
         const opened = openWorkspaceIndex(workspaceIndexDir(data, ws, org), org, opts)
         if (!opened.ok) throw opened.error
@@ -91,9 +89,7 @@ describe('a workspace’s index folder', () => {
       setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
       saveGraphPositions(ctx, [{ nodeId: KEPT, x: 1, y: 2 }])
       trashBlock(ctx, NOTE)
-      const { text, written } = syncWorkspace(first, org)
-      recordOrgFile(first, text, written, 'b')
-      copies.writeTrash()
+      writeWorkspaceFiles(first, org, 'b')
       copies.close()
       first.close()
 
@@ -101,6 +97,8 @@ describe('a workspace’s index folder', () => {
       const again = open()
       expect(again.path).toBe('rebuilt')
       expect(again.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([NOTE])
+      // With its rows, from the trash file (EA4).
+      expect(again.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note')
       expect(again.db.prepare('SELECT node_id, x, y FROM graph_node_positions').all()).toEqual([{ node_id: KEPT, x: 1, y: 2 }])
       expect(again.db.prepare('SELECT block_id, width FROM asset_widths').all()).toEqual([{ block_id: NOTE, width: 300 }])
       again.db.close()

@@ -14,6 +14,7 @@ import { TRAIL_KIND, generateKeyBetween, isTagColorName, readDayHeading, readMon
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
+  graftTrash,
   indexToKey,
   parse,
   parsePreamble,
@@ -63,6 +64,12 @@ export interface LoadOptions {
    * loads and before the resurrection pass.
    */
   syncTagTemplate?: (db: Database, tag: string, now: number) => void
+  /**
+   * The trash file's text (EA4, docs/plans/ea4-trash-from-the-index.md):
+   * each entry goes back where it stood, in the trash, and the trash is what
+   * the file holds. Without it the trash rows already in the index stay.
+   */
+  trash?: string
   /** Overridable for tests. Defaults to the wall clock. */
   now?: number
 }
@@ -82,15 +89,20 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
 }
 
 /**
- * Wipe and rebuild every org-derived table from `content`.
+ * Wipe and rebuild every org-derived table from `content`, and from the
+ * trash file's text when given.
  *
- * `trash`, `graph_node_positions` and `asset_widths` deliberately survive.
- * Wiping trash would un-delete every soft-deleted block on each reload, which
- * is the historic pill-resurrection bug.
+ * `graph_node_positions` and `asset_widths` deliberately survive, and so
+ * does `trash` when no trash file is given. Wiping trash would un-delete
+ * every soft-deleted block on each reload, which is the historic
+ * pill-resurrection bug.
  */
 export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
   const now = opts.now ?? Date.now()
-  const blocks = parse(content)
+  const grafted = opts.trash === undefined ? null : graftTrash(parse(content), parse(opts.trash))
+  const blocks = grafted?.blocks ?? parse(content)
+  // The trash file's blocks, which keep their place in the trash.
+  const held = new Set(grafted?.trashed.keys() ?? [])
 
   // Foreign keys are off for the whole load: property values and
   // tag_properties reference rows that are inserted later.
@@ -101,6 +113,15 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // Cmd+F's index is rebuilt once, after the load (V31): its triggers rest
     // until then. Inside the transaction, so a failed load leaves them on.
     if (searchIndex) db.prepare('INSERT OR IGNORE INTO search_fts_paused (id) VALUES (1)').run()
+
+    // The trash is the trash file's, seeded first, so every pass below sees
+    // its blocks trashed. Oldest first: two that went in the same minute,
+    // which the file can't tell apart, list in the file's order.
+    if (grafted !== null) {
+      db.prepare('DELETE FROM trash').run()
+      const seed = db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
+      for (const [id, at] of [...grafted.trashed].reverse()) seed.run(id, at)
+    }
 
     // Snapshot BEFORE the trash table is touched. The resurrection pass reads
     // this to decide whether a referenced-but-missing block gets a Library
@@ -171,11 +192,13 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     }
 
     const propDefIdByBlock = loadPropertyDefinitions(db, blocks, now)
-    loadTagProperties(db, blocks, now)
+    loadTagProperties(db, blocks, now, held)
 
     // Preload for the property-restoration loop, which would otherwise be N+1.
+    // A definition in the trash names no field: the writer keys its rows by
+    // their own names, so a load keeps no reference into the trash (EA4).
     const propDefIds = new Set(
-      (db.prepare('SELECT id FROM property_definitions').all() as Array<{ id: string }>).map(
+      (db.prepare('SELECT id FROM property_definitions WHERE id NOT IN (SELECT block_id FROM trash)').all() as Array<{ id: string }>).map(
         r => r.id,
       ),
     )
@@ -183,7 +206,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       (
         db
           .prepare(
-            'SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id',
+            'SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+              'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
           )
           .all() as Array<{ id: string; content: string }>
       ).map(r => [r.id, r.content]),
@@ -219,7 +243,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       pendingChildren,
     })
 
-    runRepairPasses(db, now, trashedSet, opts, pendingExtends, pendingTagTasks, pendingChildren)
+    runRepairPasses(db, now, trashedSet, held, opts, pendingExtends, pendingTagTasks, pendingChildren)
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 
@@ -325,7 +349,7 @@ function loadPropertyDefinitions(
 // Pass 2 — tag -> property bindings, in four accepted encodings
 // ---------------------------------------------------------------------------
 
-function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void {
+function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashed: ReadonlySet<string>): void {
   const insertTagProp = db.prepare(
     'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
   )
@@ -352,8 +376,9 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
     }
 
     if (block.level === tagsLevel + 1) {
-      // Tag blocks: content is already tag-stripped by the parser.
-      currentTag = block.content
+      // Tag blocks: content is already tag-stripped by the parser. A tag in
+      // the trash binds nothing (EA4): deleting it took its bindings.
+      currentTag = block.id !== null && trashed.has(block.id) ? null : block.content
       position = 0
       inFields = false
       continue
@@ -373,10 +398,11 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
       continue
     }
 
-    // A binding: a sole link inside the tag's Fields container.
+    // A binding: a sole link inside the tag's Fields container. One to a
+    // definition in the trash binds nothing, as the writer leaves it out.
     if (inFields && block.level === tagsLevel + 3 && currentTag !== null) {
       const sole = parseSolePlacementHeading(block.content)
-      if (sole !== null) {
+      if (sole !== null && !trashed.has(sole.uuid)) {
         insertTagProp.run(currentTag, sole.uuid, position, now)
         position += 1
       }
@@ -388,7 +414,10 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
   // flagged, and a `:REQUIRED:` entry naming a binding the tag does not hold
   // is simply dropped by the WHERE clause. An entry is a field's drawer key.
   const defs = db
-    .prepare('SELECT pd.id AS id, b.content AS name FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
+    .prepare(
+      'SELECT pd.id AS id, b.content AS name FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+        'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
+    )
     .all() as Array<{ id: string; name: string }>
   const defIds = new Set(defs.map(d => d.id))
   const slugToIds = buildPropertySlugIndex(defs)
@@ -866,9 +895,8 @@ function ensureTagContainers(db: Database, now: number): void {
 }
 
 /**
- * Passes 5 to 7 of the load: what becomes of a block the file has no heading
- * for. A link or a value pointing at it makes it a row again, the trash
- * record gives way to a value using it, and a trash record with no row goes.
+ * Passes 5 and 6 of the load: what becomes of a block the file has no
+ * heading for. A link or a value pointing at it makes it a row again.
  *
  * Shared with the open that skips the load (`compact.ts`): it drops what the
  * last write left out of the file, then settles the rest through here, so
@@ -933,16 +961,11 @@ export function settleUnheadedBlocks(db: Database, now: number, trashedSet: Read
     }
   }
 
-  // 6. A live property-value reference contradicts "trashed", so untrash.
-  db.prepare(
-    'DELETE FROM trash WHERE block_id IN (' +
-      'SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL)',
-  ).run()
-
-  // 7. A trash row whose block the file no longer holds stays: it is the
-  //    trash list, ids and times, which the Trash view reads back from
-  //    history (TV1, docs/plans/trash-view.md). It went until 2026-10-09,
-  //    and every open emptied the trash.
+  // 6. A trashed block a value points at stays in the trash (EA4): the
+  //    trash file holds it, and the value still shows its label. A value's
+  //    block with no place, which the trash file leaves out, is a stub
+  //    again from pass 5, out of the trash. Until EA4 this pass untrashed
+  //    every block a value pointed at.
 
   return filed
 }
@@ -951,14 +974,19 @@ function runRepairPasses(
   db: Database,
   now: number,
   trashedSet: Set<string>,
+  held: ReadonlySet<string>,
   opts: LoadOptions,
   pendingExtends: PendingExtends[],
   pendingTagTasks: PropLookups['pendingTagTasks'],
   pendingChildren: PendingChildren[],
 ): void {
   // 1. The org file is the source of truth: a heading that came back overrides
-  //    its trash record, e.g. the user re-added it by editing the file.
-  db.prepare('DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks)').run()
+  //    its trash record, e.g. the user re-added it by editing the file. The
+  //    trash file's own blocks stay trashed (EA4); one the org file holds
+  //    again never left it (`graftTrash`).
+  db.prepare('DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks) AND block_id NOT IN (SELECT value FROM json_each(?))').run(
+    JSON.stringify([...held]),
+  )
 
   // 1a. The tags each tag extends (T7), by the names the file gives. Before
   //     3a renames any tag, so a name means what the file says, and before

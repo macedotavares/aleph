@@ -140,9 +140,13 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 The workspace is a single `.org` file. This is the canonical store for the private graph.
 SQLite is a derived index, one per workspace, kept between launches: it must always be
 what a load of the org file would build. Anything the user makes must reach the file.
-The trash list, graph positions and image widths, which a load can't rebuild, live in
-the index with a copy of each in the folder's hidden `.aleph/`, reconciled at every
-open, beside the workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`).
+Graph positions and image widths, which a load can't rebuild, live in the index with a
+copy of each in the folder's hidden `.aleph/`, reconciled at every open, beside the
+workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`). The trash keeps
+its blocks' rows in the index across opens, and as Org in `.aleph/trash.org`, each entry
+written as the org file writes the block where it stood, with `:TRASHED:` and the places
+it held; a rebuild loads it with the org file, and a session writes it before the org
+file (EA4, `docs/plans/ea4-trash-from-the-index.md`).
 The phone reads the graph from `.aleph/snapshot.json`, which the desktop writes once its
 saves settle, and sends each capture as `captures/<id>.json`, which the desktop files
 under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).
@@ -180,12 +184,12 @@ The write path is (`docs/plans/org-sync-refactor.md`):
 `docs/plans/backlog-in-aleph.md`). A script can change the workspace through
 Aleph's own services, beside a running Aleph or with none.
 `packages/desktop/scripts/backlog.ts` is the one that does: it loads the file
-into a throwaway index, makes its ops with the main-process services
-(`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
+and the trash file into a throwaway index, makes its ops with the main-process
+services (`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
 `removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`), renders
-with the serializer, checks that a save of the result writes it back
-unchanged, and writes by a rename. It refuses a file that changed while it ran,
-or one a full render would rewrite elsewhere. A running Aleph reloads the
+both with the serializer, checks that a save of the result writes them back
+unchanged, and writes each by a rename, the trash file first. It refuses files
+that changed while it ran, or ones a full render would rewrite elsewhere. A running Aleph reloads the
 result (LR1), and History keeps the version before. Its ops take any block;
 only its named refs are the backlog's. It is the base of an API. Its limits:
 nothing in the app answers a caller, it runs from the repo, the app's undo
@@ -236,7 +240,9 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
    (`docs/plans/t9-tag-driven-tasks.md`), then `:CLIPPINGS: on` on the
    one tag every new clipping takes (Settings › PDFs). A note (body text
-   under the heading) follows the drawer.
+   under the heading) follows the drawer. The trash file alone closes a
+   drawer with `:TRASHED:` and its `:TRASHED_FROM:` lines (EA4); the org
+   file never writes them, and a load ignores them there.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text
    is one link is how the file marks a placement: a node's own placement

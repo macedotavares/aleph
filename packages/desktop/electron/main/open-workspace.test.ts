@@ -1,28 +1,33 @@
 // Opening a workspace: each row of the launch table in
-// docs/plans/p1-index-outlives-launch.md, At launch; and each row of the
-// rules for the folder's copies in docs/plans/v2-self-contained-workspace.md.
+// docs/plans/p1-index-outlives-launch.md, At launch; each row of the rules
+// for the folder's copies in docs/plans/v2-self-contained-workspace.md; and
+// each of the trash file's (docs/plans/ea4-trash-from-the-index.md).
 
 import { describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
+import { formatOrgTimestamp } from '@aleph/org'
 import { loadWorkspace } from './org-sync/load.js'
-import { syncWorkspace } from './org-sync/sync.js'
-import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
-import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
+import { hashText, markIndexDirty, readOrgFileState } from './org-file-state.js'
+import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
 import type { Ctx } from './services/context.js'
 import { updateBlock } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 import { WorkspaceCopies } from './workspace-files.js'
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
-// Blocks the file doesn't hold, in the order their ids sort.
-const GONE = 'b1000000-0000-4000-a000-000000000001'
-const GONE_2 = 'b2000000-0000-4000-a000-000000000002'
-const GONE_3 = 'b3000000-0000-4000-a000-000000000003'
-const GONE_4 = 'b4000000-0000-4000-a000-000000000004'
+const HOME = '00000000-0000-0000-0000-000000000008'
+// Two rows to trash, and one another Mac trashed, in the order their ids sort.
+const ROW_A = 'b1000000-0000-4000-a000-000000000001'
+const ROW_B = 'b2000000-0000-4000-a000-000000000002'
+const OTHER = 'b3000000-0000-4000-a000-000000000003'
+// A block nothing holds.
+const GONE = 'b4000000-0000-4000-a000-000000000004'
+// Whole minutes: the trash file keeps when each went to the minute (EA4).
+const MINUTE = 60_000
 const ORG = `* Root
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
@@ -36,6 +41,16 @@ const ORG = `* Root
 *** A note worth keeping
 :PROPERTIES:
 :ID: ${NOTE}
+:CREATED: [2026-09-29 Tue 09:00]
+:END:
+*** Row A
+:PROPERTIES:
+:ID: ${ROW_A}
+:CREATED: [2026-09-29 Tue 09:00]
+:END:
+*** Row B
+:PROPERTIES:
+:ID: ${ROW_B}
 :CREATED: [2026-09-29 Tue 09:00]
 :END:
 `
@@ -55,9 +70,9 @@ function withDirs<T>(fn: (dir: string, org: string) => T): T {
 function options(extra: Partial<OpenOptions> = {}): OpenOptions & { loads: () => number } {
   let loads = 0
   return {
-    load: (db, content) => {
+    load: (db, content, trash) => {
       loads += 1
-      loadWorkspace(db, content)
+      loadWorkspace(db, content, { trash })
     },
     build: 'build-1',
     loads: () => loads,
@@ -85,15 +100,29 @@ const putCopy = (org: string, name: string, value: unknown) => {
   mkdirSync(join(dirname(org), '.aleph'), { recursive: true })
   writeFileSync(join(dirname(org), '.aleph', name), `${JSON.stringify(value)}\n`)
 }
-/** The copies written as a session's save and quit write them. */
-const writeCopies = (db: Database, org: string, now?: number) => {
-  const copies = new WorkspaceCopies(db, dirname(org))
-  copies.writeTrash(now)
-  copies.flushLayout(now)
+/** The files a session's save and quit write: the org file, the trash file first, and the copies. */
+const save = (db: Database, org: string, now?: number) => {
+  writeWorkspaceFiles(db, org, 'build-1', now)
+  new WorkspaceCopies(db, dirname(org)).flushLayout(now)
 }
-const trash = (db: Database, id: string, at: number) =>
-  db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)').run(id, at)
+/** `id` to the trash, as a session's delete puts it, gone at `at`. */
+const trashIt = (db: Database, id: string, at: number) => {
+  trashBlock(marking(db), id)
+  db.prepare('UPDATE trash SET trashed_at = ? WHERE block_id = ?').run(at, id)
+}
 const trashOf = (db: Database) => db.prepare('SELECT block_id, trashed_at FROM trash ORDER BY block_id').all()
+const trashFile = (org: string) => join(dirname(org), '.aleph', 'trash.org')
+/** The folder's trash file, or null when it has none. */
+const trashText = (org: string): string | null => (existsSync(trashFile(org)) ? readFileSync(trashFile(org), 'utf8') : null)
+/** `text` as the folder's trash file, written by another Mac. */
+const putTrash = (org: string, text: string) => {
+  mkdirSync(join(dirname(org), '.aleph'), { recursive: true })
+  writeFileSync(trashFile(org), text)
+}
+/** An entry of the trash file, as another Mac writes one: a row under Home, first there. */
+const entry = (id: string, at: number, title: string) =>
+  `* ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-29 Tue 09:00]\n:UPDATED: [2026-09-29 Tue 09:00]\n` +
+  `:TRASHED: ${formatOrgTimestamp(at)}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
 const positionsOf = (db: Database) => db.prepare('SELECT node_id, x, y FROM graph_node_positions ORDER BY node_id').all()
 const widthsOf = (db: Database) => db.prepare('SELECT block_id, path, width FROM asset_widths ORDER BY block_id, path').all()
 
@@ -244,19 +273,22 @@ describe('opening a workspace', () => {
     })
   })
 
-  it('keeps the trash list, positions and widths through a rebuild, and gives the folder their copies', () => {
+  it('keeps the trash, positions and widths through a rebuild, and gives the folder their copies', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
-      trash(first, GONE, 7)
+      trashIt(first, NOTE, MINUTE * 7)
+      writeWorkspaceFiles(first, org, 'build-1')
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
       first.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 300, 0)").run(NOTE)
       first.close()
       const { db } = open(dir, org, options({ rebuild: true }))
-      expect(trashOf(db)).toEqual([{ block_id: GONE, trashed_at: 7 }])
+      // The trashed row, with its rows, from the trash file (EA4).
+      expect(trashOf(db)).toEqual([{ block_id: NOTE, trashed_at: MINUTE * 7 }])
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
       expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 10, y: 20 }])
       expect(widthsOf(db)).toEqual([{ block_id: NOTE, path: 'assets/a.png', width: 300 }])
-      // None had a file yet: the open wrote each.
-      expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7 })
+      // The trash file stays; the other two had no file yet: the open wrote each.
+      expect(trashText(org)).toContain(`:ID: ${NOTE}`)
       expect(copyOf(org, 'graph-positions.json')).toEqual({ [NOTE]: [10, 20] })
       expect(copyOf(org, 'image-widths.json')).toEqual({ [NOTE]: { 'assets/a.png': 300 } })
       db.close()
@@ -276,11 +308,12 @@ describe('opening a workspace', () => {
     })
   })
 
-  it('rebuilds an index at another version, keeping its trash list and graph positions', () => {
+  it('rebuilds an index at another version, keeping its trash and graph positions', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
-      trash(first, GONE, 7)
+      trashIt(first, ROW_A, MINUTE * 7)
+      writeWorkspaceFiles(first, org, 'build-1')
       // As an index from before the baseline reads: its tables, version 0.
       first.pragma('user_version = 0')
       first.close()
@@ -290,15 +323,16 @@ describe('opening a workspace', () => {
       expect(opts.loads()).toBe(1)
       expect(db.pragma('user_version', { simple: true })).toBe(INDEX_VERSION)
       expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 10, y: 20 }])
-      expect(trashOf(db)).toEqual([{ block_id: GONE, trashed_at: 7 }])
+      expect(trashOf(db)).toEqual([{ block_id: ROW_A, trashed_at: MINUTE * 7 }])
+      expect(contentOf(db, ROW_A)).toBe('Row A')
       // And the folder has them, for an open with no index at all.
-      expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7 })
+      expect(trashText(org)).toContain(`:ID: ${ROW_A}`)
       expect(copyOf(org, 'graph-positions.json')).toEqual({ [NOTE]: [10, 20] })
       db.close()
     })
   })
 
-  it('drops a trashed block with what hung under it, as a load of the file would', () => {
+  it('keeps a trashed block with what hung under it, which the trash file holds (EA4)', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       const ctx = marking(first)
@@ -309,18 +343,21 @@ describe('opening a workspace', () => {
         "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES ('pl-child-1', 'child-1', ?, 'a0', 0)",
       ).run(NOTE)
       trashBlock(ctx, NOTE)
-      const { text, written } = syncWorkspace(first, org)
-      recordOrgFile(first, text, written, 'build-1')
+      writeWorkspaceFiles(first, org, 'build-1')
       first.close()
 
       const { db, path } = open(dir, org, options())
       expect(path).toBe('kept')
-      expect(contentOf(db, NOTE)).toBeUndefined()
-      expect(contentOf(db, 'child-1')).toBeUndefined()
-      // The trash list keeps it, by id and time: the Trash view reads it back
-      // from history (TV1, docs/plans/trash-view.md).
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
+      expect(contentOf(db, 'child-1')).toBe('Under the note')
       expect(db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([NOTE])
       expect(db.prepare('SELECT COUNT(*) FROM org_unwritten').pluck().get()).toBe(0)
+      expect(readFileSync(org, 'utf8')).not.toContain(NOTE)
+      expect(trashText(org)).toContain(':ID: child-1')
+      // A rebuild from the two files holds the same.
+      const again = open(dir, org, options({ rebuild: true })).db
+      expect(contentOf(again, 'child-1')).toBe('Under the note')
+      again.close()
       db.close()
     })
   })
@@ -352,79 +389,86 @@ describe('opening a workspace', () => {
   })
 })
 
-describe('the folder’s copies at an open (V2)', () => {
-  it('as recorded: the index stands, and a copy the index moved ahead of is written', () => {
+describe('the folder’s copies at an open (V2), and the trash file (EA4)', () => {
+  it('as recorded: the index stands, and a trash the index moved ahead of is written', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
-      trash(first, GONE, 7)
-      writeCopies(first, org)
-      // Trashed a second before Aleph stopped: the copy lacks it.
-      trash(first, GONE_2, 8)
+      trashIt(first, ROW_A, MINUTE * 7)
+      save(first, org)
+      // Trashed a second before Aleph stopped: the files lack it.
+      trashIt(first, ROW_B, MINUTE * 8)
       first.close()
-      const { db, path } = open(dir, org, options())
-      expect(path).toBe('kept')
+      const opts = options()
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('recovered')
+      expect(opts.loads()).toBe(0)
       expect(trashOf(db)).toEqual([
-        { block_id: GONE, trashed_at: 7 },
-        { block_id: GONE_2, trashed_at: 8 },
+        { block_id: ROW_A, trashed_at: MINUTE * 7 },
+        { block_id: ROW_B, trashed_at: MINUTE * 8 },
       ])
-      expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7, [GONE_2]: 8 })
+      expect(trashText(org)).toContain(`:ID: ${ROW_B}`)
+      expect(readFileSync(org, 'utf8')).not.toContain(ROW_B)
       db.close()
     })
   })
 
-  it('changed outside since this Mac wrote it: the file wins, and the trash keeps this Mac’s newer entries', () => {
+  it('changed outside since this Mac wrote it: the file wins, joined by this Mac’s newer entries', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
-      trash(first, GONE, 7)
-      trash(first, GONE_2, 8)
+      trashIt(first, ROW_A, MINUTE * 7)
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
-      writeCopies(first, org, 100)
+      save(first, org, MINUTE * 100)
       // Trashed after that write, and never written.
-      trash(first, GONE_3, 200)
+      trashIt(first, ROW_B, MINUTE * 200)
       first.close()
-      // Another Mac emptied GONE_2, trashed GONE_4, and moved the node.
-      putCopy(org, 'trash.json', { [GONE]: 7, [GONE_4]: 50 })
+      // Another Mac emptied Row A, trashed a row of its own, and moved the node.
+      putTrash(org, entry(OTHER, MINUTE * 50, 'Another Mac’s row'))
       putCopy(org, 'graph-positions.json', { [NOTE]: [30, 40] })
       const { db, path } = open(dir, org, options())
-      expect(path).toBe('kept')
+      expect(path).toBe('rebuilt')
       expect(trashOf(db)).toEqual([
-        { block_id: GONE, trashed_at: 7 },
-        { block_id: GONE_3, trashed_at: 200 },
-        { block_id: GONE_4, trashed_at: 50 },
+        { block_id: ROW_B, trashed_at: MINUTE * 200 },
+        { block_id: OTHER, trashed_at: MINUTE * 50 },
       ])
+      expect(contentOf(db, OTHER)).toBe('Another Mac’s row')
+      expect(contentOf(db, ROW_B)).toBe('Row B')
+      expect(contentOf(db, ROW_A)).toBeUndefined()
       expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 30, y: 40 }])
-      expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7, [GONE_3]: 200, [GONE_4]: 50 })
+      // The join is the file now, newest first.
+      const text = trashText(org)!
+      expect(text.indexOf(ROW_B)).toBeLessThan(text.indexOf(OTHER))
+      expect(text).not.toContain(ROW_A)
       db.close()
     })
   })
 
-  it('never recorded, as on a new Mac or in a moved folder: a fresh index takes the copies, less what nothing holds', () => {
+  it('never recorded, as on a new Mac or in a moved folder: a fresh index takes the folder’s, less what nothing holds', () => {
     withDirs((dir, org) => {
-      putCopy(org, 'trash.json', { [GONE]: 7, [NOTE]: 9 })
-      putCopy(org, 'graph-positions.json', { [NOTE]: [1, 2], [GONE_2]: [3, 4], 'tag:x': [5, 6] })
+      putTrash(org, entry(OTHER, MINUTE * 7, 'Trashed elsewhere') + entry(NOTE, MINUTE * 9, 'A note worth keeping'))
+      putCopy(org, 'graph-positions.json', { [NOTE]: [1, 2], [GONE]: [3, 4], 'tag:x': [5, 6] })
       putCopy(org, 'image-widths.json', {
         [NOTE]: { 'assets/a.png': 300 },
-        [GONE]: { 'assets/b.png': 200 },
-        [GONE_2]: { 'assets/c.png': 100 },
+        [OTHER]: { 'assets/b.png': 200 },
+        [GONE]: { 'assets/c.png': 100 },
       })
       const { db, path } = open(dir, org, options())
       expect(path).toBe('rebuilt')
-      // The file holds NOTE: its entry goes, and the note stays.
-      expect(trashOf(db)).toEqual([{ block_id: GONE, trashed_at: 7 }])
+      // The org file holds the note: its entry goes, and the note stays.
+      expect(trashOf(db)).toEqual([{ block_id: OTHER, trashed_at: MINUTE * 7 }])
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
       // Positions wait for the graph's own prune.
       expect(positionsOf(db)).toEqual([
         { node_id: NOTE, x: 1, y: 2 },
-        { node_id: GONE_2, x: 3, y: 4 },
+        { node_id: GONE, x: 3, y: 4 },
         { node_id: 'tag:x', x: 5, y: 6 },
       ])
-      // A width goes with its block when neither the index nor the trash has it.
+      // A width goes with its block when the index doesn't hold it.
       expect(widthsOf(db)).toEqual([
         { block_id: NOTE, path: 'assets/a.png', width: 300 },
-        { block_id: GONE, path: 'assets/b.png', width: 200 },
+        { block_id: OTHER, path: 'assets/b.png', width: 200 },
       ])
-      expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7 })
-      expect(copyOf(org, 'image-widths.json')).toEqual({ [NOTE]: { 'assets/a.png': 300 }, [GONE]: { 'assets/b.png': 200 } })
+      expect(trashText(org)).not.toContain(`:ID: ${NOTE}`)
+      expect(copyOf(org, 'image-widths.json')).toEqual({ [NOTE]: { 'assets/a.png': 300 }, [OTHER]: { 'assets/b.png': 200 } })
       db.close()
     })
   })
@@ -432,35 +476,32 @@ describe('the folder’s copies at an open (V2)', () => {
   it('missing: the index stands, and the file is written again', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
-      trash(first, GONE, 7)
-      writeCopies(first, org)
+      trashIt(first, ROW_A, MINUTE * 7)
+      save(first, org)
       first.close()
-      rmSync(join(dirname(org), '.aleph', 'trash.json'))
+      rmSync(trashFile(org))
       const { db, path } = open(dir, org, options())
       expect(path).toBe('kept')
-      expect(trashOf(db)).toEqual([{ block_id: GONE, trashed_at: 7 }])
-      expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7 })
+      expect(trashOf(db)).toEqual([{ block_id: ROW_A, trashed_at: MINUTE * 7 }])
+      expect(trashText(org)).toContain(`:ID: ${ROW_A}`)
       db.close()
     })
   })
 
-  it('unreadable: the index stands, the failure is logged, and the next write replaces it', () => {
+  it('unreadable: the index stands, the failure is logged, and the index’s trash replaces it', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       withDirs((dir, org) => {
         const first = open(dir, org, options()).db
-        trash(first, GONE, 7)
-        writeCopies(first, org)
+        trashIt(first, ROW_A, MINUTE * 7)
+        save(first, org)
         first.close()
-        const file = join(dirname(org), '.aleph', 'trash.json')
-        writeFileSync(file, `{"${GONE}": 7,`)
-        const { db } = open(dir, org, options())
-        expect(trashOf(db)).toEqual([{ block_id: GONE, trashed_at: 7 }])
-        expect(readFileSync(file, 'utf8')).toBe(`{"${GONE}": 7,`)
-        expect(errors.mock.calls.some(call => String(call[0]).includes('trash.json'))).toBe(true)
-        // The session's first save.
-        writeCopies(db, org)
-        expect(copyOf(org, 'trash.json')).toEqual({ [GONE]: 7 })
+        chmodSync(trashFile(org), 0o000)
+        const { db, path } = open(dir, org, options())
+        expect(path).toBe('kept')
+        expect(trashOf(db)).toEqual([{ block_id: ROW_A, trashed_at: MINUTE * 7 }])
+        expect(errors.mock.calls.some(call => String(call[0]).includes('trash.org'))).toBe(true)
+        expect(trashText(org)).toContain(`:ID: ${ROW_A}`)
         db.close()
       })
     } finally {
@@ -468,17 +509,28 @@ describe('the folder’s copies at an open (V2)', () => {
     }
   })
 
-  it('a trash list changed outside for a block the index holds rebuilds it, and a block the file holds stays', () => {
+  it('a trash file changed outside for a block the org file holds: rebuilt, and the org file wins', () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
-      putCopy(org, 'trash.json', { [NOTE]: 9 })
+      putTrash(org, entry(NOTE, MINUTE * 9, 'A note worth keeping'))
       const opts = options()
       const { db, path } = open(dir, org, opts)
       expect(path).toBe('rebuilt')
       expect(opts.loads()).toBe(1)
       expect(trashOf(db)).toEqual([])
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
-      expect(copyOf(org, 'trash.json')).toEqual({})
+      expect(trashText(org)).toBe('')
+      db.close()
+    })
+  })
+
+  it('loads the trash text it is given in place of the folder’s, as a reload does', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      const text = readFileSync(org, 'utf8').replace(/\*\*\* Row A\n:PROPERTIES:\n[^]*?:END:\n/u, '')
+      const { db } = open(dir, org, options({ rebuild: true, content: text, trash: entry(ROW_A, MINUTE * 3, 'Row A') }))
+      expect(trashOf(db)).toEqual([{ block_id: ROW_A, trashed_at: MINUTE * 3 }])
+      expect(trashText(org)).toContain(`:ID: ${ROW_A}`)
       db.close()
     })
   })
@@ -487,7 +539,7 @@ describe('the folder’s copies at an open (V2)', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
-      writeCopies(first, org)
+      save(first, org)
       first.close()
       putCopy(org, 'graph-positions.json', { [NOTE]: [30, 40] })
       const rebuilt = open(dir, org, options({ rebuild: true })).db

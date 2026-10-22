@@ -3096,6 +3096,15 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
     [fieldsBlockId],
   )
   if (tag === undefined || tag === null || tag === '') return
+  // A tag in the trash, or its Fields, binds nothing, as a load reads it
+  // (EA4): its bindings went with it, and a live tag of the same name keeps
+  // its own.
+  const trashed = scalar<number>(
+    db,
+    'SELECT EXISTS (SELECT 1 FROM trash WHERE block_id = ? OR block_id IN (SELECT parent_id FROM placements WHERE block_id = ?))',
+    [fieldsBlockId, fieldsBlockId],
+  )
+  if (trashed === 1) return
 
   const bound = rawRows(
     db,

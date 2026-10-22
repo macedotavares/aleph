@@ -328,11 +328,14 @@ writes over an edit made outside. The phone never writes the file
 (phase 2), and multiplayer has to settle what the file means for shared
 blocks (phase 4).
 
-**What the index keeps beside the file.** The trash list, the graph's node
-positions and image widths survive a rebuild. Since V2 (phase 2) each has a
-copy in the folder's `.aleph/`, written whole and reconciled at every open, so
-a new Mac or a moved folder finds them, and losing the index loses nothing.
-The schema version and the record of the file describe the index itself.
+**What the index keeps beside the file.** The graph's node positions and
+image widths survive a rebuild. Since V2 (phase 2) each has a copy in the
+folder's `.aleph/`, written whole and reconciled at every open, so a new Mac
+or a moved folder finds them, and losing the index loses nothing. The trash
+keeps its blocks' rows in the index across opens, and since EA4 they are
+Org in `.aleph/trash.org`, which a rebuild loads with the org file
+(`docs/plans/ea4-trash-from-the-index.md`, §8.1). The schema version and the
+record of the files describe the index itself.
 
 ### 3.3 Two Layers, Clean Interface
 
@@ -497,8 +500,9 @@ survive sync, backup and restore; derived and machine-local state stays in
 app data. Since V2 (phase 2's first stage,
 `docs/plans/v2-self-contained-workspace.md`) the folder carries everything
 the user made or chose, in a hidden `.aleph/`: the workspace's settings,
-History as one bundle file, and copies of the trash list, graph positions
-and image widths; since M2, the phone's snapshot of the graph beside them,
+History as one bundle file, the trash as Org (`trash.org`, since EA4), and
+copies of graph positions and image widths; since M2, the phone's snapshot of
+the graph beside them,
 and the phone's captures in `captures/` until the desktop files them. The
 index, the vectors and the activity log stay in app data.
 
@@ -2015,8 +2019,9 @@ clone reaches its other places.
 ### 8.1 The Deletion Model
 
 A deleted block goes to the trash, a table in the index, and leaves the org
-file at the next write. Recovery is undo, and the Trash. A link to a
-trashed node is struck through in subdued ink and goes nowhere.
+file at the next write for the trash file, `.aleph/trash.org`. Recovery is
+undo, and the Trash. A link to a trashed node is struck through in subdued
+ink and goes nowhere.
 
 **The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section
 folded at the sidebar's bottom. It lists every trashed block, newest first,
@@ -2024,15 +2029,18 @@ each a read-only row as wide as an outline row, with its children folded
 under it, and a line above it with where it was, folded to fit, and at its
 right when it went, then Restore and Delete for good as two icons shown
 while the entry is pointed at; its rows open under it, read-only, to see
-what you are deleting. The trash list keeps only ids and times: the
-next open drops a trashed block's rows, and the view reads each one back
-from history (§8.5), from the newest version of the file that holds its
-`:ID:`. The list has a copy in `.aleph/trash.json` and History travels in the
-folder's bundle (V2), so another Mac lists and restores the same blocks. A
-block stays until it is deleted for good or the trash is emptied.
-While the list is read, a line says so, with how many blocks are back from
-history so far; "The trash is empty" shows only once the list is known
-empty.
+what you are deleting. Since EA4 (2026-10-22,
+`docs/plans/ea4-trash-from-the-index.md`) a trashed block keeps its rows in
+the index across opens, and the view lists from the index, with no read of
+History. The trash file holds each entry as Org, written as the org file
+writes the block where it stood, with `:TRASHED:` (when it went, to the
+minute) and a `:TRASHED_FROM:` line for each place it held: the parent and
+the row before it there. A rebuild loads it with the org file, each entry
+put back under its parent, still trashed, so another Mac or a moved folder
+lists and restores the same blocks. A trashed tag is written as a tag and a
+trashed field as a definition, each an entry of its own. A block stays
+until it is deleted for good or the trash is emptied. "The trash is empty"
+shows only once the list is known empty.
 
 - **Restore** puts the block back under the parent it had, at its place, as
   undo does; a parent gone since files it in the Library. One undo step.
@@ -2043,9 +2051,15 @@ empty.
 - **An empty node** (no text, links, values or children) is left out, and
   trashed blocks with the same text from the same place, with nothing under
   them, show as one row with a count.
-- A block no version of the file holds (a field's own value block, one
-  trashed before a save), or one with no place left, is not listed:
-  nothing of it can be shown. Its row stays, and Empty trash takes it.
+- A trashed block with no place left (a field's own value block), or with
+  nothing in it, is not listed: nothing of it can be shown. The trash file
+  leaves it out, and the next open drops it.
+- A row, a definition or a tag in the trash is a reference no load keeps:
+  a field keyed by a trashed definition reads as ad hoc after the next
+  open, and a tag's Extends or task setting leaves it out. An open whose
+  index still holds such a reference rebuilds, once. Restoring a field after
+  that brings back its declaration and its bindings; its rows' values bind
+  to it again at the next full load (File › Rebuild Index).
 
 What Delete does depends on the row:
 
@@ -3683,7 +3697,7 @@ in stage N3.
 The org file is the primary export. A user can copy or move it at any time,
 and read it in Emacs or any Org tool. Aleph rewrites it after each burst of
 edits, and at a launch that rebuilt the index, in its own canonical layout. The graph's layout,
-the trash list and the workspace's settings live beside it in `.aleph/` (V2); view state
+the trash (`trash.org`, EA4) and the workspace's settings live beside it in `.aleph/` (V2); view state
 (collapse, sidebar width, theme) stays on the Mac.
 
 ### 15.2 Manual Export (X1, deferred 2026-09-30)
@@ -4004,10 +4018,10 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `block_views` | a list's view: its sort, its group's field, whether it hides done tasks (V1) |
 | `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
 | `org_preamble` | the lines before the first heading |
-| `trash` | trashed block IDs and when; survives the rebuild, and the Trash reads each block back from history (§8.1) |
+| `trash` | trashed block IDs and when; their rows stay across opens, and a rebuild loads them from `.aleph/trash.org` (EA4, §8.1) |
 | `graph_node_positions` | graph layout; survives the rebuild |
 | `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |
-| `org_unwritten` | the blocks that write left out of the file, dropped at the next open (P1) |
+| `org_unwritten` | the blocks that write left out of both files, dropped at the next open (P1, EA4) |
 
 **The schema** starts from one baseline (`electron/main/db/schema.ts`,
 2026-10-13), which replaced the 47 development migrations: an empty index
@@ -4015,8 +4029,8 @@ is made from it whole. Its version is SQLite's `user_version`, the baseline
 1. A schema change from there is a migration at the end of the list in
 `electron/main/db/migrations/index.ts`, forward-only. An index at a version
 the build can't upgrade (one from before the baseline, or from a newer
-build) is rebuilt from the file, keeping the trash list, graph positions and
-image widths. A kept index is rebuilt by any new build, so a migration never
+build) is rebuilt from the file and the trash file, keeping graph positions
+and image widths. A kept index is rebuilt by any new build, so a migration never
 has to carry the index's derived rows forward.
 
 ### 18.3 Special Block IDs

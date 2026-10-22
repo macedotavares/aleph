@@ -34,7 +34,7 @@ import {
   TAGS_BLOCK_ID,
   VALUE_HEADING_KIND,
 } from './types.js'
-import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData } from './serialize-types.js'
+import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData, type TrashNode } from './serialize-types.js'
 
 const ANCHORS = new Set(ANCHOR_IDS)
 
@@ -98,7 +98,13 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
  * clipboard's plain flavour asks for it with no drawer
  * (docs/plans/rows-on-the-clipboard.md); the file always has one.
  */
-function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOverride?: string): string {
+function renderBlock(
+  blockId: string,
+  data: SerializeData,
+  drawer = true,
+  kindOverride?: string,
+  marks: readonly string[] = [],
+): string {
   const out: string[] = []
   // A missing block degrades to empty content and epoch 0 rather than
   // throwing. The Rust does the same, and a save that fails outright is worse
@@ -224,6 +230,8 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
   // Last, where Emacs appends it (DT3).
   const lastRepeat = data.lastRepeat.get(blockId)
   if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat)}\n`)
+  // The trash file's own lines, last (EA4).
+  for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
   // A code block's code, as Org's source block, before its note.
   if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
@@ -238,7 +246,7 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, kindOv
  * A definition's heading and drawer, synthesised from property_definitions:
  * walking the block alone loses :TYPE: and :MULTI: on every save.
  */
-function renderDefinition(def: PropertyDef, data: SerializeData): string {
+function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly string[] = []): string {
   const out: string[] = []
   out.push(` ${def.name}\n`)
   out.push(':PROPERTIES:\n')
@@ -260,13 +268,14 @@ function renderDefinition(def: PropertyDef, data: SerializeData): string {
   // Inverse relations (docs/plans/part-of-and-inverse.md): last in the drawer.
   if (def.inverseName != null && def.inverseName !== '') out.push(`:INVERSE: ${def.inverseName}\n`)
   if (def.partOf === true) out.push(':PART_OF: t\n')
+  for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
   return out.join('')
 }
 
 /** A tag block's heading and drawer. A tag's identity is its name. */
-function renderTag(tagBlockId: string, data: SerializeData): string {
+function renderTag(tagBlockId: string, data: SerializeData, marks: readonly string[] = []): string {
   const entry = data.blocks.get(tagBlockId)
   const tagName = entry?.[0] ?? ''
   const out: string[] = []
@@ -302,6 +311,7 @@ function renderTag(tagBlockId: string, data: SerializeData): string {
   // Whether it joins every new clipping, after its task setting, written
   // only when on (Settings › PDFs).
   if (data.tagClippings.has(tagBlockId)) out.push(':CLIPPINGS: on\n')
+  for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
   return out.join('')
@@ -505,5 +515,27 @@ export function serializeSubtree(data: SerializeData, roots: SubtreeRoot[], opti
     path.delete(blockId)
   }
   for (const root of roots) walk(root.blockId, root.parentId, options.level ?? 1, root.asLink)
+  return out.join('')
+}
+
+/**
+ * The trash file (EA4, docs/plans/ea4-trash-from-the-index.md): each entry
+ * at level 1, newest first, written as the org file writes the block where
+ * it stood, with the trash's own lines closing its drawer.
+ */
+export function serializeTrash(data: SerializeData, entries: readonly TrashNode[]): string {
+  const out: string[] = []
+  const walk = (node: TrashNode, level: number): void => {
+    out.push(starsFor(level))
+    if (node.asLink) {
+      out.push(renderLinkLine(node.blockId, node.parentId, data))
+      return
+    }
+    if (node.as === 'tag') out.push(renderTag(node.blockId, data, node.marks))
+    else if (node.as === 'definition' && node.definition !== undefined) out.push(renderDefinition(node.definition, data, node.marks))
+    else out.push(renderBlock(node.blockId, data, true, node.as === 'value' ? VALUE_HEADING_KIND : undefined, node.marks))
+    for (const child of node.children) walk(child, level + 1)
+  }
+  for (const entry of entries) walk(entry, 1)
   return out.join('')
 }

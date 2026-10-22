@@ -5,9 +5,9 @@
 // index, makes the change through Aleph's own services, renders the file
 // with Aleph's serializer, checks the result, and writes it by a rename, so
 // every heading is written as Aleph writes it. A running Aleph reloads it
-// (LR1), and History keeps the version before. What the change puts in the
-// trash joins the workspace's trash list, `.aleph/trash.json`, before the
-// file is written, so that reload lists it in the Trash (V2).
+// (LR1), and History keeps the version before. The trash file,
+// `.aleph/trash.org`, loads and writes with it (EA4): what the change puts
+// in the trash is written there first, so that reload lists it in the Trash.
 //
 //   pnpm backlog show [<ref>] [--depth N]   the rows under ✅ Tasks (or <ref>), with ids, tags, fields and notes
 //   pnpm backlog apply <ops.json | json>    a batch of changes, written once
@@ -45,7 +45,7 @@
 // `on` the tick's `CLOSED:`; each is its `:UPDATED:` too.
 
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { flattenOrgLabel, scanSections } from '@aleph/org'
@@ -72,7 +72,8 @@ import { movePlacement } from '../electron/main/services/placements.js'
 import { trashBlock } from '../electron/main/services/trash.js'
 import { positionAfterLast, positionBeforeFirst } from '../electron/main/services/positions.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
-import { addToTrashFile, type TrashRow } from '../electron/main/workspace-files.js'
+import { renderTrash } from '../electron/main/org-sync/trash-render.js'
+import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 
 // ✅ Tasks and its lists, as made in the workspace on 2026-10-19.
 const LISTS: Record<string, string> = {
@@ -103,22 +104,54 @@ type Op =
 
 // --- the file ---------------------------------------------------------------------
 
-const load = (db: Db, text: string) =>
-  loadWorkspace(db, text, {
+/** The org file's text and the trash file's, as the workspace holds them. */
+interface Files {
+  text: string
+  trash: string
+}
+
+const load = (db: Db, files: Files) =>
+  loadWorkspace(db, files.text, {
     syncTagTemplate: (dd, tag, now) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
+    trash: files.trash,
   })
 
-/** A throwaway index of `text`, handed to `use`, then gone. */
-function withIndex<T>(text: string, use: (ctx: Ctx) => T): T {
+/** The two files as Aleph writes the index. */
+function render(db: Db): Files {
+  const { text, written } = renderWorkspace(db)
+  return { text, trash: renderTrash(db, written).text }
+}
+
+const same = (a: Files, b: Files) => a.text === b.text && a.trash === b.trash
+
+/** A throwaway index of the two files, handed to `use`, then gone. */
+function withIndex<T>(files: Files, use: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-backlog-'))
   const db = openDatabase(dir)
   try {
-    load(db, text)
+    load(db, files)
     return use({ db, requestOrgSync: () => {} })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** The trash file beside `orgPath`, empty when there is none. */
+function readTrash(orgPath: string): string {
+  try {
+    return readFileSync(join(dirname(orgPath), '.aleph', TRASH_FILE), 'utf8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw e
+  }
+}
+
+/** Write `text` to `path` by a rename, as Aleph writes its files. */
+function writeByRename(path: string, text: string): void {
+  const tmp = join(dirname(path), `.${basename(path)}.backlog-${randomUUID()}`)
+  writeFileSync(tmp, text)
+  renameSync(tmp, path)
 }
 
 // --- refs and places --------------------------------------------------------------
@@ -305,35 +338,26 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
   }
 }
 
-/**
- * The file's text with the ops made, checked, and what they put in the
- * trash; throws when a check fails.
- */
-export function applyOps(before: string, ops: Op[]): { text: string; log: string[]; trashed: TrashRow[] } {
+/** The two files with the ops made, checked; throws when a check fails. */
+export function applyOps(before: Files, ops: Op[]): { files: Files; log: string[] } {
   // A full render of a file Aleph didn't write would rewrite headings the
   // ops never touch: refused, so a change writes only what it says.
-  const canonical = withIndex(before, (ctx) => renderWorkspace(ctx.db).text === before)
-  if (!canonical) throw new Error('the file is not as Aleph writes it (an edit made outside it?): let Aleph save it, then run again')
+  const canonical = withIndex(before, (ctx) => same(render(ctx.db), before))
+  if (!canonical) throw new Error('the files are not as Aleph writes them (an edit made outside it?): let Aleph save them, then run again')
   const log: string[] = []
-  let trashed: TrashRow[] = []
   const built = withIndex(before, (ctx) => {
     const named = new Map<string, string>()
-    const trash = () => new Map((ctx.db.prepare('SELECT block_id, trashed_at FROM trash').all() as TrashRow[]).map((r) => [r.block_id, r.trashed_at]))
-    const was = trash()
     ctx.db.transaction(() => {
       for (const op of ops) log.push(applyOp(ctx, op, named))
     })()
-    // A trash op's row, a removed last place's, and the template copies
-    // that go with them.
-    trashed = [...trash()].filter(([id, at]) => was.get(id) !== at).map(([id, at]) => ({ block_id: id, trashed_at: at }))
-    return renderWorkspace(ctx.db).text
+    return render(ctx.db)
   })
   // The services keep a field's value as text; a load makes each a node of
   // its own, as the file holds them. The text a load gives is the one written,
   // and a save of it must write it back unchanged.
-  const text = withIndex(built, (ctx) => renderWorkspace(ctx.db).text)
-  if (!withIndex(text, (ctx) => renderWorkspace(ctx.db).text === text)) throw new Error('a save of the result would change it: nothing written')
-  return { text, log, trashed }
+  const files = withIndex(built, (ctx) => render(ctx.db))
+  if (!withIndex(files, (ctx) => same(render(ctx.db), files))) throw new Error('a save of the result would change it: nothing written')
+  return { files, log }
 }
 
 // --- show -------------------------------------------------------------------------------
@@ -431,28 +455,29 @@ function main(): void {
   const [command, operand] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !valued.has(all[i - 1] ?? ''))
   if (command === 'show') {
     const depth = Number(arg('depth') ?? 2)
-    withIndex(readFileSync(orgPath, 'utf8'), (ctx) => {
+    withIndex({ text: readFileSync(orgPath, 'utf8'), trash: readTrash(orgPath) }, (ctx) => {
       const root = resolveRef(ctx.db, operand ?? 'tasks', new Map())
       for (const line of show(ctx.db, root, depth)) console.log(line)
     })
   } else if (command === 'apply') {
     if (operand === undefined) throw new Error('apply takes the ops: a JSON file or a JSON array')
-    const before = readFileSync(orgPath, 'utf8')
-    const { text, log, trashed } = applyOps(before, readOps(operand))
+    const before: Files = { text: readFileSync(orgPath, 'utf8'), trash: readTrash(orgPath) }
+    const { files, log } = applyOps(before, readOps(operand))
     for (const line of log) console.log(line)
     if (process.argv.includes('--dry-run')) {
       console.log('dry run: nothing written')
       return
     }
-    if (readFileSync(orgPath, 'utf8') !== before) throw new Error(`${orgPath} changed while the tool ran: nothing written, run it again`)
-    // The trash list first: a running Aleph reloads at the file's write, and
-    // finds the rows there to list.
-    if (!addToTrashFile(dirname(orgPath), trashed)) {
-      console.log('the trash list in .aleph/ could not be read: what this trashed is in History alone')
+    if (!same({ text: readFileSync(orgPath, 'utf8'), trash: readTrash(orgPath) }, before)) {
+      throw new Error(`${orgPath} or its trash file changed while the tool ran: nothing written, run it again`)
     }
-    const tmp = join(dirname(orgPath), `.${basename(orgPath)}.backlog-${randomUUID()}`)
-    writeFileSync(tmp, text)
-    renameSync(tmp, orgPath)
+    // The trash file first: a running Aleph reloads at the org file's
+    // write, and finds the rows there to list.
+    if (files.trash !== before.trash) {
+      mkdirSync(join(dirname(orgPath), '.aleph'), { recursive: true })
+      writeByRename(join(dirname(orgPath), '.aleph', TRASH_FILE), files.trash)
+    }
+    writeByRename(orgPath, files.text)
     console.log('written')
   } else if (command === 'watch') {
     watchInbox(orgPath)

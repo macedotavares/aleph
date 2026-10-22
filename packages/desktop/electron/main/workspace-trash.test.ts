@@ -1,0 +1,239 @@
+// The trash file in the folder (EA4, docs/plans/ea4-trash-from-the-index.md):
+// what a rebuild loads, the join of another writer's file with this Mac's
+// newer entries, the write that never goes over a file changed outside, and
+// a session's saves and reloads.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import Sqlite from 'better-sqlite3'
+import type { Database } from 'better-sqlite3'
+import { formatOrgTimestamp } from '@aleph/org'
+import { DB_FILENAME, openDatabase } from './db/index.js'
+import { hashText } from './org-file-state.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { renderWorkspace } from './org-sync/sync.js'
+import { renderTrash } from './org-sync/trash-render.js'
+import { trashBlock } from './services/trash.js'
+import { listTrashEntries } from './services/trash-view.js'
+import { readRecords } from './workspace-files.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { TRASH_FILE, TrashFile, joinTrash, trashToLoad, writeTrashFile } from './workspace-trash.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const HOME = '00000000-0000-0000-0000-000000000008'
+const A = 'aa000000-0000-4000-a000-000000000001'
+const B = 'bb000000-0000-4000-a000-000000000002'
+const C = 'cc000000-0000-4000-a000-000000000003'
+const MINUTE = 60_000
+const h = (lvl: number, title: string, id: string) =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-20 Tue 09:00]\n:UPDATED: [2026-10-20 Tue 09:00]\n:END:\n`
+const ORG = h(1, 'Root', '00000000-0000-0000-0000-000000000001') + h(2, 'Home', HOME) + h(3, 'A', A) + h(3, 'B', B)
+/** An entry as another writer puts one in the file: a row under Home, first there. */
+const entry = (id: string, at: number, title: string) =>
+  `* ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-20 Tue 09:00]\n:UPDATED: [2026-10-20 Tue 09:00]\n` +
+  `:TRASHED: ${formatOrgTimestamp(at)}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
+
+let root: string
+const dbs: Database[] = []
+let session: WorkspaceSession | null = null
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-workspace-trash-'))
+})
+
+afterEach(() => {
+  session?.close()
+  session = null
+  for (const db of dbs.splice(0)) if (db.open) db.close()
+  try {
+    chmodSync(join(root, '.aleph', TRASH_FILE), 0o644)
+  } catch {
+    // None there.
+  }
+  rmSync(root, { recursive: true, force: true })
+  vi.restoreAllMocks()
+})
+
+const file = () => join(root, '.aleph', TRASH_FILE)
+const put = (text: string) => {
+  mkdirSync(join(root, '.aleph'), { recursive: true })
+  writeFileSync(file(), text)
+}
+/** An index of ORG, the folder being `root`. */
+function index(): Database {
+  const db = openDatabase(join(root, 'index'))
+  loadWorkspace(db, ORG)
+  dbs.push(db)
+  return db
+}
+const trashed = (db: Database) => {
+  const ctx = { db, requestOrgSync: () => {} }
+  return (at: number, ...ids: string[]) => {
+    for (const id of ids) {
+      trashBlock(ctx, id)
+      db.prepare('UPDATE trash SET trashed_at = ? WHERE block_id = ?').run(at, id)
+    }
+  }
+}
+const own = (db: Database) => renderTrash(db, renderWorkspace(db).written)
+
+describe('what a rebuild loads', () => {
+  it('the folder’s file as recorded; the index’s own when it is missing or unreadable', () => {
+    const db = index()
+    trashed(db)(MINUTE * 7, A)
+    expect(writeTrashFile(db, root, own(db), MINUTE * 10)).toBe(true)
+    const record = readRecords(db).get(TRASH_FILE) ?? null
+    const text = readFileSync(file(), 'utf8')
+    const found = { kind: 'text' as const, text, sha256: record!.sha256 }
+    expect(trashToLoad(found, record, () => { throw new Error('not read') })).toBe(text)
+    expect(trashToLoad({ kind: 'missing' }, record, () => own(db))).toBe(text)
+    expect(trashToLoad({ kind: 'unreadable', error: new Error('no') }, record, null)).toBe('')
+  })
+
+  it('another writer’s file, joined by this Mac’s entries newer than its record, newest first', () => {
+    const db = index()
+    const trash = trashed(db)
+    trash(MINUTE * 7, A)
+    trash(MINUTE * 200, B)
+    const theirs = entry(C, MINUTE * 50, 'C')
+    // A went before this Mac's record: the other writer's file dropped it.
+    const joined = joinTrash(theirs, own(db), MINUTE * 100)
+    expect(joined.indexOf(`:ID: ${B}`)).toBeLessThan(joined.indexOf(`:ID: ${C}`))
+    expect(joined).not.toContain(`:ID: ${A}`)
+    // An entry both hold is the file's.
+    expect(joinTrash(entry(B, MINUTE * 3, 'B, theirs'), own(db), 0).match(new RegExp(`:ID: ${B}`, 'g'))).toHaveLength(1)
+  })
+})
+
+describe('the write', () => {
+  it('makes no file for an empty trash, writes one that holds something, and records it', () => {
+    const db = index()
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    expect(existsSync(file())).toBe(false)
+    trashed(db)(MINUTE * 7, A)
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${A}`)
+    expect(readRecords(db).get(TRASH_FILE)).toBeDefined()
+  })
+
+  it('never goes over a file another writer changed since the record, unless an open loaded that one', () => {
+    const db = index()
+    trashed(db)(MINUTE * 7, A)
+    writeTrashFile(db, root, own(db))
+    put(entry(C, MINUTE * 5, 'C'))
+    trashed(db)(MINUTE * 8, B)
+    expect(writeTrashFile(db, root, own(db))).toBe(false)
+    expect(readFileSync(file(), 'utf8')).toBe(entry(C, MINUTE * 5, 'C'))
+    // An open that read and loaded that file writes over it.
+    const read = readRecords(db).get(TRASH_FILE)!.sha256
+    expect(writeTrashFile(db, root, own(db), Date.now(), read)).toBe(false)
+    expect(writeTrashFile(db, root, own(db), Date.now(), hashText(entry(C, MINUTE * 5, 'C')))).toBe(true)
+    expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${B}`)
+  })
+
+  it('replaces an unreadable file', () => {
+    const db = index()
+    trashed(db)(MINUTE * 7, A)
+    put('anything')
+    chmodSync(file(), 0o000)
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    chmodSync(file(), 0o644)
+    expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${A}`)
+  })
+})
+
+describe('the session’s trash file', () => {
+  it('renders again only when a write touched what it reads', () => {
+    const db = index()
+    const trashFile = new TrashFile(db, root)
+    const written = renderWorkspace(db).written
+    const none = { blocks: [], parents: [], globals: false }
+    const first = trashFile.render(written, none)
+    expect(trashFile.render(written, { ...none, blocks: [B] })).toBe(first)
+    // A block into the trash.
+    trashed(db)(MINUTE * 7, A)
+    const second = trashFile.render(written, { ...none, blocks: [A] })
+    expect(second).not.toBe(first)
+    expect(second.text).toContain(`:ID: ${A}`)
+    // A neighbour of its place, and its own text: read.
+    expect(trashFile.render(written, { ...none, parents: [HOME] })).not.toBe(second)
+    expect(trashFile.render(written, { ...none, globals: true }).text).toBe(second.text)
+  })
+})
+
+describe('in a session', () => {
+  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+  async function until(check: () => boolean, ms = 4000): Promise<void> {
+    const end = Date.now() + ms
+    while (!check()) {
+      if (Date.now() > end) throw new Error('timed out')
+      await sleep(25)
+    }
+  }
+  const ws = () => join(root, 'workspace')
+  const org = () => join(ws(), 'notes.org')
+  const trashIn = () => join(ws(), '.aleph', TRASH_FILE)
+  function start(): WorkspaceSession {
+    mkdirSync(ws(), { recursive: true })
+    if (!existsSync(org())) writeFileSync(org(), ORG)
+    const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+    s.open({ path: org(), dir: ws(), status: 'ready' })
+    session = s
+    return s
+  }
+
+  it('writes the trash file with the save that trashed, before the org file', async () => {
+    const s = start()
+    trashBlock(s.getCtx()!, A)
+    await until(() => existsSync(trashIn()) && !readFileSync(org(), 'utf8').includes(A))
+    expect(readFileSync(trashIn(), 'utf8')).toContain(`:ID: ${A}`)
+  })
+
+  it('reloads the trash file the backlog’s script wrote, with the org file it changed', async () => {
+    const s = start()
+    await sleep(250)
+    // As `pnpm backlog` trashes B: the trash file first, then the org file without it.
+    const before = readFileSync(org(), 'utf8')
+    const without = before.replace(/^\*\*\* B\n:PROPERTIES:\n[\s\S]*?:END:\n/m, '')
+    expect(without).not.toBe(before)
+    mkdirSync(join(ws(), '.aleph'), { recursive: true })
+    writeFileSync(trashIn(), entry(B, MINUTE * 9, 'B'))
+    const tmp = `${org()}.tmp-script`
+    writeFileSync(tmp, without)
+    renameSync(tmp, org())
+    await until(() => s.getCtx()!.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(B) !== undefined)
+    expect(listTrashEntries(s.getCtx()!).map(e => e.ids[0])).toEqual([B])
+    expect(readFileSync(trashIn(), 'utf8')).toContain(`:ID: ${B}`)
+  })
+
+  it('a reload with a trash still unsaved keeps it, beside an edit made outside', async () => {
+    const s = start()
+    await sleep(250)
+    const ctx = s.getCtx()!
+    trashBlock(ctx, A)
+    // Before the save a second later, an edit outside Aleph to B.
+    writeFileSync(org(), readFileSync(org(), 'utf8').replace('*** B\n', '*** B, edited in Emacs\n'))
+    await until(() => s.getCtx()!.db.prepare("SELECT 1 FROM blocks WHERE content = 'B, edited in Emacs'").get() !== undefined)
+    await until(() => existsSync(trashIn()) && readFileSync(trashIn(), 'utf8').includes(`:ID: ${A}`))
+    expect(listTrashEntries(s.getCtx()!).map(e => e.ids[0])).toEqual([A])
+    expect(readFileSync(org(), 'utf8')).not.toContain(`:ID: ${A}`)
+  })
+
+  it('an idle check writes a trash file that lags the index', () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    trashBlock(ctx, A)
+    s.flush()
+    // A write no trigger heard, made through another connection: the check
+    // that follows each flush writes it.
+    const other = new Sqlite(join(ctx.indexDir!, DB_FILENAME))
+    other.prepare("UPDATE blocks SET content = 'A, renamed unheard' WHERE id = ?").run(A)
+    other.close()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    s.flush()
+    expect(readFileSync(trashIn(), 'utf8')).toContain('A, renamed unheard')
+  })
+})

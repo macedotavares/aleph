@@ -1,0 +1,233 @@
+// The trash file's own keys, and the graft that reads it with the org file
+// (EA4, docs/plans/ea4-trash-from-the-index.md).
+//
+// `.aleph/trash.org` holds each entry of the Trash as a top-level heading,
+// written as the org file writes the block where it stood. `:TRASHED:` says
+// when it went; each `:TRASHED_FROM:` line names a place it held: the
+// parent, the row before it there, and `reference` when the place was one.
+// Before a load, `graftTrash` puts each entry back under its first place
+// that the org file still has, after its row, and every other place as a
+// placement line, so the load builds the whole outline in one pass.
+
+import { CODE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
+import { plainOrgBlock } from './fragment.js'
+import { flattenOrgLabel, parseSolePlacementHeading } from './links.js'
+import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
+
+/** A place a trashed block held. */
+export interface TrashPlace {
+  parentId: string
+  /** The row before it there that a load finds again; null when it came first. */
+  afterId: string | null
+  /** Held by reference (`[[ref:…]]`), as a Fields binding is. */
+  reference: boolean
+}
+
+/** A place's line in the drawer: the parent's link, the row before it, and `reference` when it was one. */
+export function formatTrashPlace(place: TrashPlace, label: (id: string) => string): string {
+  let line = formatOrgLink(place.parentId, label(place.parentId))
+  if (place.afterId !== null) line += ` after ${formatOrgLink(place.afterId, label(place.afterId))}`
+  if (place.reference) line += ' reference'
+  return line
+}
+
+const LINK_ID = /\[\[id:([^\]]+)\]/gu
+
+/** A place as `formatTrashPlace` writes it, or null when it names no parent. */
+export function parseTrashPlace(raw: string): TrashPlace | null {
+  const ids = [...raw.matchAll(LINK_ID)].map(m => m[1]!.trim())
+  if (ids.length === 0) return null
+  return { parentId: ids[0]!, afterId: ids[1] ?? null, reference: /\sreference$/u.test(raw.trim()) }
+}
+
+/** The org file's headings with the trash's put back, and what the trash holds. */
+export interface GraftedTrash {
+  blocks: OrgBlock[]
+  /** Each trashed heading's id, and when it went. */
+  trashed: Map<string, number>
+}
+
+/** One heading set under a parent: an entry's rows, or a placement line. */
+interface Item {
+  /** The block placed: what a later item's `after` names. */
+  id: string
+  afterId: string | null
+  blocks: OrgBlock[]
+}
+
+/**
+ * The org file's headings `main` with the trash file's `trash` put back.
+ * An entry whose id the org file holds again (put back in Emacs) is dropped,
+ * as is a heading inside one: the org file wins. A place whose row before it
+ * is gone goes last under its parent; an entry with no parent left goes to
+ * the Library, as Restore files an orphan.
+ */
+export function graftTrash(main: readonly OrgBlock[], trash: readonly OrgBlock[]): GraftedTrash {
+  const trashed = new Map<string, number>()
+  if (trash.length === 0) return { blocks: [...main], trashed }
+
+  // Where each heading's subtree ends, and each id's heading.
+  const end = subtreeEnds(main)
+  const at = new Map<string, number>()
+  main.forEach((b, i) => {
+    if (b.id !== null && !at.has(b.id)) at.set(b.id, i)
+  })
+
+  const byParent = new Map<number, Item[]>()
+  const place = (parent: number, item: Item) => {
+    const list = byParent.get(parent)
+    if (list) list.push(item)
+    else byParent.set(parent, [item])
+  }
+  const linkLine = (b: OrgBlock, p: { reference: boolean; level: number }): OrgBlock => {
+    const label = b.kind === CODE_KIND ? codeTitle(b.content) : flattenOrgLabel(b.content)
+    return plainOrgBlock(formatOrgLink(b.id!, label, p.reference ? 'ref' : 'id'), p.level)
+  }
+  const resolved = (raw: readonly string[]) =>
+    raw.map(parseTrashPlace).filter((p): p is TrashPlace => p !== null && at.has(p.parentId))
+
+  for (const entry of entries(trash)) {
+    const root = entry[0]!
+    if (root.id === null || root.trashedAt === null || at.has(root.id)) continue
+    const rows = withoutHeld(entry, at)
+    const places = resolved(root.trashedFrom)
+    const home = places[0] ?? orphanPlace(at)
+    if (home === null) continue
+    const parent = at.get(home.parentId)!
+    const shift = main[parent]!.level
+    place(parent, { id: root.id, afterId: home.afterId, blocks: rows.map(b => ({ ...b, level: b.level + shift })) })
+    for (const p of places.slice(1)) {
+      const under = at.get(p.parentId)!
+      place(under, { id: root.id, afterId: p.afterId, blocks: [linkLine(root, { reference: p.reference, level: main[under]!.level + 1 })] })
+    }
+    for (const b of rows) {
+      if (b.id === null || b.trashedAt === null) continue
+      trashed.set(b.id, b.trashedAt)
+      // A block trashed inside the entry: its places outside it.
+      if (b === root) continue
+      for (const p of resolved(b.trashedFrom)) {
+        const under = at.get(p.parentId)!
+        place(under, { id: b.id, afterId: p.afterId, blocks: [linkLine(b, { reference: p.reference, level: main[under]!.level + 1 })] })
+      }
+    }
+  }
+
+  // Where each item goes, in the order the places name.
+  const inserts = new Map<number, Array<{ level: number; blocks: OrgBlock[] }>>()
+  for (const [parent, items] of byParent) {
+    const level = main[parent]!.level
+    for (const [index, list] of ordered(main, end, parent, items)) {
+      const slot = inserts.get(index) ?? []
+      for (const item of list) slot.push({ level, blocks: item.blocks })
+      inserts.set(index, slot)
+    }
+  }
+  const blocks: OrgBlock[] = []
+  const emit = (index: number) => {
+    // A deeper parent's last rows come before the shallower parent's next.
+    const slot = inserts.get(index)
+    if (slot === undefined) return
+    for (const s of slot.map((s, i) => ({ ...s, i })).sort((a, b) => b.level - a.level || a.i - b.i)) blocks.push(...s.blocks)
+  }
+  main.forEach((b, i) => {
+    emit(i)
+    blocks.push(b)
+  })
+  emit(main.length)
+  return { blocks, trashed }
+}
+
+/** The trash file's entries: each top-level heading with its rows. */
+function entries(trash: readonly OrgBlock[]): OrgBlock[][] {
+  const out: OrgBlock[][] = []
+  for (const b of trash) {
+    if (b.level === 1 || out.length === 0) out.push([b])
+    else out[out.length - 1]!.push(b)
+  }
+  return out.filter(e => e[0]!.level === 1)
+}
+
+/** `entry` without the headings the org file holds, and the rows under them. */
+function withoutHeld(entry: OrgBlock[], held: ReadonlyMap<string, number>): OrgBlock[] {
+  const out: OrgBlock[] = []
+  let skipBelow: number | null = null
+  for (const b of entry) {
+    if (skipBelow !== null && b.level > skipBelow) continue
+    skipBelow = null
+    if (b !== entry[0] && b.id !== null && held.has(b.id)) {
+      skipBelow = b.level
+      continue
+    }
+    out.push(b)
+  }
+  return out
+}
+
+/** An entry with no place left: the Library, or Root when the file has no Library. */
+function orphanPlace(at: ReadonlyMap<string, number>): TrashPlace | null {
+  for (const parentId of [LIBRARY_BLOCK_ID, ROOT_BLOCK_ID]) {
+    if (at.has(parentId)) return { parentId, afterId: null, reference: false }
+  }
+  return null
+}
+
+/** For each heading, the index its subtree ends before. */
+function subtreeEnds(blocks: readonly OrgBlock[]): number[] {
+  const end = new Array<number>(blocks.length).fill(blocks.length)
+  const open: number[] = []
+  blocks.forEach((b, i) => {
+    while (open.length > 0 && blocks[open[open.length - 1]!]!.level >= b.level) end[open.pop()!] = i
+    open.push(i)
+  })
+  return end
+}
+
+/** The id a child heading places: its own, or the block its placement line names. */
+function placedId(b: OrgBlock): string | null {
+  return b.id ?? parseSolePlacementHeading(b.content)?.uuid ?? null
+}
+
+/**
+ * The items under `parent`, by the index each goes before: after the row it
+ * names, first, or last when its row is gone; an item after another follows
+ * it.
+ */
+function ordered(main: readonly OrgBlock[], end: readonly number[], parent: number, items: Item[]): Map<number, Item[]> {
+  const childEnd = new Map<string, number>()
+  for (let j = parent + 1; j < end[parent]!; j = end[j]!) {
+    const id = placedId(main[j]!)
+    if (id !== null && !childEnd.has(id)) childEnd.set(id, end[j]!)
+  }
+  const ids = new Set(items.map(i => i.id))
+  const after = new Map<string, Item[]>()
+  const anchored: Array<[number, Item]> = []
+  for (const item of items) {
+    if (item.afterId !== null && !childEnd.has(item.afterId) && ids.has(item.afterId) && item.afterId !== item.id) {
+      after.set(item.afterId, [...(after.get(item.afterId) ?? []), item])
+      continue
+    }
+    const index = item.afterId === null ? parent + 1 : (childEnd.get(item.afterId) ?? end[parent]!)
+    anchored.push([index, item])
+  }
+  const out = new Map<number, Item[]>()
+  const seen = new Set<Item>()
+  const chain = (item: Item, list: Item[]) => {
+    if (seen.has(item)) return
+    seen.add(item)
+    list.push(item)
+    for (const next of after.get(item.id) ?? []) chain(next, list)
+  }
+  for (const [index, item] of anchored) {
+    const list = out.get(index) ?? []
+    chain(item, list)
+    out.set(index, list)
+  }
+  // A chain that never reaches an anchor (an edit made a loop): last.
+  for (const item of items) {
+    if (seen.has(item)) continue
+    const list = out.get(end[parent]!) ?? []
+    chain(item, list)
+    out.set(end[parent]!, list)
+  }
+  return out
+}

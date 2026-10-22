@@ -299,7 +299,8 @@ export function loadTagExtends(db: Database, pending: PendingExtends[], now: num
       db
         .prepare(
           'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-            "WHERE p.parent_id = ? AND b.content != ''",
+            // A tag in the trash is no tag's parent: the writer leaves it out (EA4).
+            "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
         )
         .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
     ).map(r => [r.name, r.id]),

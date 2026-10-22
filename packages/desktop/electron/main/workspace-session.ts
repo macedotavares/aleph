@@ -30,10 +30,12 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
-import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
+import { hashText, leftOut, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
 import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies } from './workspace-files.js'
+import { TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenBeside } from './workspace-trash.js'
+import { renderTrash, type RenderedTrash } from './org-sync/trash-render.js'
 import { settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
@@ -145,12 +147,15 @@ export function createWorkspaceSession(
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
 
-  const load = (db: Database, content: string) =>
+  // The trash file's text rides along (EA4); a past version, read for
+  // History, has none.
+  const load = (db: Database, content: string, trash?: string) =>
     loadWorkspace(db, content, {
       // The template broadcast runs inside the load, so signalling the
       // flusher from it would be redundant: the open writes the file
       // straight after.
       syncTagTemplate: (dd, tag, now) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
+      ...(trash === undefined ? {} : { trash }),
     })
 
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
@@ -249,10 +254,11 @@ export function createWorkspaceSession(
     // the open's own writes are in the file already.
     let writer = new OrgWriter(db)
     writer.install()
-    // And heard for the folder's copies (V2): the trash list is written with
-    // each save, positions and widths a second after their last change.
+    // And heard for the folder's copies (V2): positions and widths a second
+    // after their last change. The trash file follows each save (EA4).
     let copies = new WorkspaceCopies(db, dirname(orgPath))
     copies.install()
+    let trashFile = new TrashFile(db, dirname(orgPath))
     // The phone's snapshot of the graph (M2, docs/plans/m2-snapshot-and-captures.md),
     // written into `.aleph/` once the saves settle, and at quit. It reads the
     // index and the writer open now, which a reload replaces, at each call.
@@ -298,15 +304,16 @@ export function createWorkspaceSession(
       writer.reset('a check found the file and the index apart')
     }
 
-    // Every write records what it put in the file, in the same tick as the
-    // render, so no write from the window lands between the two.
-    const commit = (text: string, written: Set<string>, unwritten?: readonly string[], by: HistoryWriter = 'aleph') => {
+    // Every write records what it put in the files, in the same tick as the
+    // render, so no write from the window lands between the two. The trash
+    // file goes first: a crash between the two leaves no trashed row out of
+    // both (EA4).
+    const commit = (text: string, written: Set<string>, trash: RenderedTrash, unwritten: readonly string[], by: HistoryWriter = 'aleph') => {
+      trashFile.write(trash)
       writeOrgText(orgPath, text)
       recordOrgFile(db, text, written, build, Date.now(), unwritten)
       // The phone's captures the file now holds leave their files, and not before (M2).
       captures.written()
-      // Every write to the trash asks for a save: its list follows the file.
-      copies.writeTrash()
       stamp = stampOf(orgPath)
       lastWritten = text
       dirty = false
@@ -365,16 +372,21 @@ export function createWorkspaceSession(
         throw err
       }
       let { text, written } = out
-      let unwritten: readonly string[] | undefined = out.unwritten
+      let unwritten: readonly string[] = out.unwritten
+      let touched = out.touched
       if (verifyEverySave) {
         const full = renderWorkspace(db)
         if (full.text !== text) {
           divergence(text, full.text)
           text = full.text
           written = full.written
-          unwritten = undefined
+          unwritten = leftOut(db, written)
+          touched = { ...touched, globals: true }
         }
       }
+      // The trash file beside it, and what neither holds (EA4).
+      const trash = trashFile.render(written, touched)
+      unwritten = unwrittenBeside(db, unwritten, trash)
       const how =
         out.full === null
           ? `${out.read} blocks and ${out.lists} child lists read, ${out.rendered} placements rendered`
@@ -383,10 +395,10 @@ export function createWorkspaceSession(
         // The text the file holds already: nothing is written, and no
         // version, snapshot or semantic pass follows (E5,
         // docs/efficiency-audit.md). The index is recorded as matching the
-        // file, and the folder's trash list follows the index.
+        // file, and the trash file follows the index.
+        trashFile.write(trash)
         recordOrgFile(db, text, written, build, Date.now(), unwritten)
         captures.written()
-        copies.writeTrash()
         dirty = false
         if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
         cutAtSave = false
@@ -394,7 +406,7 @@ export function createWorkspaceSession(
         return
       }
       try {
-        commit(text, written, unwritten, by)
+        commit(text, written, trash, unwritten, by)
       } catch (err) {
         writer.reset('a write failed')
         throw err
@@ -402,9 +414,10 @@ export function createWorkspaceSession(
       console.log(`[org] saved in ${Math.round(performance.now() - start)} ms (${how})`)
     }
 
-    /** A full render, compared with what the file was last given. */
+    /** A full render, compared with what the file was last given; the trash file's too. */
     const checkFull = () => {
       const full = renderWorkspace(db)
+      const trash = trashFile.check(full.written)
       const recorded = readOrgFileState(db)?.sha256
       if (hashText(full.text) === recorded) return
       let saved = ''
@@ -414,7 +427,7 @@ export function createWorkspaceSession(
         // Compared against nothing, then.
       }
       divergence(saved, full.text)
-      commit(full.text, full.written)
+      commit(full.text, full.written, trash, unwrittenBeside(db, leftOut(db, full.written), trash))
     }
 
     const scheduleIdleCheck = () => {
@@ -465,14 +478,18 @@ export function createWorkspaceSession(
       const base = lastWritten
       let content = theirs
       let conflicts = 0
+      let ours: ReadonlySet<string> | null = null
       if (pending) {
-        const merged = mergeOrg(base, renderWorkspace(db).text, theirs, {
+        const full = renderWorkspace(db)
+        const merged = mergeOrg(base, full.text, theirs, {
           newId: randomUUID,
           conflictNote: conflictNote(new Date()),
         })
         content = merged.text
         conflicts = merged.conflicts.length
+        ours = full.written
       }
+      const trash = trashForReload(ours)
       const changes = changedSections(scanSections(base), scanSections(theirs))
       if (history !== null) {
         // Aleph's last save first, then the file as found.
@@ -488,7 +505,7 @@ export function createWorkspaceSession(
       // reload then reconciles.
       copies.close()
       db.close()
-      const opened = openWorkspaceIndex(dir, orgPath, { load, build, rebuild: true, ...(pending ? { content } : {}) })
+      const opened = openWorkspaceIndex(dir, orgPath, { load, build, rebuild: true, trash, ...(pending ? { content } : {}) })
       if (!opened.ok) {
         console.error('[org] the file changed outside Aleph and would not load; the index stays as it was:', opened.error)
         try {
@@ -502,6 +519,7 @@ export function createWorkspaceSession(
         writer.install()
         copies = new WorkspaceCopies(db, dirname(orgPath))
         copies.install()
+        trashFile = new TrashFile(db, dirname(orgPath))
         if (current !== null) current.ctx = { ...current.ctx, db }
         startWatching()
         // The edit Aleph held is still in the index; a save waits for the
@@ -513,6 +531,7 @@ export function createWorkspaceSession(
       writer.install()
       copies = new WorkspaceCopies(db, dirname(orgPath))
       copies.install()
+      trashFile = new TrashFile(db, dirname(orgPath))
       if (current !== null) current.ctx = { ...current.ctx, db }
       dirty = false
       cutAtSave = false
@@ -539,6 +558,19 @@ export function createWorkspaceSession(
       // The phone's snapshot follows the file, as it follows a save (M2).
       snapshots.saved()
       return 'reloaded'
+    }
+
+    /**
+     * The trash file a reload loads (EA4): the session's own when a save is
+     * on its way (`ours`, what its full render wrote), joined to another
+     * writer's file; otherwise the folder's, joined so.
+     */
+    const trashForReload = (ours: ReadonlySet<string> | null): string => {
+      const found = readTrashFile(dirname(orgPath))
+      const record = trashRecord(db)
+      const own = () => renderTrash(db, ours ?? renderWorkspace(db).written)
+      if (ours !== null && trashFileStands(record, found)) return own().text
+      return trashToLoad(found, record, own)
     }
 
     /** A save, or the reload that takes its edit when the file changed outside Aleph. */
@@ -692,7 +724,8 @@ export function createWorkspaceSession(
           // A file that is gone gets Aleph's version, below.
         }
         if (theirs !== null) {
-          const merged = mergeOrg(lastWritten, renderWorkspace(db).text, theirs, {
+          const full = renderWorkspace(db)
+          const merged = mergeOrg(lastWritten, full.text, theirs, {
             newId: randomUUID,
             conflictNote: conflictNote(new Date()),
           })
@@ -700,12 +733,12 @@ export function createWorkspaceSession(
             history.flushSync()
             history.recordSync(theirs, 'outside')
           }
+          // The trash file follows the merge, for that rebuild to load.
+          trashFile.write(trashFile.render(full.written, { blocks: [], parents: [], globals: true }))
           writeOrgText(orgPath, merged.text)
           history?.recordSync(merged.text, 'aleph')
           // The record goes, so the next open rebuilds from the file.
           db.prepare('DELETE FROM org_file_state').run()
-          // The trash list follows the merge, for that rebuild to seed.
-          copies.writeTrash()
           dirty = false
           return
         }

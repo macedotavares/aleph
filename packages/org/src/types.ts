@@ -181,6 +181,17 @@ export interface OrgBlock {
    * (docs/plans/datetime.md, DT3). Null when there is none.
    */
   lastRepeat: number | null
+  /**
+   * `:TRASHED:`, when the block went to the trash, epoch ms: written in the
+   * trash file alone (EA4, docs/plans/ea4-trash-from-the-index.md). Null
+   * when there is none.
+   */
+  trashedAt: number | null
+  /**
+   * `:TRASHED_FROM:` and its `+` lines, each place a trashed block held, as
+   * written (`./trash.ts` reads them). Empty when there are none.
+   */
+  trashedFrom: string[]
 }
 
 /**
@@ -232,6 +243,10 @@ export const RESERVED_KEYS: readonly string[] = [
   // value.
   'NOTER_PAGE',
   'NOTER_DOCUMENT',
+  // When a block went to the trash, and the places it held: the trash
+  // file's own (EA4, docs/plans/ea4-trash-from-the-index.md).
+  'TRASHED',
+  'TRASHED_FROM',
 ]
 
 /**

@@ -1,6 +1,7 @@
 export { parse, parsePreamble } from './parse.js'
 export { formatAliases, parseAliases } from './aliases.js'
-export { serialize, serializeSubtree, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export { serialize, serializeSubtree, serializeTrash, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export { formatTrashPlace, graftTrash, parseTrashPlace, type GraftedTrash, type TrashPlace } from './trash.js'
 export { parseFragment, plainOrgBlock, type Fragment, type FragmentNode } from './fragment.js'
 export {
   emptySerializeData,
@@ -8,6 +9,7 @@ export {
   type OwnLinesCache,
   type PropertyDef,
   type SerializeData,
+  type TrashNode,
 } from './serialize-types.js'
 export {
   ANCHOR_IDS,

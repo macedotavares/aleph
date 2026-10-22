@@ -1,8 +1,9 @@
 // The Trash (TV1, docs/plans/trash-view.md): a trashed row listed with where
 // it was, its rows opening under it read-only, restored to its place with
-// one undo step; after a relaunch, read back from history; deleted for good,
-// and the trash emptied; with the app's data gone, listed from the folder's
-// copy and read back through History's bundle (V2).
+// one undo step; after a relaunch, listed at once from the index, which
+// keeps its rows (EA4, docs/plans/ea4-trash-from-the-index.md); deleted for
+// good, and the trash emptied; with the app's data gone, listed from the
+// folder's trash file.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,6 +22,13 @@ ${drawer('af000000-0000-4000-a000-000000000002')}*** The next one
 ${drawer('af000000-0000-4000-a000-000000000003')}`
 
 const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readTrash = (ws: Workspace) => {
+  try {
+    return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
+  } catch {
+    return null
+  }
+}
 
 async function trashTheNote(ws: Workspace): Promise<void> {
   const { page } = ws
@@ -67,25 +75,27 @@ test('a trashed row is listed where it was, and Restore puts it back', async () 
   }
 })
 
-test('after a relaunch the trash reads it back from history; Delete for good and Empty', async () => {
+test('after a relaunch the trash lists it from the index, its rows with it; Delete for good and Empty', async () => {
   const ws = await launchWith(SOURCE)
   try {
     await trashTheNote(ws)
+    await expect.poll(() => readTrash(ws)).toContain(NOTE)
     const page = await ws.relaunch()
-    // While the list is read, a line says so, and the empty words never show
-    // (third look, 2026-10-09): watched from before the section opens.
+    // The empty words never show before the list: watched from before the
+    // section opens.
     await page.evaluate(() => {
       const seen = new Set<string>()
       ;(window as { __trashSeen?: Set<string> }).__trashSeen = seen
       new MutationObserver(() => {
-        if (document.querySelector('.trash-reading')) seen.add('reading')
         if (document.querySelector('.trash-empty')) seen.add('empty')
       }).observe(document.body, { childList: true, subtree: true, characterData: true })
     })
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
     await expect(entry.locator('.block-editor-input').first()).toHaveText('A note to lose')
-    expect(await page.evaluate(() => [...((window as { __trashSeen?: Set<string> }).__trashSeen ?? [])])).toEqual(['reading'])
+    expect(await page.evaluate(() => [...((window as { __trashSeen?: Set<string> }).__trashSeen ?? [])])).toEqual([])
+    await entry.locator('.outline-item-bullet').first().click()
+    await expect(entry.locator('.outline-item-children .block-editor-input').first()).toHaveText('a row under it')
     await entry.getByRole('button', { name: 'Delete for good' }).click()
     await page.getByRole('button', { name: 'Delete for good' }).last().click()
     await expect(page.locator('.trash-empty')).toBeVisible()
@@ -94,10 +104,9 @@ test('after a relaunch the trash reads it back from history; Delete for good and
   }
 })
 
-// V2 (docs/plans/v2-self-contained-workspace.md): the folder carries the
-// trash list in `.aleph/trash.json` and History in its bundle, so a new Mac
-// or a moved folder, with no index and no repo, lists the row and restores it.
-test('with the app’s data gone, the folder’s copy lists the row, and Restore puts it back', async () => {
+// V2 and EA4: the folder carries the trash in `.aleph/trash.org`, so a new
+// Mac or a moved folder, with no index, lists the row and restores it.
+test('with the app’s data gone, the folder’s trash file lists the row, and Restore puts it back', async () => {
   const ws = await launchWith(SOURCE)
   try {
     await trashTheNote(ws)
@@ -109,7 +118,7 @@ test('with the app’s data gone, the folder’s copy lists the row, and Restore
     await entry.getByRole('button', { name: 'Restore' }).click()
     await expect(page.locator('.trash-empty')).toBeVisible()
     await expect.poll(() => readOrg(ws)).toContain(NOTE)
-    await expect.poll(() => readFileSync(join(ws.dir, '.aleph', 'trash.json'), 'utf8')).toBe('{}\n')
+    await expect.poll(() => readTrash(ws)).toBe('')
   } finally {
     await ws.close()
   }

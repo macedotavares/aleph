@@ -1,17 +1,18 @@
 // P1's guarantee (docs/plans/p1-index-outlives-launch.md): an index opened
-// without a load writes the same file, and holds the same graph, as a
-// rebuild of that file. Each case drives a session through the services,
-// writes the file as the flusher does, and opens it twice: the kept index,
-// and a fresh one built from the file. Both read one folder, so the fresh
-// one finds the trash list, positions and widths in its `.aleph/` (V2).
+// without a load writes the same files, and holds the same graph, as a
+// rebuild of those files. Each case drives a session through the services,
+// writes the files as a save does, and opens them twice: the kept index,
+// and a fresh one built from the files. Both read one folder, so the fresh
+// one finds positions and widths in its `.aleph/` (V2), and the trash in
+// its `trash.org` (EA4).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { markIndexDirty, recordOrgFile } from '../org-file-state.js'
-import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
+import { markIndexDirty } from '../org-file-state.js'
+import { openWorkspaceIndex, writeWorkspaceFiles, type LaunchPath } from '../open-workspace.js'
 import {
   addPropertyValue,
   addTag,
@@ -45,10 +46,12 @@ import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { saveGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
-import { deleteForGood } from '../services/trash-view.js'
+import { deleteForGood, listTrashEntries } from '../services/trash-view.js'
+import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { loadWorkspace } from './load.js'
-import { serializeWorkspace, syncWorkspace } from './sync.js'
+import { renderWorkspace, serializeWorkspace } from './sync.js'
+import { renderTrash } from './trash-render.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -127,10 +130,11 @@ function snapshot(db: Database) {
   const hidden = all<{ block_id: string; property_id: string }>(
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
   ).map(r => `${r.block_id} hides ${r.property_id}`)
-  // The trash list whole, with the rows of blocks the file left out (TV1),
-  // and positions and widths: a fresh index reads them from the folder (V2).
+  // The trash whole, to the minute the trash file keeps when each went
+  // (EA4), and positions and widths: a fresh index reads them from the
+  // folder (V2).
   const trash = all<{ block_id: string; trashed_at: number }>('SELECT block_id, trashed_at FROM trash ORDER BY 1').map(
-    r => `${r.block_id} at ${r.trashed_at}`,
+    r => `${r.block_id} at ${Math.floor(r.trashed_at / 60_000)}`,
   )
   const positions = all<{ node_id: string; x: number; y: number }>(
     'SELECT node_id, x, y FROM graph_node_positions ORDER BY 1',
@@ -160,8 +164,11 @@ function snapshot(db: Database) {
   ]
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
+  const files = renderWorkspace(db)
   return {
-    file: serializeWorkspace(db),
+    file: files.text,
+    trashFile: renderTrash(db, files.written).text,
+    listed: listTrashEntries(ctx).map(e => e.ids.join(' ')),
     blocks,
     children,
     tags,
@@ -199,7 +206,7 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
   rebuilt: ReturnType<typeof snapshot>
 } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
-  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), build: 'b' }
   const open = (dir: string) => {
     const opened = openWorkspaceIndex(dir, org, opts)
     if (!opened.ok) throw opened.error
@@ -213,9 +220,7 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
       const copies = new WorkspaceCopies(db, root)
       copies.install()
       act({ db, requestOrgSync: () => markIndexDirty(db) })
-      const { text, written } = syncWorkspace(db, org)
-      recordOrgFile(db, text, written, 'b')
-      copies.writeTrash()
+      writeWorkspaceFiles(db, org, 'b')
       copies.close()
       db.close()
     }
@@ -238,8 +243,8 @@ function expectSame(kept: ReturnType<typeof snapshot>, rebuilt: ReturnType<typeo
     Array.isArray(v) ? v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))) : [JSON.stringify(v)]
   const diffs: string[] = []
   for (const key of Object.keys(rebuilt) as Array<keyof typeof rebuilt>) {
-    if (key === 'file') {
-      if (kept.file !== rebuilt.file) diffs.push('file: the two indexes write different text')
+    if (key === 'file' || key === 'trashFile') {
+      if (kept[key] !== rebuilt[key]) diffs.push(`${key}: the two indexes write different text`)
       continue
     }
     const k = lines(kept[key])
@@ -418,9 +423,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.positions).toEqual([`${PERSON} [10, -4]`, 'tag:task [1, 2]'])
-    // A trashed row keeps its width for a restore; the row under it, gone at
-    // the next open, and the row deleted for good lose theirs.
-    expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`])
+    // A trashed row keeps its width for a restore, and so does the row under
+    // it, which the trash keeps since EA4; the row deleted for good loses its.
+    expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`])
     expect(kept.trash.map(t => t.split(' ')[0])).toEqual([STEP])
   })
 
@@ -651,5 +656,74 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
+  })
+  // EA4 (docs/plans/ea4-trash-from-the-index.md): a trashed block keeps its
+  // rows across opens, and the trash file gives a rebuild the same.
+  it('after a row with rows under it goes to the trash, opened twice: kept, and listed with its rows', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => deleteRendering(ctx, placementOf(ctx, STEP, PROJECT)),
+      () => {},
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.listed).toEqual([STEP])
+    expect(kept.blocks.map(b => b['id'])).toContain(DETAIL)
+    expect(kept.trashFile).toContain(`:ID: ${STEP}`)
+    expect(kept.trashFile).toContain(`:ID: ${DETAIL}`)
+    expect(kept.file).not.toContain(STEP)
+  })
+
+  it('after two neighbours go to the trash, the second first, and one comes back in a later session', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        trashBlock(ctx, MENTION)
+        trashBlock(ctx, PERSON)
+      },
+      ctx => restoreBlock(ctx, PERSON),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.listed).toEqual([MENTION])
+    // Back where it was, before the row that went with it.
+    const home = kept.children.filter(c => c.startsWith(`${HOME} > `)).map(c => c.split(' > ')[1])
+    expect(home.indexOf(PERSON)).toBeLessThan(home.indexOf(MENTION))
+  })
+
+  it('after a tagged row, filed in the Library, goes to the trash with a row trashed under it first', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => addTag(ctx, PROJECT, 'task'),
+      ctx => {
+        trashBlock(ctx, DETAIL)
+        trashBlock(ctx, PROJECT)
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.trash.map(t => t.split(' ')[0]).sort()).toEqual([PROJECT, DETAIL].sort())
+  })
+
+  it('after a tag is deleted: rebuilt once, then kept, the tag in the trash with its colour', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => deleteTag(ctx, 'task'),
+      () => {},
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.trashFile).toContain(':COLOR: teal')
+    // Deleting a tag trashes the fields its Fields bind, through their
+    // placements there (TASKS.md, 2026-10-22): each listed on its own.
+    expect(kept.listed).toContain(TASK)
+    expect(kept.listed).toContain(STATUS)
+  })
+
+  it('after a field is deleted: rebuilt once, then kept, the definition in the trash with its options', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => deletePropertyDefinition(ctx, STATUS),
+      () => {},
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.trashFile).toContain(':TYPE: text')
+    expect(kept.trashFile).toContain(`:ID: ${TODO}`)
   })
 })

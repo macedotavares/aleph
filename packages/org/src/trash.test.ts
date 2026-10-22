@@ -1,0 +1,168 @@
+// The trash file's own keys and its graft (EA4,
+// docs/plans/ea4-trash-from-the-index.md): `:TRASHED:` and `:TRASHED_FROM:`
+// read as the trash's, each entry put back where its places say before a
+// load, and `serializeTrash` closing a drawer with them.
+
+import { describe, expect, it } from 'vitest'
+import { parse } from './parse.js'
+import { serializeTrash } from './serialize.js'
+import { emptySerializeData } from './serialize-types.js'
+import { formatTrashPlace, graftTrash, parseTrashPlace } from './trash.js'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from './types.js'
+
+const HOME = '00000000-0000-0000-0000-000000000008'
+const A = 'aa000000-0000-4000-a000-000000000001'
+const B = 'aa000000-0000-4000-a000-000000000002'
+const C = 'aa000000-0000-4000-a000-000000000003'
+const T = 'bb000000-0000-4000-a000-000000000001'
+const U = 'bb000000-0000-4000-a000-000000000002'
+const CHILD = 'bb000000-0000-4000-a000-000000000003'
+const STAMP = '[2026-10-22 Thu 14:31]'
+
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+
+// Home with three rows; the Library and Properties, empty.
+const MAIN =
+  h(1, 'Root', ROOT_BLOCK_ID) +
+  h(2, 'Home', HOME) +
+  h(3, 'A', A) +
+  h(4, 'under A', 'aa000000-0000-4000-a000-0000000000a1') +
+  h(3, 'B', B) +
+  h(3, 'C', C) +
+  h(2, 'Library', LIBRARY_BLOCK_ID) +
+  h(2, 'Properties', PROPERTIES_BLOCK_ID)
+
+const from = (parent: string, after: string | null, reference = false) =>
+  formatTrashPlace({ parentId: parent, afterId: after, reference }, id => `label of ${id.slice(0, 2)}`)
+
+const entry = (title: string, id: string, places: string[], extra = '') =>
+  h(1, title, id, `${extra}:TRASHED: ${STAMP}\n${places.map((p, i) => `:TRASHED_FROM${i === 0 ? '' : '+'}: ${p}\n`).join('')}`)
+
+/** Each heading as its level, then its id or its placement line. */
+const outline = (main: string, trash: string) =>
+  graftTrash(parse(main), parse(trash)).blocks.map(b => `${b.level} ${b.id ?? b.content}`)
+
+describe('the trash keys', () => {
+  it('read as the trash’s, never as fields', () => {
+    const [block] = parse(entry('T', T, [from(HOME, A), from(LIBRARY_BLOCK_ID, null, true)], ':rating: 4\n'))
+    expect(block).toMatchObject({
+      trashedAt: new Date(2026, 9, 22, 14, 31).getTime(),
+      trashedFrom: [from(HOME, A), from(LIBRARY_BLOCK_ID, null, true)],
+      properties: [['rating', '4']],
+    })
+  })
+
+  it('a place reads back its parent, its row before, and whether it was a reference', () => {
+    expect(parseTrashPlace(from(HOME, A))).toEqual({ parentId: HOME, afterId: A, reference: false })
+    expect(parseTrashPlace(from(HOME, null, true))).toEqual({ parentId: HOME, afterId: null, reference: true })
+    // A label that says "after" or ends in "reference" is a label.
+    expect(parseTrashPlace(`[[id:${HOME}][notes after reference]]`)).toEqual({ parentId: HOME, afterId: null, reference: false })
+    expect(parseTrashPlace('nothing here')).toBeNull()
+  })
+})
+
+describe('the graft', () => {
+  it('puts an entry after its row, its rows under it, and keeps when it went', () => {
+    const trash = entry('T', T, [from(HOME, A)]) + h(2, 'a row under T', CHILD)
+    const grafted = graftTrash(parse(MAIN), parse(trash))
+    expect(grafted.blocks.map(b => `${b.level} ${b.id}`)).toEqual([
+      `1 ${ROOT_BLOCK_ID}`,
+      `2 ${HOME}`,
+      `3 ${A}`,
+      '4 aa000000-0000-4000-a000-0000000000a1',
+      `3 ${T}`,
+      `4 ${CHILD}`,
+      `3 ${B}`,
+      `3 ${C}`,
+      `2 ${LIBRARY_BLOCK_ID}`,
+      `2 ${PROPERTIES_BLOCK_ID}`,
+    ])
+    expect([...grafted.trashed]).toEqual([[T, new Date(2026, 9, 22, 14, 31).getTime()]])
+  })
+
+  it('first, and last when its row is gone', () => {
+    const trash = entry('T', T, [from(HOME, null)]) + entry('U', U, [from(HOME, 'aa000000-0000-4000-a000-0000000000ff')])
+    expect(outline(MAIN, trash).slice(1, 7)).toEqual([`2 ${HOME}`, `3 ${T}`, `3 ${A}`, '4 aa000000-0000-4000-a000-0000000000a1', `3 ${B}`, `3 ${C}`])
+    expect(outline(MAIN, trash)[7]).toBe(`3 ${U}`)
+  })
+
+  it('two trashed neighbours keep their order, whichever the file lists first', () => {
+    const trash = entry('U', U, [from(HOME, T)]) + entry('T', T, [from(HOME, B)])
+    expect(outline(MAIN, trash).slice(4, 8)).toEqual([`3 ${B}`, `3 ${T}`, `3 ${U}`, `3 ${C}`])
+  })
+
+  it('writes its other places as placement lines, by reference where it was one', () => {
+    const trash = entry('T', T, [from(HOME, C), from(LIBRARY_BLOCK_ID, null, true)])
+    expect(outline(MAIN, trash).slice(-3)).toEqual([`2 ${LIBRARY_BLOCK_ID}`, `3 [[ref:${T}][T]]`, `2 ${PROPERTIES_BLOCK_ID}`])
+    expect(outline(MAIN, trash)).toContain(`3 ${T}`)
+  })
+
+  it('files an entry with no parent left in the Library', () => {
+    const trash = entry('T', T, [from('cc000000-0000-4000-a000-000000000009', null)])
+    expect(outline(MAIN, trash).slice(-3)).toEqual([`2 ${LIBRARY_BLOCK_ID}`, `3 ${T}`, `2 ${PROPERTIES_BLOCK_ID}`])
+  })
+
+  it('a block trashed inside an entry keeps its time and its places outside it', () => {
+    const trash = entry('T', T, [from(HOME, A)]) + h(2, 'a row trashed on its own', CHILD, `:TRASHED: ${STAMP}\n:TRASHED_FROM: ${from(LIBRARY_BLOCK_ID, null)}\n`)
+    const grafted = graftTrash(parse(MAIN), parse(trash))
+    expect([...grafted.trashed.keys()]).toEqual([T, CHILD])
+    expect(grafted.blocks.map(b => `${b.level} ${b.id ?? b.content}`).slice(-3)).toEqual([
+      `2 ${LIBRARY_BLOCK_ID}`,
+      `3 [[id:${CHILD}][a row trashed on its own]]`,
+      `2 ${PROPERTIES_BLOCK_ID}`,
+    ])
+  })
+
+  it('drops an entry, or a row in one, that the org file holds again', () => {
+    const trash = entry('B, put back in Emacs', B, [from(HOME, A)]) + entry('T', T, [from(HOME, A)]) + h(2, 'C, put back too', C) + h(3, 'under C', CHILD)
+    const grafted = graftTrash(parse(MAIN), parse(trash))
+    expect(grafted.blocks.filter(b => b.id === B)).toHaveLength(1)
+    expect(grafted.blocks.filter(b => b.id === C)).toHaveLength(1)
+    expect(grafted.blocks.map(b => b.id)).not.toContain(CHILD)
+    expect([...grafted.trashed.keys()]).toEqual([T])
+  })
+
+  it('an entry with no time or no id is not the trash’s', () => {
+    const trash = h(1, 'typed in Emacs', T, `:TRASHED_FROM: ${from(HOME, null)}\n`) + `* no drawer\n`
+    expect(outline(MAIN, trash)).toEqual(outline(MAIN, ''))
+  })
+})
+
+describe('serializeTrash', () => {
+  it('closes each drawer with the trash’s lines, its rows and placement lines under it', () => {
+    const data = emptySerializeData()
+    const at = new Date(2026, 9, 22, 14, 31).getTime()
+    data.blocks.set(T, ['T', at, at])
+    data.blocks.set(CHILD, ['a row', at, at])
+    data.blocks.set(A, ['A', at, at])
+    data.blockProps.set(T, [['rating', '4']])
+    const marks = [`:TRASHED: ${STAMP}`, `:TRASHED_FROM: ${from(HOME, B)}`]
+    const text = serializeTrash(data, [
+      {
+        blockId: T,
+        parentId: HOME,
+        asLink: false,
+        as: 'block',
+        marks,
+        children: [
+          { blockId: CHILD, parentId: T, asLink: false, as: 'block', marks: [], children: [] },
+          { blockId: A, parentId: T, asLink: true, as: 'block', marks: [], children: [] },
+        ],
+      },
+    ])
+    expect(text).toBe(
+      `* T\n:PROPERTIES:\n:ID: ${T}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:rating: 4\n${marks.join('\n')}\n:END:\n` +
+        `** a row\n:PROPERTIES:\n:ID: ${CHILD}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n` +
+        `** [[id:${A}][A]]\n`,
+    )
+    // And reads back: the entry, its time and its place, the rows under it.
+    const read = parse(text)
+    expect(read.map(b => [b.level, b.id, b.trashedAt !== null])).toEqual([
+      [1, T, true],
+      [2, CHILD, false],
+      [2, null, false],
+    ])
+    expect(read[0]!.trashedFrom).toEqual([from(HOME, B)])
+  })
+})
