@@ -210,14 +210,26 @@ export function renderTrash(db: Database, mainWritten: ReadonlySet<string>): Ren
       return r.kind === CODE_KIND ? codeTitle(r.content) : flattenOrgLabel(r.content)
     }
   })()
-  const siblingsOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC').pluck()
+  const placeOf = db.prepare('SELECT position, rowid FROM placements WHERE block_id = ? AND parent_id = ?')
+  const BACK = 16
+  const rowsBefore = db.prepare(
+    'SELECT block_id AS id, position, rowid FROM placements WHERE parent_id = @parent AND (position, rowid) < (@position, @rowid) ' +
+      `ORDER BY position DESC, rowid DESC LIMIT ${BACK}`,
+  )
   // The row before `blockId` under `parentId` that a load finds there again:
   // one the org file writes, or a trashed block this file puts back there.
+  // Read back from it a few rows at a time: a tagged row's place is in the
+  // Library, which holds every tagged row.
   const rowBefore = (blockId: string, parentId: string): string | null => {
-    const siblings = siblingsOf.all(parentId) as string[]
-    for (let i = siblings.indexOf(blockId) - 1; i >= 0; i--) {
-      const s = siblings[i]!
-      if (mainWritten.has(s) || trashedAt.has(s)) return s
+    let from = placeOf.get(blockId, parentId) as { position: string; rowid: number } | undefined
+    while (from !== undefined) {
+      const rows = rowsBefore.all({ parent: parentId, position: from.position, rowid: from.rowid }) as Array<{
+        id: string
+        position: string
+        rowid: number
+      }>
+      for (const r of rows) if (mainWritten.has(r.id) || trashedAt.has(r.id)) return r.id
+      from = rows.length < BACK ? undefined : rows[rows.length - 1]
     }
     return null
   }

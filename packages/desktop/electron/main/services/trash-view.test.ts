@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock } from './blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock, getBlockProperties } from './blocks.js'
 import { countBlockMentions, createPlacement, getBlockReferences, getChildren } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, listTrashEntries } from './trash-view.js'
@@ -275,14 +275,23 @@ describe('the Trash view', () => {
       findOrCreateTagBlock(ctx, tag, Date.now())
       addTagProperty(ctx, tag, field.id)
     }
+    // A row that carried the tag, with a value in its field.
+    const carrier = createBlock(ctx, 'Lunch notes', null, HOME, 'zz')
+    addTag(ctx, carrier.block.id, 'gone')
+    const subject = getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id)!
+    addPropertyValue(ctx, subject, 'Ana', null)
+    const kept = () => getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id)?.values.map(v => v.value)
     deleteTag(ctx, 'gone')
     const bound = () => ctx.db.prepare('SELECT tag FROM tag_properties WHERE property_id = ? ORDER BY tag').pluck().all(field.id)
     expect(bound()).toEqual(['kept'])
     expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(field.id)).toBeUndefined()
+    // The row keeps the field and its value, as the delete's confirmation says.
+    expect(kept()).toEqual(['Ana'])
     s = relaunch()
     ctx = s.getCtx()!
     expect(listTrashEntries(ctx).map(e => e.entry.block.content)).toEqual(['gone'])
     expect(bound()).toEqual(['kept'])
+    expect(kept()).toEqual(['Ana'])
     expect(readFileSync(org, 'utf8')).toContain(`:ID: ${field.id}`)
   })
 

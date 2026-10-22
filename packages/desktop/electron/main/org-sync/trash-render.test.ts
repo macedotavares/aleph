@@ -125,6 +125,22 @@ describe('the trash file', () => {
     })
   })
 
+  it('finds the row before an entry past the rows neither file writes', () => {
+    withIndex((ctx, again) => {
+      // Empty rows the trash keeps and never shows, more than one read back takes.
+      const empty = Array.from({ length: 40 }, (_, i) => createBlock(ctx, '', null, HOME, `zy${String(i).padStart(2, '0')}`).block.id)
+      const last = createBlock(ctx, 'Last', null, HOME, 'zz').block.id
+      for (const id of empty) trashBlock(ctx, id)
+      trashBlock(ctx, last)
+      const kept = 'SELECT COUNT(*) FROM placements p JOIN trash t ON t.block_id = p.block_id WHERE p.parent_id = ?'
+      expect(ctx.db.prepare(kept).pluck().get(HOME)).toBe(41)
+      const { trash, back, main, trashBack } = roundTrip(ctx, again)
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${HOME}][Home]] after [[id:${THIRD}][Third]]\n`)
+      expect(back).toBe(main)
+      expect(trashBack).toBe(trash)
+    })
+  })
+
   it('writes a block trashed inside another with its own time, and each entry newest first', () => {
     withIndex((ctx, again) => {
       trashBlock(ctx, UNDER)
