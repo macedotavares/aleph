@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundlePath, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
@@ -62,6 +62,29 @@ describe('a workspace’s history', () => {
     await h.settled()
     h.recordSync(V1, 'aleph')
     expect(commits(root)).toHaveLength(1)
+  })
+
+  it('checks a text against HEAD without writing it or asking git to hash it', async () => {
+    // A git that notes each command it is asked for, then runs the real one.
+    const asked = join(root, 'git-commands.log')
+    const noting = join(root, 'git')
+    const real = dirname(GIT)
+    writeFileSync(noting, `#!/bin/sh\necho "$1" >> "${asked}"\nGIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"\n`, { mode: 0o755 })
+    const h = WorkspaceHistory.open({ ...opts(root), gitPath: noting })!
+    h.record(V1, 'aleph')
+    await h.settled()
+    writeFileSync(asked, '')
+    // Every open hands History the file as it found it.
+    h.record(V1, 'aleph')
+    await h.settled()
+    h.recordSync(V1, 'aleph')
+    expect(readFileSync(asked, 'utf8').split('\n')).not.toContain('hash-object')
+    expect(commits(root)).toHaveLength(1)
+    // A text HEAD lacks is hashed and committed, as before.
+    h.record(V2, 'aleph')
+    await h.settled()
+    expect(readFileSync(asked, 'utf8').split('\n')).toContain('hash-object')
+    expect(commits(root)).toHaveLength(2)
   })
 
   it('keeps the order commits were asked for, and names an outside edit', async () => {

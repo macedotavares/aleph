@@ -31,6 +31,7 @@
 // are the ones last bundled, and while the folder's bundle holds versions
 // the repo couldn't read in: writing over it would lose them.
 
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
@@ -144,6 +145,11 @@ function message(writer: HistoryWriter, build: string, first: boolean, blocks: S
     if (pages.size > 0) lines.push(`Pages: ${[...pages].join(' ')}`)
   }
   return `${lines.join('\n')}\n`
+}
+
+/** A text's blob id, as `git hash-object` names it in the repo's SHA-1. */
+function blobId(text: string): string {
+  return createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
 }
 
 /** Read a commit's message back into its writer and lists. */
@@ -425,6 +431,27 @@ export class WorkspaceHistory {
    * 100,000 blocks for git's 0.4 s (E1, docs/efficiency-audit.md).
    */
   private *plan(text: string, writer: HistoryWriter, at: number, textFile: string): Generator<GitCall, Committed | null, string> {
+    // The blob's id, worked out here: a text HEAD holds already, as at every
+    // open, is neither written nor handed to git.
+    const id = blobId(text)
+    const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+    let before: Sections | null = null
+    let headBlob: string | undefined
+    if (head !== '') {
+      if (this.head?.commit === head) {
+        headBlob = this.head.blob
+        if (headBlob === id) return null
+        before = this.head.scan
+      } else {
+        const listing = yield { args: ['ls-tree', head] }
+        headBlob = /blob ([0-9a-f]{40})\t/.exec(listing)?.[1]
+        if (headBlob === id) {
+          this.head = { commit: head, blob: id, scan: scanSections(text) }
+          return null
+        }
+        before = scanSections(headBlob === undefined ? '' : yield { args: ['cat-file', 'blob', headBlob] })
+      }
+    }
     writeFileSync(textFile, text)
     let blob: string
     try {
@@ -432,22 +459,7 @@ export class WorkspaceHistory {
     } finally {
       rmSync(textFile, { force: true })
     }
-    const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
-    let before: Sections | null = null
-    if (head !== '') {
-      if (this.head?.commit === head) {
-        if (this.head.blob === blob) return null
-        before = this.head.scan
-      } else {
-        const listing = yield { args: ['ls-tree', head] }
-        const headBlob = /blob ([0-9a-f]{40})\t/.exec(listing)?.[1]
-        if (headBlob === blob) {
-          this.head = { commit: head, blob, scan: scanSections(text) }
-          return null
-        }
-        before = scanSections(headBlob === undefined ? '' : yield { args: ['cat-file', 'blob', headBlob] })
-      }
-    }
+    if (blob === headBlob) return null
     const after = scanSections(text)
     const changes = before === null ? { blocks: new Set<string>(), pages: new Set<string>() } : changedSections(before, after)
     const tree = (yield { args: ['mktree'], input: `100644 blob ${blob}\t${this.opts.fileName}\n` }).trim()
