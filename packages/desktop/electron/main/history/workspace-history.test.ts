@@ -143,6 +143,38 @@ describe('a workspace’s history', () => {
     expect(Number(/^count: (\d+)/m.exec(counts)![1])).toBeLessThan(60)
     expect(Number(/^in-pack: (\d+)/m.exec(counts)![1])).toBeGreaterThan(0)
   })
+
+  it('commits in git’s own time while the snapshot’s queries hold the event loop (E1)', async () => {
+    const h = WorkspaceHistory.open(opts(root))!
+    h.record(V1, 'aleph')
+    await h.settled()
+    // About the file at 25,000 blocks: 10 MB.
+    const big = V1 + 'A line of a long note, as a workspace of many blocks holds.\n'.repeat(170_000)
+    let busy = true
+    const queries = (async () => {
+      // The loop held 50 ms at a time and free between, as the snapshot's
+      // queries keep it.
+      const end = Date.now() + 10_000
+      while (busy && Date.now() < end) {
+        const until = Date.now() + 50
+        while (Date.now() < until) {
+          // A query.
+        }
+        await new Promise(r => setImmediate(r))
+      }
+    })()
+    const start = Date.now()
+    h.record(big, 'aleph')
+    await h.settled()
+    const took = Date.now() - start
+    busy = false
+    await queries
+    // Through a pipe, a chunk a turn of the loop: seconds.
+    expect(took).toBeLessThan(2_000)
+    expect(createGit(GIT, join(root, HISTORY_REPO)).runSync(['cat-file', 'blob', 'main:Notes.org'])).toBe(big)
+    // The text's file goes once git has it.
+    expect(readdirSync(root).filter(f => f.endsWith('.org'))).toEqual([])
+  })
 })
 
 describe('surviving the recents', () => {

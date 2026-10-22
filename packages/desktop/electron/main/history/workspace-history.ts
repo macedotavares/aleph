@@ -31,7 +31,7 @@
 // are the ones last bundled, and while the folder's bundle holds versions
 // the repo couldn't read in: writing over it would lose them.
 
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
 import { changedSections, scanSections, type Sections } from '@aleph/org'
@@ -48,6 +48,12 @@ const KEPT = 'refs/kept/'
  * own: a background write it stops may still hold its lock for a moment.
  */
 const BUILD = { background: 'history-background.bundle', close: 'history-close.bundle' }
+/**
+ * Where a commit's text waits for `hash-object`, in app data, one a driver
+ * as the bundle's builds: a background commit still running when close
+ * commits reads its own text.
+ */
+const TEXT = { background: 'history-background.org', close: 'history-close.org' }
 
 import type { HistoryWriter } from '@aleph/shared'
 export type { HistoryWriter }
@@ -240,7 +246,7 @@ export class WorkspaceHistory {
       .then(() => auditScope('history-commit', async () => {
         if (this.closed || item.done) return
         try {
-          const made = await this.drive(this.plan(text, writer, item.at))
+          const made = await this.drive(this.plan(text, writer, item.at, join(this.opts.dir, TEXT.background)))
           if (made !== null) await this.upkeep()
         } finally {
           item.done = true
@@ -268,7 +274,7 @@ export class WorkspaceHistory {
   private commitSync(text: string, writer: HistoryWriter, at: number): void {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        this.driveSync(this.plan(text, writer, at))
+        this.driveSync(this.plan(text, writer, at, join(this.opts.dir, TEXT.close)))
         return
       } catch (err) {
         // A background commit moved the branch first: plan again from it.
@@ -413,9 +419,19 @@ export class WorkspaceHistory {
    * One commit, as the git commands it takes. Driven in the background or
    * holding the process; the answers are git's output. Returns null when the
    * text is HEAD's already.
+   *
+   * git reads the text from `textFile`. Fed through a pipe, it waited on the
+   * event loop for each chunk, behind the snapshot's queries: 147 s at
+   * 100,000 blocks for git's 0.4 s (E1, docs/efficiency-audit.md).
    */
-  private *plan(text: string, writer: HistoryWriter, at: number): Generator<GitCall, Committed | null, string> {
-    const blob = (yield { args: ['hash-object', '-w', '--stdin'], input: text }).trim()
+  private *plan(text: string, writer: HistoryWriter, at: number, textFile: string): Generator<GitCall, Committed | null, string> {
+    writeFileSync(textFile, text)
+    let blob: string
+    try {
+      blob = (yield { args: ['hash-object', '-w', '--no-filters', '--', textFile] }).trim()
+    } finally {
+      rmSync(textFile, { force: true })
+    }
     const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
     let before: Sections | null = null
     if (head !== '') {
