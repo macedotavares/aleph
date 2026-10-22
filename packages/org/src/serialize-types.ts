@@ -219,3 +219,24 @@ export interface OwnLinesCache {
 export function placementKey(blockId: string, parentId: string): string {
   return `${blockId}|${parentId}`
 }
+
+/**
+ * A heading of the trash file (EA4, docs/plans/ea4-trash-from-the-index.md):
+ * a block in full with its rows under it, or the placement line of a block
+ * written in full elsewhere. The desktop's walk of the trash decides which;
+ * `serializeTrash` writes what it is given.
+ */
+export interface TrashNode {
+  blockId: string
+  /** What it sits under: the trash heading above it, or an entry's home. */
+  parentId: string
+  /** A placement line: the block is written in full elsewhere. */
+  asLink: boolean
+  /** A tag or a definition is written as one; a value that keeps children as a value's heading (FD5). */
+  as: 'block' | 'tag' | 'definition' | 'value'
+  /** A definition's own declaration, when `as` is 'definition'. */
+  definition?: PropertyDef
+  /** The trash's own drawer lines, last in the drawer: when it went, and the places it held. */
+  marks: string[]
+  children: TrashNode[]
+}

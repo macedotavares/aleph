@@ -1,0 +1,286 @@
+// The trash file, `.aleph/trash.org`, from the index (EA4,
+// docs/plans/ea4-trash-from-the-index.md).
+//
+// The Trash shows the trashed blocks the index holds with a place and
+// something in them (`trashShown`). An entry is one of those under none of
+// the others through rows the org file leaves out (`trashEntries`): written
+// at the top, newest first, as the org file writes the block where it stood,
+// its rows under it. Inside an entry a block the org file writes in full (a
+// clone, a tagged row the Library files) is a placement line, and so is one
+// written in full earlier in the trash. A trashed definition or tag is an
+// entry of its own wherever it sat, since only under Properties or Tags does
+// a load read one as such, and a placement line where else it sat. Each trashed block written here
+// carries when it went and every place it held outside the trash file's own
+// headings, with the row before it there that a load finds again
+// (`graftTrash`, `@aleph/org`).
+
+import type { Database } from 'better-sqlite3'
+import { CODE_KIND, codeTitle } from '@aleph/shared'
+import {
+  TAGS_BLOCK_ID,
+  flattenOrgLabel,
+  formatOrgTimestamp,
+  formatTrashPlace,
+  serializeTrash,
+  type TrashNode,
+  type TrashPlace,
+} from '@aleph/org'
+import { SerializeModel } from './serialize-data.js'
+
+/** A trashed block the Trash shows, and when it went. */
+export interface ShownTrash {
+  id: string
+  at: number
+}
+
+/**
+ * The trashed blocks the Trash shows, newest first: held by the index, with
+ * a place, and with something in them (text, a row under it, a value, a
+ * tag). An empty row was never shown, and neither is an unnamed tag.
+ */
+export function trashShown(db: Database): ShownTrash[] {
+  return db
+    .prepare(
+      `SELECT t.block_id AS id, t.trashed_at AS at FROM trash t JOIN blocks b ON b.id = t.block_id
+        WHERE EXISTS (SELECT 1 FROM placements p WHERE p.block_id = t.block_id)
+          AND (TRIM(b.content) != ''
+            OR EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = t.block_id)
+            OR EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
+                        WHERE bp.block_id = t.block_id)
+            OR EXISTS (SELECT 1 FROM block_tags g WHERE g.block_id = t.block_id))
+          AND NOT (b.content = '' AND EXISTS (SELECT 1 FROM placements tp WHERE tp.block_id = t.block_id AND tp.parent_id = ?))
+        ORDER BY t.trashed_at DESC, t.rowid DESC`,
+    )
+    .all(TAGS_BLOCK_ID) as ShownTrash[]
+}
+
+/**
+ * Those of `shown` that are entries: under no other shown block through rows
+ * `live` doesn't name, and every trashed definition or tag. A row under a
+ * live one has its own place in the outline, so it is an entry of its own;
+ * a definition or tag is one wherever it sat, as only under Properties or
+ * Tags does a load read one as such, and restoring it restores it alone.
+ */
+export function trashEntries(db: Database, shown: readonly ShownTrash[], live: (ids: string[]) => ReadonlySet<string>): ShownTrash[] {
+  if (shown.length <= 1) return [...shown]
+  const schema = db
+    .prepare(
+      'SELECT value FROM json_each(?) WHERE value IN (SELECT id FROM property_definitions) ' +
+        'OR value IN (SELECT block_id FROM placements WHERE parent_id = ?)',
+    )
+    .pluck()
+  const isSchema = new Set(schema.all(JSON.stringify(shown.map(s => s.id)), TAGS_BLOCK_ID) as string[])
+  const ids = shown.map(s => s.id)
+  // Every block above the shown ones, and each one's parents.
+  const above = db
+    .prepare(
+      `WITH RECURSIVE up(id) AS (
+         SELECT value FROM json_each(?)
+         UNION SELECT p.parent_id FROM placements p JOIN up ON p.block_id = up.id WHERE p.parent_id IS NOT NULL
+       ) SELECT id FROM up`,
+    )
+    .pluck()
+    .all(JSON.stringify(ids)) as string[]
+  const parents = new Map<string, string[]>()
+  for (const r of db
+    .prepare('SELECT block_id, parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL')
+    .all(JSON.stringify(above)) as Array<{ block_id: string; parent_id: string }>) {
+    parents.set(r.block_id, [...(parents.get(r.block_id) ?? []), r.parent_id])
+  }
+  const isShown = new Set(ids)
+  const isLive = live(above.filter(id => !isShown.has(id)))
+  const nested = (id: string): boolean => {
+    const seen = new Set([id])
+    let level = [id]
+    while (level.length > 0) {
+      const next: string[] = []
+      for (const x of level) {
+        for (const p of parents.get(x) ?? []) {
+          if (seen.has(p) || isLive.has(p)) continue
+          if (isShown.has(p)) return true
+          seen.add(p)
+          next.push(p)
+        }
+      }
+      level = next
+    }
+    return false
+  }
+  return shown.filter(s => isSchema.has(s.id) || !nested(s.id))
+}
+
+/** The trash file, and what it holds. */
+export interface RenderedTrash {
+  text: string
+  /** Every block it writes in full: the org file leaves them out, and the next open keeps them. */
+  held: Set<string>
+  /** The trashed blocks it writes, each with its `:TRASHED:`. */
+  trashed: Set<string>
+  /** Every block the text reads: a write to one renders it again. */
+  reads: Set<string>
+  /** Each entry and its text, newest first: an open joins another Mac's file by them. */
+  entries: Array<{ id: string; at: number; text: string }>
+}
+
+/** The trash file for the index, beside an org file that carries `mainWritten`. */
+export function renderTrash(db: Database, mainWritten: ReadonlySet<string>): RenderedTrash {
+  const shown = trashShown(db)
+  if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), entries: [] }
+
+  const childrenOf = db.prepare('SELECT block_id, is_reference FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC')
+  // The values a block holds that keep children and have no place (FD5):
+  // each a heading under it, before its rows.
+  const valueHeadingsOf = db
+    .prepare(
+      `SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+        WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = v.ref_block_id)
+          AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id)
+        ORDER BY v.ref_block_id`,
+    )
+    .pluck()
+  const isTag = db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+  const isDefinition = db.prepare('SELECT 1 FROM property_definitions WHERE id = ?').pluck()
+  const schema = new Map<string, boolean>()
+  const isSchema = (id: string): boolean => {
+    let s = schema.get(id)
+    if (s === undefined) {
+      s = isTag.get(id, TAGS_BLOCK_ID) !== undefined || isDefinition.get(id) !== undefined
+      schema.set(id, s)
+    }
+    return s
+  }
+
+  const full = new Set<string>()
+  const links = new Set<string>()
+  /** Each block written in full, with what it sits under in the file. */
+  const nodes: TrashNode[] = []
+  const walk = (blockId: string, parentId: string, as: TrashNode['as'], path: Set<string>): TrashNode => {
+    full.add(blockId)
+    const node: TrashNode = { blockId, parentId, asLink: false, as, marks: [], children: [] }
+    nodes.push(node)
+    path.add(blockId)
+    for (const value of valueHeadingsOf.all(blockId) as string[]) {
+      // Written under a live holder, or under another one here: its line names it.
+      if (mainWritten.has(value) || full.has(value)) continue
+      node.children.push(walk(value, blockId, 'value', path))
+    }
+    for (const c of childrenOf.all(blockId) as Array<{ block_id: string; is_reference: number | null }>) {
+      if (mainWritten.has(c.block_id) || full.has(c.block_id) || path.has(c.block_id) || isSchema(c.block_id)) {
+        links.add(c.block_id)
+        node.children.push({ blockId: c.block_id, parentId: blockId, asLink: true, as: 'block', marks: [], children: [] })
+      } else {
+        node.children.push(walk(c.block_id, blockId, 'block', path))
+      }
+    }
+    path.delete(blockId)
+    return node
+  }
+
+  const placesOf = db.prepare('SELECT parent_id, is_reference FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid ASC')
+  const roots: Array<{ node: TrashNode; at: number }> = []
+  const asRoot = (s: ShownTrash) => {
+    const home =
+      (placesOf.all(s.id) as Array<{ parent_id: string; is_reference: number | null }>).find(p => p.is_reference !== 1)?.parent_id ??
+      ''
+    const as = isTag.get(s.id, TAGS_BLOCK_ID) !== undefined ? 'tag' : isDefinition.get(s.id) !== undefined ? 'definition' : 'block'
+    roots.push({ node: walk(s.id, home, as, new Set()), at: s.at })
+  }
+  for (const s of trashEntries(db, shown, ids => new Set(ids.filter(id => mainWritten.has(id))))) asRoot(s)
+  // A shown block no entry reached, which only a loop of places makes.
+  for (const s of shown) if (!full.has(s.id)) asRoot(s)
+
+  const fullIds = JSON.stringify([...full])
+  const trashedAt = new Map(
+    (
+      db.prepare('SELECT block_id, trashed_at FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').all(fullIds) as Array<{
+        block_id: string
+        trashed_at: number
+      }>
+    ).map(r => [r.block_id, r.trashed_at]),
+  )
+  const reads = new Set<string>([...full, ...links])
+  const labelOf = (() => {
+    const row = db.prepare('SELECT content, kind FROM blocks WHERE id = ?')
+    return (id: string): string => {
+      const r = row.get(id) as { content: string; kind: string | null } | undefined
+      if (r === undefined) return ''
+      return r.kind === CODE_KIND ? codeTitle(r.content) : flattenOrgLabel(r.content)
+    }
+  })()
+  const siblingsOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC').pluck()
+  // The row before `blockId` under `parentId` that a load finds there again:
+  // one the org file writes, or a trashed block this file puts back there.
+  const rowBefore = (blockId: string, parentId: string): string | null => {
+    const siblings = siblingsOf.all(parentId) as string[]
+    for (let i = siblings.indexOf(blockId) - 1; i >= 0; i--) {
+      const s = siblings[i]!
+      if (mainWritten.has(s) || trashedAt.has(s)) return s
+    }
+    return null
+  }
+  for (const node of nodes) {
+    const at = trashedAt.get(node.blockId)
+    if (at === undefined) continue
+    const places: TrashPlace[] = []
+    for (const p of placesOf.all(node.blockId) as Array<{ parent_id: string; is_reference: number | null }>) {
+      // A place inside the trash file is a heading in it.
+      if (full.has(p.parent_id)) continue
+      places.push({ parentId: p.parent_id, afterId: rowBefore(node.blockId, p.parent_id), reference: p.is_reference === 1 })
+    }
+    // An entry's home first: where its heading goes back.
+    const home = places.findIndex(p => p.parentId === node.parentId && !p.reference)
+    if (home > 0) places.unshift(...places.splice(home, 1))
+    node.marks.push(`:TRASHED: ${formatOrgTimestamp(at)}`)
+    places.forEach((p, i) => {
+      node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(p, labelOf)}`)
+      reads.add(p.parentId)
+      if (p.afterId !== null) reads.add(p.afterId)
+    })
+  }
+
+  // The rows' data: the blocks written in full, the placement lines' blocks
+  // for their labels, and the values the rows hold, for the lines that
+  // write a value whole.
+  const values = db
+    .prepare(
+      'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+        'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL',
+    )
+    .pluck()
+    .all(fullIds) as string[]
+  for (const v of values) reads.add(v)
+  const model = SerializeModel.loadScope(db, [...full, ...links, ...values])
+  for (const id of model.definitionsNamedBy(full)) reads.add(id)
+  for (const { node } of roots) {
+    if (node.as === 'definition') {
+      const def = model.trashedDefinitions.get(node.blockId)
+      if (def !== undefined) node.definition = def
+      else node.as = 'block'
+    }
+    if (node.as === 'tag') for (const id of tagSettingsNames(db, node.blockId)) reads.add(id)
+  }
+
+  const entries = roots.map(({ node, at }) => ({ id: node.blockId, at, text: serializeTrash(model.data, [node]) }))
+  return {
+    text: entries.map(e => e.text).join(''),
+    held: full,
+    trashed: new Set(trashedAt.keys()),
+    reads,
+    entries,
+  }
+}
+
+/** The blocks a tag's own settings name: what it extends, its child tag, its task field and options. */
+function tagSettingsNames(db: Database, tagId: string): string[] {
+  return db
+    .prepare(
+      'SELECT parent_id FROM tag_extends WHERE tag_id = @id ' +
+        'UNION SELECT child_id FROM tag_children WHERE tag_id = @id ' +
+        'UNION SELECT field_id FROM tag_tasks WHERE tag_id = @id AND field_id IS NOT NULL ' +
+        'UNION SELECT done_id FROM tag_tasks WHERE tag_id = @id AND done_id IS NOT NULL ' +
+        'UNION SELECT todo_id FROM tag_tasks WHERE tag_id = @id AND todo_id IS NOT NULL',
+    )
+    .pluck()
+    .all({ id: tagId }) as string[]
+}

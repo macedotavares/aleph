@@ -103,6 +103,15 @@ class OwnLines implements OwnLinesCache {
   }
 }
 
+/** What the writes since the last render touched: the trash file renders again when they reach it (EA4). */
+export interface Touched {
+  blocks: string[]
+  /** Parents whose child lists changed. */
+  parents: string[]
+  /** A table read whole changed: the tags' bindings or the preamble. */
+  globals: boolean
+}
+
 /** What a render produced, and how. */
 export interface RenderedOrg {
   text: string
@@ -118,6 +127,8 @@ export interface RenderedOrg {
   lists: number
   /** Placements rendered. */
   rendered: number
+  /** What the writes since the last render touched, a copy's read included. */
+  touched: Touched
 }
 
 export class OrgWriter {
@@ -133,6 +144,8 @@ export class OrgWriter {
   private readonly holds = new Map<string, boolean>()
   private coldReason = 'the first save of the session'
   private anyChange: Statement | null = null
+  /** What the reads since the last render consumed, for that render to report. */
+  private touched = { blocks: new Set<string>(), parents: new Set<string>(), globals: false }
 
   constructor(private readonly db: Database) {}
 
@@ -207,6 +220,8 @@ export class OrgWriter {
     this.cache.clear()
     this.holds.clear()
     this.coldReason = reason
+    // Whatever reads this writer's renders reads everything again too.
+    this.touched.globals = true
   }
 
   /**
@@ -242,7 +257,9 @@ export class OrgWriter {
       if (held) unwritten.push(id)
     }
 
-    return { text, written, unwritten, full, read, lists, rendered: this.cache.rendered }
+    const touched = { blocks: [...this.touched.blocks], parents: [...this.touched.parents], globals: this.touched.globals }
+    this.touched = { blocks: new Set(), parents: new Set(), globals: false }
+    return { text, written, unwritten, full, read, lists, rendered: this.cache.rendered, touched }
   }
 
   /** Bring the model up to the index: what the writes since the last call touched, or all of it. */
@@ -250,6 +267,9 @@ export class OrgWriter {
     const db = this.db
     const changed = db.prepare(`SELECT id FROM ${CHANGES}`).pluck().all() as string[]
     const parents = db.prepare(`SELECT id FROM ${PARENTS}`).pluck().all() as string[]
+    if (db.prepare(`SELECT EXISTS (SELECT 1 FROM ${GLOBALS})`).pluck().get() === 1) this.touched.globals = true
+    for (const id of changed) this.touched.blocks.add(id)
+    for (const id of parents) this.touched.parents.add(id)
     db.prepare(`DELETE FROM ${CHANGES}`).run()
     db.prepare(`DELETE FROM ${PARENTS}`).run()
     db.prepare(`DELETE FROM ${GLOBALS}`).run()

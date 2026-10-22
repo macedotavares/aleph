@@ -1,13 +1,15 @@
-// Drop what the last write left out of the file (P1,
+// Drop what the last write left out of the files (P1,
 // docs/plans/p1-index-outlives-launch.md).
 //
-// A load builds the index from the file alone, so a block the file does not
-// carry is gone after it: a trashed block and whatever hung only under it,
-// an empty calendar day the writer prunes. An index kept across launches
-// still holds their rows, and undo, which needed them, ended with the
-// session. The open that skips the load drops them here, the way the load's
-// wipe would, and then settles the blocks something still points at through
-// the load's own passes 5 to 7: a link or a value makes one a stub again.
+// A load builds the index from the org file and the trash file alone (EA4,
+// docs/plans/ea4-trash-from-the-index.md), so a block neither carries is
+// gone after it: an empty calendar day the writer prunes, a trashed block
+// the Trash never showed (an empty row, a field's own value). An index kept
+// across launches still holds their rows, and undo, which needed them, ended
+// with the session. The open that skips the load drops them here, their
+// trash rows with them, the way the load's wipe would, and then settles the
+// blocks something still points at through the load's own passes 5 and 6:
+// a link or a value makes one a stub again.
 //
 // A field's row outlives its session too (P3,
 // docs/plans/p3-tag-changes-without-a-row-per-block.md). A row whose last
@@ -22,7 +24,9 @@
 // and binding naming it), a tag block (its colour, its Extends, its task
 // setting, its carriers), a `Fields`, `Template` or `Options` container. The
 // load settles those through passes this does not repeat, so an index that
-// left one out is rebuilt (`needsRebuild`).
+// left one out is rebuilt (`needsRebuild`), and so is one whose rows still
+// name a definition or a tag in the trash, which a load never keeps
+// (`namesTrashedSchema`).
 
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
@@ -53,13 +57,35 @@ export function needsRebuild(db: Database, ids: readonly string[]): boolean {
 }
 
 /**
- * Delete `ids` and every row hanging off them, then settle what still points
- * at them. Returns the blocks that took a Library entry, which the file does
- * not have yet: the caller writes it when there are any.
+ * Whether a row names a definition or a tag in the trash: a field bound to
+ * one, a binding, a tag extending one or taking it for its children, a task
+ * setting mapped onto one. The writer leaves each out of both files, so a
+ * load reads it as ad hoc or gone, and the open rebuilds once (EA4).
+ */
+export function namesTrashedSchema(db: Database): boolean {
+  const trashed = 'IN (SELECT block_id FROM trash)'
+  return (
+    db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM block_properties WHERE property_id ${trashed}) ` +
+          `OR EXISTS (SELECT 1 FROM tag_properties WHERE property_id ${trashed}) ` +
+          `OR EXISTS (SELECT 1 FROM tag_extends WHERE parent_id ${trashed}) ` +
+          `OR EXISTS (SELECT 1 FROM tag_children WHERE child_id ${trashed}) ` +
+          `OR EXISTS (SELECT 1 FROM tag_tasks WHERE field_id ${trashed} OR done_id ${trashed} OR todo_id ${trashed})`,
+      )
+      .pluck()
+      .get() === 1
+  )
+}
+
+/**
+ * Delete `ids` and every row hanging off them, their trash rows with them,
+ * then settle what still points at them. Returns the blocks that took a
+ * Library entry, which the file does not have yet: the caller writes it when
+ * there are any.
  */
 export function compactUnwritten(db: Database, ids: readonly string[], now: number = Date.now()): string[] {
   if (ids.length === 0) return []
-  const trashedSet = new Set(db.prepare('SELECT block_id FROM trash').pluck().all() as string[])
 
   // Off, as in the load: a value keeps the id it points at while the block
   // goes, so pass 5 can rebuild the block as a stub. With foreign keys on,
@@ -72,6 +98,10 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
       const insert = db.prepare('INSERT OR IGNORE INTO compact_ids (id) VALUES (?)')
       for (const id of ids) insert.run(id)
       const IN = 'IN (SELECT id FROM compact_ids)'
+      // What a load of the files would have in the trash: before the passes
+      // below read it.
+      db.prepare(`DELETE FROM trash WHERE block_id ${IN}`).run()
+      const trashedSet = new Set(db.prepare('SELECT block_id FROM trash').pluck().all() as string[])
       for (const sql of [
         `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
         `DELETE FROM block_properties WHERE block_id ${IN}`,

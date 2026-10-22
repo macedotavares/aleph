@@ -28,7 +28,6 @@ import type {
   TaskFieldSnapshot,
   RepeatReceipt,
   TrashEntry,
-  TrashProgress,
   TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
@@ -114,7 +113,6 @@ declare global {
       onCaptureBegin(callback: () => void): () => void
       onCapturePause(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
-      onTrashProgress(callback: (progress: TrashProgress) => void): () => void
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void
@@ -266,11 +264,6 @@ export function onOpenBlock(callback: (blockId: string) => void): () => void {
 /** The link the app was launched with, or one that came before this window could hear it; once. */
 export function takeOpenUrl(): Promise<string | null> {
   return typeof window.aleph === 'undefined' ? Promise.resolve(null) : window.aleph.takeOpenUrl()
-}
-
-/** The Trash's read back from history, as it goes (TV1). Returns the unsubscribe; a no-op with no bridge. */
-export function onTrashProgress(callback: (progress: TrashProgress) => void): () => void {
-  return typeof window.aleph === 'undefined' ? () => {} : window.aleph.onTrashProgress(callback)
 }
 
 export async function windowId(): Promise<number | null> {
@@ -840,7 +833,7 @@ export async function restoreBlock(blockId: string): Promise<void> {
   return invoke<void>('restore_block', { blockId })
 }
 
-/** The Trash view's rows (TV1), read back from history where the index lost them. */
+/** The Trash view's rows (TV1), listed from the index (EA4). */
 export async function listTrashEntries(): Promise<TrashEntry[]> {
   return invoke<TrashEntry[]>('list_trash_entries')
 }

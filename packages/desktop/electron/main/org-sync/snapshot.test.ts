@@ -37,6 +37,8 @@ import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot, searchResults, SnapshotWriter, withResults } from './snapshot.js'
 import { writeOrgText } from './sync.js'
+import { renderTrash } from './trash-render.js'
+import { unwrittenBeside, writeTrashFile } from '../workspace-trash.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -89,7 +91,7 @@ const SOURCE =
   h(5, 'Done', DONE) +
   h(2, 'Favorites', FAVORITES)
 
-const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), build: 'b' }
 
 function openIndex(dir: string, org: string): Database {
   const opened = openWorkspaceIndex(dir, org, opts)
@@ -233,11 +235,12 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       setBlockView(ctx, HOME, { sort: { by: 'text', propertyId: null, desc: true }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
       aMinuteOn()
 
-      // Saved as the session saves it (`workspace-session.ts`).
+      // Saved as the session saves it (`workspace-session.ts`): the trash file first.
       const out = writer.render()
+      const trash = renderTrash(db, out.written)
+      writeTrashFile(db, root, trash)
       writeOrgText(org, out.text)
-      recordOrgFile(db, out.text, out.written, 'b', Date.now(), out.unwritten)
-      copies.writeTrash()
+      recordOrgFile(db, out.text, out.written, 'b', Date.now(), unwrittenBeside(db, out.unwritten, trash))
       const live = await snapshotOf(ctx, writer.currentData())
 
       fresh = openIndex(join(root, 'fresh'), org)

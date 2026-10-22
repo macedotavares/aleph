@@ -1,17 +1,17 @@
 // The workspace's own copies of what the index keeps beside the org file
-// (V2, docs/plans/v2-self-contained-workspace.md): the trash list, the
-// graph's node positions and image rows' widths, each a file in the
-// folder's `.aleph/`, so a new Mac or a moved folder finds them.
+// (V2, docs/plans/v2-self-contained-workspace.md): the graph's node
+// positions and image rows' widths, each a file in the folder's `.aleph/`,
+// so a new Mac or a moved folder finds them. The trash has a file of its
+// own since EA4, `.aleph/trash.org` (`workspace-trash.ts`).
 //
-//   .aleph/trash.json            { "<block id>": trashedAt }, in ms
 //   .aleph/graph-positions.json  { "<node id>": [x, y] }, in whole pixels
 //   .aleph/image-widths.json     { "<block id>": { "assets/<file>": px } }
 //
 // A node is a block or `tag:<name>`. The index keeps each as its working
-// copy: about 200 queries read the trash, and the graph and the figures read
-// the other two. A file is written whole, as text sorted by key, one key a
-// line, through a temporary file renamed over it, so a sync never reads half
-// of one and the rename leaves nothing else behind.
+// copy: the graph and the figures read them. A file is written whole, as
+// text sorted by key, one key a line, through a temporary file renamed over
+// it, so a sync never reads half of one and the rename leaves nothing else
+// behind.
 //
 // The index records each file's hash and time as this Mac last wrote or read
 // it (`aleph_file_state`), as it records the org file's (`org-file-state.ts`).
@@ -19,16 +19,15 @@
 //   - as recorded: the index stands, and the file is written if the index
 //     moved ahead (Aleph stopped before writing it);
 //   - changed since, or never recorded (another Mac, a new Mac, a moved
-//     folder): the file wins, and the trash keeps this Mac's entries newer
-//     than its last write;
+//     folder): the file wins;
 //   - missing: the index stands, and the file is written, unless the copy is
 //     empty;
 //   - unreadable: the index stands, the failure is logged, and the next write
 //     replaces it.
 // Before any write, a file changed since it was recorded is reconciled the
 // same way first. A read leaves out what the file can't hold: an id that
-// isn't a UUID, a number that isn't finite, an anchor in the trash. A file
-// with entries and none of them readable is another file's, and unreadable.
+// isn't a UUID, a number that isn't finite. A file with entries and none of
+// them readable is another file's, and unreadable.
 // The open reads them as it reads the org file, synchronously, so a file
 // iCloud evicted downloads as it is read.
 
@@ -36,18 +35,11 @@ import type { Database } from 'better-sqlite3'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { auditScope } from './audit.js'
 import { join } from 'node:path'
-import { ANCHOR_IDS } from '@aleph/org'
 import { hashText } from './org-file-state.js'
 import { SETTINGS_DIR } from './workspace-settings.js'
 
 /** How long after the last change to positions or widths their files wait. */
 const LAYOUT_DEBOUNCE_MS = 1000
-
-/** A block in the trash, and when it went. */
-export interface TrashRow {
-  block_id: string
-  trashed_at: number
-}
 
 /** A graph node's saved place. */
 export interface PositionRow {
@@ -91,12 +83,9 @@ export interface Copy<R> {
   same(a: R, b: R): boolean
   put(db: Database): (row: R) => void
   remove(db: Database): (row: R) => void
-  /** When the file wins, the index's rows that join it anyway. */
-  joins?: (row: R, since: number) => boolean
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const ANCHORS = new Set<string>(ANCHOR_IDS)
 const EMPTY = '{}\n'
 const EMPTY_HASH = hashText(EMPTY)
 
@@ -108,9 +97,6 @@ const isObject = (raw: unknown): raw is Record<string, unknown> =>
 const byKey = (a: readonly [string, string], b: readonly [string, string]): number =>
   a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0
 
-/** A trash entry a file can hold. */
-const trashReads = (id: string, at: unknown): at is number => isUuid(id) && !ANCHORS.has(id) && finite(at)
-
 /** An object with entries of which none read is another file's. */
 const unlessForeign = <R>(raw: Record<string, unknown>, rows: R[]): R[] | null =>
   rows.length === 0 && Object.keys(raw).length > 0 ? null : rows
@@ -120,37 +106,6 @@ function objectText(entries: Array<[string, string]>): string {
   if (entries.length === 0) return EMPTY
   entries.sort(byKey)
   return `{\n${entries.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`
-}
-
-export const TRASH: Copy<TrashRow> = {
-  name: 'trash.json',
-  parse(raw) {
-    if (!isObject(raw)) return null
-    const rows: TrashRow[] = []
-    for (const [id, at] of Object.entries(raw)) {
-      if (trashReads(id, at)) rows.push({ block_id: id, trashed_at: Math.round(at) })
-    }
-    return unlessForeign(raw, rows)
-  },
-  render: rows =>
-    objectText(
-      rows.filter(r => trashReads(r.block_id, r.trashed_at)).map(r => [r.block_id, String(Math.round(r.trashed_at))]),
-    ),
-  rows: db => db.prepare('SELECT block_id, trashed_at FROM trash').all() as TrashRow[],
-  key: r => r.block_id,
-  same: (a, b) => a.trashed_at === b.trashed_at,
-  put: db => {
-    const put = db.prepare(
-      'INSERT INTO trash (block_id, trashed_at) VALUES (?, ?) ON CONFLICT(block_id) DO UPDATE SET trashed_at = excluded.trashed_at',
-    )
-    return r => put.run(r.block_id, r.trashed_at)
-  },
-  remove: db => {
-    const remove = db.prepare('DELETE FROM trash WHERE block_id = ?')
-    return r => remove.run(r.block_id)
-  },
-  // What this Mac trashed after it last wrote or read the file.
-  joins: (r, since) => r.trashed_at > since,
 }
 
 export const POSITIONS: Copy<PositionRow> = {
@@ -234,9 +189,10 @@ export const WIDTHS: Copy<WidthRow> = {
 // --- the files ----------------------------------------------------------------------
 
 /** A file's text and hash, before it is parsed. */
-type Text = { kind: 'missing' } | { kind: 'unreadable'; error: unknown } | { kind: 'text'; text: string; sha256: string }
+export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unknown } | { kind: 'text'; text: string; sha256: string }
 
-function readText(folder: string, name: string): Text {
+/** The file `name` in `folder`'s `.aleph/`, as it is now. */
+export function readText(folder: string, name: string): FoundText {
   try {
     const text = readFileSync(join(folder, SETTINGS_DIR, name), 'utf8')
     return { kind: 'text', text, sha256: hashText(text) }
@@ -245,7 +201,7 @@ function readText(folder: string, name: string): Text {
   }
 }
 
-function parsed<R>(copy: Copy<R>, found: Text, now: number): Found<R> {
+function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R> {
   if (found.kind !== 'text') return found
   let rows: R[] | null
   try {
@@ -294,14 +250,16 @@ export function readRecords(db: Database): Map<string, FileRecord> {
   }
 }
 
-function record(db: Database, name: string, sha256: string, now: number): void {
+/** Record `sha256` as what this Mac last wrote or read of `name`. */
+export function recordFile(db: Database, name: string, sha256: string, now: number): void {
   db.prepare(
     'INSERT INTO aleph_file_state (name, sha256, written_at) VALUES (?, ?, ?) ' +
       'ON CONFLICT(name) DO UPDATE SET sha256 = excluded.sha256, written_at = excluded.written_at',
   ).run(name, sha256, now)
 }
 
-function forget(db: Database, name: string): void {
+/** Forget what this Mac knew of `name`: its next write replaces it. */
+export function forgetFile(db: Database, name: string): void {
   db.prepare('DELETE FROM aleph_file_state WHERE name = ?').run(name)
 }
 
@@ -309,16 +267,12 @@ function forget(db: Database, name: string): void {
 
 /**
  * The rows the index takes for `copy`: its own, unless the file changed since
- * this Mac last wrote or read it, or was never recorded; then the file's,
- * with the index's rows that join it (`Copy.joins`). A missing or unreadable
- * file leaves the index's.
+ * this Mac last wrote or read it, or was never recorded; then the file's. A
+ * missing or unreadable file leaves the index's.
  */
-function reconciled<R>(copy: Copy<R>, index: readonly R[], last: FileRecord | null, found: Found<R>): R[] {
+function reconciled<R>(index: readonly R[], last: FileRecord | null, found: Found<R>): R[] {
   if (found.kind !== 'read' || found.sha256 === last?.sha256) return [...index]
-  const since = last?.writtenAt ?? -Infinity
-  const rows = new Map(found.rows.map(r => [copy.key(r), r]))
-  if (copy.joins !== undefined) for (const r of index) if (copy.joins(r, since)) rows.set(copy.key(r), r)
-  return [...rows.values()]
+  return [...found.rows]
 }
 
 /** Bring the index's rows of `copy` to `rows`, touching only what differs. */
@@ -336,23 +290,20 @@ function replaceRows<R>(db: Database, copy: Copy<R>, rows: readonly R[]): void {
   })()
 }
 
-/** The three files as an open found them. */
+/** The two files as an open found them. */
 export interface FoundCopies {
-  trash: Found<TrashRow>
   positions: Found<PositionRow>
   widths: Found<WidthRow>
 }
 
 function eachCopy(found: FoundCopies, fn: <R>(copy: Copy<R>, found: Found<R>) => void): void {
-  fn(TRASH, found.trash)
   fn(POSITIONS, found.positions)
   fn(WIDTHS, found.widths)
 }
 
-/** The three files in `folder`, read for an open; an unreadable one is logged. */
+/** The two files in `folder`, read for an open; an unreadable one is logged. */
 export function readCopies(folder: string, now: number): FoundCopies {
   const found: FoundCopies = {
-    trash: readCopy(folder, TRASH, now),
     positions: readCopy(folder, POSITIONS, now),
     widths: readCopy(folder, WIDTHS, now),
   }
@@ -363,78 +314,58 @@ export function readCopies(folder: string, now: number): FoundCopies {
   return found
 }
 
-/** What a rebuild carries of the three, and the record of their files. */
+/** What a rebuild carries of the two, and the record of the folder's files. */
 export interface LocalCopies {
-  trash: TrashRow[]
   positions: PositionRow[]
   assetWidths: WidthRow[]
   records: ReadonlyMap<string, FileRecord>
 }
 
 /** The copies a rebuild seeds before its load: the old index's, as the open's rules leave them. */
-export function seedCopies(local: LocalCopies, found: FoundCopies): Pick<LocalCopies, 'trash' | 'positions' | 'assetWidths'> {
+export function seedCopies(local: LocalCopies, found: FoundCopies): Pick<LocalCopies, 'positions' | 'assetWidths'> {
   const last = (name: string) => local.records.get(name) ?? null
   return {
-    trash: reconciled(TRASH, local.trash, last(TRASH.name), found.trash),
-    positions: reconciled(POSITIONS, local.positions, last(POSITIONS.name), found.positions),
-    assetWidths: reconciled(WIDTHS, local.assetWidths, last(WIDTHS.name), found.widths),
+    positions: reconciled(local.positions, last(POSITIONS.name), found.positions),
+    assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), found.widths),
   }
 }
 
-/**
- * The open that keeps the index, after its compaction: each copy reconciled
- * with its file in place. False, with nothing changed, when the trash list
- * changes for a block the index holds: that changes what a load builds
- * (whether a linked block's stub is filed in the Library, for one), so the
- * open rebuilds from the reconciled copies.
- */
-export function reconcileKept(db: Database, found: FoundCopies): boolean {
+/** The open that keeps the index, after its compaction: each copy reconciled with its file in place. */
+export function reconcileKept(db: Database, found: FoundCopies): void {
   const records = readRecords(db)
   const last = (name: string) => records.get(name) ?? null
-  const trash = TRASH.rows(db)
-  const nextTrash = reconciled(TRASH, trash, last(TRASH.name), found.trash)
-  const was = new Set(trash.map(r => r.block_id))
-  const next = new Set(nextTrash.map(r => r.block_id))
-  const held = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
-  for (const id of new Set([...was, ...next])) {
-    if (was.has(id) !== next.has(id) && held.get(id) !== undefined) return false
-  }
-  replaceRows(db, TRASH, nextTrash)
-  replaceRows(db, POSITIONS, reconciled(POSITIONS, POSITIONS.rows(db), last(POSITIONS.name), found.positions))
-  replaceRows(db, WIDTHS, reconciled(WIDTHS, WIDTHS.rows(db), last(WIDTHS.name), found.widths))
-  return true
+  replaceRows(db, POSITIONS, reconciled(POSITIONS.rows(db), last(POSITIONS.name), found.positions))
+  replaceRows(db, WIDTHS, reconciled(WIDTHS.rows(db), last(WIDTHS.name), found.widths))
 }
 
 /**
- * The open's last step: a width whose block is in neither the index nor the
- * trash goes; then each file is written where the index's copy differs from
- * it, and recorded. Positions stay for the graph's own prune
- * (`services/graph.ts`). An unreadable file loses its record and waits: the
- * session's first write replaces it.
+ * The open's last step: a width whose block the index no longer holds goes
+ * (a trashed block keeps its rows since EA4); then each file is written
+ * where the index's copy differs from it, and recorded. Positions stay for
+ * the graph's own prune (`services/graph.ts`). An unreadable file loses its
+ * record and waits: the session's first write replaces it.
  */
 export function settleCopies(db: Database, folder: string, found: FoundCopies, now: number): void {
   try {
-    db.prepare(
-      'DELETE FROM asset_widths WHERE block_id NOT IN (SELECT id FROM blocks) AND block_id NOT IN (SELECT block_id FROM trash)',
-    ).run()
+    db.prepare('DELETE FROM asset_widths WHERE block_id NOT IN (SELECT id FROM blocks)').run()
   } catch (err) {
     console.error('[workspace] the widths of blocks gone could not be dropped:', err)
   }
   eachCopy(found, (copy, f) => {
     try {
       if (f.kind === 'unreadable') {
-        forget(db, copy.name)
+        forgetFile(db, copy.name)
         return
       }
       const text = copy.render(copy.rows(db))
       if (f.kind === 'read' && f.text === text) {
-        record(db, copy.name, f.sha256, now)
+        recordFile(db, copy.name, f.sha256, now)
       } else if (f.kind === 'missing' && text === EMPTY) {
         // An empty copy with no file makes none.
-        forget(db, copy.name)
+        forgetFile(db, copy.name)
       } else {
         writeCopyText(folder, copy.name, text)
-        record(db, copy.name, hashText(text), now)
+        recordFile(db, copy.name, hashText(text), now)
       }
     } catch (err) {
       console.error(`[workspace] .aleph/${copy.name} could not be written:`, err)
@@ -447,16 +378,10 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
 /**
  * Write `copy`'s file when the index's copy differs from what this Mac last
  * wrote or read. A file changed since then is reconciled first, as an open
- * reconciles it, `guard` keeping what the session can't change. True once
- * the file is in step; false when it couldn't be, logged.
+ * reconciles it. True once the file is in step; false when it couldn't be,
+ * logged.
  */
-function writeCopy<R>(
-  db: Database,
-  folder: string,
-  copy: Copy<R>,
-  now: number,
-  guard?: (next: R[], index: R[]) => R[],
-): boolean {
+function writeCopy<R>(db: Database, folder: string, copy: Copy<R>, now: number): boolean {
   try {
     const last = readRecords(db).get(copy.name) ?? null
     const index = copy.rows(db)
@@ -466,21 +391,20 @@ function writeCopy<R>(
     const raw = readText(folder, copy.name)
     const found = raw.kind === 'text' && raw.sha256 === last?.sha256 ? raw : parsed(copy, raw, now)
     if (found.kind === 'read' && found.sha256 !== last?.sha256) {
-      const next = reconciled(copy, index, last, found)
-      replaceRows(db, copy, guard === undefined ? next : guard(next, index))
+      replaceRows(db, copy, reconciled(index, last, found))
       text = copy.render(copy.rows(db))
       if (text === found.text) {
-        record(db, copy.name, found.sha256, now)
+        recordFile(db, copy.name, found.sha256, now)
         return true
       }
     } else if (found.kind === 'missing' && text === EMPTY) {
-      forget(db, copy.name)
+      forgetFile(db, copy.name)
       return true
     } else if (found.kind === 'unreadable') {
       console.error(`[workspace] .aleph/${copy.name} could not be read; the index’s copy replaces it:`, found.error)
     }
     writeCopyText(folder, copy.name, text)
-    record(db, copy.name, hashText(text), now)
+    recordFile(db, copy.name, hashText(text), now)
     return true
   } catch (err) {
     console.error(`[workspace] .aleph/${copy.name} could not be written:`, err)
@@ -488,41 +412,21 @@ function writeCopy<R>(
   }
 }
 
-/**
- * Mid-session, the trash list changes only for blocks the index doesn't
- * hold: a block it holds keeps its place in the list, or out of it, so a
- * reconcile never hides a row on screen, nor brings back one held for undo.
- * The next open settles the rest.
- */
-function keepHeld(db: Database, next: TrashRow[], index: TrashRow[]): TrashRow[] {
-  const held = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
-  const rows = new Map<string, TrashRow>()
-  for (const r of next) if (held.get(r.block_id) === undefined) rows.set(r.block_id, r)
-  for (const r of index) if (held.get(r.block_id) !== undefined) rows.set(r.block_id, r)
-  return [...rows.values()]
-}
-
 /** The function the triggers call, and what each table's change marks. */
 const CHANGED = 'aleph_copy_changed'
-const HEARD: ReadonlyArray<readonly [table: string, copy: 'trash' | 'layout']> = [
-  ['trash', 'trash'],
-  ['graph_node_positions', 'layout'],
-  ['asset_widths', 'layout'],
-]
+const HEARD: readonly string[] = ['graph_node_positions', 'asset_widths']
 const EVENTS = ['insert', 'update', 'delete'] as const
 
 /**
- * The files beside a session's index: the trash list, after each save of the
- * org file, since every write to the trash asks for one; graph positions and
- * image widths, a second after their last change. Temporary triggers hear
- * each change, as the org writer's do (`org-sync/org-writer.ts`), and go with
- * the connection. Nothing here throws: a file that can't be written is
- * logged, and tried again at the next write.
+ * The files beside a session's index: graph positions and image widths, a
+ * second after their last change. Temporary triggers hear each change, as
+ * the org writer's do (`org-sync/org-writer.ts`), and go with the
+ * connection. Nothing here throws: a file that can't be written is logged,
+ * and tried again at the next write.
  */
 export class WorkspaceCopies {
-  // Each may differ from its file until it is first checked: the open's own
+  // They may differ from their files until first checked: the open's own
   // write can fail.
-  private trashChanged = true
   private layoutChanged = true
   private timer: NodeJS.Timeout | null = null
   private queued = false
@@ -535,15 +439,12 @@ export class WorkspaceCopies {
 
   /** Start hearing changes. Call once the open is done. */
   install(): void {
-    this.db.function(CHANGED, (copy: unknown) => {
-      if (copy === 'trash') this.trashChanged = true
-      else this.heardLayout()
-    })
-    for (const [table, copy] of HEARD) {
+    this.db.function(CHANGED, () => this.heardLayout())
+    for (const table of HEARD) {
       for (const event of EVENTS) {
         this.db.exec(
           `CREATE TEMP TRIGGER IF NOT EXISTS ${CHANGED}_${table}_${event} ` +
-            `AFTER ${event.toUpperCase()} ON main.${table} BEGIN SELECT ${CHANGED}('${copy}'); END`,
+            `AFTER ${event.toUpperCase()} ON main.${table} BEGIN SELECT ${CHANGED}(); END`,
         )
       }
     }
@@ -554,16 +455,9 @@ export class WorkspaceCopies {
     this.flushLayout()
     this.closed = true
     if (!this.db.open) return
-    for (const [table] of HEARD) {
+    for (const table of HEARD) {
       for (const event of EVENTS) this.db.exec(`DROP TRIGGER IF EXISTS temp.${CHANGED}_${table}_${event}`)
     }
-  }
-
-  /** After a save of the org file: the trash list's file, when the list changed. */
-  writeTrash(now: number = Date.now()): void {
-    if (!this.trashChanged || this.closed || !this.db.open) return
-    const db = this.db
-    if (writeCopy(db, this.folder, TRASH, now, (next, index) => keepHeld(db, next, index))) this.trashChanged = false
   }
 
   /** Graph positions' and image widths' files, when they changed; the wait ends. */
@@ -588,22 +482,4 @@ export class WorkspaceCopies {
       this.timer = setTimeout(() => auditScope('layout-copies', () => this.flushLayout()), LAYOUT_DEBOUNCE_MS)
     })
   }
-}
-
-// --- outside Aleph --------------------------------------------------------------------
-
-/**
- * Add `rows` to the trash list in `folder`, for a writer outside Aleph
- * (`scripts/backlog.ts`): the next open, a running Aleph's reload included,
- * lists them. False, with nothing written, when the file can't be read: its
- * list would be lost.
- */
-export function addToTrashFile(folder: string, rows: readonly TrashRow[]): boolean {
-  if (rows.length === 0) return true
-  const found = readCopy(folder, TRASH, Date.now())
-  if (found.kind === 'unreadable') return false
-  const merged = new Map((found.kind === 'read' ? found.rows : []).map(r => [r.block_id, r]))
-  for (const r of rows) merged.set(r.block_id, r)
-  writeCopyText(folder, TRASH.name, TRASH.render([...merged.values()]))
-  return true
 }

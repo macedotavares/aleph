@@ -1,0 +1,159 @@
+// The trash file's text (EA4, docs/plans/ea4-trash-from-the-index.md): each
+// entry written as the org file writes the block where it stood, closed by
+// when it went and the places it held; and a load of the two files gives it
+// back. `kept-index.test.ts` holds the kept index equal to that load.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { openDatabase } from '../db/index.js'
+import { addPropertyValue, addTag, createBlock, deleteTag, getBlockProperties } from '../services/blocks.js'
+import type { Ctx } from '../services/context.js'
+import { createPlacement } from '../services/placements.js'
+import { trashBlock } from '../services/trash.js'
+import { loadWorkspace } from './load.js'
+import { renderWorkspace } from './sync.js'
+import { renderTrash } from './trash-render.js'
+
+const STAMP = '[2026-10-22 Thu 12:00]'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const FIRST = 'fa000000-0000-4000-a000-000000000001'
+const SECOND = 'fa000000-0000-4000-a000-000000000002'
+const THIRD = 'fa000000-0000-4000-a000-000000000003'
+const UNDER = 'fa000000-0000-4000-a000-000000000004'
+const TAG = 'fb000000-0000-4000-a000-000000000001'
+const RATING = 'fc000000-0000-4000-a000-000000000001'
+
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+const SOURCE =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', HOME) +
+  h(3, 'First', FIRST) +
+  h(3, 'Second', SECOND) +
+  h(4, 'Under the second', UNDER) +
+  h(3, 'Third', THIRD) +
+  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  h(3, 'book', TAG, ':COLOR: teal\n') +
+  h(4, 'Fields', 'fb000000-0000-4000-a000-000000000002', ':KIND: fields\n') +
+  `***** [[ref:${RATING}][rating]]\n` +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'rating', RATING, ':TYPE: number\n:MULTI: false\n')
+
+function withIndex<T>(use: (ctx: Ctx, again: (trash: string, main: string) => Database) => T): T {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-trash-render-'))
+  const dbs: Database[] = []
+  const fresh = (name: string) => {
+    const db = openDatabase(join(root, name))
+    dbs.push(db)
+    return db
+  }
+  try {
+    const db = fresh('first')
+    loadWorkspace(db, SOURCE)
+    let n = 0
+    return use({ db, requestOrgSync: () => {} }, (trash, main) => {
+      const again = fresh(`again-${n++}`)
+      loadWorkspace(again, main, { trash })
+      return again
+    })
+  } finally {
+    for (const db of dbs) db.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+/** The two files, and a load of them rendered again. */
+function roundTrip(ctx: Ctx, again: (trash: string, main: string) => Database) {
+  const main = renderWorkspace(ctx.db)
+  const trash = renderTrash(ctx.db, main.written)
+  const loaded = again(trash.text, main.text)
+  const back = renderWorkspace(loaded)
+  return { main: main.text, trash: trash.text, loaded, back: back.text, trashBack: renderTrash(loaded, back.written).text }
+}
+
+/**
+ * Whether a load of `main` and `trash` writes them back unchanged. A value
+ * the session holds as text is a node of its own after a load, and the org
+ * file writes it so from then on: the two files are stable from there.
+ */
+function stable(again: (trash: string, main: string) => Database, main: string, trash: string): boolean {
+  const loaded = again(trash, main)
+  const back = renderWorkspace(loaded)
+  return back.text === main && renderTrash(loaded, back.written).text === trash
+}
+
+describe('the trash file', () => {
+  it('writes a row with its rows, its tags and fields, closed by when it went and where it was', () => {
+    withIndex((ctx, again) => {
+      addTag(ctx, SECOND, 'book')
+      const rating = getBlockProperties(ctx, SECOND).find(p => p.propertyId === RATING)!
+      addPropertyValue(ctx, rating, '4', null)
+      trashBlock(ctx, SECOND)
+      const { main, trash, loaded, back, trashBack } = roundTrip(ctx, again)
+      expect(main).not.toContain(`:ID: ${SECOND}`)
+      expect(trash).toMatch(new RegExp(`^\\* Second  :book:\\n:PROPERTIES:\\n:ID: ${SECOND}\\n`))
+      expect(trash).toContain(':rating: 4\n')
+      expect(trash).toMatch(/:TRASHED: \[\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}\]\n/)
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${HOME}][Home]] after [[id:${FIRST}][First]]\n`)
+      // Its Library entry, a tagged row's, by its place line.
+      expect(trash).toContain(`:TRASHED_FROM+: [[id:${LIBRARY}][Library]]`)
+      expect(trash).toContain(`** Under the second\n:PROPERTIES:\n:ID: ${UNDER}\n`)
+      // A load of the two gives them back, the value a node of its own.
+      expect(back).toBe(main)
+      expect(trashBack).toContain(':rating: [[id:')
+      expect(stable(again, back, trashBack)).toBe(true)
+      expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(SECOND)).toBeDefined()
+    })
+  })
+
+  it('writes a row the org file holds as its placement line, by reference where it was one', () => {
+    withIndex((ctx, again) => {
+      const holder = createBlock(ctx, 'Holder', null, HOME, 'zz')
+      createPlacement(ctx, FIRST, holder.block.id, 'a0', true)
+      createPlacement(ctx, THIRD, holder.block.id, 'a1')
+      trashBlock(ctx, holder.block.id)
+      const { trash, back, main, trashBack } = roundTrip(ctx, again)
+      expect(trash).toContain(`** [[ref:${FIRST}][First]]\n`)
+      expect(trash).toContain(`** [[id:${THIRD}][Third]]\n`)
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${HOME}][Home]] after [[id:${THIRD}][Third]]\n`)
+      expect(back).toBe(main)
+      expect(trashBack).toBe(trash)
+    })
+  })
+
+  it('writes a block trashed inside another with its own time, and each entry newest first', () => {
+    withIndex((ctx, again) => {
+      trashBlock(ctx, UNDER)
+      trashBlock(ctx, SECOND)
+      trashBlock(ctx, FIRST)
+      ctx.db.prepare('UPDATE trash SET trashed_at = trashed_at - 120000 WHERE block_id = ?').run(SECOND)
+      const { trash, trashBack } = roundTrip(ctx, again)
+      expect(trash.indexOf(`:ID: ${FIRST}`)).toBeLessThan(trash.indexOf(`:ID: ${SECOND}`))
+      const under = trash.slice(trash.indexOf(`:ID: ${UNDER}`))
+      expect(under.slice(0, under.indexOf(':END:'))).toContain(':TRASHED: ')
+      // Second's place is after First, itself in the trash.
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${HOME}][Home]] after [[id:${FIRST}][First]]\n`)
+      expect(trashBack).toBe(trash)
+    })
+  })
+
+  it('writes a deleted tag as a tag, and loads it back under Tags, in the trash', () => {
+    withIndex((ctx, again) => {
+      deleteTag(ctx, 'book')
+      const { trash, loaded, trashBack } = roundTrip(ctx, again)
+      expect(trash).toMatch(new RegExp(`^\\* book\\n:PROPERTIES:\\n:ID: ${TAG}\\n:CREATED: \\S+ \\S+ \\S+\\n:UPDATED: \\S+ \\S+ \\S+\\n:COLOR: teal\\n:TRASHED: `, 'm'))
+      // Its binding's definition, which the delete put in the trash too, is
+      // an entry of its own, under Properties, and a placement line in Fields.
+      expect(trash).toMatch(new RegExp(`^\\* rating\\n:PROPERTIES:\\n:ID: ${RATING}\\n`, 'm'))
+      expect(trash).toContain(`*** [[ref:${RATING}][rating]]\n`)
+      expect(loaded.prepare('SELECT type FROM property_definitions WHERE id = ?').pluck().get(RATING)).toBe('number')
+      expect(loaded.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(TAG)).toBe('teal')
+      expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TAG)).toBeDefined()
+      expect(trashBack).toBe(trash)
+    })
+  })
+})

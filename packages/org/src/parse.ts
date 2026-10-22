@@ -153,6 +153,8 @@ interface Accum {
   closedAt: number | null
   planning: string | null
   lastRepeat: number | null
+  trashedAt: number | null
+  trashedFrom: string[]
   /** Lines read since the heading, to spot a planning line right under it. */
   bodyLines: number
   /** The first of those was the planning line. */
@@ -220,6 +222,8 @@ function emptyAccum(): Accum {
     closedAt: null,
     planning: null,
     lastRepeat: null,
+    trashedAt: null,
+    trashedFrom: [],
     bodyLines: 0,
     planningRead: false,
     srcIndent: null,
@@ -296,6 +300,8 @@ export function parse(content: string): OrgBlock[] {
       closedAt: cur.closedAt,
       planning: cur.planning,
       lastRepeat: cur.lastRepeat,
+      trashedAt: cur.trashedAt,
+      trashedFrom: cur.trashedFrom,
     })
   }
 
@@ -388,6 +394,12 @@ export function parse(content: string): OrgBlock[] {
       } else if (t.startsWith(':LAST_REPEAT:')) {
         // When a repeating task was last done (DT3), as Emacs writes it.
         cur.lastRepeat = parseOrgLocalTimestamp(t.slice(':LAST_REPEAT:'.length))
+      } else if (t.startsWith(':TRASHED:')) {
+        // When it went to the trash, in the trash file (EA4).
+        cur.trashedAt = parseCreatedValue(t.slice(':TRASHED:'.length))
+      } else if (t.startsWith(':TRASHED_FROM:') || t.startsWith(':TRASHED_FROM+:')) {
+        // A place it held, the trash file's too.
+        cur.trashedFrom.push(t.slice(t.indexOf(':', 1) + 1).trim())
       } else if (t.startsWith(':ALIASES:')) {
         // The node's other names (docs/plans/other-names.md).
         cur.aliases = parseAliases(t.slice(':ALIASES:'.length))

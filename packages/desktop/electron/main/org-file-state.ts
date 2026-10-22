@@ -7,10 +7,11 @@
 // no load (`open-workspace.ts`). `dirty` says the index has changed since,
 // which after a crash means it holds an edit the file lacks.
 //
-// Each write also records the blocks it left out of the file that still hold
-// rows (`org_unwritten`): a trashed block and what hung only under it, an
-// empty calendar day. The next load of the file would not have them, so the
-// next open drops them (`org-sync/compact.ts`).
+// Each write also records the blocks it left out of the files that still
+// hold rows (`org_unwritten`): an empty calendar day, a trashed block the
+// trash file leaves out (EA4, `workspace-trash.ts`). The next load of the
+// files would not have them, so the next open drops them
+// (`org-sync/compact.ts`).
 
 import type { Database } from 'better-sqlite3'
 import { createHash } from 'node:crypto'
@@ -82,7 +83,7 @@ export function unwrittenBlocks(db: Database): string[] {
  * A row with none of those is a stub, the shape a load gives a block the file
  * only links to, and needs nothing done.
  */
-function leftOut(db: Database, written: ReadonlySet<string>): string[] {
+export function leftOut(db: Database, written: ReadonlySet<string>): string[] {
   const ids = db.prepare('SELECT id FROM blocks').pluck().all() as string[]
   const candidates = ids.filter(id => !written.has(id) && !ANCHORS.has(id))
   if (candidates.length === 0) return []

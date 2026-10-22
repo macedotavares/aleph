@@ -16,16 +16,17 @@
 // schema, as a workspace that grows by writing more does.
 //
 // The folder gets the org file, a copy of `assets/` (a clone, on APFS),
-// and the source's `.aleph/` settings, trash list, graph positions and
-// image widths; no snapshot, which the first open makes.
+// and the source's `.aleph/` settings, trash file, graph positions and
+// image widths; no snapshot, which the first open makes. The trash file's
+// places name the source's own rows, which the grown file keeps.
 //
 // `--history` grows the source's History too (EA3,
 // docs/plans/efficiency-refactor.md): each of its versions, or the last `N`,
 // grown as the file is, by the same number of copies, with its writer, its
 // time and its message, the blocks and pages it names joined by their
 // copies'. They go into the folder's `.aleph/history.bundle`, which the
-// first open reads in, so the Trash and History measure at the size with a
-// past as long as the source's. Without it the folder has no history.
+// first open reads in, so History measures at the size with a past as long
+// as the source's. Without it the folder has no history.
 // The source is only read.
 
 import { spawn, spawnSync } from 'node:child_process'
@@ -162,7 +163,7 @@ writeFileSync(join(outDir, orgName), grown.lines.join('\n'))
 if (existsSync(join(from, 'assets'))) {
   cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
 }
-const kept = ['settings.json', 'trash.json', 'graph-positions.json', 'image-widths.json']
+const kept = ['settings.json', 'trash.org', 'graph-positions.json', 'image-widths.json']
 mkdirSync(join(outDir, '.aleph'), { recursive: true })
 for (const f of kept) {
   if (existsSync(join(from, '.aleph', f))) cpSync(join(from, '.aleph', f), join(outDir, '.aleph', f))

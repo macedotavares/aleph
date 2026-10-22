@@ -251,6 +251,12 @@ export class SerializeModel {
   private globals: Globals | null = null
   private defIds = new Set<string>()
 
+  /** Reads trashed blocks' rows and child lists too: the trash file's model (`loadScope`). */
+  constructor(private readonly withTrashed = false) {}
+
+  /** The trashed definitions in a scope's model, as the trash file declares them. */
+  readonly trashedDefinitions = new Map<string, PropertyDef>()
+
   /** Every block id the index holds, for the record of what a write left out. */
   get blockIds(): ReadonlySet<string> {
     return this.ids
@@ -261,6 +267,56 @@ export class SerializeModel {
     const model = new SerializeModel()
     model.readAll(db)
     return model
+  }
+
+  /**
+   * The blocks of `ids` alone, trashed ones included, with the drawer lines
+   * the org file would give them: the trash file's input (EA4,
+   * ./trash-render.ts). Each value's count is read across the index, so a
+   * value written on its line here is one the org file would write so too.
+   */
+  static loadScope(db: Database, ids: Iterable<string>): SerializeModel {
+    const model = new SerializeModel(true)
+    model.setGlobals(readGlobals(db))
+    const scope = new Set(ids)
+    if (scope.size === 0) return model
+    fillScope(db, SCOPE, scope)
+    fillScope(db, SCOPE_PARENTS, scope)
+    for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+      model.ids.add(id)
+    }
+    model.readBlocks(db, true, new Set())
+    model.readChildren(db, scope)
+    // A trashed tag is written as a tag, a trashed definition as one.
+    const tags = readTagSettings(db, 'trashed in scope')
+    for (const [id, color] of tags.tagColors) model.data.tagColors.set(id, color)
+    for (const [id, task] of tags.tagTasks) model.data.tagTasks.set(id, task)
+    for (const id of tags.tagClippings) model.data.tagClippings.add(id)
+    for (const [id, name] of tags.tagChildren) model.data.tagChildren.set(id, name)
+    for (const def of readPropertyDefs(db, 'trashed in scope')) model.trashedDefinitions.set(def.id, def)
+    const counts = db
+      .prepare(
+        'SELECT ref_block_id AS id, COUNT(*) AS n FROM block_property_values ' +
+          'WHERE ref_block_id IN (SELECT value FROM json_each(?)) GROUP BY ref_block_id',
+      )
+      .all(JSON.stringify([...model.valueCount.keys()])) as Array<{ id: string; n: number }>
+    for (const { id, n } of counts) model.valueCount.set(id, n)
+    for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
+      model.setDrawer(holder)
+    }
+    return model
+  }
+
+  /** The definitions the drawers of `holders` name, for what renders them again. */
+  definitionsNamedBy(holders: Iterable<string>): Set<string> {
+    const named = new Set<string>()
+    for (const holder of holders) {
+      for (const r of this.propRowsOf.get(holder) ?? []) if (r.propertyId !== null) named.add(r.propertyId)
+      for (const id of this.hiddenOf.get(holder) ?? []) named.add(id)
+      const view = this.viewOf.get(holder)
+      if (view !== undefined) for (const id of viewFields(view)) named.add(id)
+    }
+    return named
   }
 
   private readAll(db: Database): void {
@@ -399,7 +455,7 @@ export class SerializeModel {
     for (const r of db
       .prepare(
         'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases FROM blocks ' +
-          `WHERE id NOT IN (SELECT block_id FROM trash)${where('id')}`,
+          `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
       )
       .all() as RowRecord[]) {
       this.addRow(r, touched)
@@ -525,7 +581,7 @@ export class SerializeModel {
     for (const r of db
       .prepare(
         'SELECT p.parent_id, p.block_id FROM placements p ' +
-          'WHERE p.block_id NOT IN (SELECT block_id FROM trash) AND p.parent_id IS NOT NULL' +
+          `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
           (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
           ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
       )
@@ -974,13 +1030,24 @@ function fillScope(db: Database, table: string, ids: Iterable<string>): void {
   for (const id of ids) insert.run(id)
 }
 
-/** Definitions, tag bindings and settings, Required marks and the preamble. */
-function readGlobals(db: Database): Globals {
+/** The tags or definitions a read takes: the live ones, or the trashed ones in the scope table (EA4). */
+type Which = 'live' | 'trashed in scope'
+
+/** `col` among the blocks `which` takes. */
+function among(col: string, which: Which): string {
+  return which === 'live'
+    ? `${col} NOT IN (SELECT block_id FROM trash)`
+    : `${col} IN (SELECT id FROM ${SCOPE}) AND ${col} IN (SELECT block_id FROM trash)`
+}
+
+/** The property definitions `which` takes, as the writer declares them. */
+function readPropertyDefs(db: Database, which: Which): PropertyDef[] {
   // Property definitions, trashed ones excluded: the loader un-trashes any
   // block present in the file, so writing one resurrects it. The order here
   // is only the fallback for a definition with no Properties placement; the
-  // anchor's placements order the rest.
-  const propDefs: PropertyDef[] = (
+  // anchor's placements order the rest. A trashed one is the trash file's
+  // to write (EA4).
+  return (
     db
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
@@ -988,7 +1055,7 @@ function readGlobals(db: Database): Globals {
           'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, ' +
           'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
           'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
-          'WHERE pd.id NOT IN (SELECT block_id FROM trash) ' +
+          `WHERE ${among('pd.id', which)} ` +
           // A nameless definition nothing uses is a row the user has not
           // typed into yet; written, it would load back as a nameless
           // property. One that IS used — bound in a Fields container, holding
@@ -1027,6 +1094,90 @@ function readGlobals(db: Database): Globals {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }))
+}
+
+/** Each tag's own settings, on the tags `which` takes: its colour, task setting, clippings and child tag. */
+function readTagSettings(
+  db: Database,
+  which: Which,
+): Pick<Globals, 'tagColors' | 'tagTasks' | 'tagClippings' | 'tagChildren'> {
+  // Tag colours (docs/plans/tag-colours.md): a trashed tag keeps its row,
+  // which the org file leaves out and the trash file writes (EA4); a blank
+  // row has no heading to carry one.
+  const tagColors = new Map<string, string>()
+  for (const r of db
+    .prepare(
+      'SELECT c.tag_id AS tag_id, c.color AS color FROM tag_colors c ' +
+        'JOIN placements p ON p.block_id = c.tag_id ' +
+        'JOIN blocks b ON b.id = c.tag_id ' +
+        "WHERE p.parent_id = ? AND b.content != '' " +
+        `AND ${among('b.id', which)}`,
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; color: string }>) {
+    if (isTagColorName(r.color)) tagColors.set(r.tag_id, r.color)
+  }
+
+  // Each tag's task setting (docs/plans/t9-tag-driven-tasks.md), its field
+  // and options as links with their names at this save. A link to a block
+  // that is gone is left out.
+  const tagTasks = new Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>()
+  const liveContent = db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck()
+  const link = (id: string | null): string | null => {
+    if (id === null) return null
+    const label = liveContent.get(id) as string | undefined
+    return label === undefined ? null : formatOrgLink(id, label)
+  }
+  for (const r of db
+    .prepare(
+      'SELECT t.tag_id AS tag_id, t.mode AS mode, t.field_id AS field_id, t.done_id AS done_id, t.todo_id AS todo_id ' +
+        'FROM tag_tasks t JOIN placements p ON p.block_id = t.tag_id ' +
+        `WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`,
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; mode: string; field_id: string | null; done_id: string | null; todo_id: string | null }>) {
+    // Done and Not done are options of the field: with the field gone (its
+    // definition in the trash, kept in the index for undo), the file names
+    // neither, so the first save writes what a load of it reads back.
+    const field = link(r.field_id)
+    tagTasks.set(r.tag_id, {
+      mode: r.mode,
+      field,
+      done: field === null ? null : link(r.done_id),
+      todo: field === null ? null : link(r.todo_id),
+    })
+  }
+
+  // The tag that joins every new clipping (Settings › PDFs).
+  const tagClippings = new Set(
+    db
+      .prepare(
+        'SELECT t.tag_id FROM tag_clippings t JOIN placements p ON p.block_id = t.tag_id ' +
+          `WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`,
+      )
+      .pluck()
+      .all(TAGS_BLOCK_ID) as string[],
+  )
+
+  // The tag each tag's new children take (Properties & tags), by its name at
+  // this save.
+  const tagChildren = new Map(
+    (
+      db
+        .prepare(
+          'SELECT c.tag_id AS tagId, child.content AS name FROM tag_children c ' +
+            'JOIN blocks child ON child.id = c.child_id JOIN placements p ON p.block_id = c.tag_id ' +
+            "WHERE p.parent_id = ? AND child.content != '' " +
+            `AND ${among('c.tag_id', which)} AND c.child_id NOT IN (SELECT block_id FROM trash)`,
+        )
+        .all(TAGS_BLOCK_ID) as Array<{ tagId: string; name: string }>
+    ).map((r) => [r.tagId, r.name] as const),
+  )
+
+  return { tagColors, tagTasks, tagClippings, tagChildren }
+}
+
+/** Definitions, tag bindings and settings, Required marks and the preamble. */
+function readGlobals(db: Database): Globals {
+  const propDefs = readPropertyDefs(db, 'live')
 
   const propDefNames = new Map(propDefs.map(d => [d.id, d.name]))
   const slugIndex = buildPropertySlugIndex(propDefs.map(d => ({ id: d.id, name: d.name })))
@@ -1074,22 +1225,6 @@ function readGlobals(db: Database): Globals {
     else requiredByContainer.set(r.container_id, [key])
   }
 
-  // Tag colours (docs/plans/tag-colours.md), on the live tag blocks: a
-  // trashed tag keeps its row for undo and is not written; a blank row has no
-  // heading to carry one.
-  const tagColors = new Map<string, string>()
-  for (const r of db
-    .prepare(
-      'SELECT c.tag_id AS tag_id, c.color AS color FROM tag_colors c ' +
-        'JOIN placements p ON p.block_id = c.tag_id ' +
-        'JOIN blocks b ON b.id = c.tag_id ' +
-        "WHERE p.parent_id = ? AND b.content != '' " +
-        'AND b.id NOT IN (SELECT block_id FROM trash)',
-    )
-    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; color: string }>) {
-    if (isTagColorName(r.color)) tagColors.set(r.tag_id, r.color)
-  }
-
   // The tags each tag extends (docs/plans/t7-tag-inheritance.md), by their
   // names at this save, in the tag's order. A trashed or blank parent is left
   // out, so deleting a tag takes it out of every `:EXTENDS:` that named it;
@@ -1110,61 +1245,7 @@ function readGlobals(db: Database): Globals {
     else tagExtends.set(r.tag_id, [r.name])
   }
 
-  // Each tag's task setting (docs/plans/t9-tag-driven-tasks.md), its field
-  // and options as links with their names at this save. A link to a block
-  // that is gone is left out.
-  const tagTasks = new Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>()
-  const liveContent = db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck()
-  const link = (id: string | null): string | null => {
-    if (id === null) return null
-    const label = liveContent.get(id) as string | undefined
-    return label === undefined ? null : formatOrgLink(id, label)
-  }
-  for (const r of db
-    .prepare(
-      'SELECT t.tag_id AS tag_id, t.mode AS mode, t.field_id AS field_id, t.done_id AS done_id, t.todo_id AS todo_id ' +
-        'FROM tag_tasks t JOIN placements p ON p.block_id = t.tag_id ' +
-        'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
-    )
-    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; mode: string; field_id: string | null; done_id: string | null; todo_id: string | null }>) {
-    // Done and Not done are options of the field: with the field gone (its
-    // definition in the trash, kept in the index for undo), the file names
-    // neither, so the first save writes what a load of it reads back.
-    const field = link(r.field_id)
-    tagTasks.set(r.tag_id, {
-      mode: r.mode,
-      field,
-      done: field === null ? null : link(r.done_id),
-      todo: field === null ? null : link(r.todo_id),
-    })
-  }
-
-  // The tag that joins every new clipping (Settings › PDFs), on the live tag
-  // blocks.
-  const tagClippings = new Set(
-    db
-      .prepare(
-        'SELECT t.tag_id FROM tag_clippings t JOIN placements p ON p.block_id = t.tag_id ' +
-          'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
-      )
-      .pluck()
-      .all(TAGS_BLOCK_ID) as string[],
-  )
-
-  // The tag each tag's new children take (Properties & tags), by its name at
-  // this save, on the live tag blocks.
-  const tagChildren = new Map(
-    (
-      db
-        .prepare(
-          'SELECT c.tag_id AS tagId, child.content AS name FROM tag_children c ' +
-            'JOIN blocks child ON child.id = c.child_id JOIN placements p ON p.block_id = c.tag_id ' +
-            "WHERE p.parent_id = ? AND child.content != '' " +
-            'AND c.tag_id NOT IN (SELECT block_id FROM trash) AND c.child_id NOT IN (SELECT block_id FROM trash)',
-        )
-        .all(TAGS_BLOCK_ID) as Array<{ tagId: string; name: string }>
-    ).map((r) => [r.tagId, r.name] as const),
-  )
+  const { tagColors, tagTasks, tagClippings, tagChildren } = readTagSettings(db, 'live')
 
   return {
     propDefs,

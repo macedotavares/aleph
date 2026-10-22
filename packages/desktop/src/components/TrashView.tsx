@@ -1,12 +1,7 @@
 import { RowList } from "../contexts/RowsModelContext.js";
 import { RANK } from "../lib/visible-rows.js";
 import { useCallback, useEffect, useState } from "react";
-import {
-  DAY_NAMES,
-  MONTH_NAMES,
-  type TrashEntry,
-  type TrashProgress,
-} from "@aleph/shared";
+import { DAY_NAMES, MONTH_NAMES, type TrashEntry } from "@aleph/shared";
 import { localDataService } from "../services/local-data-service.js";
 import { useDataVersion } from "../contexts/DataVersion.js";
 import {
@@ -22,15 +17,13 @@ import { OutlinerShell } from "./outliner/OutlinerShell.js";
 import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
-// first, read back from history when the index no longer holds it. Each is
-// a row as any row is (`OutlineItem`, rule §10), as wide as an outline's,
-// with where it was and when it went on the line above it; its rows open
-// under it, read-only as it is
-// (the shell's `readOnly`), to see what you are deleting. Restore puts it
-// back where it was, one undo step; Delete for good, and Empty trash, ask
-// first. While the list is read, a line says so, with how many blocks are
-// back from history, so a trash being read never looks empty (your third
-// look, 2026-10-09); the empty words wait for the list.
+// first, listed from the index, which keeps their rows (EA4,
+// docs/plans/ea4-trash-from-the-index.md). Each is a row as any row is
+// (`OutlineItem`, rule §10), as wide as an outline's, with where it was and
+// when it went on the line above it; its rows open under it, read-only as
+// it is (the shell's `readOnly`), to see what you are deleting. Restore
+// puts it back where it was, one undo step; Delete for good, and Empty
+// trash, ask first. The empty words wait for the list.
 
 /** "today at 14:32", "yesterday at 9:05", "Friday, 2 October". */
 function whenTrashed(at: number): string {
@@ -49,7 +42,6 @@ function whenTrashed(at: number): string {
 
 export function TrashView() {
   const [entries, setEntries] = useState<TrashEntry[] | null>(null);
-  const [reading, setReading] = useState<TrashProgress | null>(null);
   const [asking, setAsking] = useState<{ ids: string[]; all: boolean } | null>(
     null,
   );
@@ -65,9 +57,6 @@ export function TrashView() {
       cancelled = true;
     };
   }, [version]);
-
-  // The read back from history, as it goes: heard while the list is awaited.
-  useEffect(() => localDataService.onTrashProgress(setReading), []);
 
   const restore = useCallback(
     async (id: string) => {
@@ -99,13 +88,6 @@ export function TrashView() {
           </button>
         )}
       </div>
-      {entries === null && (
-        <div className="trash-reading" aria-live="polite">
-          {reading === null || reading.total === 0
-            ? "Reading the trash…"
-            : `Reading ${reading.done} of ${reading.total} back from history…`}
-        </div>
-      )}
       {entries !== null && entries.length === 0 && (
         <div className="trash-empty">The trash is empty.</div>
       )}
