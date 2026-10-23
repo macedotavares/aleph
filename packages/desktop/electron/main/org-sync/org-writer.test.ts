@@ -569,13 +569,17 @@ describe('a random walk over the same operations', () => {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
       }
       const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!
+      // Every list the walk picks from is in the order its rows came, so
+      // the seed makes the same walk each run: by id, which a new row
+      // takes at random, each run walked another path, and its clipboard
+      // steps fell under the floor below about one run in eight.
       const live = () =>
         ctx.db
           .prepare(
             'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
               "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.kind IS NULL AND p.parent_id IN (SELECT id FROM blocks WHERE kind IS NULL) " +
               'AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT IN (SELECT block_id FROM placements WHERE parent_id = ?) ' +
-              'AND b.id NOT LIKE ? ORDER BY b.id',
+              'AND b.id NOT LIKE ? ORDER BY b.rowid',
           )
           .pluck()
           .all(TAGS, '00000000-%') as string[]
@@ -584,11 +588,11 @@ describe('a random walk over the same operations', () => {
           .prepare(
             'SELECT p.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
               "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT LIKE '00000000-%' AND p.parent_id != ? " +
-              'AND b.id NOT IN (SELECT id FROM property_definitions) ORDER BY p.id',
+              'AND b.id NOT IN (SELECT id FROM property_definitions) ORDER BY p.rowid',
           )
           .pluck()
           .all(TAGS) as string[]
-      const trashed = () => ctx.db.prepare('SELECT block_id FROM trash ORDER BY 1').pluck().all() as string[]
+      const trashed = () => ctx.db.prepare('SELECT block_id FROM trash ORDER BY rowid').pluck().all() as string[]
       let n = 0
       const pastes: PasteReceipt[] = []
       // The clipboard steps that went through, so a walk that only ever refuses them fails.
@@ -646,7 +650,7 @@ describe('a random walk over the same operations', () => {
         },
         () => {
           const codes = ctx.db
-            .prepare("SELECT id FROM blocks WHERE kind = 'code' AND id NOT IN (SELECT block_id FROM trash) ORDER BY id")
+            .prepare("SELECT id FROM blocks WHERE kind = 'code' AND id NOT IN (SELECT block_id FROM trash) ORDER BY rowid")
             .pluck()
             .all() as string[]
           if (codes.length > 0) setBlockKind(ctx, pick(codes), null)
@@ -660,7 +664,7 @@ describe('a random walk over the same operations', () => {
         },
         () => {
           const quotes = ctx.db
-            .prepare("SELECT id FROM blocks WHERE kind = 'quote' AND id NOT IN (SELECT block_id FROM trash) ORDER BY id")
+            .prepare("SELECT id FROM blocks WHERE kind = 'quote' AND id NOT IN (SELECT block_id FROM trash) ORDER BY rowid")
             .pluck()
             .all() as string[]
           if (quotes.length > 0) setBlockKind(ctx, pick(quotes), null)
