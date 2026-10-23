@@ -121,4 +121,39 @@ test.describe('the visual bell', () => {
       await ws.close()
     }
   })
+
+  test('Cmd+Shift+. goes up from a page, silent, and with no page above shakes the caret’s row', async () => {
+    const ws = await launchWith(LEVELS)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await row(page, 'First').locator('.block-editor-input').click()
+      await page.keyboard.press('Meta+.')
+      await expect(row(page, 'Under the first')).toBeVisible()
+      await expect(row(page, 'Second')).toHaveCount(0)
+
+      await row(page, 'Under the first').locator('.block-editor-input').click()
+      expect(await rang(page, 'Meta+Shift+.')).toEqual([])
+      await expect(row(page, 'Second')).toBeVisible()
+      await row(page, 'Second').locator('.block-editor-input').click()
+      expect(await rang(page, 'Meta+Shift+.')).toEqual(['Second'])
+      await expect(row(page, 'Second')).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('undo and redo with nothing left shake the caret’s row', async () => {
+    const ws = await launchWith(LEVELS)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await row(page, 'Second').locator('.block-editor-input').click()
+      expect(await rang(page, 'Meta+z')).toEqual(['Second'])
+      expect(await rang(page, 'Meta+Shift+z')).toEqual(['Second'])
+      await expect(row(page, 'Second')).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
 })

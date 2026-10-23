@@ -1689,12 +1689,14 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   )
   // Up the stack while the path has a step; a page with no path (a jump)
   // goes Back to where you were (docs/plans/library-out-of-paths.md, §1).
+  // False with no page above, for the bell.
   const unhoistOneLevel = useCallback(
-    () => {
+    (): boolean => {
       const stack = hoistStackRef.current
-      if (stack.length === 0) return
+      if (stack.length === 0) return false
       if (stack.length <= pathFromRef.current) navigateBack()
       else void navigateTo(stack.length - 1)
+      return true
     },
     [navigateTo, navigateBack],
   )

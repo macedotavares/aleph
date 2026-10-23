@@ -113,6 +113,29 @@ describe('historyStore', () => {
   // LR1 (docs/plans/live-reload.md): an undo never reverts an edit made
   // outside Aleph. A step naming a block a reload changed is dropped when
   // reached; the others keep working.
+  describe('nothing to undo or redo', () => {
+    it("rings the bell on the caret's row, and replays nothing", async () => {
+      const row = document.createElement('div')
+      row.className = 'outline-item-row'
+      const editor = document.createElement('div')
+      editor.setAttribute('contenteditable', 'true')
+      editor.tabIndex = 0
+      row.appendChild(editor)
+      document.body.appendChild(row)
+      try {
+        editor.focus()
+        await historyStore.undo()
+        expect(row.hasAttribute('data-bell')).toBe(true)
+        row.removeAttribute('data-bell')
+        await historyStore.redo()
+        expect(row.hasAttribute('data-bell')).toBe(true)
+        expect(recorder.calls).toEqual([])
+      } finally {
+        row.remove()
+      }
+    })
+  })
+
   describe('a reload from the file', () => {
     const A = 'aa000000-0000-4000-a000-000000000001'
     const B = 'aa000000-0000-4000-a000-000000000002'

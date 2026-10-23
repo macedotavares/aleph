@@ -1151,7 +1151,8 @@ function readValuePreState(
 export function useOutlinerShortcuts(
   containerRef: React.RefObject<HTMLDivElement>,
   onHoistFocused: (blockId: string, within: string[] | null, row: HTMLElement) => void,
-  onUnhoist: () => void,
+  // False when there's no page above it to go up to.
+  onUnhoist: () => boolean | void,
   // The page's own block, whose rows Collapse All folds beyond the ones on
   // screen; none for an outline with no page (it folds the rows on screen).
   pageId: string | null = null,
@@ -1436,8 +1437,10 @@ export function useOutlinerShortcuts(
 
       if (e.key === '.') {
         e.preventDefault()
-        if (e.shiftKey) ctxRef.current.onUnhoist()
-        else hoistFocused()
+        if (e.shiftKey) {
+          // No page above: heard, and refused.
+          if (ctxRef.current.onUnhoist() === false) ringRowBell(focusedRow()?.el ?? rowsInContainer()[0]?.el)
+        } else hoistFocused()
         return
       }
 

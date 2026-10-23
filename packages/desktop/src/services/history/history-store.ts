@@ -241,7 +241,11 @@ class HistoryStore {
     // Flush any in-progress typing run so the latest characters are on the stack.
     this.flushTextEditFn()
     const batch = this.past.pop()
-    if (!batch) return
+    // Nothing to undo: the key is heard, and refused, as a stale step is.
+    if (!batch) {
+      ringRowBell(document.activeElement)
+      return
+    }
     if (batch.stale) {
       ringRowBell(document.activeElement)
       return
@@ -262,7 +266,10 @@ class HistoryStore {
     if (this.busy) return
     this.flushTextEditFn()
     const batch = this.future.pop()
-    if (!batch) return
+    if (!batch) {
+      ringRowBell(document.activeElement)
+      return
+    }
     if (batch.stale) {
       ringRowBell(document.activeElement)
       return

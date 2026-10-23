@@ -46,7 +46,7 @@ interface OutlinerShellProps {
   // TagView passes none of these for v1.
   hoistedBlockId?: string | undefined
   onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
-  onUnhoist?: (() => void) | undefined
+  onUnhoist?: (() => boolean) | undefined
   // Class on the wrapping div. Defaults to "outliner".
   className?: string | undefined
   // The outline takes no edits (the Trash): rows draw as a listing's, their
@@ -103,7 +103,7 @@ function ShellInner({
 }: {
   hoistedBlockId?: string | undefined
   onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
-  onUnhoist?: (() => void) | undefined
+  onUnhoist?: (() => boolean) | undefined
   className: string
   readOnly: boolean
   children: React.ReactNode
@@ -179,7 +179,7 @@ function ShellCanvasWithDnD({
   containerRef: React.RefObject<HTMLDivElement>
   hoistedBlockId: string
   onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
-  onUnhoist?: (() => void) | undefined
+  onUnhoist?: (() => boolean) | undefined
   className: string
   children: React.ReactNode
 }) {
@@ -228,7 +228,7 @@ function ShellCanvasNoDnD({
 }: {
   containerRef: React.RefObject<HTMLDivElement>
   onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
-  onUnhoist?: (() => void) | undefined
+  onUnhoist?: (() => boolean) | undefined
   className: string
   children: React.ReactNode
 }) {
