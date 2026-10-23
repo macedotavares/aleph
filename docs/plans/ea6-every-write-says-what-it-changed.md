@@ -1,0 +1,309 @@
+# EA6 — Every write says what it changed
+
+The efficiency refactor's fourth stage
+([`efficiency-refactor.md`](./efficiency-refactor.md), EA6), taking E11,
+E9, E10 and E2's whole lists of the ledger
+([`docs/efficiency-audit.md`](../efficiency-audit.md)). Planned 2026-10-23,
+from the probe's EA4 runs, a reading of the code and a spike of the
+triggers.
+
+## What the probe says
+
+Calls and renders stay the same at every size; each call costs more as the
+workspace grows, which EA5 takes. EA4's runs (2026-10-23), at 6k and 100k:
+
+| Gesture | Calls | Round trips | Renders | Felt, 6k | Felt, 100k |
+|---|---|---|---|---|---|
+| A page (67 rows) | 507 | 22 | 3,676 | 0.36 s | 2.8 s |
+| A tag's page (202 rows) | 1,645 | 223 | 13,100 to 14,500 | 0.74 s | 8.0 s |
+| Cmd+Opt+→ | 2,401 | 364 | 17,600 | 1.0 s | 7.0 s |
+| Cmd+Opt+← | 0 | 0 | 6,500 | 0.28 s | 0.28 s |
+| Opening or closing one row | 0 | 0 | 1,257 | | |
+| Undo | 218 / 362 | 71 / 101 | 2,069 / 6,070 | 0.83 s | 3.9 s |
+| Restore | 148 / 159 | 44 / 55 | 1,668 / 1,743 | 1.0 s | 4.3 s |
+
+- **A row reads for itself as it mounts** (E9). A page of 67 rows asks for
+  each row's children (70 calls), reference count (67), fields (69, 144 KB),
+  clone mark (67), places (67) and block (79), though its list brought the
+  block, the counts and the clone mark already. A tag's page reads 996 KB of
+  fields for 202 rows, most of them closed.
+- **One row's change renders the whole page** (E10): every row reads the
+  collapse context, and a collapse makes it new.
+- **Refreshes of everything** (E11): an undo, a restore and a filed phone
+  capture each read every list on screen again, 1.7 MB at 6k, and render
+  every row that subscribes to anything.
+- **Whole lists at every write** (E2): the tagged blocks for the links'
+  tints, the file nodes, the clippings and the calendar's days, each read
+  again 400 ms after every run of writes, whatever it changed.
+
+Tonight's EA5 runs move the SQL times. The calls and renders above are
+EA6's, and stay as they are until it lands.
+
+## What changes
+
+1. **Change sets**: each write names what it changed, recorded by
+   temporary triggers in the main process, and every window hears it.
+2. **The window lands change sets**: `DataVersion` maps them onto the
+   topics it refreshes, in one place. The refreshes of everything go, and a
+   caller says only how its edit lands.
+3. **One read per list**: rows arrive with everything they draw, the open
+   rows' own lists with them, and a row reads nothing as it mounts.
+4. **A collapse renders its row**: the collapse state as a store each row
+   subscribes to by its key.
+5. **Counts kept by what changed**: a tag's carriers and a block's places.
+6. **The checks**: `ALEPH_VERIFY_CHANGES`, in the main process and in the
+   window.
+
+Nothing the user sees changes, but for two things: a write made in another
+window shows sooner, and rows paint with their counts and marks in their
+first frame.
+
+## 1. Change sets
+
+The shared type comes first (`packages/shared`, rule §3), with `RowFacts`
+and `LinkFacts` (§3):
+
+```ts
+/** What one or more writes changed (EA6). Ids by kind; readers read the rows by id. */
+interface ChangeSet {
+  seq: number              // one more for each change set the main process sends
+  from: number[]           // the windows whose calls wrote; empty for the main process's own
+  blocks: string[]         // a block's own row: text, kind, task, note, times
+  lists: (string | null)[] // parents whose child lists or views changed
+  places: string[]         // blocks whose places changed: a placement, a stand-in's rows
+  tags: string[]           // blocks whose tags changed
+  tagNames: string[]       // the tags they took or lost
+  fields: string[]         // holders whose fields changed: a value, a binding, a hidden field
+  refs: string[]           // blocks whose references changed: a link to them, a value naming them
+  queries: string[]        // search nodes whose query changed
+  globals: Array<'trash' | 'definitions' | 'tag-settings'>
+  all?: true               // the index was built again: read everything
+}
+```
+
+- **Recorded by temporary triggers**, as the org writer's are
+  (`org-sync/org-writer.ts`, `WATCHED`): the same tables, with `block_links`
+  (EA5) and `trash`, into `temp.change_set (kind, id)`. They name what a
+  row's own columns can't: a stand-in's target when the stand-in's rows
+  change (its `sole` link), a trashed block's parents (its placements), a
+  value's holder. An update that changes no column names nothing (EA3).
+- **Drained** at the end of every call that wrote (`invokeChannel`,
+  `ipc/index.ts`), and in `notifyGraphChanged`'s microtask for writes made
+  outside a call: a filed capture, History's restore, the writer's own.
+  Each drain takes the next `seq`. `graph-changed` carries the change set to
+  every window, and a call's answer carries `upTo`, the last `seq` its writes
+  went out in, so the window lands its own edit with every change set up to
+  it, whichever of the two messages arrives first.
+- **The spike** (2026-10-23, a scratch script on the probe's sources, the
+  writer's triggers on as in the app): the change-set triggers and a drain
+  after every write add 4 to 25 µs to a write, at 6k, 25k and 100k alike,
+  for a text, a link, a tag on and off, a move and a value, where the writes
+  take 20 to 210 µs. A transaction writing 2,000 texts names 3,355 rows, and
+  drains them with the writes in 0.3 s. A lookup in a trigger must use an
+  index: the stand-in lookup left `block_links`' leading column out at
+  first, and cost 294 µs a move at 25k.
+- **A load names everything** (`all`): the open, the reload (LR1) and a
+  rebuild build the index whole. EA11's reload applies the changed headings
+  through the services, and the same triggers then name what it changed
+  (Questions).
+
+## 2. The window lands change sets
+
+- **One map.** `DataVersion` keeps the change sets it hears, in `seq` order,
+  and maps each kind onto its topics:
+
+  | Kind | Lands as |
+  |---|---|
+  | `blocks` | `block:<id>`, and the rows on screen that show the block, read alone |
+  | `lists` | `children:<id>`, read if on screen |
+  | `places`, `refs` | the row facts (§3) of the blocks named; `references:<id>` |
+  | `tags`, `tagNames` | `tags:<id>`, `properties:<id>`, `blocks-by-tag:<tag>` up the lineage, the row facts |
+  | `fields` | `properties:<id>`, and the lists whose view shows a field of the holder |
+  | `queries` | `search:<id>` |
+  | `trash`, `definitions`, `tag-settings` | `trash`, `property-definitions`, the tag colours and lineage |
+  | `all` | everything on screen, as a refresh of everything does today |
+
+- **Landing.** The lists on screen that a landing names are read in one
+  call per level (`getChildrenOf`), and every topic is notified in one
+  commit, as U3a's bump does now. A row a change names is read alone and
+  put into each list on screen that shows it; a list whose view sorts,
+  filters or groups is read whole, since the change may move the row in it.
+  Typing's save names its block, so its row and every other row showing
+  the block read that one row, where each save read the parent's whole list.
+- **Who lands.** The window's own edit lands in its caller's commit: the
+  caller's `bump` takes every change set up to its call's `upTo`, with how
+  its edit lands (the lists it opens, `still`, `swapped`, `travel`, and the
+  caret's `afterNotify`). A change set no caller takes lands by itself once
+  the window's writes pause for 100 ms, so a write fired with no bump still
+  reaches the screen. Another window's change sets land once its writes
+  pause for 50 ms, where today this window read everything again after
+  300 ms; the editors not being typed in take the new text of the blocks
+  named. A window showing a version in History keeps no change set: closing
+  the version reads everything.
+- **The refreshes of everything go**, site by site, about 55: undo and
+  redo (`history-store.ts`, `land`, which lands its replay's change sets
+  with the caret); `record.ts`'s eight (a trail's new path, dissolving a
+  Library node, deleting, replacing and extending a tag, a field's default,
+  promoting an ad-hoc key, adding to a tag's fields);
+  some 25 field and property edits (`PropertyValueOutlineItem` 13,
+  `usePropertyDefinitions` 4, `useTagProperties` 3, `PropertyField` 2,
+  `DatePropertyValue`, `BindingRequiredWord`); a tag's task setting and its
+  undo; another window's write; restore, delete for good and Empty trash;
+  `OutlineItem`'s five, `canvasHooks`' two, `ConnectTool`, the tag title,
+  other names, a delete, a paste's collapse states. History opened and
+  closed keeps its refresh of everything, its reason written beside it:
+  every list reads from the version.
+- **Callers stop naming what changed.** 82 bumps in 32 files name it by
+  hand: `touchesLibrary`, `touchesTags`, `touchesDefinitions`, typing's
+  `block:` and `children:`, and the rest. The change set names it from the
+  writes, so a caller keeps only how its edit lands. The class of bug the
+  hand lists made goes with them: `useTags` "bumped only its own
+  neighbours, so another rendering kept a removed tag"
+  (`local-data-service.ts`, `touchesTags`).
+- **The listeners of every write** (`GRAPH_CHANGED_TOPIC`, thirteen with
+  `GRAPH_SETTLED_TOPIC`) take the kinds they show: the tag colours and
+  lineage take `tag-settings` and tag blocks; the link tints, day years,
+  file nodes and clippings become link facts (§3); the calendar's days take
+  the lists under the calendar; the recent nodes take the blocks they list;
+  Settings' default tag takes tag blocks and its storage takes file links;
+  the inverse relations take their block's `refs`; the Graph takes `lists`,
+  `refs` and `tags`. The search nodes on screen keep running at every
+  change set until EA8, and Related at every pause until EA9.
+
+## 3. One read per list
+
+- **A list's rows bring what they draw** (`RowFacts`, a shared type): the
+  reference count, the renderings, the places outside the Library and the
+  clone mark (all there today), the child count, whether the row has fields
+  and whether one holds a value, whether it can be ticked, its tags and its
+  view's details (both there today). The reads that list rows bring them:
+  a node's children, a search node's results, References' sections, a tag's
+  page, the Library, a field's values.
+- **The open rows come in the same read.** The read takes the rows the view
+  holds open, and returns their lists and their fields with it, a level per
+  statement, so a page and its open rows arrive in one call. A row that
+  opens reads its list and fields in one call; Cmd+Opt+→ reads each level
+  in one. A closed row reads neither: its child count and fields mark draw
+  its bullet.
+- **Link facts** (`LinkFacts`). What a link draws from its target (the tag
+  that tints it, a file node's file, a clipping's quote mark, a day's year) comes with
+  the list's read for the targets its rows link to, into one map the
+  editors read. The tints' stylesheet draws from it, a rule for each target
+  on screen. The four whole lists read after every write go: the tagged
+  blocks, the file nodes, the clippings and the calendar's days. A pick in
+  the @ menu adds its target's facts to the map, so a link made there draws
+  its tint at once.
+- **A row with no list reads for itself**, in one call: the hoisted title
+  (R12 in the architecture audit), the pinned tree (R4), a preview.
+- **Rule §10 holds**: one primitive reads its facts from its list wherever
+  it renders; `row-consistency.spec.ts` keeps a row from a list and one
+  that reads for itself alike.
+
+## 4. A collapse renders its row
+
+`CollapseContext` keeps its set and its commands, and adds a subscription
+by key (`useSyncExternalStore`): a row reads `useCollapsed(key)`, and a
+change notifies the keys it changed. The commands (toggle, `ensureExpanded`,
+`setManyCollapsed`, `openKeys`) keep one identity, and no row renders when
+another row opens. Opening a row renders it and the rows it shows; Cmd+Opt+←
+renders the rows that close.
+
+## 5. Counts kept by what changed
+
+- **A tag's carriers**: `tag_carriers (tag_id, count)`, the live and placed
+  blocks carrying the tag or a tag extending it. A change set's `tags`,
+  `trash` and `places` adjust it up the lineage, a block with two tags of
+  one lineage counted once; a change to the lineage counts its tags again.
+  `batchTaggedCounts` reads it, where it counted every carrier at every list
+  read (69 of a page's 132 SQL ms at 6k).
+- **A block's places**: `block_places (block_id, places, filed)`, kept for
+  the blocks a change set names in `places`, with an index on `places`, so
+  the search's "in more than one place" reads a range of it, where it walks.
+- **Both are the index's own**: a load fills them in one statement each, and
+  `kept-index.test.ts` holds them equal to a rebuild's. Two migrations.
+
+## 6. The checks
+
+- **The main process**, with `ALEPH_VERIFY_CHANGES=1`, which the e2e
+  harness sets beside `ALEPH_VERIFY_ORG_WRITES`: each call's change set is
+  compared with a diff of the watched tables taken around it, mapped to
+  kinds by plain code kept apart from the triggers. A row the change set
+  misses is logged, and fails the spec.
+- **The window**, with the same switch: once a landing settles, every list
+  and row on screen is read again and compared with what it shows. A
+  difference names the change set, and fails the spec. This holds the
+  map's whole promise: a narrowed refresh shows what a refresh of
+  everything would.
+
+## Tests
+
+- **`electron/main/change-sets.test.ts`**: the writer's random walk
+  (`org-writer.test.ts`), each write's change set checked against a table
+  diff; a write that changes nothing names nothing.
+- **`src/contexts/DataVersion.test.tsx`**: a change set lands its lists and
+  rows in one commit, with the caller's options; one no caller takes lands
+  once the writes pause; another window's lands.
+- **`e2e/reads-per-list.spec.ts`**, the stage's test, through the counters:
+  a page of 10 rows and one of 100 make the same calls; an undo makes calls
+  in proportion to what it changed; opening a row renders it and the rows
+  it shows.
+- **The counts**: a property test holds `tag_carriers` and `block_places`
+  equal to the reads they replace over random writes.
+- **The e2e suite with both checks on.** The window's check reads every list
+  on screen again after each landing; on the suite's small workspaces that
+  should add a few minutes to its 40, measured on its first run.
+
+## Measured
+
+The probe again at 6k, 25k, 50k and 100k, written into the ledger under
+E9, E10, E11 and E2. The targets: a page and a tag's page in a handful of
+calls, where they make 507 and 1,645; Cmd+Opt+→ in a few calls a level,
+where it makes 2,401 in 364 round trips; opening a row renders it and its
+rows, where it renders 1,257; an undo, a restore and a filed capture read
+what they changed, where each reads every list on screen; typing reads no
+list.
+
+## Order
+
+Seven commits, each with its tests, and the e2e suite after each from the
+second, through a build kept apart (`E2E_APP`):
+
+1. Change sets in the main process, with the main check.
+2. The window lands them; the refreshes of everything go; the window's
+   check.
+3. Callers stop naming what changed.
+4. One read per list, and link facts.
+5. The collapse store.
+6. The kept counts.
+7. The probe, the ledger, the roadmap, the refactor plan's As built, the
+   backlog.
+
+## Limits
+
+- A reload reads everything until EA11 (Questions).
+- Search nodes on screen run at every change set until EA8, Related at
+  every pause until EA9.
+- Lists aren't windowed until EA10: the Library's rows come in one read,
+  each with its facts.
+- A connection that writes the index outside the session (the backlog
+  script, History's version indexes) records no change sets, and needs
+  none: the session reloads the backlog script's file (LR1), and a version
+  is read-only.
+
+## Questions
+
+1. **The live reload's refresh.** The refactor plan lists the live reload
+   among the refreshes of everything that go in EA6. Its index is built
+   whole, so its change set can only name everything (`all`) until EA11
+   applies the changed headings in place, when the same triggers name them.
+   At 100k a reload spends 15.4 s building the index, then about 3 s and
+   26,200 renders reading the screen again (EA4's run; EA5's statements and
+   §3's reads cut the second). Recommended: keep the refresh of
+   everything for the reload until EA11, its reason written beside it. The
+   other way names the headings LR1's scan finds changed (`changedSections`)
+   now, and leaves out what the load itself writes (the Library's filing,
+   clone repairs), which the window's check would flag as misses.
+
+   Your answer, 2026-10-23: kept until EA11. The reload's refresh of
+   everything stays, its reason written beside it, and EA11's reload by
+   heading names what it changed through the same triggers.

@@ -532,7 +532,8 @@ property test holds the links table equal to a scan of every text.
 
 ### EA6 — Every write says what it changed (L)
 
-Takes E11, E9, E10, and E2's whole lists.
+Takes E11, E9, E10, and E2's whole lists. Planned 2026-10-23 in
+[`ea6-every-write-says-what-it-changed.md`](./ea6-every-write-says-what-it-changed.md).
 
 - **Change sets.** Each write records what it changed, through temporary
   triggers like the writer's (P2): the blocks, the child lists, the tags,
