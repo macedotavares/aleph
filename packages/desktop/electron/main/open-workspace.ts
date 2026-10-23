@@ -35,6 +35,7 @@ import {
 import { renderWorkspace, serializeWorkspace, writeOrgText } from './org-sync/sync.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleTrashHeld } from './services/trash-held.js'
+import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
 import { hashText, leftOut, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
 import {
@@ -180,7 +181,9 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
           trashFileStands(trashRecord(kept), trashFile) &&
           !namesTrashedSchema(kept)
         ) {
-          const unwritten = unwrittenBlocks(kept)
+          // A year, month or day the file leaves out stays, with its id: a
+          // page, an undo step or Recent may name it (`keepCalendarBlocks`).
+          const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
           if (!needsRebuild(kept, unwritten)) {
             settleFieldSources(kept)
             settleTrails(kept)
@@ -287,10 +290,16 @@ interface LocalState extends LocalCopies {
    * and its parent, one per pair.
    */
   placements: Array<{ id: string; block_id: string; parent_id: string | null }>
+  /**
+   * The years, months and days, with their ids: the file leaves out a day
+   * holding no rows, and a load would make it again with another id, leaving
+   * a page on it empty (`keepCalendarBlocks`).
+   */
+  calendar: KeptCalendarBlock[]
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], records: new Map(), placements: [] }
+const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], records: new Map(), placements: [], calendar: [] }
 
 function readLocalState(db: Database): LocalState | null {
   try {
@@ -303,6 +312,7 @@ function readLocalState(db: Database): LocalState | null {
         .all() as LocalState['assetWidths'],
       records: readRecords(db),
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
+      calendar: readCalendarBlocks(db),
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
@@ -366,6 +376,7 @@ function rebuildInto(
     })()
     db.pragma('foreign_keys = ON')
     load(db, content)
+    keepCalendarBlocks(db, local.calendar)
     keepPlacementIds(db, local.placements)
     db.close()
   } catch (err) {

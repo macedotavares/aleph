@@ -78,7 +78,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { CALENDAR_BLOCK_IDS_SQL, calendarOrder, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling } from './library-filing.js'
@@ -1299,6 +1299,19 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
     [blockId],
   )
   return owner ?? null
+}
+
+/**
+ * Which of `ids` the index holds. A page asks it after a reload: a node an
+ * edit outside Aleph deleted is gone, and a view on it moves up its path
+ * (`settledView`, the renderer's navigation).
+ */
+export function existingBlocks(ctx: Ctx, ids: readonly string[]): string[] {
+  if (ids.length === 0) return []
+  return ctx.db
+    .prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))')
+    .pluck()
+    .all(JSON.stringify(ids)) as string[]
 }
 
 export function getBlock(ctx: Ctx, id: string): Block {
@@ -3547,22 +3560,6 @@ function findDate(ctx: Ctx, year: number, month: number, day: number): CalendarP
     return null
   }
   return { dayId, monthId, yearId }
-}
-
-/**
- * The child of `parentId` that names the same date as `heading`: a year at
- * `depth` 1, a month at 2, a day at 3.
- */
-function findCalendarChild(db: Database, parentId: string, depth: number, heading: string): string | null {
-  const order = calendarOrder(depth, heading)
-  const children = statement(
-    db,
-    'SELECT b.id AS id, b.content AS content FROM blocks b ' +
-      'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
-      'ORDER BY p.position ASC',
-  ).all(parentId) as Array<{ id: string; content: string }>
-  return children.find((c) => calendarOrder(depth, c.content) === order)?.id ?? null
 }
 
 export function getOrCreateDate(

@@ -46,6 +46,7 @@ import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { saveGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
+import { readCalendarBlocks } from '../services/calendar-blocks.js'
 import { deleteForGood, listTrashEntries } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
@@ -107,16 +108,24 @@ function snapshot(db: Database) {
       .filter(b => parseOrgDate(b.content) !== null)
       .map(b => b.id),
   )
+  // A year, month or day the file leaves out is the index's own, kept with
+  // its id through opens and rebuilds (`keepCalendarBlocks`), as a
+  // placement's id is: a fresh index of the files has none.
+  const files = renderWorkspace(db)
+  const ownDays = new Set(readCalendarBlocks(db).map(c => c.id).filter(id => !files.written.has(id)))
   const blocks = all<Record<string, unknown>>(
     'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document FROM blocks ORDER BY id',
   )
+    .filter(b => !ownDays.has(b.id as string))
     .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
   // Ties broken by insertion, as the writer breaks them: seeding an anchor
   // the file lacks can give it a position another row already has.
   const children = all<{ parent_id: string; block_id: string; is_reference: number }>(
     'SELECT parent_id, block_id, is_reference FROM placements ORDER BY parent_id, position, rowid',
-  ).map(r => `${r.parent_id} > ${r.block_id}${r.is_reference === 1 ? ' (ref)' : ''}`)
+  )
+    .filter(r => !ownDays.has(r.block_id))
+    .map(r => `${r.parent_id} > ${r.block_id}${r.is_reference === 1 ? ' (ref)' : ''}`)
   const tags = all<{ block_id: string; tag: string }>('SELECT block_id, tag FROM block_tags ORDER BY 1, 2').map(
     r => `${r.block_id} #${r.tag}`,
   )
@@ -176,7 +185,6 @@ function snapshot(db: Database) {
   ]
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
-  const files = renderWorkspace(db)
   return {
     file: files.text,
     trashFile: renderTrash(db, files.written).text,

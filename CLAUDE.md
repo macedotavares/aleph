@@ -195,7 +195,10 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
   block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
   `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
-  adding such a state.
+  adding such a state. A year, month or day the file leaves out (one holding no rows) is the
+  index's own: kept through every open, and made again with its id by a rebuild
+  (`keepCalendarBlocks`), as a placement's id is, so a page, Recent or an undo step on it
+  finds it after a reload.
 
 **Writing the workspace from outside** (since 2026-10-19,
 `docs/plans/backlog-in-aleph.md`). A script can change the workspace through

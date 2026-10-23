@@ -65,6 +65,7 @@ function a<T>(args: Args, key: string): T {
 export const HANDLERS: Record<string, Handler> = {
   // --- blocks ---------------------------------------------------------------
   get_block: (c, x) => blocks.getBlock(c, a(x, 'id')),
+  existing_blocks: (c, x) => blocks.existingBlocks(c, a(x, 'ids')),
   get_placement_count: (c, x) => blocks.getPlacementCount(c, a(x, 'id')),
   get_rendering_count: (c, x) => blocks.getRenderingCount(c, a(x, 'id')),
   get_place_count: (c, x) => blocks.getPlaceCount(c, a(x, 'id')),

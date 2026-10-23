@@ -15,6 +15,7 @@
 // rule. Only the three calendar levels are covered.
 
 import type { Database } from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
 import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
@@ -115,6 +116,22 @@ function calendarRows(db: Database, parentId: string): CalendarRow[] {
 }
 
 /**
+ * The child of `parentId` that names the same date as `heading`: a year at
+ * `depth` 1, a month at 2, a day at 3.
+ */
+export function findCalendarChild(db: Database, parentId: string, depth: number, heading: string): string | null {
+  const order = calendarOrder(depth, heading)
+  const children = statement(
+    db,
+    'SELECT b.id AS id, b.content AS content FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.position ASC',
+  ).all(parentId) as Array<{ id: string; content: string }>
+  return children.find((c) => calendarOrder(depth, c.content) === order)?.id ?? null
+}
+
+/**
  * The position for a new year, month or day under `parentId`: right before
  * the first sibling that sorts after it, or else right after the last dated
  * one, ahead of any other rows that follow it.
@@ -160,6 +177,85 @@ export function sortCalendar(db: Database): void {
     }
   }
   sortLevel(DAYS_BLOCK_ID, 1)
+}
+
+// --- ids kept through a rebuild ------------------------------------------------
+//
+// The file leaves out a day that holds no rows (docs/plans/emacs-org-file.md,
+// "Empty days are not written"), and a month or a year holding only such days
+// with it. A load would make each again with a new id, and a page, a step of
+// undo or Recent naming the old one would find nothing: a live reload left
+// today's empty page with no title (the backlog, 2026-10-23). The index keeps
+// them through a kept open, and a rebuild makes each again with its id.
+
+/** A year, month or day the index holds, as a rebuild keeps it. */
+export interface KeptCalendarBlock {
+  id: string
+  /** 1 for a year, 2 for a month, 3 for a day. */
+  depth: number
+  parentId: string
+  placementId: string
+  content: string
+  createdAt: number
+  updatedAt: number
+}
+
+/** Every live year, month and day the index holds, parents first. */
+export function readCalendarBlocks(db: Database): KeptCalendarBlock[] {
+  const under = db.prepare(
+    'SELECT b.id AS id, p.parent_id AS parentId, p.id AS placementId, b.content AS content, ' +
+      'b.created_at AS createdAt, b.updated_at AS updatedAt ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position',
+  )
+  const out: KeptCalendarBlock[] = []
+  let level = [DAYS_BLOCK_ID]
+  for (let depth = 1; depth <= 3; depth++) {
+    const next: string[] = []
+    for (const parentId of level) {
+      for (const row of under.all(parentId) as Array<Omit<KeptCalendarBlock, 'depth'>>) {
+        if (calendarOrder(depth, row.content) === null) continue
+        out.push({ ...row, depth })
+        next.push(row.id)
+      }
+    }
+    level = next
+  }
+  return out
+}
+
+/**
+ * Make again, with its id and its place's, each year, month and day of `kept`
+ * the index lacks: a rebuild's, once its load is done. A date the file holds
+ * keeps the file's block, found under the same parent; an id the load gave
+ * another block is left to it.
+ */
+export function keepCalendarBlocks(db: Database, kept: readonly KeptCalendarBlock[]): void {
+  if (kept.length === 0) return
+  const taken = db.prepare('SELECT EXISTS (SELECT 1 FROM blocks WHERE id = ?)').pluck()
+  const placementTaken = db.prepare('SELECT EXISTS (SELECT 1 FROM placements WHERE id = ?)').pluck()
+  const insertBlock = db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
+  const insertPlacement = db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  // Each kept block's id in the rebuilt index: its own, or the file's for its date.
+  const now = new Map<string, string>([[DAYS_BLOCK_ID, DAYS_BLOCK_ID]])
+  db.transaction(() => {
+    for (const k of kept) {
+      const parent = now.get(k.parentId)
+      if (parent === undefined) continue
+      const found = findCalendarChild(db, parent, k.depth, k.content)
+      if (found !== null) {
+        now.set(k.id, found)
+        continue
+      }
+      if (taken.get(k.id) === 1) continue
+      insertBlock.run(k.id, k.content, k.createdAt, k.updatedAt)
+      const placementId = placementTaken.get(k.placementId) === 1 ? randomUUID() : k.placementId
+      insertPlacement.run(placementId, k.id, parent, calendarPosition(db, parent, k.depth, k.content), k.createdAt)
+      now.set(k.id, k.id)
+    }
+  })()
 }
 
 // --- days by date (docs/plans/datetime.md, DT1) -------------------------------

@@ -587,6 +587,10 @@ export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }
 
+export async function existingBlocks(ids: string[]): Promise<string[]> {
+  return invoke<string[]>('existing_blocks', { ids })
+}
+
 export async function linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block> {
   return invoke<Block>('link_unlinked_mention', { sourceBlockId, targetBlockId })
 }

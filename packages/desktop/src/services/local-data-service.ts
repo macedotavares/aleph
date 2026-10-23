@@ -124,6 +124,8 @@ async function announcesTag<T>(call: Promise<T>, blockId: string, tag: string): 
 // Interface — hooks program against this, never against ipc.ts directly.
 export interface LocalDataService {
   getBlock(id: string): Promise<Block>
+  /** Which of `ids` the index holds: a view on a node a reload took moves up its path. */
+  existingBlocks(ids: string[]): Promise<string[]>
   /** Link the first of the target's names the row holds, as written. */
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block>
   createBlock(
@@ -438,6 +440,7 @@ export interface LocalDataService {
 
 class ElectronLocalDataService implements LocalDataService {
   getBlock(id: string) { return ipc.getBlock(id) }
+  existingBlocks(ids: string[]) { return ipc.existingBlocks(ids) }
   saveAsset(name: string, bytes: ArrayBuffer) { return ipc.saveAsset(name, bytes) }
   pickAttachments() { return ipc.pickAttachments() }
   assetStorageStats() { return ipc.assetStorageStats() }

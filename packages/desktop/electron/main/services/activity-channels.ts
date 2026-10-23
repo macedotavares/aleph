@@ -108,6 +108,7 @@ function madeRows(result: unknown): ActionTarget {
 export const CHANNELS: Record<string, ChannelUse> = {
   // --- blocks ---------------------------------------------------------------
   get_block: READ,
+  existing_blocks: READ,
   get_placement_count: READ,
   get_rendering_count: READ,
   get_place_count: READ,

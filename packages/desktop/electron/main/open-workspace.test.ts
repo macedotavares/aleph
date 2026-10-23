@@ -14,7 +14,7 @@ import { loadWorkspace } from './org-sync/load.js'
 import { hashText, markIndexDirty, readOrgFileState } from './org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
 import type { Ctx } from './services/context.js'
-import { updateBlock } from './services/blocks.js'
+import { createBlock, getOrCreateDate, updateBlock } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 import { WorkspaceCopies } from './workspace-files.js'
 
@@ -249,6 +249,38 @@ describe('opening a workspace', () => {
       expect(path).toBe('rebuilt')
       expect(opts.loads()).toBe(1)
       db.close()
+    })
+  })
+
+  it('keeps the id of a day the file leaves out, through a kept open and a rebuild', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      // A day visited and left empty, and one written on in the same month.
+      const empty = getOrCreateDate(marking(first), 2026, 10, 23)
+      const written = getOrCreateDate(marking(first), 2026, 10, 22)
+      createBlock(marking(first), 'Lunch', null, written.dayId, 'a0')
+      save(first, org)
+      expect(readFileSync(org, 'utf8')).not.toContain('2026-10-23 Friday')
+      first.close()
+
+      // A launch: the open settles what the file leaves out, and keeps the day.
+      const kept = open(dir, org, options())
+      expect(kept.path).toBe('kept')
+      expect(contentOf(kept.db, empty.dayId)).toBe('2026-10-23 Friday')
+      kept.db.close()
+
+      // A reload: the index built again holds the day with its id, in date
+      // order under its month, and the written day with the file's.
+      const rebuilt = open(dir, org, options({ rebuild: true }))
+      expect(rebuilt.path).toBe('rebuilt')
+      expect(getOrCreateDate(marking(rebuilt.db), 2026, 10, 23)).toEqual(empty)
+      expect(getOrCreateDate(marking(rebuilt.db), 2026, 10, 22)).toEqual(written)
+      const days = rebuilt.db
+        .prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
+        .pluck()
+        .all(empty.monthId)
+      expect(days).toEqual(['2026-10-22 Thursday', '2026-10-23 Friday'])
+      rebuilt.db.close()
     })
   })
 

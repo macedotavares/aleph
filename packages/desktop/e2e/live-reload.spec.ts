@@ -103,3 +103,47 @@ test('an undo never reverts an edit made outside: the step is dropped, with the 
     await ws.close()
   }
 })
+
+// Today's day holds no rows, so the file never holds it, and a reload built
+// the index without it: the page lost its title and its rows' place
+// (the backlog, 2026-10-23). The day keeps its id through the rebuild.
+test("today's page, a day with no rows, keeps its day through a reload", async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'workspace.org')
+  try {
+    const title = page.locator('.section-title')
+    await expect(title).toHaveText(/^Today, /)
+    const today = await title.textContent()
+    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Written by Claude\n*** Second row\n'))
+    await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
+    await expect(title).toHaveText(today!)
+    // A row made there lands in the day, and the file then holds it.
+    await page.locator('.outline-item-add-row').last().click()
+    await page.keyboard.type('after the reload')
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain('after the reload')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A node an edit outside Aleph deleted: its page moves up its path to the
+// nearest place still there.
+test('a page whose node an edit outside deleted moves up its path', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'workspace.org')
+  try {
+    await gotoSection(page, 'Home')
+    const second = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^Second row$/ }) }).first()
+    await second.locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toContainText('Second row')
+    // Claude deletes the row's heading, its drawer with it.
+    writeFileSync(org, readFileSync(org, 'utf8').replace(/\*\*\* Second row\n(?::[^\n]*\n)*?:END:\n/, ''))
+    await expect(page.locator('.toast')).toHaveText(/^Updated from the file/)
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(editorOf(page, FIRST)).toHaveText('First row')
+  } finally {
+    await ws.close()
+  }
+})

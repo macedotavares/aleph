@@ -18,7 +18,7 @@ import {
 // The activity log's reports, caught here.
 const reports = vi.hoisted(() => [] as ActivityReport[])
 vi.mock('../services/activity.js', () => ({ reportActivity: (r: ActivityReport) => { reports.push(r) } }))
-import { NavigationProvider, jumpPathFrom, seenPathFrom, useNavigationContext } from './NavigationContext.js'
+import { NavigationProvider, jumpPathFrom, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
 
@@ -50,6 +50,32 @@ describe('jumpPathFrom', () => {
     expect(jumpPathFrom([TAGS_BLOCK_ID])).toBe(0)
     expect(jumpPathFrom([PROPERTIES_BLOCK_ID])).toBe(0)
     expect(jumpPathFrom([TAGS_BLOCK_ID, 'tag', 'fields'])).toBe(3)
+  })
+})
+
+describe('settledView', () => {
+  const page = (blockId: string, hoistStack: string[], pathFrom = hoistStack.length) =>
+    ({ type: 'block', rootId: hoistStack[0]!, blockId, hoistStack, pathFrom }) as const
+
+  it('leaves a view whose node is held as it is', () => {
+    const view = page('note', [HOME_BLOCK_ID, 'people'])
+    expect(settledView(view, new Set(['note', 'people', HOME_BLOCK_ID]))).toBe(view)
+    expect(settledView({ type: 'section', section: 'tags' }, new Set())).toEqual({ type: 'section', section: 'tags' })
+  })
+
+  it('moves a view whose node is gone to the nearest place on its path still there', () => {
+    expect(settledView(page('note', [HOME_BLOCK_ID, 'people', 'ana']), new Set([HOME_BLOCK_ID, 'people']))).toEqual(
+      page('people', [HOME_BLOCK_ID], 1),
+    )
+    // A day gone from under its month: the month's page, Calendar › year.
+    expect(settledView(page('day', [DAYS_BLOCK_ID, 'y', 'm'], 0), new Set([DAYS_BLOCK_ID, 'y', 'm']))).toEqual(
+      page('m', [DAYS_BLOCK_ID, 'y'], 0),
+    )
+  })
+
+  it("goes to the section's start when nothing on its path is there", () => {
+    expect(settledView(page('note', [HOME_BLOCK_ID, 'people']), new Set([HOME_BLOCK_ID]))).toEqual({ type: 'section', section: 'home' })
+    expect(settledView(page('tag', [TAGS_BLOCK_ID]), new Set())).toEqual({ type: 'section', section: 'tags' })
   })
 })
 

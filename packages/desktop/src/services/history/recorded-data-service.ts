@@ -66,6 +66,7 @@ export class RecordedLocalDataService implements LocalDataService {
 
   // ---- read-only pass-throughs ----
   getBlock(id: string) { return this.raw.getBlock(id) }
+  existingBlocks(ids: string[]) { return this.raw.existingBlocks(ids) }
   // Bytes on disk, outside history by design (docs/plans/attachments.md):
   // undo of the insert removes the link and leaves the file. Widths are a
   // local convenience beside graph positions, outside history too.

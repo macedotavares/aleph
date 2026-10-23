@@ -13,6 +13,7 @@ import {
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
+import { historyScope } from '../lib/history-scope.js'
 import { reportActivity } from '../services/activity.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
@@ -258,6 +259,23 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     return null
   }
   return { type: 'block', rootId: fullPath[0]!, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
+}
+
+/**
+ * Where a view goes once its node is gone: an edit outside Aleph deleted it,
+ * and the reload took it from the index (the backlog, 2026-10-23). The
+ * nearest place on its path `held` still holds, or its section's start. A
+ * view whose node is held stays as it is.
+ */
+export function settledView(view: AppView, held: ReadonlySet<string>): AppView {
+  if (view.type !== 'block' || held.has(view.blockId)) return view
+  for (let i = view.hoistStack.length - 1; i >= 0; i--) {
+    const id = view.hoistStack[i]!
+    if (!held.has(id)) continue
+    const up = blockView(id, view.hoistStack.slice(0, i), Math.min(view.pathFrom, i))
+    if (up !== null) return up
+  }
+  return sectionRoot(sectionForRoot(view.rootId))
 }
 
 /**
@@ -631,6 +649,48 @@ export function NavigationProvider({
       return next.every((t): t is TabState => t !== undefined) ? next : prev
     })
   }, [])
+
+  // A node an edit outside Aleph deleted (the backlog, 2026-10-23): once a
+  // reload lands, every view on it, on screen or kept by a tab, a section or
+  // the way back and forward, moves up its path to the nearest place still
+  // there (`settledView`). The page on screen fades to it, as a section
+  // switch does. A version in History is left to History, whose close reads
+  // everything again.
+  useEffect(() => localDataService.onWorkspaceReloaded(() => {
+    if (historyScope() !== null) return
+    const blockIds = (all: TabState[]) => [
+      ...new Set(
+        all
+          .flatMap(t => [t.view, ...t.back, ...t.forward, ...Object.values(t.sections)])
+          .flatMap(v => (v.type === 'block' ? [v.blockId, ...v.hoistStack] : [])),
+      ),
+    ]
+    const ids = blockIds(withActive())
+    if (ids.length === 0) return
+    void localDataService.existingBlocks(ids).then(found => {
+      const held = new Set(found)
+      if (ids.every(id => held.has(id)) || historyScope() !== null) return
+      const settle = (v: AppView) => settledView(v, held)
+      const all = withActive().map(t => ({
+        ...t,
+        view: settle(t.view),
+        back: t.back.map(settle),
+        forward: t.forward.map(settle),
+        sections: Object.fromEntries(Object.entries(t.sections).map(([s, v]) => [s, settle(v)])) as TabState['sections'],
+      }))
+      const active = all.find(t => t.id === activeTabRef.current)
+      if (active === undefined) return
+      setTabs(all)
+      setBack(active.back)
+      setForward(active.forward)
+      sectionViewsRef.current = active.sections
+      if (isSameView(viewRef.current, active.view)) return
+      crossFade(() => {
+        setView(active.view)
+        viewRef.current = active.view
+      })
+    }, () => {})
+  }), [withActive, crossFade])
 
   // The tab bar's list: the active tab as it is now.
   const tabSummaries = useMemo<TabSummary[]>(
