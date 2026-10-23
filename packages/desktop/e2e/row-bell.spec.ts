@@ -37,14 +37,16 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** First
 /** Presses `key` and says which rows rang the bell, by their text. */
 async function rang(page: Page, key: string): Promise<string[]> {
   await page.evaluate(() => {
-    const w = window as unknown as { rang: string[] }
+    const w = window as unknown as { rang: string[]; bellObserver?: MutationObserver }
     w.rang = []
-    new MutationObserver((recs) => {
+    w.bellObserver?.disconnect()
+    w.bellObserver = new MutationObserver((recs) => {
       for (const r of recs) {
         const el = r.target as Element
         if (el.hasAttribute('data-bell')) w.rang.push(el.querySelector('.block-editor-input')?.textContent ?? '')
       }
-    }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-bell'] })
+    })
+    w.bellObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-bell'] })
   })
   await page.keyboard.press(key)
   await page.waitForTimeout(600)
