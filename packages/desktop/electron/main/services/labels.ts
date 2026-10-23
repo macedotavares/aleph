@@ -33,16 +33,16 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
-  // The full-text index narrows to the blocks holding the id; the `includes`
-  // below to the ones holding the label.
+  // The links table narrows to the blocks linking to it (EA5); the
+  // `includes` below to the ones holding the label.
   const candidates = statement(
     db,
-    `SELECT b.id, b.content FROM blocks b
-      WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+    `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+      WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
         AND b.id NOT IN (SELECT block_id FROM trash)
         AND ${notCode('b')}
         AND b.id != ?`,
-  ).all(`"${id}"`, id) as Array<{ id: string; content: string }>
+  ).all(id, id) as Array<{ id: string; content: string }>
   const update = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?')
   const touched: Change[] = []
   for (const candidate of candidates) {

@@ -99,8 +99,11 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
     const links: ReplacedTag['links'] = []
     const linkTo = new RegExp(`\\[\\[id:${oldId}\\](?:\\[(?:[^\\]]|\\](?!\\]))*\\])?\\]`, 'g')
     const texts = db
-      .prepare(`SELECT id, content, kind FROM blocks WHERE content LIKE ? AND ${live}`)
-      .all(`%[[id:${oldId}]%`) as Array<{ id: string; content: string; kind: ReplacedTag['links'][number]['kind'] }>
+      .prepare(
+        "SELECT id, content, kind FROM blocks WHERE id IN (SELECT source_id FROM block_links WHERE target = ? AND kind = 'id' " +
+          `AND source_kind = 'block') AND ${live}`,
+      )
+      .all(oldId) as Array<{ id: string; content: string; kind: ReplacedTag['links'][number]['kind'] }>
     for (const t of texts) {
       const after = t.content.replace(linkTo, formatOrgLink(nextId, next))
       if (after === t.content) continue

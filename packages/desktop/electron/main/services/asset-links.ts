@@ -9,9 +9,9 @@ import { basename } from 'node:path'
 import { escapeOrgLabel, unescapeOrgLabel, type FileNode, type RelinkedText } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { rewriteMentionLabels } from './labels.js'
+import { SOLE_FILE_LINK } from '../db/links.js'
 
 /** A whole text that is one `[[file:…]]` link: its path and label. */
-const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
 
 /** The path of the file a file node holds (its whole text one file link), or null. */
 export function soleFilePath(content: string): string | null {
@@ -23,11 +23,12 @@ export function soleFilePath(content: string): string | null {
  * kind of its own. What the renderer draws a mention of as a chip.
  */
 export function listFileNodes(ctx: Ctx): FileNode[] {
+  // A text that is one file link, whole, by the links table (EA5).
   const rows = ctx.db
     .prepare(
-      `SELECT id, content FROM blocks
-        WHERE kind IS NULL AND instr(content, '[[file:') > 0
-          AND id NOT IN (SELECT block_id FROM trash)`,
+      `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+        WHERE l.kind = 'file' AND l.sole = 1 AND l.source_kind = 'block'
+          AND b.kind IS NULL AND b.id NOT IN (SELECT block_id FROM trash)`,
     )
     .all() as Array<{ id: string; content: string }>
   const out: FileNode[] = []
@@ -46,19 +47,16 @@ export function listFileNodes(ctx: Ctx): FileNode[] {
  * holds the file.
  */
 export function fileNodeFor(ctx: Ctx, path: string, exceptId: string): string | null {
-  const rows = ctx.db
+  const id = ctx.db
     .prepare(
-      `SELECT id, content FROM blocks
-        WHERE kind IS NULL AND id != ? AND instr(content, ?) > 0
-          AND id NOT IN (SELECT block_id FROM trash)
-        ORDER BY created_at, rowid`,
+      `SELECT b.id FROM block_links l JOIN blocks b ON b.id = l.source_id
+        WHERE l.target = ? AND l.kind = 'file' AND l.sole = 1 AND l.source_kind = 'block'
+          AND b.kind IS NULL AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash)
+        ORDER BY b.created_at, b.rowid LIMIT 1`,
     )
-    .all(exceptId, `[[file:${path}][`) as Array<{ id: string; content: string }>
-  for (const { id, content } of rows) {
-    const m = SOLE_FILE_LINK.exec(content.trim())
-    if (m !== null && m[1] === path) return id
-  }
-  return null
+    .pluck()
+    .get(path, exceptId) as string | undefined
+  return id ?? null
 }
 
 /**
@@ -78,7 +76,12 @@ export function relinkAsset(ctx: Ctx, from: string, to: string): RelinkedText[] 
   // By block, the last text each one took.
   const touched = new Map<string, string>()
   db.transaction(() => {
-    const blocks = db.prepare('SELECT id, content FROM blocks WHERE instr(content, ?) > 0').all(head) as Array<{
+    // Every text linking to the file, by the links table (EA5).
+    const blocks = db
+      .prepare(
+        "SELECT id, content FROM blocks WHERE id IN (SELECT source_id FROM block_links WHERE target = ? AND kind = 'file' AND source_kind = 'block')",
+      )
+      .all(from) as Array<{
       id: string
       content: string
     }>
@@ -95,7 +98,11 @@ export function relinkAsset(ctx: Ctx, from: string, to: string): RelinkedText[] 
     for (const id of fileNodes) {
       for (const t of rewriteMentionLabels(db, id, basename(from), basename(to), now)) touched.set(t.id, t.after)
     }
-    const values = db.prepare('SELECT id, value FROM block_property_values WHERE instr(value, ?) > 0').all(head) as Array<{
+    const values = db
+      .prepare(
+        "SELECT id, value FROM block_property_values WHERE id IN (SELECT source_id FROM block_links WHERE target = ? AND kind = 'file' AND source_kind = 'value')",
+      )
+      .all(from) as Array<{
       id: string
       value: string
     }>

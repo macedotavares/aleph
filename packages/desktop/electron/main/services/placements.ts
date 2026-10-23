@@ -1498,7 +1498,7 @@ export function buildAncestorPaths(
 
 // --- references — commands -------------------------------------------------
 
-interface FtsRow {
+interface MentionRow {
   block: Block
   placement: Placement
   placementCount: number
@@ -1664,10 +1664,10 @@ export function getBlockReferences(
   propertyOffset: number,
   currentParentId: string | null,
 ): BlockReferences {
-  // --- 1. Mentions: FTS5 search for any block whose content references
-  // this UUID. Different blocks only — clones (which share block_id and
-  // resolve through the placements table) are handled below. ---
-  const ftsQuery = ftsPhrase(blockId)
+  // --- 1. Mentions: every block whose text links to it, by the links
+  // table (EA5), as its count reads them. Different blocks only — clones
+  // (which share block_id and resolve through the placements table) are
+  // handled below. ---
   // Exclude placements under Favorites: pinning a block adds a clone-link
   // placement there, but the pin is a sidebar affordance, not a semantic
   // reference — it shouldn't pad the references panel. A mentioning block's
@@ -1680,19 +1680,20 @@ export function getBlockReferences(
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind
-         FROM blocks b
+         FROM block_links l
+         JOIN blocks b ON b.id = l.source_id
          JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND ${notCode('b')}
          AND ${LISTED_MENTION_SQL}
          ORDER BY b.updated_at DESC`,
-    ftsQuery,
+    blockId,
     blockId,
   ) as JoinedRow[]
 
-  const mentions: FtsRow[] = mentionsRows.map((row) => {
+  const mentions: MentionRow[] = mentionsRows.map((row) => {
     const placementCount = row[10]
     const propValueRefs = row[11]
     return {
@@ -1871,7 +1872,7 @@ export function getBlockReferences(
   const ancestorMap = buildAncestorPaths(ctx, allParentIds)
 
   // --- 6. Assemble result ---
-  const toRefEntry = (fts: FtsRow, ancestors: Map<string, AncestorEntry[]>): ReferenceEntry => {
+  const toRefEntry = (fts: MentionRow, ancestors: Map<string, AncestorEntry[]>): ReferenceEntry => {
     const pid = pathParentId(ctx, fts.block.id, fts.placement.parentId)
     const anc = (pid !== null ? ancestors.get(pid) : undefined) ?? []
     return {
@@ -2111,7 +2112,7 @@ export function getUnlinkedMentions(
   // its binding in each tag's Fields) as an unlinked mention of "Pessoas".
 
   // 3. Post-filter: exclude already-linked blocks, verify whole-word match
-  const filtered: FtsRow[] = []
+  const filtered: MentionRow[] = []
   for (const row of rows) {
     const placementCount = row[10]
     const propValueRefs = row[11]

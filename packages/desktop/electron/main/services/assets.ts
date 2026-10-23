@@ -99,24 +99,8 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
  *  a clipping names its PDF by `:NOTER_DOCUMENT:` alone, so a PDF whose row
  *  is gone is still its clippings' (TASKS.md, 2026-10-18). */
 export function usedAssetPaths(db: Database): Set<string> {
-  const used = new Set<string>()
-  const collect = (text: string) => {
-    const re = /\[\[file:([^\]]+)\]\[/g
-    let m: RegExpExecArray | null
-    while ((m = re.exec(text)) !== null) used.add(m[1]!)
-  }
-  for (const row of db
-    .prepare("SELECT content FROM blocks WHERE instr(content, '[[file:') > 0")
-    .pluck()
-    .all() as string[]) {
-    collect(row)
-  }
-  for (const row of db
-    .prepare("SELECT value FROM block_property_values WHERE instr(value, '[[file:') > 0")
-    .pluck()
-    .all() as string[]) {
-    collect(row)
-  }
+  // Every file a block's text or a value's links, by the links table (EA5).
+  const used = new Set(db.prepare("SELECT DISTINCT target FROM block_links WHERE kind = 'file'").pluck().all() as string[])
   for (const path of db
     .prepare('SELECT DISTINCT clip_document FROM blocks WHERE clip_document IS NOT NULL')
     .pluck()

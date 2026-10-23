@@ -20,7 +20,7 @@ const PREFIXES = [
 ] as const
 
 /** A file node's text: one file link, labelled, and nothing else. */
-const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]​)*)\]\]$/
+export const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
 
 /**
  * Every link `text` holds, once each: what follows `[[id:`, `[[ref:` or

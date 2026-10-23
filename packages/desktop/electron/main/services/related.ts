@@ -100,7 +100,10 @@ export function tiedTo(ctx: Ctx, blockId: string): Set<string> {
     const content = (contentOf.get(holder) as string | undefined) ?? ''
     for (const id of extractInlineLinkTargets(content)) tied.add(id)
   }
-  const linkingHere = db.prepare('SELECT id FROM blocks WHERE instr(content, ?) > 0').pluck().all(`[[id:${blockId}]`) as string[]
+  const linkingHere = db
+    .prepare("SELECT source_id FROM block_links WHERE target = ? AND kind = 'id' AND source_kind = 'block'")
+    .pluck()
+    .all(blockId) as string[]
   for (const id of linkingHere) tied.add(id)
   const values = db
     .prepare(
