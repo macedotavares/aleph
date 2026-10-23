@@ -87,6 +87,38 @@ export function queryTargets(json: string | null | undefined): string[] {
   return [...out]
 }
 
+/**
+ * A load's links: its triggers rest while it writes the tables
+ * (`restLinkTriggers`), and it fills `block_links` once its rows are in
+ * (`fillLinks`). Run for each row the load wrote, the triggers cost a load at
+ * 100,000 blocks 2.5 s of its 16.5 s, where the fill takes 0.06 s
+ * (2026-10-23). Returns what puts the triggers back, as they were.
+ */
+export function restLinkTriggers(db: Database): () => void {
+  const triggers = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'block_links_*'")
+    .all() as Array<{ name: string; sql: string }>
+  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  return () => {
+    for (const t of triggers) db.exec(t.sql)
+  }
+}
+
+/** Every link the texts and queries hold, in a statement each, as migration v13 filled them. */
+export function fillLinks(db: Database): void {
+  db.exec(`
+    INSERT OR IGNORE INTO block_links (source_id, source_kind, kind, target, sole)
+      SELECT b.id, 'block', j.value ->> 0, j.value ->> 1, j.value ->> 2
+        FROM blocks b, json_each(aleph_links(b.content)) j WHERE instr(b.content, '[[') > 0;
+    INSERT OR IGNORE INTO block_links (source_id, source_kind, kind, target, sole)
+      SELECT v.id, 'value', j.value ->> 0, j.value ->> 1, j.value ->> 2
+        FROM block_property_values v, json_each(aleph_links(v.value)) j WHERE instr(v.value, '[[') > 0;
+    INSERT OR IGNORE INTO block_links (source_id, source_kind, kind, target, sole)
+      SELECT q.block_id, 'query', 'query', j.value, 0
+        FROM block_search_queries q, json_each(aleph_query_targets(q.query_json)) j;
+  `)
+}
+
 /** The functions the index's triggers call: on every connection that writes it. */
 export function registerIndexFunctions(db: Database): void {
   db.function('aleph_links', { deterministic: true }, (text: unknown) =>

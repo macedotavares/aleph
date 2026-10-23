@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from './index.js'
 import { linkRows } from '../../../test-support/link-rows.js'
+import { loadWorkspace } from '../org-sync/load.js'
 import { queryTargets, textLinks } from './links.js'
 
 const A = 'aa000000-0000-4000-a000-00000000000a'
@@ -66,6 +67,38 @@ describe('the links table', () => {
       rows = linkRows(db)
       expect(rows.table).toEqual(rows.texts)
       expect(rows.table).toEqual([])
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('is filled by a load once its rows are in, with the triggers as they were', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-links-'))
+    const db = openDatabase(dir)
+    const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-23 Fri 09:00]\n${extra}:END:\n`
+    const triggers = () => db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'block_links_*' ORDER BY name").pluck().all()
+    try {
+      const before = triggers()
+      expect(before.length).toBeGreaterThan(0)
+      const text = [
+        `* Ana\n${drawer(A)}`,
+        `* Lunch with [[id:${A}][Ana]]\n${drawer(B, `:met: at noon with [[id:${A}][Ana]]\n`)}`,
+        `* [[file:assets/a.pdf][a.pdf]]\n${drawer('aa000000-0000-4000-a000-00000000000c')}`,
+      ].join('')
+      // Twice: a reload loads over the index the first load filled.
+      for (let i = 0; i < 2; i++) {
+        loadWorkspace(db, text)
+        const rows = linkRows(db)
+        expect(rows.table).toEqual(rows.texts)
+        // B's text, and the block its field's value became, holding its link.
+        expect(rows.table.filter((r) => r.startsWith('block ') && r.includes(` id ${A} `))).toHaveLength(2)
+        expect(triggers()).toEqual(before)
+      }
+      // The triggers keep the table after the load.
+      db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Lunch alone', B)
+      const rows = linkRows(db)
+      expect(rows.table).toEqual(rows.texts)
     } finally {
       db.close()
       rmSync(dir, { recursive: true, force: true })

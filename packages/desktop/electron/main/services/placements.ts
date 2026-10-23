@@ -251,20 +251,33 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
 export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, number> {
   const out = new Map<string, number>()
   if (blockIds.length === 0) return out
-  const marks = blockIds.map(() => '?').join(',')
+  // Only a tag has a count, and most lists hold none. The tags among the
+  // ids come first, and the count starts from them (CROSS JOIN): left to
+  // the planner, it counted every carrier of every tag before keeping the
+  // ids', 0.6 s for a page holding no tag and 1.4 s for the Tags page's list
+  // at 100,000 blocks, where it takes nothing and 42 ms (EA5's probe,
+  // 2026-10-23).
+  const tags = rawAll(
+    ctx,
+    `SELECT DISTINCT block_id FROM placements WHERE parent_id = ? AND block_id IN (${blockIds.map(() => '?').join(',')})`,
+    TAGS_BLOCK_ID,
+    ...blockIds,
+  ).map((r) => r[0] as string)
+  if (tags.length === 0) return out
+  const marks = tags.map(() => '?').join(',')
   for (const [id, n] of rawAll(
     ctx,
     `SELECT t.id, COUNT(DISTINCT bt.block_id) FROM blocks t
-       JOIN placements tp ON tp.block_id = t.id AND tp.parent_id = ?
-       JOIN tag_lineage l ON l.ancestor = t.content
-       JOIN block_tags bt ON bt.tag = l.tag
+       CROSS JOIN placements tp ON tp.block_id = t.id AND tp.parent_id = ?
+       CROSS JOIN tag_lineage l ON l.ancestor = t.content
+       CROSS JOIN block_tags bt ON bt.tag = l.tag
        WHERE t.id IN (${marks})
          AND bt.block_id NOT IN (SELECT block_id FROM trash)
          AND EXISTS (SELECT 1 FROM placements cp WHERE cp.block_id = bt.block_id)
        GROUP BY t.id`,
     TAGS_BLOCK_ID,
-    ...blockIds,
-  ) as unknown[][]) {
+    ...tags,
+  )) {
     out.set(id as string, Number(n))
   }
   return out

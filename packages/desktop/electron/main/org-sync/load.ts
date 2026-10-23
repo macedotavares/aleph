@@ -42,6 +42,7 @@ import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repair
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { settleTrashHeld } from '../services/trash-held.js'
+import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { readDrawerView, writeViewRow } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -110,10 +111,15 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   db.pragma('foreign_keys = OFF')
 
   const searchIndex = tableExists(db, 'search_fts')
+  const linksTable = tableExists(db, 'block_links')
   const run = db.transaction(() => {
     // Cmd+F's index is rebuilt once, after the load (V31): its triggers rest
     // until then. Inside the transaction, so a failed load leaves them on.
     if (searchIndex) db.prepare('INSERT OR IGNORE INTO search_fts_paused (id) VALUES (1)').run()
+    // The links table is filled once the tree is in, its triggers gone till
+    // then (`restLinkTriggers`, EA5); a failed load puts them back with the
+    // rest of the transaction.
+    const linkTriggersBack = linksTable ? restLinkTriggers(db) : null
 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
@@ -152,6 +158,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'placements',
       'blocks',
       'org_preamble',
+      ...(linksTable ? ['block_links'] : []),
     ]) {
       db.prepare(`DELETE FROM ${table}`).run()
     }
@@ -243,6 +250,13 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       pendingTagTasks,
       pendingChildren,
     })
+    // The links, in one statement each, before the passes that read them
+    // (the clone repairs, the Library's filing); their writes keep the table
+    // through the triggers, back from here.
+    if (linkTriggersBack !== null) {
+      fillLinks(db)
+      linkTriggersBack()
+    }
 
     // The rows the trash's entries hold are the trash's, for the passes to
     // read as a session does (EA4).
