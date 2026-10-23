@@ -198,18 +198,20 @@ describe('Make main', () => {
 })
 
 describe('finding a node by an other name', () => {
-  it('the pickers list it once, with the names that matched', () => {
+  it('the pickers list it once, with the names that matched where its own name did not', () => {
     withCtx((ctx) => {
       setOtherNames(ctx, MARTA, ['Sofi', 'Mãe'], [])
+      // "marta" and Sofi both start with "sof": her own row alone, as the
+      // @ menu lists it (your answer of 2026-10-22).
       const bySofi = searchBlocks(ctx, 'sof').filter((h) => h.block.id === MARTA)
       expect(bySofi).toHaveLength(1)
-      expect(bySofi[0]?.matchedNames).toEqual(['Sofi'])
+      expect(bySofi[0]?.matchedNames).toBeUndefined()
       const byMae = searchBlocks(ctx, 'mae').find((h) => h.block.id === MARTA)
       expect(byMae?.matchedNames).toEqual(['Mãe'])
       // A word inside a name starts a match too; the middle of one doesn't.
-      setOtherNames(ctx, MARTA, ['a Sofi'], [])
-      expect(searchBlocks(ctx, 'sofi').find((h) => h.block.id === MARTA)?.matchedNames).toEqual(['a Sofi'])
-      expect(searchBlocks(ctx, 'ofi').find((h) => h.block.id === MARTA)).toBeUndefined()
+      setOtherNames(ctx, MARTA, ['a Mãe'], [])
+      expect(searchBlocks(ctx, 'mae').find((h) => h.block.id === MARTA)?.matchedNames).toEqual(['a Mãe'])
+      expect(searchBlocks(ctx, 'ae').find((h) => h.block.id === MARTA)).toBeUndefined()
     })
   })
 

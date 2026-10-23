@@ -18,8 +18,8 @@ export interface MentionRow {
 
 /**
  * The @ menu's rows: each result's own, labelled with its title, then one per
- * other name the query matched, whose link takes that name
- * (docs/plans/other-names.md). A query that is a date in words ("next
+ * other name the query matched where its own name didn't, whose link takes
+ * that name (docs/plans/other-names.md). A query that is a date in words ("next
  * friday", "amanhã") puts that day first. The results hold no calendar days
  * (docs/plans/datetree-names.md): the date row links its day, made when it
  * has none yet.

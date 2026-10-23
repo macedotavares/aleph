@@ -1005,7 +1005,9 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const items = decorateSearchItems(ctx, ordered.slice(0, 20))
   for (const item of items) {
     const names = named.get(item.block.id)
-    if (names !== undefined) item.matchedNames = names
+    // A node whose own name matches is one row: its other names' rows are
+    // for a name only they hold (Miguel's answer of 2026-10-22).
+    if (names !== undefined && !nameWordStarts(foldName(blockLabel(item.block.content, item.block.kind)), q)) item.matchedNames = names
   }
   return items
 }

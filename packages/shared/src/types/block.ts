@@ -214,9 +214,9 @@ export interface BlockWithPlacement {
   // shims, in-memory builds in tests) keep compiling — useTags falls
   // back to an async fetch when this is absent.
   tags?: string[]
-  // A search hit's other names that matched the query
-  // (docs/plans/other-names.md), set by `searchBlocks`. The @ menu lists a row
-  // for each, whose link takes that name as its label.
+  // A search hit's other names that matched the query where its own name
+  // didn't (docs/plans/other-names.md), set by `searchBlocks`. The @ menu
+  // lists a row for each, whose link takes that name as its label.
   matchedNames?: string[]
   // This placement is a clone: a pill with a diamond bullet, and children
   // typed under it stay local (docs/plans/library-home-clones.md, D4). Set

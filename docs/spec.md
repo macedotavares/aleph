@@ -2908,7 +2908,7 @@ the text after that `@`.
   nothing is typed, named "Untitled"), then the results, or "No results". A
   node an other name matched lists its own row, then a row per such name,
   the main name beside it in faint ink; that row's pick is labelled with the
-  name.
+  name. A node whose own name matches too lists its own row alone.
 - **A date in words**: a query that is a date and nothing else, in English
   or Portuguese ("next friday", "tomorrow", "amanhã", "próxima sexta", "25
   dez"), puts that day first, labelled as a date mention is; picking it

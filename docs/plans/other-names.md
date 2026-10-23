@@ -128,9 +128,12 @@ Three ways in:
 - **The `@` menu.** `searchBlocks` matches other names too, by word prefix,
   case and accents aside, as the index matches text. A node found either
   way is one result, carrying `matchedNames`, the other names the query
-  matched. The menu lists the node's row, then a row per matched name:
-  "marta" with "Marta Pereira" in `--ink-faint` beside it. Picking that row
-  writes `[[id:…][marta]]`. The other pickers show one row per node.
+  matched where the node's own name didn't. The menu lists the node's row,
+  then a row per matched name: "Mãe" with "Marta Pereira" in `--ink-faint`
+  beside it. Picking that row writes `[[id:…][Mãe]]`. A node whose own name
+  matches too is its own row alone: "bruno" lists Bruno Dutra once, though
+  Bruno is one of his other names (your answer of 2026-10-22, "only the
+  first should show"). The other pickers show one row per node.
 - **Unlinked mentions** match every name, whole word. "Link this" links the
   first name the row holds, longest first where two start at one place,
   with the word as written. The renderer no longer sends a label.

@@ -162,24 +162,29 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
   }
 })
 
-test('the @ menu finds a node by another name and writes that name', async () => {
-  const ws = await launchWith(org(':ALIASES: Sofi\n'))
+test('the @ menu lists her once where her own name matches, and finds her by another name and writes that name', async () => {
+  const ws = await launchWith(org(':ALIASES: Sofi Mãe\n'))
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
     await editor(page, TODAY).click()
     await page.keyboard.press('End')
     await page.keyboard.type(' com @sof', { delay: 40 })
-    const item = page.locator('.mention-autocomplete-item').filter({ has: page.locator('.suggestion-row-aside') })
-    await expect(item).toHaveCount(1)
-    await expect(item.locator('.suggestion-row-title')).toContainText('Sofi')
-    await expect(item.locator('.suggestion-row-aside')).toHaveText('marta')
-    // Her own row comes first.
+    const aside = page.locator('.mention-autocomplete-item').filter({ has: page.locator('.suggestion-row-aside') })
+    // "marta" and Sofi both start with "sof": her own row alone (your answer of 2026-10-22).
     await expect(page.locator('.mention-autocomplete-item').first().locator('.suggestion-row-title')).toHaveText('marta')
-    await item.click()
-    await expect(editor(page, TODAY).locator(`.inline-link[data-link-id="${MARTA}"]`)).toHaveText('Sofi')
+    await expect(aside).toHaveCount(0)
+    // A name only an other name holds offers its label, after her own row.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.type('mae', { delay: 40 })
+    await expect(aside).toHaveCount(1)
+    await expect(aside.locator('.suggestion-row-title')).toContainText('Mãe')
+    await expect(aside.locator('.suggestion-row-aside')).toHaveText('marta')
+    await expect(page.locator('.mention-autocomplete-item').first().locator('.suggestion-row-title')).toHaveText('marta')
+    await aside.click()
+    await expect(editor(page, TODAY).locator(`.inline-link[data-link-id="${MARTA}"]`)).toHaveText('Mãe')
     await settle(page)
-    expect(file(ws)).toContain(`*** Hoje com [[id:${MARTA}][Sofi]]`)
+    expect(file(ws)).toContain(`*** Hoje com [[id:${MARTA}][Mãe]]`)
   } finally {
     await ws.close()
   }
