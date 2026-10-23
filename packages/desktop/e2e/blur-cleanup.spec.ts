@@ -120,6 +120,35 @@ test.describe('leaving a row', () => {
     }
   })
 
+  // A space at the end of a heading is gone at the next load (the parser
+  // trims a line's end), so leaving the row drops it, and the file and the
+  // index stay equal (a3e5d771, your answer of 2026-10-23).
+  test('a space typed at the end goes when the row is left, in the row and in the file', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await editor(page, 'Alpha').click()
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        range.collapse(false)
+        getSelection()!.removeAllRanges()
+        getSelection()!.addRange(range)
+      })
+      await page.keyboard.type(' and more  ')
+      // The typing's own save writes the spaces first.
+      await page.waitForTimeout(600)
+      await page.locator('.section-title').click()
+      await expect(editor(page, 'Alpha and more')).toHaveCount(1)
+      await page.waitForTimeout(1500)
+      expect(org(ws)).toMatch(/^\*\*\* Alpha and more$/m)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('an emptied row with a tag stays, with it', async () => {
     const ws = await launchWith(SOURCE)
     try {

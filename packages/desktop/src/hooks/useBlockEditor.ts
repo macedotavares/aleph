@@ -818,8 +818,21 @@ export function useBlockEditor({
     // Leaving the row ends the word being typed: a URL there is a link now.
     // In code it stays text (C3).
     if (!codeRef.current) syncAutoLinks(el, null)
-    const content = serializeEditorDOM(el)
-    if (saveTimer.current) {
+    let content = serializeEditorDOM(el)
+    // And the text ends where its last character does: what a load reads of
+    // a heading (the parser trims its end), so the file and the index stay
+    // equal; a space typed at the end goes once the row is left (a3e5d771,
+    // your answer of 2026-10-23). Code keeps its text whole (C3).
+    const trimmed = codeRef.current ? content : content.replace(/\s+$/u, '')
+    if (trimmed !== content) {
+      content = trimmed
+      setEditorContent(el, content)
+      updateTextEdit(blockId, content, null)
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      pendingSave.current = null
+      void saveContent(content)
+    } else if (saveTimer.current) {
       clearTimeout(saveTimer.current)
       saveTimer.current = null
       void saveContent(content)
@@ -836,7 +849,7 @@ export function useBlockEditor({
     if (isMentionOpenRef.current) closeMention()
     if (isTagOpenRef.current) closeTag()
     if (isSlashOpenRef.current) closeSlash()
-  }, [divRef, saveContent, settleLabels, closeMention, closeTag, closeSlash])
+  }, [blockId, divRef, saveContent, settleLabels, closeMention, closeTag, closeSlash])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
