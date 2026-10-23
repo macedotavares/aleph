@@ -20,6 +20,11 @@ interface CollapsibleBodyProps {
    * when they mounted again (235d4ebc).
    */
   keepMounted?: boolean
+  /**
+   * Mounted open, it grows in as an opening body does, once what it reveals
+   * has loaded: for a panel that mounts as it opens, a link's portal.
+   */
+  enters?: boolean
 }
 
 // What a disclosure opens: a row's children, the Properties and Search
@@ -32,7 +37,7 @@ interface CollapsibleBodyProps {
 // Mounted with its host, it appears at full size (`initial={false}`): only
 // `open` animates. Opening, it grows once what it reveals has loaded
 // (`RevealGate`), so the grow measures the whole of it.
-export function CollapsibleBody({ open, className, children, clipAlways = false, keepMounted = false }: CollapsibleBodyProps) {
+export function CollapsibleBody({ open, className, children, clipAlways = false, keepMounted = false, enters = false }: CollapsibleBodyProps) {
   // A body that mounts after this has rendered once is opening, and starts
   // clipped at zero height; one mounted with its host starts at rest.
   const rendered = useRef(false)
@@ -41,7 +46,7 @@ export function CollapsibleBody({ open, className, children, clipAlways = false,
   return (
     <AnimatePresence initial={false}>
       {open && (
-        <Body key="body" className={className} clipAlways={clipAlways} opening={rendered.current}>
+        <Body key="body" className={className} clipAlways={clipAlways} opening={enters || rendered.current}>
           {children}
         </Body>
       )}

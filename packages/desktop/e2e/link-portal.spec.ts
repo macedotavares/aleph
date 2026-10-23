@@ -80,3 +80,42 @@ test('a row hoisted from inside a portal opens through its one place, and Back r
     await ws.close()
   }
 })
+
+test('a portal opens whole: no frame shows its box without its rows', async () => {
+  // Filed 2026-10-22, with your recording: an empty box, its rows a frame
+  // later, the rows below dropping twice. It grows once its rows are here.
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
+    await page.evaluate(() => {
+      const w = window as unknown as { frames: Array<{ h: number; rows: boolean }>; sampling: boolean }
+      w.frames = []
+      w.sampling = true
+      const tick = () => {
+        const box = document.querySelector('.portal-view')
+        const shown = box?.closest('.portal-view-body') ?? box
+        w.frames.push({ h: shown?.getBoundingClientRect().height ?? 0, rows: box?.textContent?.includes('alpha child') ?? false })
+        if (w.sampling) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await host.locator('.inline-link', { hasText: 'Alpha' }).click({ modifiers: ['Alt'] })
+    await expect(page.locator('.portal-view')).toContainText('alpha child')
+    await page.waitForTimeout(600)
+    const frames = await page.evaluate(() => {
+      const w = window as unknown as { frames: Array<{ h: number; rows: boolean }>; sampling: boolean }
+      w.sampling = false
+      return w.frames
+    })
+    const shown = frames.filter((f) => f.h > 0.5)
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown.filter((f) => !f.rows)).toEqual([])
+    // It grew: more than one frame between nothing and its full height.
+    const full = Math.max(...shown.map((f) => f.h))
+    expect(shown.filter((f) => f.h < full - 0.5).length).toBeGreaterThan(0)
+  } finally {
+    await ws.close()
+  }
+})

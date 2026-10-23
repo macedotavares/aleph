@@ -3,6 +3,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useRef } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -11,6 +12,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { localDataService } from '../services/local-data-service.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 
 interface PortalViewProps {
@@ -31,7 +33,21 @@ interface PortalViewProps {
 // regular <OutlineItem> inside an isolated CollapseProvider so collapse
 // toggles inside the portal don't leak into the main outliner's persisted
 // state — same pattern as ReferencesSection.
-export function PortalView({
+//
+// It opens as a row's children do: held at no height while its target and
+// the target's rows load, then grown on the tween, so it arrives whole and
+// the rows below move once. It showed an empty box first, its rows a frame
+// later, the rows below dropping twice (your recording, 2026-10-22).
+// Closing takes it away at once, as before.
+export function PortalView(props: PortalViewProps) {
+  return (
+    <CollapsibleBody open enters className="portal-view-body">
+      <PortalPanel {...props} />
+    </CollapsibleBody>
+  )
+}
+
+function PortalPanel({
   hostPlacementId,
   linkId,
   hostAncestorIds,
@@ -39,6 +55,9 @@ export function PortalView({
   onClose,
 }: PortalViewProps) {
   const state = usePortalTarget(linkId)
+  // The body around it grows once the target is here; the target's rows
+  // and fields hold it too, as they load (`useChildren`).
+  useHoldReveal(state.status === 'loading')
   const { items: linkChildren } = useChildren(linkId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
