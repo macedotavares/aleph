@@ -19,7 +19,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/o
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { liveBlocks, reconcileLibraryFiling, standIns } from './library-filing.js'
+import { livenessOf, reconcileLibraryFiling, standIns, type Liveness } from './library-filing.js'
 import { stripOrgLinks } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { notCode } from './code-blocks.js'
@@ -31,7 +31,7 @@ interface Place {
   is_reference: number
 }
 
-function outsidePlaces(db: Database, blockId: string, live: Set<string>): Place[] {
+function outsidePlaces(db: Database, blockId: string, live: Liveness): Place[] {
   return (
     db
       .prepare('SELECT id, parent_id, position, is_reference FROM placements WHERE block_id = ? ORDER BY rowid')
@@ -46,7 +46,7 @@ function outsidePlaces(db: Database, blockId: string, live: Set<string>): Place[
 }
 
 /** Live blocks, other than the node and its stand-ins, whose text links to it. */
-function mentioning(db: Database, blockId: string, live: Set<string>, skip: Set<string>): string[] {
+function mentioning(db: Database, blockId: string, live: Liveness, skip: Set<string>): string[] {
   return (
     db
       .prepare(
@@ -77,7 +77,7 @@ function unlink(content: string, blockId: string): string {
 /** What deleting the Library row would touch, for the warning. */
 export function libraryNodeUsage(ctx: Ctx, blockId: string): LibraryNodeUsage {
   const { db } = ctx
-  const live = liveBlocks(db)
+  const live = livenessOf(db)
   const stand = standIns(db, blockId)
   return {
     places: outsidePlaces(db, blockId, live).length + stand.length,
@@ -131,7 +131,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
   if (node === undefined) throw AppError.notFound(blockId)
 
   const now = nowMs()
-  const live = liveBlocks(db)
+  const live = livenessOf(db)
   const text = stripOrgLinks(node.content)
   const receipt: DissolvedLibraryNode = { blockId, copies: [], standIns: [], mentions: [], values: [] }
 

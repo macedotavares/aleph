@@ -70,6 +70,31 @@ export function liveAmong(db: Database, ids: readonly string[], trash: 'all' | '
   return liveAmongAsking(db, ids, new Set(), trash === 'all' ? TRASHED : TRASH_ENTRIES)
 }
 
+/** Whether a block is live, as `liveBlocks` would say. A `liveBlocks` set is one. */
+export interface Liveness {
+  has(id: string): boolean
+}
+
+/**
+ * Liveness asked of the blocks a pass holds, each the first time it is
+ * asked (`liveAmong`), where the pass read every live block (EA5): the
+ * filing at a tag, a move, a delete or a restore asks of a few. An answer
+ * holds for the pass, as the whole read's did.
+ */
+export function livenessOf(db: Database): Liveness {
+  const known = new Map<string, boolean>()
+  return {
+    has(id) {
+      let live = known.get(id)
+      if (live === undefined) {
+        live = liveAmong(db, [id]).has(id)
+        known.set(id, live)
+      }
+      return live
+    },
+  }
+}
+
 /** The blocks the trash holds, and its entries alone. */
 const TRASHED = 'SELECT block_id FROM trash'
 const TRASH_ENTRIES = 'SELECT block_id FROM trash WHERE root_id IS NULL'
@@ -161,7 +186,7 @@ export function standIns(db: Database, blockId: string): string[] {
 export function placesOutsideLibrary(
   db: Database,
   blockId: string,
-  live: Set<string> = liveBlocks(db),
+  live: Liveness = livenessOf(db),
   exceptPlacementId: string | null = null,
   withStandIns = true,
 ): number {
@@ -178,7 +203,7 @@ export function placesOutsideLibrary(
 }
 
 /** One of its placements outside the Library is a reference: an @-mention's clone. */
-function hasReferencePlaceOutside(db: Database, blockId: string, live: Set<string>): boolean {
+function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness): boolean {
   const parents = statement(
     db,
     'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL',
@@ -198,7 +223,7 @@ function linkingTo(db: Database, blockId: string): string[] {
 }
 
 /** Some live block's content links to it. */
-function linkedFromContent(db: Database, blockId: string, live: Set<string>): boolean {
+function linkedFromContent(db: Database, blockId: string, live: Liveness): boolean {
   return linkingTo(db, blockId).some(id => live.has(id))
 }
 
@@ -206,7 +231,7 @@ function linkedFromContent(db: Database, blockId: string, live: Set<string>): bo
  * Some live block's text links to it from outside its own subtree. A link
  * from inside goes wherever the subtree goes, so it keeps nothing alive.
  */
-function mentionedFromOutside(db: Database, blockId: string, live: Set<string>): boolean {
+function mentionedFromOutside(db: Database, blockId: string, live: Liveness): boolean {
   const rows = linkingTo(db, blockId).filter(id => live.has(id))
   if (rows.length === 0) return false
   const below = subtreeOf(db, blockId)
@@ -235,7 +260,7 @@ function subtreeOf(db: Database, blockId: string): Set<string> {
  * (TASKS.md, 2026-10-18). The row the clippings were made under carries the
  * key too, so only quote blocks count. None for any other node.
  */
-function clippingsOfFile(db: Database, blockId: string, live: Set<string>): string[] {
+function clippingsOfFile(db: Database, blockId: string, live: Liveness): string[] {
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(blockId) as string | undefined
   const path = content === undefined ? null : soleFilePath(content)
   if (path === null) return []
@@ -248,7 +273,7 @@ function clippingsOfFile(db: Database, blockId: string, live: Set<string>): stri
  * row's own subtree (the Library, for a tagged one; another day), so the
  * PDF's row is kept for it.
  */
-function clippedFromOutside(db: Database, blockId: string, live: Set<string>): boolean {
+function clippedFromOutside(db: Database, blockId: string, live: Liveness): boolean {
   const clippings = clippingsOfFile(db, blockId, live)
   if (clippings.length === 0) return false
   const inside = subtreeOf(db, blockId)
@@ -258,7 +283,7 @@ function clippedFromOutside(db: Database, blockId: string, live: Set<string>): b
 }
 
 /** Content links, property values, saved searches, trails and clippings that name it. */
-function isReferenced(db: Database, blockId: string, live: Set<string>): boolean {
+function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   if (linkedFromContent(db, blockId, live)) return true
   if (clippingsOfFile(db, blockId, live).length > 0) return true
   const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', PLUCK).get(
@@ -305,7 +330,7 @@ function removeLibraryPlacement(db: Database, blockId: string): void {
  * Bring one node's Library entry in line with the rule. Adds or removes the
  * Library placement; never trashes and never moves anything to Home.
  */
-function reconcileOne(db: Database, blockId: string, live: Set<string>): void {
+function reconcileOne(db: Database, blockId: string, live: Liveness): void {
   if (filedApart(db, blockId) || isTrashed(db, blockId)) return
   const filed = hasLibraryPlacement(db, blockId)
   if (isTagged(db, blockId)) {
@@ -349,7 +374,7 @@ function reconcileOne(db: Database, blockId: string, live: Set<string>): void {
  */
 export function reconcileLibraryFiling(ctx: Ctx, ...blockIds: string[]): void {
   const { db } = ctx
-  const live = liveBlocks(db)
+  const live = livenessOf(db)
   const seen = new Set<string>()
   for (const id of blockIds) {
     for (const target of [id, standInTarget(db, id)]) {
@@ -410,7 +435,7 @@ export function reconcileAllLibraryFiling(db: Database): void {
  * Library, nothing referencing them.
  */
 export function libraryOrphans(db: Database): Set<string> {
-  const live = liveBlocks(db)
+  const live = livenessOf(db)
   const filed = db
     .prepare(
       'SELECT block_id FROM placements WHERE parent_id = ? ' +
@@ -470,7 +495,7 @@ export function deleteDecision(
     throw AppError.invalidInput('A Library row is deleted with dissolveLibraryNode.')
   }
   if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
-  const live = liveBlocks(db)
+  const live = livenessOf(db)
   const remaining = placesOutsideLibrary(db, p.block_id, live, placementId)
   const values = db
     .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
