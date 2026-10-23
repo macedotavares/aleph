@@ -148,6 +148,18 @@ function snapshot(db: Database) {
   )
   // A search node's question, as its drawer's `:QUERY:` names it.
   const queries = all<Record<string, unknown>>('SELECT block_id, query_json FROM block_search_queries ORDER BY 1')
+  // The links every text holds (EA5), a value's by its holder: a load gives
+  // a value row a new id.
+  const links = all<{ source_kind: string; source_id: string; holder: string | null; kind: string; target: string; sole: number }>(
+    `SELECT l.source_kind, l.source_id, bp.block_id AS holder, l.kind, l.target, l.sole FROM block_links l
+       LEFT JOIN block_property_values v ON l.source_kind = 'value' AND v.id = l.source_id
+       LEFT JOIN block_properties bp ON bp.id = v.property_id`,
+  )
+    .map(r => {
+      const source = r.source_kind === 'value' ? `a value of ${r.holder}` : `${r.source_kind} ${stamps.has(r.source_id) ? 'a stamp' : r.source_id}`
+      return `${source}: ${r.kind} ${r.target}${r.sole === 1 ? ' (sole)' : ''}`
+    })
+    .sort()
   // A list's view (V1), as the file names it.
   const views = all<Record<string, unknown>>(
     'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ORDER BY 1',
@@ -178,6 +190,7 @@ function snapshot(db: Database) {
     views,
     trails,
     queries,
+    links,
     trash,
     positions,
     widths,

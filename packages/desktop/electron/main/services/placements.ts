@@ -160,10 +160,10 @@ export function ftsPhrase(value: string): string {
  * is left out here. Binds two `?`: the target, twice.
  */
 export const VALUE_BLOCKS_MENTIONING_SQL =
-  'SELECT w.id FROM blocks w ' +
-  "WHERE instr(w.content, '[[id:' || ? || ']') > 0 AND w.id != ? " +
-  'AND w.id NOT IN (SELECT block_id FROM trash) ' +
-  'AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = w.id)'
+  'SELECT w.source_id FROM block_links w ' +
+  "WHERE w.target = ? AND w.kind = 'id' AND w.source_kind = 'block' AND w.source_id != ? " +
+  'AND w.source_id NOT IN (SELECT block_id FROM trash) ' +
+  'AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = w.source_id)'
 
 /**
  * Count placements of other (non-trashed) blocks whose content links to
@@ -175,15 +175,15 @@ export const VALUE_BLOCKS_MENTIONING_SQL =
  * text counts one for its (non-trashed) holder, matching "Appears as".
  */
 export function countBlockMentions(ctx: Ctx, blockId: string): number {
-  const ftsQuery = ftsPhrase(blockId)
   return countOr(
     ctx,
     0,
     `SELECT (SELECT COALESCE(SUM(MAX(1, n)), 0) FROM (
          SELECT SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END) AS n
-         FROM blocks b
+         FROM block_links l
+         JOIN blocks b ON b.id = l.source_id
          JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND ${notCode('b')}
@@ -193,7 +193,7 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
          WHERE bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
          AND bp.block_id NOT IN (SELECT block_id FROM trash))`,
     LIBRARY_BLOCK_ID,
-    ftsQuery,
+    blockId,
     blockId,
     blockId,
     blockId,
@@ -395,12 +395,11 @@ export function finishRows<
 }
 
 /**
- * Batched version of `countBlockMentions`. Issues a single FTS query
- * matching any of the target ids, then attributes mentions by parsing
- * each matching block's content for `[[id:…]]` references. For a list
- * of N target ids this replaces N FTS queries — a measurable win for
- * the Library load path, where N is the number of direct children, and
- * the reason the per-row version must not creep back into these loops.
+ * Batched version of `countBlockMentions`: the links to every target in
+ * one lookup of `block_links` (EA5), where it matched the targets in the
+ * full-text index and parsed each matching text. For a list of N target
+ * ids this replaces N lookups, the reason the per-row version must not
+ * creep back into these loops.
  *
  * Semantics match the per-id helper: each *placement* of a mentioning
  * block contributes one to the target's count, regardless of how many
@@ -416,64 +415,39 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
   if (blockIds.length === 0) {
     return counts
   }
-  // Block ids are uuids — alphanumerics + dashes — so no FTS escaping
-  // beyond the surrounding double quotes is needed.
-  const idTerms = blockIds.map((id) => `"${id}"`).join(' OR ')
-  const targetSet = new Set(blockIds)
-
-  let rows: unknown[][]
-  try {
-    rows = rawAll(
-      ctx,
-      `SELECT b.id, b.content, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count
-         FROM blocks b
-         JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         AND ${notCode('b')}
-         GROUP BY b.id
-       UNION ALL
-       SELECT b.id, b.content, COUNT(bpv.id)
-         FROM blocks b
-         JOIN block_property_values bpv ON bpv.ref_block_id = b.id
-         JOIN block_properties bp ON bp.id = bpv.property_id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         AND bp.block_id NOT IN (SELECT block_id FROM trash)
-         AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = b.id)
-         GROUP BY b.id`,
-      LIBRARY_BLOCK_ID,
-      idTerms,
-      idTerms,
-    )
-  } catch {
-    // A malformed FTS expression yields zeroed counts rather than an error;
-    // reference badges are decoration, never a reason to fail a listing.
-    return counts
-  }
-
+  const targets = JSON.stringify(blockIds)
+  // Each block that links to a target, by its places outside the Library
+  // (one at least), and a value's block by the values that hold it.
+  const rows = rawAll(
+    ctx,
+    `SELECT l.target, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count
+       FROM block_links l
+       JOIN blocks b ON b.id = l.source_id
+       JOIN placements p ON p.block_id = b.id
+       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind = 'id' AND l.source_kind = 'block'
+       AND b.id != l.target
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND ${notCode('b')}
+       GROUP BY l.target, b.id
+     UNION ALL
+     SELECT l.target, COUNT(bpv.id)
+       FROM block_links l
+       JOIN blocks b ON b.id = l.source_id
+       JOIN block_property_values bpv ON bpv.ref_block_id = b.id
+       JOIN block_properties bp ON bp.id = bpv.property_id
+       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind = 'id' AND l.source_kind = 'block'
+       AND b.id != l.target
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND bp.block_id NOT IN (SELECT block_id FROM trash)
+       AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = b.id)
+       GROUP BY l.target, b.id`,
+    LIBRARY_BLOCK_ID,
+    targets,
+    targets,
+  )
   for (const raw of rows) {
-    const [mentioningId, content, placementCount] = raw as [string, string, number]
-    const alreadyCounted = new Set<string>()
-    let pos = 0
-    for (;;) {
-      const idx = content.indexOf('[[id:', pos)
-      if (idx === -1) break
-      const start = idx + 5
-      const end = content.indexOf(']', start)
-      if (end === -1) break
-      const referenced = content.slice(start, end)
-      if (
-        referenced !== mentioningId &&
-        targetSet.has(referenced) &&
-        !alreadyCounted.has(referenced)
-      ) {
-        alreadyCounted.add(referenced)
-        const current = counts.get(referenced)
-        if (current !== undefined) counts.set(referenced, current + placementCount)
-      }
-      pos = end + 1
-    }
+    const [target, placementCount] = raw as [string, number]
+    counts.set(target, (counts.get(target) ?? 0) + placementCount)
   }
   return counts
 }

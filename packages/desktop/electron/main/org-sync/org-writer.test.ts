@@ -3,6 +3,7 @@
 // drives the services, then renders through the writer and in full, and
 // holds the two equal; a seeded random walk then mixes the same operations.
 
+import { linkRows } from '../../../test-support/link-rows.js'
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -715,6 +716,9 @@ describe('a random walk over the same operations', () => {
         check(`step ${n}`)
       }
       expect(clipboardSteps).toBeGreaterThan(100)
+      // And the links table kept through all of it, as a parse of every text reads them (EA5).
+      const links = linkRows(ctx.db)
+      expect(links.table).toEqual(links.texts)
     })
   }, 120_000)
 })

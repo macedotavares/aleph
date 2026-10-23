@@ -11,6 +11,7 @@ import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { formatOrgTimestamp } from '@aleph/org'
 import { DB_FILENAME, openDatabase } from './db/index.js'
+import { registerIndexFunctions } from './db/links.js'
 import { hashText } from './org-file-state.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderWorkspace } from './org-sync/sync.js'
@@ -230,6 +231,8 @@ describe('in a session', () => {
     // A write no trigger heard, made through another connection: the check
     // that follows each flush writes it.
     const other = new Sqlite(join(ctx.indexDir!, DB_FILENAME))
+    // Every connection that writes the index registers what its triggers call.
+    registerIndexFunctions(other)
     other.prepare("UPDATE blocks SET content = 'A, renamed unheard' WHERE id = ?").run(A)
     other.close()
     vi.spyOn(console, 'error').mockImplementation(() => {})

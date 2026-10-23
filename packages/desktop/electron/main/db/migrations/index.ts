@@ -18,8 +18,10 @@ import { v9 } from './v9.js'
 import { v10 } from './v10.js'
 import { v11 } from './v11.js'
 import { v12 } from './v12.js'
+import { v13 } from './v13.js'
+import { registerIndexFunctions } from '../links.js'
 
-const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12]
+const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13]
 
 /** The version this build's index has once every migration has run. */
 export const INDEX_VERSION = BASELINE_VERSION + MIGRATIONS.length
@@ -35,8 +37,13 @@ export class IndexVersionMismatch extends Error {
   }
 }
 
-/** Create the baseline in an empty index, then run what comes after it. */
+/**
+ * Create the baseline in an empty index, then run what comes after it. Every
+ * connection that writes the index comes through here, so here it registers
+ * the functions the index's triggers call (`../links.ts`).
+ */
 export function runMigrations(db: Database): void {
+  registerIndexFunctions(db)
   let version = db.pragma('user_version', { simple: true }) as number
   if (version === 0) {
     const tables = db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").pluck().get() as number
