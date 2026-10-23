@@ -24,7 +24,6 @@ export function CommandPalette({
   useOverlayLeave(backdropRef)
 
   const shown = useMemo(() => matchActions(actions, query), [actions, query])
-  useEffect(() => setSelected(0), [query])
   useEffect(() => {
     inputRef.current?.focus()
   }, [])
@@ -71,7 +70,15 @@ export function CommandPalette({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
+            // The best match is selected with the text that finds it, in the
+            // same update. Reset by an effect, a later and lower update, the
+            // hover the pointer resting over the list had made could land
+            // after it: Enter then read a row past the end and did nothing
+            // (e2e/collapse-all.spec.ts, 1 run in 6).
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setSelected(0)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault()
