@@ -4022,6 +4022,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `block_search_queries` | a search node's query JSON |
 | `block_views` | a list's view: its sort, its group's field, whether it hides done tasks (V1) |
 | `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
+| `block_links` | every link a block's text, a value's text and a search node's query name, by target: `[[id:]]`, `[[ref:]]`, `[[file:]]` and the query's names, with whether the text is that one link whole (a stand-in, a file node); kept by triggers that call `aleph_links` and `aleph_query_targets`, which every connection that writes the index registers. Who links to a block is a lookup in it (EA5) |
 | `org_preamble` | the lines before the first heading |
 | `trash` | trashed block IDs and when, and for a row held with a trashed block, that block (`root_id`); their rows stay across opens, and a rebuild loads them from `.aleph/trash.org` (EA4, §8.1) |
 | `graph_node_positions` | graph layout; survives the rebuild |

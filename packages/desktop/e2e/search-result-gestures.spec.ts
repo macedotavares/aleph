@@ -72,7 +72,9 @@ test('a tree gesture on a search result rings the bell and changes nothing', asy
     const finder = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Finder$/ }) }).first()
     await finder.locator('.outline-item-toggle').first().click()
     const results = finder.locator('.outline-item-children .block-editor-input')
-    await expect(results).toHaveText(['apple one', 'apple two'])
+    // Written the same minute: the later row first, as a search lists rows
+    // changed together (EA5, the order its index gives).
+    await expect(results).toHaveText(['apple two', 'apple one'])
     await page.waitForTimeout(1500)
     const before = headings(ws.dir)
 
@@ -89,7 +91,7 @@ test('a tree gesture on a search result rings the bell and changes nothing', asy
     for (const [key, target, at] of cases) {
       await caret(page, target(), at)
       expect(await rings(page, key), `${key} at ${at}`).toBe(true)
-      await expect(results).toHaveText(['apple one', 'apple two'])
+      await expect(results).toHaveText(['apple two', 'apple one'])
     }
 
     // The row below the expanded search node can't merge up into its last

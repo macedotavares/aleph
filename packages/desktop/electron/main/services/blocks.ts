@@ -79,7 +79,7 @@ import {
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarOrder, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
-import { lookupBeatsWalk } from './candidates.js'
+import { countUpTo, planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -978,7 +978,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
         WHERE b.id NOT IN (SELECT block_id FROM trash)
           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
           AND ${notDateOrNumberValue('b')}
-        ORDER BY b.updated_at DESC
+        ORDER BY b.updated_at DESC, b.rowid DESC
         LIMIT 40`,
     )
     .pluck()
@@ -1984,11 +1984,12 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
   // A block tagged with a tag that extends this one counts as its (T7),
   // once however many it carries. Its carriers are looked up first when they
   // are few, and the walk in update order finds them when most rows carry
-  // it (`lookupBeatsWalk`, EA5).
+  // it (`planning.lookupCap`, EA5).
   const TAGS = '(bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?))'
-  const carriers = db.prepare(`SELECT COUNT(*) FROM block_tags bt WHERE ${TAGS}`).pluck().get(tag, tag) as number
-  const from = lookupBeatsWalk(db, carriers, 200)
-    ? `FROM (SELECT DISTINCT bt.block_id AS id FROM block_tags bt WHERE ${TAGS}) c CROSS JOIN blocks b ON b.id = c.id`
+  const carriersSql = `SELECT DISTINCT bt.block_id AS id FROM block_tags bt WHERE ${TAGS}`
+  const cap = planning.lookupCap(db, 200)
+  const from = countUpTo(db, carriersSql, [tag, tag], cap) <= cap
+    ? `FROM (${carriersSql}) c CROSS JOIN blocks b ON b.id = c.id`
     : 'FROM blocks b'
   const tagged = from === 'FROM blocks b' ? `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND ${TAGS}) AND ` : ''
   const rawResults = rawRows(
@@ -2006,7 +2007,7 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
              LIMIT 1
          )
          WHERE ${tagged}b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY b.updated_at DESC
+         ORDER BY b.updated_at DESC, b.rowid DESC
          LIMIT 200`,
     // The placeholders in the statement's order: the candidates' tag, the
     // ordering clause's Library, then the walk's tag.

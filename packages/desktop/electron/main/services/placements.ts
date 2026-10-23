@@ -188,10 +188,10 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND ${notCode('b')}
          GROUP BY b.id))
-       + (SELECT COUNT(*) FROM block_property_values bpv
+       + (SELECT COUNT(*) FROM (${VALUE_BLOCKS_MENTIONING_SQL}) vm
+         CROSS JOIN block_property_values bpv ON bpv.ref_block_id = vm.source_id
          JOIN block_properties bp ON bp.id = bpv.property_id
-         WHERE bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
-         AND bp.block_id NOT IN (SELECT block_id FROM trash))`,
+         WHERE bp.block_id NOT IN (SELECT block_id FROM trash))`,
     LIBRARY_BLOCK_ID,
     blockId,
     blockId,

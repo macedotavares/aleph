@@ -562,6 +562,13 @@ Takes E11, E9, E10, and E2's whole lists.
 - **A collapse renders its row.** The collapse state moves from a context
   every row reads (`contexts/CollapseContext.tsx`) to a store each row
   subscribes to by its key.
+- **Counts kept by what changed** (moved here from EA5, 2026-10-23): a
+  tag's count of the rows carrying it or a tag extending it, and a block's
+  count of its places, which the search's "in more than one place" reads.
+  EA5 found the first read by an index on `block_tags(tag)` already, its
+  cost every carrier of the tag, which grows with the tag's use; the
+  second has no index to read. A count kept on write takes the change
+  set's tags and placements, so it lands here.
 - **A check on the change sets.** With `ALEPH_VERIFY_CHANGES=1`, set in e2e,
   each write's change set is checked against a diff of the tables it
   touched, as `ALEPH_VERIFY_ORG_WRITES` checks the writer: a write path whose

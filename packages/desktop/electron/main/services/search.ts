@@ -14,6 +14,7 @@ import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
+import { countUpTo, planning } from './candidates.js'
 import { liveAmong } from './library-filing.js'
 
 // ---------------------------------------------------------------------------
@@ -409,6 +410,21 @@ function linksToSql(target: string, params: string[]): string {
 /** A placement of the bound block sits under `b`. Binds one `?`. */
 const PARENT_OF_SQL = 'EXISTS (SELECT 1 FROM placements rp WHERE rp.parent_id = b.id AND rp.block_id = ?)'
 
+/** Every block under the bound one, through any placement. Binds one `?`. */
+const BELOW_SQL =
+  'WITH RECURSIVE below(id) AS (' +
+  'SELECT block_id FROM placements WHERE parent_id = ? ' +
+  'UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id' +
+  ') SELECT id FROM below'
+
+/** Every block above the bound one, through any placement. Binds one `?`. */
+const ABOVE_SQL =
+  'WITH RECURSIVE above(id) AS (' +
+  'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ' +
+  'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
+  'WHERE p.parent_id IS NOT NULL' +
+  ') SELECT id FROM above'
+
 /**
  * Every placement counts, clones included — a clone is the block itself
  * (decided 2026-09-25). Pins under Favorites need no exclusion: Favorites
@@ -425,21 +441,10 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
       return PARENT_OF_SQL
     case 'descendant-of':
       params.push(target)
-      return (
-        'b.id IN (WITH RECURSIVE below(id) AS (' +
-        'SELECT block_id FROM placements WHERE parent_id = ? ' +
-        'UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id' +
-        ') SELECT id FROM below)'
-      )
+      return `b.id IN (${BELOW_SQL})`
     case 'ancestor-of':
       params.push(target)
-      return (
-        'b.id IN (WITH RECURSIVE above(id) AS (' +
-        'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ' +
-        'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
-        'WHERE p.parent_id IS NOT NULL' +
-        ') SELECT id FROM above)'
-      )
+      return `b.id IN (${ABOVE_SQL})`
     case 'links-to':
       return linksToSql(target, params)
     case 'linked-from':
@@ -491,6 +496,121 @@ function partOfSql(target: string, params: string[], depth?: number): string {
     ') SELECT id FROM parts)'
   )
 }
+
+// ---------------------------------------------------------------------------
+// Candidates (EA5, docs/plans/ea5-statements-that-read-what-they-need.md)
+// ---------------------------------------------------------------------------
+
+/** The blocks a clause can look up, every match among them, and their bindings. */
+interface CandidateSource {
+  sql: string
+  params: unknown[]
+}
+
+/**
+ * The candidate sets a query can start from: one for the filter itself, or
+ * for each clause of its top-level All, each holding every block the query
+ * matches. A clause under Any or Not narrows nothing, and neither does one
+ * no index serves (an exact text, a shape, Not a kind): the walk in update
+ * order reads those.
+ */
+function candidateSources(node: FilterNode, meaning?: MeaningResolution): CandidateSource[] {
+  if (node.kind === 'all') return node.children.flatMap((c) => candidateSources(c, meaning))
+  const source = candidateSource(node, meaning)
+  return source === null ? [] : [source]
+}
+
+function candidateSource(node: FilterNode, meaning?: MeaningResolution): CandidateSource | null {
+  switch (node.kind) {
+    case 'tag': {
+      const { op, tags } = tagFilterParts(node)
+      if ((op !== 'has-any' && op !== 'has-all') || tags.length === 0) return null
+      // Every block that has all of them carries the first.
+      const named = op === 'has-any' ? tags : [tags[0]!]
+      const marks = named.map(() => '?').join(', ')
+      return {
+        sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks}) OR tag IN (SELECT tag FROM tag_lineage WHERE ancestor IN (${marks}))`,
+        params: [...named, ...named],
+      }
+    }
+    case 'property':
+      // Every op but "is not set" needs the field filled.
+      if (node.propertyId === undefined || node.propertyId === null || node.op === 'not-exists') return null
+      return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id = ?', params: [node.propertyId] }
+    case 'relation':
+      return relationCandidates(node.relation, node.target, node.depth)
+    case 'text': {
+      const trimmed = node.text.trim()
+      if (node.exact === true || trimmed === '') return null
+      const words = ftsWords(trimmed)
+      return {
+        sql:
+          'SELECT b.id AS id FROM blocks b WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) ' +
+          'UNION SELECT b.id FROM blocks b WHERE b.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)',
+        params: [words, words],
+      }
+    }
+    case 'task':
+      return {
+        sql: node.state === 'any' ? 'SELECT id FROM blocks WHERE task_state IS NOT NULL' : 'SELECT id FROM blocks WHERE task_state = ?',
+        params: node.state === 'any' ? [] : [node.state],
+      }
+    case 'block-kind': {
+      if (!(KIND_FILTERS as readonly string[]).includes(node.is)) return null
+      const column = (CONTENT_KIND_FILTERS as readonly string[]).includes(node.is) ? 'type' : 'kind'
+      return { sql: `SELECT id FROM blocks WHERE ${column} = ?`, params: [node.is] }
+    }
+    case 'time': {
+      const params: string[] = []
+      const where = timeSql(node, params)
+      return { sql: `SELECT b.id AS id FROM blocks b WHERE ${where}`, params }
+    }
+    case 'meaning':
+      return { sql: 'SELECT value AS id FROM json_each(?)', params: [JSON.stringify(meaning?.ids.get(node) ?? [])] }
+    default:
+      return null
+  }
+}
+
+/** The blocks a relation to `target` can hold, each looked up from it. */
+function relationCandidates(relation: SearchRelation, target: string, depth?: number): CandidateSource | null {
+  switch (relation) {
+    case 'child-of':
+      return { sql: 'SELECT block_id AS id FROM placements WHERE parent_id = ?', params: [target] }
+    case 'parent-of':
+      return { sql: 'SELECT parent_id AS id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', params: [target] }
+    case 'descendant-of':
+      return { sql: BELOW_SQL, params: [target] }
+    case 'ancestor-of':
+      return { sql: ABOVE_SQL, params: [target] }
+    case 'links-to':
+      return { sql: LINKING_SQL, params: [target] }
+    case 'linked-from':
+      return {
+        sql: "SELECT target AS id FROM block_links WHERE source_kind = 'block' AND source_id = ? AND kind = 'id'",
+        params: [target],
+      }
+    case 'references':
+      // Mentioned in, cloned in, used as a value in: the panel's three groups.
+      return {
+        sql:
+          `${LINKING_SQL} UNION SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ` +
+          'UNION SELECT bp.block_id FROM block_property_values bpv CROSS JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ? ' +
+          `UNION SELECT bp.block_id FROM (${VALUE_BLOCKS_MENTIONING_SQL}) vm CROSS JOIN block_property_values bpv ON bpv.ref_block_id = vm.source_id ` +
+          'CROSS JOIN block_properties bp ON bp.id = bpv.property_id',
+        params: [target, target, target, target, target],
+      }
+    case 'part-of': {
+      const params: string[] = []
+      // The clause's own walk, as a set of ids: `b.id IN (…)` without the test.
+      const where = partOfSql(target, params, depth)
+      return { sql: where.slice('b.id IN ('.length, -1), params }
+    }
+  }
+}
+
+/** The blocks whose text links to the bound one. Binds one `?`. */
+const LINKING_SQL = "SELECT source_id AS id FROM block_links WHERE target = ? AND kind = 'id' AND source_kind = 'block'"
 
 /** Every word, each a prefix, in the global search's FTS form. */
 function ftsWords(text: string): string {
@@ -1082,6 +1202,22 @@ async function matchSearchQuery(
   // cuts last, so the SQL fetches up to the cap and the cut lands below.
   const fetchLimit = meaning === null ? limit : 1000
 
+  // The clause that looks up the fewest blocks, when they are fewer than
+  // the walk in update order would read, gives the candidates; the whole
+  // filter then tests each, newest first (EA5). Each set is counted no
+  // further than that.
+  const cap = planning.lookupCap(ctx.db, fetchLimit)
+  let start: CandidateSource | null = null
+  let fewest = cap + 1
+  for (const source of candidateSources(filter, meaning ?? undefined)) {
+    const n = countUpTo(ctx.db, source.sql, source.params, cap)
+    if (n < fewest) {
+      start = source
+      fewest = n
+    }
+  }
+  const from = start === null ? 'blocks b' : `(SELECT DISTINCT id FROM (${start.sql})) c CROSS JOIN blocks b ON b.id = c.id`
+
   // Trailing positional params: LIBRARY_BLOCK_ID for canonical-placement
   // ordering, then the limit. Excluded IDs use `IN (?, ?, ...)`.
   const exclusionPlaceholders =
@@ -1093,7 +1229,7 @@ async function matchSearchQuery(
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
                 b.task_state, b.note, b.code_header, b.template_tag
-         FROM blocks b
+         FROM ${from}
          JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
@@ -1103,18 +1239,17 @@ async function matchSearchQuery(
          WHERE b.id NOT IN (${exclusionPlaceholders})
            AND b.id NOT IN (SELECT block_id FROM trash)${SYSTEM_BLOCK_EXCLUSION_SQL}
            AND (${whereSql})
-         ORDER BY b.updated_at DESC
+         ORDER BY b.updated_at DESC, b.rowid DESC
          LIMIT ?`
 
-  // Final binding order: LIBRARY id (anchors canonical-placement ordering
-  // — the `(parent_id = ?) DESC` sort is what makes a block's Library
-  // placement win over any other, so the result row's placement is the
-  // canonical one), then excluded ids, then the filter params, then the
-  // limit. The wrapper places `?` at the start (LIBRARY) and at the end
-  // (limit), with the IN list and filter expression in between — the
-  // binding list has to mirror that ordering exactly.
-  const bound: (string | number)[] = []
-  bound.push(LIBRARY_BLOCK_ID) // first ? in JOIN ordering clause
+  // Final binding order: the candidates' ids, when the read starts from
+  // them; LIBRARY id (anchors canonical-placement ordering — the
+  // `(parent_id = ?) DESC` sort is what makes a block's Library placement
+  // win over any other, so the result row's placement is the canonical
+  // one), then excluded ids, then the filter params, then the limit. The
+  // binding list has to mirror the statement's order exactly.
+  const bound: unknown[] = [...(start?.params ?? [])] // the candidates' ?s come first
+  bound.push(LIBRARY_BLOCK_ID) // then the ? in the JOIN ordering clause
   for (const id of excluded) {
     bound.push(id)
   }

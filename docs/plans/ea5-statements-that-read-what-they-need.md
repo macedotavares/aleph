@@ -140,7 +140,8 @@ paths and holds the results equal.
   index on `block_tags(tag, block_id)` makes each count a range of the
   index. The lineage stays a view: it walks the tags alone, a few hundred
   rows. Counts kept on write come back only if the index falls short at a
-  million blocks (EA15 measures).
+  million blocks (EA15 measures). (Revised while building, see As built:
+  the index was there, and the counts kept on write went to EA6.)
 - **Clippings**: `list_clipping_ids` scans `blocks`; a partial index on
   quotes with a clip place lists them.
 - **File nodes**: `list_file_nodes` reads every text; `block_links` with
@@ -188,3 +189,51 @@ docs, and EA5 ticked in the roadmap.
 ## Questions
 
 None: the stage changes how statements read, and no answer the user sees.
+
+## As built (2026-10-23)
+
+- **The links table** as planned (migrations v13 and v14, the second its
+  index by kind), with `[[ref:` links as a kind of their own, since a ref
+  wrapper is a stand-in. About thirty sites read it, the list above, and
+  the full-text queries left are the text searches themselves: Cmd+F, the
+  @ menu, a search's words, unlinked mentions by name. A block's count and
+  its Mentioned in read links by `[[id:]]` alone, where the single count
+  matched the id anywhere in a text.
+- **Liveness** asked per id (`livenessOf`) by the filing at every gesture,
+  the Library's listing, a delete's decision and the dissolve. The trail
+  graph's reader keeps the walk: it reads every block anyway, and asking
+  per node waits for a reader that walks from a frontier.
+- **Search** starts from the clause that looks up the fewest blocks, each
+  set counted no further than the point where the walk in update order
+  reads fewer (`planning.lookupCap`, √(limit × blocks), `candidates.ts`):
+  tags, fields, every relation, words, tasks, kinds, times and meaning
+  (migration v16 indexes the kind, a task's state, when a block was made
+  and when a task was done). A tag's page chooses the same way. The order
+  breaks ties by rowid, newest first, as the walk's index does, so the two
+  reads give the same rows in the same order.
+- **Found by the stage's test**: References' Mentioned in, its field
+  holders and the definitions joined by name to their blocks were read in
+  an order SQLite chose to save a sort or by a guess, walking `blocks` or
+  every value; each now reads its lookup first (`CROSS JOIN`). The @ menu
+  matched tag names on every block and set apart Date and Number values by
+  reading every value; it gathers candidates by its indexes, the tag names
+  read off `block_tags(tag)` one at a time, and asks the second of the
+  block at hand. A block's template copies have a partial index (v15, with
+  clippings and the files they name).
+- **Counts**: the index on `block_tags(tag)` was there, so a tag's count
+  reads every carrier of the tag, through an index; that grows with the
+  tag's use. Kept on write, a count takes the change sets' tags, so it went
+  to EA6, with a block's count of places, which no index holds (the
+  search's "in more than one place" walks).
+- **Statistics left out**: the planner without them takes an index as
+  selective, which every statement here needs. With `ANALYZE` from a
+  sample, six of the scan test's gestures turned to scans; with the joins
+  pinned, two still did (the field holders' lookup by value, a field
+  clause).
+- **Tests**: `db/links.test.ts`; the random walk ends with the table equal
+  to a parse of every text, and the kept index holds the same links as a
+  rebuild; `statement-scans.test.ts`, the stage's test, 28 gestures, two
+  of them allowed the walk; `services/search-candidates.test.ts`, 44
+  queries read both ways; the e2e specs of each surface after each step,
+  through a build kept apart (`E2E_APP`).
+

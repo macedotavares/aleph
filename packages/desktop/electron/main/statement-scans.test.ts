@@ -1,0 +1,202 @@
+// EA5's test (docs/plans/ea5-statements-that-read-what-they-need.md): the
+// statements each gesture's services run read what they need. Every
+// statement run while a gesture's services run is recorded, its plan asked
+// of SQLite as the audit asks it (`audit.ts`), and none may read `blocks`,
+// `placements`, `block_properties` or `block_property_values` whole: a scan
+// of the table, or of an index over all of it. A partial index holds only
+// its rows, so a scan of one reads what it needs.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database, Statement } from 'better-sqlite3'
+import { openDatabase } from './db/index.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { listFileNodes } from './services/asset-links.js'
+import { addTag, getBlocksByTag, getReferenceCount, removeTag, searchBlocks } from './services/blocks.js'
+import { listClippingIds } from './services/clippings.js'
+import type { Ctx } from './services/context.js'
+import { deleteRendering } from './services/delete-rendering.js'
+import {
+  createPlacement,
+  getBlockReferences,
+  getChildren,
+  getInverseRelations,
+  isClonePlacement,
+  movePlacement,
+} from './services/placements.js'
+import { executeSearchQuery } from './services/search.js'
+import { restoreBlock } from './services/trash.js'
+import type { FilterNode } from '@aleph/shared'
+
+const TABLES = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
+const STAMP = '[2026-10-23 Fri 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const id = (n: number) => `e5000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+const HOME = '00000000-0000-0000-0000-000000000008'
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const STATUS = id(900001)
+const PARTNER = id(900002)
+const TAG_TASK = id(900011)
+const SEARCH = id(900021)
+const ROWS = 400
+
+/**
+ * A workspace a little like a used one: rows under Home that link to each
+ * other, rows that are one link whole (stand-ins), tagged rows with a field's
+ * values, a node held as a value, a file link and a search node.
+ */
+function source(): string {
+  let rows = ''
+  for (let n = 1; n <= ROWS; n++) {
+    const tags = n % 4 === 0 ? '  :task:' : ''
+    const values = n % 4 === 0 ? `:status: ${n % 8 === 0 ? 'open' : 'done'}\n` : n % 10 === 3 ? `:partner: [[id:${id(1)}][Row 1]]\n` : ''
+    const text =
+      n % 7 === 0 ? `[[id:${id(n - 1)}][Row ${n - 1}]]` : n % 5 === 0 ? `Row ${n} with [[id:${id(1)}][Row 1]] and [[file:assets/r${n}.pdf][r${n}.pdf]]` : `Row ${n}`
+    rows += `*** ${text}${tags}\n${drawer(id(n), values)}`
+    if (n % 9 === 0) rows += `**** A row under ${n}\n${drawer(id(10_000 + n))}`
+  }
+  return (
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer(HOME)}${rows}` +
+    `*** Tasks to do\n${drawer(SEARCH, ':KIND: search\n')}` +
+    `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
+    `*** task\n${drawer(TAG_TASK)}` +
+    `**** Fields\n${drawer(id(900012), ':KIND: fields\n')}***** [[ref:${STATUS}][status]]\n` +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+    `*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}` +
+    `*** partner\n${drawer(PARTNER, ':TYPE: node\n:MULTI: false\n')}`
+  )
+}
+
+/** Every statement run, once each, with the arguments of its first run. */
+const ran = new Map<string, { db: Database; args: unknown[] }>()
+let recording = false
+
+function record(): void {
+  const probe = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-scans-probe-')))
+  const proto = Object.getPrototypeOf(probe.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
+  probe.close()
+  for (const method of ['run', 'get', 'all', 'iterate']) {
+    const original = proto[method]!
+    proto[method] = function (this: Statement, ...args: unknown[]) {
+      if (recording && !ran.has(this.source)) ran.set(this.source, { db: this.database, args })
+      return original.apply(this, args)
+    }
+  }
+}
+
+/** The tables a statement's plan reads whole: by name, its aliases resolved. */
+function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<string>): string[] {
+  let plan: Array<{ detail: string }>
+  try {
+    plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>
+  } catch {
+    // A temporary table a statement made and dropped since: no plan.
+    return []
+  }
+  const aliases = new Map<string, string>()
+  for (const m of sql.matchAll(/\b(?:FROM|JOIN)\s+(?:main\.)?(\w+)(?:\s+(?:AS\s+)?(\w+))?/gi)) {
+    const table = m[1]!
+    if (!TABLES.has(table)) continue
+    aliases.set(table, table)
+    const alias = m[2]
+    if (alias !== undefined && !/^(WHERE|JOIN|ON|LEFT|INNER|CROSS|GROUP|ORDER|LIMIT|USING|WITH|SELECT|UNION|AND|OR|NOT|SET|VALUES)$/i.test(alias)) {
+      aliases.set(alias, table)
+    }
+  }
+  const out: string[] = []
+  for (const { detail } of plan) {
+    const m = /^SCAN (\w+)(?: USING (?:COVERING )?INDEX (\w+))?/.exec(detail)
+    if (m === null) continue
+    const table = aliases.get(m[1]!)
+    if (table === undefined) continue
+    if (m[2] !== undefined && partial.has(m[2])) continue
+    out.push(`${table}: ${detail}`)
+  }
+  return out
+}
+
+describe("the statements a gesture's services run", () => {
+  let dir: string
+  let ctx: Ctx
+  let partial: Set<string>
+
+  beforeAll(() => {
+    record()
+    dir = mkdtempSync(join(tmpdir(), 'aleph-scans-'))
+    const db = openDatabase(dir)
+    loadWorkspace(db, source())
+    ctx = { db, requestOrgSync: () => {} }
+    partial = new Set(
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%WHERE%'").pluck().all() as string[],
+    )
+  })
+  afterAll(() => {
+    ctx.db.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  const placementOf = (blockId: string, parentId = HOME) =>
+    ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
+
+  const search = (filter: FilterNode) => () => executeSearchQuery(ctx, SEARCH, { filter })
+
+  // A gesture marked `walks` may read blocks in the order they changed, and
+  // nothing else whole: the walk stops when its page fills, and reads fewer
+  // rows than a lookup of a clause most rows match, or of one no index
+  // serves (a block's count of places, which EA6's change sets keep).
+  const gestures: Array<[string, () => unknown, { walks?: true }?]> = [
+    ['a page', () => getChildren(ctx, HOME)],
+    ['the Library', () => getChildren(ctx, LIBRARY)],
+    ["a tag's page", () => getBlocksByTag(ctx, 'task')],
+    ["a row's count", () => getReferenceCount(ctx, id(1))],
+    ["a tag's count", () => getReferenceCount(ctx, TAG_TASK)],
+    ['references', () => getBlockReferences(ctx, id(1), 50, 0, 50, 0, 50, 0, HOME)],
+    ['inverse relations', () => getInverseRelations(ctx, id(1))],
+    ['a clone', () => isClonePlacement(ctx, placementOf(id(6)))],
+    ['tag a row', () => addTag(ctx, id(2), 'task')],
+    ['untag it', () => removeTag(ctx, id(2), 'task')],
+    ['move a row', () => movePlacement(ctx, placementOf(id(3)), HOME, 'zz')],
+    ['clone a row', () => createPlacement(ctx, id(11), id(12), 'a0')],
+    // Row 17: nothing links to it, so its delete trashes it.
+    ['delete a row', () => deleteRendering(ctx, placementOf(id(17)))],
+    ['restore it', () => restoreBlock(ctx, id(17))],
+    ['the @ menu', () => searchBlocks(ctx, 'Row 1')],
+    ['file nodes', () => listFileNodes(ctx)],
+    ['clippings', () => listClippingIds(ctx)],
+    ['search: a tag', search({ kind: 'tag', op: 'has-any', tags: ['task'] })],
+    ['search: a field', search({ kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] })],
+    ['search: links to', search({ kind: 'relation', relation: 'links-to', target: id(1) })],
+    ['search: linked from', search({ kind: 'relation', relation: 'linked-from', target: id(5) })],
+    ['search: references', search({ kind: 'relation', relation: 'references', target: id(1) })],
+    ['search: child of', search({ kind: 'relation', relation: 'child-of', target: id(9) })],
+    ['search: child of a page most rows are under', search({ kind: 'relation', relation: 'child-of', target: HOME }), { walks: true }],
+    ['search: text', search({ kind: 'text', text: 'row' })],
+    ['search: a task', search({ kind: 'task', state: 'todo' })],
+    ['search: in more than one place', search({ kind: 'shape', shape: 'multi-placed' }), { walks: true }],
+    ['search: a kind', search({ kind: 'block-kind', is: 'search' })],
+  ]
+
+  const WALK = /^blocks: SCAN \w+ USING INDEX idx_blocks_updated_at$/
+  for (const [name, gesture, how] of gestures) {
+    it(`${name} reads no table whole${how?.walks === true ? ' but blocks in the order they changed' : ''}`, async () => {
+      ran.clear()
+      recording = true
+      try {
+        await gesture()
+      } finally {
+        recording = false
+      }
+      // A gesture that ran nothing would pass for nothing.
+      expect(ran.size).toBeGreaterThan(0)
+      const scans = [...ran].flatMap(([sql, { db, args }]) =>
+        wholeScans(sql, db, args, partial)
+          .filter((scan) => how?.walks !== true || !WALK.test(scan))
+          .map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+      )
+      expect(scans).toEqual([])
+    })
+  }
+})
