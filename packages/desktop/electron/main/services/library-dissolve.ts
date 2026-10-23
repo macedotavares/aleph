@@ -49,7 +49,10 @@ function outsidePlaces(db: Database, blockId: string, live: Set<string>): Place[
 function mentioning(db: Database, blockId: string, live: Set<string>, skip: Set<string>): string[] {
   return (
     db
-      .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
+      .prepare(
+        "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
+          `AND l.source_kind = 'block' AND l.source_id != ? AND ${notCode('b')}`,
+      )
       .pluck()
       .all(blockId, blockId) as string[]
   ).filter(id => live.has(id) && !skip.has(id))

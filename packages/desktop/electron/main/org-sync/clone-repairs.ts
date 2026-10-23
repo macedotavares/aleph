@@ -79,7 +79,7 @@ export function convertSoleLinkWrappers(db: Database): void {
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          JOIN blocks parent ON parent.id = p.parent_id
-        WHERE b.content LIKE '%[[id:%'
+        WHERE b.id IN (SELECT source_id FROM block_links WHERE source_kind = 'block' AND sole = 1 AND kind IN ('id', 'ref'))
           AND b.kind IS NULL AND parent.kind IS NULL
           AND b.note = '' AND b.task_state IS NULL AND b.planning IS NULL
           AND b.template_tag IS NULL AND b.template_source_id IS NULL
@@ -96,10 +96,10 @@ export function convertSoleLinkWrappers(db: Database): void {
     .all() as Array<{ id: string; content: string; placement: string; parent: string }>
   if (candidates.length === 0) return
   // Something else naming the block: a link in any text, a saved search, a
-  // tag's task setting.
+  // tag's task setting (the links table, EA5).
   const linkedFrom = db.prepare(
-    `SELECT 1 FROM blocks WHERE id != ? AND instr(content, ?) > 0
-     UNION ALL SELECT 1 FROM block_search_queries WHERE instr(query_json, ?) > 0
+    `SELECT 1 FROM block_links WHERE target = ? AND kind = 'id' AND source_kind = 'block' AND source_id != ?
+     UNION ALL SELECT 1 FROM block_links WHERE target = ? AND kind = 'query' AND source_kind = 'query'
      UNION ALL SELECT 1 FROM tag_tasks WHERE ? IN (field_id, done_id, todo_id)
      LIMIT 1`,
   )
@@ -112,7 +112,7 @@ export function convertSoleLinkWrappers(db: Database): void {
     if (parent !== HOME_BLOCK_ID && ANCHOR_BLOCK_IDS.has(parent)) continue
     const target = soleLinkTarget(content.trim())
     if (target === null || target === id || isCalendarBlock(db, target)) continue
-    if (linkedFrom.get(id, `[[id:${id}]`, id, id) !== undefined) continue
+    if (linkedFrom.get(id, id, id, id) !== undefined) continue
     let node: string
     try {
       node = cloneTarget(ctx, parent, id, target)

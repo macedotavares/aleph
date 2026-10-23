@@ -138,59 +138,18 @@ function hasLibraryPlacement(db: Database, blockId: string): boolean {
 }
 
 /**
- * The links in every block's text, read once for a pass over the whole
- * workspace (`reconcileAllLibraryFiling`) or over many blocks
- * (`reconcileLibraryFiling`). Asked block by block, each
- * question below scans every block's text, and the load asks it of every
- * candidate: N² (docs/plans/t7-tag-inheritance.md, Scale). The pass only
- * adds and removes Library placements, so the texts hold still while it runs.
- */
-interface LinkIndex {
-  /** Target -> the blocks whose text holds `[[id:target]`, the target left out. */
-  linkedFrom: Map<string, string[]>
-  /** Target -> the untrashed blocks whose whole text is one such link to it. */
-  standIns: Map<string, string[]>
-}
-
-const ID_LINK = /\[\[id:([^\][]*)\]/g
-
-function readLinkIndex(db: Database): LinkIndex {
-  const rows = db
-    .prepare(
-      'SELECT id, content, id IN (SELECT block_id FROM trash) AS trashed FROM blocks ' +
-        `WHERE instr(content, '[[id:') > 0 AND ${notCode('blocks')}`,
-    )
-    .all() as Array<{ id: string; content: string; trashed: number }>
-  const linkedFrom = new Map<string, string[]>()
-  const standIns = new Map<string, string[]>()
-  const push = (map: Map<string, string[]>, key: string, id: string) => {
-    const list = map.get(key)
-    if (list) list.push(id)
-    else map.set(key, [id])
-  }
-  for (const row of rows) {
-    const targets = new Set<string>()
-    for (const m of row.content.matchAll(ID_LINK)) if (m[1] !== row.id) targets.add(m[1]!)
-    for (const t of targets) push(linkedFrom, t, row.id)
-    const sole = parseOrgLink(row.content.trim())?.uuid
-    if (sole !== undefined && targets.has(sole) && row.trashed === 0) push(standIns, sole, row.id)
-  }
-  return { linkedFrom, standIns }
-}
-
-/**
  * The rows that stand for `blockId`: blocks whose whole content is one link
  * to it (a wrapper, which holds children of its own under a clone, or a
  * second rendering). Each of their places is a place of the block.
  */
-export function standIns(db: Database, blockId: string, links?: LinkIndex): string[] {
-  if (links !== undefined) return links.standIns.get(blockId) ?? []
-  const rows = statement(
+export function standIns(db: Database, blockId: string): string[] {
+  return statement(
     db,
-    "SELECT id, content FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 " +
-      `AND id != ? AND id NOT IN (SELECT block_id FROM trash) AND ${notCode('blocks')}`,
-  ).all(blockId, blockId) as Array<{ id: string; content: string }>
-  return rows.filter(r => parseOrgLink(r.content.trim())?.uuid === blockId).map(r => r.id)
+    "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
+      "AND l.source_kind = 'block' AND l.sole = 1 AND l.source_id != ? " +
+      `AND l.source_id NOT IN (SELECT block_id FROM trash) AND ${notCode('b')}`,
+    PLUCK,
+  ).all(blockId, blockId) as string[]
 }
 
 /**
@@ -205,11 +164,10 @@ export function placesOutsideLibrary(
   live: Set<string> = liveBlocks(db),
   exceptPlacementId: string | null = null,
   withStandIns = true,
-  links?: LinkIndex,
 ): number {
   const parentsOf = statement(db, 'SELECT id, parent_id FROM placements WHERE block_id = ?')
   let count = 0
-  for (const id of withStandIns ? [blockId, ...standIns(db, blockId, links)] : [blockId]) {
+  for (const id of withStandIns ? [blockId, ...standIns(db, blockId)] : [blockId]) {
     for (const p of parentsOf.all(id) as Array<{ id: string; parent_id: string | null }>) {
       if (p.id === exceptPlacementId || p.parent_id === null) continue
       if (p.parent_id === LIBRARY_BLOCK_ID || p.parent_id === FAVORITES_BLOCK_ID) continue
@@ -229,14 +187,19 @@ function hasReferencePlaceOutside(db: Database, blockId: string, live: Set<strin
   return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
 }
 
+/** The blocks whose text links to it, code left out (`block_links`, EA5). */
+function linkingTo(db: Database, blockId: string): string[] {
+  return statement(
+    db,
+    "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
+      `AND l.source_kind = 'block' AND l.source_id != ? AND ${notCode('b')}`,
+    PLUCK,
+  ).all(blockId, blockId) as string[]
+}
+
 /** Some live block's content links to it. */
-function linkedFromContent(db: Database, blockId: string, live: Set<string>, links?: LinkIndex): boolean {
-  if (links !== undefined) return (links.linkedFrom.get(blockId) ?? []).some(id => live.has(id))
-  const rows = db
-    .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
-    .pluck()
-    .all(blockId, blockId) as string[]
-  return rows.some(id => live.has(id))
+function linkedFromContent(db: Database, blockId: string, live: Set<string>): boolean {
+  return linkingTo(db, blockId).some(id => live.has(id))
 }
 
 /**
@@ -244,12 +207,10 @@ function linkedFromContent(db: Database, blockId: string, live: Set<string>, lin
  * from inside goes wherever the subtree goes, so it keeps nothing alive.
  */
 function mentionedFromOutside(db: Database, blockId: string, live: Set<string>): boolean {
+  const rows = linkingTo(db, blockId).filter(id => live.has(id))
+  if (rows.length === 0) return false
   const below = subtreeOf(db, blockId)
-  const rows = db
-    .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
-    .pluck()
-    .all(blockId, blockId) as string[]
-  return rows.some(id => live.has(id) && !below.has(id))
+  return rows.some(id => !below.has(id))
 }
 
 /** Every row under it, at any depth, through any placement. */
@@ -304,9 +265,11 @@ function isReferenced(db: Database, blockId: string, live: Set<string>): boolean
     blockId,
   ) as number
   if (values > 0) return true
-  const searches = statement(db, 'SELECT block_id FROM block_search_queries WHERE instr(query_json, ?) > 0', PLUCK).all(
-    blockId,
-  ) as string[]
+  const searches = statement(
+    db,
+    "SELECT source_id FROM block_links WHERE target = ? AND kind = 'query' AND source_kind = 'query'",
+    PLUCK,
+  ).all(blockId) as string[]
   if (searches.some(id => live.has(id))) return true
   // A trail's question names its two ends (TQ3).
   const trails = statement(db, 'SELECT block_id FROM block_trails WHERE ? IN (from_id, to_id)', PLUCK).all(blockId) as string[]
@@ -342,14 +305,14 @@ function removeLibraryPlacement(db: Database, blockId: string): void {
  * Bring one node's Library entry in line with the rule. Adds or removes the
  * Library placement; never trashes and never moves anything to Home.
  */
-function reconcileOne(db: Database, blockId: string, live: Set<string>, links?: LinkIndex): void {
+function reconcileOne(db: Database, blockId: string, live: Set<string>): void {
   if (filedApart(db, blockId) || isTrashed(db, blockId)) return
   const filed = hasLibraryPlacement(db, blockId)
   if (isTagged(db, blockId)) {
     if (!filed) addLibraryPlacement(db, blockId)
     return
   }
-  const outside = placesOutsideLibrary(db, blockId, live, null, true, links)
+  const outside = placesOutsideLibrary(db, blockId, live, null, true)
   if (outside >= 2) {
     if (!filed) addLibraryPlacement(db, blockId)
     return
@@ -371,7 +334,7 @@ function reconcileOne(db: Database, blockId: string, live: Set<string>, links?: 
   // orphan. A node with no placement at all that something links to (a
   // stand-in included) is filed: that is how a link target the loader
   // rebuilt gets written.
-  if (!filed && linkedFromContent(db, blockId, live, links)) {
+  if (!filed && linkedFromContent(db, blockId, live)) {
     const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
     if (placed === 0) addLibraryPlacement(db, blockId)
   }
@@ -379,21 +342,20 @@ function reconcileOne(db: Database, blockId: string, live: Set<string>, links?: 
 
 /**
  * After a change to where `blockIds` sit or what they carry: each one, and
- * the node each stands in for. Given more than one, the links are read once
- * for them all (`readLinkIndex`): asked per block, each question read every
- * block's text, so deleting a tag with many carriers cost the square of the
- * workspace (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+ * the node each stands in for. Each question is a lookup of the links
+ * table (EA5), so many blocks cost what each one does: asked of the texts,
+ * deleting a tag with many carriers cost the square of the workspace
+ * (docs/plans/p3-tag-changes-without-a-row-per-block.md).
  */
 export function reconcileLibraryFiling(ctx: Ctx, ...blockIds: string[]): void {
   const { db } = ctx
   const live = liveBlocks(db)
-  const links = blockIds.length > 1 ? readLinkIndex(db) : undefined
   const seen = new Set<string>()
   for (const id of blockIds) {
     for (const target of [id, standInTarget(db, id)]) {
       if (target === null || seen.has(target)) continue
       seen.add(target)
-      reconcileOne(db, target, live, links)
+      reconcileOne(db, target, live)
     }
   }
 }
@@ -435,13 +397,12 @@ export function reconcileAllLibraryFiling(db: Database): void {
         'id IN (SELECT block_id FROM block_tags) OR ' +
         'id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1) OR ' +
         'id IN (SELECT block_id FROM placements WHERE parent_id = ?) OR ' +
-        "id IN (SELECT substr(content, 6, 36) FROM blocks WHERE content LIKE '[[id:%') OR " +
+        "id IN (SELECT target FROM block_links WHERE kind = 'id' AND source_kind = 'block' AND sole = 1) OR " +
         'id NOT IN (SELECT block_id FROM placements))',
     )
     .pluck()
     .all(LIBRARY_BLOCK_ID) as string[]
-  const links = readLinkIndex(db)
-  for (const id of candidates) reconcileOne(db, id, live, links)
+  for (const id of candidates) reconcileOne(db, id, live)
 }
 
 /**
