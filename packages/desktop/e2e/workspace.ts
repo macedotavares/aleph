@@ -25,19 +25,24 @@ export const APP = process.env['E2E_APP'] ?? resolve(
 //
 // `ALEPH_VERIFY_ORG_WRITES` makes every save also render the whole file and
 // compare (P2, docs/plans/p2-saves-write-what-changed.md); a difference goes
-// in the index folder's `org-write-divergence.log`, which fails the spec
-// when the workspace closes.
-const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1' } as Record<string, string>
+// in the index folder's `org-write-divergence.log`. `ALEPH_VERIFY_CHANGES`
+// holds every change set against a diff of the tables (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md); a name one missed
+// goes in `change-set-misses.log`. Either fails the spec when the workspace
+// closes.
+const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_VERIFY_CHANGES: '1' } as Record<string, string>
 
-/** What the writer's check found, read before the index folder goes. */
+/** What the checks found, read before the index folder goes. */
 function divergences(userData: string): string {
   const root = join(userData, 'workspaces')
   if (!existsSync(root)) return ''
-  return readdirSync(root)
-    .map(key => join(root, key, 'org-write-divergence.log'))
-    .filter(existsSync)
-    .map(file => readFileSync(file, 'utf8'))
-    .join('')
+  const found = (log: string, says: string) =>
+    readdirSync(root)
+      .map(key => join(root, key, log))
+      .filter(existsSync)
+      .map(file => `${says}:\n${readFileSync(file, 'utf8')}`)
+      .join('')
+  return found('org-write-divergence.log', 'a save differed from a full render') + found('change-set-misses.log', 'a change set missed what a write changed')
 }
 
 export interface Workspace {
@@ -105,12 +110,12 @@ export async function launchWith(org: string): Promise<Workspace> {
       await ws.app.close().catch(() => {})
       const found = divergences(userData)
       rmSync(dir, { recursive: true, force: true })
-      if (found !== '') throw new Error(`a save differed from a full render:\n${found}`)
+      if (found !== '') throw new Error(found)
     },
     reopen: async () => {
       await ws.app.close().catch(() => {})
       const found = divergences(userData)
-      if (found !== '') throw new Error(`a save differed from a full render:\n${found}`)
+      if (found !== '') throw new Error(found)
       rmSync(join(userData, 'workspaces'), { recursive: true, force: true })
       const { next, page } = await start()
       ws.app = next

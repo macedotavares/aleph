@@ -23,7 +23,7 @@ import {
   type WorkspaceSettings,
 } from '@aleph/shared'
 import { linkOffer, linkPreview } from '../link-preview.js'
-import { asWindow } from './graph-changed.js'
+import { asWindow, sendChangeSet } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
@@ -134,8 +134,19 @@ export function registerIpc(deps: IpcDeps): void {
     )
   })
 
+  // What a call's writes changed goes to every window as one change set once
+  // the call is done (EA6, ./graph-changed.ts), a call that throws included:
+  // what it wrote before it threw stays written.
   const invokeChannel = (channel: string, given: Record<string, unknown>): unknown =>
-    auditCall(channel, given, () => runChannel(channel, given))
+    auditCall(channel, given, () => {
+      let out: unknown
+      try {
+        out = runChannel(channel, given)
+      } finally {
+        if (!(out instanceof Promise)) sendChangeSet()
+      }
+      return out instanceof Promise ? out.finally(sendChangeSet) : out
+    })
 
   const runChannel = (channel: string, given: Record<string, unknown>): unknown => {
     const handler = HANDLERS[channel]

@@ -27,7 +27,8 @@ import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { notifyGraphChanged } from './ipc/graph-changed.js'
+import { notifyGraphChanged, sendEverything, setChangeSource } from './ipc/graph-changed.js'
+import { ChangeSets } from './change-sets.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { hashText, leftOut, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
@@ -126,6 +127,8 @@ interface OpenWorkspace {
   flush: () => void
   /** The writer of the index open now: a reload builds a new index, and a new writer. */
   writer: () => OrgWriter
+  /** The record of what the writes change, for the windows (EA6), new with each index too. */
+  changes: () => ChangeSets
   /** The folder's copies beside the index open now (V2), new with each index too. */
   copies: () => WorkspaceCopies
   /** The watch on what the trash holds (EA4), new with each index too. */
@@ -257,6 +260,13 @@ export function createWorkspaceSession(
     // the open's own writes are in the file already.
     let writer = new OrgWriter(db)
     writer.install()
+    // And for the windows, which hear what each write changed (EA6). Every
+    // change set is held against a diff of the tables with the e2e
+    // harness's ALEPH_VERIFY_CHANGES.
+    const changesLog = process.env['ALEPH_VERIFY_CHANGES'] === '1' ? join(dir, 'change-set-misses.log') : null
+    let changes = new ChangeSets(db, changesLog)
+    changes.install()
+    setChangeSource(changes)
     // And heard for the folder's copies (V2): positions and widths a second
     // after their last change. The trash file follows each save (EA4).
     let copies = new WorkspaceCopies(db, dirname(orgPath))
@@ -496,7 +506,7 @@ export function createWorkspaceSession(
         ours = full.written
       }
       const trash = trashForReload(ours)
-      const changes = changedSections(scanSections(base), scanSections(theirs))
+      const sections = changedSections(scanSections(base), scanSections(theirs))
       if (history !== null) {
         // Aleph's last save first, then the file as found.
         history.commitPending()
@@ -507,6 +517,7 @@ export function createWorkspaceSession(
       // must be closed first; a text that won't load leaves it as it was.
       cancel()
       writer.uninstall()
+      changes.uninstall()
       trashHeld.uninstall()
       // Positions and widths still waiting reach their files, which the
       // reload then reconciles.
@@ -524,6 +535,9 @@ export function createWorkspaceSession(
         }
         writer = new OrgWriter(db)
         writer.install()
+        changes = new ChangeSets(db, changesLog)
+        changes.install()
+        setChangeSource(changes)
         copies = new WorkspaceCopies(db, dirname(orgPath))
         copies.install()
         trashFile = new TrashFile(db, dirname(orgPath))
@@ -538,6 +552,9 @@ export function createWorkspaceSession(
       db = opened.db
       writer = new OrgWriter(db)
       writer.install()
+      changes = new ChangeSets(db, changesLog)
+      changes.install()
+      setChangeSource(changes)
       copies = new WorkspaceCopies(db, dirname(orgPath))
       copies.install()
       trashFile = new TrashFile(db, dirname(orgPath))
@@ -562,10 +579,13 @@ export function createWorkspaceSession(
       scheduleIdleCheck()
       console.log(
         `[org] reloaded from the file in ${Math.round(performance.now() - start)} ms` +
-          ` (${changes.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+          ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
       )
-      onReload({ changed: [...changes.blocks], headings: changes.blocks.size, conflicts })
-      notifyGraphChanged()
+      onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts })
+      // The index was built whole: its change set names everything, until
+      // EA11 reloads by heading (docs/plans/ea6-every-write-says-what-it-changed.md,
+      // question 1).
+      sendEverything()
       // The phone's snapshot follows the file, as it follows a save (M2).
       snapshots.saved()
       return 'reloaded'
@@ -787,6 +807,7 @@ export function createWorkspaceSession(
       cancel,
       flush,
       writer: () => writer,
+      changes: () => changes,
       copies: () => copies,
       trashHeld: () => trashHeld,
       snapshots,
@@ -797,6 +818,8 @@ export function createWorkspaceSession(
     // A snapshot of another file than the one the index holds (an edit made
     // while Aleph was closed) is written again.
     void snapshots.opened()
+    // A window open across the switch reads everything; one that loads reads it anyway.
+    sendEverything()
   }
 
   function finalSave(): void {
@@ -833,6 +856,7 @@ export function createWorkspaceSession(
     flush()
     const { ctx, release, semantic, history } = current
     const writer = current.writer()
+    const changes = current.changes()
     const copies = current.copies()
     const trashHeld = current.trashHeld()
     // The final save scheduled an idle check; the index it would read is
@@ -852,6 +876,8 @@ export function createWorkspaceSession(
       // The folder's copies, last, while the index is still open.
       copies.close()
       writer.uninstall()
+      setChangeSource(null)
+      changes.uninstall()
       trashHeld.uninstall()
       ctx.db.close()
     } catch (err) {

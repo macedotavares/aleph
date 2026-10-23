@@ -1,0 +1,499 @@
+// EA6's change sets (docs/plans/ea6-every-write-says-what-it-changed.md): each
+// write names what it changed. The org writer's cases and its random walk
+// (`test-support/writer-workspace.ts`) run with the writer's triggers on, as
+// in the app, and after each step two things hold:
+//
+// - the triggers recorded every row the step wrote, by the check the app
+//   runs under ALEPH_VERIFY_CHANGES: a diff of the tables, mapped by plain
+//   code (`change-set-check.ts`);
+// - what a window shows of every live block, read through the services the
+//   window calls, changed only where the change set says: a list, a row, its
+//   counts and marks, its fields, its References and inverse relations, a
+//   tag's page, the trash, the definitions, the tags' settings.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
+import {
+  DIRECTOR,
+  DONE,
+  HOME,
+  MENTION,
+  NOTE_TAG,
+  PERSON,
+  PROJECT,
+  SCENARIOS,
+  SEARCH,
+  SOURCE,
+  STATUS,
+  STEP,
+  TASK,
+  TODO,
+  WRITE,
+  seeded,
+  walkOps,
+  type Check,
+} from '../../test-support/writer-workspace.js'
+import { openDatabase } from './db/index.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { OrgWriter } from './org-sync/org-writer.js'
+import { ChangeSets, type ChangeSetBody } from './change-sets.js'
+import { TrashHeldWatch } from './services/trash-held.js'
+import type { Ctx } from './services/context.js'
+import {
+  addTag,
+  addTagProperty,
+  createBlock,
+  getBlockProperties,
+  getBlocksByTag,
+  getOrCreateDate,
+  getPropertyDefinitions,
+  removePropertyValue,
+  removeTagProperty,
+  renameTag,
+  setTaskState,
+  updatePropertyDefinition,
+  updateTagPropertyRequired,
+} from './services/blocks.js'
+import { getBlockReferences, getChildrenOf, getInverseRelations, movePlacement } from './services/placements.js'
+import { listTrashEntries } from './services/trash-view.js'
+import { listTagColors } from './services/tag-colors.js'
+import { getTagExtends, setTagExtends } from './services/tag-extends.js'
+import { canTick, getTagTask, setTagTask } from './services/tag-tasks.js'
+import { getClippingsTag } from './services/tag-clippings.js'
+import { getTagChildTag } from './services/tag-children.js'
+import { setBlockView } from './services/views.js'
+import { setBlockKind, setSearchQuery } from './services/search.js'
+import { restoreBlock, trashBlock } from './services/trash.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-change-sets-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** The index as a session holds it: the writer's triggers, the trash's watch and the change sets, the check on. */
+function session(): { ctx: Ctx; changes: ChangeSets; misses: () => string } {
+  const writer = new OrgWriter(db)
+  writer.install()
+  writer.render()
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  const log = join(dir, 'change-set-misses.log')
+  const changes = new ChangeSets(db, log)
+  changes.install()
+  const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+  return { ctx, changes, misses: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
+}
+
+// --- What a window shows, read as the window reads it ------------------------
+
+interface Shown {
+  live: Set<string>
+  /** Each live parent's rows, in order. */
+  lists: Map<string, string[]>
+  /** Each row by its placement: the block's, its tags, its counts and marks, its view place. */
+  rows: Map<string, { parent: string; block: string; tags: string; facts: string; view: string }>
+  /** Each block's parents. */
+  parents: Map<string, Set<string>>
+  fields: Map<string, string>
+  ticks: Map<string, boolean>
+  /** Lists of entries, each a block shown by one of its places: References, inverse relations, a tag's page. */
+  references: Map<string, Entries>
+  inverse: Map<string, Entries>
+  /** Each tag's page, by name. */
+  tagged: Map<string, Entries>
+  /** Each tag block's name. */
+  tagNames: Map<string, string>
+  /** Each tag's name to the names of the tags that extend it, itself included. */
+  extendedBy: Map<string, Set<string>>
+  /** The trash's entries, and each entry's row: its block's, and its counts. */
+  trash: { shown: string; rows: Map<string, { block: string; facts: string }> }
+  definitions: string
+  tagSettings: string
+  /** Each tag's task setting, and the fields and options it shows. */
+  tagTasks: Map<string, { shown: string; ids: string[] }>
+}
+
+/** A list of entries as shown, and the blocks it shows. */
+interface Entries {
+  shown: string
+  blocks: string[]
+}
+
+const ids = (entries: ReadonlyArray<{ placement: { id: string } }>) => entries.map(e => e.placement.id)
+const blocksOf = (entries: ReadonlyArray<{ block: { id: string } }>) => entries.map(e => e.block.id)
+
+function shown(ctx: Ctx): Shown {
+  const live = new Set(db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[])
+  const parents = [...live]
+  const lists = new Map<string, string[]>()
+  const rows: Shown['rows'] = new Map()
+  const parentsOf = new Map<string, Set<string>>()
+  getChildrenOf(ctx, parents).forEach((children: BlockWithPlacement[], i) => {
+    const parent = parents[i]!
+    lists.set(parent, children.map(c => c.placement.id))
+    for (const c of children) {
+      let into = parentsOf.get(c.block.id)
+      if (into === undefined) parentsOf.set(c.block.id, (into = new Set()))
+      into.add(parent)
+      rows.set(c.placement.id, {
+        parent,
+        block: JSON.stringify(c.block),
+        tags: JSON.stringify(c.tags ?? []),
+        facts: JSON.stringify([c.placementCount, c.propValueRefCount, c.referenceCount, c.isClone ?? null, c.orphan ?? null]),
+        view: JSON.stringify(c.view ?? null),
+      })
+    }
+  })
+  const fields = new Map<string, string>()
+  const ticks = new Map<string, boolean>()
+  const references = new Map<string, Entries>()
+  const inverse = new Map<string, Entries>()
+  for (const id of live) {
+    fields.set(id, JSON.stringify(getBlockProperties(ctx, id)))
+    ticks.set(id, canTick(db, id))
+    const r = getBlockReferences(ctx, id, 1000, 0, 1000, 0, 1000, 0, null)
+    references.set(id, {
+      shown: JSON.stringify([
+        ids(r.mentionedIn),
+        r.mentionedInTotal,
+        r.clonedIn.map(c => [c.parentPlacement.id, c.clonedBlockId]),
+        r.clonedInTotal,
+        r.appearsAsProperty.map(g => [g.propertyId, ids(g.entries), g.total]),
+        ids(r.usedByTags),
+        ids(r.extendedBy),
+        ids(r.clippings),
+      ]),
+      blocks: [
+        ...blocksOf(r.mentionedIn),
+        ...r.clonedIn.map(c => c.parentBlock.id),
+        ...r.appearsAsProperty.flatMap(g => blocksOf(g.entries)),
+        ...blocksOf(r.usedByTags),
+        ...blocksOf(r.extendedBy),
+        ...blocksOf(r.clippings),
+      ],
+    })
+    const relations = getInverseRelations(ctx, id)
+    inverse.set(id, {
+      shown: JSON.stringify(relations.map(rel => [rel.name, rel.propertyIds, ids(rel.entries)])),
+      blocks: relations.flatMap(rel => blocksOf(rel.entries)),
+    })
+  }
+  const tagBlocks = db
+    .prepare(`SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash)`)
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; content: string }>
+  const names = new Set([...(db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]), ...tagBlocks.map(t => t.content)])
+  const tagged = new Map(
+    [...names].map(name => {
+      const page = getBlocksByTag(ctx, name)
+      return [name, { shown: JSON.stringify(ids(page)), blocks: blocksOf(page) }]
+    }),
+  )
+  const extendedBy = new Map<string, Set<string>>()
+  for (const { tag, ancestor } of db.prepare('SELECT tag, ancestor FROM tag_lineage').all() as Array<{ tag: string; ancestor: string }>) {
+    let into = extendedBy.get(ancestor)
+    if (into === undefined) extendedBy.set(ancestor, (into = new Set()))
+    into.add(tag)
+  }
+  return {
+    live,
+    lists,
+    rows,
+    parents: parentsOf,
+    fields,
+    ticks,
+    references,
+    inverse,
+    tagged,
+    tagNames: new Map(tagBlocks.map(t => [t.id, t.content])),
+    extendedBy,
+    trash: trashShown(ctx),
+    definitions: JSON.stringify(getPropertyDefinitions(ctx)),
+    tagSettings: JSON.stringify([listTagColors(ctx), tagBlocks.map(t => [getTagExtends(ctx, t.id), getTagChildTag(ctx, t.id)]), getClippingsTag(ctx)]),
+    tagTasks: new Map(
+      tagBlocks.map(t => {
+        const task = getTagTask(ctx, t.id)
+        return [t.id, { shown: JSON.stringify(task), ids: task.fields.flatMap(f => [f.id, ...f.options.map(o => o.id)]) }]
+      }),
+    ),
+  }
+}
+
+function trashShown(ctx: Ctx): Shown['trash'] {
+  const entries = listTrashEntries(ctx)
+  return {
+    shown: JSON.stringify(entries.map(e => [e.ids, e.trashedAt, e.entry.placement.id])),
+    rows: new Map(
+      entries.map(e => [e.entry.block.id, { block: JSON.stringify(e.entry.block), facts: JSON.stringify([e.entry.placementCount, e.entry.referenceCount]) }]),
+    ),
+  }
+}
+
+/**
+ * What a window would show wrongly after landing `changes`: each difference
+ * between `before` and `after` that the change set doesn't name, by the
+ * kinds that land it (docs/plans/ea6-every-write-says-what-it-changed.md,
+ * The window lands change sets).
+ */
+function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): string[] {
+  if (changes?.all === true) return []
+  const c = changes ?? { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [] }
+  const has = (xs: ReadonlyArray<string | null>, id: string | null) => xs.includes(id)
+  const global = (g: ChangeSet['globals'][number]) => c.globals.includes(g)
+  // A row's counts and marks are read again for a block named in any of these.
+  const facts = (id: string) => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.fields, id) || has(c.tags, id)
+  // A tag's carriers: its page and its count, for a tag that took or lost a
+  // carrier, or one extending it, or its settings.
+  const carriers = (name: string) =>
+    global('tag-settings') ||
+    c.tagNames.some(n => n === name || before.extendedBy.get(name)?.has(n) === true || after.extendedBy.get(name)?.has(n) === true)
+  const tagOf = (id: string) => after.tagNames.get(id) ?? before.tagNames.get(id)
+  // An entry shows its block by one of its places, which the block's row
+  // brings, and a tag's page keeps its entries newest first: a list of
+  // entries changed with an entry's places or its row is named so.
+  const entryMoved = (was: Entries, is: Entries) => [...was.blocks, ...is.blocks].some(id => has(c.places, id) || has(c.blocks, id))
+  const out: string[] = []
+  const both = [...after.live].filter(id => before.live.has(id))
+
+  for (const parent of both) {
+    const was = before.lists.get(parent) ?? []
+    const is = after.lists.get(parent) ?? []
+    if (JSON.stringify(was) !== JSON.stringify(is) && !has(c.lists, parent)) out.push(`the rows under ${parent}`)
+  }
+  const rowsOf = (parent: string) =>
+    [before, after].flatMap(s => (s.lists.get(parent) ?? []).map(placement => JSON.parse(s.rows.get(placement)!.block).id as string))
+  for (const [placement, is] of after.rows) {
+    const was = before.rows.get(placement)
+    if (was === undefined || was.parent !== is.parent || !before.live.has(is.parent)) continue
+    const block = JSON.parse(is.block).id as string
+    if (was.block !== is.block && !has(c.blocks, block)) out.push(`the row of ${block}: ${was.block} → ${is.block}`)
+    if (was.tags !== is.tags && !has(c.tags, block)) out.push(`the tags of ${block}`)
+    if (was.facts !== is.facts && !facts(block)) {
+      const tag = tagOf(block)
+      if (tag === undefined || !carriers(tag)) out.push(`the counts and marks of ${block}: ${was.facts} → ${is.facts}`)
+    }
+    // A list whose view sorts, filters or groups is read whole when one of
+    // its rows changes, since the row may move in it.
+    if (was.view !== is.view && !has(c.lists, is.parent) && !rowsOf(is.parent).some(id => has(c.blocks, id) || has(c.fields, id) || has(c.tags, id))) {
+      out.push(`the view place of ${block} under ${is.parent}`)
+    }
+  }
+  const fieldsNamed = (id: string) => has(c.fields, id) || has(c.tags, id) || global('definitions') || global('tag-settings')
+  // A list landing brings its open rows' lists, a level at a time: what a
+  // row has from where it is (the Calendar's years, months and days) comes
+  // with a list named above it.
+  const listAbove = (id: string): boolean => {
+    let level = new Set([id])
+    for (let depth = 0; depth < 4 && level.size > 0; depth++) {
+      const up = new Set<string>()
+      for (const at of level) for (const s of [before, after]) for (const p of s.parents.get(at) ?? []) up.add(p)
+      if ([...up].some(p => has(c.lists, p) || has(c.places, p))) return true
+      level = up
+    }
+    return false
+  }
+  for (const id of both) {
+    if (before.fields.get(id) !== after.fields.get(id) && !fieldsNamed(id)) out.push(`the fields of ${id}: ${before.fields.get(id)} → ${after.fields.get(id)}`)
+    if (before.ticks.get(id) !== after.ticks.get(id) && !fieldsNamed(id) && !facts(id) && !listAbove(id)) out.push(`whether ${id} can be ticked`)
+    const references = [before.references.get(id)!, after.references.get(id)!] as const
+    if (references[0].shown !== references[1].shown) {
+      const tag = tagOf(id)
+      const named =
+        has(c.refs, id) || has(c.places, id) || has(c.lists, id) || (tag !== undefined && carriers(tag)) || entryMoved(...references)
+      if (!named) out.push(`the References of ${id}: ${references[0].shown} → ${references[1].shown}`)
+    }
+    const inverse = [before.inverse.get(id)!, after.inverse.get(id)!] as const
+    if (inverse[0].shown !== inverse[1].shown && !has(c.refs, id) && !global('definitions') && !entryMoved(...inverse)) {
+      out.push(`the inverse relations of ${id}`)
+    }
+  }
+  for (const [name, is] of after.tagged) {
+    const was = before.tagged.get(name)
+    if (was !== undefined && was.shown !== is.shown && !carriers(name) && !entryMoved(was, is)) out.push(`the page of #${name}`)
+  }
+  if (before.trash.shown !== after.trash.shown && !global('trash')) out.push('the trash')
+  for (const [id, is] of after.trash.rows) {
+    const was = before.trash.rows.get(id)
+    if (was === undefined) continue
+    if (was.block !== is.block && !has(c.blocks, id)) out.push(`the trash's row of ${id}`)
+    if (was.facts !== is.facts && !facts(id)) out.push(`the counts of the trash's row of ${id}`)
+  }
+  if (before.definitions !== after.definitions && !global('definitions')) out.push('the definitions')
+  if (before.tagSettings !== after.tagSettings && !global('tag-settings')) out.push("the tags' settings")
+  // A tag's task setting shows its fields' definitions and their options.
+  for (const [id, is] of after.tagTasks) {
+    const was = before.tagTasks.get(id)
+    if (was === undefined || was.shown === is.shown || global('tag-settings') || global('definitions')) continue
+    const named = (shown: string) => has(c.blocks, shown) || has(c.lists, shown) || has(c.places, shown)
+    if (![...was.ids, ...is.ids].some(named)) out.push(`the task setting of ${id}`)
+  }
+  return out
+}
+
+/** A `check` that drains after each step, and holds both checks; and what the steps' change sets were. */
+function checking(ctx: Ctx, changes: ChangeSets, misses: () => string): { check: Check; sent: ChangeSetBody[] } {
+  let before = shown(ctx)
+  const sent: ChangeSetBody[] = []
+  const check = (label: string) => {
+    const body = changes.drain()
+    if (body !== null) sent.push(body)
+    const missed = misses()
+    if (missed !== '') expect.fail(`${label}: the change set missed rows the step wrote\n${missed}`)
+    const after = shown(ctx)
+    const wrong = unnamed(before, after, body)
+    if (wrong.length > 0) expect.fail(`${label}: a window would show wrongly\n  ${wrong.join('\n  ')}\nchange set: ${JSON.stringify(body)}`)
+    before = after
+  }
+  return { check, sent }
+}
+
+describe('a change set names what each write changed', () => {
+  for (const [name, run] of SCENARIOS) {
+    it(name, () => {
+      const { ctx, changes, misses } = session()
+      run(ctx, checking(ctx, changes, misses).check)
+    })
+  }
+
+  it('names nothing for a write that changes nothing', () => {
+    const { ctx, changes } = session()
+    // The open's own writes are the writer's: nothing is pending.
+    expect(changes.drain()).toBeNull()
+    db.prepare('UPDATE blocks SET content = content, updated_at = updated_at WHERE id = ?').run(STEP)
+    db.prepare('UPDATE placements SET position = position WHERE block_id = ?').run(STEP)
+    expect(changes.drain()).toBeNull()
+    // A day found, where a day made writes.
+    getOrCreateDate(ctx, 2026, 9, 30)
+    expect(changes.drain()).toBeNull()
+    // A write rolled back leaves nothing either.
+    expect(() =>
+      db.transaction(() => {
+        db.prepare("UPDATE blocks SET content = 'gone' WHERE id = ?").run(STEP)
+        throw new Error('rolled back')
+      })(),
+    ).toThrow('rolled back')
+    expect(changes.drain()).toBeNull()
+  })
+
+  it('records a row written twice before a drain once, and the write goes through', () => {
+    const { ctx, changes } = session()
+    setBlockKind(ctx, STEP, 'code')
+    setBlockKind(ctx, STEP, null)
+    expect(changes.drain()!.blocks).toContain(STEP)
+  })
+
+  it('names a trashed block, its parents and children, what it links to, and its tags', () => {
+    const { ctx, changes } = session()
+    setTaskState(ctx, MENTION, 'todo')
+    changes.drain()
+    trashBlock(ctx, MENTION)
+    const body = changes.drain()!
+    expect(body.globals).toContain('trash')
+    expect(body.blocks).toContain(MENTION)
+    expect(body.lists).toContain(HOME)
+    // Its mention of Ana no longer counts.
+    expect(body.refs).toContain(PERSON)
+    restoreBlock(ctx, MENTION)
+    expect(changes.drain()!.refs).toContain(PERSON)
+  })
+
+  it("names a stand-in's target when the stand-in moves, or takes a row", () => {
+    const { ctx, changes } = session()
+    // A row whose text is one link to Ana, whole: one of Ana's places.
+    const standIn = createBlock(ctx, `[[id:${PERSON}][Ana]]`, null, PROJECT, 'zz')
+    expect(changes.drain()!.places).toContain(PERSON)
+    movePlacement(ctx, standIn.placement.id, HOME, 'zz')
+    expect(changes.drain()!.places).toContain(PERSON)
+    // With a row under it, it is a row holding a link, and no place.
+    createBlock(ctx, 'under it', null, standIn.block.id, 'a0')
+    expect(changes.drain()!.places).toContain(PERSON)
+  })
+
+  it('names a search node whose query changed, and a list whose view changed', () => {
+    const { ctx, changes } = session()
+    setSearchQuery(ctx, 'fd000000-0000-4000-a000-000000000009', { filter: { kind: 'relation', target: PERSON } } as never)
+    expect(changes.drain()!.queries).toEqual(['fd000000-0000-4000-a000-000000000009'])
+    setBlockView(ctx, HOME, { sort: { by: 'created', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+    expect(changes.drain()!.lists).toContain(HOME)
+  })
+
+  it("names a tag's carriers, and the carriers of the tags extending it, when its fields change", () => {
+    const { ctx, changes } = session()
+    addTag(ctx, STEP, 'note')
+    changes.drain()
+    updateTagPropertyRequired(ctx, 'task', STATUS, true)
+    const body = changes.drain()!
+    // #task's own carrier, and #note's, which extends it.
+    expect(body.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
+    expect(body.globals).toEqual(expect.arrayContaining(['tag-settings', 'definitions']))
+  })
+})
+
+/**
+ * The walk's length. Each step reads all a window could show of every live
+ * block, about 15 ms at 600 steps: `ALEPH_WALK_STEPS` walks further, as
+ * after a change to what a change set names (2,000 steps took 70 s,
+ * 2026-10-23).
+ */
+const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 600)
+
+describe("a random walk over the writer's operations, and the rest of a change set's kinds", () => {
+  it(`${STEPS} steps, each change set naming what its step changed`, async () => {
+    const { ctx, changes, misses } = session()
+    const { check } = checking(ctx, changes, misses)
+    const random = seeded()
+    const { ops, at, pick } = walkOps(ctx, random)
+    const live = () =>
+      db
+        .prepare(
+          'SELECT b.id FROM blocks b WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.kind IS NULL ' +
+            "AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT LIKE '00000000-%' " +
+            'AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id != ?) ORDER BY b.rowid',
+        )
+        .pluck()
+        .all(TAGS_BLOCK_ID) as string[]
+    ops.push(
+      () => trashBlock(ctx, pick(live())),
+      () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
+      () => setTagTask(ctx, TASK, random() < 0.5 ? null : { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO }),
+      () => setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', target: pick(live()) } } as never),
+      () =>
+        setBlockView(
+          ctx,
+          pick([HOME, ...live()]),
+          random() < 0.3
+            ? null
+            : { sort: { by: 'field', propertyId: STATUS, desc: random() < 0.5 }, groupPropertyId: random() < 0.5 ? DIRECTOR : null, hideDone: random() < 0.5, showFields: random() < 0.5 ? [DIRECTOR] : null, showPath: false },
+        ),
+      () => {
+        const values = db.prepare('SELECT id FROM block_property_values ORDER BY rowid').pluck().all() as string[]
+        if (values.length > 0) removePropertyValue(ctx, pick(values))
+      },
+      () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
+      () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+      () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'task', DIRECTOR),
+    )
+    for (at.n = 0; at.n < STEPS; at.n++) {
+      // A statement's native memory goes back when the process yields.
+      if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+      try {
+        pick(ops)()
+      } catch {
+        // A refused operation changes nothing, or rolls back what it began.
+      }
+      check(`step ${at.n}`)
+    }
+  }, 300_000)
+})

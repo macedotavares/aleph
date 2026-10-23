@@ -136,8 +136,16 @@ describe('the phone’s captures', () => {
     // Saved at once: the index stays in step with the file, no mark left behind the save.
     await sleep(50)
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
-    // Heard as a write another window made: each window reads again what it shows.
-    expect(sent).toContainEqual({ channel: GRAPH_CHANGED_CHANNEL, payload: { from: [-1] } })
+    // Heard as a write another window made: each window reads again what it
+    // shows, the new row and its day's list among it (EA6).
+    expect(sent).toContainEqual({
+      channel: GRAPH_CHANGED_CHANNEL,
+      payload: expect.objectContaining({
+        from: [-1],
+        blocks: expect.arrayContaining([FIRST]),
+        lists: expect.arrayContaining([idOf(s, '2026-10-20 Tuesday')]),
+      }),
+    })
   })
 
   it('deletes a file only once the save that carries its capture is written', async () => {

@@ -1,0 +1,42 @@
+// What the writes changed (EA6, docs/plans/ea6-every-write-says-what-it-changed.md).
+//
+// The main process records each write's rows by temporary triggers, and
+// sends what a call's writes changed to every window once the call is done,
+// or once the writes made outside a call are: a filed capture, a reload. A
+// window reads the rows by id. Besides the blocks whose own rows changed, a
+// change set names the blocks whose counts and marks changed with them: a
+// trashed block's parents and the blocks it links to, a stand-in's target, a
+// tag's carriers when its fields change.
+
+/** What is read whole when it changes: the trash's list, the definitions, the tags' settings. */
+export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings'
+
+/** What one or more writes changed. Ids by kind. */
+export interface ChangeSet {
+  /** One more for each change set the main process sends. */
+  seq: number
+  /** The windows whose calls wrote; empty for the main process's own. */
+  from: number[]
+  /** Blocks whose own row changed: text, kind, task, note, other names, times. */
+  blocks: string[]
+  /** Parents whose child lists or views changed; null for the roots. */
+  lists: (string | null)[]
+  /** Blocks whose places changed: a placement, a stand-in's, a parent trashed or restored. */
+  places: string[]
+  /** Blocks whose tags changed. */
+  tags: string[]
+  /** The tags they took or lost, and the tags whose carriers or schema changed. */
+  tagNames: string[]
+  /** Holders whose fields changed: a value, a field, a hidden field, a tag's fields or lineage. */
+  fields: string[]
+  /**
+   * Blocks whose references changed: a link to them, a value naming them, a
+   * place or the trash of a block linking to them. A file link names its path.
+   */
+  refs: string[]
+  /** Search nodes and trails whose question changed. */
+  queries: string[]
+  globals: ChangeSetGlobal[]
+  /** The index was built again (a reload from the file): read everything. */
+  all?: true
+}

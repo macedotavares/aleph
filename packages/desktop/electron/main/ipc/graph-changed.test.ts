@@ -1,0 +1,102 @@
+// What every window hears of the writes (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md): a call's writes as one
+// change set when it is done, numbered and naming its window; the writes made
+// outside a call in a microtask; nothing for writes that changed nothing; and
+// everything after a load.
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChangeSet } from '@aleph/shared'
+import type { ChangeSetBody } from '../change-sets.js'
+
+const sent: ChangeSet[] = []
+vi.mock('electron', () => ({
+  BrowserWindow: { getAllWindows: () => [{ webContents: { send: (_channel: string, changes: ChangeSet) => sent.push(changes) } }] },
+}))
+
+const { asWindow, notifyGraphChanged, sendChangeSet, sendEverything, setChangeSource } = await import('./graph-changed.js')
+
+const body = (blocks: string[]): ChangeSetBody => ({
+  blocks,
+  lists: [],
+  places: [],
+  tags: [],
+  tagNames: [],
+  fields: [],
+  refs: [],
+  queries: [],
+  globals: [],
+})
+
+/** A source that drains what the test wrote since the last drain. */
+let written: string[] = []
+const write = (id: string) => {
+  written.push(id)
+  notifyGraphChanged()
+}
+
+beforeEach(() => {
+  sent.length = 0
+  written = []
+  setChangeSource({
+    drain: () => {
+      const out = written.length === 0 ? null : body(written)
+      written = []
+      return out
+    },
+  })
+})
+
+describe('the change sets every window hears', () => {
+  it("sends a call's writes as one change set when it is done, naming its window", () => {
+    asWindow(7, () => {
+      write('a')
+      write('b')
+      sendChangeSet()
+    })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ from: [7], blocks: ['a', 'b'] })
+    const seq = sent[0]!.seq
+    asWindow(8, () => {
+      write('c')
+      sendChangeSet()
+    })
+    expect(sent[1]).toMatchObject({ seq: seq + 1, from: [8], blocks: ['c'] })
+  })
+
+  it('sends the writes made outside a call in a microtask, naming no window', async () => {
+    write('a')
+    expect(sent).toHaveLength(0)
+    await Promise.resolve()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ from: [], blocks: ['a'] })
+  })
+
+  it('sends nothing for a call that wrote nothing, or wrote what was there', async () => {
+    asWindow(7, () => sendChangeSet())
+    // Told of a write the drain finds nothing of.
+    asWindow(7, () => {
+      notifyGraphChanged()
+      sendChangeSet()
+    })
+    await Promise.resolve()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('sends a call\'s writes once, though its microtask runs after it', async () => {
+    asWindow(7, () => {
+      write('a')
+      sendChangeSet()
+    })
+    await Promise.resolve()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends everything after a load, and nothing once the source has gone', async () => {
+    sendEverything()
+    expect(sent[0]).toMatchObject({ all: true, from: [], blocks: [] })
+    setChangeSource(null)
+    write('a')
+    await Promise.resolve()
+    expect(sent).toHaveLength(1)
+  })
+})

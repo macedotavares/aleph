@@ -307,3 +307,52 @@ second, through a build kept apart (`E2E_APP`):
    Your answer, 2026-10-23: kept until EA11. The reload's refresh of
    everything stays, its reason written beside it, and EA11's reload by
    heading names what it changed through the same triggers.
+
+## As built
+
+### 1. Change sets in the main process (2026-10-23)
+
+- **Recorded by row, named at the drain** (`electron/main/change-sets.ts`).
+  The triggers record what each written row names by its own columns, old
+  and new, and two facts only the moment of the write knows: a block's
+  first place or its last, and a tag block's name before a rename. The
+  drain names what changed with them, from the index as the writes left
+  it, one statement a kind: a value's holder; a trashed or restored block's
+  parents, children, links, values and tags; a stand-in's target; what a
+  block placed mentions; the rows holding a clipping's PDF; a tag's
+  carriers, and those of every tag extending it, when its fields, lineage,
+  name or task setting change; the lists whose view sorts, groups or shows
+  by a definition that changed. The plan had the triggers look these up.
+  At the drain the check holds the record against a diff row by row,
+  exactly, and a trigger looks nothing up but the two facts.
+- **The kinds**, beside the plan's: `refs` also names a file link's source,
+  whose References list the PDF's clippings, and a binding's definition,
+  whose References list its tags; `definitions` comes with a binding, since
+  each definition carries its tags, and with a change to a search its
+  values come from.
+- **What a window shows**, read through the services the window calls,
+  after each step of the writer's 19 cases and a 600-step walk, the
+  writer's operations with the trash, lineage, task settings, queries,
+  views, value removal and tag renames added (`change-sets.test.ts`;
+  `ALEPH_WALK_STEPS` walks further, and 2,000 steps passed on two seeds):
+  every difference is named by a kind that lands it. Four rules for the
+  window's map came out of it, for the second commit: an entry
+  (References, a tag's page, the Trash, inverse relations) shows its block
+  by the block's own place and row, so an entry's `places` and `blocks`
+  read its list again; a list whose view sorts, filters or groups is read
+  whole when one of its rows is named; a list landing brings its open
+  rows' lists, so what a row has from where it is (a day under the
+  Calendar can't be ticked) comes with a list named above it; and a tag's
+  task setting is read again on `definitions`, or a change to its fields'
+  and options' rows.
+- **`upTo`** on a call's answer waits for the second commit, where the
+  window reads it.
+- **The check** (`change-set-check.ts`) runs at every drain under
+  `ALEPH_VERIFY_CHANGES=1`, against the tables as the drain before left
+  them, so a write made outside a call is checked as one made in it. The
+  e2e harness sets it and fails a spec on its log: the suite passed, 704
+  specs, with it on, in 42.8 minutes.
+- **A trigger's condition** holding an OR was spliced in unparenthesized:
+  a block's kind changed twice before a drain recorded twice, and the
+  second write failed on the table's key. Each condition is parenthesized,
+  and the test changes a kind twice.

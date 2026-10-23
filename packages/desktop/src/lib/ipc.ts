@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ClearedTemplateMark, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ClearedTemplateMark, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -94,7 +94,7 @@ declare global {
       audit?: boolean
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>>
-      onGraphChanged(callback: (change: { from: number[] }) => void): () => void
+      onGraphChanged(callback: (change: ChangeSet) => void): () => void
       onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
       onNewTab(callback: () => void): () => void
       onOpenBlock(callback: (blockId: string) => void): () => void
@@ -234,8 +234,8 @@ function flush(): void {
   )
 }
 
-/** Called after any write in the main process. Returns the unsubscribe. */
-export function onGraphChanged(callback: (change: { from: number[] }) => void): () => void {
+/** What each write in the main process changed (EA6). Returns the unsubscribe. */
+export function onGraphChanged(callback: (change: ChangeSet) => void): () => void {
   return window.aleph.onGraphChanged(callback)
 }
 

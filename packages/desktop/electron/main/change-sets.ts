@@ -1,0 +1,422 @@
+// What each write changed, for the windows (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md).
+//
+// Temporary triggers, as the org writer's (`org-sync/org-writer.ts`), record
+// the ids each written row names into `temp.change_set`: its own columns, old
+// and new, and two facts only the moment of the write knows, a block's first
+// place or its last, and a tag block's name before a rename. The drain, at
+// the end of a call or of the writes made outside one (`ipc/graph-changed.ts`),
+// reads them and names what changed with them, from the index as the writes
+// left it: a value's holder, a trashed block's parents, children, links and
+// tags, a stand-in's target, the links of a block placed, a tag's carriers
+// when its fields or lineage change. A row the writes took away named its own
+// ids as it went, so the drain never needs it.
+//
+// The triggers and their table live in the connection that writes the index,
+// need no migration, and go when it closes. A rollback takes their rows with
+// it, and an update that changes no column records nothing, so a write that
+// changed nothing names nothing.
+//
+// With `ALEPH_VERIFY_CHANGES=1`, each drain is held against a diff of the
+// tables since the last one (`change-set-check.ts`).
+
+import type { Database } from 'better-sqlite3'
+import { TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
+import { statement } from './db/statements.js'
+import { ChangeSetCheck } from './change-set-check.js'
+
+/** A change set as the drain names it; the sender numbers it and names its windows. */
+export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'>
+
+/**
+ * What a trigger records, each with an id: what a written row names by its
+ * own columns.
+ */
+export type RawKind =
+  /** A block's own row. */
+  | 'block'
+  /** A block's kind or its PDF: a code block's links make no mention and no stand-in, a quote is a clipping. */
+  | 'kind'
+  /** A parent whose child list or view changed; '' for the roots. */
+  | 'list'
+  /** A block placed, moved or unplaced. */
+  | 'place'
+  /** A block that took its first place or lost its last: its tags' carriers changed. */
+  | 'placed'
+  /** A stand-in's target: a text that became one link, whole, or stopped being one. */
+  | 'places'
+  /** A block in or out of the trash. */
+  | 'trash'
+  /** A block whose tags changed. */
+  | 'tags'
+  /** A tag taken or lost. */
+  | 'tagName'
+  /** A tag whose fields changed, or a tag block's name before and after a rename. */
+  | 'tagSchema'
+  /** A tag block whose lineage or task setting changed, or which came or went under Tags. */
+  | 'tagBlock'
+  /** A block whose fields changed. */
+  | 'fields'
+  /** A value's field row: the drain names its holder. */
+  | 'value'
+  /** The node a value names. */
+  | 'valueRef'
+  /** A link's target. */
+  | 'refs'
+  /** A search node's query or a trail's question. */
+  | 'query'
+  /** A definition's settings. */
+  | 'definition'
+  /** `tag-settings`. */
+  | 'global'
+
+/** The ids recorded since the last drain, by kind. */
+export type RawChanges = Map<RawKind, Set<string>>
+
+const TABLE = 'temp.change_set'
+const EVENTS = ['insert', 'update', 'delete'] as const
+type Row = 'old' | 'new'
+
+/** One id a trigger records: an expression over the row, and when it applies. */
+interface Name {
+  kind: RawKind
+  id: string
+  when?: string
+}
+
+interface Watch {
+  table: string
+  /** What every row names, the old and the new alike. */
+  names: (r: Row) => Name[]
+  /** What an event's rows name besides. */
+  insert?: Name[]
+  update?: Name[]
+  delete?: Name[]
+}
+
+const UNDER_TAGS = (id: string) =>
+  `EXISTS (SELECT 1 FROM main.placements WHERE block_id = ${id} AND parent_id = '${TAGS_BLOCK_ID}')`
+const NO_OTHER_PLACE = (r: Row) =>
+  `NOT EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = ${r}.block_id` + (r === 'new' ? ' AND p.id != new.id)' : ')')
+
+/** The tables a window shows, and what each row names. */
+const WATCHED: readonly Watch[] = [
+  {
+    table: 'blocks',
+    names: r => [{ kind: 'block', id: `${r}.id` }],
+    update: [
+      { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
+      // A tag's name is its carriers' link to it: their fields follow it.
+      ...(['old', 'new'] as const).map(r => ({
+        kind: 'tagSchema' as const,
+        id: `${r}.content`,
+        when: `old.content IS NOT new.content AND ${UNDER_TAGS('new.id')}`,
+      })),
+    ],
+  },
+  {
+    table: 'placements',
+    names: r => [
+      { kind: 'list', id: `ifnull(${r}.parent_id, '')` },
+      { kind: 'place', id: `${r}.block_id` },
+      { kind: 'tagBlock', id: `${r}.block_id`, when: `${r}.parent_id = '${TAGS_BLOCK_ID}'` },
+    ],
+    insert: [{ kind: 'placed', id: 'new.block_id', when: NO_OTHER_PLACE('new') }],
+    update: [
+      { kind: 'placed', id: 'old.block_id', when: `old.block_id IS NOT new.block_id AND ${NO_OTHER_PLACE('old')}` },
+      { kind: 'placed', id: 'new.block_id', when: `old.block_id IS NOT new.block_id AND ${NO_OTHER_PLACE('new')}` },
+    ],
+    delete: [{ kind: 'placed', id: 'old.block_id', when: NO_OTHER_PLACE('old') }],
+  },
+  { table: 'trash', names: r => [{ kind: 'trash', id: `${r}.block_id` }] },
+  { table: 'block_tags', names: r => [{ kind: 'tags', id: `${r}.block_id` }, { kind: 'tagName', id: `${r}.tag` }] },
+  { table: 'block_properties', names: r => [{ kind: 'fields', id: `${r}.block_id` }] },
+  { table: 'block_hidden_fields', names: r => [{ kind: 'fields', id: `${r}.block_id` }] },
+  {
+    table: 'block_property_values',
+    names: r => [
+      { kind: 'value', id: `${r}.property_id` },
+      { kind: 'valueRef', id: `${r}.ref_block_id` },
+    ],
+  },
+  { table: 'block_views', names: r => [{ kind: 'list', id: `${r}.block_id` }] },
+  { table: 'block_search_queries', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
+  { table: 'block_trails', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
+  {
+    table: 'block_links',
+    names: r => [
+      { kind: 'refs', id: `${r}.target` },
+      { kind: 'places', id: `${r}.target`, when: `${r}.sole = 1 AND ${r}.source_kind = 'block' AND ${r}.kind IN ('id', 'ref')` },
+      // A row's References list the clippings of the PDF it links.
+      { kind: 'refs', id: `${r}.source_id`, when: `${r}.kind = 'file' AND ${r}.source_kind = 'block'` },
+    ],
+  },
+  { table: 'property_definitions', names: r => [{ kind: 'definition', id: `${r}.id` }] },
+  // A binding: the tag's carriers' fields, and the tags its definition's References list.
+  {
+    table: 'tag_properties',
+    names: r => [
+      { kind: 'tagSchema', id: `${r}.tag` },
+      { kind: 'refs', id: `${r}.property_id` },
+    ],
+  },
+  { table: 'tag_extends', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }, { kind: 'tagBlock', id: `${r}.parent_id` }] },
+  { table: 'tag_tasks', names: r => [{ kind: 'tagBlock', id: `${r}.tag_id` }] },
+  { table: 'tag_colors', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
+  { table: 'tag_clippings', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
+  { table: 'tag_children', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
+]
+
+/** An update's condition: a column changed. One that writes what was there records nothing. */
+function whenChanged(db: Database, table: string): string {
+  const columns = db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table) as string[]
+  return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
+}
+
+/**
+ * One insert per name. No conflict clause: an upsert's own ON CONFLICT
+ * overrides the trigger's, so the trigger checks for the row itself.
+ */
+function record({ kind, id, when }: Name): string {
+  return (
+    `INSERT INTO ${TABLE} (kind, id) SELECT '${kind}', ${id} WHERE ${id} IS NOT NULL ` +
+    (when === undefined ? '' : `AND (${when}) `) +
+    `AND NOT EXISTS (SELECT 1 FROM ${TABLE} WHERE kind = '${kind}' AND id = ${id});`
+  )
+}
+
+const triggerName = (table: string, event: string) => `change_set_${table}_${event}`
+
+/** Ids as one JSON list, for `json_each`. */
+const list = (ids: Iterable<string>) => JSON.stringify([...ids])
+
+/** The column a statement reads for ids bound as JSON, nulls left out; nothing for none. */
+function lookup(db: Database, sql: string, ids: Iterable<string>): string[] {
+  const bound = [...ids]
+  if (bound.length === 0) return []
+  return (statement(db, sql, { pluck: true }).all(list(bound)) as Array<string | null>).filter((id): id is string => id !== null)
+}
+
+const IN = 'IN (SELECT value FROM json_each(?))'
+
+/**
+ * Name what changed with the rows the triggers recorded, from the index as
+ * the writes left it. `change-sets.test.ts` holds it against what each write
+ * changed in what a window shows.
+ */
+function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
+  const get = (kind: RawKind): ReadonlySet<string> => raw.get(kind) ?? new Set()
+  const blocks = new Set(get('block'))
+  const lists = new Set(get('list'))
+  const places = new Set([...get('place'), ...get('places')])
+  const tagNames = new Set(get('tagName'))
+  const fields = new Set(get('fields'))
+  const refs = new Set(get('refs'))
+  const globals = new Set(get('global') as ReadonlySet<ChangeSetGlobal>)
+  const add = (into: Set<string>, ids: Iterable<string>) => {
+    for (const id of ids) into.add(id)
+  }
+
+  // A value names its holder, and the node it names.
+  add(fields, lookup(db, `SELECT block_id FROM block_properties WHERE id ${IN}`, get('value')))
+  const valueRefs = new Set(get('valueRef'))
+
+  // Blocks that may be stand-ins whose places changed: a block placed, a
+  // parent whose rows changed, a block whose kind changed, the trash's.
+  const standIns = new Set([...get('place'), ...get('kind'), ...[...get('list')].filter(id => id !== '')])
+
+  // A block in or out of the trash: its parents' lists, its children's
+  // places, the references of what it links to and what its values name,
+  // its tags' carriers.
+  const trashed = get('trash')
+  if (trashed.size > 0) {
+    globals.add('trash')
+    add(blocks, trashed)
+    const parents = lookup(db, `SELECT ifnull(parent_id, '') FROM placements WHERE block_id ${IN}`, trashed)
+    const children = lookup(db, `SELECT block_id FROM placements WHERE parent_id ${IN}`, trashed)
+    add(lists, parents)
+    add(places, children)
+    add(standIns, [...trashed, ...parents.filter(id => id !== ''), ...children])
+    add(refs, lookup(db, `SELECT target FROM block_links WHERE source_kind = 'block' AND source_id ${IN}`, trashed))
+    const values = statement(
+      db,
+      `SELECT v.id, v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id ${IN}`,
+      { raw: true },
+    ).all(list(trashed)) as Array<[string, string | null]>
+    add(refs, lookup(db, `SELECT target FROM block_links WHERE source_kind = 'value' AND source_id ${IN}`, values.map(v => v[0])))
+    for (const [, ref] of values) if (ref !== null) valueRefs.add(ref)
+    add(tagNames, lookup(db, `SELECT tag FROM block_tags WHERE block_id ${IN}`, trashed))
+  }
+
+  // What a value block mentions counts once for each live holder: a value
+  // naming it, or a holder trashed, changes those mentions. A block with a
+  // place mentions by its places instead, named below.
+  add(refs, valueRefs)
+  add(
+    refs,
+    lookup(
+      db,
+      `SELECT l.target FROM block_links l WHERE l.source_kind = 'block' AND l.kind = 'id' AND l.source_id ${IN} ` +
+        'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = l.source_id)',
+      valueRefs,
+    ),
+  )
+
+  // A mention counts once for each place of the block that makes it, and
+  // none from a code block's text.
+  add(
+    refs,
+    lookup(db, `SELECT target FROM block_links WHERE source_kind = 'block' AND kind = 'id' AND source_id ${IN}`, [
+      ...get('place'),
+      ...get('kind'),
+      ...trashed,
+    ]),
+  )
+
+  // A stand-in's places, and whether it has rows of its own, are its
+  // target's places (`batchPlaceCounts`).
+  add(
+    places,
+    lookup(
+      db,
+      `SELECT target FROM block_links WHERE source_kind = 'block' AND source_id ${IN} AND sole = 1 AND kind IN ('id', 'ref')`,
+      standIns,
+    ),
+  )
+
+  // A block that took its first place or lost its last: its tags count it, or stop.
+  add(tagNames, lookup(db, `SELECT tag FROM block_tags WHERE block_id ${IN}`, get('placed')))
+
+  // A clipping is listed in the References of the row it is under, and of
+  // every row holding its PDF, by its `:NOTER_DOCUMENT:` or a link: a quote
+  // made, trashed, restored, turned back or given another PDF.
+  add(refs, lookup(db, `SELECT parent_id FROM placements WHERE block_id ${IN}`, get('kind')))
+  const documents = lookup(db, `SELECT DISTINCT clip_document FROM blocks WHERE id ${IN} AND clip_document IS NOT NULL`, [
+    ...get('kind'),
+    ...get('placed'),
+    ...trashed,
+  ])
+  add(refs, lookup(db, `SELECT id FROM blocks WHERE clip_document ${IN}`, documents))
+  add(refs, lookup(db, `SELECT source_id FROM block_links WHERE kind = 'file' AND source_kind = 'block' AND target ${IN}`, documents))
+
+  // A definition changed, came or went, or a search its values come from:
+  // the definitions are read again, their tags part of them, and the lists
+  // whose view sorts, groups or shows by one.
+  const definitions = new Set(get('definition'))
+  const searchParents = lookup(db, `SELECT parent_id FROM placements WHERE block_id ${IN}`, get('query'))
+  add(
+    definitions,
+    lookup(db, `SELECT id FROM property_definitions WHERE id ${IN}`, [...blocks, ...[...lists].filter(id => id !== ''), ...searchParents]),
+  )
+  if (definitions.size > 0 || get('tagSchema').size > 0) globals.add('definitions')
+  if (definitions.size > 0) {
+    add(
+      lists,
+      lookup(
+        db,
+        'WITH d(id) AS (SELECT value FROM json_each(?)) SELECT v.block_id FROM block_views v ' +
+          'WHERE v.sort_property_id IN (SELECT id FROM d) OR v.group_property_id IN (SELECT id FROM d) ' +
+          'OR EXISTS (SELECT 1 FROM json_each(v.show_fields) f WHERE f.value IN (SELECT id FROM d))',
+        definitions,
+      ),
+    )
+  }
+
+  // A tag's fields, lineage, name or task setting, or a tag trashed or
+  // restored: its carriers' fields, and the carriers of every tag extending it.
+  const tagBlocks = new Set(get('tagBlock'))
+  add(tagBlocks, lookup(db, `SELECT block_id FROM placements WHERE parent_id = '${TAGS_BLOCK_ID}' AND block_id ${IN}`, trashed))
+  const schemas = get('tagSchema')
+  if (tagBlocks.size > 0 || schemas.size > 0) {
+    globals.add('tag-settings')
+    const named = lookup(
+      db,
+      `SELECT p.block_id FROM placements p CROSS JOIN blocks b ON b.id = p.block_id
+        WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content ${IN}`,
+      schemas,
+    )
+    const family = lookup(
+      db,
+      `WITH RECURSIVE family(id) AS (
+         SELECT value FROM json_each(?)
+         UNION SELECT e.tag_id FROM tag_extends e JOIN family f ON e.parent_id = f.id
+       ) SELECT id FROM family`,
+      [...tagBlocks, ...named],
+    )
+    add(tagNames, schemas)
+    add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, tagBlocks))
+    const names = new Set([...schemas, ...lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, family)])
+    add(fields, lookup(db, `SELECT DISTINCT block_id FROM block_tags WHERE tag ${IN}`, names))
+  }
+
+  return {
+    blocks: [...blocks],
+    lists: [...lists].map(id => (id === '' ? null : id)),
+    places: [...places],
+    tags: [...get('tags')],
+    tagNames: [...tagNames],
+    fields: [...fields],
+    refs: [...refs],
+    queries: [...get('query')],
+    globals: [...globals],
+  }
+}
+
+/**
+ * The session's record of what its writes change: installed on the
+ * connection that writes the index once the open is done, and on the new
+ * one a reload opens.
+ */
+export class ChangeSets {
+  private check: ChangeSetCheck | null = null
+
+  constructor(
+    private readonly db: Database,
+    /** Where the check writes what a change set missed; null for no check. */
+    private readonly verifyLog: string | null = null,
+  ) {}
+
+  /** Start recording. */
+  install(): void {
+    const db = this.db
+    db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID`)
+    for (const watch of WATCHED) {
+      for (const event of EVENTS) {
+        const rows: Row[] = event === 'insert' ? ['new'] : event === 'delete' ? ['old'] : ['new', 'old']
+        const names = [...rows.flatMap(r => watch.names(r)), ...(watch[event] ?? [])]
+        db.exec(
+          `CREATE TEMP TRIGGER IF NOT EXISTS ${triggerName(watch.table, event)} ` +
+            `AFTER ${event.toUpperCase()} ON main.${watch.table} ${event === 'update' ? whenChanged(db, watch.table) : ''} ` +
+            `BEGIN ${names.map(record).join(' ')} END`,
+        )
+      }
+    }
+    if (this.verifyLog !== null) this.check = new ChangeSetCheck(db, this.verifyLog)
+  }
+
+  /** Stop recording; the connection may close after. What wasn't drained goes. */
+  uninstall(): void {
+    if (!this.db.open) return
+    for (const watch of WATCHED) {
+      for (const event of EVENTS) this.db.exec(`DROP TRIGGER IF EXISTS temp.${triggerName(watch.table, event)}`)
+    }
+    this.db.exec(`DROP TABLE IF EXISTS ${TABLE}`)
+    this.check = null
+  }
+
+  /** What the writes since the last drain changed, and forget it; null when they changed nothing. */
+  drain(): ChangeSetBody | null {
+    const db = this.db
+    if (!db.open) return null
+    const rows = statement(db, `SELECT kind, id FROM ${TABLE}`, { raw: true }).all() as Array<[RawKind, string]>
+    if (rows.length > 0) statement(db, `DELETE FROM ${TABLE}`).run()
+    const raw: RawChanges = new Map()
+    for (const [kind, id] of rows) {
+      let ids = raw.get(kind)
+      if (ids === undefined) raw.set(kind, (ids = new Set()))
+      ids.add(id)
+    }
+    this.check?.compare(raw)
+    return rows.length === 0 ? null : nameWhatChanged(db, raw)
+  }
+}

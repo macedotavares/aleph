@@ -187,6 +187,11 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   (`docs/plans/p2-saves-write-what-changed.md`); `org-sync/org-writer.test.ts` holds
   each save equal to a full render: extend it, and the triggers in `org-writer.ts`,
   when the writer reads a new table. Each write records the file's hash in the index.
+  Each call's writes reach every window as one change set, what they changed by kind
+  (EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
+  triggers beside the writer's (`change-sets.ts`): a table a window shows joins
+  `WATCHED` there and `TABLES` in `change-set-check.ts`, and `change-sets.test.ts`
+  holds each change set to what a window shows.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
   opens the kept index with no load; a new build rebuilds the index from the file. A
   file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):

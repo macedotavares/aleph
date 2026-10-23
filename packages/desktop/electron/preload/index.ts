@@ -6,6 +6,7 @@
 // Everything typed lives in `src/lib/ipc.ts` on the renderer side.
 
 import { contextBridge, ipcRenderer } from 'electron'
+import type { ChangeSet } from '@aleph/shared'
 
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
@@ -25,11 +26,11 @@ const api = {
   },
 
   /**
-   * Hear about every write the main process makes, whoever made it (see
-   * `main/ipc/graph-changed.ts`). Returns the unsubscribe.
+   * Hear what every write the main process makes changed, whoever made it
+   * (EA6, `main/ipc/graph-changed.ts`). Returns the unsubscribe.
    */
-  onGraphChanged(callback: (change: { from: number[] }) => void): () => void {
-    const listener = (_e: unknown, change?: { from: number[] }) => callback(change ?? { from: [] })
+  onGraphChanged(callback: (change: ChangeSet) => void): () => void {
+    const listener = (_e: unknown, change: ChangeSet) => callback(change)
     ipcRenderer.on('aleph:graph-changed', listener)
     return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
   },

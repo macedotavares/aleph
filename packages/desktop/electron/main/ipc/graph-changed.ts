@@ -1,18 +1,23 @@
-// Tell the windows the graph changed.
+// Tell the windows what the graph's writes changed (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md).
 //
 // Every write asks the flusher to rewrite the org file (`requestOrgSync`),
-// so that call is the one place that knows the graph moved, whoever moved
-// it. A search node on screen listens for this and runs its query again
-// (docs/plans/live-search-results.md). A handler that writes several times
-// sends one message.
+// which tells this module a write was made, whoever made it. The session's
+// change sets (`../change-sets.ts`) recorded what it changed: a call's writes
+// go to every window as one change set when the call is done
+// (`./index.ts`), and the writes made outside a call (a filed capture, a
+// write after an await) in a microtask. A search node on screen listens and
+// runs its query again (docs/plans/live-search-results.md).
 //
-// The message names the windows whose calls wrote (W1,
-// docs/plans/tabs-and-windows.md): a window that didn't write refreshes
-// what it shows, since its lists don't know of a write made in another.
-// A write with no known window (one finishing after an await, the flusher's
-// own) names none, and a window refreshes for it as before, by topic.
+// A change set names the windows whose calls wrote (W1,
+// docs/plans/tabs-and-windows.md): a window that didn't write refreshes what
+// it shows, since its lists don't know of a write made in another. A write
+// with no known window (one finishing after an await, the flusher's own)
+// names none, and a window refreshes for it as before, by topic.
 
 import { BrowserWindow } from 'electron'
+import type { ChangeSet } from '@aleph/shared'
+import type { ChangeSetBody } from '../change-sets.js'
 
 /** The preload listens on the same name. */
 export const GRAPH_CHANGED_CHANNEL = 'aleph:graph-changed'
@@ -20,7 +25,18 @@ export const GRAPH_CHANGED_CHANNEL = 'aleph:graph-changed'
 /** The index reloaded from the file (LR1); the preload listens on the same name. */
 export const WORKSPACE_RELOADED_CHANNEL = 'aleph:workspace-reloaded'
 
+/** The session's record of what its writes changed: the one open now. */
+export interface ChangeSource {
+  drain(): ChangeSetBody | null
+}
+
+let source: ChangeSource | null = null
+/** The last change set's number. */
+let seq = 0
+/** A write was made since the last drain. */
 let pending = false
+/** A microtask will drain. */
+let scheduled = false
 const writers = new Set<number>()
 let current: number | null = null
 
@@ -35,14 +51,45 @@ export function asWindow<T>(webContentsId: number, fn: () => T): T {
   }
 }
 
+/** Record changes from the session's index open now, or from none. What wasn't sent goes. */
+export function setChangeSource(next: ChangeSource | null): void {
+  source = next
+  pending = false
+  writers.clear()
+}
+
+/** A write was made: what it changed goes when its call is done, or in a microtask. */
 export function notifyGraphChanged(): void {
   if (current !== null) writers.add(current)
-  if (pending) return
   pending = true
+  if (scheduled) return
+  scheduled = true
   queueMicrotask(() => {
-    pending = false
-    const from = [...writers]
-    writers.clear()
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send(GRAPH_CHANGED_CHANNEL, { from })
+    scheduled = false
+    sendChangeSet()
   })
+}
+
+/** Send what the writes since the last drain changed to every window, if they changed anything. */
+export function sendChangeSet(): void {
+  if (!pending) return
+  pending = false
+  const from = [...writers]
+  writers.clear()
+  const body = source?.drain() ?? null
+  if (body !== null) send({ ...body, seq: ++seq, from })
+}
+
+/**
+ * The index was built again, by an open or a reload from the file: every
+ * window reads everything it shows.
+ */
+export function sendEverything(): void {
+  pending = false
+  writers.clear()
+  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], all: true })
+}
+
+function send(changes: ChangeSet): void {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(GRAPH_CHANGED_CHANNEL, changes)
 }
