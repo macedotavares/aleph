@@ -1311,7 +1311,12 @@ export function useOutlinerShortcuts(
           for (let d = maxDepth; d >= 0 && targetDepth < 0; d--) {
             if (now.some((row) => row.depth === d && closes(row) !== undefined)) targetDepth = d
           }
-          if (targetDepth < 0) return
+          if (targetDepth < 0) {
+            // Every level closed already: the press is heard and refused,
+            // on the caret's row or the outline's first.
+            if (stuck.size === 0) ringRowBell(focusedRow()?.el ?? now[0]?.el)
+            return
+          }
           const keys = now.filter((row) => row.depth === targetDepth).map(closes).filter((k): k is string => k !== undefined)
           collapseKeepingFocus(keys.map((key) => ({ key, collapsed: true })))
           const folded = new Set(keys)

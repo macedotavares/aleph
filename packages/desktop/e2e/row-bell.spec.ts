@@ -26,6 +26,31 @@ function row(page: Page, title: string) {
     .first()
 }
 
+/** First with a row under it, so a level can open and close. */
+const LEVELS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** First
+**** Under the first
+*** Second
+`
+
+/** Presses `key` and says which rows rang the bell, by their text. */
+async function rang(page: Page, key: string): Promise<string[]> {
+  await page.evaluate(() => {
+    const w = window as unknown as { rang: string[] }
+    w.rang = []
+    new MutationObserver((recs) => {
+      for (const r of recs) {
+        const el = r.target as Element
+        if (el.hasAttribute('data-bell')) w.rang.push(el.querySelector('.block-editor-input')?.textContent ?? '')
+      }
+    }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-bell'] })
+  })
+  await page.keyboard.press(key)
+  await page.waitForTimeout(600)
+  return page.evaluate(() => (window as unknown as { rang: string[] }).rang)
+}
+
 /** Put the caret at the end of the focused editor's text. */
 async function caretToEnd(page: Page) {
   await page.evaluate(() => {
@@ -69,6 +94,29 @@ test.describe('the visual bell', () => {
       await expect(row(page, 'Alice')).toHaveAttribute('data-bell', '')
       await page.waitForTimeout(400)
       expect(await page.locator('.outline-item-row[data-row-key]').count()).toBe(before)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('Cmd+Opt+← closes an open level, silent, and with every level closed shakes the caret’s row', async () => {
+    const ws = await launchWith(LEVELS)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      const under = page.locator('.block-editor-input', { hasText: /^Under the first$/ })
+      await row(page, 'Second').locator('.block-editor-input').click()
+      await page.keyboard.press('Meta+Alt+ArrowRight')
+      await expect(under).toBeVisible()
+
+      expect(await rang(page, 'Meta+Alt+ArrowLeft')).toEqual([])
+      await expect(under).toHaveCount(0)
+      expect(await rang(page, 'Meta+Alt+ArrowLeft')).toEqual(['Second'])
+      // With nothing focused, the outline's first row.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      expect(await rang(page, 'Meta+Alt+ArrowLeft')).toEqual(['First'])
+      await expect(row(page, 'First')).toBeVisible()
+      await expect(row(page, 'Second')).toBeVisible()
     } finally {
       await ws.close()
     }
