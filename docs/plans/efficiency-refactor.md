@@ -425,7 +425,7 @@ db008cf7, 0fad675a, 1dfa59c6):
   passes, 697 of 697. The numbers are in the ledger, under E1, E3, E4 and
   E5.
 
-### EA4 — The Trash from the index (M)
+### EA4 — The Trash from the index (M) (✅ shipped 2026-10-23)
 
 Takes E4, by question 1's answer.
 
@@ -449,6 +449,37 @@ Takes E4, by question 1's answer.
 **Test**: opening the Trash runs no git command and a number of statements
 independent of History's length (the probe, on a grown History); the same
 after a new build.
+
+**As built, 2026-10-22 and 23** (2ced7a8f, 3d52c876, 8855f8b1), its plan
+[`ea4-trash-from-the-index.md`](./ea4-trash-from-the-index.md):
+
+- **The trash file.** `.aleph/trash.org` holds each entry as the org file
+  writes the block where it stood, its rows under it, closed by
+  `:TRASHED:` and a `:TRASHED_FROM:` line per place it held (the parent,
+  the row before it there, a reference); `trash.json` is gone. A load
+  grafts the entries back where they stood (`graftTrash`, `@aleph/org`),
+  and the session writes the file before the org file, never over one
+  changed outside since its record.
+- **The rows a trashed block holds** (your answer of 2026-10-22, the
+  thorough option): each has a trash row naming its entry
+  (`trash.root_id`), so every statement that leaves the trash out leaves
+  them out, References, counts, inverse relations and the Graph among
+  them, across relaunches as within a session.
+- **Found on the way**: deleting a tag put the fields its Fields bind in
+  the trash; the delete now trashes the tag block alone, and the fields
+  stay with their values (your Inbox item of 2026-10-22).
+- **Not built**: the conversion of showoff's old trash from History, at your
+  word (2026-10-22: rows of a workspace used while building don't matter
+  unless real data could be lost in normal use). A new build's first open
+  rebuilds the index and, with no trash file, loads the trash the old index
+  rendered. The Trash's window waits for EA10, paging acceptable there.
+- **Measured again** at 6k, 25k, 50k and 100k, the same 13 rows in each
+  trash: opening the Trash takes 0.35 / 0.34 / 0.34 / 0.50 s, where it took
+  6.9 / 23 / 31.7 / 69 s, in 706 / 693 / 693 / 699 statements, where it ran
+  0.87 / 1.9 / 3.7 / 7.4 million, and no git command, where it ran 22 to
+  46. The main process's heap ends it at 352 MB at 100k, where it reached
+  1.6 GB. The e2e suite passes, 697 of 697 (3d52c876). The numbers are in
+  the ledger, under E4.
 
 ### EA5 — Statements that read what they need (L)
 

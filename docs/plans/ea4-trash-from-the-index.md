@@ -186,7 +186,7 @@ changes.
   first, last when its row is gone, into the Library with no parent; extra
   places as placement lines, by reference; an entry the org file holds again
   dropped.
-- `org-sync/trash-file.test.ts`: a render of the trash loads back and
+- `org-sync/trash-render.test.ts`: a render of the trash loads back and
   renders the same text: rows with children, tags and fields; a clone and a
   tagged row; a tag and a definition; two trashed neighbours; a block
   trashed inside another.
@@ -218,7 +218,7 @@ changes.
 - The trash file is rewritten whole when it changes, as the org file is
   until EA12.
 
-## As built (2026-10-22)
+## As built (2026-10-22 and 23)
 
 - **`packages/org`**: `:TRASHED:` and `:TRASHED_FROM:` are reserved keys,
   read into `OrgBlock.trashedAt` and `trashedFrom`; `formatTrashPlace` and
@@ -281,4 +281,16 @@ changes.
   `open-workspace.test.ts`, the trash file's rules; `e2e/trash-view.spec.ts`;
   `services/trash-view.test.ts`, a row the trash holds out of References and
   the reference count across a relaunch, and a tag's delete leaving its
-  fields.
+  fields, a row that carried the tag keeping its value.
+- **Found measuring** (8855f8b1): the row before an entry's place was read
+  from every row under its parent, and a tagged row's place is in the
+  Library, which holds every tagged row; it reads back sixteen rows at a
+  time, by the parent's position index (`trash-render.test.ts`, past forty
+  empty trashed rows).
+- **Measured** at 6k, 25k, 50k and 100k, the same 13 rows in each
+  trash: opening the Trash takes 0.35 / 0.34 / 0.34 / 0.50 s, where it took
+  6.9 / 23 / 31.7 / 69 s, in 706 / 693 / 693 / 699 statements, where it ran
+  0.87 / 1.9 / 3.7 / 7.4 million, and no git command, where it ran 22 to
+  46. The main process's heap ends it at 352 MB at 100k, where it reached
+  1.6 GB. The e2e suite passes, 697 of 697 (3d52c876). The numbers are in
+  the ledger, under E4.

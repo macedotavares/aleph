@@ -15,7 +15,9 @@
 
 Measured again 2026-10-22 (EA3) at 5,526, 25,907, 51,417 and 102,477
 blocks, the grown workspaces carrying showoff's 668 versions of History;
-each finding EA3 fixed gives its numbers then.
+each finding EA3 fixed gives its numbers then. Measured again 2026-10-23
+(EA4), the same workspaces with the same 13 rows in each trash: E4 gives
+its numbers then.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -62,7 +64,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22) | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
 | E2 | Statements that read a whole table, per row or per write | 0.6 ms a reference count | 3.1 ms | 6.3 ms | 17.7 ms | every row on screen, every write |
 | E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
-| E4 | The Trash reads every past version back from History | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22 | 23 s with a grown History | 32 s, a 1.2 GB heap | 69 s, a 1.6 GB heap | every visit, and every refresh while it shows |
+| E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write | 8 ms a query | 27 ms | 47 ms | 79 ms | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
@@ -227,6 +229,36 @@ showoff's 668 versions): the Trash costs 6.9 / 23 / 31.7 / 69 s at 6k /
 reading 13 past versions back with `git cat-file`. The main process's heap
 reaches 280 MB, 647 MB, 1.2 GB and 1.6 GB while it does. EA2's 25k and 50k figures had no History,
 and carried the Graph's layout, which ran on into the gesture after it.
+
+**✅ Fixed 2026-10-23** (EA4, 2ced7a8f, 3d52c876, 8855f8b1): a trashed
+block keeps its rows in the index across opens, and `.aleph/trash.org`
+holds them as Org, which a rebuild loads with the org file
+([`plans/ea4-trash-from-the-index.md`](./plans/ea4-trash-from-the-index.md)).
+The Trash lists from the index, with no read of History. Measured again
+on the same workspaces, each trash holding the same 13 rows, the index
+built from the folder at the run's open, as after a new build:
+
+| Opening the Trash | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Felt, EA3 | 6.9 s | 23 s | 31.7 s | 69 s |
+| Felt, EA4 | 0.35 s | 0.34 s | 0.34 s | 0.50 s |
+| Statements, EA3 | 865,767 | 1,879,180 | 3,723,793 | 7,412,928 |
+| Statements, EA4 | 706 | 693 | 693 | 699 |
+| git commands, EA3 | 46 | 22 | 22 | 22 |
+| git commands, EA4 | 0 | 0 | 0 | 0 |
+| The main process's heap at its end, EA3 | 280 MB | 647 MB | 1.2 GB | 1.6 GB |
+| The same, EA4 | 37 MB | 105 MB | 186 MB | 352 MB |
+
+The statements no longer grow with History or with the workspace. What
+still grows is their time, 15 / 53 / 102 / 256 ms at 6k / 25k / 50k / 100k: each row's
+reference count, E2's, which EA5 takes. A save that changes what the trash
+file shows writes it again, about 570 statements at every size, the trash's
+own rows read and nothing else (`tag a row`, `delete a row`, `undo`). The
+open's rows differ from EA3's for reasons of the runs: past midnight each
+opened on a day its workspace didn't hold and saved once, making it; the
+sources carry no phone snapshot, so one is written after the open; and the
+13 trashed rows came in after each source's History, so the open commits a
+version.
 
 ### E5 — Writes that change nothing, and saves that write the whole file anyway *(high, plain)*
 
