@@ -481,7 +481,7 @@ after a new build.
   1.6 GB. The e2e suite passes, 697 of 697 (3d52c876). The numbers are in
   the ledger, under E4.
 
-### EA5 — Statements that read what they need (L)
+### EA5 — Statements that read what they need (L) (✅ shipped 2026-10-23)
 
 Takes E2, and with it most of every gesture's growth: the same calls run 5
 to 45 times slower at 100k. Planned 2026-10-23 in
@@ -529,6 +529,31 @@ to 45 times slower at 100k. Planned 2026-10-23 in
 a test fails when a statement on a gesture's path scans `blocks`,
 `placements`, `block_properties` or `block_property_values` whole. A
 property test holds the links table equal to a scan of every text.
+
+**As built, 2026-10-23** (4bb788ee, 9ab2d026, d921ca59, 06f1ab04,
+89c1c7de, e242d5af, 458a0e56, f2b55008), detailed in its plan's As built:
+
+- **The links** in `block_links`, kept by triggers through the
+  connection's `aleph_links`, read by about thirty sites where they searched
+  every text. A load fills them in one statement after its rows (f2b55008,
+  after the probe found the triggers cost a load at 100k 2.5 s).
+- **Liveness** asked of the ids at hand by the filing at every gesture, the
+  Library's listing, a delete's decision and the dissolve.
+- **Search** from the clause that looks up the fewest blocks, each set
+  counted no further than the walk would read; the joins pinned where the
+  planner guessed wrong, and no `ANALYZE`.
+- **Counts**: a tag's count of its carriers starts from the tags a list
+  holds (f2b55008, after the probe found it counted every tag's carriers for
+  every list); kept on write in EA6, with a block's places.
+- **Measured again** at 6k, 25k, 50k and 100k: a row's reference count
+  takes 0.02 ms at every size, where it took 0.65 to 16.4 ms; tagging,
+  deleting and restoring a row take 1 to 3 ms at every size, where they took
+  259, 602 and 285 ms at 100k; a tag's page shows in 0.6 s at 100k where it
+  took 8.0 s, the Library in 0.8 s where it took 12.2 s, Cmd+Opt+→ in 1.0 s
+  where it took 7.0 s. What still grew in a page, Home and undo was the tag
+  count f2b55008 takes. The e2e suite passed 700 of 701 before the probe,
+  the one failure the calendar drag, which passed 3 of 3 alone. The numbers
+  are in the ledger, under E2.
 
 ### EA6 — Every write says what it changed (L)
 

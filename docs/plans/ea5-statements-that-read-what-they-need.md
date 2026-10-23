@@ -236,4 +236,11 @@ None: the stage changes how statements read, and no answer the user sees.
   of them allowed the walk; `services/search-candidates.test.ts`, 44
   queries read both ways; the e2e specs of each surface after each step,
   through a build kept apart (`E2E_APP`).
+- **After the probe** (2026-10-23, f2b55008): a tag's count ran on every
+  list read and counted every tag's carriers before keeping the list's,
+  most of what still grew in a page, Home and undo; it now starts from the
+  tags the list holds. And the links' triggers ran for every row a load
+  wrote, 2.5 s of a 16.5 s load at 100k; the load fills the table in one
+  statement after its rows, as Section 1 planned. The numbers are in the
+  ledger, under E2.
 

@@ -17,7 +17,8 @@ Measured again 2026-10-22 (EA3) at 5,526, 25,907, 51,417 and 102,477
 blocks, the grown workspaces carrying showoff's 668 versions of History;
 each finding EA3 fixed gives its numbers then. Measured again 2026-10-23
 (EA4), the same workspaces with the same 13 rows in each trash: E4 gives
-its numbers then.
+its numbers then. Measured again the same day (EA5), on the same
+workspaces: E2 gives its numbers then.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -62,7 +63,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | | Finding | 6k | 25k | 50k | 100k | How often |
 |---|---|---|---|---|---|---|
 | E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22) | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
-| E2 | Statements that read a whole table, per row or per write | 0.6 ms a reference count | 3.1 ms | 6.3 ms | 17.7 ms | every row on screen, every write |
+| E2 | Statements that read a whole table, per row or per write (✅ fixed 2026-10-23; the whole lists are EA6's) | 0.6 ms a reference count; 0.02 ms since | 3.1 ms; 0.02 ms since | 6.3 ms; 0.02 ms since | 17.7 ms; 0.02 ms since | every row on screen, every write |
 | E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
 | E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
@@ -166,6 +167,57 @@ recursive walk; counts kept on write; search queries that use indexes on
 their tags, fields and kinds, with the scan in update order only as a last
 resort. **Test**: a budget that fails when a statement on a gesture's
 path scans `blocks` or `placements` whole (the counters report `scans`).
+
+**✅ Fixed 2026-10-23** (EA5: 4bb788ee, 9ab2d026, d921ca59, 06f1ab04,
+89c1c7de, e242d5af, 458a0e56; after its probe, f2b55008): the links kept on
+write, liveness asked of the ids at hand, a search query that starts from
+the clause that looks up the fewest blocks, a tag's page and the @ menu read
+by index (`statement-scans.test.ts`). Measured again at the four sizes, the
+statements of one call:
+
+| Call, ms each | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| A row's reference count | 0.65 → 0.02 | 2.9 → 0.02 | 5.8 → 0.02 | 16.4 → 0.02 |
+| Inverse relations | 1.2 → 0.02 | 7.0 → 0.02 | 17 → 0.02 | 36 → 0.03 |
+| Tagging a row | 19 → 1.4 | 56 → 2.4 | 126 → 1.7 | 259 → 1.7 |
+| Deleting a row | 30 → 1.3 | 112 → 1.2 | 261 → 0.9 | 602 → 2.6 |
+| Restoring it | 12 → 2.0 | 70 → 2.6 | 147 → 2.6 | 285 → 3.1 |
+| A tag's page | 64 → 4.4 | 305 → 16 | 592 → 29 | 1,830 → 65 |
+| A search node's query (Home's) | 9.0 → 4.1 | 36 → 16 | 51 → 31 | 100 → 47 |
+
+And the gestures, their SQL time:
+
+| Gesture, SQL ms | 6k | 25k | 50k | 100k | Felt at 100k |
+|---|---|---|---|---|---|
+| A tag's page | 290 → 44 | 1,285 → 77 | 2,463 → 111 | 7,530 → 186 | 8.0 → 0.6 s |
+| The Library | 80 → 18 | 894 → 93 | 2,578 → 153 | 11,718 → 343 | 12.2 → 0.8 s |
+| Cmd+Opt+→ | 282 → 36 | 1,288 → 47 | 2,696 → 50 | 6,815 → 65 | 7.0 → 1.0 s |
+| A day | 27 → 8 | 112 → 14 | 239 → 18 | 800 → 25 | 0.83 → 0.15 s |
+| Deleting a row | 114 → 49 | 369 → 105 | 702 → 157 | 1,516 → 358 | 1.1 → 0.4 s |
+| Typing a word | 76 → 48 | 255 → 87 | 392 → 178 | 711 → 224 | 0.65 → 0.63 s |
+| A filed phone capture | 264 → 179 | 906 → 514 | 1,962 → 1,060 | 49,503 → 2,328 | |
+| A page | 132 → 84 | 570 → 347 | 1,077 → 679 | 2,693 → 1,434 | 2.8 → 1.7 s |
+| Home | 183 → 123 | 983 → 607 | 1,954 → 1,317 | 3,683 → 2,700 | 3.0 → 2.7 s |
+| Undo | 229 → 159 | 843 → 489 | 1,631 → 943 | 4,346 → 2,226 | 3.9 → 3.0 s |
+
+- **What the probe left, and f2b55008 took**: the last three still grew,
+  almost all of it one statement, a tag's count of its carriers, run on
+  every list read, tags or none, counting every carrier of every tag before
+  keeping the list's: 1,400 of a page's 1,434 ms at 100k, 2,067 of Home's
+  2,700, 1,742 of undo's 2,226, 1,506 of the Tags page's 1,633. It now asks
+  which ids are tags and starts from them: a list with no tag counts
+  nothing, and the Tags page's list takes 42 ms where it took 1.4 s, timed
+  on the 100k workspace by a script. EA6's probe measures these gestures
+  again.
+- **What EA5 cost, and f2b55008 took back**: the links' triggers ran for
+  every row a load wrote, 3.6 s more SQL in a load at 100k (`open, index
+  built`; `a live reload` with it). The load now fills the links in one
+  statement after its rows: a load of the 100k workspace takes 13.7 s where
+  it took 16.5 s, timed by a script on the same file.
+- **Left**: a search node's query still grows (EA8); a tag's page reads
+  every carrier of the tag, 65 ms at 100k (EA10's windows); the whole lists
+  read after every write, the tagged blocks, file nodes, clippings and the
+  calendar's days (EA6); the Graph's whole-table reads (EA14).
 
 ### E3 — The Graph lays itself out on the window's main thread, and goes on after you leave it *(critical at scale)*
 
