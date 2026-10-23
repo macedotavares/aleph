@@ -45,6 +45,7 @@ import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
+import { isRowHeld } from '../lib/row-hold.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
 import { ROWS_CLIPBOARD_MIME, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
@@ -822,8 +823,11 @@ export function useBlockEditor({
     // And the text ends where its last character does: what a load reads of
     // a heading (the parser trims its end), so the file and the index stay
     // equal; a space typed at the end goes once the row is left (a3e5d771,
-    // your answer of 2026-10-23). Code keeps its text whole (C3).
-    const trimmed = codeRef.current ? content : content.replace(/\s+$/u, '')
+    // your answer of 2026-10-23). Code keeps its text whole (C3). A row Cmd+F's
+    // box or the file picker holds isn't left yet: the space stays for the
+    // link or the file to land after it, and goes when the row is let go
+    // with the caret elsewhere (`lib/row-hold.ts`, its settling blur).
+    const trimmed = codeRef.current || isRowHeld(el) ? content : content.replace(/\s+$/u, '')
     if (trimmed !== content) {
       content = trimmed
       setEditorContent(el, content)
