@@ -96,7 +96,7 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
         const id = db
           .prepare(
             'SELECT pd.id FROM property_definitions pd ' +
-              'JOIN blocks b ON b.id = pd.id ' +
+              'CROSS JOIN blocks b ON b.id = pd.id ' +
               'WHERE b.content = ?',
           )
           .pluck()

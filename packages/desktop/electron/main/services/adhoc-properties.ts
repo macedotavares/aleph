@@ -29,7 +29,7 @@ export function promoteAdhocKey(ctx: Ctx, rawKey: string): PromotedAdhocKey {
   const existed =
     db
       .prepare(
-        'SELECT EXISTS(SELECT 1 FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+        'SELECT EXISTS(SELECT 1 FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
           'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash))',
       )
       .pluck()

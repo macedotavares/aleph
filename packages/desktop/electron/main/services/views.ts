@@ -256,7 +256,7 @@ interface FieldFacts {
 
 function fieldFacts(db: Database, propertyId: string, rowIds: string[]): FieldFacts | null {
   const def = db
-    .prepare('SELECT b.content AS name, pd.type AS type FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE pd.id = ?')
+    .prepare('SELECT b.content AS name, pd.type AS type FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id = ?')
     .get(propertyId) as { name: string; type: string } | undefined
   if (def === undefined) return null
   const options = db
@@ -406,7 +406,7 @@ function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Ma
   for (const propertyId of propertyIds) {
     const def = statement(
       db,
-      'SELECT b.content AS name, pd.type AS type FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+      'SELECT b.content AS name, pd.type AS type FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
         'WHERE pd.id = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
     ).get(propertyId) as { name: string; type: string } | undefined
     if (def === undefined) continue

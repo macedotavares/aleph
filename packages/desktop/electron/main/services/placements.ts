@@ -1530,6 +1530,11 @@ interface PropRow {
  */
 function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
   const dayDate = calendarDayDate(ctx.db, blockId)
+  // The values first, by what they point at (EA5): the block, a value's
+  // block holding a pill of it, and on a day's page the Date values whose
+  // span covers it. In one OR the day's branch made every value a candidate,
+  // a page's or a day's alike.
+  const days = dayDate === null ? '' : `UNION SELECT bpv.id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id WHERE ${DATE_COVERS_DAY_SQL}`
   const propRows = rawAll(
     ctx,
     `SELECT bp.key, bp.property_id,
@@ -1538,7 +1543,10 @@ function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind
-         FROM block_property_values bpv
+         FROM (SELECT id FROM block_property_values WHERE ref_block_id = ?
+               UNION SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
+               ${days}) held
+         CROSS JOIN block_property_values bpv ON bpv.id = held.id
          JOIN block_properties bp ON bp.id = bpv.property_id
          JOIN blocks b ON b.id = bp.block_id
          JOIN placements p ON p.id = (
@@ -1547,16 +1555,13 @@ function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
              ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
-         WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
-                OR ${DATE_COVERS_DAY_SQL})
-         AND b.id NOT IN (SELECT block_id FROM trash)
+         WHERE b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY bp.key, b.updated_at DESC`,
+    blockId,
+    blockId,
+    blockId,
+    ...(dayDate === null ? [] : [dayDate, dayDate]),
     LIBRARY_BLOCK_ID,
-    blockId,
-    blockId,
-    blockId,
-    dayDate,
-    dayDate,
   ) as [
     string,
     string,
@@ -1665,9 +1670,11 @@ export function getBlockReferences(
   currentParentId: string | null,
 ): BlockReferences {
   // --- 1. Mentions: every block whose text links to it, by the links
-  // table (EA5), as its count reads them. Different blocks only — clones
-  // (which share block_id and resolve through the placements table) are
-  // handled below. ---
+  // table (EA5), as its count reads them. The links come first (CROSS JOIN
+  // keeps that order): ordered by when each changed, SQLite would rather walk
+  // every block in that order and look each up. Different blocks only —
+  // clones (which share block_id and resolve through the placements table)
+  // are handled below. ---
   // Exclude placements under Favorites: pinning a block adds a clone-link
   // placement there, but the pin is a sidebar affordance, not a semantic
   // reference — it shouldn't pad the references panel. A mentioning block's
@@ -1681,7 +1688,7 @@ export function getBlockReferences(
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind
          FROM block_links l
-         JOIN blocks b ON b.id = l.source_id
+         CROSS JOIN blocks b ON b.id = l.source_id
          JOIN placements p ON p.block_id = b.id
          WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
          AND b.id != ?

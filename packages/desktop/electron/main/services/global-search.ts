@@ -19,7 +19,7 @@ import {
   type SemanticHit,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { DATE_AND_NUMBER_VALUES_SQL, searchBlocks, searchRowsFor } from './blocks.js'
+import { notDateOrNumberValue, searchBlocks, searchRowsFor } from './blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { nodesNamed } from './node-names.js'
 import { rankOneList } from './search-rank.js'
@@ -168,7 +168,7 @@ export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>):
     .prepare(
       `SELECT b.id, b.content, b.kind FROM blocks_fts JOIN blocks b ON b.rowid = blocks_fts.rowid
         WHERE blocks_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
-          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND b.id NOT IN (${DATE_AND_NUMBER_VALUES_SQL}) ${clause}
+          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND ${notDateOrNumberValue('b')} ${clause}
         LIMIT ${NAME_POOL}`,
     )
     .all(`^ "${words.join(' ').replace(/"/g, '""')}" *`, ...args) as Array<{ id: string; content: string; kind: BlockKind | null }>

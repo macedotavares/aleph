@@ -79,6 +79,7 @@ import {
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarOrder, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
+import { lookupBeatsWalk } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -927,16 +928,21 @@ function canonicalizeSearchHits(
 }
 
 /**
- * The blocks that are a Date or a Number field's value and nothing else, with
- * no place in the outline: a value, never a node to link. The pickers leave
- * them out (Miguel's answer of 2026-10-15).
+ * `alias` is no Date or Number field's value with no place in the outline:
+ * such a block is a value, never a node to link, and the pickers leave it
+ * out (Miguel's answer of 2026-10-15).
  */
-export const DATE_AND_NUMBER_VALUES_SQL = `
-             SELECT v.ref_block_id FROM block_property_values v
-               JOIN block_properties bp ON bp.id = v.property_id
-               JOIN property_definitions pd ON pd.id = bp.property_id
-              WHERE v.ref_block_id IS NOT NULL AND pd.type IN ('date', 'number')
-                AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id)`
+export function notDateOrNumberValue(alias: string): string {
+  // Asked of the block at hand, by its values (EA5): read as the set of
+  // every such value, it read every value at each keystroke.
+  return (
+    `(NOT EXISTS (SELECT 1 FROM block_property_values dv ` +
+    `JOIN block_properties dbp ON dbp.id = dv.property_id ` +
+    `JOIN property_definitions dpd ON dpd.id = dbp.property_id ` +
+    `WHERE dv.ref_block_id = ${alias}.id AND dpd.type IN ('date', 'number')) ` +
+    `OR EXISTS (SELECT 1 FROM placements dp WHERE dp.block_id = ${alias}.id))`
+  )
+}
 
 export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const { db } = ctx
@@ -951,27 +957,37 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const ftsQuery = `"${query.replace(/"/g, '""')}"*`
   const tagPattern = `%${query}%`
 
-  const rows = rawRows(
-    db,
-    `${SEARCH_ROW_SELECT}
-         WHERE (
-             b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
-             OR EXISTS (
-                 SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag LIKE ?
-             )
-         )
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
-         AND b.id NOT IN (${DATE_AND_NUMBER_VALUES_SQL})
-         ORDER BY b.updated_at DESC
-         LIMIT 40`,
-    // The Rust bound ?1 = fts, ?2 = tag pattern, ?3 = Library; the ordering
-    // clause's `?` comes first in the statement text, so the positional
-    // arguments are re-ordered to match — the SQL itself is unchanged.
-    // Twice the rows listed: the block named what was typed goes first
-    // (below), and the date's cut must not drop it.
-    [LIBRARY_BLOCK_ID, ftsQuery, tagPattern],
-  )
+  // The candidates first, each by its index (EA5): the blocks whose text
+  // matches, and the carriers of each tag whose name holds what was typed,
+  // the names read off the index on block_tags(tag) one at a time (a tag
+  // needs no block under Tags to be carried). Then the 40 changed last:
+  // twice the rows listed, as the block named what was typed goes first
+  // (below), and the date's cut must not drop it. Asked of every block in
+  // the order they changed, the match read the workspace at each keystroke.
+  const hitIds = db
+    .prepare(
+      `WITH RECURSIVE names(tag) AS (
+         SELECT MIN(tag) FROM block_tags
+         UNION ALL SELECT (SELECT MIN(tag) FROM block_tags WHERE tag > names.tag) FROM names WHERE names.tag IS NOT NULL
+       ),
+       candidates(id) AS (
+         SELECT b.id FROM blocks_fts JOIN blocks b ON b.rowid = blocks_fts.rowid WHERE blocks_fts MATCH ?
+         UNION SELECT bt.block_id FROM block_tags bt WHERE bt.tag IN (SELECT tag FROM names WHERE tag LIKE ?)
+       )
+       SELECT b.id FROM candidates c CROSS JOIN blocks b ON b.id = c.id
+        WHERE b.id NOT IN (SELECT block_id FROM trash)
+          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
+          AND ${notDateOrNumberValue('b')}
+        ORDER BY b.updated_at DESC
+        LIMIT 40`,
+    )
+    .pluck()
+    .all(ftsQuery, tagPattern) as string[]
+  const rank = new Map(hitIds.map((hit, i) => [hit, i]))
+  const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [
+    LIBRARY_BLOCK_ID,
+    JSON.stringify(hitIds),
+  ]).sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
   const hits = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
 
   // A node one of its other names matches (docs/plans/other-names.md): one
@@ -1604,7 +1620,7 @@ export function updateBlock(
           db,
           'SELECT EXISTS( ' +
             'SELECT 1 FROM property_definitions pd ' +
-            'JOIN blocks b ON b.id = pd.id ' +
+            'CROSS JOIN blocks b ON b.id = pd.id ' +
             'WHERE b.content = ? AND pd.id != ? ' +
             'AND b.id NOT IN (SELECT block_id FROM trash))',
           [trimmed, id],
@@ -1965,6 +1981,16 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
   // clones. A pin in Favorites comes last, as in search results
   // (`SEARCH_ROW_SELECT`): a listing shows a node where it lives. The file's
   // own rule, `pickCanonicalPlacement`, stays as it is.
+  // A block tagged with a tag that extends this one counts as its (T7),
+  // once however many it carries. Its carriers are looked up first when they
+  // are few, and the walk in update order finds them when most rows carry
+  // it (`lookupBeatsWalk`, EA5).
+  const TAGS = '(bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?))'
+  const carriers = db.prepare(`SELECT COUNT(*) FROM block_tags bt WHERE ${TAGS}`).pluck().get(tag, tag) as number
+  const from = lookupBeatsWalk(db, carriers, 200)
+    ? `FROM (SELECT DISTINCT bt.block_id AS id FROM block_tags bt WHERE ${TAGS}) c CROSS JOIN blocks b ON b.id = c.id`
+    : 'FROM blocks b'
+  const tagged = from === 'FROM blocks b' ? `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND ${TAGS}) AND ` : ''
   const rawResults = rawRows(
     db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -1972,24 +1998,19 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind
-         FROM blocks b
+         ${from}
          JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
              ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
-         WHERE EXISTS (
-             SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id
-             AND (bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?))
-         )
-         AND b.id NOT IN (SELECT block_id FROM trash)
+         WHERE ${tagged}b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY b.updated_at DESC
          LIMIT 200`,
-    // The ordering clause's placeholder comes first in the statement text,
-    // so Library binds before the tag. A block tagged with a tag that
-    // extends this one counts as its (T7), once however many it carries.
-    [LIBRARY_BLOCK_ID, tag, tag],
+    // The placeholders in the statement's order: the candidates' tag, the
+    // ordering clause's Library, then the walk's tag.
+    tagged === '' ? [tag, tag, LIBRARY_BLOCK_ID] : [LIBRARY_BLOCK_ID, tag, tag],
   )
 
   const rows = rawResults.map((row) => {
@@ -2148,7 +2169,7 @@ export function removeSchemaProperty(
   const defId = scalar<string>(
     db,
     'SELECT pd.id FROM property_definitions pd ' +
-      'JOIN blocks b ON b.id = pd.id ' +
+      'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.content = ?',
     [key],
   )
@@ -2250,7 +2271,7 @@ export function getMissingRequiredProps(
   ]
   const unfilled = db.prepare(
     'SELECT b.content, pd.type, pd.multi FROM property_definitions pd ' +
-      'JOIN blocks b ON b.id = pd.id ' +
+      'CROSS JOIN blocks b ON b.id = pd.id ' +
       "WHERE pd.id = ? AND pd.type != 'boolean' " +
       'AND NOT EXISTS ( ' +
       'SELECT 1 FROM block_property_values bpv ' +
@@ -2393,7 +2414,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     for (const row of statement(
       db,
       `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
-         FROM property_definitions pd JOIN blocks b ON b.id = pd.id
+         FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id
         WHERE pd.id IN (SELECT value FROM json_each(?))
           AND pd.id NOT IN (SELECT block_id FROM trash)`,
       { raw: true },
@@ -2844,7 +2865,7 @@ export function findOrCreatePropertyDefinition(
   const existing = scalar<string>(
     db,
     'SELECT pd.id FROM property_definitions pd ' +
-      'JOIN blocks b ON b.id = pd.id ' +
+      'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
     [name],
   )
@@ -3192,7 +3213,7 @@ export function bindTypedFieldRow(
     defExisted =
       scalar<number>(
         db,
-        'SELECT EXISTS(SELECT 1 FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+        'SELECT EXISTS(SELECT 1 FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
           'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash))',
         [name],
       ) === 1
@@ -3417,7 +3438,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, ' +
       `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
       'FROM property_definitions pd ' +
-      'JOIN blocks b ON b.id = pd.id ' +
+      'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
       'ORDER BY pd.created_at ASC',
     [],
@@ -3449,7 +3470,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
       'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, ' +
       `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
       'FROM property_definitions pd ' +
-      'JOIN blocks b ON b.id = pd.id ' +
+      'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',
     [id],
   )[0]

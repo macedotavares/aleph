@@ -645,7 +645,7 @@ function readLookups(db: Database): Lookups {
   const propDefIds = new Set(statement(db, 'SELECT id FROM property_definitions', { pluck: true }).all() as string[])
   const propDefNames = new Map<string, string>(
     (
-      statement(db, 'SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
+      statement(db, 'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id')
         .all() as Array<{ id: string; content: string }>
     ).map(r => [r.id, r.content]),
   )

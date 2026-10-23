@@ -1054,7 +1054,7 @@ function readPropertyDefs(db: Database, which: Which): PropertyDef[] {
           'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
           'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, ' +
           'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
-          'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+          'FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
           `WHERE ${among('pd.id', which)} ` +
           // A nameless definition nothing uses is a row the user has not
           // typed into yet; written, it would load back as a nameless

@@ -35,7 +35,7 @@ export function assertDefinitionNameFree(db: Database, name: string, exceptId: s
   if (
     exists(
       db,
-      'SELECT 1 FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+      'SELECT 1 FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
         'WHERE b.content = ? AND pd.id != ? AND pd.id NOT IN (SELECT block_id FROM trash)',
       trimmed,
       exceptId ?? '',

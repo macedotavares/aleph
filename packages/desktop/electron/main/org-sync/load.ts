@@ -207,7 +207,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       (
         db
           .prepare(
-            'SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+            'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
               'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
           )
           .all() as Array<{ id: string; content: string }>
@@ -419,7 +419,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashe
   // is simply dropped by the WHERE clause. An entry is a field's drawer key.
   const defs = db
     .prepare(
-      'SELECT pd.id AS id, b.content AS name FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+      'SELECT pd.id AS id, b.content AS name FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
         'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
     )
     .all() as Array<{ id: string; name: string }>
