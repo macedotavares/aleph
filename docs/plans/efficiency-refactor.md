@@ -484,7 +484,8 @@ after a new build.
 ### EA5 — Statements that read what they need (L)
 
 Takes E2, and with it most of every gesture's growth: the same calls run 5
-to 45 times slower at 100k.
+to 45 times slower at 100k. Planned 2026-10-23 in
+[`ea5-statements-that-read-what-they-need.md`](./ea5-statements-that-read-what-they-need.md).
 
 - **The links, kept on write.** A table of links, from a block to each block
   its text names (`[[id:…]]`), indexed by target, kept by triggers on
