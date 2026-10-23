@@ -295,7 +295,7 @@ export function cloneRule(parentId: string | null, isReference: boolean, places:
  * (docs/plans/clones-pills-links.md, decision 2). A pin is a bookmark and a
  * trashed parent is no place, so neither counts. The Library's filing
  * counts every stand-in (`placesOutsideLibrary`), so a node whose only
- * place is a wrapper keeps its entry. Found through the text index in one
+ * place is a wrapper keeps its entry. Found through the links table in one
  * query.
  */
 export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
@@ -320,34 +320,30 @@ export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { pl
   for (const [id, places, filed] of rows) {
     out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
   }
-  // Block ids are uuids, so no FTS escaping beyond the quotes is needed.
-  const idTerms = ids.map((id) => `"${id}"`).join(' OR ')
-  let standIns: unknown[][] = []
-  try {
-    standIns = rawAll(
-      ctx,
-      `SELECT b.id, b.content,
-              SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ?
-                        AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
-         FROM blocks b
-         JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         AND ${notCode('b')}
-         AND NOT EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id
-                          AND cp.block_id NOT IN (SELECT block_id FROM trash))
-         GROUP BY b.id`,
-      LIBRARY_BLOCK_ID,
-      FAVORITES_BLOCK_ID,
-      idTerms,
-    ) as unknown[][]
-  } catch {
-    // A malformed FTS expression counts no stand-ins; the placements stand.
-  }
-  for (const [standInId, content, places] of standIns) {
-    const target = soleLinkTarget(content as string)
-    if (target === null || target === standInId) continue
-    const entry = out.get(target)
+  // A stand-in's places count as its target's: a live row whose whole text
+  // is a link to it, with no rows of its own (`block_links`, EA5).
+  const standIns = rawAll(
+    ctx,
+    `SELECT l.target,
+            SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ?
+                      AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
+       FROM block_links l
+       JOIN blocks b ON b.id = l.source_id
+       JOIN placements p ON p.block_id = b.id
+       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
+       AND l.source_kind = 'block' AND l.sole = 1
+       AND b.id != l.target
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND ${notCode('b')}
+       AND NOT EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id
+                        AND cp.block_id NOT IN (SELECT block_id FROM trash))
+       GROUP BY l.target, b.id`,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+    JSON.stringify(ids),
+  ) as unknown[][]
+  for (const [target, places] of standIns) {
+    const entry = out.get(target as string)
     if (entry !== undefined) entry.places += Number(places ?? 0)
   }
   return out

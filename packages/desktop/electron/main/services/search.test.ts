@@ -57,7 +57,8 @@ describe('compareValuesSql', () => {
     ]
     const sql = compareValuesSql('p1', 'eq', values, params)
     expect(sql).toContain('bpv.ref_block_id = ?')
-    expect(sql).toContain("instr(vb.content, '[[id:' || ? || ']')")
+    // A pill of it beside text: the value's block links it, by the links table (EA5).
+    expect(sql).toContain("FROM block_links vl WHERE vl.target = ? AND vl.kind = 'id'")
     expect(params).toEqual(['p1', 'abc-123', 'abc-123'])
   })
 

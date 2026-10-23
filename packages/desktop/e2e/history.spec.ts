@@ -9,11 +9,11 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { gotoSection, launchWith } from './workspace.js'
+import { dirname, join } from 'node:path'
+import { APP, gotoSection, launchWith } from './workspace.js'
 
-const GIT = fileURLToPath(new URL('../release/mac-arm64/Aleph.app/Contents/Resources/git/bin/git', import.meta.url))
+// The git the build carries, beside the app's binary in its bundle.
+const GIT = join(dirname(dirname(APP)), 'Resources/git/bin/git')
 
 const STAMP = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`

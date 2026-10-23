@@ -10,7 +10,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 
-const APP = resolve(
+// The one `pnpm package` builds, or `E2E_APP`: a build kept apart, so a
+// run leaves the Aleph in use on its own build, as the probe's `AUDIT_APP`.
+export const APP = process.env['E2E_APP'] ?? resolve(
   import.meta.dirname,
   '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph',
 )

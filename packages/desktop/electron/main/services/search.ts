@@ -141,7 +141,7 @@ const VALUE_TEXT_SQL =
  * "Directed by @Chen Ka-wing". Binds one `?`: the target.
  */
 const VALUE_MENTIONS_SQL =
-  "(instr(vb.content, '[[id:' || ? || ']') > 0 " +
+  "(EXISTS (SELECT 1 FROM block_links vl WHERE vl.target = ? AND vl.kind = 'id' AND vl.source_kind = 'block' AND vl.source_id = vb.id) " +
   'AND NOT EXISTS (SELECT 1 FROM placements pv WHERE pv.block_id = vb.id))'
 
 /**
@@ -365,20 +365,19 @@ function shapeSql(shape: ShapeFilter): string {
   // parent other than the Library (filing's, D3) and Favorites (a pin is a
   // bookmark), and each such placement of a stand-in with no live children,
   // a row whose whole text is one link to the block, drawn as a pill. A
-  // wrapper with children is no place. The sole-link test
-  // reads the first `]]` as the link's end; a label keeps its brackets
-  // escaped, so none closes it early.
+  // wrapper with children is no place. A stand-in is a text that is one
+  // link, whole, by the links table (EA5), as the place count reads it.
   const place = (p: string) =>
     `${p}.parent_id IS NOT '${LIBRARY_BLOCK_ID}' AND ${p}.parent_id IS NOT '${FAVORITES_BLOCK_ID}' ` +
     `AND ${p}.parent_id NOT IN (SELECT block_id FROM trash)`
   return (
     `((SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id AND ${place('sp')})` +
-    ` + (SELECT COUNT(*) FROM blocks si JOIN placements sip ON sip.block_id = si.id` +
-    ` WHERE si.id != b.id AND si.id NOT IN (SELECT block_id FROM trash)` +
+    ` + (SELECT COUNT(*) FROM block_links sl JOIN blocks si ON si.id = sl.source_id` +
+    ` JOIN placements sip ON sip.block_id = si.id` +
+    ` WHERE sl.target = b.id AND sl.kind IN ('id', 'ref') AND sl.source_kind = 'block' AND sl.sole = 1` +
+    ` AND si.id != b.id AND si.id NOT IN (SELECT block_id FROM trash) AND ${notCode('si')}` +
     ` AND NOT EXISTS (SELECT 1 FROM placements sic WHERE sic.parent_id = si.id` +
     ` AND sic.block_id NOT IN (SELECT block_id FROM trash))` +
-    ` AND trim(si.content) LIKE '[[id:' || b.id || ']%'` +
-    ` AND instr(trim(si.content), ']]') = length(trim(si.content)) - 1` +
     ` AND ${place('sip')})) > 1`
   )
 }
@@ -397,13 +396,14 @@ function taskSql(state: TaskFilterState): string {
 // Relation, text and time criteria (O2b)
 // ---------------------------------------------------------------------------
 
-/** `b` holds a link to the block bound here. Binds two `?`. */
+/** `b` holds a link to the block bound here, by the links table (EA5). Binds one `?`. */
 function linksToSql(target: string, params: string[]): string {
-  // The FTS phrase narrows by the id; `instr` confirms it is a link and not
-  // the id typed as text.
-  params.push(ftsPhrase(target), `[[id:${target}]`)
+  params.push(target)
   // A code block's code holds no links (C3).
-  return `(b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) AND instr(b.content, ?) > 0 AND ${notCode('b')})`
+  return (
+    "(EXISTS (SELECT 1 FROM block_links ll WHERE ll.target = ? AND ll.kind = 'id' " +
+    `AND ll.source_kind = 'block' AND ll.source_id = b.id) AND ${notCode('b')})`
+  )
 }
 
 /** A placement of the bound block sits under `b`. Binds one `?`. */
@@ -444,7 +444,7 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
       return linksToSql(target, params)
     case 'linked-from':
       params.push(target)
-      return "instr(COALESCE((SELECT content FROM blocks WHERE id = ?), ''), '[[id:' || b.id || ']') > 0"
+      return "EXISTS (SELECT 1 FROM block_links lf WHERE lf.target = b.id AND lf.kind = 'id' AND lf.source_kind = 'block' AND lf.source_id = ?)"
     case 'references': {
       // The References panel's three groups, seen from the other side:
       // mentioned in, cloned in, used as a value in.

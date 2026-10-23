@@ -4,10 +4,10 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { APP } from './workspace.js'
 
-const APP = resolve(import.meta.dirname, '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph')
 const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1' } as Record<string, string>
 
 const STAMP = '[2026-09-28 Mon 09:00]'
