@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BlockReferences, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
+import type { BlockReferences, BlockWithPlacement, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
-import { keepUnchangedReferences, keepUnchangedRows } from '../lib/keep-rows.js'
+import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from '../lib/keep-rows.js'
 
 const PAGE_SIZE = 20
 
@@ -35,6 +35,22 @@ function keepPages(prev: Map<string, PropertyPagination>, next: Map<string, Prop
     if (old === undefined || old.entries !== page.entries || old.offset !== page.offset || old.total !== page.total) return next
   }
   return prev
+}
+
+/** Each list's rows, in the panel's order: what moves when an entry comes, goes or moves. */
+function rowsOf(refs: BlockReferences | null, unlinked: UnlinkedMentions | null, pages: Map<string, PropertyPagination>): BlockWithPlacement[][] {
+  return [
+    ...(refs === null
+      ? []
+      : [refs.mentionedIn, refs.clonedIn.map((e) => e.parent), refs.usedByTags, refs.extendedBy, refs.clippings]),
+    unlinked?.entries ?? [],
+    ...[...pages.values()].map((page) => page.entries),
+  ]
+}
+
+/** Whether an entry came, went or moved between two reads of the panel. */
+function entriesMoved(was: BlockWithPlacement[][], is: BlockWithPlacement[][]): boolean {
+  return was.length !== is.length || was.some((rows, i) => !samePlaces(rows, is[i]!))
 }
 
 /** Unlinked mentions with every entry as it was kept, or `prev` when nothing changed. */
@@ -171,8 +187,11 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
           setUnlinkedMentions(keptUnlinked)
           setPropertyPages(pages)
         }
-        // A refresh of the lists on screen lets their rows travel.
-        if (travels) land(update)
+        // A refresh of the lists on screen lets their rows travel, when an
+        // entry came, went or moved. An entry changed in place (its facts, its
+        // text) lands with no travel: a second travel after the edit's own
+        // had every row measure and spring again (EA6's probe, Tab).
+        if (travels && entriesMoved(rowsOf(now.references, now.unlinkedMentions, now.propertyPages), rowsOf(kept, keptUnlinked, pages))) land(update)
         else update()
       })
       .catch(() => {

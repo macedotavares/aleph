@@ -110,6 +110,32 @@ describe('useBlockReferences', () => {
     expect(result.current.r.references!.mentionedIn[0]).toBe(before[0])
   })
 
+  it('lands an entry changed in place with no row travel, and one that comes with it', async () => {
+    const entry = (id: string, content: string) => ({
+      block: { id, content, type: null, kind: null, createdAt: 1, updatedAt: 1 },
+      placement: { id: `p-${id}`, blockId: id, parentId: 'day', position: 'a0', createdAt: 1, isReference: false },
+      placementCount: 1,
+      referenceCount: 1,
+      ancestors: [],
+    })
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
+    const { result } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(2))
+    const travel = result.current.travel
+
+    // b's facts or text changed where it stands: no row moves.
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
+    act(() => result.current.bump(['references:node-1']))
+    await waitFor(() => expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited'))
+    expect(result.current.travel).toBe(travel)
+
+    // c comes: the rows travel.
+    getRefs.mockResolvedValue({ ...refs(3), mentionedIn: [entry('c', 'three'), entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
+    act(() => result.current.bump(['references:node-1']))
+    await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(3))
+    expect(result.current.travel).toBeGreaterThan(travel)
+  })
+
   it('refetches the pages already loaded', async () => {
     const { result } = renderRefs()
     await waitFor(() => expect(result.current.r.references).not.toBeNull())
