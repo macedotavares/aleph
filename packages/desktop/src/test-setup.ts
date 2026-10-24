@@ -29,3 +29,13 @@ if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'fu
   }
   Object.defineProperty(window, 'localStorage', { value: memory, configurable: true })
 }
+
+// jsdom lays nothing out, so nothing in it resizes: an observer that never
+// calls back is what this environment would give one that watched.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+}

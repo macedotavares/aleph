@@ -511,6 +511,24 @@ with the options huddled at its left: the theme switch in Settings, fixed
 there alone, then View…'s Completed (2026-10-09). The rule lives on the
 primitive now, and the Settings-only rule is gone.
 
+**Sized as the fields beside it, its mark sliding** (2026-10-24, your
+Inbox, with screenshots of View… and Settings › Appearance: taller than
+the fields and dropdowns, its labels too big, its corners off, the mark
+jumping). The track stands `--control-height` (28px), a `.select`'s and
+an `.input`'s height, with their `--radius-sm` corners. The options fill
+it, 24px inside the track's 2px, their labels at the caption size (a
+`.select`'s) on `--leading-label`, `--space-4` each side. The raised
+surface is one mark (`.segmented-mark`, `--surface`, the track's radius
+less its 2px) under the options, which are positioned to paint over it.
+**States and motion**: rest; hover on an option not selected, its label
+`--ink` (rule 6, over `quick`); focus, `--focus-ring`; a pick slides the
+mark to the option on the row spring (`--motion-travel`, `--ease-spring`,
+rule 5) as its label takes `--ink` over `quick`, and reduced motion puts
+the mark there at once (`--motion-travel` 0). The first draw and a change
+in the options' size (a text-size step, a count in a label) place the
+mark at once: only a pick is the action that moves it (rule 2).
+`SegmentedControl.test.tsx` holds the mark's placing.
+
 ### `<Switch>` ✅ *(added 2026-10-14, D92)*
 
 `components/buttons/Switch.tsx`. A yes-or-no: the graph options' toggle

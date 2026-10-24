@@ -1775,30 +1775,56 @@
    left the options huddled at the left of a long empty track (the theme
    switch in Settings, then View…'s Completed). */
 .segmented-control {
+  position: relative;
   display: inline-flex;
   width: fit-content;
-  align-items: center;
+  height: var(--control-height);
+  align-items: stretch;
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }
 
+/* The selection: one mark under the options, placed on the selected one by
+   `SegmentedControl`, so a pick slides it there (motion rule 5); reduced
+   motion takes the travel to 0. A size change places it at once. */
+.segmented-mark {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: var(--surface);
+  transition:
+    transform var(--motion-travel) var(--ease-spring),
+    width var(--motion-travel) var(--ease-spring);
+  pointer-events: none;
+}
+
+.segmented-mark--still {
+  transition: none;
+}
+
+/* The dropdown's label size and line, in its height (`.select`); positioned,
+   so the labels paint over the mark. */
 .segmented-option {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px var(--space-5);
+  padding: 0 var(--space-4);
   border: none;
   border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
-  font-size: var(--type-body-size);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--type-body-tracking);
+  line-height: var(--leading-label);
+  letter-spacing: var(--type-caption-tracking);
   cursor: pointer;
-  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
+  transition: color var(--motion-quick) var(--ease-out);
 }
 
 .segmented-option:hover:not(.segmented-option--selected) {
@@ -1806,7 +1832,6 @@
 }
 
 .segmented-option--selected {
-  background: var(--surface);
   color: var(--ink);
 }
 

@@ -1,8 +1,16 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+
 // A row of mutually exclusive options, one selected.
 //
 // Generic on the option id so a caller keeps its own union type end to end.
 // Keyboard behaviour follows the ARIA radiogroup pattern: one tab stop for the
 // whole control, arrows move the selection.
+//
+// The selection is one mark under the options (`.segmented-mark`), so a
+// pick slides it to the option picked, on the row spring (motion rule 5),
+// and reduced motion puts it there at once. It is placed before the first
+// paint, and an option that changes size (a text-size step, a count in a
+// label) moves it at once: only a pick slides it.
 //
 export interface Segment<T extends string> {
   id: T
@@ -25,6 +33,33 @@ export function SegmentedControl<T extends string>({
   onChange,
   label,
 }: SegmentedControlProps<T>) {
+  const groupRef = useRef<HTMLDivElement>(null)
+  const [mark, setMark] = useState<{ left: number; width: number; slide: boolean } | null>(null)
+  /** The option the mark was last placed on. */
+  const placed = useRef<T | null>(null)
+  const labels = segments.map(s => s.label).join('\n')
+
+  useLayoutEffect(() => {
+    const group = groupRef.current
+    if (group === null) return
+    const place = () => {
+      const option = group.querySelector<HTMLElement>('.segmented-option[aria-checked="true"]')
+      if (option === null) {
+        placed.current = null
+        setMark(null)
+        return
+      }
+      const slide = placed.current !== null && placed.current !== value
+      placed.current = value
+      const { offsetLeft: left, offsetWidth: width } = option
+      setMark(m => (m !== null && m.left === left && m.width === width ? m : { left, width, slide }))
+    }
+    place()
+    const sized = new ResizeObserver(place)
+    sized.observe(group)
+    return () => sized.disconnect()
+  }, [value, labels])
+
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End']
     if (!keys.includes(e.key)) return
@@ -41,7 +76,14 @@ export function SegmentedControl<T extends string>({
   }
 
   return (
-    <div className="segmented-control" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+    <div ref={groupRef} className="segmented-control" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {mark !== null && (
+        <span
+          className={`segmented-mark${mark.slide ? '' : ' segmented-mark--still'}`}
+          style={{ width: mark.width, transform: `translateX(${mark.left}px)` }}
+          aria-hidden="true"
+        />
+      )}
       {segments.map(s => {
         const selected = s.id === value
         return (
