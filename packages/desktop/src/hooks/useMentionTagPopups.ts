@@ -113,8 +113,8 @@ export function useMentionTagPopups({
   // The graph's membership is read as the menu opens; the list follows it.
   const slashOpen = slashQuery !== null
   useEffect(() => {
-    if (slashOpen) void refreshGraphMembership()
-  }, [slashOpen])
+    if (slashOpen) void refreshGraphMembership([blockId])
+  }, [slashOpen, blockId])
   const membership = useGraphMembershipVersion(slashOpen)
   const slashResults = useMemo(
     () => (slashQuery === null ? [] : matchActions(readActions(['Row', 'Text']), slashQuery).slice(0, 12)),

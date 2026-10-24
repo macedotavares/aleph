@@ -60,7 +60,7 @@ import { CommandPalette } from './components/CommandPalette.js'
 import { SelectionToolbar } from './components/SelectionToolbar.js'
 import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
-import { refreshGraphMembership, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
+import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -932,9 +932,10 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       // Not over itself, nor over Cmd+F's box.
       if (document.querySelector('.global-search-modal') !== null) return
       setPalette({ back: capturePaletteReturn(), actions: readActions() })
-      // A row's "Show in graph" is offered from the graph's membership as
+      // A row's "Show in graph" is offered from its graph membership as
       // last read; read it again for the next time.
-      void refreshGraphMembership()
+      const row = rowBlockOf()
+      if (row !== null) void refreshGraphMembership([row])
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)

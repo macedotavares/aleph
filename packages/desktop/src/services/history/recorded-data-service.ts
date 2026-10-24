@@ -170,7 +170,7 @@ export class RecordedLocalDataService implements LocalDataService {
     return this.raw.getBlockBreadcrumbs(blockId)
   }
   getGraphData(): Promise<GraphData> { return this.raw.getGraphData() }
-  getGraphMembership(): Promise<GraphMembership> { return this.raw.getGraphMembership() }
+  getGraphMembership(ids: readonly string[]): Promise<GraphMembership> { return this.raw.getGraphMembership(ids) }
   getGraphPositions(): Promise<GraphPosition[]> { return this.raw.getGraphPositions() }
   getSearchQuery(blockId: string): Promise<SearchQuery | null> { return this.raw.getSearchQuery(blockId) }
   executeSearchQuery(blockId: string, query: SearchQuery) {

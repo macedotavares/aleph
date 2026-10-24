@@ -1398,8 +1398,8 @@ export async function getGraphData(): Promise<GraphData> {
   return invoke<GraphData>('get_graph_data')
 }
 
-export async function getGraphMembership(): Promise<GraphMembership> {
-  return invoke<GraphMembership>('get_graph_membership')
+export async function getGraphMembership(ids: readonly string[]): Promise<GraphMembership> {
+  return invoke<GraphMembership>('get_graph_membership', { ids })
 }
 
 export async function getGraphPositions(): Promise<GraphPosition[]> {

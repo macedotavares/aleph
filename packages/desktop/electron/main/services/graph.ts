@@ -13,9 +13,11 @@ import {
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphMembership, GraphNode, GraphPosition } from '@aleph/shared'
 import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
 import { nowMs, type Ctx } from './context.js'
 import { calendarDayDates } from './calendar-blocks.js'
-import { DATE_FIELD_SQL } from './date-values.js'
+import { DATE_COVERS_DAY_SQL, DATE_FIELD_SQL } from './date-values.js'
+import { statement } from '../db/statements.js'
 
 const NODE_LABEL_MAX_CHARS = 80
 
@@ -232,9 +234,10 @@ interface PositionRow {
 }
 
 /**
- * What decides the graph's nodes and edges, read once: the graph itself
- * (`getGraphData`) and its membership (`getGraphMembership`) share it, so
- * "Show in graph" is offered for exactly the blocks the graph draws.
+ * What decides the graph's nodes and edges, read once for the graph
+ * (`getGraphData`). `getGraphMembership` applies the same rule to the
+ * blocks it is asked about, so "Show in graph" is offered for exactly the
+ * blocks the graph draws (`graph-data.test.ts` holds the two equal).
  */
 interface GraphProjection {
   blockFirstTag: Map<string, string>
@@ -246,7 +249,6 @@ interface GraphProjection {
   linkEdges: Array<[string, string]>
   /** Tagged blocks, and every end of a kept link. */
   blockNodeIds: Set<string>
-  trashed: Set<string>
 }
 
 function projectGraph(ctx: Ctx): GraphProjection {
@@ -416,25 +418,157 @@ function projectGraph(ctx: Ctx): GraphProjection {
     blockNodeIds.add(a)
     blockNodeIds.add(b)
   }
-  return { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, codeBlockIds, linkEdges, blockNodeIds, trashed }
+  return { blockFirstTag, tagSet, supertagEdges, blockContent, searchBlockIds, codeBlockIds, linkEdges, blockNodeIds }
 }
 
 /**
- * The blocks the graph draws, each with the node that stands for it: a block
- * node, or for a tag's own block, its tag's node while some block carries
- * the tag (the graph has no node for a tag no block carries).
+ * Which of `ids` the graph draws, and as which node, by the rule
+ * `projectGraph` applies to every block at once: a block is a node when it
+ * carries a tag or ends a link the graph keeps, and a tag's own block stands
+ * for its tag's node while some block carries the tag. Each block reads its
+ * own tags and links, so the row the caret settles in costs what it links,
+ * where every read projected the whole graph (the efficiency ledger's E16).
  */
-export function getGraphMembership(ctx: Ctx): GraphMembership {
-  const { blockNodeIds, tagSet, trashed } = projectGraph(ctx)
-  const nodeOf: Record<string, string> = {}
-  for (const id of blockNodeIds) nodeOf[id] = id
-  const tagBlocks = ctx.db
-    .prepare('SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?')
-    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
-  for (const { id, name } of tagBlocks) {
-    if (nodeOf[id] === undefined && !trashed.has(id) && tagSet.has(name)) nodeOf[id] = tagNodeId(name)
-  }
+export function getGraphMembership(ctx: Ctx, ids: readonly string[]): GraphMembership {
+  const db = ctx.db
+  let calendar: Calendar | null = null
+  const days = (): Calendar => (calendar ??= readCalendar(db))
+  const nodeOf: Record<string, string | null> = {}
+  for (const id of new Set(ids)) nodeOf[id] = memberNode(db, id, days)
   return { nodeOf }
+}
+
+/** The days by date, as `projectGraph` matches a date value to its day, and each day's date. */
+interface Calendar {
+  dayByDate: Map<string, string>
+  dateOf: Map<string, string>
+}
+
+function readCalendar(db: Database): Calendar {
+  const dateOf = calendarDayDates(db)
+  const dayByDate = new Map<string, string>()
+  for (const [id, iso] of dateOf) dayByDate.set(iso, id)
+  return { dayByDate, dateOf }
+}
+
+interface OwnText {
+  content: string
+  kind: string | null
+}
+
+const isTrashed = (db: Database, id: string): boolean =>
+  statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true }).get(id) !== undefined
+const carriesTag = (db: Database, id: string): boolean =>
+  statement(db, 'SELECT 1 FROM block_tags WHERE block_id = ? LIMIT 1', { pluck: true }).get(id) !== undefined
+const ownText = (db: Database, id: string): OwnText | undefined =>
+  statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as OwnText | undefined
+
+/**
+ * A mention pill with no tag of its own: it labels a link and stands for
+ * nothing, so it ends no edge (`projectGraph`'s `isHiddenPill`).
+ */
+const isHiddenPill = (db: Database, id: string, text: OwnText): boolean =>
+  text.kind !== CODE_KIND && isPureMentionBlock(text.content) && !carriesTag(db, id)
+
+/** The node standing for `id` in the graph, or null for none. */
+function memberNode(db: Database, id: string, days: () => Calendar): string | null {
+  const text = ownText(db, id)
+  if (text === undefined || isAnchor(id) || isTrashed(db, id)) return null
+  if (carriesTag(db, id) || endsAKeptLink(db, id, text, days)) return id
+  const tag = statement(
+    db,
+    'SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND p.block_id = ?',
+    { pluck: true },
+  ).get(TAGS_BLOCK_ID, id) as string | undefined
+  return tag !== undefined && tagCarried(db, tag) ? tagNodeId(tag) : null
+}
+
+/** Whether `id` is a calendar day: under a month, under a year, under the calendar. */
+const isDay = (db: Database, id: string): boolean =>
+  statement(
+    db,
+    `SELECT 1 FROM placements d JOIN placements m ON m.block_id = d.parent_id JOIN placements y ON y.block_id = m.parent_id
+      WHERE d.block_id = ? AND y.parent_id = ? LIMIT 1`,
+    { pluck: true },
+  ).get(id, DAYS_BLOCK_ID) !== undefined
+
+/** Some block that is no anchor and not in the trash carries `tag` (`projectGraph`'s `tagSet`). */
+function tagCarried(db: Database, tag: string): boolean {
+  const carriers = statement(
+    db,
+    `SELECT bt.block_id FROM block_tags bt
+      WHERE bt.tag = ? AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.block_id = bt.block_id)
+        AND bt.block_id NOT IN (?, ?, ?, ?, ?, ?)
+      LIMIT 1`,
+    { pluck: true },
+  )
+  return carriers.get(tag, ROOT_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID) !== undefined
+}
+
+/**
+ * Whether `id` ends an edge `projectGraph` keeps: a reference placement, a
+ * field's value that is a block, a text's link or a date value's day,
+ * either way, to a block that is no anchor, not in the trash, no fields
+ * container and no hidden pill. Its own links are read as the graph reads a
+ * text's (`extractInlineLinkTargets`), and the texts that link to it from
+ * the links table (EA5), each checked the same way. The cheapest edges are
+ * asked first, and the first one kept answers.
+ */
+function endsAKeptLink(db: Database, id: string, text: OwnText, days: () => Calendar): boolean {
+  if (text.kind === FIELDS_KIND || isHiddenPill(db, id, text)) return false
+  const keeps = (other: string): boolean => {
+    if (other === id || isAnchor(other) || isTrashed(db, other)) return false
+    const its = ownText(db, other)
+    return its !== undefined && its.kind !== FIELDS_KIND && !isHiddenPill(db, other, its)
+  }
+  const anyKept = (others: Iterable<string>): boolean => {
+    for (const other of others) if (keeps(other)) return true
+    return false
+  }
+  const ids = (sql: string): string[] => statement(db, sql, { pluck: true }).all(id) as string[]
+  // Its reference placements, as the parent and as the block.
+  if (anyKept(ids('SELECT block_id FROM placements WHERE parent_id = ? AND is_reference = 1'))) return true
+  if (anyKept(ids('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL'))) return true
+  // A field's value that is a block, either way.
+  if (anyKept(ids(
+    `SELECT bpv.ref_block_id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id
+      WHERE bp.block_id = ? AND bpv.ref_block_id IS NOT NULL`,
+  ))) return true
+  if (anyKept(ids('SELECT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ?'))) return true
+  // Its text's links, a code block's text holding none, and the texts that link to it.
+  if (text.kind !== CODE_KIND && anyKept(extractInlineLinkTargets(text.content))) return true
+  const linking = statement(
+    db,
+    `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+      WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND IFNULL(b.kind, '') != ?`,
+  ).all(id, CODE_KIND) as Array<{ id: string; content: string }>
+  for (const source of linking) if (extractInlineLinkTargets(source.content).includes(id) && keeps(source.id)) return true
+  // Its date values reach their days, and a day the values it falls in, as
+  // a day's page finds them, each read as the graph reads a date value.
+  // The calendar is read for these alone.
+  for (const value of ids(
+    `SELECT bpv.value FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
+      WHERE ${DATE_FIELD_SQL} AND bpv.value != '' AND bp.block_id = ?`,
+  )) {
+    const v = parseDateValue(value)
+    if (v === null) continue
+    for (const iso of dateValueDayList(v)) {
+      const day = days().dayByDate.get(iso)
+      if (day !== undefined && keeps(day)) return true
+    }
+  }
+  const iso = isDay(db, id) ? days().dateOf.get(id) : undefined
+  if (iso === undefined || days().dayByDate.get(iso) !== id) return false
+  const onDay = statement(
+    db,
+    `SELECT bp.block_id AS owner, bpv.value AS value FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
+      WHERE ${DATE_COVERS_DAY_SQL} AND bpv.value != ''`,
+  ).all(iso, iso) as Array<{ owner: string; value: string }>
+  for (const { owner, value } of onDay) {
+    const v = parseDateValue(value)
+    if (v !== null && dateValueDayList(v).includes(iso) && keeps(owner)) return true
+  }
+  return false
 }
 
 export function getGraphData(ctx: Ctx): GraphData {

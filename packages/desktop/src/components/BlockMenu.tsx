@@ -146,17 +146,17 @@ export function BlockMenu({
   // The list's view (V1), under the rendering.
   const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
 
-  // The menu opens once the graph's membership is read, so "Show in graph"
-  // is there or not from its first frame (a read of a few milliseconds).
+  // The menu opens once its block's graph membership is read, so "Show in
+  // graph" is there or not from its first frame (a read of its own links).
   const [readFor, setReadFor] = useState<{ x: number; y: number } | null>(null)
   useEffect(() => {
     if (at === null) return
     let live = true
-    void refreshGraphMembership().then(() => {
+    void refreshGraphMembership([blockId]).then(() => {
       if (live) setReadFor(at)
     })
     return () => { live = false }
-  }, [at])
+  }, [at, blockId])
   const menuAt = at !== null && readFor === at ? at : null
 
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined

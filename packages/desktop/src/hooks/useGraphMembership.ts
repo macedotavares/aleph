@@ -3,23 +3,25 @@ import { localDataService } from '../services/local-data-service.js'
 
 // Which blocks the graph draws (`GraphMembership`, the graph's own rule):
 // "Show in graph" is offered only for those (your word, 2026-10-16: "Don't
-// show that option for non-graph rows"). The row's menu reads it as it
-// opens, and `/` as it opens, its list following; the palette, a shortcut
-// and the selection toolbar can't wait, so it is also read once the caret
-// settles in a row (`useGraphMembershipUpkeep`), and they take that.
+// show that option for non-graph rows"). The row's menu reads its block's
+// as it opens, and `/` its row's as it opens, its list following; the
+// palette and a shortcut can't wait, so a row is also read once the caret
+// settles in it (`useGraphMembershipUpkeep`), and they take that. Each read
+// asks for those blocks alone: until 2026-10-24 each projected the whole
+// graph on the main process, 158 to 248 ms at 100,000 blocks (the
+// efficiency ledger's E16).
 
-let nodeOf: Record<string, string> | null = null
+/** The node standing for each block read so far, null for none. */
+const nodeOf = new Map<string, string | null>()
 let version = 0
-let latest = 0
 const listeners = new Set<() => void>()
 
-/** Read which blocks the graph draws; resolves once read, or once a later read took its place. */
-export async function refreshGraphMembership(): Promise<void> {
-  const mine = ++latest
+/** Read which node stands for each of `ids`; resolves once read. */
+export async function refreshGraphMembership(ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return
   try {
-    const m = await localDataService.getGraphMembership()
-    if (mine !== latest) return
-    nodeOf = m.nodeOf
+    const m = await localDataService.getGraphMembership(ids)
+    for (const [id, node] of Object.entries(m.nodeOf)) nodeOf.set(id, node)
     version += 1
     for (const l of listeners) l()
   } catch {
@@ -30,10 +32,18 @@ export async function refreshGraphMembership(): Promise<void> {
 /**
  * The node standing for a block in the graph, as last read: its own, or
  * its tag's for a tag's block; null when the graph draws none; undefined
- * before the first read.
+ * before its first read.
  */
 export function graphNodeOf(blockId: string): string | null | undefined {
-  return nodeOf === null ? undefined : nodeOf[blockId] ?? null
+  return nodeOf.get(blockId)
+}
+
+/** What the caret can be in: a row's text, a row that is one pill, a page's title. */
+const ROW = '.block-editor-input, [data-pill-widget], .hoist-title'
+
+/** The block of the row holding `el`, the focus by default; null outside a row. */
+export function rowBlockOf(el: Element | null = document.activeElement): string | null {
+  return el?.closest<HTMLElement>(ROW)?.dataset.blockId ?? null
 }
 
 /** After the caret's last move into a row: a read per pause, never per keystroke. */
@@ -44,9 +54,10 @@ export function useGraphMembershipUpkeep(): void {
   useEffect(() => {
     let timer = 0
     const onFocus = (e: FocusEvent) => {
-      if (!(e.target instanceof Element) || e.target.closest('.block-editor-input, [data-pill-widget]') === null) return
+      const row = e.target instanceof Element ? rowBlockOf(e.target) : null
+      if (row === null) return
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => void refreshGraphMembership(), SETTLE_MS)
+      timer = window.setTimeout(() => void refreshGraphMembership([row]), SETTLE_MS)
     }
     document.addEventListener('focusin', onFocus)
     return () => {

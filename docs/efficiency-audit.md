@@ -79,7 +79,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E13 | The semantic pass after every save reads every document | 0.14 s of CPU | 0.81 s | 1.43 s | 3.07 s | every save |
 | E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
 | E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
-| E16 | Every row the caret settles in reads the whole graph's membership | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
+| E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -607,6 +607,18 @@ membership of the blocks asked about, by the same rule: the row the caret
 settles in, the menu's block, the caret's row for `/` and the palette.
 **Test**: each block's membership read alone equals the whole
 projection's, on a workspace with every kind of edge.
+
+**✅ Fixed 2026-10-24**: the read takes the blocks asked about and applies
+the graph's rule to each from its own tags and links
+(`getGraphMembership(ctx, ids)`), the cheapest edges first, the first one
+kept answering. The window keeps each block's answer (`graphNodeOf`), and
+reads the row the caret settles in, the menu's block, and `/`'s and the
+palette's row. Timed on the 100k workspace by a script: 0.01 to 0.03 ms a
+block, a node or not, where the whole graph's projection takes 380 ms. A
+day reads the calendar, 4 ms at 100k, only when no edge before its dates
+answers. `graph-data.test.ts` holds each block's membership, read alone and
+together, equal to the nodes the graph draws, on a workspace with every
+kind of edge.
 
 ## Measured and fine
 
