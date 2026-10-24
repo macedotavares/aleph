@@ -257,7 +257,10 @@ export function summary(m: Measured): string {
     .join(', ')
   const resident = Object.values(m.memory?.resident ?? {}).reduce((n, v) => n + v, 0)
   return (
-    `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.window.felt)} ms felt, ${Math.round(m.busy)} ms busy; ` +
+    `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.window.felt)} ms felt, ${Math.round(m.busy)} ms busy` +
+    (m.window.firstCommit === null || m.window.firstCommit === undefined
+      ? '; '
+      : ` (commits ${Math.round(m.window.firstCommit)} to ${Math.round(m.window.lastCommit ?? m.window.firstCommit)} ms); `) +
     `${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
     `${written.length} writes (${Math.round(bytes / 1024)} KB); ${m.window.commits.count} commits, ${m.window.commits.rendered} renders; ` +
     `${m.window.bumps['*'] ?? 0} global bumps; long tasks ${Math.round(m.window.longTasks.ms)} ms; cpu ms: ${cpu}; ` +

@@ -42,11 +42,16 @@ interface State {
   notified: Record<string, number>
   longTasks: AuditRenderer['longTasks']
   longFrames: AuditRenderer['longFrames']
+  /** When the first and the last commit since `since` came, if any. */
+  firstCommit: number | null
+  lastCommit: number | null
 }
 
 function fresh(): State {
   return {
     since: performance.now(),
+    firstCommit: null,
+    lastCommit: null,
     commits: { count: 0, rendered: 0, mounted: 0, unmounted: 0, byComponent: {} },
     bumps: {},
     notified: {},
@@ -141,6 +146,8 @@ function take(): AuditRenderer {
     longTasks: state.longTasks,
     longFrames: state.longFrames,
     felt: lastChange > state.since ? lastChange - state.since : 0,
+    firstCommit: state.firstCommit === null ? null : state.firstCommit - state.since,
+    lastCommit: state.lastCommit === null ? null : state.lastCommit - state.since,
     span: performance.now() - state.since,
   }
   state = fresh()
@@ -159,6 +166,8 @@ function install(): void {
     onPostCommitFiberRoot: () => {},
     onCommitFiberRoot: (_id: number, root: { current: Fiber }) => {
       lastBusy = performance.now()
+      state.firstCommit ??= lastBusy
+      state.lastCommit = lastBusy
       state.commits.count += 1
       walkCommit(root.current)
     },

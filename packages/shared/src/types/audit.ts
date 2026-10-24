@@ -93,5 +93,13 @@ export interface AuditRenderer {
    * changed. The frame that shows a change follows it within one.
    */
   felt: number
+  /**
+   * The first and the last React commit, in ms from the take's start; null
+   * with none. A row's gesture answers in its first commit, and a last one
+   * well after it is something landing late (EA6: a row's gestures answer at
+   * once, and land once).
+   */
+  firstCommit: number | null
+  lastCommit: number | null
   span: number
 }
