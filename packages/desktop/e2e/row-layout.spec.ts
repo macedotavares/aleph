@@ -15,7 +15,8 @@ const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting with [[id:${TARGET}][The Very Long Name Of A Project That Goes On And On]] about the plan  :meeting:project:important:review:
 ${drawer('aa000000-0000-4000-a000-0000000000f2')}*** A plain row  :meeting:
-${drawer('aa000000-0000-4000-a000-0000000000f3')}*** The Very Long Name Of A Project That Goes On And On
+${drawer('aa000000-0000-4000-a000-0000000000f3')}*** TODO A short task  :meeting:project:important:review:discussion:
+${drawer('aa000000-0000-4000-a000-0000000000f4')}*** The Very Long Name Of A Project That Goes On And On
 ${drawer(TARGET)}`
 
 test('a long pill beside several tags keeps half the row, and the tags wrap right-aligned', async () => {
@@ -34,6 +35,26 @@ test('a long pill beside several tags keeps half the row, and the tags wrap righ
     const wrapped = (await long.locator('.block-tags').boundingBox())!
     const plain = (await rowOf('A plain row').locator('.block-tags').boundingBox())!
     expect(Math.abs(wrapped.x + wrapped.width - (plain.x + plain.width))).toBeLessThanOrEqual(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+// Filed 2026-10-24: a short task row put its tags on an empty line of their
+// own, where a long row kept them beside its text. The floor that keeps a
+// long text two thirds of the row reserved that much for any text.
+test("a short row's tags sit beside its text when they fit, a task's too", async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator('.outline-item-row', { hasText: 'A short task' }).first()
+    await expect(row.locator('.block-tags .block-tag')).toHaveCount(5)
+    const text = (await row.locator('.block-editor-input').boundingBox())!
+    const tags = (await row.locator('.block-tags').boundingBox())!
+    // On the text's line, to its right.
+    expect(tags.y).toBeLessThan(text.y + text.height)
+    expect(tags.x).toBeGreaterThanOrEqual(text.x)
   } finally {
     await ws.close()
   }
