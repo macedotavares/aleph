@@ -654,7 +654,8 @@ a7dddda4), detailed in its plan's As built:
 
 ### EA7 — The CRDT, measured (M)
 
-Takes question 2's answer, before anything is built on it.
+Takes question 2's answer, before anything is built on it. Planned
+2026-10-25 in [`ea7-the-crdt-measured.md`](./ea7-the-crdt-measured.md).
 
 - **Loro** (MIT) in the Mac's main process through its WASM build, and on
   the iPhone through its Swift binding, holding a grown workspace's model:
