@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useCollapseContext, useCollapsed } from '../contexts/CollapseContext.js'
 
 // Thin wrapper over CollapseContext bound to a specific key.
 // Key conventions:
@@ -9,8 +9,9 @@ export function useBlockCollapse(key: string): {
   collapsed: boolean
   toggle: () => void
 } {
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
-  const collapsed = isCollapsed(key)
+  const { toggleCollapsed } = useCollapseContext()
+  // Read by key: another row opening renders this one not at all (EA6).
+  const collapsed = useCollapsed(key)
   const toggle = useCallback(() => toggleCollapsed(key), [toggleCollapsed, key])
   return { collapsed, toggle }
 }

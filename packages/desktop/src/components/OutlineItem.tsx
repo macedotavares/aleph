@@ -31,7 +31,7 @@ import { isDrawnTemplate, tagSlotKind, withTagSlots } from '../lib/tag-slots.js'
 import { useAddTagSlotRow } from '../hooks/useAddTagSlotRow.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useCollapseContext, useCollapsedKeys } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useOpenElsewhere } from '../hooks/useOpenElsewhere.js'
 import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
@@ -2141,7 +2141,6 @@ function OutlineItemRow({
   // opened by default and the state lived per mount, "ephemeral like a
   // portal peek"). A figure's menu opens the lightbox or removes the link.
   const figureKey = useCallback((path: string) => `figure:${rowKey}:${path}`, [rowKey])
-  const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey])
   // The figures follow the EDITOR, the row's authority while mounted: a
   // chip landed by a drop or Attach writes the DOM and the store, and
   // nothing bumps `block:` topics for the editor's own saves — so a row
@@ -2155,6 +2154,10 @@ function OutlineItemRow({
   // A mention of a file node reads as its file, so its figure shows as
   // every other place of the file does (docs/plans/clones-pills-links.md).
   const attachmentsContent = withFileNodes(editorLiveContent ?? liveBlockContent)
+  // Its figures' keys, read as it renders: a figure toggled renders this row (EA6).
+  const figuresShown = useCollapsedKeys(fileLinksIn(attachmentsContent).filter(f => hasFigure(f.path)).map(f => figureKey(f.path)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey, figuresShown])
   const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && hasFigure(soleFile.path) ? soleFile : null // an image, a PDF, audio or video (MD1)
   const toggleChip = useCallback((path: string) => toggleCollapsedKey(figureKey(path)), [toggleCollapsedKey, figureKey])

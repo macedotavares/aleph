@@ -5,7 +5,7 @@ import { BlockBullet } from './BlockBullet.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { ContextMenu } from './ContextMenu.js'
-import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
+import { CollapseProvider, useCollapseContext, useCollapsed } from '../contexts/CollapseContext.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
@@ -28,11 +28,11 @@ function collapseKey(blockId: string) {
 // A node in the sidebar's lists: Pinned, and Recent (TASKS.md, Sidebar,
 // 2026-10-18), whose rows open their node by the way they were reached.
 function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPlacement; depth: number; isRoot: boolean; via?: 'pin' | 'recent' }) {
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
+  const { toggleCollapsed } = useCollapseContext()
   const { jumpToBlock } = useNavigationContext()
   const { bump } = useDataVersion()
   const key = collapseKey(block.block.id)
-  const collapsed = isCollapsed(key)
+  const collapsed = useCollapsed(key)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
 
   // Children resolution: regular blocks pull from useChildren; search

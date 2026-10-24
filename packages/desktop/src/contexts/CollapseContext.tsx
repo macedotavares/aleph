@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { rememberedSet } from '../hooks/useRememberedState.js'
 
@@ -94,6 +94,9 @@ interface CollapseContextValue {
   // beyond the rows on screen. A key open by default, never touched, isn't
   // in the store and isn't listed.
   openKeys: () => string[]
+  // Hear a key change (`useCollapsed`): a change notifies the keys it
+  // changed, so opening a row renders that row and nothing else (EA6).
+  subscribe: (key: string, callback: () => void) => () => void
 }
 
 const CollapseContext = createContext<CollapseContextValue | null>(null)
@@ -126,7 +129,19 @@ export function CollapseProvider({
   const setRef = useRef(
     persistenceKey ? loadCollapsed(persistenceKey) : rememberAs !== null ? rememberedSet(`collapse:${rememberAs}`) : new Set<string>(),
   )
-  const [tick, setTick] = useState(0)
+  const listeners = useRef(new Map<string, Set<() => void>>())
+  const notify = useCallback((keys: Iterable<string>) => {
+    for (const key of keys) listeners.current.get(key)?.forEach(cb => cb())
+  }, [])
+  const subscribe = useCallback((key: string, callback: () => void) => {
+    let set = listeners.current.get(key)
+    if (set === undefined) listeners.current.set(key, (set = new Set()))
+    set.add(callback)
+    return () => {
+      set.delete(callback)
+      if (set.size === 0) listeners.current.delete(key)
+    }
+  }, [])
 
   const isCollapsed = useCallback((key: string) => {
     const inSet = setRef.current.has(key)
@@ -138,8 +153,8 @@ export function CollapseProvider({
     if (s.has(key)) s.delete(key)
     else s.add(key)
     if (persistenceKey) saveCollapsed(s, persistenceKey)
-    setTick(t => t + 1)
-  }, [persistenceKey])
+    notify([key])
+  }, [persistenceKey, notify])
 
   const ensureExpanded = useCallback((key: string) => {
     const s = setRef.current
@@ -154,31 +169,31 @@ export function CollapseProvider({
     }
     if (changed) {
       if (persistenceKey) saveCollapsed(s, persistenceKey)
-      setTick(t => t + 1)
+      notify([key])
     }
-  }, [defaultCollapsed, persistenceKey])
+  }, [defaultCollapsed, persistenceKey, notify])
 
   // Batch setter — applies many (key, collapsed) updates with a single
-  // localStorage write and rerender.
+  // localStorage write, and renders the rows whose keys changed.
   const setManyCollapsed = useCallback(
     (updates: Array<{ key: string; collapsed: boolean }>) => {
       const s = setRef.current
-      let changed = false
+      const changed: string[] = []
       for (const { key, collapsed } of updates) {
         const wantInSet = tracksExpandedKeys(key, defaultCollapsed) ? !collapsed : collapsed
         const isInSet = s.has(key)
         if (wantInSet !== isInSet) {
           if (wantInSet) s.add(key)
           else s.delete(key)
-          changed = true
+          changed.push(key)
         }
       }
-      if (changed) {
+      if (changed.length > 0) {
         if (persistenceKey) saveCollapsed(s, persistenceKey)
-        setTick(t => t + 1)
+        notify(changed)
       }
     },
-    [defaultCollapsed, persistenceKey],
+    [defaultCollapsed, persistenceKey, notify],
   )
 
   const openKeys = useCallback(
@@ -186,14 +201,12 @@ export function CollapseProvider({
     [defaultCollapsed],
   )
 
-  // One value per change of the set: every row reads this context, and a
-  // value written anew on each render of the provider (a page re-rendering
-  // around it) ran every row again (VZ1, stage 1). `tick` keeps the rows
-  // reading `isCollapsed` again after a change.
+  // One value for the provider's life: every row reads this context, and a
+  // new value at each change ran every row again (E10). A row reads its own
+  // key through `useCollapsed`, which a change to that key alone renders.
   const value = useMemo(
-    () => ({ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, openKeys }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, openKeys, tick],
+    () => ({ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, openKeys, subscribe }),
+    [isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed, openKeys, subscribe],
   )
   return (
     <CollapseContext.Provider value={value}>
@@ -206,4 +219,30 @@ export function useCollapseContext() {
   const ctx = useContext(CollapseContext)
   if (!ctx) throw new Error('useCollapseContext must be used within CollapseProvider')
   return ctx
+}
+
+/** Whether `key` is collapsed, read again when it changes, and only then. */
+export function useCollapsed(key: string): boolean {
+  const { subscribe, isCollapsed } = useCollapseContext()
+  return useSyncExternalStore(
+    useCallback((cb: () => void) => subscribe(key, cb), [subscribe, key]),
+    () => isCollapsed(key),
+  )
+}
+
+/**
+ * A version of several keys' states that moves when any of them changes:
+ * for a row that reads more than its own key as it renders (its figures).
+ */
+export function useCollapsedKeys(keys: readonly string[]): string {
+  const { subscribe, isCollapsed } = useCollapseContext()
+  const joined = keys.join('\u0000')
+  const sub = useCallback(
+    (cb: () => void) => {
+      const offs = (joined === '' ? [] : joined.split('\u0000')).map((k) => subscribe(k, cb))
+      return () => offs.forEach((off) => off())
+    },
+    [subscribe, joined],
+  )
+  return useSyncExternalStore(sub, () => (joined === '' ? '' : joined.split('\u0000').map((k) => (isCollapsed(k) ? '1' : '0')).join('')))
 }

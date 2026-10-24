@@ -514,3 +514,16 @@ The first part of §3; what is left of it closes this section.
   whether it can be ticked (read only by an open row's fields table), the
   open rows' lists in the page's read, and the link facts, which replace
   the four whole lists with the facts of the links on screen.
+
+### 5. The collapse store (2026-10-24)
+
+- **A row reads its own key** (`useCollapsed`, through `useBlockCollapse`),
+  by `useSyncExternalStore` on a subscription per key, and a change
+  notifies the keys it changed: a toggle its one, `setManyCollapsed` those
+  it moved, `ensureExpanded` none when the key was open already. The
+  provider's value keeps one identity for its life, where a new one at each
+  change ran every row. A row's figures read their keys together
+  (`useCollapsedKeys`); the pinned tree reads its own; the drag, the
+  clipboard and the level keys read at the moment they act, which the
+  stable commands serve. `CollapseContext.test.tsx` holds that opening one
+  row renders it and no other, and that the commands keep their identity.
