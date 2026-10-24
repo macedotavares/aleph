@@ -546,7 +546,11 @@ The first part of §3; what is left of it closes this section.
   them first when the row hasn't. A row its list brought reads its block
   from its list's copy (`useBlock`, off), which the landing keeps current.
   With the counts and fields above, a closed row of a page reads nothing
-  as it mounts, where it made seven calls. The third commit's search missed
+  as it mounts, where it made seven calls. A closed row an edit opens
+  inside its step (each target of a selection's Tab) starts its list then:
+  it waits for the step's landing, which reads it with the edit's other
+  lists, and reads for itself only when no landing does
+  (`selection.spec.ts` saw a row move a row's height when it read alone). The third commit's search missed
   three bumps whose topics were computed (Shift+Enter, Tab, an attachment
   from the menu): each names only the list it opens now.
 - **What the facts made the landing name** (found by the window's check

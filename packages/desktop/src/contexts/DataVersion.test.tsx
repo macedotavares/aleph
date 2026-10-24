@@ -197,6 +197,53 @@ describe('a change set lands on what the window shows', () => {
     expect(caret).toBe(true)
   })
 
+  it('holds a list that begins reading inside an open step for the landing, and reads it alone if none comes', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    let open = false
+    const closers = new Set<() => void>()
+    const steps = { open: () => open, onClose: (fn: () => void) => { closers.add(fn); return () => { closers.delete(fn) } } }
+    const seen: string[] = []
+    let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
+    let opened = ''
+    function List({ id }: { id: string }) {
+      const { items } = useChildren(id)
+      seen.push(`${id}:${shown(items)}`)
+      return null
+    }
+    function Probe({ show }: { show: string }) {
+      bump = useDataVersion().bump
+      return show === '' ? null : <List id={show} />
+    }
+    const view = render(<DataVersionProvider fetchLists={fetchLists} answered={() => 0} steps={steps}><Probe show="" /></DataVersionProvider>)
+    store = { c: ['z'], d: ['w'] }
+
+    // A selection's Tab opens a closed row inside its step: its list waits.
+    open = true
+    opened = 'c'
+    view.rerender(<DataVersionProvider fetchLists={fetchLists} answered={() => 0} steps={steps}><Probe show={opened} /></DataVersionProvider>)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(getChildren).not.toHaveBeenCalled()
+    // The step closes, and the bump after it names the list it opened.
+    open = false
+    await act(async () => {
+      for (const fn of closers) fn()
+      bump(['children:c'])
+    })
+    await waitFor(() => expect(seen.at(-1)).toBe('c:z'))
+    expect(getChildren).not.toHaveBeenCalled()
+    expect(fetchLists.mock.calls.some((call) => call[0].includes('c'))).toBe(true)
+
+    // Opened inside a step no landing names: it reads for itself once the step closes.
+    open = true
+    view.rerender(<DataVersionProvider fetchLists={fetchLists} answered={() => 0} steps={steps}><Probe show="d" /></DataVersionProvider>)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(getChildren).not.toHaveBeenCalled()
+    open = false
+    await act(async () => { for (const fn of closers) fn() })
+    await waitFor(() => expect(seen.at(-1)).toBe('d:w'))
+    expect(getChildren).toHaveBeenCalledWith('d')
+  })
+
   it('keeps no change set while a version of History is in view', async () => {
     const { fetchLists, seen, api } = mount()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))

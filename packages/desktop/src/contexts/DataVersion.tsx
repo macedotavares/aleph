@@ -297,6 +297,11 @@ export function DataVersionProvider({
   stepsRef.current = steps
   // The bumps made inside the open step, as one.
   const inStep = useRef<Caller | null>(null)
+  // Lists that began reading inside the open step (a closed row it opened):
+  // they wait for its landing, which reads them with its other lists; and
+  // those of them no landing has read yet.
+  const openedInStep = useRef(new Set<string>())
+  const awaiting = useRef(new Set<string>())
   // The change sets heard and not landed yet, in the order heard, and the
   // pauses after which they land by themselves.
   const queue = useRef<ChangeSet[]>([])
@@ -398,6 +403,7 @@ export function DataVersionProvider({
           snapshotRowLayouts()
         }
         fetched.forEach((key, i) => {
+          awaiting.current.delete(key)
           stashes.current.set(key, {
             items: lists[i]!,
             version: getVersion(CHILDREN_PREFIX + key) + (landing.global || notified.has(CHILDREN_PREFIX + key) ? 1 : 0),
@@ -525,11 +531,26 @@ export function DataVersionProvider({
 
   // The step closed: what its bumps named lands, with its writes.
   useEffect(() => steps.onClose(() => {
+    const opened = [...openedInStep.current]
+    openedInStep.current.clear()
     const caller = inStep.current
-    if (caller === null) return
     inStep.current = null
-    landHeard(caller)
-  }), [steps, landHeard])
+    if (caller !== null) landHeard(caller)
+    if (opened.length === 0) return
+    // The edit's landing, from the step or the bump after it, is reading
+    // them by now (its own mark holds them). One no landing reads reads
+    // for itself.
+    setTimeout(() => {
+      const unread: string[] = []
+      for (const key of opened) {
+        const n = (refreshing.current.get(key) ?? 1) - 1
+        if (n > 0) refreshing.current.set(key, n)
+        else refreshing.current.delete(key)
+        if (awaiting.current.delete(key)) unread.push(CHILDREN_PREFIX + key)
+      }
+      if (unread.length > 0) notify(unread)
+    }, 0)
+  }), [steps, landHeard, notify])
 
   const hear = useCallback((changes: ChangeSet, own: boolean) => {
     // A version of History in view reads from the version: closing it reads
@@ -608,6 +629,14 @@ export function DataVersionProvider({
   const registerChildrenList = useCallback((parentKey: string) => {
     const counts = mountedLists.current
     counts.set(parentKey, (counts.get(parentKey) ?? 0) + 1)
+    // A row an edit opens inside its step: its rows come with the edit's
+    // landing, in its commit, where a read of its own landed them a commit
+    // ahead (a closed row reads no list until it opens, EA6).
+    if (stepsRef.current.open() && !openedInStep.current.has(parentKey)) {
+      openedInStep.current.add(parentKey)
+      awaiting.current.add(parentKey)
+      refreshing.current.set(parentKey, (refreshing.current.get(parentKey) ?? 0) + 1)
+    }
     return () => {
       const n = (counts.get(parentKey) ?? 1) - 1
       if (n <= 0) {
