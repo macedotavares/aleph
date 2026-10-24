@@ -222,7 +222,10 @@ function one<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
 // answers each rendered on their own. Batched, they run in the order made
 // and come back together. Only these: each is a read of the index, answered
 // at once, so none holds the others back, as a search on the semantic
-// worker would. A call alone in its tick goes as it always did.
+// worker would. A call alone in its tick goes as it always did. An open
+// row's own reads joined them in EA6 (your answer of 2026-10-24): its tags,
+// whether it can be ticked, its inverse relations, its tags' fields and
+// whether it is in the trash, which Cmd+Opt+→ sent one message each.
 const BATCHED = new Set([
   'get_block',
   'get_block_properties',
@@ -235,6 +238,11 @@ const BATCHED = new Set([
   'get_children_of',
   'get_block_breadcrumbs',
   'get_pinned_blocks',
+  'get_block_tags',
+  'can_tick',
+  'get_inverse_relations',
+  'get_tag_schema',
+  'is_block_trashed',
 ])
 interface Queued {
   channel: string

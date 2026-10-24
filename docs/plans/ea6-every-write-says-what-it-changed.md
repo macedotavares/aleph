@@ -392,6 +392,21 @@ second, through a build kept apart (`E2E_APP`):
    first rows, their number measured, and a row past them reads its own as
    it mounts; EA10's windows take the cap out.
 
+5. **The open rows' reads** (asked 2026-10-24, while building §3's rest).
+   Cmd+Opt+→ at 100k made 984 calls in 363 round trips, 0.92 s felt: the
+   rows it opens read for themselves, a block 209 times, a list 173, whether
+   one can be ticked 122, fields 106, tags 106, inverse relations 66, a
+   tag's fields 61. §3 had the page's read take the rows the view holds open
+   and bring their lists and fields, a level per statement. The other way
+   batches the reads a commit's rows make into one message, for every read
+   a row makes.
+
+   Your answer, 2026-10-24: batch each turn's reads. The batch was there
+   already (`aleph:invoke_many`, 2026-10-16) for a row's block, fields,
+   counts and lists; an open row's own reads join it: its tags, whether it
+   can be ticked, its inverse relations, its tags' fields, whether it is in
+   the trash.
+
 ## As built
 
 ### 1. Change sets in the main process (2026-10-23)
