@@ -45,6 +45,8 @@ interface State {
   /** When the first and the last commit since `since` came, if any. */
   firstCommit: number | null
   lastCommit: number | null
+  /** When the first key or press since `since` came, by its event's stamp. */
+  input: number | null
 }
 
 function fresh(): State {
@@ -52,6 +54,7 @@ function fresh(): State {
     since: performance.now(),
     firstCommit: null,
     lastCommit: null,
+    input: null,
     commits: { count: 0, rendered: 0, mounted: 0, unmounted: 0, byComponent: {} },
     bumps: {},
     notified: {},
@@ -148,6 +151,7 @@ function take(): AuditRenderer {
     felt: lastChange > state.since ? lastChange - state.since : 0,
     firstCommit: state.firstCommit === null ? null : state.firstCommit - state.since,
     lastCommit: state.lastCommit === null ? null : state.lastCommit - state.since,
+    input: state.input === null ? null : state.input - state.since,
     span: performance.now() - state.since,
   }
   state = fresh()
@@ -207,6 +211,12 @@ function install(): void {
   const changed = () => {
     lastChange = performance.now()
   }
+  // A gesture's first key or press, heard before anything handles it.
+  const pressed = (e: Event) => {
+    state.input ??= e.timeStamp
+  }
+  window.addEventListener('keydown', pressed, true)
+  window.addEventListener('pointerdown', pressed, true)
   new MutationObserver(changed).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
   for (const type of ['animationend', 'animationcancel', 'transitionend', 'transitioncancel']) {
     document.addEventListener(type, changed, true)

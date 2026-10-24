@@ -260,7 +260,9 @@ export function summary(m: Measured): string {
     `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.window.felt)} ms felt, ${Math.round(m.busy)} ms busy` +
     (m.window.firstCommit === null || m.window.firstCommit === undefined
       ? '; '
-      : ` (commits ${Math.round(m.window.firstCommit)} to ${Math.round(m.window.lastCommit ?? m.window.firstCommit)} ms); `) +
+      : ` (commits ${Math.round(m.window.firstCommit)} to ${Math.round(m.window.lastCommit ?? m.window.firstCommit)} ms` +
+        (m.window.input === null || m.window.input === undefined ? '' : `, the first ${Math.round(m.window.firstCommit - m.window.input)} ms after its key`) +
+        '); ') +
     `${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
     `${written.length} writes (${Math.round(bytes / 1024)} KB); ${m.window.commits.count} commits, ${m.window.commits.rendered} renders; ` +
     `${m.window.bumps['*'] ?? 0} global bumps; long tasks ${Math.round(m.window.longTasks.ms)} ms; cpu ms: ${cpu}; ` +

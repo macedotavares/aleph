@@ -101,5 +101,13 @@ export interface AuditRenderer {
    */
   firstCommit: number | null
   lastCommit: number | null
+  /**
+   * When the gesture's first key or press reached the window, in ms from
+   * the take's start; null with none. The first commit less this is the
+   * window's answer to it, the harness's own steps left out. A key a probe
+   * sends is stamped as the browser takes it, so a main process busy before
+   * then shows in the first commit alone.
+   */
+  input: number | null
   span: number
 }
