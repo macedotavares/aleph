@@ -154,7 +154,10 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         key={r.block.id}
         ref={el => { itemRefs.current[i] = el }}
         className={`global-search-item${i === selectedIndex ? ' global-search-item--selected' : ''}`}
-        onMouseEnter={() => setSelectedIndex(i)}
+        // The pointer selects a row by moving over it. A row the results
+        // bring under a resting pointer gets a mouseenter too, and took the
+        // selection from the best match, so Enter opened that row instead.
+        onMouseMove={() => setSelectedIndex(i)}
         onMouseDown={e => {
           e.preventDefault()
           if (isModKey(e.nativeEvent)) insertResult(r)

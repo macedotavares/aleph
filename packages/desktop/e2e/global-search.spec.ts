@@ -147,6 +147,30 @@ test('the arrow keys run down the list, and Enter opens the result', async () =>
   await expect(ws.page.locator('.hoist-title')).toHaveText(chosen)
 })
 
+// A row the results brought under the resting pointer took the selection,
+// and Enter opened it (the backlog, 2026-10-23).
+test('Enter opens the best match wherever the pointer rests', async () => {
+  await openSearch(ws.page, 'de')
+  await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
+  const second = (await ws.page.locator('.global-search-item').nth(1).boundingBox())!
+  await ws.page.keyboard.press('Escape')
+  await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
+  // The pointer rests where the second result will show, and the box opens.
+  await ws.page.mouse.move(second.x + second.width / 2, second.y + second.height / 2)
+  await openSearch(ws.page, 'de')
+  await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
+  // The hover a row under the pointer gets lands at a frame after it shows.
+  await ws.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const first = (await titles(ws.page))[0]!
+  await expect(ws.page.locator('.global-search-item--selected .suggestion-row-title')).toHaveText(first)
+  await ws.page.keyboard.press('Enter')
+  // From one page to another the titles cross-fade: one title, once it ends.
+  await expect(ws.page.locator('.hoist-title')).toHaveText([first])
+  await ws.page.mouse.move(0, 0)
+  // Reopened for the afterEach's Escape.
+  await ws.page.keyboard.press('Meta+f')
+})
+
 test('Cmd+Enter links the result at the caret of the row being edited, and undo takes it out', async () => {
   await libraryRoot(ws.page)
   await ws.page.locator('.block-editor-input', { hasText: /^Escrever sobre$/ }).click()
