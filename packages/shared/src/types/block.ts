@@ -247,6 +247,10 @@ export interface BlockWithPlacement {
 export interface RowFacts {
   /** The places an edit reaches: its renderings less its Library entry and its pin (D3). */
   places: number
+  /** How many rows its own list shows (its view's `hideDone` counted), for its bullet. */
+  children: number
+  /** Its rows that are tasks, and the done ones among them: the count the row draws ("2/5"). */
+  tasks: { done: number; total: number }
   /**
    * Its fields, for its bullet: `held` when one holds a value, `shown` when
    * it has fields and none holds one (a tag's empty fields), `none`.

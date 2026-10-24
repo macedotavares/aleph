@@ -13,7 +13,8 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getBlockProperties, getPlaceCount } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getChildrenOf } from './placements.js'
+import { getChildren, getChildrenOf } from './placements.js'
+import { countTasks } from '../../../src/lib/task.js'
 
 let dir: string
 let db: Database
@@ -43,7 +44,8 @@ function wrongFacts(ctx: Ctx): string[] {
       const id = row.block.id
       const props = getBlockProperties(ctx, id)
       const fields = props.some(p => p.values.length > 0) ? 'held' : props.some(p => p.source === 'tag') ? 'shown' : 'none'
-      const want = { places: getPlaceCount(ctx, id), fields }
+      const own = getChildren(ctx, id)
+      const want = { places: getPlaceCount(ctx, id), fields, children: own.length, tasks: countTasks(own) }
       seen.add(fields)
       if (JSON.stringify(row.facts) !== JSON.stringify(want)) out.push(`${id}: ${JSON.stringify(row.facts)}, read ${JSON.stringify(want)}`)
     }

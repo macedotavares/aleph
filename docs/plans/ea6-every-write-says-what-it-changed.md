@@ -508,12 +508,23 @@ The first part of §3; what is left of it closes this section.
   Calendar, its years and months, which the days' read names, or one of
   them. The change-set test holds each list to those rules, with what the
   window knew before the write. Typing reads none of them.
-- **Left for the rest of §3**: a row's children for its bullet and its task
-  count (the merge, Tab and an image's delete read the loaded children, so
-  a closed row must read them on demand before it stops reading them),
-  whether it can be ticked (read only by an open row's fields table), the
-  open rows' lists in the page's read, and the link facts, which replace
-  the four whole lists with the facts of the links on screen.
+- **A closed row reads no list, and a listed row no block**: the facts
+  carry its rows' count and its tasks' (done and in all, a view hiding done
+  tasks counted as its list is), held to `getChildren` and `countTasks` by
+  `row-facts.test.ts`. A closed row its list brought draws its bullet and
+  its "2/5" from them, and from them while its rows load once it opens; a
+  tag, its Fields and Template, a drawn Template and a search node read
+  theirs as before. The merge and Shift+Enter, which use the rows, read
+  them first when the row hasn't. A row its list brought reads its block
+  from its list's copy (`useBlock`, off), which the landing keeps current.
+  With the counts and fields above, a closed row of a page reads nothing
+  as it mounts, where it made seven calls. The third commit's search missed
+  three bumps whose topics were computed (Shift+Enter, Tab, an attachment
+  from the menu): each names only the list it opens now.
+- **Left for the rest of §3**: whether a row can be ticked (read only by an
+  open row's fields table), the open rows' lists in the page's read, and
+  the link facts, which replace the four whole lists with the facts of the
+  links on screen.
 
 ### 5. The collapse store (2026-10-24)
 

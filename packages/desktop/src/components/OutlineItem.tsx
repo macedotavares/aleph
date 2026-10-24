@@ -374,7 +374,9 @@ function OutlineItemRow({
   // until the parent's children list happens to refetch for some other
   // reason. The cost is one extra `getBlock` per row on bumps; cheap.
   // Early, because the task state below reads it too (O8).
-  const { block: liveBlock } = useBlock(item.block.id)
+  // A row its list brought reads nothing: the list's copy is current, as
+  // the landing reads the list again when the block changes (EA6).
+  const { block: liveBlock } = useBlock(item.block.id, item.facts === undefined)
   // The row's text when its editor took focus, held while it has it: a web
   // embed reads the text as of the row's last commit, so nothing shows or
   // is read while a link is typed (your answer, 2026-10-16).
@@ -606,7 +608,19 @@ function OutlineItemRow({
   const referencesOpen = expansionAllowed && references.isOpen(rowKey)
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
-  const { items: storedChildren, loading: childrenLoading } = useChildren(item.block.id)
+  // A closed row its list brought draws its bullet and its task count from
+  // its facts (EA6), and reads its rows as it opens. A tag, its Fields and
+  // Template and its drawn Template read theirs as before: they draw what
+  // they hold.
+  const rowFacts = item.facts
+  const readsChildren =
+    rowFacts === undefined ||
+    !stateCollapsed ||
+    isLiveTag ||
+    isSearchKind ||
+    (tagContext != null && parentKind == null && tagSlotKind(item.block.kind) !== null) ||
+    isDrawnTemplate(item.block.id)
+  const { items: storedChildren, loading: childrenLoading } = useChildren(item.block.id, readsChildren)
   // Track whether this row has ever had children — gate for the reactive
   // wrapper-collapse effect below. Without it, the effect would fire on
   // initial mount (when children are briefly [] during the first fetch)
@@ -636,7 +650,12 @@ function OutlineItemRow({
   // A tag's Fields or Template: a list that ends in its + row
   // (docs/plans/tag-page-config-only.md).
   const slotKind = tagContext && parentKind == null ? tagSlotKind(item.block.kind) : null
-  const hasChildren = children.length > 0
+  // While its list loads, or while it reads none, a listed row's facts count its rows.
+  const childCount =
+    !decoration.belowSlots.includes('children') || isSearchKind || (readsChildren && !childrenLoading)
+      ? children.length
+      : (rowFacts?.children ?? children.length)
+  const hasChildren = childCount > 0
   // A tag's `Fields` lists the fields it inherits first (T7), so it has
   // something under it even with no bindings of its own.
   const { value: inheritedFields, loaded: inheritedLoaded } = useInheritedTagFieldsLoaded(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
@@ -695,7 +714,7 @@ function OutlineItemRow({
   // list changing. The `hadChildrenRef` gate avoids firing on initial mount
   // when `children` is briefly `[]` during the first fetch.
   useEffect(() => {
-    if (children.length > 0) {
+    if (childCount > 0) {
       hadChildrenRef.current = true
       return
     }
@@ -729,7 +748,7 @@ function OutlineItemRow({
       cancelled = true
     }
   }, [
-    children.length,
+    childCount,
     item.block.id,
     item.block.content,
     rowKey,
@@ -1123,7 +1142,8 @@ function OutlineItemRow({
         }
         // After reify, the wrapper has no children yet; fall through with a
         // recomputed firstChildPos against the (possibly new) parent.
-        const parentChildren = parent === item
+        // A closed row its list brought hasn't read its rows: they are read now.
+        const parentChildren = parent === item && readsChildren && !childrenLoading
           ? children
           : await localDataService.getChildren(parent.block.id)
         const firstChildPos = parentChildren[0]?.placement.position ?? null
@@ -1136,19 +1156,15 @@ function OutlineItemRow({
         // Force the parent open so the user sees the child they just created.
         if (parent.placement) ensureExpanded(parent.placement.id)
         ctx.requestFocus(newItem.block.id)
-        // A wrapper takes this row's slot in the list it sits in, which has
-        // to land too, as it does for reify-on-type: without it the clone's
-        // row stayed on screen and the child under the wrapper never showed.
-        // A wrapper with a child is no place of the node, so the node's
-        // other rows ask the clone rule again (`block:`).
-        bump(parent === item
-          ? [`children:${parent.block.id}`]
-          : [`children:${parentBlockId}`, `children:${parent.block.id}`, `block:${item.block.id}`])
+        // The parent opens: its list mounts in the commit. A wrapper taking
+        // this row's slot, and the node's other rows asking the clone rule
+        // again, are the change set's.
+        bump([`children:${parent.block.id}`])
       }, item.block.id)
     } finally {
       isProcessing.current = false
     }
-  }, [children, item, ctx, bump, ensureExpanded, parentBlockId, rowKey])
+  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -1267,8 +1283,10 @@ function OutlineItemRow({
               const prevNote = (await localDataService.getBlock(prevInfo.blockId)).note ?? ''
               await recordSetBlockNote(prevInfo.blockId, prevNote, joinNotes(prevNote, noteRef.current))
             }
+            // A closed row its list brought hasn't read its rows: they are read now.
+            const moving = !hasChildren ? [] : readsChildren && !childrenLoading ? children : await localDataService.getChildren(item.block.id)
             await localDataService.trashBlock(item.block.id)
-            if (hasChildren) {
+            if (moving.length > 0) {
               // The row that takes the children opens, as Tab's does, so they
               // stay on screen where they were.
               const prevPlacementId = prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
@@ -1276,7 +1294,7 @@ function OutlineItemRow({
               const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
               let lastPos =
                 prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
-              for (const child of children) {
+              for (const child of moving) {
                 const newPos = generateKeyBetween(lastPos, null)
                 await recordMovePlacement(
                   child.placement.id,
@@ -1301,7 +1319,7 @@ function OutlineItemRow({
         isProcessing.current = false
       }
     },
-    [item.block.id, hasChildren, children, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded],
+    [item.block.id, hasChildren, children, readsChildren, childrenLoading, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded],
   )
 
   const handleMergeWithNext = useCallback(async () => {
@@ -1432,11 +1450,10 @@ function OutlineItemRow({
         // forcePendingFocus, not requestFocus: the block unmounts from this parent and
         // remounts under target, so the focusMap entry for this block is stale.
         ctx.forcePendingFocus(item.block.id, caretCol)
-        // A wrapper with a child is no place of the node: its other rows
-        // ask the clone rule again.
-        bump(target === prevSibling
-          ? [`children:${parentBlockId}`, `children:${target.block.id}`]
-          : [`children:${parentBlockId}`, `children:${target.block.id}`, `block:${prevSibling.block.id}`])
+        // The row it went under opens: its list mounts in the commit. The
+        // rest is the change set's, the clone rule asked again of a node
+        // whose clone became a wrapper.
+        bump([`children:${target.block.id}`])
       }, item.block.id)
     } catch {
       // A move the main process refuses (a tag's Fields or Template keeps
@@ -2257,10 +2274,7 @@ function OutlineItemRow({
   )
 
   // The row menu's "Attach file…" (`useAttachFiles`, shared with the title).
-  const attachFiles = useAttachFiles(divRef, item.block.id, liveBlockContent, [
-    `block:${item.block.id}`,
-    `children:${parentBlockId}`,
-  ])
+  const attachFiles = useAttachFiles(divRef, item.block.id, liveBlockContent)
 
   // The figure's Delete: the link goes from the text, the bytes stay. A
   // row that holds nothing else — the image its whole text, no children,
@@ -2268,7 +2282,7 @@ function OutlineItemRow({
   // as their parent, and a note keeps its row too.
   const removeLink = useCallback(
     (path: string) => {
-      if (soleImage?.path === path && children.length === 0 && blockNote === '') {
+      if (soleImage?.path === path && childCount === 0 && blockNote === '') {
         onDeleteRow()
         return
       }
@@ -2283,7 +2297,7 @@ function OutlineItemRow({
         bump()
       })()
     },
-    [divRef, editorLiveContent, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow, figureOpen, figureKey, toggleCollapsedKey],
+    [divRef, editorLiveContent, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, childCount, blockNote, onDeleteRow, figureOpen, figureKey, toggleCollapsedKey],
   )
   removeLinkRef.current = removeLink
 
@@ -2947,7 +2961,8 @@ function OutlineItemRow({
 
   // How many of the tasks directly under this row are done (O8), on any row
   // that has some, open or collapsed: "2/5", right after the text.
-  const taskCount = countTasks(children)
+  // A closed row its list brought counts its tasks from its facts.
+  const taskCount = isSearchKind || (readsChildren && !childrenLoading) ? countTasks(children) : (rowFacts?.tasks ?? countTasks(children))
   const taskCountLabel = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
 
   // The children as the view lays them out (V1), and their keys in that

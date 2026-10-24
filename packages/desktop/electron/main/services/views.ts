@@ -116,7 +116,7 @@ export function writeViewRow(db: Database, blockId: string, view: BlockView | nu
  * already in the file is left out (2026-10-11). True when the block `id`
  * names is one.
  */
-const schemaList = (id: string) => `EXISTS (SELECT 1 FROM blocks sb WHERE sb.id = ${id} AND (
+export const schemaList = (id: string) => `EXISTS (SELECT 1 FROM blocks sb WHERE sb.id = ${id} AND (
   sb.kind IN ('${FIELDS_KIND}', '${TEMPLATE_KIND}', '${OPTIONS_KIND}')
   OR EXISTS (SELECT 1 FROM property_definitions sd WHERE sd.id = sb.id)
   OR EXISTS (SELECT 1 FROM placements sp WHERE sp.block_id = sb.id AND sp.parent_id = '${TAGS_BLOCK_ID}')))`

@@ -11,9 +11,14 @@ interface CachedChildren {
   items: BlockWithPlacement[]
 }
 
-export function useChildren(parentId: string | null) {
+/**
+ * A parent's rows, read and kept current. `enabled: false` reads nothing and
+ * registers nothing: a closed row its list brought draws its bullet from its
+ * facts (EA6), and reads its rows when it opens.
+ */
+export function useChildren(parentId: string | null, enabled = true) {
   const key = parentId ?? 'null'
-  const version = useTopicVersion(`children:${key}`)
+  const version = useTopicVersion(enabled ? `children:${key}` : IDLE_TOPIC)
   const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing } = useContext(DataVersionContext)
   // Items are tagged with the parentId they belong to so a render where
   // `parentId` has just changed doesn't leak the previous parent's
@@ -25,15 +30,16 @@ export function useChildren(parentId: string | null) {
   const [cached, setCached] = useState<CachedChildren>({ parentId: null, items: [] })
 
   // On screen, so a landing that names it, or one of its rows, reads it.
-  useEffect(() => registerChildrenList(key), [key, registerChildrenList])
+  useEffect(() => (enabled ? registerChildrenList(key) : undefined), [key, registerChildrenList, enabled])
 
   // A bump fetches the lists it touches before notifying them, and a hoist
   // primes the list it opens (`DataVersion`). Read here, in the render the
   // notification causes, every list a structural edit touched shows its rows
   // in the same React commit; the effect below keeps them.
-  const stashed = readChildren(key, version)
+  const stashed = enabled ? readChildren(key, version) : undefined
 
   useEffect(() => {
+    if (!enabled) return
     if (stashed !== undefined) {
       setCached({ parentId, items: stashed })
       keptChildren(key)
@@ -51,9 +57,9 @@ export function useChildren(parentId: string | null) {
     return () => { current = false }
     // `stashed` is read for `version`, so the two change together.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, parentId, version, keptChildren, isRefreshing])
+  }, [key, parentId, version, keptChildren, isRefreshing, enabled])
 
-  const isCurrent = stashed !== undefined || cached.parentId === parentId
+  const isCurrent = enabled && (stashed !== undefined || cached.parentId === parentId)
   const fetched = stashed ?? (isCurrent ? cached.items : NONE)
   // A row as it was keeps the object it had, so the memoized rows that
   // didn't change render nothing again (`lib/keep-rows.ts`).
@@ -61,7 +67,7 @@ export function useChildren(parentId: string | null) {
   const items = useMemo(() => keepUnchangedRows(last.current, fetched), [fetched])
   last.current = items
   // A row opening around this list grows once its rows are here.
-  useHoldReveal(!isCurrent)
+  useHoldReveal(enabled && !isCurrent)
   // What the list shows, for the next edit to tell the rows it brings and
   // takes away (`lib/row-presence.ts`), and for a change set naming one of
   // its rows' blocks to read it again. A list still loading shows nothing
@@ -70,7 +76,10 @@ export function useChildren(parentId: string | null) {
     if (isCurrent) showChildren(key, items)
   }, [key, items, isCurrent, showChildren])
   useShownCheck(isCurrent ? `the rows under ${key}` : null, () => localDataService.getChildren(parentId), items)
-  return { items, loading: !isCurrent }
+  return { items, loading: enabled && !isCurrent }
 }
 
 const NONE: BlockWithPlacement[] = []
+
+/** Notified by nothing: a list reading nothing listens to nothing. */
+const IDLE_TOPIC = 'children-idle'

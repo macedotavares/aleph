@@ -10,6 +10,9 @@ import { useShownCheck } from '../lib/shown-check.js'
 // block's topic hasn't moved; dropped once a fresh read arrives, or after a
 // while unread.
 const PRIME_TTL_MS = 30_000
+
+/** Notified by nothing: a hook reading nothing listens to nothing. */
+const IDLE_TOPIC = 'block-idle'
 const primed = new Map<string, { block: Block; at: number; version: number }>()
 
 function primedBlock(id: string, version: number): Block | null {
@@ -30,16 +33,20 @@ export async function preloadBlock(id: string, versionOf: (topic: string) => num
   if (versionOf(topic) === at) primed.set(id, { block, at: performance.now(), version: at })
 }
 
-export function useBlock(id: string) {
-  const version = useTopicVersion(`block:${id}`)
-  const [block, setBlock] = useState<Block | null>(() => primedBlock(id, version))
+/**
+ * A block, read and kept current. `enabled: false` reads nothing: a row its
+ * list brought draws its list's copy, which the landing keeps current (EA6).
+ */
+export function useBlock(id: string, enabled = true) {
+  const version = useTopicVersion(enabled ? `block:${id}` : IDLE_TOPIC)
+  const [block, setBlock] = useState<Block | null>(() => (enabled ? primedBlock(id, version) : null))
   // The read came back with no block: gone, or not in the past version in view.
   const [missing, setMissing] = useState(false)
 
   const load = useCallback(() => {
     // An empty id is a caller with no block to read (a page that is no
     // tag's, no day), which asked the main process for one and got an error.
-    if (id === '') {
+    if (id === '' || !enabled) {
       setBlock(null)
       return
     }
@@ -51,12 +58,12 @@ export function useBlock(id: string) {
       setBlock(null)
       setMissing(true)
     })
-  }, [id, version])
+  }, [id, version, enabled])
 
   useEffect(() => {
     load()
   }, [load])
 
-  useShownCheck(block !== null && block.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), block)
+  useShownCheck(enabled && block !== null && block.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), block)
   return { block, reload: load, missing }
 }

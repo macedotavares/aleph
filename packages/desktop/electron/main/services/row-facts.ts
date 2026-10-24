@@ -12,6 +12,7 @@ import type { RowFacts } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
+import { schemaList } from './views.js'
 
 const IN = 'IN (SELECT value FROM json_each(?))'
 
@@ -57,6 +58,33 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
 }
 
 /**
+ * Each block's own list, as `getChildren` lists it: its rows, and its rows
+ * that are tasks and done. A trashed block's rows are its own (the Trash
+ * opens them), and a view that hides done tasks hides them from both.
+ */
+export function batchChildFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'children' | 'tasks'>> {
+  const out = new Map<string, Pick<RowFacts, 'children' | 'tasks'>>()
+  if (blockIds.length === 0) return out
+  for (const [id, children, total, done] of statement(
+    ctx.db,
+    `SELECT p.parent_id, COUNT(*),
+            SUM(CASE WHEN b.task_state IS NOT NULL THEN 1 ELSE 0 END),
+            SUM(CASE WHEN b.task_state = 'done' THEN 1 ELSE 0 END)
+       FROM placements p
+       JOIN blocks b ON b.id = p.block_id
+       LEFT JOIN block_views v ON v.block_id = p.parent_id AND NOT ${schemaList('v.block_id')}
+      WHERE p.parent_id ${IN}
+        AND (b.id NOT IN (SELECT block_id FROM trash) OR p.parent_id IN (SELECT block_id FROM trash))
+        AND NOT (ifnull(v.hide_done, 0) = 1 AND b.task_state IS 'done')
+      GROUP BY p.parent_id`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, number, number, number]>) {
+    out.set(id, { children, tasks: { done, total } })
+  }
+  return out
+}
+
+/**
  * Give each row its facts. `unlisted` is each block's Library entry and pin,
  * which `finishRows` counted for its reference count; a row that doesn't
  * carry its value renderings (a References entry) has them counted here.
@@ -69,6 +97,7 @@ export function attachRowFacts(
   if (rows.length === 0) return
   const ids = rows.map(r => r.block.id)
   const fields = batchFieldFacts(ctx, ids)
+  const lists = batchChildFacts(ctx, ids)
   const needValues = [...new Set(rows.filter(r => r.propValueRefCount === undefined).map(r => r.block.id))]
   const valueRefs = new Map<string, number>()
   if (needValues.length > 0) {
@@ -83,6 +112,10 @@ export function attachRowFacts(
   for (const row of rows) {
     const id = row.block.id
     const renderings = row.placementCount + (row.propValueRefCount ?? valueRefs.get(id) ?? 0)
-    row.facts = { places: renderings - (unlisted.get(id) ?? 0), fields: fields.get(id) ?? 'none' }
+    row.facts = {
+      places: renderings - (unlisted.get(id) ?? 0),
+      fields: fields.get(id) ?? 'none',
+      ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),
+    }
   }
 }

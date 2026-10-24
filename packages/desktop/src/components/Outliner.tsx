@@ -184,7 +184,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const openNote = noteSlot.openNote
   const addFirstChild = useAddFirstChild(blockId)
   // "Attach file…" in the title's menu, as in the row's (`useAttachFiles`).
-  const attachFiles = useAttachFiles(ref, blockId, block?.content ?? '', [`block:${blockId}`])
+  const attachFiles = useAttachFiles(ref, blockId, block?.content ?? '')
   // Cmd+Enter on the title (O8), set once the row under the parent is known.
   const taskCmdEnterRef = useRef<() => void>(() => {})
   // "[] " or "TODO " typed first in the title makes a task, as on a row;
