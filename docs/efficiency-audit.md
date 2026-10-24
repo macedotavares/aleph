@@ -18,7 +18,9 @@ blocks, the grown workspaces carrying showoff's 668 versions of History;
 each finding EA3 fixed gives its numbers then. Measured again 2026-10-23
 (EA4), the same workspaces with the same 13 rows in each trash: E4 gives
 its numbers then. Measured again the same day (EA5), on the same
-workspaces: E2 gives its numbers then.
+workspaces: E2 gives its numbers then. Measured again 2026-10-24 (EA6), on
+the same workspaces: E9, E10 and E11 give their numbers then, and E2 its
+whole lists.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -63,16 +65,16 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | | Finding | 6k | 25k | 50k | 100k | How often |
 |---|---|---|---|---|---|---|
 | E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22) | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
-| E2 | Statements that read a whole table, per row or per write (✅ fixed 2026-10-23; the whole lists are EA6's) | 0.6 ms a reference count; 0.02 ms since | 3.1 ms; 0.02 ms since | 6.3 ms; 0.02 ms since | 17.7 ms; 0.02 ms since | every row on screen, every write |
+| E2 | Statements that read a whole table, per row or per write (✅ fixed 2026-10-23; the whole lists read by change since 2026-10-24) | 0.6 ms a reference count; 0.02 ms since | 3.1 ms; 0.02 ms since | 6.3 ms; 0.02 ms since | 17.7 ms; 0.02 ms since | every row on screen, every write |
 | E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
 | E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write | 8 ms a query | 27 ms | 47 ms | 79 ms | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
 | E8 | A change from outside rebuilds the whole index | 5.3 s | 6.7 s | 11 s | 60 s | every outside edit |
-| E9 | Each row reads for itself as it mounts | 507 calls a page | 507 | 507 | 507 | every page, every expand |
-| E10 | One row's change renders the whole page | 1,257 renders | 1,257 | 1,257 | 1,855 | every open and close of a row |
-| E11 | Refreshes of everything | 219 calls an undo | 252 | 293 | 363 | undo, redo, restore, a capture, a reload, about 55 sites |
+| E9 | Each row reads for itself as it mounts (a list's rows ✅ fixed 2026-10-24) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
+| E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
+| E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's kept until EA11) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
 | E12 | The semantic index's first build | 5 min of CPU | 27 min | 58 min | 2 h | once per workspace and model |
 | E13 | The semantic pass after every save reads every document | 0.14 s of CPU | 0.81 s | 1.43 s | 3.07 s | every save |
 | E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
@@ -217,7 +219,9 @@ And the gestures, their SQL time:
 - **Left**: a search node's query still grows (EA8); a tag's page reads
   every carrier of the tag, 65 ms at 100k (EA10's windows); the whole lists
   read after every write, the tagged blocks, file nodes, clippings and the
-  calendar's days (EA6); the Graph's whole-table reads (EA14).
+  calendar's days (EA6, read since only when a change set names them: a
+  typed word reads none of them, where it read 2.9 MB of them at 100k); the
+  Graph's whole-table reads (EA14).
 
 ### E3 — The Graph lays itself out on the window's main thread, and goes on after you leave it *(critical at scale)*
 
@@ -381,12 +385,67 @@ trips. The counts stay put across sizes; each call grows with E2. **Fix**:
 one read per list, returning each row's decorations. **Test**: opening a
 page makes a number of calls independent of its rows.
 
+**✅ Fixed 2026-10-24 for a list's rows** (EA6: 63aec0f3, 2552daa9,
+f103ce79): a list's read brings each row's facts (the places an edit
+reaches, its fields, its own list's count of rows and of tasks), and a row
+reads its block from its list's copy, so a closed row of a page reads
+nothing as it mounts, where it made seven calls. Measured again at the four
+sizes, the calls:
+
+| Gesture, calls | 6k | 25k | 50k | 100k | Felt at 100k |
+|---|---|---|---|---|---|
+| A page (67 rows) | 507 → 38 | 507 → 38 | 507 → 38 | 507 → 38 | 1.71 → 0.33 s |
+| Home | 166 → 35 | 166 → 35 | 166 → 35 | 166 → 35 | 2.66 → 0.80 s |
+| Tags | 323 → 53 | 323 → 53 | 323 → 53 | 323 → 53 | 1.85 → 0.73 s |
+| Properties | 253 → 8 | 246 → 8 | 246 → 8 | 246 → 8 | 0.47 → 0.44 s |
+| The continuous calendar | 30 → 22 | 62 → 22 | 102 → 22 | 182 → 22 | 0.43 → 0.40 s |
+| An open with the index kept | 77 → 62 | 109 → 62 | 149 → 62 | 229 → 62 | 1.76 → 0.60 s |
+| The Library | 264 → 12 | 262 → 10 | 260 → 8 | 260 → 8 | 0.82 → 1.08 s |
+| A day | 141 → 42 | 173 → 74 | 213 → 114 | 293 → 194 | 0.15 → 0.15 s |
+| Cmd+Opt+→ | 2,401 → 984 | 2,401 → 984 | 2,401 → 984 | 2,401 → 984 | 0.99 → 0.92 s |
+| A tag's page | 1,647 → 1,641 | 1,645 → 1,639 | 1,645 → 1,639 | 1,645 → 1,639 | 0.60 → 0.59 s |
+
+- **The felt times count EA5's follow-up too** (f2b55008, a tag's count of
+  its carriers), which the EA5 runs predate: most of the SQL time a page,
+  Home and the Tags page lost is its (a page's 1,434 ms at 100k, 30 since).
+  The calls are EA6's.
+- **What EA6 cost: the Library.** Its read brings the facts of every row
+  it lists, 27,891 at 100k, where the window draws about 36: 180 ms more
+  SQL there (each row's own list counted, 93 ms; its fields, 67 ms), and
+  1.08 s felt where it took 0.82 s; 0.74 s where it took 0.64 s at 50k.
+  EA10's windows read the rows in view (EA6's plan, Limits); until then,
+  its plan's Question 4 asks what a long list does meanwhile.
+- **Left**: a tag's page and a search's results build their rows elsewhere,
+  and the rows read for themselves (1,641 calls). References' entries come
+  without the facts their read counts: the entries' assembly drops them,
+  with the clone mark and the whole block a row would then need, so a day's
+  20 entries at 100k make about 100 calls, which is why a day's calls grow
+  with the workspace. Cmd+Opt+→ reads a list per row it opens, 984 calls in
+  363 round trips, which the open rows' lists in the page's read take
+  (EA6's plan, §3).
+
 ### E10 — One row's change renders the whole page *(medium)*
 
 Opening or closing one row of a 67-row page renders 1,257 components, the
 whole page, with no read; Cmd+Opt+← renders 6,500; Cmd+Opt+→ 17,700. The
 counts follow the page's size and stay flat as the workspace grows. **Fix**: a collapse
 change renders its row and what it shows or hides.
+
+**✅ Fixed 2026-10-24** (EA6, 8dac8da0): a row reads its own key in the
+collapse store, and a change notifies the keys it changed. The renders,
+alike at every size:
+
+| Gesture, renders | 6k | 100k |
+|---|---|---|
+| Open a row | 1,257 → 22 | 1,257 → 22 |
+| Close a row | 1,257 → 11 | 1,257 → 11 |
+| Cmd+Opt+← | 6,500 → 1,763 | 6,500 → 1,763 |
+| Collapse all | 1,497 → 251 | 1,497 → 251 |
+| Cmd+Opt+→ | 14,155 → 13,474 | 14,476 → 13,474 |
+
+Cmd+Opt+→ mounts the rows it opens, and its renders are theirs. Opening a
+row makes one call now: it reads its list as it opens, where every row read
+its list as it mounted, for its count.
 
 ### E11 — Refreshes of everything *(medium)*
 
@@ -400,6 +459,41 @@ property; a tag's task setting; undo and redo (`services/history/record.ts`);
 a paste's collapse states; a live reload; a write made in another window.
 **Fix**: each narrowed to what its write changed, or its reason written
 beside it.
+
+**✅ Fixed 2026-10-24** (EA6: 550f3400, a5e39e87, 76777b71, 5433bdf6,
+61e28e06): every call's writes name what they changed in one change set,
+recorded by temporary triggers and sent to every window, and a window reads
+again what it names on screen (`lib/land-changes.ts`), with the edit that
+made it. Two refreshes of everything stay, their reasons beside them:
+History, opened and closed, and the live reload until EA11 (your answer,
+2026-10-23). Measured again:
+
+| Gesture, calls | 6k | 25k | 50k | 100k | Felt at 100k |
+|---|---|---|---|---|---|
+| Undo | 218 → 31 | 247 → 31 | 286 → 31 | 362 → 31 | 2.98 → 0.64 s |
+| Redo | 218 → 31 | 251 → 31 | 286 → 31 | 362 → 31 | 3.01 → 0.65 s |
+| Restoring a row | 148 → 15 | 153 → 15 | 153 → 15 | 159 → 15 | 3.31 → 0.81 s |
+| A filed phone capture | 591 → 9 | 591 → 9 | 597 → 9 | 597 → 9 | 5,698 → 22 renders |
+| A live reload | 587 → 185 | 592 → 185 | 598 → 185 | 598 → 185 | 24.0 → 21.6 s |
+
+- **What the probe found, and a7dddda4 took**: a write under a node reads
+  its References and Related again, since both leave out what sits under
+  it, and each read came back as new objects: every entry and its path
+  rendered, and the refresh's landing moved every row that travels. On the
+  day the probe writes on, whose References list 20 entries at 100k, a new
+  row rendered 2,154 components where it rendered 751, a typed word 356
+  where it rendered 106, three rows pasted 7,071 where they rendered 4,093.
+  A read that finds them as they were renders nothing now. Measured again
+  at 100k with it: a new row 1,418, three rows pasted 4,350, Tab 1,805
+  where 2,548, an undo 1,868 where 2,605; a typed word stays at 367.
+- **Left**: the live reload's refresh (EA11); the search nodes on screen
+  rerun at every change set (EA8), and Related at every pause (EA9). The
+  bumps that ask References and Related for their reads render each
+  section's entries once, 20 at 100k: a write under the day bumps them
+  three or four times, typing once, at the pause. The felt times are
+  EA5's (a new row 0.38 s, a typed word 0.63 s). Entries that render only
+  when they change, or a subscription that renders nothing until its read
+  changes something, would take the rest.
 
 ### E12 — The semantic index's first build *(design)*
 

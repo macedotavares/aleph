@@ -604,6 +604,30 @@ Takes E11, E9, E10, and E2's whole lists. Planned 2026-10-23 in
 an undo makes calls in proportion to what it changed; opening a row renders
 it and what it shows (the counters' renders).
 
+**Built in part, 2026-10-24** (550f3400, a5e39e87, 76777b71, 63aec0f3,
+8dac8da0, 2552daa9, f103ce79, 5433bdf6, 61e28e06; after its probe,
+a7dddda4), detailed in its plan's As built:
+
+- **Change sets** recorded by triggers, sent with every call's answer, and
+  landed by one map in the window, with the window's check under
+  `ALEPH_VERIFY_CHANGES=1` in the e2e suite beside the main process's.
+  The refreshes of everything went; History's stays, and the live
+  reload's until EA11 (your answer of 2026-10-23). Callers name nothing.
+- **Row facts** on every list's rows, and a closed row reads nothing as it
+  mounts; the links' whole lists read only when a change set names them.
+- **The collapse store**: opening a row renders it and its rows.
+- **Measured** at 6k, 25k, 50k and 100k: a page in 38 calls where it made
+  507 (0.33 s at 100k where 1.71 s), an undo in 31 where it made 218 to 362
+  (0.64 s where 2.98 s), opening a row 22 renders where 1,257. The Library
+  grew, its read bringing all 27,891 rows' facts at 100k (0.82 to 1.08 s).
+  The numbers are in the ledger, under E9, E10 and E11.
+- **Left, with questions in its plan**: the kept counts (Question 2), the
+  links' facts (Question 3), a long list's facts until EA10 (Question 4);
+  and to build, References' entries bringing their facts, its and
+  Related's entries rendering only when they change (a write under a day
+  renders its 20 entries three or four times at 100k), and the open rows'
+  lists in the page's read.
+
 ### EA7 — The CRDT, measured (M)
 
 Takes question 2's answer, before anything is built on it.

@@ -263,6 +263,31 @@ rows, where it renders 1,257; an undo, a restore and a filed capture read
 what they changed, where each reads every list on screen; typing reads no
 list.
 
+**Measured 2026-10-24**, the probe at 61e28e06 on EA4's four workspaces,
+against EA5's runs (the ledger has the tables, under E9, E10 and E11):
+
+- **A page** in 38 calls at every size, where it made 507, felt in 0.33 s
+  at 100k where it took 1.71 s; **Home** in 35 where it made 166, 0.80 s
+  where 2.66 s; **Tags** in 53 where 323. A tag's page still makes 1,641:
+  its rows read for themselves.
+- **Cmd+Opt+→** in 984 calls where it made 2,401, still in 363 round trips:
+  the open rows' lists in the page's read are left.
+- **Opening a row** renders 22 components where it rendered 1,257, closing
+  one 11; Cmd+Opt+← 1,763 where 6,500.
+- **An undo** in 31 calls at every size, where it made 218 to 362, felt in
+  0.64 s at 100k where it took 2.98 s; a restore in 15 where 159, 0.81 s
+  where 3.31 s; a filed capture in 9 calls and 22 renders, where it made
+  597 and 5,698.
+- **Typing** reads again the lists showing the typed row, whose rows carry
+  their block now (4 list reads in a word): 13 calls where it made 22, and
+  none of the whole lists the links draw from, 2.9 MB of them at 100k
+  before. "Typing reads no list" is left: a row's block read alone would
+  take it.
+- **What grew**: the Library, whose read brings every row's facts, 0.82 to
+  1.08 s at 100k (Question 4); and the write gestures' renders on the
+  day, each write reading its References and Related again as new objects
+  (a7dddda4, below).
+
 ## Order
 
 Seven commits, each with its tests, and the e2e suite after each from the
@@ -335,6 +360,17 @@ second, through a build kept apart (`E2E_APP`):
    list that grows with the workspace (at a million blocks, a stylesheet of
    every tagged block). Recommended: the second, with a tint that comes a
    frame late on the few surfaces whose read brings none.
+
+4. **A long list's facts, until EA10.** A list's read brings the facts of
+   every row it lists, and the Library lists 27,891 at 100k, where the
+   window draws about 36: its read takes 180 ms more SQL, and the Library
+   shows in 1.08 s where it took 0.82 s (0.74 where 0.64 s at 50k, alike
+   at 6k). EA10 reads the rows in view, which ends it. Meanwhile, either
+   the cost stays, written in the ledger, or a list's read brings the facts
+   of its first rows only (a few hundred, more than a window shows), and a
+   row past them reads its own as it mounts, as every row did before EA6.
+   Recommended: the second, with the number measured; it keeps a page's
+   gains and gives the Library back its 0.26 s.
 
 ## As built
 
@@ -521,9 +557,12 @@ The first part of §3; what is left of it closes this section.
   References' sections, inverse relations, unlinked mentions, the pinned
   rows), held to `getPlaceCount` and to what a bullet reads of
   `getBlockProperties` by `row-facts.test.ts`, over the writer's cases and
-  300 walk steps. A row that carries them reads none of its four counts and
-  none of its fields as it mounts: five calls a row fewer, and the fields'
-  bytes (144 KB for a page of 67 rows in EA4's run). The landing reads the
+  300 walk steps. References' sections and unlinked mentions count them and
+  drop them as they assemble their entries, with the clone mark and the
+  whole block a row would need with them, so their entries read for
+  themselves (the probe, below). A row that carries them reads none of its
+  four counts and none of its fields as it mounts: five calls a row fewer,
+  and the fields' bytes (144 KB for a page of 67 rows in EA4's run). The landing reads the
   list again when they change, since every kind they follow is a row's
   (`lib/land-changes.ts`). Rows built elsewhere (a search's results, a tag's
   page) read for themselves, as before.
@@ -582,3 +621,32 @@ The first part of §3; what is left of it closes this section.
   clipboard and the level keys read at the moment they act, which the
   stable commands serve. `CollapseContext.test.tsx` holds that opening one
   row renders it and no other, and that the commands keep their identity.
+
+### 7. The probe, and what it found (2026-10-24)
+
+- **The probe** ran at 61e28e06 on EA4's four workspaces (Measured, above;
+  the ledger's E9, E10 and E11). Its one fault came from its script: zsh
+  passed the four sizes as one folder's name, and the run was started
+  again on the same build.
+- **References and Related read again as they were render nothing**
+  (a7dddda4). A write under a node reads its References and Related again,
+  since both leave out what sits under the node, and each read came back
+  as new objects: every entry and its path rendered, and the refresh's
+  landing moved every row that travels. On the probe's day, whose
+  References list 20 entries at 100k, a new row rendered 2,154 components
+  where EA5 rendered 751. A read that finds the lists as they were keeps
+  them now (`useBlockReferences.test.tsx`), and Related keeps its list the
+  same way. Measured again at 100k on a build with it (`100k-ea6b`): a new
+  row renders 1,418, three rows pasted 4,350, an undo 1,868 where 2,605.
+- **What still renders**: the bumps that ask References and Related for
+  their reads render each section's entries once, 20 at 100k, three or
+  four times for a write under the day, once at the pause for a typed word
+  (367 renders where EA5 rendered 106). Commit 2 had References follow the
+  pause for its unlinked mentions, a search of every text that no change
+  set can name. The felt times are EA5's.
+- **Not done**: Question 4's cap on a long list's facts, the entries of
+  References and unlinked mentions bringing theirs, the sections' entries
+  rendering only when they change, the open rows' lists in the page's
+  read, and Questions 2 and 3. EA6 stays open in the roadmap until they
+  are answered or built.
+
