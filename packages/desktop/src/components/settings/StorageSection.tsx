@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AssetStorageStats } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
-import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
+import { FILE_LINKS_TOPIC } from '../../services/data-version-bridge.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
@@ -50,10 +50,10 @@ export function StorageSection() {
       .then(setStats)
       .catch(() => setStats({ files: 0, bytes: 0, unused: [] }))
   }, [])
-  // Counted again after every main-process write, the way search results
-  // are: the numbers follow edits made while the pane is open, and a mount
-  // that races a pending autosave heals on the save's own bump.
-  const writes = useTopicVersion(GRAPH_CHANGED_TOPIC)
+  // Counted again when a file link comes or goes anywhere (EA6): the numbers
+  // follow edits made while the pane is open, and a mount that races a
+  // pending autosave heals on the save's own change set.
+  const writes = useTopicVersion(FILE_LINKS_TOPIC)
   useEffect(refresh, [refresh, writes])
 
   const cleanUp = useCallback(() => {

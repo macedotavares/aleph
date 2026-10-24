@@ -9,8 +9,9 @@
 // reads them and names what changed with them, from the index as the writes
 // left it: a value's holder, a trashed block's parents, children, links and
 // tags, a stand-in's target, the links of a block placed, a tag's carriers
-// when its fields or lineage change. A row the writes took away named its own
-// ids as it went, so the drain never needs it.
+// when its fields or lineage change, the tags a tag whose carriers changed
+// extends. A row the writes took away named its own ids as it went, so the
+// drain never needs it.
 //
 // The triggers and their table live in the connection that writes the index,
 // need no migration, and go when it closes. A rollback takes their rows with
@@ -347,6 +348,24 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, tagBlocks))
     const names = new Set([...schemas, ...lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, family)])
     add(fields, lookup(db, `SELECT DISTINCT block_id FROM block_tags WHERE tag ${IN}`, names))
+  }
+
+  // A tag's carriers are counted on its row, its References and its page, and
+  // on those of every tag it extends: the tags whose carriers changed name
+  // their ancestors, and every one of them its tag block, so a window lands
+  // them with no lineage of its own.
+  if (tagNames.size > 0) {
+    const lineage = lookup(
+      db,
+      `WITH RECURSIVE up(id) AS (
+         SELECT p.block_id FROM placements p CROSS JOIN blocks b ON b.id = p.block_id
+          WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content ${IN}
+         UNION SELECT e.parent_id FROM tag_extends e JOIN up ON e.tag_id = up.id
+       ) SELECT id FROM up`,
+      tagNames,
+    )
+    add(refs, lineage)
+    add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, lineage))
   }
 
   return {

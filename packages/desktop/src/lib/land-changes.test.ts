@@ -1,0 +1,106 @@
+// The window's one map from a change set to what it reads again (EA6,
+// `lib/land-changes.ts`): each rule below is one the main process's change
+// sets are held to (`electron/main/change-sets.test.ts`).
+
+import { describe, expect, it } from 'vitest'
+import type { ChangeSet } from '@aleph/shared'
+import { TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
+
+const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
+
+function changeSet(names: Partial<Omit<ChangeSet, 'seq' | 'from'>>): ChangeSet {
+  return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], ...names }
+}
+
+/** Home shows rows 1 and 2; row 1 is open, showing 3; row 3 is open, showing 4. */
+function screen(extra: Partial<OnScreen> = {}): OnScreen {
+  return {
+    lists: new Map([
+      ['home', new Set([B(1), B(2)])],
+      [B(1), new Set([B(3)])],
+      [B(3), new Set([B(4)])],
+    ]),
+    entries: new Map(),
+    topics: ['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'references:a'],
+    ...extra,
+  }
+}
+
+const land = (names: Partial<Omit<ChangeSet, 'seq' | 'from'>>, on = screen()) => landingFor(mergeChanges([changeSet(names)]), on)
+
+describe('the landing of a change set', () => {
+  it('reads a list it names where it is on screen, and notifies it anywhere', () => {
+    const l = land({ lists: ['home', 'elsewhere', null] })
+    expect(l.lists).toEqual(['home'])
+    expect(l.topics).toEqual(expect.arrayContaining(['children:home', 'children:elsewhere', 'children:null']))
+  })
+
+  it("reads again every list showing a row whose block it names, by any kind a row shows", () => {
+    for (const kind of ['blocks', 'tags', 'places', 'refs', 'fields'] as const) {
+      const l = land({ [kind]: [B(3)] })
+      expect(l.lists, kind).toEqual([B(1)])
+      expect(l.topics, kind).toEqual(expect.arrayContaining([`block:${B(3)}`, `children:${B(1)}`]))
+    }
+    // A query or a tag's name shows in no row.
+    expect(land({ queries: [B(3)], tagNames: ['note'] }).lists).toEqual([])
+  })
+
+  it("lands a block's own reads by their kinds", () => {
+    const l = land({ tags: [B(2)], fields: [B(1)], refs: [B(4)], places: [B(1)], queries: [B(2)], tagNames: ['note'] })
+    expect(l.topics).toEqual(
+      expect.arrayContaining([
+        `tags:${B(2)}`,
+        `properties:${B(2)}`,
+        `properties:${B(1)}`,
+        `references:${B(4)}`,
+        `references:${B(1)}`,
+        `inverse:${B(4)}`,
+        `search:${B(2)}`,
+        TRAILS_TOPIC,
+        'blocks-by-tag:note',
+      ]),
+    )
+    expect(l.topics).not.toContain(`inverse:${B(1)}`)
+  })
+
+  it('asks the rows on screen under a block that moved whether they can be ticked', () => {
+    const l = land({ places: [B(1)] })
+    expect(l.topics).toEqual(expect.arrayContaining([`can-tick:${B(3)}`, `can-tick:${B(4)}`]))
+    expect(land({ blocks: [B(1)] }).topics).not.toContain(`can-tick:${B(3)}`)
+  })
+
+  it('reads every field, tick and named section on screen when a definition or a tag setting changes', () => {
+    const defs = land({ globals: ['definitions'] })
+    expect(defs.topics).toEqual(expect.arrayContaining(['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'property-definitions']))
+    expect(defs.topics).not.toContain('references:a')
+    const tags = land({ globals: ['tag-settings'] })
+    expect(tags.topics).toEqual(expect.arrayContaining(['properties:a', 'can-tick:a', 'tag-settings']))
+    expect(tags.topics).not.toContain('inverse:a')
+    expect(land({ globals: ['trash'] }).topics).toContain('trash')
+  })
+
+  it('notifies a list of entries when a block it shows, or a list it read, is named', () => {
+    const on = screen({
+      entries: new Map([
+        ['references:page', { blocks: new Set([B(7)]), lists: new Set<string>() }],
+        ['options:def', { blocks: new Set<string>(), lists: new Set(['container']) }],
+      ]),
+    })
+    expect(land({ places: [B(7)] }, on).topics).toContain('references:page')
+    expect(land({ lists: ['container'] }, on).topics).toContain('options:def')
+    expect(land({ blocks: [B(8)] }, on).topics).not.toContain('references:page')
+  })
+
+  it('tells Settings › Storage when a file link comes or goes', () => {
+    expect(land({ refs: ['assets/paper.pdf'] }).topics).toContain('file-links')
+    expect(land({ refs: [B(1)] }).topics).not.toContain('file-links')
+  })
+
+  it('merges several change sets into one landing', () => {
+    const c = mergeChanges([changeSet({ blocks: [B(1)] }), { ...changeSet({ lists: [null] }), seq: 2 }])
+    expect(c.seqs).toEqual([1, 2])
+    expect([...c.lists]).toEqual(['null'])
+    expect(c.all).toBe(false)
+    expect(mergeChanges([{ ...changeSet({}), all: true }]).all).toBe(true)
+  })
+})

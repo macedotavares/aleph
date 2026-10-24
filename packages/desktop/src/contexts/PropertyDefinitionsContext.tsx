@@ -4,6 +4,7 @@ import type { PrimitiveType } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 // Which blocks ARE property definitions — fetched once for the whole app.
 //
@@ -21,8 +22,9 @@ import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 // Each definition's type rides along, for the field's bullet, which is drawn
 // by type (`bulletGlyphFor`).
 //
-// One fetch, refreshed on the `property-definitions` topic (which the
-// global version also fires), read through context —
+// One fetch, refreshed on the `property-definitions` topic (which a change
+// to a definition lands, EA6, and the global version also fires), read
+// through context —
 // so the answer costs nothing per row. Reading it per row through
 // `usePropertyDefinitions` was the reason the positional shortcut existed:
 // that hook fetches every definition in the workspace on every call.
@@ -57,6 +59,12 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
       })
     return () => { cancelled = true }
   }, [version])
+
+  useShownCheck(
+    types === null ? null : 'the definitions and their types',
+    () => localDataService.getPropertyDefinitions().then((defs) => new Map(defs.map(d => [d.id, d.type]))),
+    types,
+  )
 
   return (
     <PropertyDefinitionTypesContext.Provider value={types}>

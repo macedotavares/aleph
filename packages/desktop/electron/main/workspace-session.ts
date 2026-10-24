@@ -115,6 +115,12 @@ export interface WorkspaceSession {
    * again, waiting `ms` for them at most (M2), then close.
    */
   quit(ms: number): Promise<void>
+  /**
+   * What a window's check found it showed unlike a fresh read (EA6, under
+   * ALEPH_VERIFY_CHANGES): written beside the change sets' own misses, for
+   * the e2e harness to fail the spec on.
+   */
+  reportWindowMiss(text: string): void
 }
 
 interface OpenWorkspace {
@@ -137,6 +143,8 @@ interface OpenWorkspace {
   snapshots: SnapshotWriter
   semantic: SemanticIndex | null
   history: WorkspaceHistory | null
+  /** Where the windows' check writes what they showed wrongly; null with no check. */
+  windowMisses: string | null
 }
 
 export function createWorkspaceSession(
@@ -263,7 +271,8 @@ export function createWorkspaceSession(
     // And for the windows, which hear what each write changed (EA6). Every
     // change set is held against a diff of the tables with the e2e
     // harness's ALEPH_VERIFY_CHANGES.
-    const changesLog = process.env['ALEPH_VERIFY_CHANGES'] === '1' ? join(dir, 'change-set-misses.log') : null
+    const verifying = process.env['ALEPH_VERIFY_CHANGES'] === '1'
+    const changesLog = verifying ? join(dir, 'change-set-misses.log') : null
     let changes = new ChangeSets(db, changesLog)
     changes.install()
     setChangeSource(changes)
@@ -813,6 +822,7 @@ export function createWorkspaceSession(
       snapshots,
       semantic,
       history,
+      windowMisses: verifying ? join(dir, 'window-change-misses.log') : null,
     }
     startWatching()
     // A snapshot of another file than the one the index holds (an edit made
@@ -894,5 +904,9 @@ export function createWorkspaceSession(
     flush,
     close,
     quit,
+    reportWindowMiss: (text: string) => {
+      const log = current?.windowMisses ?? null
+      if (log !== null) appendFileSync(log, text.endsWith('\n') ? text : `${text}\n`)
+    },
   }
 }

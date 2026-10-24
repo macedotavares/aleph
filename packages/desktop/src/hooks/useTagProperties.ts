@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import type { TagSchemaProperty, PropertyDefinition } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersions } from '../contexts/DataVersion.js'
+import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 export interface TagPropertyWithDef {
   tagProperty: TagSchemaProperty
@@ -12,19 +14,24 @@ export interface TagPropertyWithDef {
 export function useTagProperties(tag: string) {
   const [properties, setProperties] = useState<TagSchemaProperty[]>([])
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
-  const { bump, version } = useDataVersion()
+  const { bump } = useDataVersion()
+  const version = useTopicVersions(TAG_PROPERTY_TOPICS)
+  const [readFor, setReadFor] = useState<string | null>(null)
 
   const fetch = useCallback(() => {
-    localDataService.getTagSchema(tag).then(setProperties)
-    localDataService.getPropertyDefinitions().then(setDefinitions)
+    void Promise.all([localDataService.getTagSchema(tag), localDataService.getPropertyDefinitions()]).then(([props, defs]) => {
+      setProperties(props)
+      setDefinitions(defs)
+      setReadFor(tag)
+    })
   }, [tag])
 
-  // Subscribe to the global data version so history-store undo/redo
-  // (which bumps after replay) and any other side-channel write (org
-  // file reload, schema rename cascade) refresh the schema list. The
-  // direct user actions still update optimistically via `setProperties`
-  // below; the version dep ensures replay flows through too.
+  // A change to a tag's settings or a definition lands these topics (EA6):
+  // undo and redo, a reload, a schema rename cascade refresh the schema
+  // list. The direct user actions still update optimistically via
+  // `setProperties` below; the topics bring replay through too.
   useEffect(() => { fetch() }, [fetch, version])
+  useShownCheck(readFor === tag ? `the fields of #${tag}` : null, () => localDataService.getTagSchema(tag), properties)
 
   const addProperty = useCallback(async (propertyId: string) => {
     const updated = await localDataService.addTagProperty(tag, propertyId)
@@ -78,3 +85,5 @@ export function useTagProperties(tag: string) {
     moveProperty,
   }
 }
+
+const TAG_PROPERTY_TOPICS = [TAG_SETTINGS_TOPIC, PROPERTY_DEFINITIONS_TOPIC]

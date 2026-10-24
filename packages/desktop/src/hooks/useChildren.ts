@@ -4,6 +4,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 interface CachedChildren {
   parentId: string | null
@@ -23,7 +24,7 @@ export function useChildren(parentId: string | null) {
   // morph and overlapping rows visibly.
   const [cached, setCached] = useState<CachedChildren>({ parentId: null, items: [] })
 
-  // On screen, so a global bump (undo, redo) refreshes this list with the rest.
+  // On screen, so a landing that names it, or one of its rows, reads it.
   useEffect(() => registerChildrenList(key), [key, registerChildrenList])
 
   // A bump fetches the lists it touches before notifying them, and a hoist
@@ -62,11 +63,13 @@ export function useChildren(parentId: string | null) {
   // A row opening around this list grows once its rows are here.
   useHoldReveal(!isCurrent)
   // What the list shows, for the next edit to tell the rows it brings and
-  // takes away (`lib/row-presence.ts`). A list still loading shows nothing
+  // takes away (`lib/row-presence.ts`), and for a change set naming one of
+  // its rows' blocks to read it again. A list still loading shows nothing
   // yet, and says nothing.
   useLayoutEffect(() => {
-    if (isCurrent) showChildren(key, items.map((row) => row.placement.id))
+    if (isCurrent) showChildren(key, items)
   }, [key, items, isCurrent, showChildren])
+  useShownCheck(isCurrent ? `the rows under ${key}` : null, () => localDataService.getChildren(parentId), items)
   return { items, loading: !isCurrent }
 }
 

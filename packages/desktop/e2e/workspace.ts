@@ -28,8 +28,9 @@ export const APP = process.env['E2E_APP'] ?? resolve(
 // in the index folder's `org-write-divergence.log`. `ALEPH_VERIFY_CHANGES`
 // holds every change set against a diff of the tables (EA6,
 // docs/plans/ea6-every-write-says-what-it-changed.md); a name one missed
-// goes in `change-set-misses.log`. Either fails the spec when the workspace
-// closes.
+// goes in `change-set-misses.log`, and what a window showed unlike a fresh
+// read once a landing settled in `window-change-misses.log`. Any of them
+// fails the spec when the workspace closes.
 const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_VERIFY_CHANGES: '1' } as Record<string, string>
 
 /** What the checks found, read before the index folder goes. */
@@ -42,7 +43,11 @@ function divergences(userData: string): string {
       .filter(existsSync)
       .map(file => `${says}:\n${readFileSync(file, 'utf8')}`)
       .join('')
-  return found('org-write-divergence.log', 'a save differed from a full render') + found('change-set-misses.log', 'a change set missed what a write changed')
+  return (
+    found('org-write-divergence.log', 'a save differed from a full render') +
+    found('change-set-misses.log', 'a change set missed what a write changed') +
+    found('window-change-misses.log', 'a window showed what a fresh read did not')
+  )
 }
 
 export interface Workspace {

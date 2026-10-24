@@ -11,6 +11,8 @@ import type { ChangeSet } from '@aleph/shared'
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
   audit: process.env['ALEPH_AUDIT'] === '1',
+  /** The e2e harness's `ALEPH_VERIFY_CHANGES=1`: the window checks what it shows after each landing (EA6, `src/lib/shown-check.ts`). */
+  verifyChanges: process.env['ALEPH_VERIFY_CHANGES'] === '1',
 
   /**
    * Call a data-layer channel. `channel` is validated against the handler
@@ -18,12 +20,21 @@ const api = {
    * silently resolving.
    */
   invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
-    return ipcRenderer.invoke('aleph:invoke', channel, args ?? {}) as Promise<T>
+    return (ipcRenderer.invoke('aleph:invoke', channel, args ?? {}) as Promise<{ value: T }>).then((a) => a.value)
   },
-  /** Several calls in one round trip, each answered as `invoke` answers it. */
-  invokeMany(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>> {
+  /**
+   * The same call, answered with `upTo`: the last change set sent while it
+   * ran, or null (EA6, `main/ipc/graph-changed.ts`).
+   */
+  invokeAnswer<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }> {
+    return ipcRenderer.invoke('aleph:invoke', channel, args ?? {})
+  },
+  /** Several calls in one round trip, each answered as `invoke` answers it, with their `upTo`. */
+  invokeMany(calls: Array<[string, Record<string, unknown>]>): Promise<{ answers: Array<{ ok: boolean; value?: unknown; error?: string }>; upTo: number | null }> {
     return ipcRenderer.invoke('aleph:invoke_many', calls)
   },
+  /** What the window's check found it showed wrongly (EA6). */
+  reportChangeMiss: (text: string): Promise<void> => ipcRenderer.invoke('aleph:change_miss', text),
 
   /**
    * Hear what every write the main process makes changed, whoever made it

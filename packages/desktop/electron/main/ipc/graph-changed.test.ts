@@ -2,7 +2,8 @@
 // docs/plans/ea6-every-write-says-what-it-changed.md): a call's writes as one
 // change set when it is done, numbered and naming its window; the writes made
 // outside a call in a microtask; nothing for writes that changed nothing; and
-// everything after a load.
+// everything after a load. An answer names the last one sent while its call
+// ran (`upTo`, `./index.ts`), from `changeSeq`.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
@@ -13,7 +14,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [{ webContents: { send: (_channel: string, changes: ChangeSet) => sent.push(changes) } }] },
 }))
 
-const { asWindow, notifyGraphChanged, sendChangeSet, sendEverything, setChangeSource } = await import('./graph-changed.js')
+const { asWindow, changeSeq, notifyGraphChanged, sendChangeSet, sendEverything, setChangeSource } = await import('./graph-changed.js')
 
 const body = (blocks: string[]): ChangeSetBody => ({
   blocks,
@@ -89,6 +90,19 @@ describe('the change sets every window hears', () => {
     })
     await Promise.resolve()
     expect(sent).toHaveLength(1)
+  })
+
+  it('numbers the last change set sent, for a call\'s answer to name', () => {
+    const before = changeSeq()
+    asWindow(7, () => sendChangeSet())
+    // A call that wrote nothing sent nothing: its answer names none.
+    expect(changeSeq()).toBe(before)
+    asWindow(7, () => {
+      write('a')
+      sendChangeSet()
+    })
+    expect(changeSeq()).toBe(before + 1)
+    expect(sent.at(-1)!.seq).toBe(changeSeq())
   })
 
   it('sends everything after a load, and nothing once the source has gone', async () => {

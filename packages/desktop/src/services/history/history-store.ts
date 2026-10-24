@@ -32,6 +32,14 @@ class HistoryStore {
     this.bumpFn = fn
   }
 
+  /**
+   * A step is open: its writes are under way, and what they changed lands
+   * once it is done, with the bump that ends the edit (EA6, `DataVersion`).
+   */
+  isBatching(): boolean {
+    return this.active !== null
+  }
+
   setRawService(svc: LocalDataService) {
     this.rawService = svc
   }
@@ -360,9 +368,10 @@ class HistoryStore {
   }
 
   /**
-   * Refresh everything on screen, and once the lists are notified, write the
-   * held text into its editors and put the caret back, before the frame
-   * paints. Then mark what the step changed.
+   * Land what the replay's writes changed (EA6: their change sets, the lists
+   * on screen they name read in one call per level), and once the lists are
+   * notified, write the held text into its editors and put the caret back,
+   * before the frame paints. Then mark what the step changed.
    */
   private land(batch: Batch, writes: (() => void)[], dir: 'undo' | 'redo'): Promise<void> {
     return new Promise((resolve) => {

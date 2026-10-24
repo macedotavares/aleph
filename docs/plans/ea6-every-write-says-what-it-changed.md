@@ -356,3 +356,94 @@ second, through a build kept apart (`E2E_APP`):
   a block's kind changed twice before a drain recorded twice, and the
   second write failed on the table's key. Each condition is parenthesized,
   and the test changes a kind twice.
+
+### 2. The window lands them (2026-10-24)
+
+- **One map** (`src/lib/land-changes.ts`), a pure function `DataVersion`
+  asks with what it shows: each list on screen with the blocks of its rows,
+  each list of entries with the blocks it shows and the lists it read
+  (`useShowBlocks`: References, a tag's page, inverse relations, the Trash,
+  the pinned rows, Recent, a field's options, a tag's task rows, the kept
+  trails), and every topic subscribed. Its rules are the change-set test's:
+  a list on screen holding a row whose block a change set names, by any
+  kind a row shows (`blocks`, `tags`, `places`, `refs`, `fields`), is read
+  again, with `block:<id>` for the row's own reads; `tags:`, `properties:`,
+  `references:`, `inverse:`, `blocks-by-tag:`, `search:` by their kinds;
+  every row's fields, ticks and named sections on a definition or a tag
+  setting; `trash`, `property-definitions`, `tag-settings` and `file-links`
+  (a `refs` entry that is no id is a file link's path) for the rest. The
+  rows on screen under a block whose places changed ask again whether they
+  can be ticked (`can-tick:<id>`, a day can't be): the test's "a list
+  landing brings its open rows' lists" in the form a window reads it now,
+  since a row reads its tick for itself until §3.
+- **The lineage in the main process.** The drain names the tags a tag whose
+  carriers changed extends, and each one's tag block in `refs`, so a window
+  lands a tag's page, row and References with no lineage of its own. The
+  change-set test lost its carriers exemptions to hold it.
+- **`upTo`.** Every answer is `{ value, upTo }`, `upTo` the last change set
+  sent while its call ran, or null (`ipc/index.ts`). The preload's `invoke`
+  keeps the bare value, for the specs and the probe; `lib/ipc.ts` reads the
+  answer through `invokeAnswer` and keeps the highest `upTo` heard
+  (`answeredUpTo`). A bump lands every change set heard, once the window has
+  heard every one up to that (`whenHeard`, a second at most). Taking every
+  change set heard, past the bump's own, lands them no later than they
+  would, and needs no answer per call.
+- **Who lands.** A bump lands the change sets with its own topics, its
+  lists read in the same call, its caret after the notification. Two kinds
+  of bump leave them: a side effect named by the service layer
+  (`touchesLibrary`, `touchesTags`, `touchesDefinitions`, a task box's
+  topics: `bridgeRefresh`, `alongside`), and a bump made inside an open
+  history step (`historyStore.isBatching()`): `one-commit-edits.spec.ts`
+  found a selection's delete painting its first row's removal a frame
+  early, through `recordDeleteRendering`'s bump inside the step, and a
+  merge through `maybeCollapseWrapper`'s. The step's closing bump lands
+  them all. One no bump takes lands once this window's writes pause for
+  100 ms; another window's once its pause for 50 ms, where a refresh of
+  everything waited 300; neither while a step is open. The editors not
+  being typed in take the text of the blocks another window's change sets
+  name, where every editor took its text again.
+- **A list's stash takes the version its notification leaves.** The map
+  notifies the list of every parent a change set names, on screen or not;
+  a list off screen read in the same landing as a new row's (Bravo one,
+  back from the trash with its children) moved a version past its stash
+  and read its rows a frame late (the merge's undo in
+  `one-commit-edits.spec.ts`).
+- **The refreshes of everything go.** `bump()` with no topics lands the
+  change sets, where it read everything: undo and redo, `record.ts`'s
+  eight, the field and property edits, a tag's task setting, restore,
+  delete for good, Empty trash, the paste's collapse states, the rest of
+  the 55 sites. `refreshEverything` is asked for by name where every list
+  reads elsewhere: History opened and closed. A reload's change set names
+  everything (question 1), so the reload's message no longer bumps.
+- **The listeners of every write** take what they show: the tag colours,
+  lineage, a tag's child tag, task rows and inherited fields
+  (`useWriteFresh`) take the tags' settings and the definitions; Settings'
+  default tag the tags' settings, and Storage the file links; Recent the
+  blocks it lists; the inverse relations `inverse:<id>`, and the
+  definitions for whether any section is named; the Trash, the field
+  picker, the tag schemas and a tag's fields, the definitions, a field's
+  options, the kept trails (`trails`, any question written) and a trail
+  their topics, where they read again at every refresh of everything. Left
+  for §3 at every write: the link tints, the file nodes, the day years and
+  the calendar's days, which link facts replace (the days' read names no
+  year, so a month made in a year shown names no list it holds). The Graph
+  keeps its pause (EA14), the search nodes every change set (EA8), Related
+  every pause (EA9); unlinked mentions, a search of every text that the
+  refreshes of everything kept current, read again at every pause too.
+- **Rows named are read with their lists** in this commit: a row read alone
+  needs its whole row (the Library's orphan mark, its place in a view),
+  which §3's row facts bring. Typing's save reads its list, as it did.
+- **The window's check** (`lib/shown-check.ts`), under the same switch: the
+  hooks register what they show with the read that shows it fresh (lists,
+  a row's counts, a block, its tags, fields and tick, References, a tag's
+  page, inverse relations, the Trash, the pinned rows, the definitions, the
+  tag colours and settings, a field's options, trails, a row under its
+  parent). Once a landing has notified, no call is out and 300 ms pass, it
+  reads them all; a difference that holds through a second quiet moment
+  with nothing landed goes to `window-change-misses.log`, which fails the
+  spec. Left out: Recent (its order is the walk log's), search results,
+  Related, unlinked mentions, the Graph. Proven on a broken map (the rows'
+  own topics left out): a link written with no bump of its own was named
+  at once, the target's reference count and the edited block. Callers
+  still name their topics until the third commit, so until then the check
+  sees a gap of the map only where no caller names what it needs.

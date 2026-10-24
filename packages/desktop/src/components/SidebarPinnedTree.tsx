@@ -9,7 +9,7 @@ import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContex
 import { useChildren } from '../hooks/useChildren.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
-import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
+import { usePinnedBlocks, useShowPinned, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRecentNodes } from '../hooks/useRecentNodes.js'
 import { SidebarSection } from './SidebarSection.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -173,6 +173,7 @@ function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPla
 
 export function SidebarPinnedSection() {
   const { items, loading } = usePinnedBlocks()
+  useShowPinned(items, loading)
 
   if (loading || items.length === 0) return null
 

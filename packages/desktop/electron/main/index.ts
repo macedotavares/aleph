@@ -307,6 +307,7 @@ function bootstrap(): void {
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),
     newWindow: () => { createWindow({ primary: false }) },
+    reportWindowMiss: (text: string) => current.reportWindowMiss(text),
   })
 }
 

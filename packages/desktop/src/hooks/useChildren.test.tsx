@@ -69,10 +69,10 @@ describe('useChildren and the one-commit bump', () => {
     expect(seen.filter((s) => s === 'x,y|y' || s === 'x|')).toEqual([])
   })
 
-  it('refreshes every mounted list on a global bump, in one call', async () => {
+  it('refreshes every mounted list on a refresh of everything, in one call', async () => {
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
     const { result } = renderHook(
-      () => ({ a: useChildren('a'), b: useChildren('b'), bump: useDataVersion().bump }),
+      () => ({ a: useChildren('a'), b: useChildren('b'), bump: useDataVersion().refreshEverything }),
       { wrapper: ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider> },
     )
     await waitFor(() => expect(ids(result.current.a.items)).toBe('x,y'))

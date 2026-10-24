@@ -1,26 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { InheritedTagField, TagExtends } from '@aleph/shared'
-import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useTopicVersions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { GRAPH_CHANGED_TOPIC } from '../services/data-version-bridge.js'
+import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
 import { recordSetTagExtends } from '../services/history/record.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 // Tag inheritance (T7, docs/plans/t7-tag-inheritance.md), for the tag's page.
-// Both reads refresh on `GRAPH_CHANGED_TOPIC`, which every main-process write
-// bumps: a rename, a delete, a binding and undo all change them.
+// Both reads refresh when a tag's settings or a definition change (EA6): a
+// rename, a delete, a binding and undo all land them.
 
 const NO_EXTENDS: TagExtends = { parents: [], below: [] }
 
 /** Bumped by nothing. */
 const IDLE_TOPIC = 'tag-extends-idle'
 
+/** What a tag's settings read from: the tags' settings, and the definitions their fields are. */
+const TAG_READ_TOPICS = [TAG_SETTINGS_TOPIC, PROPERTY_DEFINITIONS_TOPIC]
+const IDLE = [IDLE_TOPIC]
+
 /**
- * A fetch that re-runs on every write and keeps the previous value when the
- * new one has the same JSON, so a row that reads it doesn't re-render for a
- * write that changed nothing here.
+ * A fetch of a tag's settings that re-runs when they change, or `topics`,
+ * and keeps the previous value when the new one has the same JSON, so a row
+ * that reads it doesn't re-render for a write that changed nothing here.
  */
-export function useWriteFresh<T>(key: string | null, empty: T, load: (key: string) => Promise<T>): T {
-  return useWriteFreshLoaded(key, empty, load).value
+export function useWriteFresh<T>(key: string | null, empty: T, load: (key: string) => Promise<T>, topics?: readonly string[]): T {
+  return useWriteFreshLoaded(key, empty, load, topics).value
 }
 
 /**
@@ -31,12 +36,12 @@ export function useWriteFreshLoaded<T>(
   key: string | null,
   empty: T,
   load: (key: string) => Promise<T>,
+  topics: readonly string[] = TAG_READ_TOPICS,
 ): { value: T; loaded: boolean } {
   // With no key there is nothing to refresh. Every outline row calls
   // `useInheritedTagFields`, and only a `Fields` row passes a tag, so the
-  // others listen on a topic nothing bumps: the write topic would re-render
-  // every row at every saved keystroke.
-  const version = useTopicVersion(key === null ? IDLE_TOPIC : GRAPH_CHANGED_TOPIC)
+  // others listen on a topic nothing bumps.
+  const version = useTopicVersions(key === null ? IDLE : topics)
   const [value, setValue] = useState<T>(empty)
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   useEffect(() => {
@@ -56,6 +61,7 @@ export function useWriteFreshLoaded<T>(
     // `empty` and `load` are module constants at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, version])
+  useShownCheck(key !== null && loadedFor === key ? `${load.name || 'a tag read'} of ${key}` : null, () => load(key!), value)
   return { value, loaded: key === null || loadedFor === key }
 }
 
@@ -66,7 +72,7 @@ export function useWriteFreshLoaded<T>(
 export function useTagExtends(tagId: string | null): TagExtends & {
   setParents: (next: string[]) => Promise<void>
 } {
-  const info = useWriteFresh(tagId, NO_EXTENDS, id => localDataService.getTagExtends(id))
+  const info = useWriteFresh(tagId, NO_EXTENDS, readExtends)
   const setParents = useCallback(
     async (next: string[]) => {
       if (tagId !== null) await recordSetTagExtends(tagId, next)
@@ -75,6 +81,8 @@ export function useTagExtends(tagId: string | null): TagExtends & {
   )
   return { ...info, setParents }
 }
+
+const readExtends = (tagId: string) => localDataService.getTagExtends(tagId)
 
 const NO_FIELDS: InheritedTagField[] = []
 

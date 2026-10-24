@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
+import { useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 /**
  * A block's row under one parent: its placement there, placement count and
@@ -16,27 +17,35 @@ import { localDataService } from '../services/local-data-service.js'
  * reads in the same round trip (156 ms, 2026-10-17).
  */
 export function useRowUnder(blockId: string, parentId: string | null): BlockWithPlacement | null {
-  const { version } = useDataVersion()
+  // Its list changed, or its block did, or its counts (`block:<id>` lands
+  // both, EA6).
   const childrenVersion = useTopicVersion(`children:${parentId ?? 'null'}`)
   const blockVersion = useTopicVersion(`block:${blockId}`)
-  const [row, setRow] = useState<BlockWithPlacement | null>(null)
+  const [read, setRead] = useState<{ key: string; row: BlockWithPlacement | null } | null>(null)
+  const key = `${parentId ?? ''}/${blockId}`
 
   useEffect(() => {
     if (parentId === null) {
-      setRow(null)
+      setRead({ key, row: null })
       return
     }
     let cancelled = false
     localDataService
       .getChildUnder(parentId, blockId)
       .then((found) => {
-        if (!cancelled) setRow(found)
+        if (!cancelled) setRead({ key, row: found })
       })
       .catch(() => {
-        if (!cancelled) setRow(null)
+        if (!cancelled) setRead({ key, row: null })
       })
     return () => { cancelled = true }
-  }, [blockId, parentId, version, childrenVersion, blockVersion])
+  }, [blockId, parentId, key, childrenVersion, blockVersion])
 
+  const row = read?.row ?? null
+  useShownCheck(
+    parentId !== null && read?.key === key ? `the row of ${blockId} under ${parentId}` : null,
+    () => localDataService.getChildUnder(parentId!, blockId),
+    row,
+  )
   return row
 }

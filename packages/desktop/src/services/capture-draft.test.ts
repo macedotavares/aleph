@@ -13,7 +13,7 @@ import { rawLocalDataService } from './local-data-service.js'
 let bumped: string[] = []
 beforeAll(() => {
   installCaptureDraft()
-  setBumpBridge((topics) => bumped.push(...(topics ?? ['*'])))
+  setBumpBridge({ bump: (topics) => { bumped.push(...(topics ?? ['*'])) }, hear: () => {}, notify: () => {} })
 })
 afterEach(() => {
   captureDraft.set(null)

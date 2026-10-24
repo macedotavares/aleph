@@ -3,7 +3,9 @@ import { RANK } from "../lib/visible-rows.js";
 import { useCallback, useEffect, useState } from "react";
 import { DAY_NAMES, MONTH_NAMES, type TrashEntry } from "@aleph/shared";
 import { localDataService } from "../services/local-data-service.js";
-import { useDataVersion } from "../contexts/DataVersion.js";
+import { useDataVersion, useShowBlocks, useTopicVersion } from "../contexts/DataVersion.js";
+import { TRASH_TOPIC } from "../services/data-version-bridge.js";
+import { useShownCheck } from "../lib/shown-check.js";
 import {
   seenPathFrom,
   useNavigationContext,
@@ -45,7 +47,10 @@ export function TrashView() {
   const [asking, setAsking] = useState<{ ids: string[]; all: boolean } | null>(
     null,
   );
-  const { version, bump } = useDataVersion();
+  const { bump } = useDataVersion();
+  // What goes in or out of the trash lands its list, and an entry's block
+  // changed or moved its row (EA6).
+  const version = useTopicVersion(TRASH_TOPIC);
   const { navigateToBlock } = useNavigationContext();
 
   useEffect(() => {
@@ -57,6 +62,8 @@ export function TrashView() {
       cancelled = true;
     };
   }, [version]);
+  useShowBlocks(TRASH_TOPIC, entries?.map((e) => e.entry.block.id) ?? []);
+  useShownCheck(entries === null ? null : "the trash", () => localDataService.listTrashEntries(), entries);
 
   const restore = useCallback(
     async (id: string) => {

@@ -2,28 +2,31 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyDefinitionPatch } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
+import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 export function usePropertyDefinitions() {
-  const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
-  // Subscribe to the global data version so updates anywhere in the
-  // app (TypeChip in another row, schema-panel rename, etc.) trigger
-  // a refetch here. Without this, definitions in different consumers
-  // drift out of sync.
-  const { version, bump } = useDataVersion()
+  const [definitions, setDefinitions] = useState<PropertyDefinition[] | null>(null)
+  // A change to a definition anywhere (TypeChip in another row, a
+  // schema-panel rename, undo) lands this topic (EA6), so definitions in
+  // different consumers never drift apart.
+  const version = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
+  const { bump } = useDataVersion()
 
   const refresh = useCallback(() => {
     localDataService.getPropertyDefinitions().then(setDefinitions)
   }, [])
 
   useEffect(() => { refresh() }, [refresh, version])
+  useShownCheck(definitions === null ? null : 'the definitions', () => localDataService.getPropertyDefinitions(), definitions)
 
   const create = useCallback(async (name: string, propType = 'text', multi = true) => {
     const def = await localDataService.createPropertyDefinition(name, propType, multi)
     // Undo trashes the block, which takes its `property_definitions` row and
     // its Properties-anchor placement with it; redo restores all three.
     historyStore.run({ kind: 'createBlock', blockId: def.id, content: name }, def.id)
-    setDefinitions(prev => [...prev, def])
+    setDefinitions(prev => [...(prev ?? []), def])
     bump()
     return def
   }, [bump])
@@ -34,7 +37,7 @@ export function usePropertyDefinitions() {
   // off the definition as it stands — anything the patch does not name is
   // untouched by both directions.
   const update = useCallback(async (id: string, patch: PropertyDefinitionPatch) => {
-    const prior = definitions.find(d => d.id === id)
+    const prior = definitions?.find(d => d.id === id)
     const updated = await localDataService.updatePropertyDefinition(id, patch)
     if (prior) {
       const before: PropertyDefinitionPatch = {}
@@ -53,7 +56,7 @@ export function usePropertyDefinitions() {
       if (patch.partOf !== undefined) before.partOf = prior.partOf
       historyStore.run({ kind: 'updatePropertyDefinition', id, before, after: patch }, id)
     }
-    setDefinitions(prev => prev.map(d => d.id === id ? updated : d))
+    setDefinitions(prev => (prev ?? []).map(d => d.id === id ? updated : d))
     bump()
     return updated
   }, [definitions, bump])
@@ -76,9 +79,11 @@ export function usePropertyDefinitions() {
     // command and `restoreBlock` the inverse — no new kind needed.
     await localDataService.deletePropertyDefinition(id)
     historyStore.run({ kind: 'trashBlock', blockId: id }, id)
-    setDefinitions(prev => prev.filter(d => d.id !== id))
+    setDefinitions(prev => (prev ?? []).filter(d => d.id !== id))
     bump()
   }, [bump])
 
-  return { definitions, create, update, setType, remove, refresh }
+  return { definitions: definitions ?? NONE, create, update, setType, remove, refresh }
 }
+
+const NONE: PropertyDefinition[] = []

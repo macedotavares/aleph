@@ -1,0 +1,191 @@
+// What a change set lands on what a window shows (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md, The window lands
+// change sets): the one map from what the writes changed to the lists the
+// window reads again and the topics it notifies. `DataVersion` keeps what is
+// on screen and lands what this names, in one commit.
+//
+// Each rule here is one of the rules `electron/main/change-sets.test.ts`
+// holds the main process's change sets to: what a window shows of a block
+// changes only where its change set names it, by the kind that lands it.
+//
+// - A list's rows carry their block, its tags, its counts and marks, and its
+//   place in the list's view: a list on screen holding a row whose block is
+//   named by any kind that changes those is read again whole, and a list
+//   named is read again where it is on screen.
+// - A row's own reads (its counts, its block, whether it can be ticked)
+//   follow `block:<id>`; its tags `tags:<id>`; its fields `properties:<id>`,
+//   every one of them when a definition or a tag's settings change.
+// - Lists of entries (References, a tag's page, inverse relations, the
+//   Trash, the pinned rows, Recent, a field's options, a tag's task rows)
+//   say which blocks they show and which lists they read (`showBlocks`), and
+//   are read again when one is named.
+// - Whether a row can be ticked depends on where it sits (a day can't be):
+//   the rows on screen under a block whose places changed ask again.
+
+import type { ChangeSet, ChangeSetGlobal } from '@aleph/shared'
+
+/** Several change sets as one: what they changed, together. */
+export interface Changes {
+  seqs: number[]
+  blocks: Set<string>
+  /** List keys: a parent's id, 'null' for the roots. */
+  lists: Set<string>
+  places: Set<string>
+  tags: Set<string>
+  tagNames: Set<string>
+  fields: Set<string>
+  refs: Set<string>
+  queries: Set<string>
+  globals: Set<ChangeSetGlobal>
+  all: boolean
+}
+
+/** A list's topic key: a parent's id, or 'null' for the roots. */
+export function listKey(parentId: string | null): string {
+  return parentId ?? 'null'
+}
+
+export function mergeChanges(sets: readonly ChangeSet[]): Changes {
+  const c: Changes = {
+    seqs: [],
+    blocks: new Set(),
+    lists: new Set(),
+    places: new Set(),
+    tags: new Set(),
+    tagNames: new Set(),
+    fields: new Set(),
+    refs: new Set(),
+    queries: new Set(),
+    globals: new Set(),
+    all: false,
+  }
+  for (const s of sets) {
+    c.seqs.push(s.seq)
+    for (const id of s.blocks) c.blocks.add(id)
+    for (const id of s.lists) c.lists.add(listKey(id))
+    for (const id of s.places) c.places.add(id)
+    for (const id of s.tags) c.tags.add(id)
+    for (const name of s.tagNames) c.tagNames.add(name)
+    for (const id of s.fields) c.fields.add(id)
+    for (const id of s.refs) c.refs.add(id)
+    for (const id of s.queries) c.queries.add(id)
+    for (const g of s.globals) c.globals.add(g)
+    if (s.all === true) c.all = true
+  }
+  return c
+}
+
+/** What a list of entries on screen shows: the blocks of its entries, and the lists it read. */
+export interface ShownEntries {
+  blocks: ReadonlySet<string>
+  lists: ReadonlySet<string>
+}
+
+/** What the window shows, as a landing reads it. */
+export interface OnScreen {
+  /** Each list on screen by its key, with the blocks of its rows. */
+  lists: ReadonlyMap<string, ReadonlySet<string>>
+  /** Each topic of entries on screen, with what it shows. */
+  entries: ReadonlyMap<string, ShownEntries>
+  /** Every topic subscribed now: the kinds read wherever they show. */
+  topics: Iterable<string>
+}
+
+export interface Landing {
+  /** Lists on screen to read again, by key. */
+  lists: string[]
+  /** Topics to notify besides those lists' own. */
+  topics: string[]
+}
+
+/** Any search node's or trail's question written: the kept trails, which no id names before they are read, read again. */
+export const TRAILS_TOPIC = 'trails'
+
+/** How far below a block whose places changed its rows ask again whether they can be ticked: a day sits three below the Calendar. */
+const TICK_DEPTH = 4
+
+/** A block id: anything else in `refs` is a file link's path. */
+const BLOCK_ID = /^[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}$/
+
+export function landingFor(c: Changes, screen: OnScreen): Landing {
+  const topics = new Set<string>()
+  const lists = new Set<string>()
+  const definitions = c.globals.has('definitions')
+  const tagSettings = c.globals.has('tag-settings')
+
+  // A row shows its block, its tags, its counts and marks: a block named by
+  // any of these changed in every row showing it.
+  const rows = new Set<string>([...c.blocks, ...c.tags, ...c.places, ...c.refs, ...c.fields])
+  for (const id of rows) topics.add(`block:${id}`)
+
+  for (const key of c.lists) {
+    topics.add(`children:${key}`)
+    if (screen.lists.has(key)) lists.add(key)
+  }
+  for (const [key, blocks] of screen.lists) {
+    if (lists.has(key)) continue
+    for (const id of blocks) {
+      if (rows.has(id)) {
+        lists.add(key)
+        break
+      }
+    }
+  }
+  for (const key of lists) topics.add(`children:${key}`)
+
+  for (const id of c.tags) topics.add(`tags:${id}`)
+  for (const id of [...c.fields, ...c.tags]) topics.add(`properties:${id}`)
+  for (const id of [...c.refs, ...c.places]) topics.add(`references:${id}`)
+  for (const key of c.lists) if (key !== 'null') topics.add(`references:${key}`)
+  for (const id of c.refs) topics.add(`inverse:${id}`)
+  for (const name of c.tagNames) topics.add(`blocks-by-tag:${name}`)
+  for (const id of c.queries) topics.add(`search:${id}`)
+  if (c.queries.size > 0) topics.add(TRAILS_TOPIC)
+
+  // A row's place decides whether it can be ticked: the rows on screen
+  // under a block that moved, came or went ask again.
+  let level = [...c.places]
+  for (let depth = 0; depth < TICK_DEPTH && level.length > 0; depth++) {
+    const next: string[] = []
+    for (const id of level) {
+      for (const row of screen.lists.get(id) ?? []) {
+        topics.add(`can-tick:${row}`)
+        next.push(row)
+      }
+    }
+    level = next
+  }
+
+  // What every row reads from the definitions and the tags' settings: its
+  // fields, whether it can be ticked, the named sections pointing at it.
+  if (definitions || tagSettings) {
+    for (const topic of screen.topics) {
+      if (topic.startsWith('properties:') || topic.startsWith('can-tick:')) topics.add(topic)
+      if (definitions && topic.startsWith('inverse:')) topics.add(topic)
+    }
+  }
+
+  for (const [topic, shown] of screen.entries) {
+    if (anyIn(shown.blocks, rows) || anyIn(shown.lists, c.lists)) topics.add(topic)
+  }
+
+  if (c.globals.has('trash')) topics.add('trash')
+  if (definitions) topics.add('property-definitions')
+  if (tagSettings) topics.add('tag-settings')
+  for (const id of c.refs) {
+    if (!BLOCK_ID.test(id)) {
+      topics.add('file-links')
+      break
+    }
+  }
+  return { lists: [...lists], topics: [...topics] }
+}
+
+function anyIn(shown: ReadonlySet<string>, named: ReadonlySet<string>): boolean {
+  if (shown.size > named.size) {
+    for (const id of named) if (shown.has(id)) return true
+    return false
+  }
+  for (const id of shown) if (named.has(id)) return true
+  return false
+}

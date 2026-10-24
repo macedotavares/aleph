@@ -9,11 +9,13 @@
 // write after an await) in a microtask. A search node on screen listens and
 // runs its query again (docs/plans/live-search-results.md).
 //
-// A change set names the windows whose calls wrote (W1,
-// docs/plans/tabs-and-windows.md): a window that didn't write refreshes what
-// it shows, since its lists don't know of a write made in another. A write
-// with no known window (one finishing after an await, the flusher's own)
-// names none, and a window refreshes for it as before, by topic.
+// Each window lands what a change set names on what it shows
+// (`src/contexts/DataVersion.tsx`). A call's answer carries `upTo`, the last
+// change set sent while it ran, so the window that made it lands its edit
+// with them in one commit, whichever of the two arrives first. A change set
+// names the windows whose calls wrote (W1, docs/plans/tabs-and-windows.md):
+// another window lands it once the writes pause. A write with no known
+// window (one finishing after an await, the flusher's own) names none.
 
 import { BrowserWindow } from 'electron'
 import type { ChangeSet } from '@aleph/shared'
@@ -68,6 +70,11 @@ export function notifyGraphChanged(): void {
     scheduled = false
     sendChangeSet()
   })
+}
+
+/** The last change set's number: a call's answer carries it as `upTo` once its writes went out. */
+export function changeSeq(): number {
+  return seq
 }
 
 /** Send what the writes since the last drain changed to every window, if they changed anything. */

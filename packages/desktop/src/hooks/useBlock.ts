@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Block } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 // A block read ahead of its row's mount (a field's value in the continuous
 // calendar's days, `useDayPreload`): a value's row waits for its block, and
@@ -56,5 +57,6 @@ export function useBlock(id: string) {
     load()
   }, [load])
 
+  useShownCheck(block !== null && block.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), block)
   return { block, reload: load, missing }
 }

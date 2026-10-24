@@ -18,7 +18,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FieldCandidate, FieldCandidates } from '@aleph/shared'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useTopicVersions } from '../contexts/DataVersion.js'
+import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import type { RowContext } from '../lib/row-gestures.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -103,7 +104,7 @@ export function useFieldNamePicker({
   const [dismissed, setDismissed] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(-1)
   const [data, setData] = useState<FieldCandidates>(EMPTY)
-  const { version } = useDataVersion()
+  const version = useTopicVersions(PICKER_TOPICS)
 
   const active = enabled && focused && tag !== null && parseSoleLink(query) === null
   useEffect(() => {
@@ -227,3 +228,6 @@ export function useFieldNamePicker({
     pick,
   }
 }
+
+/** The candidates are the definitions and the tag's fields: a change to either reads them again (EA6). */
+const PICKER_TOPICS = [PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC]

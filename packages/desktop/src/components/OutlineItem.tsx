@@ -1,5 +1,6 @@
 import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
+import { useShownCheck } from '../lib/shown-check.js'
 import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -759,6 +760,9 @@ function OutlineItemRow({
   // warning never shows off a count that includes the Library.
   const [livePlaceCount, setLivePlaceCount] = useState(0)
   const placementId = item.placement?.id ?? null
+  // The row the counts were last read for: the window's check reads them
+  // again once a landing settles (EA6).
+  const countsReadFor = useRef<string | null>(null)
   useEffect(() => {
     let cancelled = false
     Promise.all([
@@ -773,12 +777,23 @@ function OutlineItemRow({
         setLiveReferenceCount(refs)
         setLiveIsClone(clone)
         setLivePlaceCount(places)
+        countsReadFor.current = `${item.block.id}/${placementId ?? ''}`
       })
       .catch(() => {
         // Block missing — leave snapshots as-is; the row is on its way out.
       })
     return () => { cancelled = true }
   }, [item.block.id, placementId, blockTopicVersion])
+  useShownCheck(
+    () => (countsReadFor.current === `${item.block.id}/${placementId ?? ''}` ? `the counts of ${item.block.id} at ${placementId ?? 'its value'}` : null),
+    () => Promise.all([
+      localDataService.getRenderingCount(item.block.id),
+      localDataService.getReferenceCount(item.block.id),
+      placementId === null ? Promise.resolve(false) : localDataService.isClonePlacement(placementId),
+      localDataService.getPlaceCount(item.block.id),
+    ]),
+    [liveRenderingCount, liveReferenceCount, liveIsClone, livePlaceCount],
+  )
 
   // Enter mid-text holds the row's tail (`holdSplitTail`) until the new row
   // is in a list this row renders, its siblings or its children, and cuts

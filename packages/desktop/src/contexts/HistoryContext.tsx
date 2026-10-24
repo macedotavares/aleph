@@ -89,20 +89,22 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<HistoryState | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
-  const { bump: bumpNow } = useDataVersion()
+  const { refreshEverything: refreshNow } = useDataVersion()
   const { jumpToBlock: jumpNow, navigateToSection: navigateToSectionNow, view } = useNavigationContext()
   const viewRef = useRef(view)
   viewRef.current = view
   // Read through refs, so the actions stay the same functions for the session.
   const jumpRef = useRef(jumpNow)
   jumpRef.current = jumpNow
-  const bumpRef = useRef(bumpNow)
-  bumpRef.current = bumpNow
+  const refreshRef = useRef(refreshNow)
+  refreshRef.current = refreshNow
   const jumpToBlock = useCallback((id: string, via: 'link') => jumpRef.current(id, via), [])
   const sectionRef = useRef(navigateToSectionNow)
   sectionRef.current = navigateToSectionNow
   const navigateToSection = useCallback((section: 'home') => sectionRef.current(section), [])
-  const bump = useCallback(() => bumpRef.current(), [])
+  // A version opened or closed: every list reads from the version, or from
+  // today again, so everything on screen is read (EA6 keeps this one).
+  const refreshEverything = useCallback(() => refreshRef.current(), [])
 
   /** The node in view: what Restore restores and Close returns to. */
   const nodeInView = useCallback((): string | null => {
@@ -124,10 +126,10 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       setState({ ...s, index, opened, shown: { commit: version.commit, at: version.at } })
       document.documentElement.dataset['history'] = 'open'
       // Every list reads again, from the version.
-      bump()
+      refreshEverything()
       if (opened.exists) await jumpToBlock(s.node, 'link').catch(() => {})
     },
-    [bump, jumpToBlock],
+    [refreshEverything, jumpToBlock],
   )
 
   const openHistory = useCallback(
@@ -150,7 +152,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       setState(null)
       stateRef.current = null
       await localDataService.historyClose().catch(() => {})
-      bump()
+      refreshEverything()
       // A live page, always: the page in view, else the node the history
       // opened on, else Home. A node the past held and today doesn't has
       // no page, and the jump to it went nowhere, leaving the past page's
@@ -160,7 +162,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       if (s !== null && s.node !== target && (await jumpToBlock(s.node, 'link').catch(() => false))) return
       navigateToSection('home')
     },
-    [bump, jumpToBlock, navigateToSection],
+    [refreshEverything, jumpToBlock, navigateToSection],
   )
 
   const close = useCallback(() => leave(nodeInView()), [leave, nodeInView])

@@ -1,9 +1,10 @@
 // A References panel refreshes in place.
 //
-// Every write that bumps the global topic (a property value's edit, among
-// many) refetches the panel. It used to blank itself first, and the section,
-// which renders nothing while it loads, unmounted with its collapse state:
-// a row opened in the panel folded again at the first edit made inside it.
+// Every change set that names the block (a link to it, a place of it, an
+// entry's block changed; EA6) refetches the panel. It used to blank itself
+// first, and the section, which renders nothing while it loads, unmounted
+// with its collapse state: a row opened in the panel folded again at the
+// first edit made inside it.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -32,6 +33,7 @@ function refs(mentionedInTotal: number): BlockReferences {
     appearsAsProperty: [],
     usedByTags: [],
     extendedBy: [],
+    clippings: [],
   } as unknown as BlockReferences
 }
 const NO_UNLINKED: UnlinkedMentions = { entries: [], total: 0 }
@@ -60,13 +62,13 @@ beforeEach(() => {
 })
 
 describe('useBlockReferences', () => {
-  it('keeps the panel on screen while a global bump refetches it', async () => {
+  it('keeps the panel on screen while a landing refetches it', async () => {
     const { result, seen } = renderRefs()
     await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
     const settled = seen.length
 
     getRefs.mockResolvedValue(refs(2))
-    act(() => result.current.bump())
+    act(() => result.current.bump(['references:node-1']))
     await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(2))
 
     expect(seen.slice(settled).every((s) => s.hasRefs && !s.loading)).toBe(true)
@@ -78,7 +80,7 @@ describe('useBlockReferences', () => {
     await act(() => result.current.r.loadMoreMentions())
 
     getRefs.mockClear()
-    act(() => result.current.bump())
+    act(() => result.current.bump(['references:node-1']))
     await waitFor(() => expect(getRefs).toHaveBeenCalledTimes(1))
     // (blockId, mentionsLimit, mentionsOffset, …)
     expect(getRefs.mock.calls[0]?.[1]).toBe(40)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { canonicalTagName } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 // `initialTags` lets the caller seed the tag list synchronously when it's
 // already known (e.g. from `useChildren`, which now fetches tags inline so
@@ -78,5 +79,10 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
     [blockId, bump],
   )
 
+  useShownCheck(
+    blockId !== null && tagsLoaded ? `the tags of ${blockId}` : null,
+    () => localDataService.getBlockTags(blockId!).then((ts) => ts.map((t) => t.tag)),
+    tags,
+  )
   return { tags, tagsLoaded, addTag, removeTag }
 }

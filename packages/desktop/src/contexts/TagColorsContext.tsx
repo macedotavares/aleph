@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import type { TagColorName } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { GRAPH_CHANGED_TOPIC, TAG_COLORS_TOPIC } from '../services/data-version-bridge.js'
+import { TAG_COLORS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 // Every tag's colour, fetched once for the whole app (docs/plans/tag-colours.md).
 //
@@ -14,9 +15,9 @@ import { GRAPH_CHANGED_TOPIC, TAG_COLORS_TOPIC } from '../services/data-version-
 // fetch has resolved; a failed fetch resolves to an empty map, so the app
 // still paints, in the accent.
 //
-// Refreshed on `GRAPH_CHANGED_TOPIC`, which every main-process write bumps
-// (a rename, a delete, undo, the typed-row path all change the map), and on
-// `TAG_COLORS_TOPIC`, which the picker bumps for immediacy.
+// Refreshed on `TAG_SETTINGS_TOPIC`, which a change set lands when a tag's
+// settings or its tag block change (a colour, a rename, a delete, undo;
+// EA6), and on `TAG_COLORS_TOPIC`, which the picker bumps for immediacy.
 
 export interface TagColors {
   /** Tag name (Org form) -> colour, what a chip and a tagged bullet read. */
@@ -34,7 +35,7 @@ function sameEntries(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, stri
 }
 
 export function TagColorsProvider({ children }: { children: ReactNode }) {
-  const graphVersion = useTopicVersion(GRAPH_CHANGED_TOPIC)
+  const settingsVersion = useTopicVersion(TAG_SETTINGS_TOPIC)
   const colorsVersion = useTopicVersion(TAG_COLORS_TOPIC)
   const [colors, setColors] = useState<TagColors | null>(null)
 
@@ -63,7 +64,13 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
         setColors(prev => prev ?? EMPTY_TAG_COLORS)
       })
     return () => { cancelled = true }
-  }, [graphVersion, colorsVersion])
+  }, [settingsVersion, colorsVersion])
+
+  useShownCheck(
+    colors === null ? null : "the tags' colours",
+    () => localDataService.listTagColors().then((list) => ({ byName: new Map(list.map(c => [c.tag, c.color])), byId: new Map(list.map(c => [c.tagId, c.tag])) })),
+    colors,
+  )
 
   if (colors === null) return null
   return (

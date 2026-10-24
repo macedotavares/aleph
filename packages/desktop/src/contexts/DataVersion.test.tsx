@@ -1,0 +1,220 @@
+// EA6's landing (docs/plans/ea6-every-write-says-what-it-changed.md, The
+// window lands change sets): a change set lands what it names on what the
+// window shows, in one commit with the edit that made it; one no edit takes
+// lands once the writes pause; another window's lands at its own pause.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, waitFor } from '@testing-library/react'
+import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
+import { DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
+import { bridgeHear, bridgeRefresh, resetHeard } from '../services/data-version-bridge.js'
+import { localDataService } from '../services/local-data-service.js'
+import { setHistoryScope } from '../lib/history-scope.js'
+import { useChildren } from '../hooks/useChildren.js'
+
+vi.mock('../services/local-data-service.js', () => ({
+  localDataService: {
+    getChildren: vi.fn(),
+    getChildrenOf: vi.fn(),
+  },
+}))
+
+const getChildren = vi.mocked(localDataService.getChildren)
+
+function row(id: string): BlockWithPlacement {
+  return { block: { id, content: content[id] ?? id }, placement: { id: `p-${id}` } } as unknown as BlockWithPlacement
+}
+const shown = (items: BlockWithPlacement[]) => items.map((i) => (i.block as { content: string }).content).join(',')
+
+let store: Record<string, string[]>
+let content: Record<string, string>
+const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
+
+function changeSet(seq: number, names: Partial<Omit<ChangeSet, 'seq'>> = {}): ChangeSet {
+  return { seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], ...names }
+}
+
+beforeEach(() => {
+  store = { a: ['x', 'y'], b: [] }
+  content = {}
+  getChildren.mockReset()
+  getChildren.mockImplementation(async (id) => listOf(id))
+  resetHeard()
+  vi.useRealTimers()
+})
+
+afterEach(() => {
+  setHistoryScope(null)
+})
+
+/** Two lists and a row's topic, each render recorded; the bump, and what an answer said. */
+function mount() {
+  const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+  const seen: string[] = []
+  const api: { bump: ReturnType<typeof useDataVersion>['bump']; upTo: number; blockX: number } = { bump: () => {}, upTo: 0, blockX: 0 }
+  function Probe() {
+    const a = useChildren('a')
+    const b = useChildren('b')
+    api.bump = useDataVersion().bump
+    api.blockX = useTopicVersion('block:x')
+    seen.push(`${shown(a.items)}|${shown(b.items)}`)
+    return null
+  }
+  render(<DataVersionProvider fetchLists={fetchLists} answered={() => api.upTo}><Probe /></DataVersionProvider>)
+  return { fetchLists, seen, api }
+}
+
+describe('a change set lands on what the window shows', () => {
+  it("lands with the edit that made it, in one commit, after its caret", async () => {
+    const { fetchLists, seen, api } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    // y moves from a to b, and the write's change set is heard before the answer.
+    store = { a: ['x'], b: ['y'] }
+    seen.length = 0
+    act(() => bridgeHear(changeSet(1, { lists: ['a', 'b'], places: ['y'] }), true))
+    api.upTo = 1
+    const order: string[] = []
+    await act(async () => { api.bump(undefined, () => order.push(`caret after ${seen.at(-1) ?? 'nothing'}`)) })
+    await waitFor(() => expect(seen.at(-1)).toBe('x|y'))
+
+    // Both lists in one call (then the lists of rows not open on screen, as ever).
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a', 'b'])
+    expect(seen.filter((s) => s === 'x,y|y' || s === 'x|')).toEqual([])
+    expect(order).toHaveLength(1)
+  })
+
+  it('waits for a change set its answer named that the window has not heard yet', async () => {
+    const { fetchLists, seen, api } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    store = { a: ['x', 'y', 'z'], b: [] }
+    api.upTo = 1
+    let landed = false
+    act(() => api.bump(undefined, () => { landed = true }))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(landed).toBe(false)
+    expect(fetchLists).not.toHaveBeenCalled()
+
+    await act(async () => bridgeHear(changeSet(1, { lists: ['a'] }), true))
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y,z|'))
+    expect(landed).toBe(true)
+  })
+
+  it('lands one no edit takes once the writes pause', async () => {
+    const { fetchLists, seen } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    store = { a: ['x'], b: [] }
+    act(() => bridgeHear(changeSet(1, { lists: ['a'] }), true))
+    // Not at once: an edit's own bump would take it first.
+    expect(fetchLists).not.toHaveBeenCalled()
+    await waitFor(() => expect(seen.at(-1)).toBe('x|'), { timeout: 500 })
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+  })
+
+  it("lands another window's once its writes pause, sooner", async () => {
+    const { fetchLists, seen } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    store = { a: ['y'], b: [] }
+    const at = performance.now()
+    act(() => bridgeHear(changeSet(1, { lists: ['a'], from: [2] }), false))
+    await waitFor(() => expect(seen.at(-1)).toBe('y|'), { timeout: 500 })
+    expect(performance.now() - at).toBeLessThan(100)
+  })
+
+  it("reads again a list on screen whose row's block a change set names, and its row's topic", async () => {
+    const { fetchLists, seen, api } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+    const before = api.blockX
+
+    // x's text: no list named, but a shows x.
+    content = { x: 'x2' }
+    act(() => bridgeHear(changeSet(1, { blocks: ['x'] }), true))
+    api.upTo = 1
+    await act(async () => { api.bump() })
+    await waitFor(() => expect(seen.at(-1)).toBe('x2,y|'))
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    expect(api.blockX).toBeGreaterThan(before)
+  })
+
+  it('reads every list on screen for a change set that names everything', async () => {
+    const { fetchLists, seen } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    store = { a: ['y'], b: ['x'] }
+    act(() => bridgeHear({ ...changeSet(1), all: true }, false))
+    await waitFor(() => expect(seen.at(-1)).toBe('y|x'))
+    expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
+  })
+
+  it("leaves the change sets to the edit's own bump when a side effect refreshes", async () => {
+    const { fetchLists, seen, api } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    store = { a: ['x'], b: ['y'] }
+    act(() => bridgeHear(changeSet(1, { lists: ['a', 'b'] }), true))
+    api.upTo = 1
+    // The Library's filing, off screen: nothing of the change set lands.
+    await act(async () => bridgeRefresh(['children:lib'], { lazy: true }))
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(seen.at(-1)).toBe('x,y|')
+    // The edit's own bump lands it.
+    await act(async () => { api.bump(['children:a'], undefined, { still: ['y'] }) })
+    await waitFor(() => expect(seen.at(-1)).toBe('x|y'))
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a', 'b'])
+  })
+
+  it("lands nothing of an edit's writes from a bump inside its open step; the closing bump lands them", async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const seen: string[] = []
+    let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
+    let open = false
+    function Probe() {
+      const a = useChildren('a')
+      const b = useChildren('b')
+      bump = useDataVersion().bump
+      seen.push(`${shown(a.items)}|${shown(b.items)}`)
+      return null
+    }
+    render(<DataVersionProvider fetchLists={fetchLists} answered={() => 1} editing={() => open}><Probe /></DataVersionProvider>)
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    // A selection's delete: the first row's write, then a helper's bump inside the step.
+    open = true
+    store = { a: ['y'], b: [] }
+    act(() => bridgeHear(changeSet(1, { lists: ['a'] }), true))
+    await act(async () => { bump(['block:x']) })
+    await new Promise((r) => setTimeout(r, 150))
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(seen.at(-1)).toBe('x,y|')
+
+    // The step closes, and its bump lands the whole edit.
+    open = false
+    await act(async () => { bump() })
+    await waitFor(() => expect(seen.at(-1)).toBe('y|'))
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+  })
+
+  it('keeps no change set while a version of History is in view', async () => {
+    const { fetchLists, seen, api } = mount()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+
+    setHistoryScope('v1')
+    act(() => bridgeHear(changeSet(1, { lists: ['a'] }), true))
+    api.upTo = 1
+    await act(async () => { api.bump() })
+    await new Promise((r) => setTimeout(r, 150))
+    expect(fetchLists).not.toHaveBeenCalled()
+  })
+})

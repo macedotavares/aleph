@@ -9,6 +9,7 @@ import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { historyScope } from '../lib/history-scope.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 // Properties read ahead of a page switch (a hoist, a crumb, a jump), so a
 // page's Properties section lands in the same frame as its outline, whose
@@ -97,6 +98,7 @@ export function useBlockProperties(blockId: string) {
   }, [blockId, version, land])
   // A row opening around this one grows once its properties are here.
   useHoldReveal(current === null && early === null)
+  useShownCheck(current !== null ? `the fields of ${blockId}` : null, () => localDataService.getBlockProperties(blockId), current)
 
   // A field is named by its address when a value is written: an empty tag
   // field has no row yet, and its first value creates it (P3). The cells

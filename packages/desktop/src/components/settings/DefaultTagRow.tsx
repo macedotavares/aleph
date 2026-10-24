@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { canonicalTagName, displayTagName, type NamedTag } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
-import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
+import { TAG_SETTINGS_TOPIC } from '../../services/data-version-bridge.js'
 import { PickerPopover, type PickerItem } from '../picker/PickerPopover.js'
 import { TagChip } from '../TagChip.js'
 import { SettingsRow } from './SettingsLayout.js'
@@ -33,7 +33,7 @@ export function DefaultTagRow({
 
   // Read again after every main-process write: an undo in the outline, or a
   // rename of the tag, shows here while the pane is open.
-  const writes = useTopicVersion(GRAPH_CHANGED_TOPIC)
+  const writes = useTopicVersion(TAG_SETTINGS_TOPIC)
   useEffect(() => {
     let cancelled = false
     read()

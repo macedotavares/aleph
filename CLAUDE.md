@@ -191,7 +191,11 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   (EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
   triggers beside the writer's (`change-sets.ts`): a table a window shows joins
   `WATCHED` there and `TABLES` in `change-set-check.ts`, and `change-sets.test.ts`
-  holds each change set to what a window shows.
+  holds each change set to what a window shows. A window lands them through one map
+  (`src/lib/land-changes.ts`, in `DataVersion`), with the edit that made them: a hook
+  that shows something new subscribes to the topics the map notifies, says what a
+  list of entries shows (`useShowBlocks`), and registers with the window's check
+  (`useShownCheck`, `lib/shown-check.ts`), which the e2e harness runs.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
   opens the kept index with no load; a new build rebuilds the index from the file. A
   file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):

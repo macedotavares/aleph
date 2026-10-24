@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockReferences, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 const PAGE_SIZE = 20
 
@@ -57,11 +59,13 @@ export async function preloadBlockReferences(
 }
 
 export function useBlockReferences(blockId: string, currentParentId: string | null) {
-  // Subscribe to a "references:<blockId>" topic so callers (e.g. the
-  // "Link this" button on unlinked mentions) can trigger a refresh by
-  // bumping that topic. Also subscribes to the global topic via the
-  // DataVersion context so a `bump()` with no args still works.
+  // "references:<blockId>": what a change set names lands it (a link to the
+  // block, a place of it, an entry's block changed; `lib/land-changes.ts`),
+  // and callers (the "Link this" button on unlinked mentions) bump it.
   const refsVersion = useTopicVersion(`references:${blockId}`)
+  // Unlinked mentions are a search of every text: read again when the
+  // writes pause, as Related is.
+  const settled = useTopicVersion(GRAPH_SETTLED_TOPIC)
   const land = useTravelLanding()
 
   // Read ahead, the lists show from the first render, and the mount's own
@@ -153,7 +157,42 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   }, [blockId, currentParentId, refsVersion, land])
 
   // First page of unlinked entries is loaded with the initial fetch above —
-  // no separate fetch on expand needed.
+  // no separate fetch on expand needed. A pause in the writes reads them
+  // again, as far as they were paged.
+  const settledAt = useRef(settled)
+  useEffect(() => {
+    if (settledAt.current === settled) return
+    settledAt.current = settled
+    let stale = false
+    localDataService.getUnlinkedMentions(blockId, loaded.current.unlinked, 0).then((unlinked) => {
+      if (!stale) setUnlinkedMentions((prev) => (JSON.stringify(prev) === JSON.stringify(unlinked) ? prev : unlinked))
+    }, () => {})
+    return () => { stale = true }
+  }, [blockId, settled])
+
+  // The blocks the lists show, by their entries: one changed or moved, and
+  // the lists read again (EA6).
+  const shownBlocks = references === null
+    ? []
+    : [
+        ...references.mentionedIn.map((e) => e.block.id),
+        ...references.clonedIn.map((e) => e.parentBlock.id),
+        ...references.appearsAsProperty.flatMap((g) => g.entries.map((e) => e.block.id)),
+        ...[...propertyPages.values()].flatMap((p) => p.entries.map((e) => e.block.id)),
+        ...references.usedByTags.map((e) => e.block.id),
+        ...references.extendedBy.map((e) => e.block.id),
+        ...references.clippings.map((e) => e.block.id),
+      ]
+  useShowBlocks(`references:${blockId}`, [...new Set(shownBlocks)].sort())
+  const firstPages =
+    mentionsOffset === PAGE_SIZE && clonesOffset === PAGE_SIZE && [...propertyPages.values()].every((p) => p.offset === PAGE_SIZE)
+  useShownCheck(
+    references !== null && !loading && firstPages && shownTarget.current === targetOf(blockId, currentParentId)
+      ? `the References of ${blockId}`
+      : null,
+    () => localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0, currentParentId),
+    references,
+  )
 
   const loadMoreMentions = useCallback(async () => {
     if (!references) return

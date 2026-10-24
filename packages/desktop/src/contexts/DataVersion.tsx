@@ -1,12 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
 import { flushSync } from 'react-dom'
-import { setBumpBridge } from '../services/data-version-bridge.js'
+import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { rowPresence, type RowPresence, type SwappedPlacement } from '../lib/row-presence.js'
 import { snapshotRowLayouts } from '../lib/row-layout-group.js'
 import { historyScope } from '../lib/history-scope.js'
 import { auditBump, auditNotify } from '../lib/audit.js'
+import { answeredUpTo } from '../lib/ipc.js'
+import { landingFor, mergeChanges, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
+import { shownCheck } from '../lib/shown-check.js'
+import { historyStore } from '../services/history/history-store.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -35,6 +39,12 @@ export interface BumpOptions {
    * levels down, once a move, 75 reads and two seconds (2026-10-10).
    */
   lazy?: boolean
+  /**
+   * A write's side effect, named by the service layer (`touchesLibrary`):
+   * its topics refresh, and the change sets wait for the edit's own bump,
+   * which lands them in its commit with its caret and travel.
+   */
+  alongside?: boolean
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 
@@ -60,17 +70,27 @@ interface DataVersionContextValue {
   subscribe: (topic: string, callback: () => void) => () => void
   getVersion: (topic: string) => number
   /**
-   * Bump one or more topics. If no topics given, bumps the global topic (all
-   * hooks refresh).
+   * An edit is done: land what its writes changed, with the topics it names
+   * (EA6, docs/plans/ea6-every-write-says-what-it-changed.md). Every change
+   * set heard and not yet landed lands with it, once the window has heard
+   * those the answers so far named (`answeredUpTo`), so an edit's own
+   * writes land in its commit; with no topics, that is all it lands.
    *
    * A structural edit lands in one commit (`docs/plans/u3a-one-commit-edits.md`):
-   * the children lists a bump names (`children:<id>`), or every mounted list
-   * on a global bump, are fetched first, in one call, and handed to their
+   * the children lists a bump names (`children:<id>`), and those its change
+   * sets name on screen, are fetched first, in one call, and handed to their
    * `useChildren` hooks together. Left to refetch one by one, the lists
    * landed in separate commits, and the outline painted frames with a row in
-   * two places or in none. Other topics notify at once.
+   * two places or in none. The bump's other topics notify at once.
    */
   bump: BumpFn
+  /**
+   * Every list and row on screen reads again: a version of History opened or
+   * closed, whose lists read from the version; a reload of the whole index.
+   */
+  refreshEverything: (afterNotify?: () => void) => void
+  /** A change set heard; `own` when this window's calls wrote it, or no window's did. */
+  hear: (changes: ChangeSet, own: boolean) => void
   /**
    * Fill a children list before it mounts, so it renders full on its first
    * frame: the hoist and unhoist hand the new view its rows this way. Read
@@ -89,10 +109,19 @@ interface DataVersionContextValue {
   readChildren: (parentKey: string, version: number) => BlockWithPlacement[] | undefined
   /** A `useChildren` has kept the list it read; a prime is spent. */
   keptChildren: (parentKey: string) => void
-  /** A `useChildren` says its list is on screen, so a global bump refreshes it. */
+  /** A `useChildren` says its list is on screen, so a landing that names it reads it. */
   registerChildrenList: (parentKey: string) => () => void
-  /** A `useChildren` says which rows its list shows, for the next edit to compare. */
-  showChildren: (parentKey: string, placementIds: readonly string[]) => void
+  /**
+   * A `useChildren` says which rows its list shows: for the next edit to
+   * compare, and for a change set naming one of their blocks to read it.
+   */
+  showChildren: (parentKey: string, rows: readonly BlockWithPlacement[]) => void
+  /**
+   * A list of entries on screen says which blocks it shows and which lists it
+   * read (References, a tag's page, the Trash): a landing that names one
+   * notifies `topic`. Returns the unsubscribe.
+   */
+  showBlocks: (topic: string, blocks: Iterable<string>, lists?: Iterable<string>) => () => void
   /**
    * Whether a row comes or goes with the edit React is committing
    * (`lib/row-presence.ts`): read by a row as it mounts, to fade in, and as
@@ -173,15 +202,38 @@ function primeLasts(s: Stash): number {
  */
 const NEW_ROW_DEPTH = 4
 
+/**
+ * A change set no edit of this window takes lands by itself once its writes
+ * pause this long: a write fired with no bump still reaches the screen.
+ */
+const OWN_PAUSE_MS = 100
+
+/** Another window's change sets land once its writes pause this long (W1). */
+const OTHER_PAUSE_MS = 50
+
+/** What a landing brings: the caller's lists, and how its edit lands. */
+interface Caller {
+  lists: string[]
+  lazy: boolean
+  travel: boolean
+  still: string[]
+  swapped: SwappedPlacement[]
+}
+
+const NO_CALLER: Caller = { lists: [], lazy: true, travel: true, still: [], swapped: [] }
+
 export const DataVersionContext = createContext<DataVersionContextValue>({
   subscribe: () => () => {},
   getVersion: () => 0,
   bump: () => {},
+  refreshEverything: () => {},
+  hear: () => {},
   primeChildren: () => {},
   readChildren: () => undefined,
   keptChildren: () => {},
   registerChildrenList: () => () => {},
   showChildren: () => {},
+  showBlocks: () => () => {},
   isArriving: () => false,
   isLeaving: () => false,
   isRefreshing: () => false,
@@ -190,10 +242,20 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
 export function DataVersionProvider({
   children,
   fetchLists = (ids) => localDataService.getChildrenOf(ids),
+  answered = answeredUpTo,
+  editing = () => historyStore.isBatching(),
 }: {
   children: React.ReactNode
   /** How lists are fetched; tests pass their own. */
   fetchLists?: FetchLists
+  /** The last change set an answer named (`lib/ipc.ts`); tests pass their own. */
+  answered?: () => number
+  /**
+   * An edit's step is open (a history batch): its writes are under way, and
+   * a bump made inside it lands nothing of them yet, or the outline would
+   * paint the edit half done.
+   */
+  editing?: () => boolean
 }) {
   const versions = useRef(new Map<string, number>())
   const listeners = useRef(new Map<string, Set<() => void>>())
@@ -203,12 +265,25 @@ export function DataVersionProvider({
   // What each list on screen shows, and what the edit being committed brings
   // and takes away.
   const shown = useRef(new Map<string, readonly string[]>())
+  // The blocks of each list's rows, for a change set naming one.
+  const shownBlocks = useRef(new Map<string, ReadonlySet<string>>())
+  // The lists of entries on screen, each registration apart.
+  const entries = useRef(new Map<string, Set<ShownEntries>>())
   const presence = useRef<(RowPresence & { at: number }) | null>(null)
   // Rows a prime brings, fading in when the primed list mounts them.
   const primedArrivals = useRef(new Set<string>())
   const bumpCount = useRef(0)
   const fetchRef = useRef(fetchLists)
   fetchRef.current = fetchLists
+  const answeredRef = useRef(answered)
+  answeredRef.current = answered
+  const editingRef = useRef(editing)
+  editingRef.current = editing
+  // The change sets heard and not landed yet, in the order heard, and the
+  // pauses after which they land by themselves.
+  const queue = useRef<ChangeSet[]>([])
+  const ownPause = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const otherPause = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const getVersion = useCallback((topic: string): number => {
     return (versions.current.get(topic) ?? 0) + (versions.current.get(GLOBAL_TOPIC) ?? 0)
@@ -222,7 +297,9 @@ export function DataVersionProvider({
     }
     return () => {
       for (const t of [topic, GLOBAL_TOPIC]) {
-        listeners.current.get(t)?.delete(callback)
+        const set = listeners.current.get(t)
+        set?.delete(callback)
+        if (set?.size === 0 && t !== GLOBAL_TOPIC) listeners.current.delete(t)
       }
     }
   }, [])
@@ -256,32 +333,21 @@ export function DataVersionProvider({
     return { keys, lists }
   }, [])
 
-  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
-    auditBump(topics)
-    const global = topics === undefined || topics.length === 0
-    const listTopics = global ? [] : [...new Set(topics.filter(t => t.startsWith(CHILDREN_PREFIX)))]
-    if (!global) {
-      const others = topics.filter(t => !t.startsWith(CHILDREN_PREFIX))
-      if (others.length > 0) notify(others)
-      if (listTopics.length === 0) {
-        afterNotify?.()
-        return
-      }
-    }
-    const named = listTopics.map(t => t.slice(CHILDREN_PREFIX.length))
-    const keys = global
-      ? [...mountedLists.current.keys()]
-      : options?.lazy
-        ? named.filter(key => mountedLists.current.has(key))
-        : named
-    // The travel topic goes out with the lists, so rows travel in their
-    // commit. A global bump moves every topic, travel with them.
-    const toNotify = global
-      ? [GLOBAL_TOPIC]
-      : options?.travel === false ? listTopics : [...listTopics, ROW_TRAVEL_TOPIC]
+  /**
+   * Read `keys` in one call per level, hand every list to its hooks in one
+   * notification with `toNotify`, then `afterNotify`. `global`: every topic
+   * moves, a refresh of everything.
+   */
+  const fetchAndNotify = useCallback((
+    keys: string[],
+    toNotify: string[],
+    afterNotify: (() => void) | undefined,
+    landing: { global: boolean; travel: boolean; still: string[]; swapped: SwappedPlacement[]; seqs: number[] },
+  ) => {
     if (keys.length === 0) {
       notify(toNotify)
       afterNotify?.()
+      shownCheck.landed(landing.seqs)
       return
     }
     const settle = () => {
@@ -292,7 +358,9 @@ export function DataVersionProvider({
       }
     }
     for (const key of keys) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
-    const notified = new Set(keys)
+    // Each list is stashed for the version its notification leaves: a list
+    // a change set names off screen, read as a new row's, moves too.
+    const notified = new Set(toNotify)
     // The version of a node's history the lists are read from (`Stash.scope`).
     const scopeAt = historyScope()
     fetchWithNewRows(keys).then(
@@ -304,8 +372,8 @@ export function DataVersionProvider({
         // in that commit, at the version it has now.
         const at = ++bumpCount.current
         // Rows come and go only where they travel.
-        if (global || options?.travel !== false) {
-          presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(options?.still), options?.swapped ?? []), at }
+        if (landing.global || landing.travel) {
+          presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(landing.still), landing.swapped), at }
           // Every row's layout snapshot, taken now, while the DOM still shows
           // the lists as they were: a row that moves morphs from this box
           // (lib/row-layout-group.ts).
@@ -314,7 +382,7 @@ export function DataVersionProvider({
         fetched.forEach((key, i) => {
           stashes.current.set(key, {
             items: lists[i]!,
-            version: getVersion(CHILDREN_PREFIX + key) + (global || notified.has(key) ? 1 : 0),
+            version: getVersion(CHILDREN_PREFIX + key) + (landing.global || notified.has(CHILDREN_PREFIX + key) ? 1 : 0),
             kind: 'bump',
             at,
             scope: scopeAt,
@@ -333,6 +401,7 @@ export function DataVersionProvider({
           }
           if (presence.current?.at === at) presence.current = null
         }, 0)
+        shownCheck.landed(landing.seqs)
       },
       (err: unknown) => {
         // The hooks fetch for themselves, as before.
@@ -340,15 +409,135 @@ export function DataVersionProvider({
         console.error('children refresh failed', err)
         notify(toNotify)
         afterNotify?.()
+        shownCheck.landed(landing.seqs)
       },
     )
   }, [getVersion, notify, fetchWithNewRows])
 
-  // Expose the bump to the service-layer bridge so non-React code can
-  // emit topic bumps too. Runs once per Provider mount.
+  /** What the window shows, as the map reads it (`lib/land-changes.ts`). */
+  const onScreen = useCallback((): OnScreen => {
+    const merged = new Map<string, ShownEntries>()
+    for (const [topic, regs] of entries.current) {
+      if (regs.size === 1) {
+        merged.set(topic, regs.values().next().value as ShownEntries)
+        continue
+      }
+      const blocks = new Set<string>()
+      const lists = new Set<string>()
+      for (const r of regs) {
+        for (const id of r.blocks) blocks.add(id)
+        for (const id of r.lists) lists.add(id)
+      }
+      merged.set(topic, { blocks, lists })
+    }
+    const lists = new Map<string, ReadonlySet<string>>()
+    for (const [key, blocks] of shownBlocks.current) if (mountedLists.current.has(key)) lists.set(key, blocks)
+    return { lists, entries: merged, topics: listeners.current.keys() }
+  }, [])
+
+  const clearPauses = useCallback(() => {
+    if (ownPause.current !== null) clearTimeout(ownPause.current)
+    if (otherPause.current !== null) clearTimeout(otherPause.current)
+    ownPause.current = null
+    otherPause.current = null
+  }, [])
+
+  /** Every mounted list, and every topic: a refresh of everything. */
+  const refreshEverything = useCallback((afterNotify?: () => void) => {
+    const seqs = queue.current.map((c) => c.seq)
+    queue.current = []
+    clearPauses()
+    fetchAndNotify([...mountedLists.current.keys()], [GLOBAL_TOPIC], afterNotify, { global: true, travel: true, still: [], swapped: [], seqs })
+  }, [clearPauses, fetchAndNotify])
+
+  /**
+   * Land the change sets queued, with a caller's lists and how its edit
+   * lands: the lists on screen they name read in one call per level, every
+   * topic notified in one go.
+   */
+  const land = useCallback((caller: Caller, afterNotify?: () => void, take = true) => {
+    const sets = take ? queue.current : []
+    if (take) {
+      queue.current = []
+      clearPauses()
+    }
+    const changes = mergeChanges(sets)
+    if (changes.all) {
+      fetchAndNotify([...mountedLists.current.keys()], [GLOBAL_TOPIC], afterNotify, { global: true, travel: true, still: [], swapped: [], seqs: changes.seqs })
+      return
+    }
+    const landing = sets.length === 0 ? { lists: [], topics: [] } : landingFor(changes, onScreen())
+    const callerKeys = caller.lazy ? caller.lists.filter((key) => mountedLists.current.has(key)) : caller.lists
+    const keys = [...new Set([...callerKeys, ...landing.lists])]
+    const listTopics = [...new Set([...caller.lists, ...landing.lists].map((key) => CHILDREN_PREFIX + key))]
+    // Rows travel where an edit moves them: a list it names, or one its
+    // writes changed. A list read again for a row's text or counts moves
+    // none, and every row re-renders on the travel topic.
+    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
+    const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
+    fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs })
+  }, [clearPauses, fetchAndNotify, onScreen])
+
+  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
+    auditBump(topics)
+    const named = topics ?? []
+    const others = named.filter(t => !t.startsWith(CHILDREN_PREFIX))
+    if (others.length > 0) notify(others)
+    const caller: Caller = {
+      lists: [...new Set(named.filter(t => t.startsWith(CHILDREN_PREFIX)).map(t => t.slice(CHILDREN_PREFIX.length)))],
+      lazy: options?.lazy === true,
+      travel: options?.travel !== false,
+      still: options?.still ?? [],
+      swapped: options?.swapped ?? [],
+    }
+    // A side effect refreshes what it names, and leaves the change sets to
+    // the edit's own bump; so does a bump inside an edit's open step (a
+    // helper's, a delete's in a selection's): the step's closing bump lands
+    // them all.
+    if (options?.alongside === true || editingRef.current()) {
+      land(caller, afterNotify, false)
+      return
+    }
+    // The answers so far named change sets this window may not have heard
+    // yet: the edit lands with them, once they are here.
+    const upTo = answeredRef.current()
+    if (heardSeq() >= upTo) land(caller, afterNotify)
+    else void whenHeard(upTo).then(() => land(caller, afterNotify))
+  }, [notify, land])
+
+  const hear = useCallback((changes: ChangeSet, own: boolean) => {
+    // A version of History in view reads from the version: closing it reads
+    // everything, so nothing heard meanwhile is kept.
+    if (historyScope() !== null) return
+    queue.current.push(changes)
+    if (changes.all === true) {
+      land(NO_CALLER)
+      return
+    }
+    // An edit of this window lands its own writes; one fired with no bump
+    // lands once the writes pause. Another window's land once its pause.
+    // Neither lands while an edit's step is open.
+    const pause = own ? ownPause : otherPause
+    const ms = own ? OWN_PAUSE_MS : OTHER_PAUSE_MS
+    const fire = () => {
+      pause.current = null
+      if (queue.current.length === 0) return
+      if (editingRef.current()) pause.current = setTimeout(fire, ms)
+      else land(NO_CALLER)
+    }
+    if (pause.current !== null) clearTimeout(pause.current)
+    pause.current = setTimeout(fire, ms)
+  }, [land])
+
+  // Expose the landing to the service-layer bridge so non-React code can
+  // land edits and change sets too. Runs once per Provider mount.
   useEffect(() => {
-    setBumpBridge(bump)
-  }, [bump])
+    setBumpBridge({ bump, hear, notify })
+    return () => {
+      setBumpBridge(null)
+      clearPauses()
+    }
+  }, [bump, hear, notify, clearPauses])
 
   const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[], options?: PrimeOptions) => {
     const version = getVersion(CHILDREN_PREFIX + parentKey)
@@ -398,12 +587,26 @@ export function DataVersionProvider({
       if (n <= 0) {
         counts.delete(parentKey)
         shown.current.delete(parentKey)
+        shownBlocks.current.delete(parentKey)
       } else counts.set(parentKey, n)
     }
   }, [])
 
-  const showChildren = useCallback((parentKey: string, placementIds: readonly string[]) => {
-    shown.current.set(parentKey, placementIds)
+  const showChildren = useCallback((parentKey: string, rows: readonly BlockWithPlacement[]) => {
+    shown.current.set(parentKey, rows.map((row) => row.placement.id))
+    shownBlocks.current.set(parentKey, new Set(rows.map((row) => row.block.id)))
+  }, [])
+
+  const showBlocks = useCallback((topic: string, blocks: Iterable<string>, lists: Iterable<string> = []) => {
+    const reg: ShownEntries = { blocks: new Set(blocks), lists: new Set(lists) }
+    let regs = entries.current.get(topic)
+    if (regs === undefined) entries.current.set(topic, (regs = new Set()))
+    regs.add(reg)
+    return () => {
+      const now = entries.current.get(topic)
+      now?.delete(reg)
+      if (now?.size === 0) entries.current.delete(topic)
+    }
   }, [])
 
   const isArriving = useCallback(
@@ -419,11 +622,14 @@ export function DataVersionProvider({
       subscribe,
       getVersion,
       bump,
+      refreshEverything,
+      hear,
       primeChildren,
       readChildren,
       keptChildren,
       registerChildrenList,
       showChildren,
+      showBlocks,
       isArriving,
       isLeaving,
       isRefreshing,
@@ -440,6 +646,40 @@ export function useTopicVersion(topic: string): number {
     (cb) => subscribe(topic, cb),
     () => getVersion(topic),
   )
+}
+
+/**
+ * Several topics as one version, which moves when any of them does: a read
+ * that shows what more than one kind of change lands.
+ */
+export function useTopicVersions(topics: readonly string[]): number {
+  const { subscribe, getVersion } = useContext(DataVersionContext)
+  const key = topics.join('\u0000')
+  const sub = useCallback(
+    (cb: () => void) => {
+      const offs = key.split('\u0000').map((t) => subscribe(t, cb))
+      return () => offs.forEach((off) => off())
+    },
+    [key, subscribe],
+  )
+  // The global topic counts once per topic in `getVersion`; the sum still
+  // moves whenever any of them does.
+  return useSyncExternalStore(sub, () => key.split('\u0000').reduce((sum, t) => sum + getVersion(t), 0))
+}
+
+/**
+ * Say which blocks a list of entries on screen shows, and which lists it
+ * read, under `topic`: a landing that names one notifies it (EA6). Read
+ * again whenever what it shows changes.
+ */
+export function useShowBlocks(topic: string | null, blocks: readonly string[], lists: readonly string[] = []): void {
+  const { showBlocks } = useContext(DataVersionContext)
+  const key = `${blocks.join(',')}|${lists.join(',')}`
+  useEffect(() => {
+    if (topic === null) return
+    const [b, l] = key.split('|') as [string, string]
+    return showBlocks(topic, b === '' ? [] : b.split(','), l === '' ? [] : l.split(','))
+  }, [topic, key, showBlocks])
 }
 
 /**
@@ -474,11 +714,12 @@ export function useTravelLanding(): (update: () => void) => void {
 
 export function useDataVersion() {
   const ctx = useContext(DataVersionContext)
-  // For backward compat: version subscribes to global topic
+  // Moves only on a refresh of everything: History, a reload.
   const version = useTopicVersion(GLOBAL_TOPIC)
   return {
     version,
     bump: ctx.bump,
+    refreshEverything: ctx.refreshEverything,
     primeChildren: ctx.primeChildren,
   }
 }

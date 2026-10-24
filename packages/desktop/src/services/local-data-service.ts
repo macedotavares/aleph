@@ -74,7 +74,7 @@ import type {
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
-import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
+import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, TRASH_TOPIC, bridgeBump, bridgeHear, bridgeNotify, bridgeRefresh } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
 /**
@@ -84,7 +84,7 @@ import { announceTagAdded } from './tag-added-signal.js'
  */
 async function touchesDefinitions<T>(call: Promise<T>): Promise<T> {
   const result = await call
-  bridgeBump([PROPERTY_DEFINITIONS_TOPIC])
+  bridgeRefresh([PROPERTY_DEFINITIONS_TOPIC])
   return result
 }
 
@@ -98,7 +98,7 @@ async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T>
   // Lazy: the Library's list is fetched only where it is on screen. Fetched
   // regardless, every move read its 700 rows and their rows four levels
   // down, and fifteen rows nested took two seconds (2026-10-10).
-  bridgeBump(blockId === undefined ? [`children:${LIBRARY_BLOCK_ID}`] : [`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`], { lazy: true })
+  bridgeRefresh(blockId === undefined ? [`children:${LIBRARY_BLOCK_ID}`] : [`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`], { lazy: true })
   return result
 }
 
@@ -110,7 +110,7 @@ async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T>
  */
 async function touchesTags<T>(call: Promise<T>, blockId: string): Promise<T> {
   const result = await call
-  bridgeBump([`tags:${blockId}`])
+  bridgeRefresh([`tags:${blockId}`])
   return result
 }
 
@@ -579,11 +579,11 @@ class ElectronLocalDataService implements LocalDataService {
   restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
   async deleteForGood(ids: string[]) {
     await ipc.deleteForGood(ids)
-    bridgeBump(['trash'])
+    bridgeRefresh([TRASH_TOPIC])
   }
   async emptyTrash() {
     await ipc.emptyTrash()
-    bridgeBump(['trash'])
+    bridgeRefresh([TRASH_TOPIC])
   }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }
@@ -591,19 +591,19 @@ class ElectronLocalDataService implements LocalDataService {
     // Every parent it sits under counts its finished tasks again, and a
     // field a tag maps the box onto shows its new value (T9).
     const change = await ipc.setTaskState(id, state)
-    bridgeBump([`block:${id}`, `properties:${id}`, ...change.parents.map((p) => `children:${p}`)])
+    bridgeRefresh([`block:${id}`, `properties:${id}`, ...change.parents.map((p) => `children:${p}`)])
     return change
   }
   async restoreTaskFields(snapshots: TaskFieldSnapshot[]) {
     await ipc.restoreTaskFields(snapshots)
-    bridgeBump(snapshots.map((s) => `properties:${s.blockId}`))
+    bridgeRefresh(snapshots.map((s) => `properties:${s.blockId}`))
   }
   async undoRepeat(receipt: RepeatReceipt) {
     await ipc.undoRepeat(receipt)
-    bridgeBump([`block:${receipt.blockId}`, `properties:${receipt.blockId}`])
+    bridgeRefresh([`block:${receipt.blockId}`, `properties:${receipt.blockId}`])
   }
   getTagTask(tagId: string) { return ipc.getTagTask(tagId) }
-  // Boxes and fields on many blocks change: every row reads again.
+  // Boxes and fields on many blocks change: their change set lands them.
   async setTagTask(tagId: string, setting: TagTaskSetting | null) {
     const r = await ipc.setTagTask(tagId, setting)
     bridgeBump()
@@ -749,36 +749,32 @@ setRawForRecord(rawLocalDataService)
  */
 const GRAPH_CHANGED_SETTLE_MS = 50
 
-/** How long another window's writes must pause before this one reads again (W1). */
-const OTHER_WINDOW_SETTLE_MS = 300
+/** How long another window's writes must pause before this one's editors take their text (W1). */
+const OTHER_WINDOW_SETTLE_MS = 50
 
 /** How long writes must pause before the collapsed search nodes catch up. */
 const GRAPH_SETTLED_MS = 1000
 
 /**
- * Bump `GRAPH_CHANGED_TOPIC` after every write, from any caller (history
- * replay and the typing autosave included): the main process sends one
- * signal for each. `GRAPH_SETTLED_TOPIC` follows once the writes pause.
- * Called once, by the app's entry.
+ * A row's editor owns its text once painted, so when its block changed
+ * outside this window (another window's write, W1; a reload, LR1) the rows
+ * not being typed in take their block's text from the index again: those of
+ * `blocks`, or every row for a reload. No input event goes out, so nothing
+ * is written back.
  */
-/**
- * Another window wrote (W1): a row's editor owns its text once painted, so
- * the rows not being typed in take their block's text from the index again.
- * No input event goes out, so nothing is written back.
- */
-async function repaintEditorsFromIndex(changed?: ReadonlySet<string>): Promise<void> {
+async function repaintEditorsFromIndex(changed: ReadonlySet<string>, every = false): Promise<void> {
   const active = document.activeElement
   const all = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')]
   // The editor being typed in, its block changed outside Aleph (a reload,
   // LR1): its hook takes the new text, or keeps typing not yet saved.
   const focused = all.find(el => el === active || el.contains(active))
-  if (focused !== undefined && changed?.has(focused.dataset['blockId']!) === true) {
+  if (every && focused !== undefined && changed.has(focused.dataset['blockId']!)) {
     const id = focused.dataset['blockId']!
     void ipc.getBlock(id).then(b => {
       focused.dispatchEvent(new CustomEvent(RELOADED_TEXT_EVENT, { detail: b.content }))
     }).catch(() => {})
   }
-  const editors = all.filter(el => el !== focused)
+  const editors = all.filter(el => el !== focused && (every || changed.has(el.dataset['blockId']!)))
   const ids = [...new Set(editors.map(el => el.dataset['blockId']!))]
   const blocks = await Promise.all(ids.map(id => ipc.getBlock(id).catch(() => null)))
   const content = new Map(blocks.flatMap(b => (b === null ? [] : [[b.id, b.content] as const])))
@@ -794,21 +790,29 @@ const reloadListeners = new Set<(reload: WorkspaceReload) => void>()
 /**
  * The index reloaded from a file changed outside Aleph (LR1,
  * docs/plans/live-reload.md): the window keeps its tabs, caret, scroll and
- * selection, and reads again everything it shows; the editors not being
- * typed in take their new text, and the undo steps that named a changed
- * block are marked, so an undo never reverts an edit made outside.
+ * selection, and reads again everything it shows, as the reload's change
+ * set says (EA6: it names everything until EA11 reloads by heading); the
+ * editors not being typed in take their new text, and the undo steps that
+ * named a changed block are marked, so an undo never reverts an edit made
+ * outside.
  */
 function listenForWorkspaceReloads(): void {
   ipc.onWorkspaceReloaded(reload => {
     const changed = new Set(reload.changed)
     endTextEditOn(changed)
     historyStore.forget(reload.changed)
-    bridgeBump()
-    void repaintEditorsFromIndex(changed)
+    void repaintEditorsFromIndex(changed, true)
     for (const listener of reloadListeners) listener(reload)
   })
 }
 
+/**
+ * What every write changed, from any caller (history replay and the typing
+ * autosave included), heard from the app's entry on: the change sets land
+ * on what the window shows (`DataVersion`, EA6), and `GRAPH_CHANGED_TOPIC`
+ * and `GRAPH_SETTLED_TOPIC` go to the search nodes at each, and once the
+ * writes pause. Called once, by the app's entry.
+ */
 export function listenForGraphChanges(): void {
   listenForWorkspaceReloads()
   const debounced = (topic: string, ms: number) => {
@@ -817,30 +821,35 @@ export function listenForGraphChanges(): void {
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => {
         timer = null
-        bridgeBump([topic])
+        bridgeNotify([topic])
       }, ms)
     }
   }
   const changed = debounced(GRAPH_CHANGED_TOPIC, GRAPH_CHANGED_SETTLE_MS)
   const settled = debounced(GRAPH_SETTLED_TOPIC, GRAPH_SETTLED_MS)
-  // A write another window made (W1, docs/plans/tabs-and-windows.md): this
-  // window's lists and rows don't know of it, so everything on screen reads
-  // again, once the writes pause. A write with no window named, or this
-  // window's own, refreshes by topic as before.
+  // A write another window made (W1, docs/plans/tabs-and-windows.md) lands
+  // once its writes pause, and the editors showing a block it named take
+  // the block's text. A write with no window named is this window's or the
+  // main process's own.
   let own: number | null = null
   void ipc.windowId().then(id => {
     own = id
   })
   let elsewhere: ReturnType<typeof setTimeout> | null = null
-  ipc.onGraphChanged(({ from }) => {
+  const repaint = new Set<string>()
+  ipc.onGraphChanged((changes) => {
+    const others = own !== null && changes.from.some((id) => id !== own)
+    bridgeHear(changes, !others)
     changed()
     settled()
-    if (own === null || from.length === 0 || from.includes(own)) return
+    if (!others) return
+    for (const id of changes.blocks) repaint.add(id)
     if (elsewhere !== null) clearTimeout(elsewhere)
     elsewhere = setTimeout(() => {
       elsewhere = null
-      bridgeBump()
-      void repaintEditorsFromIndex()
+      const blocks = new Set(repaint)
+      repaint.clear()
+      void repaintEditorsFromIndex(blocks)
     }, OTHER_WINDOW_SETTLE_MS)
   })
 }

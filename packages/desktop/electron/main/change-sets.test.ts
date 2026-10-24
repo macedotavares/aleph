@@ -114,10 +114,6 @@ interface Shown {
   inverse: Map<string, Entries>
   /** Each tag's page, by name. */
   tagged: Map<string, Entries>
-  /** Each tag block's name. */
-  tagNames: Map<string, string>
-  /** Each tag's name to the names of the tags that extend it, itself included. */
-  extendedBy: Map<string, Set<string>>
   /** The trash's entries, and each entry's row: its block's, and its counts. */
   trash: { shown: string; rows: Map<string, { block: string; facts: string }> }
   definitions: string
@@ -201,12 +197,6 @@ function shown(ctx: Ctx): Shown {
       return [name, { shown: JSON.stringify(ids(page)), blocks: blocksOf(page) }]
     }),
   )
-  const extendedBy = new Map<string, Set<string>>()
-  for (const { tag, ancestor } of db.prepare('SELECT tag, ancestor FROM tag_lineage').all() as Array<{ tag: string; ancestor: string }>) {
-    let into = extendedBy.get(ancestor)
-    if (into === undefined) extendedBy.set(ancestor, (into = new Set()))
-    into.add(tag)
-  }
   return {
     live,
     lists,
@@ -217,8 +207,6 @@ function shown(ctx: Ctx): Shown {
     references,
     inverse,
     tagged,
-    tagNames: new Map(tagBlocks.map(t => [t.id, t.content])),
-    extendedBy,
     trash: trashShown(ctx),
     definitions: JSON.stringify(getPropertyDefinitions(ctx)),
     tagSettings: JSON.stringify([listTagColors(ctx), tagBlocks.map(t => [getTagExtends(ctx, t.id), getTagChildTag(ctx, t.id)]), getClippingsTag(ctx)]),
@@ -253,13 +241,12 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   const has = (xs: ReadonlyArray<string | null>, id: string | null) => xs.includes(id)
   const global = (g: ChangeSet['globals'][number]) => c.globals.includes(g)
   // A row's counts and marks are read again for a block named in any of these.
+  // A tag block's count is its carriers': a tag whose carriers changed names
+  // its tag block in refs, and the tags it extends theirs.
   const facts = (id: string) => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.fields, id) || has(c.tags, id)
-  // A tag's carriers: its page and its count, for a tag that took or lost a
-  // carrier, or one extending it, or its settings.
-  const carriers = (name: string) =>
-    global('tag-settings') ||
-    c.tagNames.some(n => n === name || before.extendedBy.get(name)?.has(n) === true || after.extendedBy.get(name)?.has(n) === true)
-  const tagOf = (id: string) => after.tagNames.get(id) ?? before.tagNames.get(id)
+  // A tag's page, for a tag whose carriers changed: the drain names the tags
+  // it extends too, so a window needs no lineage.
+  const carriers = (name: string) => c.tagNames.includes(name)
   // An entry shows its block by one of its places, which the block's row
   // brings, and a tag's page keeps its entries newest first: a list of
   // entries changed with an entry's places or its row is named so.
@@ -280,10 +267,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     const block = JSON.parse(is.block).id as string
     if (was.block !== is.block && !has(c.blocks, block)) out.push(`the row of ${block}: ${was.block} → ${is.block}`)
     if (was.tags !== is.tags && !has(c.tags, block)) out.push(`the tags of ${block}`)
-    if (was.facts !== is.facts && !facts(block)) {
-      const tag = tagOf(block)
-      if (tag === undefined || !carriers(tag)) out.push(`the counts and marks of ${block}: ${was.facts} → ${is.facts}`)
-    }
+    if (was.facts !== is.facts && !facts(block)) out.push(`the counts and marks of ${block}: ${was.facts} → ${is.facts}`)
     // A list whose view sorts, filters or groups is read whole when one of
     // its rows changes, since the row may move in it.
     if (was.view !== is.view && !has(c.lists, is.parent) && !rowsOf(is.parent).some(id => has(c.blocks, id) || has(c.fields, id) || has(c.tags, id))) {
@@ -309,9 +293,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     if (before.ticks.get(id) !== after.ticks.get(id) && !fieldsNamed(id) && !facts(id) && !listAbove(id)) out.push(`whether ${id} can be ticked`)
     const references = [before.references.get(id)!, after.references.get(id)!] as const
     if (references[0].shown !== references[1].shown) {
-      const tag = tagOf(id)
-      const named =
-        has(c.refs, id) || has(c.places, id) || has(c.lists, id) || (tag !== undefined && carriers(tag)) || entryMoved(...references)
+      const named = has(c.refs, id) || has(c.places, id) || has(c.lists, id) || entryMoved(...references)
       if (!named) out.push(`the References of ${id}: ${references[0].shown} → ${references[1].shown}`)
     }
     const inverse = [before.inverse.get(id)!, after.inverse.get(id)!] as const

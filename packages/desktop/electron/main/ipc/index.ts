@@ -23,7 +23,7 @@ import {
   type WorkspaceSettings,
 } from '@aleph/shared'
 import { linkOffer, linkPreview } from '../link-preview.js'
-import { asWindow, sendChangeSet } from './graph-changed.js'
+import { asWindow, changeSeq, sendChangeSet } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
@@ -61,6 +61,8 @@ export interface IpcDeps {
   preferences?: PreferenceStore
   /** File › New Window's, for the palette (W1). */
   newWindow?: () => void
+  /** What a window's check found it showed wrongly (EA6, ALEPH_VERIFY_CHANGES). */
+  reportWindowMiss?: (text: string) => void
 }
 
 /** The absolute file a renderer-supplied relPath may touch: inside the
@@ -110,15 +112,26 @@ export function registerIpc(deps: IpcDeps): void {
     return dir === null ? null : workspaceSettings(dir).previews
   }
 
-  ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
-    // Its writes name its window (W1): the others refresh what they show.
-    asWindow(event.sender.id, () => invokeChannel(channel, given)))
+  // An answer carries `upTo`, the last change set sent while its call ran,
+  // or null when none was: the window lands its edit with every change set
+  // up to it (EA6, ./graph-changed.ts).
+  const upTo = (before: number): number | null => (changeSeq() > before ? changeSeq() : null)
+
+  ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) => {
+    const before = changeSeq()
+    // Its writes name its window (W1): the others land them once they pause.
+    const out = asWindow(event.sender.id, () => invokeChannel(channel, given))
+    return out instanceof Promise
+      ? out.then((value: unknown) => ({ value, upTo: upTo(before) }))
+      : { value: out, upTo: upTo(before) }
+  })
 
   // Several calls in one round trip (2026-10-16): what a page asks in one
   // tick, each row's reads as it mounts, crosses once. Each call runs as
   // `aleph:invoke` runs it, in order and under its window; the answers come
   // back together, each failure its call's own.
   ipcMain.handle('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown>]>) => {
+    const before = changeSeq()
     const started = calls.map(([channel, given]) => {
       try {
         return Promise.resolve(asWindow(event.sender.id, () => invokeChannel(channel, given)))
@@ -127,11 +140,12 @@ export function registerIpc(deps: IpcDeps): void {
       }
     })
     const settled = await Promise.allSettled(started)
-    return settled.map((s) =>
+    const answers = settled.map((s) =>
       s.status === 'fulfilled'
         ? { ok: true, value: s.value }
         : { ok: false, error: s.reason instanceof Error ? s.reason.message : String(s.reason) },
     )
+    return { answers, upTo: upTo(before) }
   })
 
   // What a call's writes changed goes to every window as one change set once
@@ -195,6 +209,11 @@ export function registerIpc(deps: IpcDeps): void {
     BrowserWindow.fromWebContents(event.sender)?.close()
   })
   ipcMain.handle('aleph:new_window', () => deps.newWindow?.())
+  // The window's check of what it shows (EA6): a miss goes beside the change
+  // sets' own, for the e2e harness.
+  ipcMain.handle('aleph:change_miss', (_e, text: string) => {
+    if (typeof text === 'string') deps.reportWindowMiss?.(text)
+  })
   // The aleph:// link the app was launched with, or one that came before a
   // window could hear it (../url-scheme.ts); the window asks once on mount.
   ipcMain.handle('aleph:take_open_url', () => takeOpenUrl())

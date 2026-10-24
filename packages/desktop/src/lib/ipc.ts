@@ -92,8 +92,11 @@ declare global {
     aleph: {
       /** The efficiency audit's switch (`lib/audit.ts`). */
       audit?: boolean
+      verifyChanges?: boolean
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
-      invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<Array<{ ok: boolean; value?: unknown; error?: string }>>
+      invokeAnswer?<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }>
+      invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<{ answers: Array<{ ok: boolean; value?: unknown; error?: string }>; upTo: number | null }>
+      reportChangeMiss?(text: string): Promise<void>
       onGraphChanged(callback: (change: ChangeSet) => void): () => void
       onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
       onNewTab(callback: () => void): () => void
@@ -171,8 +174,47 @@ function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> 
   // A past version in view: the call answers from it (H2).
   const atVersion = historyScope()
   // A past version's reads come from git, slower than the index's.
-  if (atVersion !== null) return window.aleph.invoke<T>(channel, { ...(args ?? {}), atVersion })
-  return BATCHED.has(channel) ? send<T>(channel, args) : window.aleph.invoke<T>(channel, args)
+  if (atVersion !== null) return answered(window.aleph.invoke<T>(channel, { ...(args ?? {}), atVersion }))
+  return BATCHED.has(channel) ? send<T>(channel, args) : one<T>(channel, args)
+}
+
+// What a call's writes changed reaches the window as change sets (EA6,
+// docs/plans/ea6-every-write-says-what-it-changed.md), and each answer says
+// the last one sent while its call ran. An edit's bump lands every change set
+// up to the last answer heard (`DataVersion`), so its own writes land in its
+// commit, whichever of the answer and the change set came first.
+let upToAnswered = 0
+
+/** The last change set any answer heard so far named: an edit lands every change set up to it. */
+export function answeredUpTo(): number {
+  return upToAnswered
+}
+
+function noteAnswer(upTo: number | null | undefined): void {
+  if (typeof upTo === 'number' && upTo > upToAnswered) upToAnswered = upTo
+}
+
+// Calls sent and not yet answered: the window's check of what it shows
+// (`lib/shown-check.ts`) reads only once none are.
+let inFlight = 0
+
+/** How many calls are waiting for their answers. */
+export function callsInFlight(): number {
+  return inFlight
+}
+
+function answered<T>(call: Promise<T>): Promise<T> {
+  inFlight++
+  return call.finally(() => { inFlight-- })
+}
+
+/** One call, its answer's `upTo` noted. */
+function one<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
+  if (typeof window.aleph.invokeAnswer !== 'function') return answered(window.aleph.invoke<T>(channel, args))
+  return answered(window.aleph.invokeAnswer<T>(channel, args)).then((a) => {
+    noteAnswer(a.upTo)
+    return a.value
+  })
 }
 
 // The reads a row makes as it mounts cross to the main process in one round
@@ -205,7 +247,7 @@ interface Queued {
 let queued: Queued[] | null = null
 
 function send<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
-  if (typeof window.aleph.invokeMany !== 'function') return window.aleph.invoke<T>(channel, args)
+  if (typeof window.aleph.invokeMany !== 'function') return one<T>(channel, args)
   return new Promise<T>((resolve, reject) => {
     if (queued === null) {
       queued = []
@@ -220,18 +262,31 @@ function flush(): void {
   queued = null
   if (calls.length === 1) {
     const only = calls[0]!
-    window.aleph.invoke(only.channel, only.args).then(only.resolve, only.reject)
+    one(only.channel, only.args).then(only.resolve, only.reject)
     return
   }
-  window.aleph.invokeMany!(calls.map((c) => [c.channel, c.args])).then(
-    (answers) => calls.forEach((c, i) => {
-      const a = answers[i]
-      if (a?.ok === true) c.resolve(a.value)
-      // Worded as a lone call's failure reads.
-      else c.reject(new Error(`Error invoking remote method 'aleph:invoke': Error: ${a?.error ?? 'no answer'}`))
-    }),
+  answered(window.aleph.invokeMany!(calls.map((c) => [c.channel, c.args]))).then(
+    ({ answers, upTo }) => {
+      noteAnswer(upTo)
+      calls.forEach((c, i) => {
+        const a = answers[i]
+        if (a?.ok === true) c.resolve(a.value)
+        // Worded as a lone call's failure reads.
+        else c.reject(new Error(`Error invoking remote method 'aleph:invoke': Error: ${a?.error ?? 'no answer'}`))
+      })
+    },
     (err: unknown) => calls.forEach((c) => c.reject(err)),
   )
+}
+
+/** Whether the window checks what it shows after each landing (EA6): the e2e harness's ALEPH_VERIFY_CHANGES. */
+export function verifiesChanges(): boolean {
+  return typeof window !== 'undefined' && window.aleph?.verifyChanges === true
+}
+
+/** What the window's check found it showed wrongly, for the e2e harness (EA6). */
+export function reportChangeMiss(text: string): void {
+  void window.aleph?.reportChangeMiss?.(text)?.catch(() => {})
 }
 
 /** What each write in the main process changed (EA6). Returns the unsubscribe. */
