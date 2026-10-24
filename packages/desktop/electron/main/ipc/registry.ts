@@ -284,7 +284,7 @@ export const HANDLERS: Record<string, Handler> = {
   search_all: (c, x) => globalSearch.searchAll(c, a(x, 'query'), a(x, 'limit')),
   semantic_status: (c) => semantic.semanticStatus(c),
   execute_search_query: (c, x) =>
-    search.searchNodeRows(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+    search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
 
   // --- a list's view (V1, docs/plans/views.md) --------------------------------
   get_block_view: (c, x) => views.getBlockView(c.db, a(x, 'blockId')),

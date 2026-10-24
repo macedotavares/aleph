@@ -9,10 +9,10 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, ftsPhrase, pathParentId } from './placements.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, ftsPhrase, pathParentId } from './placements.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
-import { getBlockView, placeInView } from './views.js'
+import { attachViews, getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { liveAmong } from './library-filing.js'
@@ -1109,6 +1109,7 @@ export async function executeSearchQuery(
   query: SearchQuery,
 ): Promise<BlockWithPlacement[]> {
   const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
+  attachViews(ctx.db, results.map(r => r.block))
   const view = getBlockView(ctx.db, blockId)
   const viewed = placeInView(ctx.db, view, results)
   const ordered = viewed.some(r => r.view !== undefined)
@@ -1124,16 +1125,6 @@ export async function executeSearchQuery(
     })
   }
   return ordered
-}
-
-/**
- * A search node's results as a window lists them: each a row its list
- * brought (EA6), whole, with its view, its counts and its facts, so it
- * reads nothing for itself as it mounts. The window runs them again at
- * every change set until EA8.
- */
-export async function searchNodeRows(ctx: Ctx, blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
-  return completeRows(ctx, await executeSearchQuery(ctx, blockId, query))
 }
 
 /** The blocks a search node lists, in no order; none when it has no query. */
