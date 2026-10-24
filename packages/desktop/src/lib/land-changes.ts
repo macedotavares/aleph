@@ -101,6 +101,18 @@ export interface Landing {
 /** Any search node's or trail's question written: the kept trails, which no id names before they are read, read again. */
 export const TRAILS_TOPIC = 'trails'
 
+/** Every tagged block, which tints the links to it (`useLinkTintCss`). */
+export const TAGGED_BLOCKS_TOPIC = 'tagged-blocks'
+
+/** The clippings, which end a link to one in a quote mark (`FileNodesProvider`). */
+export const CLIPPINGS_TOPIC = 'clippings'
+
+/**
+ * The calendar's days (`useCalendarDays`, `useDayYearCss`), which say what
+ * they show: the days, and the lists of the Calendar, its years and months.
+ */
+export const DAYS_TOPIC = 'days'
+
 /** How far below a block whose places changed its rows ask again whether they can be ticked: a day sits three below the Calendar. */
 const TICK_DEPTH = 4
 
@@ -172,6 +184,10 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   if (c.globals.has('trash')) topics.add('trash')
   if (definitions) topics.add('property-definitions')
   if (tagSettings) topics.add('tag-settings')
+  // The whole lists the links draw from (link tints, quote marks): every
+  // tagged block, by any tag taken or lost or a trash; the clippings.
+  if (c.tags.size > 0 || c.globals.has('trash')) topics.add(TAGGED_BLOCKS_TOPIC)
+  if (c.globals.has('clippings')) topics.add(CLIPPINGS_TOPIC)
   for (const id of c.refs) {
     if (!BLOCK_ID.test(id)) {
       topics.add('file-links')

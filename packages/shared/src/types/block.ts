@@ -232,6 +232,26 @@ export interface BlockWithPlacement {
   // that hold it, which the pickers show as its path. Set where `ancestors`
   // is.
   heldIn?: ValueHolder
+  // What the row draws besides, brought by its list's read (EA6), so the
+  // row reads nothing for itself as it mounts. Absent on rows built
+  // elsewhere, which read them.
+  facts?: RowFacts
+}
+
+/**
+ * What a row draws beside its text that its list's read brings (EA6,
+ * docs/plans/ea6-every-write-says-what-it-changed.md §3), with the counts
+ * and the clone mark the row carries already (`placementCount`,
+ * `propValueRefCount`, `referenceCount`, `isClone`).
+ */
+export interface RowFacts {
+  /** The places an edit reaches: its renderings less its Library entry and its pin (D3). */
+  places: number
+  /**
+   * Its fields, for its bullet: `held` when one holds a value, `shown` when
+   * it has fields and none holds one (a tag's empty fields), `none`.
+   */
+  fields: 'none' | 'shown' | 'held'
 }
 
 /**

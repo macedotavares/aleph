@@ -1,0 +1,82 @@
+// A row's facts (EA6, ./row-facts.ts) are the reads they replace: over the
+// org writer's cases and its random walk (`test-support/writer-workspace.ts`),
+// every row each live parent lists carries the places `getPlaceCount` counts
+// and the fields its bullet reads from `getBlockProperties`.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { SCENARIOS, SOURCE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { getBlockProperties, getPlaceCount } from './blocks.js'
+import type { Ctx } from './context.js'
+import { getChildrenOf } from './placements.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-row-facts-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const ctxOf = (): Ctx => ({ db, requestOrgSync: () => {} })
+
+/** The kinds of fields the rows checked carried, so a walk that met none of one fails. */
+const seen = new Set<string>()
+
+/** Every listed row whose facts differ from the per-block reads. */
+function wrongFacts(ctx: Ctx): string[] {
+  const parents = db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[]
+  const out: string[] = []
+  getChildrenOf(ctx, parents).forEach(rows => {
+    for (const row of rows) {
+      const id = row.block.id
+      const props = getBlockProperties(ctx, id)
+      const fields = props.some(p => p.values.length > 0) ? 'held' : props.some(p => p.source === 'tag') ? 'shown' : 'none'
+      const want = { places: getPlaceCount(ctx, id), fields }
+      seen.add(fields)
+      if (JSON.stringify(row.facts) !== JSON.stringify(want)) out.push(`${id}: ${JSON.stringify(row.facts)}, read ${JSON.stringify(want)}`)
+    }
+  })
+  return out
+}
+
+describe("a row's facts are the reads they replace", () => {
+  for (const [name, run] of SCENARIOS) {
+    it(name, () => {
+      const ctx = ctxOf()
+      const check: Check = (label) => {
+        const wrong = wrongFacts(ctx)
+        if (wrong.length > 0) expect.fail(`${label}:\n  ${wrong.join('\n  ')}`)
+      }
+      run(ctx, check)
+    })
+  }
+
+  it('over a random walk of the writer\'s operations', async () => {
+    const ctx = ctxOf()
+    const random = seeded(0xfac7)
+    const { ops, at, pick } = walkOps(ctx, random)
+    for (at.n = 0; at.n < 300; at.n++) {
+      if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+      try {
+        pick(ops)()
+      } catch {
+        // A refused operation changes nothing, or rolls back what it began.
+      }
+      const wrong = wrongFacts(ctx)
+      if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+    }
+    expect([...seen].sort()).toEqual(['held', 'none', 'shown'])
+  }, 120_000)
+})

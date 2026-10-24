@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
-import { TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
+import { CLIPPINGS_TOPIC, TAGGED_BLOCKS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
@@ -89,6 +89,16 @@ describe('the landing of a change set', () => {
     expect(land({ places: [B(7)] }, on).topics).toContain('references:page')
     expect(land({ lists: ['container'] }, on).topics).toContain('options:def')
     expect(land({ blocks: [B(8)] }, on).topics).not.toContain('references:page')
+  })
+
+  it('reads the whole lists the links draw from only for what changes them', () => {
+    expect(land({ tags: [B(1)] }).topics).toContain(TAGGED_BLOCKS_TOPIC)
+    expect(land({ globals: ['trash'] }).topics).toContain(TAGGED_BLOCKS_TOPIC)
+    expect(land({ globals: ['clippings'] }).topics).toContain(CLIPPINGS_TOPIC)
+    // Typing changes none of them.
+    const typed = land({ blocks: [B(1)], refs: [B(4)] }).topics
+    expect(typed).not.toContain(TAGGED_BLOCKS_TOPIC)
+    expect(typed).not.toContain(CLIPPINGS_TOPIC)
   })
 
   it('tells Settings › Storage when a file link comes or goes', () => {

@@ -8,8 +8,12 @@
 // trashed block's parents and the blocks it links to, a stand-in's target, a
 // tag's carriers when its fields change.
 
-/** What is read whole when it changes: the trash's list, the definitions, the tags' settings. */
-export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings'
+/**
+ * What is read whole when it changes: the trash's list, the definitions, the
+ * tags' settings, and the clippings, a quote made, trashed, restored or
+ * turned into one (its id names no list or row a window shows before).
+ */
+export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings'
 
 /** What one or more writes changed. Ids by kind. */
 export interface ChangeSet {

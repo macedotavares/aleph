@@ -29,6 +29,7 @@ import type {
   Placement,
   PropertyReferenceGroup,
   ReferenceEntry,
+  RowFacts,
   UnlinkedMentions,
 } from '@aleph/shared'
 import { DAYS_BLOCK_ID, FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
@@ -55,6 +56,7 @@ import {
 } from './properties-anchor.js'
 import { nodeNames } from './node-names.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
+import { attachRowFacts } from './row-facts.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -385,8 +387,11 @@ export function finishRows<
   T extends {
     block: { id: string }
     placement: { parentId: string | null; isReference?: boolean }
+    placementCount: number
+    propValueRefCount?: number
     referenceCount: number
     isClone?: boolean
+    facts?: RowFacts
   },
 >(ctx: Ctx, rows: T[]): void {
   const ids = rows.map((r) => r.block.id)
@@ -401,6 +406,9 @@ export function finishRows<
     const c = places.get(row.block.id)
     row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c?.places ?? 0, c?.filed ?? false)
   }
+  // The places an edit reaches and the fields, for the row to draw with
+  // the rest (EA6): it reads nothing for itself as it mounts.
+  attachRowFacts(ctx, rows, unlisted)
 }
 
 /**

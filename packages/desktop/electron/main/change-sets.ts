@@ -299,6 +299,11 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   ])
   add(refs, lookup(db, `SELECT id FROM blocks WHERE clip_document ${IN}`, documents))
   add(refs, lookup(db, `SELECT source_id FROM block_links WHERE kind = 'file' AND source_kind = 'block' AND target ${IN}`, documents))
+  // A clipping made, placed, trashed, restored or turned into one: the
+  // clippings' list, whose new ids no window has to name them by.
+  if (lookup(db, `SELECT id FROM blocks WHERE id ${IN} AND kind = 'quote' AND clip_place IS NOT NULL`, [...get('kind'), ...get('placed'), ...trashed]).length > 0) {
+    globals.add('clippings')
+  }
 
   // A definition changed, came or went, or a search its values come from:
   // the definitions are read again, their tags part of them, and the lists

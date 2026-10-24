@@ -482,3 +482,35 @@ second, through a build kept apart (`E2E_APP`):
   only for the bumps (the editor's, the pills' auto-rename, the View panel,
   chip and page button, the block menu, the link label), and a delete's
   tags.
+
+### 4. One read per list: the row facts, and the whole lists by kind (2026-10-24)
+
+The first part of §3; what is left of it closes this section.
+
+- **Row facts** (`RowFacts`, `electron/main/services/row-facts.ts`): the
+  places an edit reaches and the fields, `none`, `shown` or `held`, on
+  every row `finishRows` gives (a node's children, a row under its parent,
+  References' sections, inverse relations, unlinked mentions, the pinned
+  rows), held to `getPlaceCount` and to what a bullet reads of
+  `getBlockProperties` by `row-facts.test.ts`, over the writer's cases and
+  300 walk steps. A row that carries them reads none of its four counts and
+  none of its fields as it mounts: five calls a row fewer, and the fields'
+  bytes (144 KB for a page of 67 rows in EA4's run). The landing reads the
+  list again when they change, since every kind they follow is a row's
+  (`lib/land-changes.ts`). Rows built elsewhere (a search's results, a tag's
+  page) read for themselves, as before.
+- **The four whole lists the links draw from** are read again only when a
+  change set says they changed, where they were read after every run of
+  writes: the tagged blocks by a tag taken or lost, or the trash; the file
+  nodes by a file link, or one of them; the clippings by `clippings`, a new
+  global of the drain (a quote made, placed, trashed or restored, whose id
+  no window has yet), or one of them; the calendar's days by a list of the
+  Calendar, its years and months, which the days' read names, or one of
+  them. The change-set test holds each list to those rules, with what the
+  window knew before the write. Typing reads none of them.
+- **Left for the rest of §3**: a row's children for its bullet and its task
+  count (the merge, Tab and an image's delete read the loaded children, so
+  a closed row must read them on demand before it stops reading them),
+  whether it can be ticked (read only by an open row's fields table), the
+  open rows' lists in the page's read, and the link facts, which replace
+  the four whole lists with the facts of the links on screen.

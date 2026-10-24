@@ -119,6 +119,9 @@ const PROTECTED_IDS = ANCHOR_BLOCK_IDS
 // The children of a row whose surface shows none, one array for every render.
 const NO_ROWS: never[] = []
 
+/** Notified by nothing: a row its list's read brought reads no counts of its own. */
+const COUNTS_IDLE_TOPIC = 'counts-idle'
+
 // Refcount of OutlineItem mounts per placement.id. Used by the
 // portal-cleanup effect below to distinguish a real unmount of the
 // last copy (where we want to close the portal under this host) from
@@ -651,7 +654,10 @@ function OutlineItemRow({
     isDrawnTemplate(item.block.id) ||
     (slotKind !== null && !childrenLoading && inheritedLoaded && !hasChildren && !hasInheritedFields)
   const collapsed = openWhatever ? false : stateCollapsed
-  const { properties } = useBlockProperties(item.block.id)
+  // The fields its list's read brought (EA6), or read here, for a row built
+  // elsewhere: its open table reads its own.
+  const { properties } = useBlockProperties(item.block.id, item.facts === undefined)
+  const fields = item.facts?.fields ?? (properties.some(p => p.values.length > 0) ? 'held' : properties.some(p => p.source === 'tag') ? 'shown' : 'none')
   // A search node's too: its tags bind fields as any node's do (2026-10-11).
   // A value row's too (2026-10-13): the same node shows the same fields
   // wherever it is. A node already up the chain (a value whose fields name
@@ -660,11 +666,11 @@ function OutlineItemRow({
   const hasProperties =
     decoration.belowSlots.includes('properties') &&
     !ancestorIds.includes(item.block.id) &&
-    properties.some(p => p.source === 'tag' || p.values.length > 0)
+    fields !== 'none'
   // Fields count as content once one holds a value (2026-10-13). A tag's
   // empty fields open onto their tray, which is something to open and no
   // content; a field set by a system variable is no one's writing either.
-  const hasFilledProperties = hasProperties && properties.some(p => p.values.length > 0)
+  const hasFilledProperties = hasProperties && fields === 'held'
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
   // A definition earns a disclosure triangle from its settings rows even
@@ -748,21 +754,30 @@ function OutlineItemRow({
   // so the auto-trash branches in `handleBackspaceEmpty` and
   // `handleBlur` can read live values when they fire. Mirrors the
   // pattern used in PropertyValueOutlineItem.
-  const blockTopicVersion = useTopicVersion(`block:${item.block.id}`)
-  const [liveRenderingCount, setLiveRenderingCount] = useState(
+  //
+  // A row its list's read brought carries them (`item.facts`, EA6), and the
+  // landing reads the list again when they change: it reads nothing.
+  const listed = item.facts
+  const blockTopicVersion = useTopicVersion(listed === undefined ? `block:${item.block.id}` : COUNTS_IDLE_TOPIC)
+  const [readRenderingCount, setLiveRenderingCount] = useState(
     item.placementCount + (item.propValueRefCount ?? 0),
   )
-  const [liveReferenceCount, setLiveReferenceCount] = useState(item.referenceCount)
-  const [liveIsClone, setLiveIsClone] = useState(item.isClone ?? false)
+  const [readReferenceCount, setLiveReferenceCount] = useState(item.referenceCount)
+  const [readIsClone, setLiveIsClone] = useState(item.isClone ?? false)
   // The places an edit reaches, the Library entry left out (D3): what the
   // "editing in N places" warning counts. Zero until it arrives, so the
   // warning never shows off a count that includes the Library.
-  const [livePlaceCount, setLivePlaceCount] = useState(0)
+  const [readPlaceCount, setLivePlaceCount] = useState(0)
+  const liveRenderingCount = listed === undefined ? readRenderingCount : item.placementCount + (item.propValueRefCount ?? 0)
+  const liveReferenceCount = listed === undefined ? readReferenceCount : item.referenceCount
+  const liveIsClone = listed === undefined ? readIsClone : item.isClone ?? false
+  const livePlaceCount = listed === undefined ? readPlaceCount : listed.places
   const placementId = item.placement?.id ?? null
   // The row the counts were last read for: the window's check reads them
   // again once a landing settles (EA6).
   const countsReadFor = useRef<string | null>(null)
   useEffect(() => {
+    if (listed !== undefined) return
     let cancelled = false
     Promise.all([
       localDataService.getRenderingCount(item.block.id),
@@ -782,9 +797,9 @@ function OutlineItemRow({
         // Block missing — leave snapshots as-is; the row is on its way out.
       })
     return () => { cancelled = true }
-  }, [item.block.id, placementId, blockTopicVersion])
+  }, [item.block.id, placementId, blockTopicVersion, listed])
   useShownCheck(
-    () => (countsReadFor.current === `${item.block.id}/${placementId ?? ''}` ? `the counts of ${item.block.id} at ${placementId ?? 'its value'}` : null),
+    () => (listed === undefined && countsReadFor.current === `${item.block.id}/${placementId ?? ''}` ? `the counts of ${item.block.id} at ${placementId ?? 'its value'}` : null),
     () => Promise.all([
       localDataService.getRenderingCount(item.block.id),
       localDataService.getReferenceCount(item.block.id),

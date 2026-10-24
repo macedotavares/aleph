@@ -16,7 +16,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
+import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import {
   DIRECTOR,
   DONE,
@@ -63,6 +63,10 @@ import { listTrashEntries } from './services/trash-view.js'
 import { listTagColors } from './services/tag-colors.js'
 import { getTagExtends, setTagExtends } from './services/tag-extends.js'
 import { canTick, getTagTask, setTagTask } from './services/tag-tasks.js'
+import { listTaggedBlocks } from './services/tag-colors.js'
+import { listFileNodes } from './services/asset-links.js'
+import { listClippingIds } from './services/clippings.js'
+import { listCalendarDays } from './services/calendar-blocks.js'
 import { getClippingsTag } from './services/tag-clippings.js'
 import { getTagChildTag } from './services/tag-children.js'
 import { setBlockView } from './services/views.js'
@@ -120,6 +124,11 @@ interface Shown {
   tagSettings: string
   /** Each tag's task setting, and the fields and options it shows. */
   tagTasks: Map<string, { shown: string; ids: string[] }>
+  /** The whole lists the links draw from (link tints, file chips, quote marks, day years). */
+  taggedBlocks: string
+  fileNodes: { shown: string; ids: string[] }
+  clippings: { shown: string; ids: string[] }
+  days: { shown: string; ids: string[]; lists: string[] }
 }
 
 /** A list of entries as shown, and the blocks it shows. */
@@ -216,6 +225,23 @@ function shown(ctx: Ctx): Shown {
         return [t.id, { shown: JSON.stringify(task), ids: task.fields.flatMap(f => [f.id, ...f.options.map(o => o.id)]) }]
       }),
     ),
+    taggedBlocks: JSON.stringify(listTaggedBlocks(ctx)),
+    fileNodes: (() => {
+      const nodes = listFileNodes(ctx)
+      return { shown: JSON.stringify(nodes), ids: nodes.map(n => n.id) }
+    })(),
+    clippings: (() => {
+      const ids = listClippingIds(ctx)
+      return { shown: JSON.stringify(ids), ids }
+    })(),
+    days: (() => {
+      const days = listCalendarDays(db)
+      return {
+        shown: JSON.stringify(days),
+        ids: days.map(d => d.blockId),
+        lists: [DAYS_BLOCK_ID, ...new Set(days.flatMap(d => [d.yearId, d.monthId]))],
+      }
+    })(),
   }
 }
 
@@ -313,6 +339,20 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     if (was.facts !== is.facts && !facts(id)) out.push(`the counts of the trash's row of ${id}`)
   }
   if (before.definitions !== after.definitions && !global('definitions')) out.push('the definitions')
+  // The whole lists the links draw from, as a window lands them, which knows
+  // only what it read before: the tagged blocks by any tag or the trash; the
+  // file nodes by a file link, or a change to one; the clippings by their
+  // own kind, or one of them; the days by a list under the Calendar, or a
+  // change to one.
+  const touched = (ids: readonly string[]) => ids.some(id => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.tags, id) || has(c.fields, id))
+  if (before.taggedBlocks !== after.taggedBlocks && c.tags.length === 0 && !global('trash')) out.push('the tagged blocks')
+  if (before.fileNodes.shown !== after.fileNodes.shown && !c.refs.some(r => !/^[0-9a-z]{8}-/.test(r)) && !touched(before.fileNodes.ids)) {
+    out.push('the file nodes')
+  }
+  if (before.clippings.shown !== after.clippings.shown && !global('clippings') && !touched(before.clippings.ids)) out.push('the clippings')
+  if (before.days.shown !== after.days.shown && !touched(before.days.ids) && !before.days.lists.some(id => has(c.lists, id))) {
+    out.push('the calendar days')
+  }
   if (before.tagSettings !== after.tagSettings && !global('tag-settings')) out.push("the tags' settings")
   // A tag's task setting shows its fields' definitions and their options.
   for (const [id, is] of after.tagTasks) {

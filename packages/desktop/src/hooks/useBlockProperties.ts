@@ -53,8 +53,16 @@ function primedFor(blockId: string, version: number): BlockProperty[] | null {
 
 const NONE: BlockProperty[] = []
 
-export function useBlockProperties(blockId: string) {
-  const version = useTopicVersion(`properties:${blockId}`)
+/** Notified by nothing: a hook reading nothing listens to nothing. */
+const IDLE_TOPIC = 'properties-idle'
+
+/**
+ * A block's fields, read and kept current. `enabled: false` reads nothing:
+ * a row whose list brought its facts draws its bullet from them (EA6), and
+ * its open table reads for itself.
+ */
+export function useBlockProperties(blockId: string, enabled = true) {
+  const version = useTopicVersion(enabled ? `properties:${blockId}` : IDLE_TOPIC)
   // The last read, with the block it was for: a section that moves to
   // another block (a hoist from one page to the next) shows nothing of the
   // last block's while it reads the new one's, or the primed read at once.
@@ -78,6 +86,7 @@ export function useBlockProperties(blockId: string) {
   const readRef = useRef(read)
   readRef.current = read
   useEffect(() => {
+    if (!enabled) return
     let cancelled = false
     localDataService.getBlockProperties(blockId).then((fresh) => {
       if (cancelled) return
@@ -95,10 +104,10 @@ export function useBlockProperties(blockId: string) {
       else update()
     })
     return () => { cancelled = true }
-  }, [blockId, version, land])
+  }, [blockId, version, land, enabled])
   // A row opening around this one grows once its properties are here.
-  useHoldReveal(current === null && early === null)
-  useShownCheck(current !== null ? `the fields of ${blockId}` : null, () => localDataService.getBlockProperties(blockId), current)
+  useHoldReveal(enabled && current === null && early === null)
+  useShownCheck(enabled && current !== null ? `the fields of ${blockId}` : null, () => localDataService.getBlockProperties(blockId), current)
 
   // A field is named by its address when a value is written: an empty tag
   // field has no row yet, and its first value creates it (P3). The cells
