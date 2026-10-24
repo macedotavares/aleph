@@ -32,13 +32,17 @@ const TAGS = `** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${drawer(PESSOA, ':COLOR: teal\n')}`
 
-/** Home links to Marta, tagged, and to Rio, untagged; Ana is tagged and nothing on screen links to her. */
+/**
+ * Home links to Marta, tagged, and to Rio, untagged, which live in the
+ * Library: a change to them names no row on Home, and only the links' facts
+ * read Home again. Ana is tagged, and nothing on screen links to her.
+ */
 const ORG = `${HEAD}*** Lunch with [[id:${MARTA}][Marta]]
 ${drawer(LUNCH)}*** Trip to [[id:${RIO}][Rio]]
-${drawer(TRIP)}*** Marta  :pessoa:
+${drawer(TRIP)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Marta  :pessoa:
 ${drawer(MARTA)}*** Rio
-${drawer(RIO)}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Ana  :pessoa:
+${drawer(RIO)}*** Ana  :pessoa:
 ${drawer(ANA)}${TAGS}`
 
 const link = (page: Page, target: string) => page.locator(`.inline-link[data-link-id="${target}"]`).first()
