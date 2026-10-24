@@ -842,6 +842,17 @@ million blocks grown by `pnpm grow-workspace` and measured by hand, two
 Macs' sessions in sync among the gestures: the target's proof, in the
 ledger.
 
+- **A loading state where a budget can't be met** (your answer of
+  2026-10-24). A view arrives whole today: it waits for its lists behind a
+  gate and cross-fades in (design system D45, `RevealGate`), a row grows
+  open once its rows are in, and the gate gives up at 300 ms, past which the
+  view shows what it has and rows arrive as they come. A gesture the budgets
+  find can't make a quarter second at a million blocks gets a designed
+  loading state for that wait, rows drawn in the outline's shapes, planned
+  then with its states and motion; the window at launch while a slow
+  workspace opens (the backlog's 34929b34) with it. Nothing is built before
+  the budgets say a gesture needs it.
+
 ### After the refactor, in phase 2
 
 - **M6 — The phone a peer.** The document on the phone (EA7's Swift
