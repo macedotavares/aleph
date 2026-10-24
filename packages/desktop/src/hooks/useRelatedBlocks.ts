@@ -3,6 +3,7 @@ import type { RelatedBlocks } from '@aleph/shared'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
+import { keepUnchangedRows } from '../lib/keep-rows.js'
 
 const NONE: RelatedBlocks = { entries: [], indexing: false }
 
@@ -26,8 +27,12 @@ export function useRelatedBlocks(blockId: string): RelatedBlocks {
     void localDataService.getRelated(blockId).then((next) => {
       if (!current) return
       // Read again at every pause, it mostly finds the list as it was: then
-      // its entries don't render.
-      setRelated((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+      // its entries don't render, and an entry as it was keeps its object
+      // when another changed (EA6).
+      setRelated((prev) => {
+        const entries = keepUnchangedRows(prev.entries, next.entries)
+        return entries === prev.entries && prev.indexing === next.indexing ? prev : { ...next, entries }
+      })
       if (next.indexing) timer = setTimeout(() => setTick((t) => t + 1), WHILE_INDEXING_MS)
     }).catch(() => {})
     return () => {

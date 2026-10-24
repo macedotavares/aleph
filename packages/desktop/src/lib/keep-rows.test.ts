@@ -2,8 +2,8 @@
 // so the memoized rows render nothing again (VZ1, stage 1).
 
 import { describe, expect, it } from 'vitest'
-import type { BlockWithPlacement } from '@aleph/shared'
-import { keepUnchangedRows } from './keep-rows.js'
+import type { BlockReferences, BlockWithPlacement, ReferenceEntry } from '@aleph/shared'
+import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from './keep-rows.js'
 
 function row(id: string, content: string, position = 'a0'): BlockWithPlacement {
   return {
@@ -42,5 +42,43 @@ describe('keepUnchangedRows', () => {
     expect(kept[1]).toBe(prev[1])
     expect(kept[2]).toBe(next[2])
     expect(keepUnchangedRows([], next)).toBe(next)
+  })
+})
+
+const entry = (id: string, content: string): ReferenceEntry => ({ ...row(id, content), ancestors: [] })
+
+function refs(mentionedIn: ReferenceEntry[], tagged: ReferenceEntry[] = []): BlockReferences {
+  return {
+    mentionedIn,
+    mentionedInTotal: mentionedIn.length,
+    clonedIn: [],
+    clonedInTotal: 0,
+    appearsAsProperty: [{ propertyName: 'company', propertyId: 'def', entries: tagged, total: tagged.length }],
+    usedByTags: [],
+    extendedBy: [],
+    clippings: [],
+  }
+}
+
+describe('keepUnchangedReferences', () => {
+  it('keeps every entry as it was, in every section, and the read itself when nothing changed', () => {
+    const prev = refs([entry('a', 'one'), entry('b', 'two')], [entry('c', 'three')])
+    expect(keepUnchangedReferences(prev, refs([entry('a', 'one'), entry('b', 'two')], [entry('c', 'three')]))).toBe(prev)
+    const next = keepUnchangedReferences(prev, refs([entry('a', 'one'), entry('b', 'two, edited')], [entry('c', 'three')]))
+    expect(next).not.toBe(prev)
+    expect(next.mentionedIn[0]).toBe(prev.mentionedIn[0])
+    expect(next.mentionedIn[1]!.block.content).toBe('two, edited')
+    expect(next.appearsAsProperty[0]).toBe(prev.appearsAsProperty[0])
+    const field = keepUnchangedReferences(prev, refs([entry('a', 'one'), entry('b', 'two')], [entry('c', 'three'), entry('d', 'four')]))
+    expect(field.mentionedIn).toBe(prev.mentionedIn)
+    expect(field.appearsAsProperty[0]!.entries[0]).toBe(prev.appearsAsProperty[0]!.entries[0])
+  })
+})
+
+describe('samePlaces', () => {
+  it('reads two lists as the same rows at the same places, whatever else changed', () => {
+    expect(samePlaces([row('a', 'one'), row('b', 'two')], [row('a', 'one, edited'), row('b', 'two')])).toBe(true)
+    expect(samePlaces([row('a', 'one'), row('b', 'two')], [row('b', 'two'), row('a', 'one')])).toBe(false)
+    expect(samePlaces([row('a', 'one')], [row('a', 'one', 'a1')])).toBe(false)
   })
 })

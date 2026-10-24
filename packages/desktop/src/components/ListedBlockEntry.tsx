@@ -1,8 +1,9 @@
-import { useCallback } from 'react'
+import { memo, useCallback } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
+import { samePlaces } from '../lib/keep-rows.js'
 
 /** A button an entry carries after its row, acting on the entry's block. */
 export interface EntryAction {
@@ -30,7 +31,7 @@ interface ListedBlockEntryProps {
 // the block's absolute path as a breadcrumb above, then a full OutlineItem
 // so the block remains editable with the same keyboard affordances as the
 // main outliner.
-export function ListedBlockEntry({
+function ListedBlockEntryRow({
   entry,
   siblings,
   selfIndex,
@@ -108,3 +109,22 @@ export function ListedBlockEntry({
     </div>
   )
 }
+
+/**
+ * An entry renders again only when it changed (EA6): a list of entries read
+ * again keeps the object of every entry as it was (`lib/keep-rows.ts`), and
+ * its siblings matter only by their places.
+ */
+function sameEntryProps(prev: ListedBlockEntryProps, next: ListedBlockEntryProps): boolean {
+  return (
+    prev.entry === next.entry &&
+    prev.selfIndex === next.selfIndex &&
+    prev.onHoist === next.onHoist &&
+    prev.onNavigateAbsolute === next.onNavigateAbsolute &&
+    prev.action === next.action &&
+    prev.showBreadcrumb === next.showBreadcrumb &&
+    samePlaces(prev.siblings, next.siblings)
+  )
+}
+
+export const ListedBlockEntry = memo(ListedBlockEntryRow, sameEntryProps)

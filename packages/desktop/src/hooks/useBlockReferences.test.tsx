@@ -91,6 +91,25 @@ describe('useBlockReferences', () => {
     expect(result.current.travel).toBe(travel)
   })
 
+  it('keeps the object of every entry as it was when a refetch changes another', async () => {
+    const entry = (id: string, content: string) => ({
+      block: { id, content, type: null, kind: null, createdAt: 1, updatedAt: 1 },
+      placement: { id: `p-${id}`, blockId: id, parentId: 'day', position: 'a0', createdAt: 1, isReference: false },
+      placementCount: 1,
+      referenceCount: 1,
+      ancestors: [],
+    })
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
+    const { result } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(2))
+    const before = result.current.r.references!.mentionedIn
+
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
+    act(() => result.current.bump(['references:node-1']))
+    await waitFor(() => expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited'))
+    expect(result.current.r.references!.mentionedIn[0]).toBe(before[0])
+  })
+
   it('refetches the pages already loaded', async () => {
     const { result } = renderRefs()
     await waitFor(() => expect(result.current.r.references).not.toBeNull())

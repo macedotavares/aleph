@@ -2,6 +2,7 @@ import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { useHeldLinkTags } from '../lib/link-tags.js'
+import { samePlaces } from '../lib/keep-rows.js'
 import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -3567,18 +3568,6 @@ function OutlineItemRow({
 // typed in changes nothing here; `ancestorIds` by its ids; the decoration
 // overrides by their values, since a surface writes them anew each render.
 
-function sameSiblings(a: readonly BlockWithPlacement[], b: readonly BlockWithPlacement[]): boolean {
-  if (a === b) return true
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i]!
-    const y = b[i]!
-    if (x === y) continue
-    if (x.block.id !== y.block.id || x.placement.id !== y.placement.id || x.placement.position !== y.placement.position) return false
-  }
-  return true
-}
-
 function sameStrings(a: readonly string[], b: readonly string[]): boolean {
   return a === b || (a.length === b.length && a.every((s, i) => s === b[i]))
 }
@@ -3597,7 +3586,7 @@ function sameRowProps(prev: OutlineItemProps, next: OutlineItemProps): boolean {
   for (const key of keys) {
     switch (key) {
       case 'siblings':
-        if (!sameSiblings(prev.siblings, next.siblings)) return false
+        if (!samePlaces(prev.siblings, next.siblings)) return false
         break
       case 'ancestorIds':
         if (!sameStrings(prev.ancestorIds, next.ancestorIds)) return false

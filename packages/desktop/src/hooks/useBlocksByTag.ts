@@ -3,6 +3,7 @@ import type { ReferenceEntry } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { keepUnchangedRows } from '../lib/keep-rows.js'
 
 /**
  * A tag's page: the blocks carrying it, or a tag extending it. Read again
@@ -17,7 +18,9 @@ export function useBlocksByTag(tag: string) {
   useEffect(() => {
     let current = true
     localDataService.getBlocksByTag(tag).then((blocks) => {
-      if (current) setRead({ tag, blocks })
+      // An entry as it was keeps its object, so only those that changed
+      // render again (EA6).
+      if (current) setRead((prev) => (prev?.tag === tag ? keepRead(prev, blocks) : { tag, blocks }))
     })
     return () => { current = false }
   }, [tag, version])
@@ -30,3 +33,8 @@ export function useBlocksByTag(tag: string) {
 }
 
 const NONE: ReferenceEntry[] = []
+
+function keepRead(prev: { tag: string; blocks: ReferenceEntry[] }, next: ReferenceEntry[]): { tag: string; blocks: ReferenceEntry[] } {
+  const blocks = keepUnchangedRows(prev.blocks, next)
+  return blocks === prev.blocks ? prev : { tag: prev.tag, blocks }
+}

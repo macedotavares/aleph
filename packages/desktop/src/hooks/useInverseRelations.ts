@@ -4,6 +4,7 @@ import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions } from 
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { keepUnchanged, keepUnchangedRows } from '../lib/keep-rows.js'
 
 // Whether any field has an inverse name, or is a part-of field, read once
 // per change to the definitions and shared by every row: with none, which is
@@ -45,7 +46,9 @@ export function useInverseRelations(blockId: string, enabled = true): InverseRel
       const next = any ? await localDataService.getInverseRelations(blockId) : NONE
       if (!current) return
       readFor.current = blockId
-      setSections((prev) => (prev.length === 0 && next.length === 0 ? prev : next))
+      // A section and an entry as they were keep their objects, so only
+      // what changed renders again (EA6).
+      setSections((prev) => keepSections(prev, next))
     }).catch(() => {})
     return () => { current = false }
   }, [blockId, enabled, definitions, own])
@@ -57,4 +60,15 @@ export function useInverseRelations(blockId: string, enabled = true): InverseRel
     sections,
   )
   return enabled ? sections : NONE
+}
+
+function keepSections(prev: InverseRelation[], next: InverseRelation[]): InverseRelation[] {
+  if (prev.length === 0 && next.length === 0) return prev
+  const kept = keepUnchanged(prev, next, (section) => section.name).map((section) => {
+    const old = prev.find((p) => p.name === section.name)
+    if (old === undefined || old === section) return section
+    const entries = keepUnchangedRows(old.entries, section.entries)
+    return entries === section.entries ? section : { ...section, entries }
+  })
+  return kept.length === prev.length && kept.every((section, i) => section === prev[i]) ? prev : kept
 }

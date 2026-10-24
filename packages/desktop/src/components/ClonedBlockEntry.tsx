@@ -1,8 +1,9 @@
-import { useCallback, useMemo } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import type { ClonedInEntry } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
+import { samePlaces } from '../lib/keep-rows.js'
 
 interface ClonedBlockEntryProps {
   entry: ClonedInEntry
@@ -17,7 +18,7 @@ interface ClonedBlockEntryProps {
 // already shows. Breadcrumbs lead up to the grandparent; the parent is
 // rendered as a regular OutlineItem so the user can edit it and expand
 // to see the clone in its native context.
-export function ClonedBlockEntry({
+function ClonedBlockEntryRow({
   entry,
   siblings,
   selfIndex,
@@ -79,3 +80,16 @@ export function ClonedBlockEntry({
     </div>
   )
 }
+
+/** An entry renders again only when it changed, as a listed entry does (`ListedBlockEntry`). */
+function sameEntryProps(prev: ClonedBlockEntryProps, next: ClonedBlockEntryProps): boolean {
+  return (
+    prev.entry === next.entry &&
+    prev.selfIndex === next.selfIndex &&
+    prev.onHoist === next.onHoist &&
+    prev.onNavigateAbsolute === next.onNavigateAbsolute &&
+    samePlaces(prev.siblings.map((s) => s.parent), next.siblings.map((s) => s.parent))
+  )
+}
+
+export const ClonedBlockEntry = memo(ClonedBlockEntryRow, sameEntryProps)

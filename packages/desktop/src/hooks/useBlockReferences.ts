@@ -4,6 +4,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { keepUnchangedReferences, keepUnchangedRows } from '../lib/keep-rows.js'
 
 const PAGE_SIZE = 20
 
@@ -24,6 +25,23 @@ function pagesOf(refs: BlockReferences, offset: number): Map<string, PropertyPag
     pages.set(group.propertyId, { offset, entries: group.entries, total: group.total })
   }
   return pages
+}
+
+/** `next`, or `prev` when every page is as it was: the same entries' objects, offset and total. */
+function keepPages(prev: Map<string, PropertyPagination>, next: Map<string, PropertyPagination>): Map<string, PropertyPagination> {
+  if (prev.size !== next.size) return next
+  for (const [id, page] of next) {
+    const old = prev.get(id)
+    if (old === undefined || old.entries !== page.entries || old.offset !== page.offset || old.total !== page.total) return next
+  }
+  return prev
+}
+
+/** Unlinked mentions with every entry as it was kept, or `prev` when nothing changed. */
+function keepUnchangedUnlinked(prev: UnlinkedMentions | null, next: UnlinkedMentions): UnlinkedMentions {
+  if (prev === null) return next
+  const entries = keepUnchangedRows(prev.entries, next.entries)
+  return entries === prev.entries && prev.total === next.total ? prev : { ...next, entries }
 }
 
 // A node's references read ahead of its section's mount (the continuous
@@ -139,20 +157,18 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
         if (stale) return
         primed.delete(target)
         quiet.current = false
-        const pages = pagesOf(refs, limits.property)
         // A write under the node reads its lists again (they leave out what
         // sits under it), and mostly finds them as they were: then nothing
-        // renders, and no row travels.
+        // renders, and no row travels. An entry as it was keeps its object,
+        // so only the entries that changed render again (EA6).
         const now = shown.current
-        if (
-          refresh &&
-          JSON.stringify(now.references) === JSON.stringify(refs) &&
-          JSON.stringify(now.unlinkedMentions) === JSON.stringify(unlinked) &&
-          JSON.stringify([...now.propertyPages]) === JSON.stringify([...pages])
-        ) return
+        const kept = refresh && now.references !== null ? keepUnchangedReferences(now.references, refs) : refs
+        const keptUnlinked = refresh ? keepUnchangedUnlinked(now.unlinkedMentions, unlinked) : unlinked
+        const pages = keepPages(refresh ? now.propertyPages : new Map(), pagesOf(kept, limits.property))
+        if (refresh && kept === now.references && keptUnlinked === now.unlinkedMentions && pages === now.propertyPages) return
         const update = () => {
-          setReferences(refs)
-          setUnlinkedMentions(unlinked)
+          setReferences(kept)
+          setUnlinkedMentions(keptUnlinked)
           setPropertyPages(pages)
         }
         // A refresh of the lists on screen lets their rows travel.
@@ -178,7 +194,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     settledAt.current = settled
     let stale = false
     localDataService.getUnlinkedMentions(blockId, loaded.current.unlinked, 0).then((unlinked) => {
-      if (!stale) setUnlinkedMentions((prev) => (JSON.stringify(prev) === JSON.stringify(unlinked) ? prev : unlinked))
+      if (!stale) setUnlinkedMentions((prev) => keepUnchangedUnlinked(prev, unlinked))
     }, () => {})
     return () => { stale = true }
   }, [blockId, settled])
