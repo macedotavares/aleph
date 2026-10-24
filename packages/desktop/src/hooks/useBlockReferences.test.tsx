@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { BlockReferences, UnlinkedMentions } from '@aleph/shared'
-import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
+import { DataVersionProvider, useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useBlockReferences } from './useBlockReferences.js'
 
@@ -47,7 +47,7 @@ function renderRefs(blockId = 'node-1') {
     (props: { blockId: string }) => {
       const r = useBlockReferences(props.blockId, 'parent-1')
       seen.push({ loading: r.loading, hasRefs: r.references !== null })
-      return { r, bump: useDataVersion().bump }
+      return { r, bump: useDataVersion().bump, travel: useRowTravel() }
     },
     { wrapper, initialProps: { blockId } },
   )
@@ -72,6 +72,23 @@ describe('useBlockReferences', () => {
     await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(2))
 
     expect(seen.slice(settled).every((s) => s.hasRefs && !s.loading)).toBe(true)
+  })
+
+  it('keeps the lists it shows when a refetch finds them as they were, and no row travels', async () => {
+    const { result } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    const before = result.current.r
+    const travel = result.current.travel
+
+    getRefs.mockClear()
+    act(() => result.current.bump(['references:node-1']))
+    await waitFor(() => expect(getRefs).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+
+    expect(result.current.r.references).toBe(before.references)
+    expect(result.current.r.unlinkedMentions).toBe(before.unlinkedMentions)
+    expect(result.current.r.propertyPages).toBe(before.propertyPages)
+    expect(result.current.travel).toBe(travel)
   })
 
   it('refetches the pages already loaded', async () => {

@@ -25,7 +25,9 @@ export function useRelatedBlocks(blockId: string): RelatedBlocks {
     let timer: ReturnType<typeof setTimeout> | null = null
     void localDataService.getRelated(blockId).then((next) => {
       if (!current) return
-      setRelated((prev) => (prev.entries.length === 0 && next.entries.length === 0 && prev.indexing === next.indexing ? prev : next))
+      // Read again at every pause, it mostly finds the list as it was: then
+      // its entries don't render.
+      setRelated((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
       if (next.indexing) timer = setTimeout(() => setTick((t) => t + 1), WHILE_INDEXING_MS)
     }).catch(() => {})
     return () => {

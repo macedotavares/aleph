@@ -95,6 +95,9 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   const shownTarget = useRef<string | null>(start === null ? null : targetOf(blockId, currentParentId))
   // The read after a prime lands as a load, not as an edit's refresh.
   const quiet = useRef(start !== null)
+  // What the lists show, read by a refresh to tell whether it changed them.
+  const shown = useRef({ references, unlinkedMentions, propertyPages })
+  shown.current = { references, unlinkedMentions, propertyPages }
 
   // A new block (or placement) starts from the first page with nothing
   // shown. A refresh of the same one keeps what's on screen and swaps the
@@ -137,6 +140,16 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
         primed.delete(target)
         quiet.current = false
         const pages = pagesOf(refs, limits.property)
+        // A write under the node reads its lists again (they leave out what
+        // sits under it), and mostly finds them as they were: then nothing
+        // renders, and no row travels.
+        const now = shown.current
+        if (
+          refresh &&
+          JSON.stringify(now.references) === JSON.stringify(refs) &&
+          JSON.stringify(now.unlinkedMentions) === JSON.stringify(unlinked) &&
+          JSON.stringify([...now.propertyPages]) === JSON.stringify([...pages])
+        ) return
         const update = () => {
           setReferences(refs)
           setUnlinkedMentions(unlinked)
