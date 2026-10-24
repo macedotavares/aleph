@@ -100,8 +100,8 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   // shown. A refresh of the same one keeps what's on screen and swaps the
   // lists when they land, with the pages already loaded: blanking it
   // unmounted the section, its collapse state with it, so any edit
-  // anywhere (a property value is a global bump) folded every row a user
-  // had opened in the panel.
+  // anywhere (a property value refreshed everything then) folded every row
+  // a user had opened in the panel.
   useEffect(() => {
     const target = targetOf(blockId, currentParentId)
     const refresh = shownTarget.current === target

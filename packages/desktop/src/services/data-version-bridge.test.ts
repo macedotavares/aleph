@@ -25,18 +25,7 @@ describe('data-version-bridge', () => {
     bridgeBump(['block:abc'])
 
     expect(spy.bump).toHaveBeenCalledTimes(1)
-    expect(spy.bump).toHaveBeenCalledWith(['block:abc'], undefined, undefined)
-  })
-
-  // A write's side effect on a list that may be off screen asks for a lazy
-  // bump (cff2771, the Library's filing), and the bridge passes it on.
-  it('forwards a lazy bump with its option', () => {
-    const spy = spyBridge()
-    setBumpBridge(spy)
-
-    bridgeBump(['children:lib'], { lazy: true })
-
-    expect(spy.bump).toHaveBeenCalledWith(['children:lib'], undefined, { lazy: true })
+    expect(spy.bump).toHaveBeenCalledWith(['block:abc'])
   })
 
   it('forwards a no-arg bump: an edit landing what it changed', () => {
@@ -46,7 +35,7 @@ describe('data-version-bridge', () => {
     bridgeBump()
 
     expect(spy.bump).toHaveBeenCalledTimes(1)
-    expect(spy.bump).toHaveBeenCalledWith(undefined, undefined, undefined)
+    expect(spy.bump).toHaveBeenCalledWith(undefined)
   })
 
   it('notifies without landing', () => {

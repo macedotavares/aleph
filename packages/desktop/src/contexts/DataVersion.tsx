@@ -18,7 +18,8 @@ import { historyStore } from '../services/history/history-store.js'
  * frame its lists land.
  *
  * `travel: false` says the bump moves no rows (typing's autosave refreshing
- * its list), so it doesn't let them travel. A global bump always does.
+ * its list), so it doesn't let them travel. A refresh of everything always
+ * does.
  *
  * `still` names blocks whose new rows arrive without a fade, since their
  * text was on screen already: a split's tail (`lib/row-presence.ts`).
@@ -28,17 +29,6 @@ export interface BumpOptions {
   still?: string[]
   /** Placements replaced in their slot, `[from, to]`: one row to the user (`lib/row-presence.ts`). */
   swapped?: SwappedPlacement[]
-  /**
-   * A write's side effect on a list that may be off screen (the Library's
-   * filing after every move, `touchesLibrary`): its lists are fetched only
-   * where they are on screen, and one that mounts later reads for itself.
-   * Without it every list named is fetched, mounted or not, since a
-   * structural edit names the list it opens (Tab into a childless row) so
-   * the rows land in its commit. Measured on a 3,700-heading workspace:
-   * fifteen moves fetched the Library's 700 rows, and their rows four
-   * levels down, once a move, 75 reads and two seconds (2026-10-10).
-   */
-  lazy?: boolean
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 
@@ -206,13 +196,14 @@ const OWN_PAUSE_MS = 100
 const OTHER_PAUSE_MS = 50
 
 /**
- * What a landing brings: the lists its edit names (read wherever they are,
- * since a row the edit opens mounts its list in the commit), those it names
- * lazily (read only where on screen), and how its edit lands.
+ * What a landing brings: the lists its edit names, read wherever they are,
+ * since a row the edit opens mounts its list in the commit (a change set's
+ * are read only where on screen: the Library's filing after every move read
+ * its 700 rows, and their rows four levels down, once a move, 2026-10-10),
+ * and how its edit lands.
  */
 interface Caller {
   lists: string[]
-  lazyLists: string[]
   others: string[]
   travel: boolean
   still: string[]
@@ -220,7 +211,7 @@ interface Caller {
   after: Array<() => void>
 }
 
-const NO_CALLER: Caller = { lists: [], lazyLists: [], others: [], travel: true, still: [], swapped: [], after: [] }
+const NO_CALLER: Caller = { lists: [], others: [], travel: true, still: [], swapped: [], after: [] }
 
 /** The history's steps, as a landing waits for them (`historyStore`); tests pass their own. */
 interface Steps {
@@ -239,7 +230,6 @@ const HISTORY_STEPS: Steps = {
 function mergeCallers(a: Caller, b: Caller): Caller {
   return {
     lists: [...new Set([...a.lists, ...b.lists])],
-    lazyLists: [...new Set([...a.lazyLists, ...b.lazyLists])],
     others: [...new Set([...a.others, ...b.others])],
     travel: a.travel || b.travel,
     still: [...new Set([...a.still, ...b.still])],
@@ -495,13 +485,12 @@ export function DataVersionProvider({
       return
     }
     const landing = sets.length === 0 ? { lists: [], topics: [] } : landingFor(changes, onScreen())
-    const named = [...caller.lists, ...caller.lazyLists]
-    const keys = [...new Set([...caller.lists, ...caller.lazyLists.filter((key) => mountedLists.current.has(key)), ...landing.lists])]
-    const listTopics = [...new Set([...named, ...landing.lists].map((key) => CHILDREN_PREFIX + key))]
+    const keys = [...new Set([...caller.lists, ...landing.lists])]
+    const listTopics = [...new Set([...caller.lists, ...landing.lists].map((key) => CHILDREN_PREFIX + key))]
     // Rows travel where an edit moves them: a list it names, or one its
     // writes changed. A list read again for a row's text or counts moves
     // none, and every row re-renders on the travel topic.
-    const travel = caller.travel && (named.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
+    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
     const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
     fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs })
   }, [clearPauses, notify, fetchAndNotify, onScreen])
@@ -516,10 +505,8 @@ export function DataVersionProvider({
   const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
     auditBump(topics)
     const named = topics ?? []
-    const lists = [...new Set(named.filter(t => t.startsWith(CHILDREN_PREFIX)).map(t => t.slice(CHILDREN_PREFIX.length)))]
     const caller: Caller = {
-      lists: options?.lazy === true ? [] : lists,
-      lazyLists: options?.lazy === true ? lists : [],
+      lists: [...new Set(named.filter(t => t.startsWith(CHILDREN_PREFIX)).map(t => t.slice(CHILDREN_PREFIX.length)))],
       others: named.filter(t => !t.startsWith(CHILDREN_PREFIX)),
       travel: options?.travel !== false,
       still: options?.still ?? [],

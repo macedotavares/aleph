@@ -308,6 +308,34 @@ second, through a build kept apart (`E2E_APP`):
    everything stays, its reason written beside it, and EA11's reload by
    heading names what it changed through the same triggers.
 
+2. **The kept counts (§5), after EA5's follow-up.** §5 was for a tag's
+   count of its carriers, run at every list read: 69 of a page's 132 SQL ms
+   at 6k when it was planned. EA5's follow-up (f2b55008) took most of it: a
+   list with no tag counts nothing now, and the Tags page's list counts in
+   42 ms at 100k where it took 1.4 s. What §5 would still take is those
+   42 ms on the Tags page, and the search's "in more than one place", which
+   walks (EA8's). Its cost: two tables and the triggers that keep them,
+   rested in a load and filled after it as the links' are, held to a
+   rebuild by `kept-index.test.ts`. Recommended: leave §5 out of EA6, and
+   weigh it again in EA8, where the search reads places, with EA6's probe
+   numbers for the Tags page. The other way builds both tables as planned.
+
+3. **What a link draws from its target, at first paint.** A link draws its
+   target's tint (its tags), a file node's chip, a clipping's quote mark
+   and a day's year. This stage reads the four whole lists behind them only
+   when a change set says they changed; the plan had each list's read
+   bring its links' facts, so none is read whole. A chip, though, has to
+   be one at the first paint of every surface that draws text with links:
+   a node's rows, References, a search's results, a hoisted title, a
+   field's values, Recent, quick capture, the pinned tree. Either every
+   read that brings text brings its links' facts (some eleven reads), or the
+   window keeps the small lists whole (the file nodes and the clippings,
+   which hold files and quotes) and takes the tints from the reads, since a
+   tint is a rule for each target on screen and the tagged blocks are the
+   list that grows with the workspace (at a million blocks, a stylesheet of
+   every tagged block). Recommended: the second, with a tint that comes a
+   frame late on the few surfaces whose read brings none.
+
 ## As built
 
 ### 1. Change sets in the main process (2026-10-23)

@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { DataVersionProvider, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { useChildren } from './useChildren.js'
 
 vi.mock('../services/local-data-service.js', () => ({
@@ -36,6 +37,7 @@ let store: Record<string, string[]>
 const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
 
 beforeEach(() => {
+  resetHeard()
   store = { a: ['x', 'y'], b: [] }
   getChildren.mockReset()
   getChildren.mockImplementation(async (id) => listOf(id))
@@ -89,11 +91,11 @@ describe('useChildren and the one-commit bump', () => {
     expect(getChildren).not.toHaveBeenCalled()
   })
 
-  it('a lazy bump fetches a named list only where it is on screen; one that mounts later reads for itself', async () => {
-    // The Library's filing after a move (`touchesLibrary`): off screen, its
-    // 700 rows and their rows four levels down were read once a move.
+  it("reads a change set's list only where it is on screen; one that mounts later reads for itself", async () => {
+    // The Library's filing after a move: off screen, its 700 rows and their
+    // rows four levels down were read once a move (2026-10-10).
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
-    const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider>
+    const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists} answered={() => 1}>{children}</DataVersionProvider>
     const { result } = renderHook(
       () => ({ a: useChildren('a'), bump: useDataVersion().bump }),
       { wrapper },
@@ -102,7 +104,8 @@ describe('useChildren and the one-commit bump', () => {
     getChildren.mockClear()
 
     store = { a: ['y'], b: ['x'], lib: ['l1', 'l2'] }
-    await act(async () => { result.current.bump(['children:a', 'children:lib'], undefined, { lazy: true }) })
+    act(() => bridgeHear({ seq: 1, from: [], blocks: [], lists: ['a', 'lib'], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [] }, true))
+    await act(async () => { result.current.bump() })
     await waitFor(() => expect(ids(result.current.a.items)).toBe('y'))
     // Only the list on screen was fetched (and its new rows followed, as ever).
     expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
@@ -114,7 +117,7 @@ describe('useChildren and the one-commit bump', () => {
     await waitFor(() => expect(ids(lib.result.current.items)).toBe('l1,l2'))
     expect(getChildren).toHaveBeenCalledWith('lib')
 
-    // A bump without `lazy` fetches what it names, on screen or not.
+    // A list an edit names, it opens: read on screen or not.
     await act(async () => { result.current.bump(['children:b']) })
     await waitFor(() => expect(fetchLists.mock.calls.some((c) => c[0].includes('b'))).toBe(true))
   })
