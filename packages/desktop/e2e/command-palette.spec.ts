@@ -48,6 +48,36 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
   }
 })
 
+// A row the palette opened under the resting pointer took the selection,
+// so Enter ran it (the backlog, 2026-10-24).
+test('Enter runs the best match wherever the pointer rests', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  const twoFrames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  try {
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+k')
+    const third = (await palette(ws).locator('.palette-item').nth(2).boundingBox())!
+    await page.keyboard.press('Escape')
+    await expect(palette(ws)).toHaveCount(0)
+    // The pointer rests over the third row's place, and the palette opens.
+    await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2)
+    await page.keyboard.press('Meta+k')
+    await expect(palette(ws).locator('.palette-item').first()).toBeVisible()
+    // The hover a row under the pointer gets lands at a frame after it shows.
+    await twoFrames()
+    await expect(palette(ws).locator('.palette-item').first()).toHaveClass(/global-search-item--selected/)
+    await page.keyboard.type('calend')
+    await twoFrames()
+    await expect(palette(ws).locator('.global-search-item--selected')).toContainText('Calendar')
+    await page.keyboard.press('Enter')
+    await expect(palette(ws)).toHaveCount(0)
+    await expect(page.locator('.sidebar-item--active')).toContainText('Calendar')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('every command with keys is in the palette: a level of the outline expands from it', async () => {
   // Your Inbox, 2026-10-17: "why not everything that already has a shortcut?"
   const ws = await launchWith(`* Root
