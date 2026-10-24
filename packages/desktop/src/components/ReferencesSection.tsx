@@ -348,7 +348,7 @@ function ClonedInSubsection({
   const under = useContext(RememberUnder)
   const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:cloned`, true)
   // The parents' rows while open, for the visible-rows model.
-  useRowList([rank, index], expanded ? entries.map((e) => e.parentPlacement.id) : [])
+  useRowList([rank, index], expanded ? entries.map((e) => e.parent.placement.id) : [])
   const handleToggle = useCallback(() => setExpanded((e) => !e), [])
   const showLoadMore = expanded && total > 0 && entries.length < total
 
@@ -364,7 +364,7 @@ function ClonedInSubsection({
       <CollapsibleBody open={expanded} className="references-subsection-body">
           {entries.map((entry, index) => (
             <ClonedBlockEntry
-              key={`${entry.parentBlock.id}-${entry.parentPlacement.id}`}
+              key={`${entry.parent.block.id}-${entry.parent.placement.id}`}
               entry={entry}
               siblings={entries}
               selfIndex={index}

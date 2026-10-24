@@ -204,23 +204,6 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
 }
 
 /**
- * The blocks among `blockIds` that have a Library entry, a placement directly
- * under the Library anchor.
- */
-export function batchLibraryFiled(ctx: Ctx, blockIds: string[]): Set<string> {
-  if (blockIds.length === 0) return new Set()
-  const marks = blockIds.map(() => '?').join(',')
-  return new Set(
-    (rawAll(
-      ctx,
-      `SELECT DISTINCT block_id FROM placements WHERE parent_id = ? AND block_id IN (${marks})`,
-      LIBRARY_BLOCK_ID,
-      ...blockIds,
-    ) as unknown[][]).map((r) => r[0] as string),
-  )
-}
-
-/**
  * How many of each block's placements References never lists: its Library
  * entry, which filing makes and the user never placed
  * (docs/plans/library-home-clones.md, D3), and its pin under Favorites, a
@@ -413,6 +396,94 @@ export function finishRows<
   // the rest (EA6): it reads nothing for itself as it mounts.
   if (facts === 'now') attachRowFacts(ctx, rows, unlisted)
   return unlisted
+}
+
+// b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
+// b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
+// b.clip_place, b.clip_document, b.aliases, tags_csv, placement_count,
+// prop_value_refs
+type WholeRow = [
+  string,
+  string,
+  string | null,
+  number,
+  number,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  number | null,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  number,
+  number,
+]
+
+/**
+ * Make the rows a list of entries builds from a few columns (References,
+ * inverse relations, unlinked mentions, Related, a tag's page, a search's
+ * results) what a node's own list makes its rows (`childRows`): each block
+ * whole, as `getBlock` reads it, with its tags, its renderings and its
+ * placement's own mark; then finish them (`finishRows`: the counts, the
+ * clone mark and the facts, in the order given) and give each block its
+ * view. A row that carries them reads nothing for itself as it mounts
+ * (EA6), so a list that lands no change set (a search clause's target)
+ * keeps rows that read their own.
+ */
+export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]): T[] {
+  if (rows.length === 0) return rows
+  const whole = new Map<string, { block: Block; tags: string[]; placements: number; values: number }>()
+  for (const r of statement(
+    ctx.db,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
+            b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
+            b.clip_place, b.clip_document, b.aliases,
+            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id),
+            (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
+            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id)
+       FROM blocks b
+      WHERE b.id IN (SELECT value FROM json_each(?))`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(rows.map((row) => row.block.id))])) as WholeRow[]) {
+    const block = toBlock({
+      id: r[0],
+      content: r[1],
+      type: r[2],
+      created_at: r[3],
+      updated_at: r[4],
+      kind: r[5],
+      template_tag: r[6],
+      note: r[7],
+      task_state: r[8],
+      code_header: r[9],
+      closed_at: r[10],
+      clip_place: r[11],
+      clip_document: r[12],
+      aliases: r[13],
+    })
+    whole.set(r[0], { block, tags: splitTags(r[14]), placements: r[15], values: r[16] })
+  }
+  const references = new Set(
+    statement(ctx.db, 'SELECT id FROM placements WHERE id IN (SELECT value FROM json_each(?)) AND is_reference = 1', {
+      pluck: true,
+    }).all(JSON.stringify(rows.map((row) => row.placement.id))) as string[],
+  )
+  for (const row of rows) {
+    const w = whole.get(row.block.id)
+    if (w === undefined) continue
+    row.block = w.block
+    row.tags = w.tags
+    row.placement = { ...row.placement, isReference: references.has(row.placement.id) }
+    row.placementCount = w.placements
+    row.propValueRefCount = w.values
+    row.referenceCount = w.placements + w.values
+  }
+  finishRows(ctx, rows)
+  attachViews(ctx.db, rows.map((row) => row.block))
+  return rows
 }
 
 /**
@@ -1561,10 +1632,7 @@ interface MentionRow {
 }
 
 interface ParentRow {
-  parentBlock: Block
-  parentPlacement: Placement
-  parentPlacementCount: number
-  parentReferenceCount: number
+  parent: BlockWithPlacement
   grandparentId: string | null
 }
 
@@ -1684,7 +1752,6 @@ export function getInverseRelations(ctx: Ctx, blockId: string): InverseRelation[
   if (named.size === 0) return []
   const rows = fieldHolders(ctx, blockId).filter((r) => named.has(r.propertyId))
   if (rows.length === 0) return []
-  finishRows(ctx, rows)
   const ancestorMap = buildAncestorPaths(ctx, rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)))
   const sections: InverseRelation[] = []
   const seen = new Map<string, Set<string>>()
@@ -1710,6 +1777,8 @@ export function getInverseRelations(ctx: Ctx, blockId: string): InverseRelation[
       ancestors: (pid !== null ? ancestorMap.get(pid) : undefined) ?? [],
     })
   }
+  // Each entry as a row its list brought (EA6).
+  completeRows(ctx, sections.flatMap((section) => section.entries))
   return sections
 }
 
@@ -1781,7 +1850,6 @@ export function getBlockReferences(
       referenceCount: placementCount + propValueRefs,
     }
   })
-  finishRows(ctx, mentions)
 
   // --- 2. Clones: every other placement of this same block, surfaced
   // as the *parent* it lives under (not the clone itself, which the
@@ -1825,11 +1893,8 @@ export function getBlockReferences(
     // to render as an outline item.
     .filter((pid) => pid !== ROOT_BLOCK_ID)
 
-  // Batch the mention-count FTS for every unique parent id once,
-  // instead of issuing one FTS query per loop iteration.
-  const parentMentionCounts = batchCountBlockMentions(ctx, uniqueParentIds)
-  const filedParents = batchLibraryFiled(ctx, uniqueParentIds)
-
+  // Each parent as a row at its canonical placement; its counts and marks
+  // come with the rest of the entries (`completeRows`).
   const parents: ParentRow[] = []
   for (const pid of uniqueParentIds) {
     // Skip if the parent block is trashed.
@@ -1858,26 +1923,9 @@ export function getBlockReferences(
     if (canonical === null) {
       continue
     }
-    const placementCount = countOr(
-      ctx,
-      1,
-      'SELECT COUNT(*) FROM placements WHERE block_id = ?',
-      pid,
-    )
-    const propValueRefs = countOr(
-      ctx,
-      0,
-      'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
-      pid,
-    )
-    const grandparentId = canonical.parentId
-    const mentionsCount = parentMentionCounts.get(pid) ?? 0
     parents.push({
-      parentBlock,
-      parentPlacement: canonical,
-      parentPlacementCount: placementCount,
-      parentReferenceCount: placementCount + propValueRefs + mentionsCount - (filedParents.has(pid) ? 1 : 0),
-      grandparentId,
+      parent: { block: parentBlock, placement: canonical, placementCount: 0, referenceCount: 0 },
+      grandparentId: canonical.parentId,
     })
   }
 
@@ -1904,7 +1952,6 @@ export function getBlockReferences(
   // under the block's Properties (`getInverseRelations`), not here.
   const named = inverseNamesOf(ctx)
   const allProps = fieldHolders(ctx, blockId).filter((r) => !named.has(r.propertyId))
-  finishRows(ctx, allProps)
 
   // Group by property name
   const propGroups: [string, string, PropRow[]][] = []
@@ -1925,7 +1972,7 @@ export function getBlockReferences(
   // starts the path where the node lives instead (`pathParentId`).
   const allParentIds: (string | null)[] = [
     ...mentionsPage.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
-    ...parentsPage.map((p) => pathParentId(ctx, p.parentBlock.id, p.grandparentId)),
+    ...parentsPage.map((p) => pathParentId(ctx, p.parent.block.id, p.grandparentId)),
     ...propGroups.flatMap(([, , rows]) =>
       paginate(rows, propertyOffset, propertyLimit).map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
     ),
@@ -1949,13 +1996,10 @@ export function getBlockReferences(
   const mentionedIn: ReferenceEntry[] = mentionsPage.map((r) => toRefEntry(r, ancestorMap))
 
   const clonedIn: ClonedInEntry[] = parentsPage.map((p) => {
-    const gid = pathParentId(ctx, p.parentBlock.id, p.grandparentId)
+    const gid = pathParentId(ctx, p.parent.block.id, p.grandparentId)
     const anc = (gid !== null ? ancestorMap.get(gid) : undefined) ?? []
     return {
-      parentBlock: p.parentBlock,
-      parentPlacement: p.parentPlacement,
-      parentPlacementCount: p.parentPlacementCount,
-      parentReferenceCount: p.parentReferenceCount,
+      parent: p.parent,
       clonedBlockId: blockId,
       ancestors: anc,
     }
@@ -2109,6 +2153,17 @@ export function getBlockReferences(
     }
   })
 
+  // --- 10. Every entry as a row its list brought (EA6), in one read: an
+  // entry reads nothing for itself as it mounts. ---
+  completeRows(ctx, [
+    ...mentionedIn,
+    ...clonedIn.map((c) => c.parent),
+    ...appearsAsProperty.flatMap((g) => g.entries),
+    ...usedByTags,
+    ...extendedBy,
+    ...clippings,
+  ])
+
   return {
     mentionedIn,
     mentionedInTotal,
@@ -2223,9 +2278,6 @@ export function getUnlinkedMentions(
     page.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
   )
 
-  // Counted as "Mentioned in" counts its rows, in one batch for the page.
-  finishRows(ctx, page)
-
   const entries: ReferenceEntry[] = page.map((candidate) => {
     const pid = pathParentId(ctx, candidate.block.id, candidate.placement.parentId)
     const anc = (pid !== null ? ancestorMap.get(pid) : undefined) ?? []
@@ -2237,6 +2289,9 @@ export function getUnlinkedMentions(
       ancestors: anc,
     }
   })
+  // Each entry as a row its list brought (EA6), counted as "Mentioned in"
+  // counts its rows, in one batch for the page.
+  completeRows(ctx, entries)
 
   return { entries, total }
 }

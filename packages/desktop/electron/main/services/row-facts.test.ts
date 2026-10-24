@@ -1,7 +1,10 @@
 // A row's facts (EA6, ./row-facts.ts) are the reads they replace: over the
 // org writer's cases and its random walk (`test-support/writer-workspace.ts`),
 // every row each live parent lists carries the places `getPlaceCount` counts
-// and the fields its bullet reads from `getBlockProperties`.
+// and the fields its bullet reads from `getBlockProperties`. And every entry
+// a list of entries brings (References, inverse relations, unlinked
+// mentions, a tag's page) carries what its row would read for itself: its
+// block, its counts, its clone mark and its facts.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -12,9 +15,10 @@ import { generateKeyBetween } from '@aleph/shared'
 import { HOME, SCENARIOS, SOURCE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { createBlock, getBlockProperties, getPlaceCount } from './blocks.js'
+import type { BlockWithPlacement } from '@aleph/shared'
+import { createBlock, getBlock, getBlockProperties, getBlocksByTag, getPlaceCount, getReferenceCount, getRenderingCount } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getChildren, getChildrenOf } from './placements.js'
+import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getUnlinkedMentions, isClonePlacement } from './placements.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
 import { setBlockView } from './views.js'
 import { countTasks } from '../../../src/lib/task.js'
@@ -37,6 +41,59 @@ const ctxOf = (): Ctx => ({ db, requestOrgSync: () => {} })
 
 /** The kinds of fields the rows checked carried, so a walk that met none of one fails. */
 const seen = new Set<string>()
+
+/** A row's facts as the per-block reads give them. */
+function factsRead(ctx: Ctx, id: string) {
+  const props = getBlockProperties(ctx, id)
+  const fields = props.some(p => p.values.length > 0) ? 'held' : props.some(p => p.source === 'tag') ? 'shown' : 'none'
+  const own = getChildren(ctx, id)
+  return { places: getPlaceCount(ctx, id), fields, children: own.length, tasks: countTasks(own) }
+}
+
+/**
+ * Every entry whose row differs from what the row would read for itself as
+ * it mounts (`OutlineItem`): its block, its counts and clone mark, its facts.
+ */
+function wrongEntries(ctx: Ctx): string[] {
+  const live = db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[]
+  const lists: Array<[string, BlockWithPlacement[]]> = []
+  for (const id of live) {
+    const r = getBlockReferences(ctx, id, 1000, 0, 1000, 0, 1000, 0, null)
+    lists.push([`References of ${id}`, [
+      ...r.mentionedIn,
+      ...r.clonedIn.map(c => c.parent),
+      ...r.appearsAsProperty.flatMap(g => g.entries),
+      ...r.usedByTags,
+      ...r.extendedBy,
+      ...r.clippings,
+    ]])
+    lists.push([`inverse relations of ${id}`, getInverseRelations(ctx, id).flatMap(rel => rel.entries)])
+    lists.push([`unlinked mentions of ${id}`, getUnlinkedMentions(ctx, id, 1000, 0).entries])
+  }
+  for (const tag of db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]) {
+    lists.push([`the page of #${tag}`, getBlocksByTag(ctx, tag)])
+  }
+  const out: string[] = []
+  for (const [label, entries] of lists) {
+    for (const e of entries) {
+      const id = e.block.id
+      const { view: _view, ...block } = getBlock(ctx, id)
+      const { templateTag: _tag, view: _own, ...carried } = e.block
+      const want = {
+        block,
+        counts: [getRenderingCount(ctx, id), getReferenceCount(ctx, id), isClonePlacement(ctx, e.placement.id)],
+        facts: factsRead(ctx, id),
+      }
+      const got = {
+        block: carried,
+        counts: [e.placementCount + (e.propValueRefCount ?? 0), e.referenceCount, e.isClone ?? false],
+        facts: e.facts,
+      }
+      if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${label}, ${id}: ${JSON.stringify(got)}, read ${JSON.stringify(want)}`)
+    }
+  }
+  return out
+}
 
 /** Every listed row whose facts differ from the per-block reads. */
 function wrongFacts(ctx: Ctx): string[] {
@@ -61,7 +118,7 @@ describe("a row's facts are the reads they replace", () => {
     it(name, () => {
       const ctx = ctxOf()
       const check: Check = (label) => {
-        const wrong = wrongFacts(ctx)
+        const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
         if (wrong.length > 0) expect.fail(`${label}:\n  ${wrong.join('\n  ')}`)
       }
       run(ctx, check)
@@ -79,7 +136,7 @@ describe("a row's facts are the reads they replace", () => {
       } catch {
         // A refused operation changes nothing, or rolls back what it began.
       }
-      const wrong = wrongFacts(ctx)
+      const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
       if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
     }
     expect([...seen].sort()).toEqual(['held', 'none', 'shown'])

@@ -908,23 +908,18 @@ export interface AncestorEntry {
   content: string
 }
 
-export interface ReferenceEntry {
-  block: Block
-  placement: Placement
-  placementCount: number
-  referenceCount: number
+// A block listed by one of its places, with the path to it: a row as its
+// list's read brings it (EA6), whole, with its tags, counts and facts.
+export interface ReferenceEntry extends BlockWithPlacement {
   ancestors: AncestorEntry[]
 }
 
 // One entry in the "Cloned in" section. The hoisted block has a clone under
-// `parentBlock`; the entry surfaces the parent (rendered as an OutlineItem)
+// `parent`; the entry surfaces the parent (rendered as an OutlineItem)
 // with breadcrumbs that stop at the grandparent — the clone itself is not
 // repeated, since the hoisted view already shows it.
 export interface ClonedInEntry {
-  parentBlock: Block
-  parentPlacement: Placement
-  parentPlacementCount: number
-  parentReferenceCount: number
+  parent: BlockWithPlacement
   clonedBlockId: string
   ancestors: AncestorEntry[]
 }

@@ -143,7 +143,7 @@ describe('the Library entry in counts and lists', () => {
   it('leaves "Cloned in"', () => {
     withCtx(ctx => {
       const refs = getBlockReferences(ctx, ALICE, 50, 0, 50, 0, 50, 0, null)
-      const parents = refs.clonedIn.map(e => e.parentBlock.id)
+      const parents = refs.clonedIn.map(e => e.parent.block.id)
       expect(parents).toContain(idOf(ctx, 'Meeting'))
       expect(parents).not.toContain(LIBRARY)
     })

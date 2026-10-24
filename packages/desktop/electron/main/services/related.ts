@@ -18,7 +18,7 @@ import type { Ctx } from './context.js'
 import { getBlockRows } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { extractInlineLinkTargets, renderInlineLinks } from './graph.js'
-import { buildAncestorPaths, pathParentId } from './placements.js'
+import { buildAncestorPaths, completeRows, pathParentId } from './placements.js'
 
 const live = 'NOT IN (SELECT block_id FROM trash)'
 
@@ -183,5 +183,7 @@ export async function getRelated(ctx: Ctx, blockId: string, config: RelatedTunab
       ancestors: start === null || start === undefined ? [] : (paths.get(start) ?? []),
     }
   })
-  return { entries, indexing }
+  // Each as a row its list brought (EA6): Related is read again at every
+  // pause until EA9.
+  return { entries: completeRows(ctx, entries), indexing }
 }

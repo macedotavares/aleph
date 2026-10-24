@@ -131,14 +131,26 @@ interface Shown {
   days: { shown: string; ids: string[] }
 }
 
-/** A list of entries as shown, and the blocks it shows. */
+/**
+ * A list of entries as shown, the blocks it shows, and each entry's row by
+ * its block: the block's, its tags, its counts, marks and facts.
+ */
 interface Entries {
   shown: string
   blocks: string[]
+  rows: Map<string, string>
 }
 
 const ids = (entries: ReadonlyArray<{ placement: { id: string } }>) => entries.map(e => e.placement.id)
 const blocksOf = (entries: ReadonlyArray<{ block: { id: string } }>) => entries.map(e => e.block.id)
+/** Each entry's row as it shows, by its place and block (EA6: an entry is a row its list brought). */
+const entryRows = (entries: readonly BlockWithPlacement[]) =>
+  new Map(
+    entries.map(e => [
+      `${e.placement.id} ${e.block.id}`,
+      JSON.stringify([e.block, e.tags ?? [], e.placementCount, e.propValueRefCount, e.referenceCount, e.isClone ?? null, e.facts ?? null]),
+    ]),
+  )
 
 function shown(ctx: Ctx): Shown {
   const live = new Set(db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[])
@@ -174,7 +186,7 @@ function shown(ctx: Ctx): Shown {
       shown: JSON.stringify([
         ids(r.mentionedIn),
         r.mentionedInTotal,
-        r.clonedIn.map(c => [c.parentPlacement.id, c.clonedBlockId]),
+        r.clonedIn.map(c => [c.parent.placement.id, c.clonedBlockId]),
         r.clonedInTotal,
         r.appearsAsProperty.map(g => [g.propertyId, ids(g.entries), g.total]),
         ids(r.usedByTags),
@@ -183,17 +195,26 @@ function shown(ctx: Ctx): Shown {
       ]),
       blocks: [
         ...blocksOf(r.mentionedIn),
-        ...r.clonedIn.map(c => c.parentBlock.id),
+        ...r.clonedIn.map(c => c.parent.block.id),
         ...r.appearsAsProperty.flatMap(g => blocksOf(g.entries)),
         ...blocksOf(r.usedByTags),
         ...blocksOf(r.extendedBy),
         ...blocksOf(r.clippings),
       ],
+      rows: entryRows([
+        ...r.mentionedIn,
+        ...r.clonedIn.map(c => c.parent),
+        ...r.appearsAsProperty.flatMap(g => g.entries),
+        ...r.usedByTags,
+        ...r.extendedBy,
+        ...r.clippings,
+      ]),
     })
     const relations = getInverseRelations(ctx, id)
     inverse.set(id, {
       shown: JSON.stringify(relations.map(rel => [rel.name, rel.propertyIds, ids(rel.entries)])),
       blocks: relations.flatMap(rel => blocksOf(rel.entries)),
+      rows: entryRows(relations.flatMap(rel => rel.entries)),
     })
   }
   const tagBlocks = db
@@ -203,7 +224,7 @@ function shown(ctx: Ctx): Shown {
   const tagged = new Map(
     [...names].map(name => {
       const page = getBlocksByTag(ctx, name)
-      return [name, { shown: JSON.stringify(ids(page)), blocks: blocksOf(page) }]
+      return [name, { shown: JSON.stringify(ids(page)), blocks: blocksOf(page), rows: entryRows(page) }]
     }),
   )
   return {
@@ -275,6 +296,15 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   // entries changed with an entry's places or its row is named so.
   const entryMoved = (was: Entries, is: Entries) => [...was.blocks, ...is.blocks].some(id => has(c.places, id) || has(c.blocks, id))
   const out: string[] = []
+  // An entry is a row its list brought (EA6): its block, tags, counts and
+  // facts change only where a kind that lands a row names its block.
+  const entryRowsNamed = (label: string, was: Entries, is: Entries) => {
+    for (const [key, row] of is.rows) {
+      const before = was.rows.get(key)
+      const block = key.split(' ')[1]!
+      if (before !== undefined && before !== row && !facts(block)) out.push(`the entry of ${block} in ${label}: ${before} → ${row}`)
+    }
+  }
   const both = [...after.live].filter(id => before.live.has(id))
 
   for (const parent of both) {
@@ -315,17 +345,20 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     if (before.fields.get(id) !== after.fields.get(id) && !fieldsNamed(id)) out.push(`the fields of ${id}: ${before.fields.get(id)} → ${after.fields.get(id)}`)
     if (before.ticks.get(id) !== after.ticks.get(id) && !fieldsNamed(id) && !facts(id) && !listAbove(id)) out.push(`whether ${id} can be ticked`)
     const references = [before.references.get(id)!, after.references.get(id)!] as const
+    entryRowsNamed(`the References of ${id}`, ...references)
     if (references[0].shown !== references[1].shown) {
       const named = has(c.refs, id) || has(c.places, id) || has(c.lists, id) || entryMoved(...references)
       if (!named) out.push(`the References of ${id}: ${references[0].shown} → ${references[1].shown}`)
     }
     const inverse = [before.inverse.get(id)!, after.inverse.get(id)!] as const
+    entryRowsNamed(`the inverse relations of ${id}`, ...inverse)
     if (inverse[0].shown !== inverse[1].shown && !has(c.refs, id) && !global('definitions') && !entryMoved(...inverse)) {
       out.push(`the inverse relations of ${id}`)
     }
   }
   for (const [name, is] of after.tagged) {
     const was = before.tagged.get(name)
+    if (was !== undefined) entryRowsNamed(`the page of #${name}`, was, is)
     if (was !== undefined && was.shown !== is.shown && !carriers(name) && !entryMoved(was, is)) out.push(`the page of #${name}`)
   }
   if (before.trash.shown !== after.trash.shown && !global('trash')) out.push('the trash')

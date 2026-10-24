@@ -189,7 +189,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     ? []
     : [
         ...references.mentionedIn.map((e) => e.block.id),
-        ...references.clonedIn.map((e) => e.parentBlock.id),
+        ...references.clonedIn.map((e) => e.parent.block.id),
         ...references.appearsAsProperty.flatMap((g) => g.entries.map((e) => e.block.id)),
         ...[...propertyPages.values()].flatMap((p) => p.entries.map((e) => e.block.id)),
         ...references.usedByTags.map((e) => e.block.id),

@@ -73,6 +73,7 @@ import {
   batchTaggedCounts,
   batchUnlistedPlacements,
   buildAncestorPaths,
+  completeRows,
   pathParentId,
   countBlockMentions,
   stripOrgLinks,
@@ -2058,9 +2059,7 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
   const parentIds = rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))
   const ancestorMap = buildAncestorPaths(ctx, parentIds)
 
-  const unlisted = batchUnlistedPlacements(ctx, rows.map((r) => r.block.id))
-  return rows.map(({ block, placement, placementCount, referenceCount }) => {
-    const total = referenceCount + countBlockMentions(ctx, block.id) - (unlisted.get(block.id) ?? 0)
+  const entries: ReferenceEntry[] = rows.map(({ block, placement, placementCount, referenceCount }) => {
     const pid = pathParentId(ctx, block.id, placement.parentId)
     const ancestors: AncestorEntry[] =
       pid !== null && pid !== undefined ? [...(ancestorMap.get(pid) ?? [])] : []
@@ -2068,10 +2067,12 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
       block,
       placement,
       placementCount,
-      referenceCount: total,
+      referenceCount,
       ancestors,
     }
   })
+  // Each as a row its list brought, with its counts and facts (EA6).
+  return completeRows(ctx, entries)
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
-import { useCallback } from 'react'
-import type { ClonedInEntry, BlockWithPlacement } from '@aleph/shared'
+import { useCallback, useMemo } from 'react'
+import type { ClonedInEntry } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
@@ -24,7 +24,7 @@ export function ClonedBlockEntry({
   onHoist,
   onNavigateAbsolute,
 }: ClonedBlockEntryProps) {
-  const grandparentBlockId = entry.parentPlacement.parentId ?? ''
+  const grandparentBlockId = entry.parent.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
 
   const handleBreadcrumbClick = useCallback(
@@ -49,22 +49,13 @@ export function ClonedBlockEntry({
     [onHoist],
   )
 
-  const parentItem: BlockWithPlacement = {
-    block: entry.parentBlock,
-    placement: entry.parentPlacement,
-    placementCount: entry.parentPlacementCount,
-    referenceCount: entry.parentReferenceCount,
-  }
+  // The parent is a row as its list's read brings it (EA6): whole, with its
+  // counts and facts, so it reads nothing for itself as it mounts.
+  const parentItem = entry.parent
 
   // Pass the entire list of parent items as siblings so the OutlineItem's
-  // keyboard nav (j/k, arrow keys) can traverse the section. The actual
-  // BlockWithPlacement shape is what OutlineItem expects.
-  const siblingItems: BlockWithPlacement[] = siblings.map((s) => ({
-    block: s.parentBlock,
-    placement: s.parentPlacement,
-    placementCount: s.parentPlacementCount,
-    referenceCount: s.parentReferenceCount,
-  }))
+  // keyboard nav (j/k, arrow keys) can traverse the section.
+  const siblingItems = useMemo(() => siblings.map((s) => s.parent), [siblings])
 
   return (
     <div className="references-entry">
