@@ -1,9 +1,10 @@
 // The Settings pane (docs/plans/appearance-settings.md, revised
-// 2026-10-01): a window, not a popover. A click outside does nothing; edits
-// preview live and persist only on Save; closing — or unmounting any other
-// way — discards what was not saved. The theme stays immediate, as it was
-// in the profile menu. The strips' pixels are canvas and live in the e2e
-// spec; here the keyboard drives them, which exercises the same path.
+// 2026-10-01 and 2026-10-24): a window. A click outside does nothing; the
+// colours apply at once and stay, a strip keeping its change when its
+// press, drag or key step ends, and Revert takes them back to what they
+// were when the pane opened. The theme stays immediate, as it was in the
+// profile menu. The strips' pixels are canvas and live in the e2e spec;
+// here the keyboard drives them, which exercises the same path.
 //
 // The colours, the text and spellcheck are the workspace's settings
 // (docs/plans/v2-self-contained-workspace.md), which the main process keeps:
@@ -80,50 +81,52 @@ describe('SettingsPane', () => {
     expect(localStorage.getItem('aleph.theme')).toBe('system')
   })
 
-  it('previews an edit live without persisting it, and Save persists it', () => {
+  it('applies a strip step at once and keeps it', () => {
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
     const hue = stepHue(DEFAULT_APPEARANCE.chromeHue, 0.01)
     expect(Number(rootHue())).toBeCloseTo(hue, 6)
-    expect(savedColours()).toBeUndefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(savedColours()?.chromeHue).toBeCloseTo(hue, 6)
     expect(kept.appearance.chromeHue).toBeCloseTo(hue, 6)
   })
 
-  it('discards an unsaved preview when the pane goes, however it goes', () => {
+  it('leaves a kept change on the chrome when the pane goes, however it goes', () => {
     const { unmount } = render(<SettingsPane onClose={() => {}} />)
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
-    expect(rootHue()).not.toBe('')
+    const hue = stepHue(DEFAULT_APPEARANCE.chromeHue, 0.01)
     // Cmd+, toggling the pane away unmounts it without the close button.
     unmount()
-    // Back to the saved values — the defaults, whose knobs come off the root.
-    expect(rootHue()).toBe('')
-    expect(savedColours()).toBeUndefined()
+    expect(Number(rootHue())).toBeCloseTo(hue, 6)
+    expect(kept.appearance.chromeHue).toBeCloseTo(hue, 6)
   })
 
-  it('keeps what was saved when an unsaved edit on top is discarded', () => {
+  it('Revert takes the colours back to what they were when the pane opened, and keeps that', () => {
     workspace({ appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } })
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight', shiftKey: true })
-    expect(Number(rootHue())).toBeCloseTo(stepHue(140, 0.05), 6)
+    fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
+    expect(kept.appearance.chromeHue).toBeCloseTo(stepHue(stepHue(140, 0.05), 0.01), 6)
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
     expect(rootHue()).toBe('140')
-    expect(savedColours()).toBeUndefined()
+    expect(savedColours()?.chromeHue).toBe(140)
     expect(kept.appearance.chromeHue).toBe(140)
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeDisabled()
   })
 
-  it('shows a save made in another window at once, and keeps an unsaved draft through the next', () => {
+  it('draws a change made in another window at once, and a step here lands on it', async () => {
     if (tell === null) followWorkspaceSettings()
     render(<SettingsPane onClose={() => {}} />)
     act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } }))
     expect(rootHue()).toBe('140')
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
-    act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 200 } }))
     expect(Number(rootHue())).toBeCloseTo(stepHue(140, 0.01), 6)
-    // Reverted, the window draws what the other saved last.
-    fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
+    expect(kept.appearance.chromeHue).toBeCloseTo(stepHue(140, 0.01), 6)
+    // The step's write answered (lib/workspace-settings.ts: word that comes
+    // while one is out is older than the window), the other window's next.
+    await act(async () => {})
+    act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 200 } }))
     expect(rootHue()).toBe('200')
+    expect(tintPad()).toHaveAttribute('aria-valuetext', '200°')
   })
 
   it('keeps a text step and the spellcheck switch in the workspace’s settings at once', () => {
@@ -148,26 +151,23 @@ describe('SettingsPane', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  it('disables Save and Revert until something changed, Use defaults at the defaults', () => {
+  it('has no Save; Revert waits for a change, Use defaults for colours off the defaults', () => {
     render(<SettingsPane onClose={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Revert' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Use defaults' })).toBeDisabled()
     fireEvent.keyDown(tintPad(), { key: 'ArrowUp' })
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Use defaults' })).toBeEnabled()
   })
 
-  it('Use defaults stages the designed palette; Save makes it stick', () => {
+  it('Use defaults puts back the designed palette and keeps it', () => {
     workspace({ appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } })
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Use defaults' }))
     expect(rootHue()).toBe('')
-    // Staged: the workspace's tint still says 140.
-    expect(kept.appearance.chromeHue).toBe(140)
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(savedColours()?.chromeHue).toBe(DEFAULT_APPEARANCE.chromeHue)
+    expect(kept.appearance.chromeHue).toBe(DEFAULT_APPEARANCE.chromeHue)
   })
 
   it('the accent axis bottoms out on the safe floor, never grey', () => {
@@ -193,6 +193,6 @@ describe('SettingsPane', () => {
     render(<SettingsPane onClose={() => {}} />)
     expect(screen.getByRole('slider', { name: 'Accent hue' })).toHaveAttribute('aria-valuetext', '14°')
     expect(screen.getByRole('slider', { name: 'Chrome depth' })).toHaveAttribute('aria-valuenow', '0')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeDisabled()
   })
 })

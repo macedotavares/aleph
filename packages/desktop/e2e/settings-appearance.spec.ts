@@ -1,7 +1,8 @@
 // Settings → Appearance (docs/plans/appearance-settings.md, revised
-// 2026-10-01): the pane opens on Cmd+, and from the profile menu, behaves as
-// a window (a click outside does nothing, the header drags it), previews the
-// tint live, persists only on Save, and discards on close. The colours are
+// 2026-10-01 and 2026-10-24): the pane opens on Cmd+, and from the profile
+// menu, behaves as a window (a click outside does nothing, the header drags
+// it), and applies the tint at once and keeps it, Revert taking it back to
+// what it was when the pane opened. The colours are
 // five strips (Five strips, 2026-10-19); the accent's vividness runs over
 // its per-hue safe range, so its lowest point is still a colour, and the
 // depth steps the white page down. The strips are canvas, so this is where
@@ -46,41 +47,45 @@ async function pickATint(page: Page): Promise<void> {
 }
 
 test.describe('settings appearance', () => {
-  test('a tint previews live, dies with an unsaved close, and Save survives a relaunch', async () => {
+  test('a tint applies at once and stays through a close and a relaunch; Revert and Use defaults take it back', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       const stockGround = await resolved(page, '--ground')
-
       await openSettings(page)
-      await pickATint(page)
-      const tintedGround = await resolved(page, '--ground')
-      expect(tintedGround).not.toBe(stockGround)
+      await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Revert' })).toBeDisabled()
 
-      // Closing without saving discards the preview.
-      await page.keyboard.press('Escape')
-      await expect(page.locator('.settings-pane')).not.toBeVisible()
-      expect(await resolved(page, '--ground')).toBe(stockGround)
-
-      // Saved, it holds — through the close and through a relaunch. The
-      // tint compared is this pick's own: a press while the window still
-      // pops open lands a hair off the last one's point.
-      await openSettings(page)
+      // Picked, it shows, and stays when the pane closes.
       await pickATint(page)
       const chosenGround = await resolved(page, '--ground')
       expect(chosenGround).not.toBe(stockGround)
-      await page.getByRole('button', { name: 'Save' }).click()
       await page.keyboard.press('Escape')
+      await expect(page.locator('.settings-pane')).not.toBeVisible()
       expect(await resolved(page, '--ground')).toBe(chosenGround)
 
+      // A press is kept as it lets go: a relaunch with the pane still open
+      // comes back with it.
+      await openSettings(page)
+      await pressStrip(page, 'Chrome hue', 0.6)
+      const pressedGround = await resolved(page, '--ground')
+      expect(pressedGround).not.toBe(chosenGround)
       const reopened = await ws.relaunch()
-      expect(await resolved(reopened, '--ground')).toBe(chosenGround)
+      expect(await resolved(reopened, '--ground')).toBe(pressedGround)
 
-      // Use defaults stages the stock palette; Save makes it stick.
+      // Revert takes the colours back to what they were when Settings opened.
       await openSettings(reopened)
+      await expect(reopened.getByRole('button', { name: 'Revert' })).toBeDisabled()
+      await pressStrip(reopened, 'Chrome hue', 0.3)
+      expect(await resolved(reopened, '--ground')).not.toBe(pressedGround)
+      await reopened.getByRole('button', { name: 'Revert' }).click()
+      expect(await resolved(reopened, '--ground')).toBe(pressedGround)
+
+      // Use defaults puts back the stock palette, kept as well.
       await reopened.getByRole('button', { name: 'Use defaults' }).click()
-      await reopened.getByRole('button', { name: 'Save' }).click()
       expect(await resolved(reopened, '--ground')).toBe(stockGround)
+      const third = await ws.relaunch()
+      expect(await resolved(third, '--ground')).toBe(stockGround)
     } finally {
       await ws.close()
     }

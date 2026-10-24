@@ -12,11 +12,12 @@ import { ColorStrip } from './ColorStrip.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Appearance (docs/plans/appearance-settings.md, text-settings.md).
-// The theme, the text settings and spellcheck apply at once and stay; the
-// chrome tint and the accent preview live and wait for Save, their group's
-// own buttons. The draft lives in the pane, so it outlasts a visit to
-// another section and goes when the pane closes unsaved. The colours are
-// five strips (docs/plans/appearance-settings.md, Five strips).
+// The theme, the text settings, spellcheck and the colours apply at once and
+// stay (the colours since 2026-10-24, your Inbox: they waited for Save), a
+// strip's change kept when its press, drag or key step ends.
+// Revert takes the colours back to what they were when the pane opened,
+// which the pane keeps, so it outlasts a visit to another section. The
+// colours are five strips (docs/plans/appearance-settings.md, Five strips).
 
 // The text settings' steps (E2): the faces by name, as the user named them.
 const FACES = [
@@ -68,7 +69,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
   const { preference, setPreference } = useTheme()
   const text = useTextSettings()
   const spellcheck = useSpellcheck()
-  const { appearance, dirty, preview, save, discard } = draft
+  const { appearance, changed, show, keep, set: setColours, revert } = draft
   const theme = useEffectiveTheme(preference)
 
   /* The chrome's hue and vividness strips draw at a readable lightness per
@@ -93,8 +94,8 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
   const accentSatAt = useCallback((t: number) => rgb(accentColour(accentHue, t, theme)), [accentHue, theme])
 
   const set = useCallback(
-    (patch: Partial<AppearanceSettings>) => preview({ ...appearance, ...patch }),
-    [appearance, preview],
+    (patch: Partial<AppearanceSettings>) => show({ ...appearance, ...patch }),
+    [appearance, show],
   )
 
   const isDefault = sameAppearance(appearance, DEFAULT_APPEARANCE)
@@ -149,23 +150,20 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
 
       <SettingsGroup
         title="Colours"
-        note="The tint and the accent show as you pick them; Save keeps them."
+        note="The tint and the accent apply as you pick them; Revert takes them back to how they were when Settings opened."
         actions={
           <>
             <button
               type="button"
               className="btn"
               disabled={isDefault}
-              onClick={() => preview({ ...DEFAULT_APPEARANCE })}
+              onClick={() => setColours({ ...DEFAULT_APPEARANCE })}
             >
               Use defaults
             </button>
             <span className="settings-group-actions-gap" />
-            <button type="button" className="btn" disabled={!dirty} onClick={discard}>
+            <button type="button" className="btn" disabled={!changed} onClick={revert}>
               Revert
-            </button>
-            <button type="button" className="btn btn--primary" disabled={!dirty} onClick={save}>
-              Save
             </button>
           </>
         }
@@ -174,6 +172,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <ColorStrip
             value={chromeHue / 360}
             onChange={(t) => set({ chromeHue: toHue(t) })}
+            onCommit={keep}
             colorAt={chromeHueAt}
             label="Chrome hue"
             valueText={degrees(chromeHue)}
@@ -183,6 +182,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <ColorStrip
             value={chromeSat}
             onChange={(t) => set({ chromeSat: t })}
+            onCommit={keep}
             colorAt={chromeSatAt}
             label="Chrome vividness"
             valueText={percent(chromeSat)}
@@ -192,6 +192,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <ColorStrip
             value={appearance.chromeDepth}
             onChange={(t) => set({ chromeDepth: t })}
+            onCommit={keep}
             colorAt={chromeDepthAt}
             label="Chrome depth"
             valueText={percent(appearance.chromeDepth)}
@@ -201,6 +202,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <ColorStrip
             value={accentHue / 360}
             onChange={(t) => set({ accentHue: toHue(t) })}
+            onCommit={keep}
             colorAt={accentHueAt}
             label="Accent hue"
             valueText={degrees(accentHue)}
@@ -210,6 +212,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <ColorStrip
             value={accentSat}
             onChange={(t) => set({ accentSat: t })}
+            onCommit={keep}
             colorAt={accentSatAt}
             label="Accent vividness"
             valueText={percent(accentSat)}

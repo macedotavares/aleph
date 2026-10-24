@@ -199,7 +199,7 @@ Chrome depth, Accent hue, Accent vividness. The hue strips show the hues at
 the colour's own vividness (the chrome's at a readable lightness, with a
 floor of chroma so the hues still read at grey); the depth strip shows the
 ground from white to its deepest, in the theme on screen. Save, Revert and
-Use defaults stay the group's.
+Use defaults stay the group's (Save went 2026-10-24, below).
 
 **States and motion.** Rest; hover (the pointer); focused (`--focus-ring`);
 dragging (the thumb under the pointer, the app re-tinting live); nothing
@@ -213,3 +213,30 @@ on, in both themes; ink and muted ink hold 4.5:1 on the chrome at every
 depth; the ceiling sits above the floor; a stored record without a depth
 loads. `SettingsPane.test.tsx` drives a strip from the keyboard;
 `e2e/settings-appearance.spec.ts` drives the pixels.
+
+## Kept at once (2026-10-24, autopilot)
+
+From your Inbox: "Settings › Appearance keeps a colour as soon as you
+change it: no Save, only Revert and Use default." The colours now apply
+and stay, as the theme and the text settings do, and point 2 of the
+2026-10-01 revision gives way: the pane is still a window, a click outside
+still does nothing, and closing it keeps what it shows.
+
+- **When a change is kept.** A strip keeps its change as its press or drag
+  lets go (`ColorStrip`'s `onCommit`, on `lostpointercapture`, which a
+  pointer up, a cancel and a lost capture all fire) and at each key step.
+  A drag writes the workspace's settings once, at its end, and a quit just
+  after a press finds the change already sent. The pane closing mid-drag
+  keeps what the drag reached. Until a drag is kept, another window's
+  change leaves this window's screen to it, as a draft did.
+- **Revert** takes the colours back to what they were when the pane
+  opened, kept at once, and is enabled once they differ. **Use defaults**
+  puts back the designed palette, kept at once. Save is gone.
+- **States and motion.** The strips' are unchanged (Five strips). Revert
+  is disabled until the colours differ from the pane's opening ones, Use
+  defaults at the defaults; neither moves.
+- **Tests.** `SettingsPane.test.tsx`: a key step applied and kept, kept
+  through the pane going, Revert and Use defaults kept, another window's
+  change drawn, no Save. `e2e/settings-appearance.spec.ts`: a press kept
+  through a relaunch with the pane still open, Revert, Use defaults
+  through a relaunch.

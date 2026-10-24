@@ -11,7 +11,8 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
  *
  * The pointer sets the value, dragged or pressed; the arrows step it (Shift
  * for a bigger step), Home and End take its ends. The thumb follows with no
- * tween: direct manipulation.
+ * tween: direct manipulation. A press or drag commits when it lets go, a key
+ * step at once.
  */
 
 /* The bar is painted at this many columns and scaled by CSS: a hue needs no
@@ -28,6 +29,7 @@ const valueAt = (fraction: number) => Math.min(1, Math.max(0, (fraction - INSET)
 export function ColorStrip({
   value,
   onChange,
+  onCommit,
   colorAt,
   label,
   valueText,
@@ -36,6 +38,8 @@ export function ColorStrip({
   value: number
   /** Fired through a drag; the caller re-renders the thumb. */
   onChange: (value: number) => void
+  /** Fired when a press or drag lets go, and after each key step. */
+  onCommit?: () => void
   /** sRGB 0–255 at this value. */
   colorAt: (value: number) => [number, number, number]
   label: string
@@ -103,8 +107,9 @@ export function ColorStrip({
       else return
       e.preventDefault()
       onChange(Math.min(1, Math.max(0, Math.round(next * 1000) / 1000)))
+      onCommit?.()
     },
-    [value, onChange],
+    [value, onChange, onCommit],
   )
 
   const thumbColor = useMemo(() => {
@@ -125,6 +130,8 @@ export function ColorStrip({
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
+      // A pointer up or cancel lets the capture go, as does losing it.
+      onLostPointerCapture={onCommit}
       onKeyDown={onKeyDown}
     >
       <canvas ref={canvasRef} width={COLS} height={1} className="color-strip-field" aria-hidden="true" />

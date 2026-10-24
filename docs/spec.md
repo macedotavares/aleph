@@ -3528,7 +3528,7 @@ The Library and the configuration were here from 2026-09-26 until TV1
 folded them at the sidebar's bottom (2026-10-09). Settings (also Cmd+,)
 opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage, Shortcuts
-(§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it previews what it
+(§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it shows what it
 changes, and it behaves as a window: a click outside does nothing, its
 title bar drags it, its corner resizes it, and only Esc or its close button
 dismiss it. It is laid out as macOS's System Settings (2026-10-16,
@@ -3575,10 +3575,12 @@ chrome). The strips are mutually safe by construction — the inks keep
 their designed chroma whatever the tint, and the floors are met against
 the chrome at its least favourable depth — so no strip ever constrains
 another. The twelve tag colours keep their fixed values and names under any
-chrome; only their derived washes follow the surface. Edits preview live and persist only on
-Save; closing discards what was not saved. "Use defaults" stages the
-designed palette; "Revert" returns to the last save. The theme applies at
-once, as a discrete setting. The colours are the workspace's, kept in its
+chrome; only their derived washes follow the surface. A change applies
+live and stays (since 2026-10-24; Save is gone): a strip keeps it as its
+press or drag lets go and at each key step, and closing the pane keeps
+what it shows. "Use defaults" puts back the designed palette; "Revert"
+returns to the colours the pane opened with, enabled once they differ.
+The theme applies at once, as a discrete setting. The colours are the workspace's, kept in its
 settings (V2), the theme this Mac's; neither enters the org file
 (`docs/plans/appearance-settings.md`).
 

@@ -52,7 +52,7 @@ test('a setting changed in one window shows in the other at once', async () => {
     await page.getByRole('switch', { name: 'Spellcheck' }).click()
     await expect(editor).toHaveAttribute('spellcheck', 'true', { timeout: 5000 })
 
-    // The appearance, as Save writes it.
+    // The appearance, as Settings keeps it.
     await page.evaluate(() =>
       window.aleph.setWorkspaceSettings({ appearance: { chromeHue: 120, chromeSat: 0.25, chromeDepth: 0, accentHue: 30, accentSat: 0.8322 } }),
     )

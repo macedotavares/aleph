@@ -56,15 +56,9 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>('appearance')
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
-  // Appearance's draft lives here, so it outlasts a visit to another section.
+  // Appearance's colours live here, what they were when the pane opened
+  // with them, so Revert outlasts a visit to another section.
   const draft = useAppearance()
-  const { discard } = draft
-
-  /* Whatever closes the pane — Esc, the close button, or Cmd+, toggling it
-     away in App.tsx — an unsaved preview must not outlive it. */
-  const discardRef = useRef(discard)
-  discardRef.current = discard
-  useEffect(() => () => discardRef.current(), [])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
