@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -48,6 +48,8 @@ export interface PrimeOptions {
   readAt?: number
 }
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
+/** Each block's row under each parent, alone; null for one no longer there. */
+type FetchRows = (pairs: Array<[parentId: string, blockId: string]>) => Promise<Array<BlockWithPlacement | null>>
 
 interface DataVersionContextValue {
   /** Subscribe to a specific topic. Returns the current version for that topic. */
@@ -259,12 +261,15 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
 export function DataVersionProvider({
   children,
   fetchLists = (ids) => localDataService.getChildrenOf(ids),
+  fetchRows = (pairs) => Promise.all(pairs.map(([parentId, blockId]) => localDataService.getChildUnder(parentId, blockId))),
   answered = answeredUpTo,
   steps = HISTORY_STEPS,
 }: {
   children: React.ReactNode
   /** How lists are fetched; tests pass their own. */
   fetchLists?: FetchLists
+  /** How rows are fetched alone; tests pass their own. */
+  fetchRows?: FetchRows
   /** The last change set an answer named (`lib/ipc.ts`); tests pass their own. */
   answered?: () => number
   /**
@@ -286,6 +291,11 @@ export function DataVersionProvider({
   const shownBlocks = useRef(new Map<string, ReadonlySet<string>>())
   // The nodes each list's rows link to, whose tags their links draw.
   const shownLinks = useRef(new Map<string, ReadonlySet<string>>())
+  // Each list's rows as shown, and the lists whose rows can be read alone
+  // (`OnScreen.byRow`): a change to a row's block reads that row, and puts
+  // it in the list.
+  const shownRows = useRef(new Map<string, readonly BlockWithPlacement[]>())
+  const byRowLists = useRef(new Set<string>())
   // The lists of entries on screen, each registration apart.
   const entries = useRef(new Map<string, Set<ShownEntries>>())
   const presence = useRef<(RowPresence & { at: number }) | null>(null)
@@ -294,6 +304,8 @@ export function DataVersionProvider({
   const bumpCount = useRef(0)
   const fetchRef = useRef(fetchLists)
   fetchRef.current = fetchLists
+  const fetchRowsRef = useRef(fetchRows)
+  fetchRowsRef.current = fetchRows
   const answeredRef = useRef(answered)
   answeredRef.current = answered
   const stepsRef = useRef(steps)
@@ -360,36 +372,77 @@ export function DataVersionProvider({
   }, [])
 
   /**
-   * Read `keys` in one call per level, hand every list to its hooks in one
-   * notification with `toNotify`, then `afterNotify`. `global`: every topic
-   * moves, a refresh of everything.
+   * The rows a landing reads alone (`Landing.rows`), each put into its list
+   * as shown, where every other row keeps its object. A row its list's read
+   * brought without facts (past its first, `ROW_FACTS_CAP`) stays without
+   * them, as a whole read gives it. A list one of whose rows is no longer
+   * under it is read whole.
+   */
+  const readRows = useCallback(async (reads: Array<[string, string[]]>) => {
+    const keys: string[] = []
+    const lists: BlockWithPlacement[][] = []
+    if (reads.length === 0) return { keys, lists }
+    const pairs = reads.flatMap(([key, ids]) => ids.map((id): [string, string] => [key, id]))
+    const fresh = await fetchRowsRef.current(pairs)
+    const read = new Map<string, BlockWithPlacement | null>()
+    pairs.forEach(([key, id], i) => read.set(`${key} ${id}`, fresh[i] ?? null))
+    const whole: string[] = []
+    for (const [key, ids] of reads) {
+      if (ids.some((id) => read.get(`${key} ${id}`) === null)) {
+        whole.push(key)
+        continue
+      }
+      keys.push(key)
+      lists.push((shownRows.current.get(key) ?? []).map((row) => {
+        const next = read.get(`${key} ${row.block.id}`)
+        if (next === undefined || next === null) return row
+        if (row.facts !== undefined) return next
+        const { facts: _facts, ...rest } = next
+        return rest
+      }))
+    }
+    if (whole.length > 0) {
+      keys.push(...whole)
+      lists.push(...(await fetchRef.current(whole.map(parentOfKey))))
+    }
+    return { keys, lists }
+  }, [])
+
+  /**
+   * Read `keys` in one call per level, and the rows `rows` names alone,
+   * hand every list to its hooks in one notification with `toNotify`, then
+   * `afterNotify`. `global`: every topic moves, a refresh of everything.
    */
   const fetchAndNotify = useCallback((
     keys: string[],
     toNotify: string[],
     afterNotify: (() => void) | undefined,
     landing: { global: boolean; travel: boolean; still: string[]; swapped: SwappedPlacement[]; seqs: number[] },
+    rows: Array<[string, string[]]> = [],
   ) => {
-    if (keys.length === 0) {
+    if (keys.length === 0 && rows.length === 0) {
       notify(toNotify)
       afterNotify?.()
       shownCheck.landed(landing.seqs)
       return
     }
+    const reading = [...keys, ...rows.map(([key]) => key)]
     const settle = () => {
-      for (const key of keys) {
+      for (const key of reading) {
         const n = (refreshing.current.get(key) ?? 1) - 1
         if (n <= 0) refreshing.current.delete(key)
         else refreshing.current.set(key, n)
       }
     }
-    for (const key of keys) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
+    for (const key of reading) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
     // Each list is stashed for the version its notification leaves: a list
     // a change set names off screen, read as a new row's, moves too.
     const notified = new Set(toNotify)
     // The version of a node's history the lists are read from (`Stash.scope`).
     const scopeAt = historyScope()
-    fetchWithNewRows(keys).then(
+    Promise.all([keys.length === 0 ? { keys: [], lists: [] } : fetchWithNewRows(keys), readRows(rows)]).then(
+      ([whole, alone]) => ({ keys: [...whole.keys, ...alone.keys], lists: [...whole.lists, ...alone.lists] }),
+    ).then(
       ({ keys: fetched, lists }) => {
         settle()
         // Every list is stashed for the version its hook will read once
@@ -439,7 +492,7 @@ export function DataVersionProvider({
         shownCheck.landed(landing.seqs)
       },
     )
-  }, [getVersion, notify, fetchWithNewRows])
+  }, [getVersion, notify, fetchWithNewRows, readRows])
 
   /** What the window shows, as the map reads it (`lib/land-changes.ts`). */
   const onScreen = useCallback((): OnScreen => {
@@ -463,7 +516,9 @@ export function DataVersionProvider({
     for (const [key, blocks] of shownBlocks.current) if (mountedLists.current.has(key)) lists.set(key, blocks)
     const links = new Map<string, ReadonlySet<string>>()
     for (const [key, targets] of shownLinks.current) if (mountedLists.current.has(key)) links.set(key, targets)
-    return { lists, links, entries: merged, topics: listeners.current.keys() }
+    const byRow = new Set<string>()
+    for (const key of byRowLists.current) if (mountedLists.current.has(key)) byRow.add(key)
+    return { lists, links, byRow, entries: merged, topics: listeners.current.keys() }
   }, [])
 
   const clearPauses = useCallback(() => {
@@ -507,15 +562,18 @@ export function DataVersionProvider({
       fetchAndNotify([...mountedLists.current.keys()], [GLOBAL_TOPIC], afterNotify, { global: true, travel: true, still: [], swapped: [], seqs: changes.seqs })
       return
     }
-    const landing = sets.length === 0 ? { lists: [], topics: [] } : landingFor(changes, onScreen())
+    const landing = sets.length === 0 ? { lists: [], rows: [], topics: [] } : landingFor(changes, onScreen())
     const keys = [...new Set([...caller.lists, ...landing.lists])]
+    // A row a change set names, read alone and put into its list, unless the
+    // list is read whole (typing's save reads no list).
+    const rows = landing.rows.filter(([key]) => !keys.includes(key))
     const listTopics = [...new Set([...caller.lists, ...landing.lists].map((key) => CHILDREN_PREFIX + key))]
     // Rows travel where an edit moves them: a list it names, or one its
     // writes changed. A list read again for a row's text or counts moves
     // none, and every row re-renders on the travel topic.
     const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
     const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
-    fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs })
+    fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs }, rows)
   }, [clearPauses, notify, fetchAndNotify, onScreen])
 
   /** Land once the window has heard every change set the answers so far named. */
@@ -661,14 +719,24 @@ export function DataVersionProvider({
         shown.current.delete(parentKey)
         shownBlocks.current.delete(parentKey)
         shownLinks.current.delete(parentKey)
+        shownRows.current.delete(parentKey)
+        byRowLists.current.delete(parentKey)
       } else counts.set(parentKey, n)
     }
   }, [])
 
   const showChildren = useCallback((parentKey: string, rows: readonly BlockWithPlacement[]) => {
     shown.current.set(parentKey, rows.map((row) => row.placement.id))
-    shownBlocks.current.set(parentKey, new Set(rows.map((row) => row.block.id)))
+    const blocks = new Set(rows.map((row) => row.block.id))
+    shownBlocks.current.set(parentKey, blocks)
     shownLinks.current.set(parentKey, new Set(linkTargetsOf(rows)))
+    shownRows.current.set(parentKey, rows)
+    // A list read alone row by row: no view orders it, no block shows twice
+    // in it, and it is neither the roots nor the Library, whose rows carry
+    // the orphan mark its whole read gives.
+    if (parentKey !== 'null' && parentKey !== LIBRARY_BLOCK_ID && blocks.size === rows.length && rows.every((row) => row.view === undefined)) {
+      byRowLists.current.add(parentKey)
+    } else byRowLists.current.delete(parentKey)
   }, [])
 
   const showBlocks = useCallback((topic: string, blocks: Iterable<string>, lists: Iterable<string> = [], links: Iterable<string> = []) => {

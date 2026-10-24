@@ -10,8 +10,9 @@
 //
 // - A list's rows carry their block, its tags, its counts and marks, and its
 //   place in the list's view: a list on screen holding a row whose block is
-//   named by any kind that changes those is read again whole, and a list
-//   named is read again where it is on screen.
+//   named by any kind that changes those reads that row again, alone where
+//   no view orders the list (typing's save reads no list), whole where one
+//   does, and a list named is read again where it is on screen.
 // - A row's own reads (its counts, its block, whether it can be ticked)
 //   follow `block:<id>`; its tags `tags:<id>`; its fields `properties:<id>`,
 //   every one of them when a definition or a tag's settings change.
@@ -91,6 +92,12 @@ export interface OnScreen {
   lists: ReadonlyMap<string, ReadonlySet<string>>
   /** Each list on screen by its key, with the nodes its rows link to. */
   links: ReadonlyMap<string, ReadonlySet<string>>
+  /**
+   * The lists on screen whose rows can be read alone: no view orders them,
+   * no block shows twice in them, and none is the Library, whose rows carry
+   * a mark only its whole read gives.
+   */
+  byRow: ReadonlySet<string>
   /** Each topic of entries on screen, with what it shows. */
   entries: ReadonlyMap<string, ShownEntries>
   /** Every topic subscribed now: the kinds read wherever they show. */
@@ -98,8 +105,10 @@ export interface OnScreen {
 }
 
 export interface Landing {
-  /** Lists on screen to read again, by key. */
+  /** Lists on screen to read again whole, by key. */
   lists: string[]
+  /** Lists on screen to read only some rows of again, by key, with those rows' blocks. */
+  rows: Array<[string, string[]]>
   /** Topics to notify besides those lists' own. */
   topics: string[]
 }
@@ -147,14 +156,13 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
     topics.add(`children:${key}`)
     if (screen.lists.has(key)) lists.add(key)
   }
+  const byRow = new Map<string, string[]>()
   for (const [key, blocks] of screen.lists) {
     if (lists.has(key)) continue
-    for (const id of blocks) {
-      if (rows.has(id)) {
-        lists.add(key)
-        break
-      }
-    }
+    const named = rows.size < blocks.size ? [...rows].filter((id) => blocks.has(id)) : [...blocks].filter((id) => rows.has(id))
+    if (named.length === 0) continue
+    if (screen.byRow.has(key)) byRow.set(key, named)
+    else lists.add(key)
   }
   // A row's links draw their nodes' tags: a node retagged, or one in the
   // trash or back from it, is read again in every list whose rows link to it.
@@ -162,7 +170,11 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   if (relinked.size > 0) {
     for (const [key, targets] of screen.links) if (!lists.has(key) && anyIn(targets, relinked)) lists.add(key)
   }
-  for (const key of lists) topics.add(`children:${key}`)
+  for (const key of lists) {
+    topics.add(`children:${key}`)
+    byRow.delete(key)
+  }
+  for (const key of byRow.keys()) topics.add(`children:${key}`)
 
   for (const id of c.tags) topics.add(`tags:${id}`)
   for (const id of [...c.fields, ...c.tags]) topics.add(`properties:${id}`)
@@ -212,7 +224,7 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
       break
     }
   }
-  return { lists: [...lists], topics: [...topics] }
+  return { lists: [...lists], rows: [...byRow], topics: [...topics] }
 }
 
 function anyIn(shown: ReadonlySet<string>, named: ReadonlySet<string>): boolean {

@@ -28,6 +28,7 @@ function screen(extra: Partial<OnScreen> = {}): OnScreen {
       [B(1), new Set<string>()],
       [B(3), new Set<string>()],
     ]),
+    byRow: new Set<string>(),
     entries: new Map(),
     topics: ['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'references:a'],
     ...extra,
@@ -105,6 +106,20 @@ describe('the landing of a change set', () => {
     // An entry's links draw their node's tags.
     expect(land({ tags: [B(9)] }, on).topics).toContain('references:page')
     expect(land({ tags: [B(9)] }, on).topics).not.toContain('options:def')
+  })
+
+  it('reads a named row alone in a list no view orders, and the list whole where it is named or its links are', () => {
+    const on = screen({ byRow: new Set(['home', B(1)]) })
+    const typed = land({ blocks: [B(2)] }, on)
+    expect(typed.lists).toEqual([])
+    expect(typed.rows).toEqual([['home', [B(2)]]])
+    expect(typed.topics).toContain('children:home')
+    // A list named, or one whose rows link to a node retagged, is read whole.
+    expect(land({ blocks: [B(2)], lists: ['home'] }, on).rows).toEqual([])
+    expect(land({ tags: [B(9)] }, on).lists).toEqual(['home'])
+    expect(land({ tags: [B(9)] }, on).rows).toEqual([])
+    // A list not read row by row is read whole, as before.
+    expect(land({ blocks: [B(4)] }, on).lists).toEqual([B(3)])
   })
 
   it("reads again a list whose rows link to a node retagged, trashed or restored, and no other", () => {

@@ -48,8 +48,11 @@ afterEach(() => {
 })
 
 /** Two lists and a row's topic, each render recorded; the bump, and what an answer said. */
+const rowsOf = async (pairs: Array<[string, string]>) => pairs.map(([parent, id]) => listOf(parent).find((r) => r.block.id === id) ?? null)
+
 function mount() {
   const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+  const fetchRows = vi.fn(rowsOf)
   const seen: string[] = []
   const api: { bump: ReturnType<typeof useDataVersion>['bump']; upTo: number; blockX: number } = { bump: () => {}, upTo: 0, blockX: 0 }
   function Probe() {
@@ -60,8 +63,8 @@ function mount() {
     seen.push(`${shown(a.items)}|${shown(b.items)}`)
     return null
   }
-  render(<DataVersionProvider fetchLists={fetchLists} answered={() => api.upTo}><Probe /></DataVersionProvider>)
-  return { fetchLists, seen, api }
+  render(<DataVersionProvider fetchLists={fetchLists} fetchRows={fetchRows} answered={() => api.upTo}><Probe /></DataVersionProvider>)
+  return { fetchLists, fetchRows, seen, api }
 }
 
 describe('a change set lands on what the window shows', () => {
@@ -128,20 +131,45 @@ describe('a change set lands on what the window shows', () => {
     expect(performance.now() - at).toBeLessThan(100)
   })
 
-  it("reads again a list on screen whose row's block a change set names, and its row's topic", async () => {
-    const { fetchLists, seen, api } = mount()
+  it("reads alone a row on screen whose block a change set names, puts it in its list, and notifies its topic", async () => {
+    const { fetchLists, fetchRows, seen, api } = mount()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     fetchLists.mockClear()
     const before = api.blockX
 
-    // x's text: no list named, but a shows x.
+    // x's text: no list named, but a shows x, and no view orders a.
     content = { x: 'x2' }
     act(() => bridgeHear(changeSet(1, { blocks: ['x'] }), true))
     api.upTo = 1
     await act(async () => { api.bump() })
     await waitFor(() => expect(seen.at(-1)).toBe('x2,y|'))
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(fetchRows.mock.calls[0]![0]).toEqual([['a', 'x']])
     expect(api.blockX).toBeGreaterThan(before)
+  })
+
+  it('reads whole a list a view orders when one of its rows changes', async () => {
+    const viewed = (id: string) => ({ ...row(id), view: { rank: 0, group: null, sorted: true } }) as BlockWithPlacement
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((key) => (store[key ?? 'null'] ?? []).map(viewed)))
+    getChildren.mockImplementation(async (id) => (store[id ?? 'null'] ?? []).map(viewed))
+    const fetchRows = vi.fn(rowsOf)
+    const seen: string[] = []
+    const api = { bump: (() => {}) as ReturnType<typeof useDataVersion>['bump'] }
+    function Probe() {
+      const a = useChildren('a')
+      api.bump = useDataVersion().bump
+      seen.push(shown(a.items))
+      return null
+    }
+    render(<DataVersionProvider fetchLists={fetchLists} fetchRows={fetchRows} answered={() => 1}><Probe /></DataVersionProvider>)
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y'))
+    fetchLists.mockClear()
+    content = { x: 'x2' }
+    act(() => bridgeHear(changeSet(1, { blocks: ['x'] }), true))
+    await act(async () => { api.bump() })
+    await waitFor(() => expect(seen.at(-1)).toBe('x2,y'))
+    expect(fetchRows).not.toHaveBeenCalled()
+    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
   })
 
   it('reads every list on screen for a change set that names everything', async () => {
