@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
 const PINNED_TOPIC = `children:${FAVORITES_BLOCK_ID}`
@@ -51,7 +51,7 @@ export function usePinnedBlocks() {
 
 /** Where the pinned rows show: what they show, said once, for the landing and the check. */
 export function useShowPinned(items: readonly BlockWithPlacement[], loading: boolean): void {
-  useShowBlocks(PINNED_TOPIC, items.map((row) => row.block.id))
+  useShowBlocks(PINNED_TOPIC, items.map((row) => row.block.id), [], linkTargetsOf(items))
   useShownCheck(loading ? null : 'the pinned rows', () => localDataService.getPinnedBlocks(), items)
 }
 

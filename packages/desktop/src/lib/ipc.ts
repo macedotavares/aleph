@@ -16,7 +16,6 @@ import type {
   ActivityReport,
   RelabelReceipt,
   RenamedAsset,
-  TaggedBlock,
   AssetStorageStats,
   SavedAsset,
   AddedTag,
@@ -980,9 +979,13 @@ export async function listClippingIds(): Promise<string[]> {
   return invoke<string[]>('list_clipping_ids')
 }
 
-/** Every live block that carries a tag, with its tags (docs/plans/clones-pills-links.md). */
-export async function listTaggedBlocks(): Promise<TaggedBlock[]> {
-  return invoke<TaggedBlock[]>('list_tagged_blocks')
+/**
+ * The tags of each node among `ids`, in the order it carries them; null for
+ * one in the trash or no block: what a link no list's read brought is tinted
+ * by (EA6, `lib/link-tags.ts`).
+ */
+export async function getLinkTags(ids: string[]): Promise<Record<string, readonly string[] | null>> {
+  return invoke<Record<string, readonly string[] | null>>('get_link_tags', { ids })
 }
 
 /** Every calendar day with its date: what draws a year after a link to a day outside this year. */

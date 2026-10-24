@@ -10,7 +10,6 @@ import type {
   FileNode,
   RelabelReceipt,
   RenamedAsset,
-  TaggedBlock,
   AssetStorageStats,
   SetTagTaskResult,
   TagTaskInfo,
@@ -191,8 +190,8 @@ export interface LocalDataService {
   restoreVersion(scope: string, blockId: string): Promise<RestoreReceipt>
   undoRestoreVersion(receipt: RestoreReceipt): Promise<void>
   redoRestoreVersion(receipt: RestoreReceipt): Promise<void>
-  /** Every live block that carries a tag, with its tags: what tints a link to it. */
-  listTaggedBlocks(): Promise<TaggedBlock[]>
+  /** The tags of each node among `ids` (null in the trash or gone): what tints a link to it no list's read brought. */
+  getLinkTags(ids: string[]): Promise<Record<string, readonly string[] | null>>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
   listFileNodes(): Promise<FileNode[]>
   /** Every live clipping's id: a link to one ends in a quote mark. */
@@ -463,7 +462,7 @@ class ElectronLocalDataService implements LocalDataService {
   removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   listTagColors() { return ipc.listTagColors() }
-  listTaggedBlocks() { return ipc.listTaggedBlocks() }
+  getLinkTags(ids: string[]) { return ipc.getLinkTags(ids) }
   listFileNodes() { return ipc.listFileNodes() }
   listClippingIds() { return ipc.listClippingIds() }
   listCalendarDays() { return ipc.listCalendarDays() }

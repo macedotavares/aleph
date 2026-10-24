@@ -8,7 +8,7 @@ import { snapshotRowLayouts } from '../lib/row-layout-group.js'
 import { historyScope } from '../lib/history-scope.js'
 import { auditBump, auditNotify } from '../lib/audit.js'
 import { answeredUpTo } from '../lib/ipc.js'
-import { landingFor, mergeChanges, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
+import { landingFor, mergeChanges, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
 import { shownCheck } from '../lib/shown-check.js'
 import { historyStore } from '../services/history/history-store.js'
 
@@ -101,11 +101,12 @@ interface DataVersionContextValue {
    */
   showChildren: (parentKey: string, rows: readonly BlockWithPlacement[]) => void
   /**
-   * A list of entries on screen says which blocks it shows and which lists it
-   * read (References, a tag's page, the Trash): a landing that names one
-   * notifies `topic`. Returns the unsubscribe.
+   * A list of entries on screen says which blocks it shows, which lists it
+   * read and which nodes its entries link to (References, a tag's page, the
+   * Trash): a landing that names one notifies `topic`. Returns the
+   * unsubscribe.
    */
-  showBlocks: (topic: string, blocks: Iterable<string>, lists?: Iterable<string>) => () => void
+  showBlocks: (topic: string, blocks: Iterable<string>, lists?: Iterable<string>, links?: Iterable<string>) => () => void
   /**
    * Whether a row comes or goes with the edit React is committing
    * (`lib/row-presence.ts`): read by a row as it mounts, to fade in, and as
@@ -283,6 +284,8 @@ export function DataVersionProvider({
   const shown = useRef(new Map<string, readonly string[]>())
   // The blocks of each list's rows, for a change set naming one.
   const shownBlocks = useRef(new Map<string, ReadonlySet<string>>())
+  // The nodes each list's rows link to, whose tags their links draw.
+  const shownLinks = useRef(new Map<string, ReadonlySet<string>>())
   // The lists of entries on screen, each registration apart.
   const entries = useRef(new Map<string, Set<ShownEntries>>())
   const presence = useRef<(RowPresence & { at: number }) | null>(null)
@@ -448,15 +451,19 @@ export function DataVersionProvider({
       }
       const blocks = new Set<string>()
       const lists = new Set<string>()
+      const links = new Set<string>()
       for (const r of regs) {
         for (const id of r.blocks) blocks.add(id)
         for (const id of r.lists) lists.add(id)
+        for (const id of r.links) links.add(id)
       }
-      merged.set(topic, { blocks, lists })
+      merged.set(topic, { blocks, lists, links })
     }
     const lists = new Map<string, ReadonlySet<string>>()
     for (const [key, blocks] of shownBlocks.current) if (mountedLists.current.has(key)) lists.set(key, blocks)
-    return { lists, entries: merged, topics: listeners.current.keys() }
+    const links = new Map<string, ReadonlySet<string>>()
+    for (const [key, targets] of shownLinks.current) if (mountedLists.current.has(key)) links.set(key, targets)
+    return { lists, links, entries: merged, topics: listeners.current.keys() }
   }, [])
 
   const clearPauses = useCallback(() => {
@@ -486,6 +493,16 @@ export function DataVersionProvider({
     if (caller.others.length > 0) notify(caller.others)
     const afterNotify = caller.after.length === 0 ? undefined : () => caller.after.forEach((fn) => fn())
     const changes = mergeChanges(sets)
+    // A list read ahead whose rows link to a node retagged, trashed or
+    // restored draws the tags it had: it is read again when it mounts.
+    const relinked = relinkedBy(changes)
+    if (relinked.size > 0) {
+      for (const [key, s] of stashes.current) {
+        if (s.kind === 'prime' && s.items.some((row) => Object.keys(row.facts?.links ?? {}).some((id) => relinked.has(id)))) {
+          stashes.current.delete(key)
+        }
+      }
+    }
     if (changes.all) {
       fetchAndNotify([...mountedLists.current.keys()], [GLOBAL_TOPIC], afterNotify, { global: true, travel: true, still: [], swapped: [], seqs: changes.seqs })
       return
@@ -643,6 +660,7 @@ export function DataVersionProvider({
         counts.delete(parentKey)
         shown.current.delete(parentKey)
         shownBlocks.current.delete(parentKey)
+        shownLinks.current.delete(parentKey)
       } else counts.set(parentKey, n)
     }
   }, [])
@@ -650,10 +668,11 @@ export function DataVersionProvider({
   const showChildren = useCallback((parentKey: string, rows: readonly BlockWithPlacement[]) => {
     shown.current.set(parentKey, rows.map((row) => row.placement.id))
     shownBlocks.current.set(parentKey, new Set(rows.map((row) => row.block.id)))
+    shownLinks.current.set(parentKey, new Set(linkTargetsOf(rows)))
   }, [])
 
-  const showBlocks = useCallback((topic: string, blocks: Iterable<string>, lists: Iterable<string> = []) => {
-    const reg: ShownEntries = { blocks: new Set(blocks), lists: new Set(lists) }
+  const showBlocks = useCallback((topic: string, blocks: Iterable<string>, lists: Iterable<string> = [], links: Iterable<string> = []) => {
+    const reg: ShownEntries = { blocks: new Set(blocks), lists: new Set(lists), links: new Set(links) }
     let regs = entries.current.get(topic)
     if (regs === undefined) entries.current.set(topic, (regs = new Set()))
     regs.add(reg)
@@ -723,18 +742,27 @@ export function useTopicVersions(topics: readonly string[]): number {
 }
 
 /**
- * Say which blocks a list of entries on screen shows, and which lists it
- * read, under `topic`: a landing that names one notifies it (EA6). Read
- * again whenever what it shows changes.
+ * Say which blocks a list of entries on screen shows, which lists it read,
+ * and which nodes its entries link to (`linkTargetsOf`), under `topic`: a
+ * landing that names one notifies it (EA6). Read again whenever what it
+ * shows changes.
  */
-export function useShowBlocks(topic: string | null, blocks: readonly string[], lists: readonly string[] = []): void {
+export function useShowBlocks(topic: string | null, blocks: readonly string[], lists: readonly string[] = [], links: readonly string[] = []): void {
   const { showBlocks } = useContext(DataVersionContext)
-  const key = `${blocks.join(',')}|${lists.join(',')}`
+  const key = `${blocks.join(',')}|${lists.join(',')}|${links.join(',')}`
   useEffect(() => {
     if (topic === null) return
-    const [b, l] = key.split('|') as [string, string]
-    return showBlocks(topic, b === '' ? [] : b.split(','), l === '' ? [] : l.split(','))
+    const [b, l, k] = key.split('|') as [string, string, string]
+    const ids = (s: string) => (s === '' ? [] : s.split(','))
+    return showBlocks(topic, ids(b), ids(l), ids(k))
   }, [topic, key, showBlocks])
+}
+
+/** The nodes `rows` link to, by the facts their reads brought (`RowFacts.links`), each once and in order. */
+export function linkTargetsOf(rows: Iterable<{ facts?: { links: Readonly<Record<string, unknown>> } }>): string[] {
+  const out = new Set<string>()
+  for (const row of rows) for (const id of Object.keys(row.facts?.links ?? {})) out.add(id)
+  return [...out].sort()
 }
 
 /**

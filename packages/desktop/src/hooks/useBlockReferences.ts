@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockReferences, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
@@ -183,20 +183,21 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     return () => { stale = true }
   }, [blockId, settled])
 
-  // The blocks the lists show, by their entries: one changed or moved, and
-  // the lists read again (EA6).
-  const shownBlocks = references === null
+  // The rows the lists show, by their entries: one changed or moved, or a
+  // node one links to retagged, trashed or restored, and the lists read
+  // again (EA6).
+  const shownRows = references === null
     ? []
     : [
-        ...references.mentionedIn.map((e) => e.block.id),
-        ...references.clonedIn.map((e) => e.parent.block.id),
-        ...references.appearsAsProperty.flatMap((g) => g.entries.map((e) => e.block.id)),
-        ...[...propertyPages.values()].flatMap((p) => p.entries.map((e) => e.block.id)),
-        ...references.usedByTags.map((e) => e.block.id),
-        ...references.extendedBy.map((e) => e.block.id),
-        ...references.clippings.map((e) => e.block.id),
+        ...references.mentionedIn,
+        ...references.clonedIn.map((e) => e.parent),
+        ...references.appearsAsProperty.flatMap((g) => g.entries),
+        ...[...propertyPages.values()].flatMap((p) => p.entries),
+        ...references.usedByTags,
+        ...references.extendedBy,
+        ...references.clippings,
       ]
-  useShowBlocks(`references:${blockId}`, [...new Set(shownBlocks)].sort())
+  useShowBlocks(`references:${blockId}`, [...new Set(shownRows.map((e) => e.block.id))].sort(), [], linkTargetsOf(shownRows))
   const firstPages =
     mentionsOffset === PAGE_SIZE && clonesOffset === PAGE_SIZE && [...propertyPages.values()].every((p) => p.offset === PAGE_SIZE)
   useShownCheck(

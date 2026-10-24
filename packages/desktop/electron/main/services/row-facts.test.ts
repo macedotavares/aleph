@@ -42,12 +42,29 @@ const ctxOf = (): Ctx => ({ db, requestOrgSync: () => {} })
 /** The kinds of fields the rows checked carried, so a walk that met none of one fails. */
 const seen = new Set<string>()
 
+/**
+ * Each node `id`'s text links to, by the text itself, with its tags in the
+ * order it carries them; null for one in the trash or no block.
+ */
+function linksRead(id: string): Record<string, string[] | null> {
+  const text = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+  const targets = [...new Set([...text.matchAll(/\[\[id:([0-9a-f-]{36})\]/g)].map(m => m[1]!))].sort()
+  const out: Record<string, string[] | null> = {}
+  for (const target of targets) {
+    const live = db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(target) !== undefined
+    out[target] = live
+      ? (db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, rowid').pluck().all(target) as string[])
+      : null
+  }
+  return out
+}
+
 /** A row's facts as the per-block reads give them. */
 function factsRead(ctx: Ctx, id: string) {
   const props = getBlockProperties(ctx, id)
   const fields = props.some(p => p.values.length > 0) ? 'held' : props.some(p => p.source === 'tag') ? 'shown' : 'none'
   const own = getChildren(ctx, id)
-  return { places: getPlaceCount(ctx, id), fields, children: own.length, tasks: countTasks(own) }
+  return { places: getPlaceCount(ctx, id), fields, children: own.length, tasks: countTasks(own), links: linksRead(id) }
 }
 
 /**
@@ -102,11 +119,8 @@ function wrongFacts(ctx: Ctx): string[] {
   getChildrenOf(ctx, parents).forEach(rows => {
     for (const row of rows) {
       const id = row.block.id
-      const props = getBlockProperties(ctx, id)
-      const fields = props.some(p => p.values.length > 0) ? 'held' : props.some(p => p.source === 'tag') ? 'shown' : 'none'
-      const own = getChildren(ctx, id)
-      const want = { places: getPlaceCount(ctx, id), fields, children: own.length, tasks: countTasks(own) }
-      seen.add(fields)
+      const want = factsRead(ctx, id)
+      seen.add(want.fields)
       if (JSON.stringify(row.facts) !== JSON.stringify(want)) out.push(`${id}: ${JSON.stringify(row.facts)}, read ${JSON.stringify(want)}`)
     }
   })

@@ -1,6 +1,8 @@
 // What a row draws beside its text, read with its list (EA6,
 // docs/plans/ea6-every-write-says-what-it-changed.md §3): the places an edit
-// to it reaches, and whether it has fields and whether one holds a value.
+// to it reaches, whether it has fields and whether one holds a value, its
+// own list's rows and tasks, and the tags of the nodes its text links to,
+// which tint those links.
 // With the counts and the clone mark `finishRows` gives every row, a row
 // that carries them reads nothing for its badges and its bullet as it
 // mounts, where it asked for its counts, its places and its whole fields.
@@ -95,6 +97,60 @@ export function batchChildFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
 }
 
 /**
+ * Each block's links to nodes, with the tags of each node they link to, in
+ * the order it carries them: what a link's tint is drawn from (EA6, Question
+ * 3). A node in the trash, or one no block is, maps to null: a link to it
+ * takes no tint, and the window knows the row links to it, so a restore
+ * reads the row's list again.
+ */
+export function batchLinkFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Record<string, string[] | null>> {
+  const out = new Map<string, Record<string, string[] | null>>()
+  if (blockIds.length === 0) return out
+  const links = statement(
+    ctx.db,
+    `SELECT l.source_id, l.target FROM block_links l
+      WHERE l.source_kind = 'block' AND l.source_id ${IN} AND l.kind = 'id'
+      ORDER BY l.source_id, l.target`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string]>
+  if (links.length === 0) return out
+  const tags = linkTags(ctx, links.map(([, target]) => target))
+  for (const [source, target] of links) {
+    let own = out.get(source)
+    if (own === undefined) out.set(source, (own = {}))
+    own[target] = tags[target] ?? null
+  }
+  return out
+}
+
+/**
+ * The tags of each node among `ids`, in the order it carries them: none for
+ * a node with none, null for one in the trash or no block. What a link to it
+ * is tinted by: the window reads it for a link no list's read brought
+ * (`get_link_tags`).
+ */
+export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, string[] | null> {
+  const out: Record<string, string[] | null> = {}
+  if (ids.length === 0) return out
+  const asked = [...new Set(ids)]
+  for (const id of asked) out[id] = null
+  const json = JSON.stringify(asked)
+  for (const id of statement(ctx.db, `SELECT id FROM blocks WHERE id ${IN} AND id NOT IN (SELECT block_id FROM trash)`, { pluck: true }).all(
+    json,
+  ) as string[]) {
+    out[id] = []
+  }
+  for (const [id, tag] of statement(
+    ctx.db,
+    `SELECT block_id, tag FROM block_tags WHERE block_id ${IN} AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY block_id, created_at, rowid`,
+    { raw: true },
+  ).all(json) as Array<[string, string]>) {
+    out[id]?.push(tag)
+  }
+  return out
+}
+
+/**
  * Give each row its facts, the first `ROW_FACTS_CAP` of `rows` in their
  * order. `unlisted` is each block's Library entry and pin, which
  * `finishRows` counted for its reference count; a row that doesn't carry
@@ -110,6 +166,7 @@ export function attachRowFacts(
   const ids = rows.map(r => r.block.id)
   const fields = batchFieldFacts(ctx, ids)
   const lists = batchChildFacts(ctx, ids)
+  const links = batchLinkFacts(ctx, ids)
   const needValues = [...new Set(rows.filter(r => r.propValueRefCount === undefined).map(r => r.block.id))]
   const valueRefs = new Map<string, number>()
   if (needValues.length > 0) {
@@ -128,6 +185,7 @@ export function attachRowFacts(
       places: renderings - (unlisted.get(id) ?? 0),
       fields: fields.get(id) ?? 'none',
       ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),
+      links: links.get(id) ?? {},
     }
   }
 }

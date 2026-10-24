@@ -6,17 +6,19 @@ const tagIds = new Map([['t-pessoa', 'pessoa']])
 
 describe('linkTintCss', () => {
   it("tints a tagged node's links by its tag, and a tag's own by its colour", () => {
-    const css = linkTintCss([{ blockId: 'ana', tags: ['pessoa'] }], colors, tagIds)
+    const css = linkTintCss(new Map([['ana', ['pessoa']]]), colors, tagIds)
     expect(css).toBe('.inline-link[data-link-id="ana"],\n.inline-link[data-link-id="t-pessoa"] {\n  --link-tint: var(--tag-red);\n}')
   })
 
   it('blends several tags, as the bullet does, and leaves out a tag with no colour', () => {
-    const css = linkTintCss([{ blockId: 'x', tags: ['pessoa', 'nada', 'livro'] }], colors, new Map())
+    const css = linkTintCss(new Map([['x', ['pessoa', 'nada', 'livro']]]), colors, new Map())
     expect(css).toContain('--link-tint: color-mix(in oklab, var(--tag-red), var(--tag-teal));')
   })
 
-  it('writes nothing for a node whose tags have no colour', () => {
-    expect(linkTintCss([{ blockId: 'x', tags: ['nada'] }], colors, new Map())).toBe('')
+  it('writes nothing for a node whose tags have no colour, none, or that is in the trash', () => {
+    expect(linkTintCss(new Map([['x', ['nada']]]), colors, new Map())).toBe('')
+    expect(linkTintCss(new Map([['x', []]]), colors, new Map())).toBe('')
+    expect(linkTintCss(new Map([['x', null]]), colors, new Map())).toBe('')
   })
 
   // The neutral lends a link no colour (2026-10-11): a link to a person tagged
@@ -24,8 +26,8 @@ describe('linkTintCss', () => {
   it('leaves the neutral out of a link', () => {
     const withNeutral = new Map([['pessoa', 'neutral'], ['livro', 'teal']] as const)
     const ids = new Map([['t-pessoa', 'pessoa']])
-    expect(linkTintCss([{ blockId: 'ana', tags: ['pessoa'] }], withNeutral, ids)).toBe('')
-    const css = linkTintCss([{ blockId: 'x', tags: ['pessoa', 'livro'] }], withNeutral, new Map())
+    expect(linkTintCss(new Map([['ana', ['pessoa']]]), withNeutral, ids)).toBe('')
+    const css = linkTintCss(new Map([['x', ['pessoa', 'livro']]]), withNeutral, new Map())
     expect(css).toBe('.inline-link[data-link-id="x"] {\n  --link-tint: var(--tag-teal);\n}')
   })
 })

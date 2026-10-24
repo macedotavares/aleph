@@ -463,7 +463,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // renamed the tag's row and the rename one step.
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
   listTagColors() { return this.raw.listTagColors() }
-  listTaggedBlocks() { return this.raw.listTaggedBlocks() }
+  getLinkTags(ids: string[]) { return this.raw.getLinkTags(ids) }
   listFileNodes() { return this.raw.listFileNodes() }
   listClippingIds() { return this.raw.listClippingIds() }
   listCalendarDays() { return this.raw.listCalendarDays() }

@@ -158,7 +158,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_tag_usage: READ,
   get_or_create_tag_block: UPKEEP,
   list_tag_colors: READ,
-  list_tagged_blocks: READ,
+  get_link_tags: READ,
   list_file_nodes: READ,
   list_clipping_ids: READ,
   list_calendar_days: READ,

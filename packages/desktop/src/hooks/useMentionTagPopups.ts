@@ -4,6 +4,7 @@ import { useSearchTags } from './useSearchTags.js'
 import { isModKey } from '../lib/keys.js'
 import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
 import { localDataService } from '../services/local-data-service.js'
+import { noteLinkTags } from '../lib/link-tags.js'
 import { matchActions, type PaletteAction } from '../lib/actions.js'
 import { readActions } from '../lib/action-registry.js'
 import { refreshGraphMembership, useGraphMembershipVersion } from './useGraphMembership.js'
@@ -87,9 +88,14 @@ export function useMentionTagPopups({
   const mentionResults = useMemo(() => mentionRows(found, mentionQuery), [found, mentionQuery])
 
   // A row's link: its node, or a date's day, made first when it has none yet.
+  // The node's tags come with the row, so the link draws its tint at once
+  // (`lib/link-tags.ts`).
   const pickMention = useCallback(
     async (row: MentionRow) => {
-      if (row.result !== null) return insertMention(row.result.block.id, row.label)
+      if (row.result !== null) {
+        noteLinkTags({ [row.result.block.id]: row.result.tags ?? [] })
+        return insertMention(row.result.block.id, row.label)
+      }
       if (row.day === undefined) return
       const path = await localDataService.getOrCreateDate(row.day.y, row.day.m, row.day.d)
       insertMention(path.dayId, row.label)

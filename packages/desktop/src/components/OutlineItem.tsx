@@ -1,6 +1,7 @@
 import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { useHeldLinkTags } from '../lib/link-tags.js'
 import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -777,6 +778,9 @@ function OutlineItemRow({
   // A row its list's read brought carries them (`item.facts`, EA6), and the
   // landing reads the list again when they change: it reads nothing.
   const listed = item.facts
+  // And the tags of the nodes its links point at, which tint those links
+  // while it shows (`lib/link-tags.ts`).
+  useHeldLinkTags(listed?.links)
   const blockTopicVersion = useTopicVersion(listed === undefined ? `block:${item.block.id}` : COUNTS_IDLE_TOPIC)
   const [readRenderingCount, setLiveRenderingCount] = useState(
     item.placementCount + (item.propValueRefCount ?? 0),

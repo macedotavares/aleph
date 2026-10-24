@@ -26,6 +26,7 @@ import * as trash from '../services/trash.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as rowFacts from '../services/row-facts.js'
 import * as tagClippings from '../services/tag-clippings.js'
 import * as tagChildren from '../services/tag-children.js'
 import * as assetLinks from '../services/asset-links.js'
@@ -104,7 +105,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
-  list_tagged_blocks: c => tagColors.listTaggedBlocks(c),
+  get_link_tags: (c, x) => rowFacts.linkTags(c, a(x, 'ids')),
   list_file_nodes: c => assetLinks.listFileNodes(c),
   list_calendar_days: c => calendarBlocks.listCalendarDays(c.db),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),

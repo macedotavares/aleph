@@ -257,6 +257,12 @@ export interface RowFacts {
    * it has fields and none holds one (a tag's empty fields), `none`.
    */
   fields: 'none' | 'shown' | 'held'
+  /**
+   * Each node its text links to, with the tags it carries, in its order:
+   * what each link's tint is drawn from (EA6, Question 3). Null for a node
+   * in the trash, or one no block is: its link takes no tint.
+   */
+  links: Record<string, string[] | null>
 }
 
 /**

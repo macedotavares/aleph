@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { inverseSectionName, type InverseRelation } from '@aleph/shared'
-import { useShowBlocks, useTopicVersion, useTopicVersions } from '../contexts/DataVersion.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions } from '../contexts/DataVersion.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -49,7 +49,8 @@ export function useInverseRelations(blockId: string, enabled = true): InverseRel
     }).catch(() => {})
     return () => { current = false }
   }, [blockId, enabled, definitions, own])
-  useShowBlocks(enabled && sections.length > 0 ? `inverse:${blockId}` : null, sections.flatMap((rel) => rel.entries.map((e) => e.block.id)))
+  const entries = sections.flatMap((rel) => rel.entries)
+  useShowBlocks(enabled && sections.length > 0 ? `inverse:${blockId}` : null, entries.map((e) => e.block.id), [], linkTargetsOf(entries))
   useShownCheck(
     () => (enabled && readFor.current === blockId ? `the inverse relations of ${blockId}` : null),
     () => anyNamed(definitions).then((any) => (any ? localDataService.getInverseRelations(blockId) : NONE)),

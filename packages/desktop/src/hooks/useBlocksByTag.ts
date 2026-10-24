@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReferenceEntry } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
 /**
@@ -24,7 +24,7 @@ export function useBlocksByTag(tag: string) {
 
   // The last read shows until the next lands, as a page switches tags.
   const blocks = read?.blocks ?? NONE
-  useShowBlocks(topic, blocks.map((e) => e.block.id))
+  useShowBlocks(topic, blocks.map((e) => e.block.id), [], linkTargetsOf(blocks))
   useShownCheck(read?.tag === tag ? `the page of #${tag}` : null, () => localDataService.getBlocksByTag(tag), blocks)
   return { blocks }
 }

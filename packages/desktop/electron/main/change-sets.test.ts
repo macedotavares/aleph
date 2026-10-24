@@ -63,7 +63,6 @@ import { listTrashEntries } from './services/trash-view.js'
 import { listTagColors } from './services/tag-colors.js'
 import { getTagExtends, setTagExtends } from './services/tag-extends.js'
 import { canTick, getTagTask, setTagTask } from './services/tag-tasks.js'
-import { listTaggedBlocks } from './services/tag-colors.js'
 import { listFileNodes } from './services/asset-links.js'
 import { listClippingIds } from './services/clippings.js'
 import { listCalendarDays } from './services/calendar-blocks.js'
@@ -124,8 +123,7 @@ interface Shown {
   tagSettings: string
   /** Each tag's task setting, and the fields and options it shows. */
   tagTasks: Map<string, { shown: string; ids: string[] }>
-  /** The whole lists the links draw from (link tints, file chips, quote marks, day years). */
-  taggedBlocks: string
+  /** The whole lists the links draw from (file chips, quote marks, day years). */
   fileNodes: { shown: string; ids: string[] }
   clippings: { shown: string; ids: string[] }
   days: { shown: string; ids: string[] }
@@ -246,7 +244,6 @@ function shown(ctx: Ctx): Shown {
         return [t.id, { shown: JSON.stringify(task), ids: task.fields.flatMap(f => [f.id, ...f.options.map(o => o.id)]) }]
       }),
     ),
-    taggedBlocks: JSON.stringify(listTaggedBlocks(ctx)),
     fileNodes: (() => {
       const nodes = listFileNodes(ctx)
       return { shown: JSON.stringify(nodes), ids: nodes.map(n => n.id) }
@@ -288,6 +285,15 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   // its tag block in refs, and the tags it extends theirs.
   // A row's own list counts its rows and its tasks (`RowFacts`): a list named is its row's facts too.
   const facts = (id: string) => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.fields, id) || has(c.tags, id) || has(c.lists, id)
+  // A row's links draw their targets' tags (`RowFacts.links`): a window reads
+  // a list again whose rows link to a node whose tags changed, or one that
+  // went to the trash or came back, as it knows from the rows it shows.
+  const relinked = new Set([...c.tags, ...(global('trash') ? c.blocks : [])])
+  const linksNamed = (...shown: string[]) =>
+    shown.some(row => {
+      const links = (JSON.parse(row) as unknown[]).flat().find((x): x is { links: Record<string, unknown> } => typeof x === 'object' && x !== null && 'links' in x)
+      return links !== undefined && Object.keys(links.links).some(id => relinked.has(id))
+    })
   // A tag's page, for a tag whose carriers changed: the drain names the tags
   // it extends too, so a window needs no lineage.
   const carriers = (name: string) => c.tagNames.includes(name)
@@ -302,7 +308,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     for (const [key, row] of is.rows) {
       const before = was.rows.get(key)
       const block = key.split(' ')[1]!
-      if (before !== undefined && before !== row && !facts(block)) out.push(`the entry of ${block} in ${label}: ${before} → ${row}`)
+      if (before !== undefined && before !== row && !facts(block) && !linksNamed(before, row)) out.push(`the entry of ${block} in ${label}: ${before} → ${row}`)
     }
   }
   const both = [...after.live].filter(id => before.live.has(id))
@@ -320,7 +326,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     const block = JSON.parse(is.block).id as string
     if (was.block !== is.block && !has(c.blocks, block)) out.push(`the row of ${block}: ${was.block} → ${is.block}`)
     if (was.tags !== is.tags && !has(c.tags, block)) out.push(`the tags of ${block}`)
-    if (was.facts !== is.facts && !facts(block)) out.push(`the counts and marks of ${block}: ${was.facts} → ${is.facts}`)
+    if (was.facts !== is.facts && !facts(block) && !linksNamed(was.facts, is.facts)) out.push(`the counts and marks of ${block}: ${was.facts} → ${is.facts}`)
     // A list whose view sorts, filters or groups is read whole when one of
     // its rows changes, since the row may move in it.
     if (was.view !== is.view && !has(c.lists, is.parent) && !rowsOf(is.parent).some(id => has(c.blocks, id) || has(c.fields, id) || has(c.tags, id))) {
@@ -370,11 +376,10 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   }
   if (before.definitions !== after.definitions && !global('definitions')) out.push('the definitions')
   // The whole lists the links draw from, as a window lands them, which knows
-  // only what it read before: the tagged blocks by any tag or the trash; the
-  // file nodes by a file link, or a change to one; the clippings by their
-  // own kind, or one of them; the days by theirs, or one of them.
+  // only what it read before: the file nodes by a file link, or a change to
+  // one; the clippings by their own kind, or one of them; the days by
+  // theirs, or one of them.
   const touched = (ids: readonly string[]) => ids.some(id => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.tags, id) || has(c.fields, id))
-  if (before.taggedBlocks !== after.taggedBlocks && c.tags.length === 0 && !global('trash')) out.push('the tagged blocks')
   if (before.fileNodes.shown !== after.fileNodes.shown && !c.refs.some(r => !/^[0-9a-z]{8}-/.test(r)) && !touched(before.fileNodes.ids)) {
     out.push('the file nodes')
   }

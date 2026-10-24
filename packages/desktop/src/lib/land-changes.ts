@@ -21,6 +21,9 @@
 //   are read again when one is named.
 // - Whether a row can be ticked depends on where it sits (a day can't be):
 //   the rows on screen under a block whose places changed ask again.
+// - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
+//   a list on screen, or a list of entries, whose rows link to a node whose
+//   tags changed, or one that went to the trash or came back, is read again.
 
 import type { ChangeSet, ChangeSetGlobal } from '@aleph/shared'
 
@@ -75,16 +78,19 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
   return c
 }
 
-/** What a list of entries on screen shows: the blocks of its entries, and the lists it read. */
+/** What a list of entries on screen shows: the blocks of its entries, the lists it read, and the nodes its entries link to. */
 export interface ShownEntries {
   blocks: ReadonlySet<string>
   lists: ReadonlySet<string>
+  links: ReadonlySet<string>
 }
 
 /** What the window shows, as a landing reads it. */
 export interface OnScreen {
   /** Each list on screen by its key, with the blocks of its rows. */
   lists: ReadonlyMap<string, ReadonlySet<string>>
+  /** Each list on screen by its key, with the nodes its rows link to. */
+  links: ReadonlyMap<string, ReadonlySet<string>>
   /** Each topic of entries on screen, with what it shows. */
   entries: ReadonlyMap<string, ShownEntries>
   /** Every topic subscribed now: the kinds read wherever they show. */
@@ -101,9 +107,6 @@ export interface Landing {
 /** Any search node's or trail's question written: the kept trails, which no id names before they are read, read again. */
 export const TRAILS_TOPIC = 'trails'
 
-/** Every tagged block, which tints the links to it (`useLinkTintCss`). */
-export const TAGGED_BLOCKS_TOPIC = 'tagged-blocks'
-
 /** The clippings, which end a link to one in a quote mark (`FileNodesProvider`). */
 export const CLIPPINGS_TOPIC = 'clippings'
 
@@ -118,6 +121,14 @@ const TICK_DEPTH = 4
 
 /** A block id: anything else in `refs` is a file link's path. */
 const BLOCK_ID = /^[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}$/
+
+/**
+ * The nodes whose tags a link to them draws, changed: retagged, or gone to
+ * the trash or back from it, which the trash names among its blocks.
+ */
+export function relinkedBy(c: Changes): ReadonlySet<string> {
+  return new Set([...c.tags, ...(c.globals.has('trash') ? c.blocks : [])])
+}
 
 export function landingFor(c: Changes, screen: OnScreen): Landing {
   const topics = new Set<string>()
@@ -144,6 +155,12 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
         break
       }
     }
+  }
+  // A row's links draw their nodes' tags: a node retagged, or one in the
+  // trash or back from it, is read again in every list whose rows link to it.
+  const relinked = relinkedBy(c)
+  if (relinked.size > 0) {
+    for (const [key, targets] of screen.links) if (!lists.has(key) && anyIn(targets, relinked)) lists.add(key)
   }
   for (const key of lists) topics.add(`children:${key}`)
 
@@ -180,15 +197,13 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   }
 
   for (const [topic, shown] of screen.entries) {
-    if (anyIn(shown.blocks, rows) || anyIn(shown.lists, c.lists)) topics.add(topic)
+    if (anyIn(shown.blocks, rows) || anyIn(shown.lists, c.lists) || anyIn(shown.links, relinked)) topics.add(topic)
   }
 
   if (c.globals.has('trash')) topics.add('trash')
   if (definitions) topics.add('property-definitions')
   if (tagSettings) topics.add('tag-settings')
-  // The whole lists the links draw from (link tints, quote marks): every
-  // tagged block, by any tag taken or lost or a trash; the clippings.
-  if (c.tags.size > 0 || c.globals.has('trash')) topics.add(TAGGED_BLOCKS_TOPIC)
+  // The whole lists the links draw from: the clippings' quote marks.
   if (c.globals.has('clippings')) topics.add(CLIPPINGS_TOPIC)
   if (c.globals.has('days')) topics.add(DAYS_TOPIC)
   for (const id of c.refs) {

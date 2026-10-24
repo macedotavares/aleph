@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
-import { CLIPPINGS_TOPIC, DAYS_TOPIC, TAGGED_BLOCKS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
+import { CLIPPINGS_TOPIC, DAYS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
@@ -12,13 +12,21 @@ function changeSet(names: Partial<Omit<ChangeSet, 'seq' | 'from'>>): ChangeSet {
   return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], ...names }
 }
 
-/** Home shows rows 1 and 2; row 1 is open, showing 3; row 3 is open, showing 4. */
+/**
+ * Home shows rows 1 and 2; row 1 is open, showing 3; row 3 is open, showing
+ * 4. Row 2's text links to node 9.
+ */
 function screen(extra: Partial<OnScreen> = {}): OnScreen {
   return {
     lists: new Map([
       ['home', new Set([B(1), B(2)])],
       [B(1), new Set([B(3)])],
       [B(3), new Set([B(4)])],
+    ]),
+    links: new Map([
+      ['home', new Set([B(9)])],
+      [B(1), new Set<string>()],
+      [B(3), new Set<string>()],
     ]),
     entries: new Map(),
     topics: ['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'references:a'],
@@ -87,24 +95,32 @@ describe('the landing of a change set', () => {
   it('notifies a list of entries when a block it shows, or a list it read, is named', () => {
     const on = screen({
       entries: new Map([
-        ['references:page', { blocks: new Set([B(7)]), lists: new Set<string>() }],
-        ['options:def', { blocks: new Set<string>(), lists: new Set(['container']) }],
+        ['references:page', { blocks: new Set([B(7)]), lists: new Set<string>(), links: new Set([B(9)]) }],
+        ['options:def', { blocks: new Set<string>(), lists: new Set(['container']), links: new Set<string>() }],
       ]),
     })
     expect(land({ places: [B(7)] }, on).topics).toContain('references:page')
     expect(land({ lists: ['container'] }, on).topics).toContain('options:def')
     expect(land({ blocks: [B(8)] }, on).topics).not.toContain('references:page')
+    // An entry's links draw their node's tags.
+    expect(land({ tags: [B(9)] }, on).topics).toContain('references:page')
+    expect(land({ tags: [B(9)] }, on).topics).not.toContain('options:def')
+  })
+
+  it("reads again a list whose rows link to a node retagged, trashed or restored, and no other", () => {
+    expect(land({ tags: [B(9)] }).lists).toEqual(['home'])
+    expect(land({ blocks: [B(9)], globals: ['trash'] }).lists).toEqual(['home'])
+    // Its text changing changes no link's tint.
+    expect(land({ blocks: [B(9)] }).lists).toEqual([])
   })
 
   it('reads the whole lists the links draw from only for what changes them', () => {
-    expect(land({ tags: [B(1)] }).topics).toContain(TAGGED_BLOCKS_TOPIC)
-    expect(land({ globals: ['trash'] }).topics).toContain(TAGGED_BLOCKS_TOPIC)
     expect(land({ globals: ['clippings'] }).topics).toContain(CLIPPINGS_TOPIC)
     expect(land({ globals: ['days'] }).topics).toContain(DAYS_TOPIC)
     // Typing changes none of them.
     const typed = land({ blocks: [B(1)], refs: [B(4)] }).topics
-    expect(typed).not.toContain(TAGGED_BLOCKS_TOPIC)
     expect(typed).not.toContain(CLIPPINGS_TOPIC)
+    expect(typed).not.toContain(DAYS_TOPIC)
   })
 
   it('tells Settings › Storage when a file link comes or goes', () => {

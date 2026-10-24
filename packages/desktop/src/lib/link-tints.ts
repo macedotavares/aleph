@@ -5,10 +5,13 @@
 // A link is drawn from its text alone, wherever it is (an editor's first
 // paint, a static render, a pill's content), and a node's tags change while
 // it shows. So the tint is a stylesheet: one rule per colour, naming the
-// links to every node that takes it, which sets `--link-tint` on them; the
-// link's own rules derive its ink and line from it (outliner.css).
+// links to the nodes that take it, which sets `--link-tint` on them; the
+// link's own rules derive its ink and line from it (outliner.css). It names
+// the nodes the window's links point at (`lib/link-tags.ts`, EA6), and every
+// tag block, whose own colour its links take.
 
-import type { TagColorName, TaggedBlock } from '@aleph/shared'
+import type { TagColorName } from '@aleph/shared'
+import type { LinkTags } from './link-tags.js'
 import { blendTagTints, tagTintVar } from './tag-tint.js'
 
 /** The tag colour that lends a link none: the neutral (design-system D52, revised 2026-10-11). */
@@ -25,7 +28,7 @@ const LINK_UNTINTED: TagColorName = 'neutral'
  * text.
  */
 export function linkTintCss(
-  tagged: readonly TaggedBlock[],
+  tagged: ReadonlyMap<string, LinkTags>,
   colorByTag: ReadonlyMap<string, TagColorName>,
   tagNameById: ReadonlyMap<string, string>,
 ): string {
@@ -40,8 +43,8 @@ export function linkTintCss(
     const color = colorByTag.get(name)
     add(id, color === undefined || color === LINK_UNTINTED ? null : tagTintVar(color))
   }
-  for (const { blockId, tags } of tagged) {
-    if (tagNameById.has(blockId)) continue
+  for (const [blockId, tags] of tagged) {
+    if (tags === null || tags.length === 0 || tagNameById.has(blockId)) continue
     const tints: string[] = []
     for (const tag of tags) {
       const color = colorByTag.get(tag)
