@@ -288,6 +288,29 @@ against EA5's runs (the ledger has the tables, under E9, E10 and E11):
   day, each write reading its References and Related again as new objects
   (a7dddda4, below).
 
+**Measured again 2026-10-24**, with the questions' answers built (As built
+§8), the probe at e854c142 on the same four workspaces (`<size>-ea6d`,
+against the first run's; the ledger has them, under E9, E11 and E2):
+
+- **A tag's page** in 39 calls and 18 round trips where it made 1,639 in
+  223, 0.42 s at 100k where 0.65 s. **A day** in 34 calls at every size,
+  where its References' entries made it 42 / 74 / 114 / 194 as the years
+  grew.
+- **Cmd+Opt+→** in 5 round trips where it took 363, its 976 calls the
+  same; it renders 17,487 components where 13,474, its felt time the same.
+  The ledger asks why.
+- **A row's gestures** render a third to a half of what they rendered: at
+  100k a new row 535 where 1,418, Tab 888 where 1,805, a typed word 84
+  where 367, an undo 699 where 1,868. Tab and Shift+Tab are felt in their
+  travel's half second at every size again, where the first build of §8
+  took 1.1 s at 6k and 25k.
+- **The Library** in 0.85 s at 100k where 1.06 s, its facts capped.
+- **Found beside**: the graph's membership, read whole 400 ms after the
+  caret settles in any row, 158 to 248 ms of the main process at 100k
+  (the ledger's E16); and Tab moving its row only after three calls in
+  turn, its first commit 55 ms after the counters' reset at 100k where 15
+  at 6k (the ledger's To check). Neither is EA6's.
+
 ## Order
 
 Seven commits, each with its tests, and the e2e suite after each from the
@@ -685,3 +708,77 @@ The first part of §3; what is left of it closes this section.
   read, and Questions 2 and 3. EA6 stays open in the roadmap until they
   are answered or built.
 
+
+### 8. The questions' answers, and the rest of §3 (2026-10-24)
+
+- **The kept counts go to EA8** (Question 2): the refactor plan's EA8 holds
+  both tables, and EA6 builds neither.
+- **A long list's facts** (Question 4, 1e463837): a list's read gives its
+  facts to its first 500 rows in the order its view shows them
+  (`ROW_FACTS_CAP`, by the ranks `placeInView` gives), and a row past them
+  reads its own as it mounts. On the 100k workspace, by a script: the facts
+  cost 0.37 ms for 100 rows, 1.7 ms for 500, 3.8 ms for 1,000 and 167 ms for
+  the Library's 27,891, and the Library's read takes 333 ms where it took
+  493.
+- **An entry is a row** (04ba72df): References' sections, inverse
+  relations, unlinked mentions, Related and a tag's page make their rows
+  what a node's own list makes them (`completeRows`): each block whole, its
+  tags, renderings and placement mark, then the counts, clone mark and
+  facts, in one batch a list. A "Cloned in" entry carries its parent as
+  such a row. A search clause's target keeps a row that reads its own,
+  since nothing lands on it. `row-facts.test.ts` holds every entry to the
+  reads its row would make, and `change-sets.test.ts` each entry's row to
+  the kinds that land it.
+- **A search's results read their own facts until EA8.** 04ba72df completed
+  them too, and the probe priced it (`<size>-ea6c`): every search node on
+  screen runs again at every change set until EA8, a save while typing
+  included, and listing up to 1,000 rows each (200 by default), it made
+  each write cost every row it lists. The cost stood on what a real outline
+  can put on screen, any number of search nodes at their limit, so the
+  window's search went back to its rows reading their facts as they mount,
+  once; EA8 lands a search's change in place, where its rows can come whole.
+- **A link's tint comes with its row's read** (Question 3, fd4d071a,
+  2978b28a). Each row's facts carry the nodes its text links to, with their
+  tags (`RowFacts.links`), null for one in the trash or gone; each row holds
+  them while it shows (`lib/link-tags.ts`), and the stylesheet names the
+  nodes held. The map reads a list again, or a list of entries, whose rows
+  link to a node retagged, trashed or restored (`relinkedBy`), and drops a
+  read-ahead holding such a row. A link no row holds has its node's tags
+  read once it shows (`LinkTints` watches the document, `get_link_tags`),
+  and again when a change set names that node (`tags:<id>`, `trash`); a pick
+  in the @ menu brings its node's own. `list_tagged_blocks` and the whole
+  list's stylesheet went. The change-set test found the restore: a row's
+  facts left out a target in the trash, so no window knew to read the row
+  again when it came back. `e2e/link-tints.spec.ts` holds the first paint,
+  a tag taken and lost, a trash and a restore, and a row past the first
+  500; with the map's rule and the read for unheld links switched off,
+  three of its four cases fail.
+- **An open row's own reads join the batch** (Question 5, 1bd66fd8): its
+  tags, whether it can be ticked, its inverse relations, its tags' fields
+  and whether it is in the trash, beside the block, fields, counts and
+  lists the batch carried since 2026-10-16.
+- **An entry renders again only when it changed** (12943d63): a list of
+  entries read again keeps the object of every entry as it was
+  (`keepUnchanged`, `keepUnchangedReferences`), in References, unlinked
+  mentions, Related, a tag's page and inverse relations, and the entry
+  components are memoized on it, their siblings compared by their places.
+- **A row a change set names is read alone** (8a7e2003): the landing reads
+  it (`getChildUnder`) and puts it into its list as shown, where no view
+  orders the list, no block shows in it twice, and it is neither the roots
+  nor the Library; typing's save reads no list. A list named, one a view
+  orders, or one whose rows link to a node retagged, trashed or restored is
+  read whole. A row its list brought without facts stays without them.
+- **A row's gestures answer at once, and land once** (your rule of
+  2026-10-24: "basic interaction with a row (tab, shift+tab, typing, etc.)
+  MUST always feel instantaneous"). The probe found Tab and Shift+Tab felt
+  in 1.1 s at 6k and 25k where they took 0.5 s: References, its entries now
+  carrying their facts, read an entry changed by the edit and landed it with
+  a second row travel, so every row measured and sprang again after the
+  edit's own commit. References lands with travel only when an entry
+  comes, goes or moves; an entry changed in place lands still. The probe
+  now records each gesture's first and last commit beside its felt time,
+  so a row's answer and anything landing after it show as numbers.
+- **Not done**: whether a row can be ticked joining its facts, which
+  Question 5's answer named. Its reads cross with the batch now, and as a
+  fact it would need the landing to read a list again for a row's place
+  and for the tags' task settings.

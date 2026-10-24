@@ -555,7 +555,7 @@ property test holds the links table equal to a scan of every text.
   the one failure the calendar drag, which passed 3 of 3 alone. The numbers
   are in the ledger, under E2.
 
-### EA6 — Every write says what it changed (L)
+### EA6 — Every write says what it changed (L) (✅ shipped 2026-10-24)
 
 Takes E11, E9, E10, and E2's whole lists. Planned 2026-10-23 in
 [`ea6-every-write-says-what-it-changed.md`](./ea6-every-write-says-what-it-changed.md).
@@ -621,14 +621,36 @@ a7dddda4), detailed in its plan's As built:
   (0.64 s where 2.98 s), opening a row 22 renders where 1,257. The Library
   grew, its read bringing all 27,891 rows' facts at 100k (0.82 to 1.08 s).
   The numbers are in the ledger, under E9, E10 and E11.
-- **Left, its plan's questions answered 2026-10-24**: the kept counts go
-  to EA8 (Question 2); the links' tints come from the reads, and the file
+- **Its plan's questions answered 2026-10-24**: the kept counts go to
+  EA8 (Question 2); the links' tints come from the reads, and the file
   nodes, the clippings and the days stay whole lists (Question 3); a long
-  list brings the facts of its first rows until EA10 (Question 4). To
-  build: those two, References' entries bringing their facts, its and
-  Related's entries rendering only when they change (a write under a day
-  renders its 20 entries three or four times at 100k), and the open rows'
-  lists in the page's read.
+  list brings the facts of its first rows until EA10 (Question 4); an open
+  row's own reads cross in each turn's batch (Question 5).
+
+**Finished 2026-10-24** (1e463837, 04ba72df, fd4d071a, 1bd66fd8,
+12943d63, 8a7e2003; after its second probe, bd833ac7 and e6e03c5c):
+
+- **A long list's facts** go to its first 500 rows in the order its view
+  shows them, and a row past them reads its own.
+- **Entries are rows**: References, inverse relations, unlinked mentions,
+  Related and a tag's page bring each row whole with its facts
+  (`completeRows`). A search's results read theirs as they mount until
+  EA8, since every search node on screen runs again at every change set.
+- **A link's tint** comes with its row's read; the tagged blocks' whole
+  list and its stylesheet went.
+- **An open row's reads** cross in the batch; an entry renders again only
+  when it changed; a row a change set names is read alone; References
+  lands an entry changed in place with no row travel, after the probe found
+  Tab and Shift+Tab felt in 1.1 s at 6k and 25k.
+- **Measured again** at the four sizes: a tag's page in 39 calls where
+  1,639 (0.42 s at 100k where 0.65 s), a day in 34 at every size where it
+  grew to 194, Cmd+Opt+→ in 5 round trips where 363, a row's gestures in a
+  third to a half of their renders, Tab and Shift+Tab in their travel's
+  half second. Cmd+Opt+→ renders a third more, in the same time, which the
+  ledger asks about. The probe found two costs outside EA6: the graph's
+  membership read whole at every row the caret settles in (E16), and Tab
+  moving its row after three calls in turn (the ledger's To check). The
+  e2e suite passed 710 of 710 before its two follow-ups.
 
 ### EA7 — The CRDT, measured (M)
 

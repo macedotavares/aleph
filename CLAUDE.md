@@ -195,7 +195,12 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   (`src/lib/land-changes.ts`, in `DataVersion`), with the edit that made them: a hook
   that shows something new subscribes to the topics the map notifies, says what a
   list of entries shows (`useShowBlocks`), and registers with the window's check
-  (`useShownCheck`, `lib/shown-check.ts`), which the e2e harness runs.
+  (`useShownCheck`, `lib/shown-check.ts`), which the e2e harness runs. A list's
+  rows bring what they draw (`RowFacts`: their counts, fields, own list and the tags
+  of the nodes their links point at), so a row reads nothing as it mounts: a new read
+  that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
+  holds each fact to the read it replaces; a row with no list, and a search's results
+  until EA8, read their own.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
   opens the kept index with no load; a new build rebuilds the index from the file. A
   file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):
