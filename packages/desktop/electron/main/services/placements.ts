@@ -382,7 +382,9 @@ export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
  * lists, its Library entry and its pin (`batchUnlistedPlacements`). Mark
  * each row a clone or not, by the rule
  * above. The raw placement count is left alone: structure and cleanup still
- * see every placement.
+ * see every placement. Gives each row its facts too, unless `facts` is
+ * `later`: a list a view orders gives them in its order (`getChildren`),
+ * with the Library entries and pins this returns.
  */
 export function finishRows<
   T extends {
@@ -394,7 +396,7 @@ export function finishRows<
     isClone?: boolean
     facts?: RowFacts
   },
->(ctx: Ctx, rows: T[]): void {
+>(ctx: Ctx, rows: T[], facts: 'now' | 'later' = 'now'): ReadonlyMap<string, number> {
   const ids = rows.map((r) => r.block.id)
   const mentions = batchCountBlockMentions(ctx, ids)
   const unlisted = batchUnlistedPlacements(ctx, ids)
@@ -409,7 +411,8 @@ export function finishRows<
   }
   // The places an edit reaches and the fields, for the row to draw with
   // the rest (EA6): it reads nothing for itself as it mounts.
-  attachRowFacts(ctx, rows, unlisted)
+  if (facts === 'now') attachRowFacts(ctx, rows, unlisted)
+  return unlisted
 }
 
 /**
@@ -515,11 +518,27 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   // path; with hundreds of children the saving is the user-visible
   // difference between row data appearing progressively and landing in one
   // frame.
-  finishRows(ctx, items)
+  const unlisted = finishRows(ctx, items, 'later')
   // Each row's own view, for its chip; and this list in its parent's view
   // (V1, docs/plans/views.md), still in your order.
   attachViews(ctx.db, items.map((i) => i.block))
-  return parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
+  const shown = parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
+  // The facts in the order the list shows its rows, so a long list's first
+  // rows carry them (`ROW_FACTS_CAP`).
+  attachRowFacts(ctx, inShownOrder(shown), unlisted)
+  return shown
+}
+
+/**
+ * `rows` in the order their list shows them: by the rank its view gave each
+ * (`placeInView`), which runs from 0 to their number, or as they are. The
+ * list itself keeps your order.
+ */
+function inShownOrder(rows: BlockWithPlacement[]): BlockWithPlacement[] {
+  if (rows.length === 0 || rows[0]!.view === undefined) return rows
+  const out = new Array<BlockWithPlacement>(rows.length)
+  for (const row of rows) out[row.view!.rank] = row
+  return out
 }
 
 /**

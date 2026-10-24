@@ -8,12 +8,15 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { SCENARIOS, SOURCE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
+import { generateKeyBetween } from '@aleph/shared'
+import { HOME, SCENARIOS, SOURCE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { getBlockProperties, getPlaceCount } from './blocks.js'
+import { createBlock, getBlockProperties, getPlaceCount } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getChildren, getChildrenOf } from './placements.js'
+import { ROW_FACTS_CAP } from './row-facts.js'
+import { setBlockView } from './views.js'
 import { countTasks } from '../../../src/lib/task.js'
 
 let dir: string
@@ -81,4 +84,24 @@ describe("a row's facts are the reads they replace", () => {
     }
     expect([...seen].sort()).toEqual(['held', 'none', 'shown'])
   }, 120_000)
+})
+
+describe("a long list's facts", () => {
+  it('come with its first rows in the order its view shows them, and the rest read their own', () => {
+    const ctx = ctxOf()
+    const list = createBlock(ctx, 'A long list', null, HOME, 'zz').block.id
+    let key: string | null = null
+    for (let i = 0; i < ROW_FACTS_CAP + 20; i++) {
+      key = generateKeyBetween(key, null)
+      createBlock(ctx, `row ${String(i).padStart(4, '0')}`, null, list, key)
+    }
+    setBlockView(ctx, list, { sort: { by: 'text', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+    const rows = getChildren(ctx, list)
+    expect(rows.length).toBe(ROW_FACTS_CAP + 20)
+    // The list keeps your order; its view shows the last row made first.
+    const shown = [...rows].sort((a, b) => a.view!.rank - b.view!.rank)
+    expect(shown[0]!.block.content).toBe(`row ${String(ROW_FACTS_CAP + 19).padStart(4, '0')}`)
+    expect(shown.slice(0, ROW_FACTS_CAP).every(r => r.facts !== undefined)).toBe(true)
+    expect(shown.slice(ROW_FACTS_CAP).every(r => r.facts === undefined)).toBe(true)
+  })
 })

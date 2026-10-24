@@ -17,6 +17,16 @@ import { schemaList } from './views.js'
 const IN = 'IN (SELECT value FROM json_each(?))'
 
 /**
+ * How many of a list's rows carry their facts, in the order it shows them
+ * (EA6, Question 4): more than a window draws, for 1.7 ms of a read at
+ * 100,000 blocks. A row past them reads its own as it mounts, as every row
+ * did before EA6, so the Library's 27,891 rows there read no facts they
+ * won't draw (167 ms for all of them). EA10's windows read the rows in
+ * view, and take the cap out.
+ */
+export const ROW_FACTS_CAP = 500
+
+/**
  * Each block's fields, as its bullet reads them from `getBlockProperties`:
  * `held` when a field of it holds a value, `shown` when a tag of it binds a
  * live field and none holds one, `none` else. Two statements and one per
@@ -85,15 +95,17 @@ export function batchChildFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
 }
 
 /**
- * Give each row its facts. `unlisted` is each block's Library entry and pin,
- * which `finishRows` counted for its reference count; a row that doesn't
- * carry its value renderings (a References entry) has them counted here.
+ * Give each row its facts, the first `ROW_FACTS_CAP` of `rows` in their
+ * order. `unlisted` is each block's Library entry and pin, which
+ * `finishRows` counted for its reference count; a row that doesn't carry
+ * its value renderings (a References entry) has them counted here.
  */
 export function attachRowFacts(
   ctx: Ctx,
-  rows: Array<{ block: { id: string }; placementCount: number; propValueRefCount?: number; facts?: RowFacts }>,
+  all: Array<{ block: { id: string }; placementCount: number; propValueRefCount?: number; facts?: RowFacts }>,
   unlisted: ReadonlyMap<string, number>,
 ): void {
+  const rows = all.length > ROW_FACTS_CAP ? all.slice(0, ROW_FACTS_CAP) : all
   if (rows.length === 0) return
   const ids = rows.map(r => r.block.id)
   const fields = batchFieldFacts(ctx, ids)

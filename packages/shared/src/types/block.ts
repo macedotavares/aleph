@@ -234,7 +234,8 @@ export interface BlockWithPlacement {
   heldIn?: ValueHolder
   // What the row draws besides, brought by its list's read (EA6), so the
   // row reads nothing for itself as it mounts. Absent on rows built
-  // elsewhere, which read them.
+  // elsewhere, and on a long list's rows past its first
+  // (`ROW_FACTS_CAP`), which read them.
   facts?: RowFacts
 }
 
