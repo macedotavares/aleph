@@ -96,6 +96,43 @@ test('Cmd+Backspace deletes to the start of the line; Cmd+Shift+Backspace delete
   }
 })
 
+// Filed 2026-10-24, from your Inbox: at the end of a wrapped row's first
+// line, ↓ jumped to the row below. The end of a line and the start of the
+// next are one place in the text, and measured by the character after it,
+// the caret read as on the second line, the last of a two-line row.
+const TWO = `Two lines ${'words that run on '.repeat(8)}end`
+
+test("↓ at the end of a two-line row's first line goes to its second line, and ↑ from there leaves it", async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Above
+*** ${TWO}
+*** Below
+`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Two lines').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    expect((await caret(page)).lines).toBe(2)
+    // Cmd+→: the caret at the end of the first line, where the second starts.
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(async () => (await caret(page)).text).toBe(TWO)
+    expect((await caret(page)).line).toBe(1)
+
+    // Back at the first line's end, ↑ leaves the row: it is the first line.
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Meta+ArrowRight')
+    expect((await caret(page)).text).toBe(TWO)
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(async () => (await caret(page)).text).toBe('Above')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Cmd+Backspace at the start of a row joins it to the row above', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws

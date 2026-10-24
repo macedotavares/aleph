@@ -9,6 +9,8 @@
 // the end of a text node): a collapsed range reports no box beside a pill,
 // and at a soft wrap it can report either line.
 
+import { drawnLineAt } from './caret-drawn-line.js'
+
 const ZWSP = '​'
 
 interface Bounds { top: number; bottom: number }
@@ -58,6 +60,25 @@ function pointRect(node: Node, offset: number): DOMRect | null {
   return sideRect(node, offset, 'after') ?? sideRect(node, offset, 'before')
 }
 
+/**
+ * A zero-width box at the caret in `el`, on the line it shows. At a soft
+ * wrap the character after the caret starts the next line and the one
+ * before it ends the line above, and the caret is drawn on one of them by
+ * what moved it (`useDrawnCaret`): measured by the character after alone, a
+ * caret at the end of a row's first line read as on its second, and ↓ left
+ * a two-line row from its first line (your Inbox, 2026-10-24).
+ */
+function caretRect(el: HTMLElement, node: Node, offset: number): DOMRect | null {
+  const after = sideRect(node, offset, 'after')
+  const before = sideRect(node, offset, 'before')
+  if (!after || !before) return after ?? before
+  const drawn = drawnLineAt(el, node, offset)
+  if (drawn === null) return after
+  const mid = (drawn.top + drawn.bottom) / 2
+  const away = (b: DOMRect) => Math.abs(b.top + b.height / 2 - mid)
+  return away(before) < away(after) ? before : after
+}
+
 /** The top of the editor's first line and the bottom of its last. */
 function lineBounds(el: HTMLElement): Bounds | null {
   const r = document.createRange()
@@ -82,7 +103,7 @@ function onLine(b: DOMRect, bounds: Bounds, line: 'first' | 'last'): boolean {
 export function caretLine(el: HTMLElement): { first: boolean; last: boolean; x: number } | null {
   const sel = window.getSelection()
   if (!sel?.focusNode || !el.contains(sel.focusNode)) return null
-  const caret = pointRect(sel.focusNode, sel.focusOffset)
+  const caret = caretRect(el, sel.focusNode, sel.focusOffset)
   const bounds = lineBounds(el)
   if (!caret || !bounds) return null
   return { first: onLine(caret, bounds, 'first'), last: onLine(caret, bounds, 'last'), x: caret.left }

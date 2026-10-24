@@ -9,6 +9,7 @@ import {
   type CaretIntent,
   type CaretPlaces,
 } from '../lib/drawn-caret.js'
+import { noteDrawnLine } from '../lib/caret-drawn-line.js'
 
 // Keys that move nothing alone: they leave the line a gesture chose.
 const MODIFIERS = new Set(['Shift', 'Meta', 'Control', 'Alt', 'CapsLock', 'Fn'])
@@ -118,6 +119,7 @@ export function useDrawnCaret(): void {
       mutations.disconnect()
       drawnOn = null
       last = null
+      noteDrawnLine(null)
       off()
     }
 
@@ -189,6 +191,7 @@ export function useDrawnCaret(): void {
       if (!found) {
         off()
         last = null
+        noteDrawnLine(null)
         return
       }
       const elTop = el.getBoundingClientRect().top
@@ -211,6 +214,7 @@ export function useDrawnCaret(): void {
       if (!box) {
         off()
         last = null
+        noteDrawnLine(null)
         return
       }
       delete caret.dataset.off
@@ -219,6 +223,8 @@ export function useDrawnCaret(): void {
         return
       }
       last = { position: found.position, box, elTop }
+      // The line it shows, for the keys that read it (`caretLine`).
+      noteDrawnLine({ ...found.position, top: box.top - elTop, height: box.height })
     }
 
     // The frame is asked for once the code that caused the change has run.
