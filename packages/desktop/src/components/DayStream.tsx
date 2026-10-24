@@ -677,7 +677,7 @@ function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'tod
   const append = useCallback(async () => {
     const last = items[items.length - 1]?.placement.position ?? null
     const added = await localDataService.createBlock('', null, day.blockId, generateKeyBetween(last, null))
-    bump([`children:${day.blockId}`])
+    bump()
     ctx.requestFocus(added.block.id)
   }, [items, day.blockId, bump, ctx])
   const type = useCallback((char: string) => {
@@ -720,6 +720,7 @@ const EmptyDay = memo(function EmptyDay({ iso, today, refresh }: EmptyDayProps) 
     const path = await localDataService.getOrCreateDate(y, m, d)
     const added = await localDataService.createBlock('', null, path.dayId, generateKeyBetween(null, null))
     await refresh()
+    // The day is new: its list, and its month's, mount in the commit.
     bump([`children:${path.monthId}`, `children:${path.dayId}`])
     ctx.requestFocus(added.block.id)
   }, [iso, refresh, bump, ctx])

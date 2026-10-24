@@ -22,12 +22,6 @@ import type { ChangeSet } from '@aleph/shared'
  */
 export interface BridgeBumpOptions {
   lazy?: boolean
-  /**
-   * A write's side effect, named by the service layer (`touchesLibrary`):
-   * its topics refresh now, and what the write changed waits for the edit's
-   * own bump, which lands it with the edit's caret and travel, in one commit.
-   */
-  alongside?: boolean
 }
 
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BridgeBumpOptions) => void
@@ -50,14 +44,6 @@ export function setBumpBridge(next: LandingBridge | null): void {
 /** An edit is done: land what its writes changed, with `topics`. */
 export function bridgeBump(topics?: string[], options?: BridgeBumpOptions): void {
   bridge?.bump(topics, undefined, options)
-}
-
-/**
- * A write's side effect, from the service layer: `topics` refresh now, and
- * the change sets wait for the edit's own bump (`alongside`).
- */
-export function bridgeRefresh(topics: string[], options?: BridgeBumpOptions): void {
-  bridge?.bump(topics, undefined, { ...options, alongside: true })
 }
 
 /** Notify topics without landing anything. */
@@ -117,12 +103,6 @@ export function resetHeard(): void {
  * Bumped by every call that can make or unmake one.
  */
 export const PROPERTY_DEFINITIONS_TOPIC = 'property-definitions'
-
-/**
- * The tag colour map (`TagColorsContext`). A change to the tags' settings
- * lands it (`TAG_SETTINGS_TOPIC`); the picker bumps this one for immediacy.
- */
-export const TAG_COLORS_TOPIC = 'tag-colors'
 
 /**
  * The tags' settings (EA6): colours, lineage, task settings, the tag a

@@ -654,17 +654,11 @@ export function useOutlinerDnD({
       let newParentPlacementId = target.newParentPlacementId
       let insertBeforePlacementId = target.insertBeforePlacementId
       // The list the clone sat in, where the wrapper now sits.
-      let wrapperHostTopic: string | null = null
-      let wrappedNodeTopic: string | null = null
       if (newParentPlacementId !== null && await localDataService.isClonePlacement(newParentPlacementId)) {
         const wrapper = await recordReifyPlacementToWrapper(newParentPlacementId, newParentId)
-        // A wrapper with rows under it is no place of the node: its other
-        // rows ask the clone rule again.
-        wrappedNodeTopic = `block:${newParentId}`
         newParentId = wrapper.block.id
         newParentPlacementId = wrapper.placement.id
         insertBeforePlacementId = null
-        wrapperHostTopic = `children:${wrapper.placement.parentId ?? 'null'}`
       }
 
       const oldByPlacement = new Map<string, { parentId: string; pos: string }>()
@@ -715,14 +709,10 @@ export function useOutlinerDnD({
       }
 
       // The host opens before the lists refresh, so its rows arrive in the
-      // same commit as the source list's (DataVersion's one-commit rule).
+      // same commit as the source list's (DataVersion's one-commit rule):
+      // its list mounts in the commit, and the rest is the change set's.
       if (newParentPlacementId) collapseRef.current.ensureExpanded(newParentPlacementId)
-      const topics = new Set<string>()
-      topics.add(`children:${newParentId}`)
-      if (wrapperHostTopic !== null) topics.add(wrapperHostTopic)
-      if (wrappedNodeTopic !== null) topics.add(wrappedNodeTopic)
-      for (const p of state.startParentBlockIds) topics.add(`children:${p}`)
-      bump([...topics])
+      bump([`children:${newParentId}`])
       if (state.draggedBlockIds[0]) {
         outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
       }

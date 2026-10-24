@@ -398,7 +398,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     const save = () => {
       const query = draftToQuery(draft, id => keyById.current.get(id))
       localDataService.setSearchQuery(blockId, query).then(() => {
-        bump([`search:${blockId}`])
+        bump()
       })
     }
     pendingSave.current = save

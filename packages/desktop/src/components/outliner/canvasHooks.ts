@@ -648,7 +648,6 @@ export function useSelectionActions(
       if (rows.length === 0) return
       const keys = selectedIdsRef.current
       const touched = new Set<string>()
-      const nodes = new Set<string>()
       const lists = listCache()
       const cloneChecks = new Map<string, Promise<boolean>>()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
@@ -674,9 +673,6 @@ export function useSelectionActions(
               cloneChecks.set(target.placement.id, isClone)
             }
             if (await isClone) {
-              // A wrapper with a child is no place of the node: its other
-              // rows ask the clone rule again.
-              nodes.add(target.block.id)
               target = await recordReifyPlacementToWrapper(
                 target.placement.id,
                 target.block.id,
@@ -694,7 +690,8 @@ export function useSelectionActions(
             touched.add(parentId).add(target.block.id)
           }
         })
-        bump([...[...touched].map((id) => `children:${id}`), ...[...nodes].map((id) => `block:${id}`)])
+        // The rows they went under open in the commit: their lists are read with it.
+        bump([...touched].map((id) => `children:${id}`))
       })
     }
 
@@ -746,7 +743,7 @@ export function useSelectionActions(
             await maybeCollapseWrapper(e.parentId, e.parentPlacementId, e.grandparentId, bump)
           }
         })
-        bump([...touched].map((id) => `children:${id}`))
+        bump()
       })
     }
 
@@ -770,7 +767,7 @@ export function useSelectionActions(
             touched.add(parentId)
           }
         })
-        bump([...touched].map((id) => `children:${id}`))
+        bump()
         clear()
       })
     }
@@ -800,6 +797,7 @@ export function useSelectionActions(
           await recordSetTaskState(blockId, state, next).catch(() => {})
         }
       }, null)
+      bump()
     }
 
     // Cmd+D on a selection (docs/plans/rows-on-the-clipboard.md): copies of

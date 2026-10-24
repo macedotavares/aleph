@@ -510,7 +510,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     } catch {
       return
     }
-    bridgeBump([`children:${hostId}`, `block:${hostId}`])
+    // The host opens to show it: its list mounts with the landing.
+    bridgeBump([`children:${hostId}`])
     onClipped?.()
     // Its mark, at once.
     setClippings(prev => [...prev, { id: made.block.id, passage: made.block.content, place: selected.place }])

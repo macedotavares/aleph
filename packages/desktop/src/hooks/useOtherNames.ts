@@ -25,7 +25,7 @@ export function useOtherNames(blockId: string) {
   const setNames = useCallback(
     async (next: string[], renamed: NameRename[] = []) => {
       await localDataService.setOtherNames(blockId, next, renamed)
-      bump([`block:${blockId}`])
+      bump()
     },
     [blockId, bump],
   )

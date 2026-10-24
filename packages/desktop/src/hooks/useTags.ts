@@ -52,18 +52,9 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
       if (!tag || blockId === null) return null
       await localDataService.addTag(blockId, tag)
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))
-      // `children:` covers Stage 2's template-seeding side-effect (the
-      // tag's default-content tree gets deep-copied onto this block
-      // when the target was empty); without it, the new children only
-      // appear after a full reload. `properties:` covers the fields the
-      // tag gives the block, read from its schema.
-      bump([
-        `children:${blockId}`,
-        `properties:${blockId}`,
-        // Refresh the tag's "Tagged blocks" listing so the freshly
-        // tagged block appears there without a manual reload.
-        `blocks-by-tag:${tag}`,
-      ])
+      // Its change set lands the rest: the tag's template copied onto the
+      // block, the fields the tag gives it, the tag's page.
+      bump()
       return tag
     },
     [blockId, bump],
@@ -74,7 +65,7 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
       if (blockId === null) return
       await localDataService.removeTag(blockId, tag)
       setTags((prev) => prev.filter((t) => t !== tag))
-      bump([`properties:${blockId}`, `blocks-by-tag:${tag}`])
+      bump()
     },
     [blockId, bump],
   )

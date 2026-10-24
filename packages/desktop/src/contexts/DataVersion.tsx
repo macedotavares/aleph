@@ -39,12 +39,6 @@ export interface BumpOptions {
    * levels down, once a move, 75 reads and two seconds (2026-10-10).
    */
   lazy?: boolean
-  /**
-   * A write's side effect, named by the service layer (`touchesLibrary`):
-   * its topics refresh, and the change sets wait for the edit's own bump,
-   * which lands them in its commit with its caret and travel.
-   */
-  alongside?: boolean
 }
 type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 
@@ -211,16 +205,48 @@ const OWN_PAUSE_MS = 100
 /** Another window's change sets land once its writes pause this long (W1). */
 const OTHER_PAUSE_MS = 50
 
-/** What a landing brings: the caller's lists, and how its edit lands. */
+/**
+ * What a landing brings: the lists its edit names (read wherever they are,
+ * since a row the edit opens mounts its list in the commit), those it names
+ * lazily (read only where on screen), and how its edit lands.
+ */
 interface Caller {
   lists: string[]
-  lazy: boolean
+  lazyLists: string[]
+  others: string[]
   travel: boolean
   still: string[]
   swapped: SwappedPlacement[]
+  after: Array<() => void>
 }
 
-const NO_CALLER: Caller = { lists: [], lazy: true, travel: true, still: [], swapped: [] }
+const NO_CALLER: Caller = { lists: [], lazyLists: [], others: [], travel: true, still: [], swapped: [], after: [] }
+
+/** The history's steps, as a landing waits for them (`historyStore`); tests pass their own. */
+interface Steps {
+  /** A step is open: its writes are under way. */
+  open: () => boolean
+  /** Hear each step close. Returns the unsubscribe. */
+  onClose: (fn: () => void) => () => void
+}
+
+const HISTORY_STEPS: Steps = {
+  open: () => historyStore.isBatching(),
+  onClose: (fn) => historyStore.onStepClosed(fn),
+}
+
+/** Two bumps made inside one step, as the one that lands when it closes. */
+function mergeCallers(a: Caller, b: Caller): Caller {
+  return {
+    lists: [...new Set([...a.lists, ...b.lists])],
+    lazyLists: [...new Set([...a.lazyLists, ...b.lazyLists])],
+    others: [...new Set([...a.others, ...b.others])],
+    travel: a.travel || b.travel,
+    still: [...new Set([...a.still, ...b.still])],
+    swapped: [...a.swapped, ...b.swapped],
+    after: [...a.after, ...b.after],
+  }
+}
 
 export const DataVersionContext = createContext<DataVersionContextValue>({
   subscribe: () => () => {},
@@ -243,7 +269,7 @@ export function DataVersionProvider({
   children,
   fetchLists = (ids) => localDataService.getChildrenOf(ids),
   answered = answeredUpTo,
-  editing = () => historyStore.isBatching(),
+  steps = HISTORY_STEPS,
 }: {
   children: React.ReactNode
   /** How lists are fetched; tests pass their own. */
@@ -251,11 +277,11 @@ export function DataVersionProvider({
   /** The last change set an answer named (`lib/ipc.ts`); tests pass their own. */
   answered?: () => number
   /**
-   * An edit's step is open (a history batch): its writes are under way, and
-   * a bump made inside it lands nothing of them yet, or the outline would
+   * An edit's open step (a history batch): its writes are under way, and a
+   * bump made inside it lands when the step closes, or the outline would
    * paint the edit half done.
    */
-  editing?: () => boolean
+  steps?: Steps
 }) {
   const versions = useRef(new Map<string, number>())
   const listeners = useRef(new Map<string, Set<() => void>>())
@@ -277,8 +303,10 @@ export function DataVersionProvider({
   fetchRef.current = fetchLists
   const answeredRef = useRef(answered)
   answeredRef.current = answered
-  const editingRef = useRef(editing)
-  editingRef.current = editing
+  const stepsRef = useRef(steps)
+  stepsRef.current = steps
+  // The bumps made inside the open step, as one.
+  const inStep = useRef<Caller | null>(null)
   // The change sets heard and not landed yet, in the order heard, and the
   // pauses after which they land by themselves.
   const queue = useRef<ChangeSet[]>([])
@@ -455,55 +483,66 @@ export function DataVersionProvider({
    * lands: the lists on screen they name read in one call per level, every
    * topic notified in one go.
    */
-  const land = useCallback((caller: Caller, afterNotify?: () => void, take = true) => {
-    const sets = take ? queue.current : []
-    if (take) {
-      queue.current = []
-      clearPauses()
-    }
+  const land = useCallback((caller: Caller) => {
+    const sets = queue.current
+    queue.current = []
+    clearPauses()
+    if (caller.others.length > 0) notify(caller.others)
+    const afterNotify = caller.after.length === 0 ? undefined : () => caller.after.forEach((fn) => fn())
     const changes = mergeChanges(sets)
     if (changes.all) {
       fetchAndNotify([...mountedLists.current.keys()], [GLOBAL_TOPIC], afterNotify, { global: true, travel: true, still: [], swapped: [], seqs: changes.seqs })
       return
     }
     const landing = sets.length === 0 ? { lists: [], topics: [] } : landingFor(changes, onScreen())
-    const callerKeys = caller.lazy ? caller.lists.filter((key) => mountedLists.current.has(key)) : caller.lists
-    const keys = [...new Set([...callerKeys, ...landing.lists])]
-    const listTopics = [...new Set([...caller.lists, ...landing.lists].map((key) => CHILDREN_PREFIX + key))]
+    const named = [...caller.lists, ...caller.lazyLists]
+    const keys = [...new Set([...caller.lists, ...caller.lazyLists.filter((key) => mountedLists.current.has(key)), ...landing.lists])]
+    const listTopics = [...new Set([...named, ...landing.lists].map((key) => CHILDREN_PREFIX + key))]
     // Rows travel where an edit moves them: a list it names, or one its
     // writes changed. A list read again for a row's text or counts moves
     // none, and every row re-renders on the travel topic.
-    const travel = caller.travel && (caller.lists.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
+    const travel = caller.travel && (named.length > 0 || landing.lists.some((key) => changes.lists.has(key)))
     const toNotify = [...new Set([...listTopics, ...(travel ? [ROW_TRAVEL_TOPIC] : []), ...landing.topics])]
     fetchAndNotify(keys, toNotify, afterNotify, { global: false, travel, still: caller.still, swapped: caller.swapped, seqs: changes.seqs })
-  }, [clearPauses, fetchAndNotify, onScreen])
+  }, [clearPauses, notify, fetchAndNotify, onScreen])
+
+  /** Land once the window has heard every change set the answers so far named. */
+  const landHeard = useCallback((caller: Caller) => {
+    const upTo = answeredRef.current()
+    if (heardSeq() >= upTo) land(caller)
+    else void whenHeard(upTo).then(() => land(caller))
+  }, [land])
 
   const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
     auditBump(topics)
     const named = topics ?? []
-    const others = named.filter(t => !t.startsWith(CHILDREN_PREFIX))
-    if (others.length > 0) notify(others)
+    const lists = [...new Set(named.filter(t => t.startsWith(CHILDREN_PREFIX)).map(t => t.slice(CHILDREN_PREFIX.length)))]
     const caller: Caller = {
-      lists: [...new Set(named.filter(t => t.startsWith(CHILDREN_PREFIX)).map(t => t.slice(CHILDREN_PREFIX.length)))],
-      lazy: options?.lazy === true,
+      lists: options?.lazy === true ? [] : lists,
+      lazyLists: options?.lazy === true ? lists : [],
+      others: named.filter(t => !t.startsWith(CHILDREN_PREFIX)),
       travel: options?.travel !== false,
       still: options?.still ?? [],
       swapped: options?.swapped ?? [],
+      after: afterNotify === undefined ? [] : [afterNotify],
     }
-    // A side effect refreshes what it names, and leaves the change sets to
-    // the edit's own bump; so does a bump inside an edit's open step (a
-    // helper's, a delete's in a selection's): the step's closing bump lands
-    // them all.
-    if (options?.alongside === true || editingRef.current()) {
-      land(caller, afterNotify, false)
+    // A bump inside an edit's open step (a helper's, each row's of a
+    // selection's delete) lands when the step closes, with every other made
+    // in it: the outline never paints the edit half done.
+    if (stepsRef.current.open()) {
+      inStep.current = inStep.current === null ? caller : mergeCallers(inStep.current, caller)
       return
     }
-    // The answers so far named change sets this window may not have heard
-    // yet: the edit lands with them, once they are here.
-    const upTo = answeredRef.current()
-    if (heardSeq() >= upTo) land(caller, afterNotify)
-    else void whenHeard(upTo).then(() => land(caller, afterNotify))
-  }, [notify, land])
+    landHeard(caller)
+  }, [landHeard])
+
+  // The step closed: what its bumps named lands, with its writes.
+  useEffect(() => steps.onClose(() => {
+    const caller = inStep.current
+    if (caller === null) return
+    inStep.current = null
+    landHeard(caller)
+  }), [steps, landHeard])
 
   const hear = useCallback((changes: ChangeSet, own: boolean) => {
     // A version of History in view reads from the version: closing it reads
@@ -522,7 +561,7 @@ export function DataVersionProvider({
     const fire = () => {
       pause.current = null
       if (queue.current.length === 0) return
-      if (editingRef.current()) pause.current = setTimeout(fire, ms)
+      if (stepsRef.current.open()) pause.current = setTimeout(fire, ms)
       else land(NO_CALLER)
     }
     if (pause.current !== null) clearTimeout(pause.current)

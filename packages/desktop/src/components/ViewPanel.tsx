@@ -50,14 +50,11 @@ function sortValue(view: BlockView): string {
 
 export function ViewPanel({
   blockId,
-  parentBlockId,
   anchorEl,
   trigger,
   onClose,
 }: {
   blockId: string
-  /** The list the block's own row sits in, whose chip on the row shows the view. */
-  parentBlockId: string | null
   anchorEl: HTMLElement | null
   /** The control that opened the panel, which a press then closes it from. */
   trigger?: HTMLElement | null
@@ -94,7 +91,7 @@ export function ViewPanel({
   const save = async (next: BlockView) => {
     setView(next)
     await localDataService.setBlockView(blockId, next)
-    bump([`children:${blockId}`, `block:${blockId}`, `search:${blockId}`, ...(parentBlockId ? [`children:${parentBlockId}`] : [])])
+    bump()
   }
 
   if (view === null || applicable === null) return null

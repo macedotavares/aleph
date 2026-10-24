@@ -83,7 +83,8 @@ export class RecordedLocalDataService implements LocalDataService {
     if (renamed.relPath === relPath) return renamed
     mirrorBlockTexts(renamed.touched, rebaseTextEdit)
     push({ kind: 'renameAsset', from: relPath, to: renamed.relPath, blocks: renamed.touched.map((t) => t.id) }, null)
-    bridgeBump(renamed.touched.map((t) => `block:${t.id}`))
+    // The texts it rewrote land with their change set.
+    bridgeBump()
     return renamed
   }
   openAsset(relPath: string) { return this.raw.openAsset(relPath) }
@@ -426,12 +427,6 @@ export class RecordedLocalDataService implements LocalDataService {
       ...(isReference !== undefined ? { isReference } : {}),
     }
     push(cmd, blockId)
-    // Bump the target block's topic so subscribers tracking its
-    // renderingCount (e.g. property-value cells deciding pill mode) see
-    // the new placement immediately. Without this, a value cell whose
-    // backing block just gained another rendering elsewhere stays in
-    // row mode until some unrelated view-change recomputes its count.
-    bridgeBump([`block:${blockId}`])
     return result
   }
 

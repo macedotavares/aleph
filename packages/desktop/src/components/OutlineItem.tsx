@@ -7,7 +7,6 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 're
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
-import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { listingRow } from '../lib/decoration.js'
@@ -714,7 +713,7 @@ function OutlineItemRow({
         const newPlacementId = await recordConvertToClone(rowKey, item.block.id, soleLink.id)
         // Refresh the parent so the row swaps from "wrapper W" to "clone of
         // X", one row to the user: it neither leaves nor arrives.
-        bump([`children:${parentBlockId}`, `block:${item.block.id}`], undefined, { swapped: [[rowKey, newPlacementId]] })
+        bump(undefined, undefined, { swapped: [[rowKey, newPlacementId]] })
       } catch {
         // Canonical missing/trashed — leave the wrapper alone rather than
         // throwing in an effect.
@@ -887,7 +886,7 @@ function OutlineItemRow({
               generateKeyBetween(prevSibling?.placement.position ?? null, placement.position),
             )
             await carryTask(created.block.id)
-            bump([`children:${parentBlockId}`])
+            bump()
             landIn(created.block.id)
             return
           }
@@ -895,7 +894,6 @@ function OutlineItemRow({
           // Save head to current block (DOM was already updated by useBlockEditor).
           if (head !== item.block.content) {
             await localDataService.updateBlock(item.block.id, head, null)
-            bump([`block:${item.block.id}`])
           }
 
           let newItem
@@ -931,13 +929,7 @@ function OutlineItemRow({
           landIn(newItem.block.id, 0)
           // A tail was on screen a moment ago, in this row: its new row
           // shows it at once, with no fade (lib/row-presence.ts).
-          bump(
-            hasChildren && !collapsed
-              ? [`children:${item.block.id}`]
-              : [`children:${parentBlockId}`],
-            undefined,
-            tail !== '' ? { still: [newItem.block.id] } : undefined,
-          )
+          bump(undefined, undefined, tail !== '' ? { still: [newItem.block.id] } : undefined)
         }, item.block.id)
       } finally {
         if (!landed) hold?.release()
@@ -1028,7 +1020,6 @@ function OutlineItemRow({
           const newCurrentContent = joinContent(head, textToContent(lines[0] ?? ''))
           if (newCurrentContent !== item.block.content) {
             await localDataService.updateBlock(item.block.id, newCurrentContent, null)
-            bump([`block:${item.block.id}`])
           }
 
           // Build the list of sibling contents for lines[1..N-1], with tail
@@ -1058,7 +1049,7 @@ function OutlineItemRow({
           }
 
           if (lastNewItemId) ctx.requestFocus(lastNewItemId)
-          bump([`children:${parentBlockId}`])
+          bump()
         }, item.block.id, contentToVisibleText(head).length)
       } finally {
         isProcessing.current = false
@@ -1153,13 +1144,9 @@ function OutlineItemRow({
   // canonical block.
   const turnSearchPlain = useCallback(async () => {
     await materializeSearchAsPlain(item.block.id)
-    bump([
-      `block:${item.block.id}`,
-      `children:${parentBlockId}`,
-      `children:${item.block.id}`,
-      `search:${item.block.id}`,
-    ])
-  }, [item.block.id, parentBlockId, bump])
+    // Its rows were a search's: its own list mounts in the commit.
+    bump([`children:${item.block.id}`])
+  }, [item.block.id, bump])
 
   // An empty row going away, on Backspace or blur: the delete the main
   // process decides, then the wrapper it may leave empty. A top-level
@@ -1208,7 +1195,7 @@ function OutlineItemRow({
       // A note is content too: a row holding one is kept.
       if (liveRenderingCount === 1 && !hasChildren && noteRef.current === '') {
         await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
-        bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+        bump()
       }
       if (prevInfo) {
         requestAnimationFrame(() => {
@@ -1492,7 +1479,7 @@ function OutlineItemRow({
       }, item.block.id)
       // Same reasoning as handleTab: block remounts under new parent.
       ctx.forcePendingFocus(item.block.id, caretCol)
-      bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
+      bump()
     } catch {
       // Refused by the main process (Template content stays in Template, a
       // definition stays in Properties): the bell.
@@ -1538,7 +1525,7 @@ function OutlineItemRow({
         newPos,
       )
       ctx.forcePendingFocus(item.block.id)
-      bump([`children:${parentBlockId}`])
+      bump()
     } catch {
       ringRowBell(divRef.current) // refused by the main process
     } finally {
@@ -1573,7 +1560,7 @@ function OutlineItemRow({
         newPos,
       )
       ctx.forcePendingFocus(item.block.id)
-      bump([`children:${parentBlockId}`])
+      bump()
     } catch {
       ringRowBell(divRef.current) // refused by the main process
     } finally {
@@ -1601,9 +1588,6 @@ function OutlineItemRow({
         parentBlockId,
         parentPlacementId,
         grandparentBlockId,
-        // The block's tags are local here (passed via item.tags / read
-        // into `tags`).
-        tags,
       })
       // The row above takes the caret at its end, as it does when Backspace
       // removes an empty row. Focus alone put it at the start, so the next
@@ -1617,7 +1601,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.block.content, rowKey, item.placement, parentBlockId, parentPlacementId, grandparentBlockId, ctx, tags, deleteRendering])
+  }, [item.block.id, item.block.content, rowKey, item.placement, parentBlockId, parentPlacementId, grandparentBlockId, ctx, deleteRendering])
 
   // "Remove this rendering". On a tree row that detaches the placement or
   // trashes the block; a value row removes the VALUE and leaves the block it
@@ -1710,7 +1694,6 @@ function OutlineItemRow({
     closeSelectionMention,
   } = useBlockEditor({
     blockId: item.block.id,
-    parentBlockId,
     initialContent: isTagBlock ? displayTagName(item.block.content) : item.block.content,
     divRef,
     // Tab, Shift+Tab and the two merges are deliberately NOT overridable:
@@ -1752,11 +1735,7 @@ function OutlineItemRow({
           // renders without a click — pairs with the `searchpanel:` key
           // prefix that opens the panel itself by default.
           ensureExpanded(rowKey)
-          bump([
-            `block:${item.block.id}`,
-            `children:${parentBlockId}`,
-            `search:${item.block.id}`,
-          ])
+          bump()
         }
       : undefined,
     // Cmd+Shift+Backspace inside the editor → "delete this instance".
@@ -1774,18 +1753,18 @@ function OutlineItemRow({
       else void handleEnter(code, '', { below: true })
     },
     onCodeEmptyBackspace: () => {
-      void unmakeEmptyCode(item.block.id).then(() => bump([`block:${item.block.id}`, `children:${parentBlockId}`]))
+      void unmakeEmptyCode(item.block.id).then(() => bump())
     },
     onCodePrefix: canBecomeCode
       ? async () => {
           await codeFromPrefix(item.block.id)
-          bump([`block:${item.block.id}`, `children:${parentBlockId}`])
+          bump()
         }
       : undefined,
     mentions: decoration.mentions,
   })
 
-  useAutoRenamePills(divRef, item.block.id, parentBlockId)
+  useAutoRenamePills(divRef, item.block.id)
 
 
   // Selection-mention: separate search filter from the locked label so the
@@ -1865,9 +1844,7 @@ function OutlineItemRow({
           }
         }, targets[0] ?? null)
         .then(() => {
-          for (const id of targets) {
-            bump([`tags:${id}`, `properties:${id}`, `children:${id}`])
-          }
+          bump()
           // A selection opens the rows a required field is missing on, and
           // leaves the caret. A link's target is not under this row: nothing.
           if (targets.length > 1) void openAfterTag(selectedPlacementRows(ctx.rows, targets, selectedIds), tag)
@@ -1892,7 +1869,7 @@ function OutlineItemRow({
       const link = divRef.current ? parseSoleLink(serializeEditorDOM(divRef.current)) : null
       if (link != null && link.id !== item.block.id) {
         await historyStore.batch('add-tag-to-link-target', () => localDataService.addTag(link.id, tag), link.id)
-        bump([`tags:${link.id}`, `properties:${link.id}`, `children:${link.id}`])
+        bump()
         return
       }
       promptRequired(await addTag(tag))
@@ -2048,7 +2025,7 @@ function OutlineItemRow({
         // char, offset 1). Append: `[link] x` (caret at end).
         const wrapperContent = reifiedPillContent(char, wrapper.block.content, side)
         await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
-        bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
+        bump()
         // Append: caret at end (after the typed char). Prepend: caret at
         // offset 1, right after the typed char and before the space.
         // Passing col through requestFocus folds the caret placement into
@@ -2126,7 +2103,7 @@ function OutlineItemRow({
       if (taskState !== null) await recordSetTaskState(row.block.id, null, 'todo')
       return row
     })
-    bump([`children:${parentBlockId}`])
+    bump()
     ctx.requestFocus(created.block.id)
   }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState])
   const noteSlot = note.show ? (
@@ -2285,7 +2262,7 @@ function OutlineItemRow({
       }
       void (async () => {
         await localDataService.updateBlock(item.block.id, removeAttachmentLink(editorLiveContent ?? liveBlockContent, path), null)
-        bump([`block:${item.block.id}`, `children:${parentBlockId}`])
+        bump()
       })()
     },
     [divRef, editorLiveContent, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow, figureOpen, figureKey, toggleCollapsedKey],
@@ -2335,7 +2312,7 @@ function OutlineItemRow({
   const viewSlot =
     item.block.view !== undefined && !collapsed && decoration.belowSlots.includes('children') && decoration.header !== true ? (
       <div className="row-view">
-        <ViewChip blockId={item.block.id} parentBlockId={parentBlockId || null} view={item.block.view} />
+        <ViewChip blockId={item.block.id} view={item.block.view} />
       </div>
     ) : undefined
   // The fields its list shows (`:SHOW:`), at the row's end: after its tags,
@@ -2652,7 +2629,7 @@ function OutlineItemRow({
       // A blank a step made (Enter, a field picked) and nobody used goes
       // with that step, so undo doesn't bring back an empty row.
       if (await historyStore.cleanUpCreation(item.block.id, rowKey, () => deleteEmptyRow(placement.position))) {
-        bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+        bump()
         return
       }
       // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
@@ -2661,7 +2638,7 @@ function OutlineItemRow({
       // here, the wrapper sits as a stale wrapper-with-no-children until the
       // next blur on the wrapper itself happens to re-fire convert_to_clone.
       await historyStore.batch('blur-auto-trash', () => deleteEmptyRow(placement.position), item.block.id)
-      bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+      bump()
       return
     }
     // Clone detection: if sole content is a block reference and no children, convert to clone.
@@ -2673,7 +2650,7 @@ function OutlineItemRow({
           // The swap is one row to the user (`lib/row-presence.ts`): the
           // old placement's row neither leaves nor the new one's arrives.
           const newPlacementId = await recordConvertToClone(rowKey, item.block.id, soleLink.id)
-          bump([`children:${parentBlockId}`], undefined, { swapped: [[rowKey, newPlacementId]] })
+          bump(undefined, undefined, { swapped: [[rowKey, newPlacementId]] })
           return
         } catch {
           // Referenced block may not exist or is trashed — skip conversion silently.
@@ -2688,7 +2665,7 @@ function OutlineItemRow({
         if (node !== null) {
           try {
             const newPlacementId = await recordConvertToClone(rowKey, item.block.id, node)
-            bump([`children:${parentBlockId}`], undefined, { swapped: [[rowKey, newPlacementId]] })
+            bump(undefined, undefined, { swapped: [[rowKey, newPlacementId]] })
             return
           } catch {
             // Refused (the parent holds the node already…): the row keeps the file.
@@ -2914,15 +2891,14 @@ function OutlineItemRow({
       !isSchemaContainerKind(item.block.kind),
     onKindChanged: () => {
       ensureExpanded(rowKey)
-      // The row reads its kind from the parent's list.
-      bump([`children:${parentBlockId}`])
+      // The row reads its kind from the parent's list, which its change set lands.
+      bump()
     },
     canDelete,
     onDelete: onDeleteRow,
     deleteLabel: rowGestures?.deleteLabel,
     offers: rowGestures?.menuOffers,
     editorRef: divRef,
-    parentBlockId,
     extraItems: menuChipRef.current
       ? [
           ...(menuExtras ?? []),

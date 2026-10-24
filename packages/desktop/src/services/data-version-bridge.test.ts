@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
-import { bridgeBump, bridgeHear, bridgeNotify, bridgeRefresh, heardSeq, resetHeard, setBumpBridge, whenHeard, type LandingBridge } from './data-version-bridge.js'
+import { bridgeBump, bridgeHear, bridgeNotify, heardSeq, resetHeard, setBumpBridge, whenHeard, type LandingBridge } from './data-version-bridge.js'
 
 function spyBridge(): LandingBridge & { bump: ReturnType<typeof vi.fn>; hear: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> } {
   return { bump: vi.fn(), hear: vi.fn(), notify: vi.fn() }
@@ -37,17 +37,6 @@ describe('data-version-bridge', () => {
     bridgeBump(['children:lib'], { lazy: true })
 
     expect(spy.bump).toHaveBeenCalledWith(['children:lib'], undefined, { lazy: true })
-  })
-
-  // The service layer's side effects refresh their topics and leave the
-  // change sets to the edit's own bump (EA6).
-  it('forwards a refresh as a bump alongside the edit', () => {
-    const spy = spyBridge()
-    setBumpBridge(spy)
-
-    bridgeRefresh(['children:lib'], { lazy: true })
-
-    expect(spy.bump).toHaveBeenCalledWith(['children:lib'], undefined, { lazy: true, alongside: true })
   })
 
   it('forwards a no-arg bump: an edit landing what it changed', () => {

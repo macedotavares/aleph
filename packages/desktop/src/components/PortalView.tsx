@@ -96,7 +96,7 @@ function PortalPanel({
       linkId,
       generateKeyBetween(lastPos, null),
     )
-    bump([`children:${linkId}`])
+    bump()
     ctx.requestFocus(newItem.block.id)
   }, [linkChildren, linkId, bump, ctx])
 

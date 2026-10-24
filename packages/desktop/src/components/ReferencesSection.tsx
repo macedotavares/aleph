@@ -71,10 +71,9 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     async (sourceBlockId: string) => {
       try {
         await localDataService.linkUnlinkedMention(sourceBlockId, blockId)
-        // Refresh the source block's editor (its content changed) and
-        // reload the references panel so the entry moves out of
-        // "Unlinked mentions" into "Mentioned in".
-        bump([`block:${sourceBlockId}`, `references:${blockId}`])
+        // Its change set lands the source block's text and the panel, so
+        // the entry moves out of "Unlinked mentions" into "Mentioned in".
+        bump()
       } catch (err) {
         console.error('linkUnlinkedMention failed:', err)
       }

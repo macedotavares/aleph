@@ -281,7 +281,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       // A rename's labels wait for the edit to end.
       labelsDeferred.current = true
       await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
-      bump([`block:${blockId}`])
+      bump()
     },
     [blockId, bump],
   )
@@ -664,9 +664,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       parentBlockId: parentId,
       parentPlacementId: parentRow?.placement.id ?? null,
       grandparentBlockId: grandparentId,
-      tags,
     })
-  }, [row, parentId, grandparentId, blockId, tags, deleteRendering])
+  }, [row, parentId, grandparentId, blockId, deleteRendering])
 
   return (
     <motion.div
@@ -803,7 +802,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       {hasMenu && !isCode && takesView && (
         // View… one click away (V1 review); a code block's page keeps this
         // corner for its tools.
-        <PageViewButton blockId={blockId} parentBlockId={parentId ?? null} view={block?.view} />
+        <PageViewButton blockId={blockId} view={block?.view} />
       )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}
       {otherNames.length > 0 && (
@@ -907,7 +906,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           protectedBlock={false}
           // The page shows the title's list: "View…" sets how (V1).
           listView={takesView}
-          onKindChanged={() => bump([`children:${parentId ?? 'null'}`])}
+          onKindChanged={() => bump()}
           onAddTag={() => setTagInputOpen(true)}
           onEditNote={openNote}
           hasNote={note !== ''}
@@ -927,7 +926,6 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           }
           pill={menuPill}
           editorRef={ref}
-          parentBlockId={parentId}
           // A day's name is its date.
           namesFixed={role.role === 'calendar'}
         />
@@ -1007,7 +1005,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       hoistedBlockId,
       generateKeyBetween(lastPos, null),
     )
-    bump([`children:${hoistedBlockId}`])
+    bump()
     ctx.requestFocus(newItem.block.id)
   }, [hoistedBlockId, items, bump, ctx])
 
@@ -1021,7 +1019,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       await localDataService.createBlock(formatOrgFileLink(f.relPath, f.fileName), null, hoistedBlockId, key)
       last = key
     }
-    bump([`children:${hoistedBlockId}`])
+    bump()
   }, [hoistedBlockId, items, bump])
 
   // A key typed on the + of an empty outline starts its first row with it.
@@ -1206,7 +1204,7 @@ function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
   return (
     <div className="section-title-wrapper">
       <div className="section-title">{title}</div>
-      <PageViewButton blockId={blockId} parentBlockId={null} view={block?.view} />
+      <PageViewButton blockId={blockId} view={block?.view} />
     </div>
   )
 }
@@ -1218,13 +1216,13 @@ function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
  * tags (2026-10-11). Its own component, so a change to the block re-renders
  * the line alone.
  */
-function PageViewLine({ blockId, parentBlockId }: { blockId: string; parentBlockId: string | null }) {
+function PageViewLine({ blockId }: { blockId: string }) {
   const { block } = useBlock(blockId)
   const orphansOnly = useOrphansOnly(blockId)
   if (block?.view === undefined && !orphansOnly) return null
   return (
     <div className="hoist-title-view">
-      <ViewChip blockId={blockId} parentBlockId={parentBlockId} view={block?.view ?? NO_VIEW} />
+      <ViewChip blockId={blockId} view={block?.view ?? NO_VIEW} />
     </div>
   )
 }
@@ -1362,7 +1360,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
       <div className="section-title-wrapper">
         <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
         {isDay && (
-          <PageViewButton blockId={hoistedBlockId} parentBlockId={hoistStack[hoistStack.length - 1] ?? null} view={hoistedBlock?.view} />
+          <PageViewButton blockId={hoistedBlockId} view={hoistedBlock?.view} />
         )}
       </div>
       {hasMenu && (
@@ -1381,7 +1379,6 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           canDelete={false}
           onDelete={() => {}}
           editorRef={titleRef}
-          parentBlockId={hoistStack[hoistStack.length - 1] ?? null}
         />
       )}
       {/* A day's note (O6), added from its row's menu in the month. */}
@@ -1534,7 +1531,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         if (placementId) {
           try {
             const newPlacementId = await recordConvertToClone(placementId, requestedId, blockId)
-            bump([`children:${row.dataset.parentBlockId ?? 'null'}`], undefined, { swapped: [[placementId, newPlacementId]] })
+            bump(undefined, undefined, { swapped: [[placementId, newPlacementId]] })
           } catch {
             // Refused (the parent holds the node already…): the row stays a link.
           }
@@ -1773,7 +1770,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         {/* On a page whose title offers View…: a section's, a hoisted node's,
             a day's; a year and a month list the calendar. */}
         {(Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle)) && (
-          <PageViewLine blockId={hoistedBlockId} parentBlockId={hoistedBlockId === rootId ? null : hoistStack[hoistStack.length - 1] ?? null} />
+          <PageViewLine blockId={hoistedBlockId} />
         )}
         {dayStream ? (
           <DayStream onHoist={hoist} onNavigateAbsolute={navigateAbsolute} handle={dayStreamRef} landingDayId={landingDayId} />

@@ -21,7 +21,6 @@ import { contentToPlainText } from '../lib/render-links.js'
 export function useAutoRenamePills(
   ref: React.RefObject<HTMLElement | null>,
   containingBlockId?: string,
-  containingParentBlockId?: string | null,
 ) {
   const { subscribe, bump } = useContext(DataVersionContext)
 
@@ -44,11 +43,7 @@ export function useAutoRenamePills(
     const persistContainingContent = () => {
       if (!containingBlockId) return
       const canonical = serializeEditorDOM(el)
-      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => {
-        const topics = [`block:${containingBlockId}`]
-        if (containingParentBlockId) topics.push(`children:${containingParentBlockId}`)
-        bump(topics)
-      }).catch(() => {})
+      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => bump()).catch(() => {})
     }
 
     const refreshPillsFor = (id: string) => {
@@ -163,5 +158,5 @@ export function useAutoRenamePills(
       for (const unsub of unsubs.values()) unsub()
       unsubs.clear()
     }
-  }, [ref, subscribe, bump, containingBlockId, containingParentBlockId])
+  }, [ref, subscribe, bump, containingBlockId])
 }

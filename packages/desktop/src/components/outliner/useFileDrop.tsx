@@ -187,7 +187,7 @@ export function useFileDrop({
           const block = await localDataService.getBlock(t.blockId)
           const base = block.content.trim()
           await localDataService.updateBlock(t.blockId, base === '' ? links.join(' ') : `${base} ${links.join(' ')}`, null)
-          bump([`block:${t.blockId}`, `children:${t.parentBlockId}`])
+          bump()
           return
         }
 
@@ -223,7 +223,7 @@ export function useFileDrop({
           if (file !== undefined && hasFigure(file.relPath)) ensureExpanded(`figure:${made.placement.id}:${file.relPath}`)
           prev = key
         }
-        bump([`children:${parentId}`])
+        bump()
       })()
     }
 

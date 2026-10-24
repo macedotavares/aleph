@@ -27,8 +27,6 @@ export interface RenderingToDelete {
   /** For collapsing a sole-link wrapper parent the delete leaves empty. */
   parentPlacementId: string | null
   grandparentBlockId: string | null
-  /** The block's tags, whose listings drop the entry. */
-  tags: string[]
 }
 
 /**
@@ -66,10 +64,8 @@ export function useDeleteRendering(onDeleted?: () => void): {
       return 'confirming'
     }
     const refresh = () => {
-      // Refresh per-tag listings so a delete from a tag-page row removes the
-      // entry without a manual reload.
-      const tagTopics = r.tags.map((t) => `blocks-by-tag:${t}`)
-      bump([`children:${r.parentBlockId}`, `block:${r.blockId}`, ...tagTopics])
+      // Its change set lands the rest: the list, the tag pages it left.
+      bump()
       onDeleted?.()
     }
     if (r.placement.parentId === LIBRARY_BLOCK_ID) {

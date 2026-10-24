@@ -19,7 +19,6 @@ import { contentToPlainText } from '../lib/render-links.js'
 export function useEditLinkLabel(
   editorRef: React.RefObject<HTMLElement | null>,
   blockId: string,
-  parentBlockId: string | null | undefined,
 ): (pill: HTMLElement, label: string, opts?: { asName?: boolean }) => Promise<void> {
   const { bump } = useDataVersion()
   const edit = useCallback(async (pill: HTMLElement, label: string) => {
@@ -38,10 +37,8 @@ export function useEditLinkLabel(
     pill.textContent = next
     pill.dataset.labelTracksTarget = next === targetText ? 'true' : 'false'
     await localDataService.updateBlock(blockId, serializeEditorDOM(editor), null)
-    const topics = [`block:${blockId}`]
-    if (parentBlockId) topics.push(`children:${parentBlockId}`)
-    bump(topics)
-  }, [editorRef, blockId, parentBlockId, bump])
+    bump()
+  }, [editorRef, blockId, bump])
 
   // With `asName`, the label also becomes one of the target's other names
   // (docs/plans/other-names.md): one undo step for the two.
@@ -54,6 +51,6 @@ export function useEditLinkLabel(
       const names = (await localDataService.getBlock(targetId)).aliases ?? []
       if (!names.includes(name)) await localDataService.setOtherNames(targetId, [...names, name], [])
     }, blockId)
-    bump([`block:${targetId}`])
+    bump()
   }, [edit, blockId, bump])
 }

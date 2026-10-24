@@ -11,7 +11,7 @@ import {
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { PINNED_BUMP_TOPIC, useIsPinned } from '../hooks/usePinnedBlocks.js'
+import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { materializeSearchAsPlain } from '../services/search-node.js'
@@ -122,7 +122,7 @@ export function useBlockMenuActions(
       // shows UNTITLED_SEARCH_LABEL as its placeholder.
     }, blockId)
     onKindChanged?.()
-    bump([`block:${blockId}`, `search:${blockId}`])
+    bump()
   }, [blockId, bump, onKindChanged])
 
   // The results become reference children, so a search turned plain keeps
@@ -130,7 +130,8 @@ export function useBlockMenuActions(
   const turnIntoPlain = useCallback(async () => {
     await materializeSearchAsPlain(blockId)
     onKindChanged?.()
-    bump([`block:${blockId}`, `children:${blockId}`, `search:${blockId}`])
+    // Its rows were a search's: its own list mounts in the commit.
+    bump([`children:${blockId}`])
   }, [blockId, bump, onKindChanged])
 
   // The text as the row holds it now: its pending save goes first, so the
@@ -147,14 +148,14 @@ export function useBlockMenuActions(
   const makeCode = useCallback(async () => {
     await turnIntoCode(blockId, await currentText())
     onKindChanged?.()
-    bump([`block:${blockId}`])
+    bump()
   }, [blockId, bump, currentText, onKindChanged])
 
   const makeText = useCallback(async () => {
     if (!placement) return
     await turnIntoText(blockId, await currentText(), placement)
     onKindChanged?.()
-    bump([`block:${blockId}`, `children:${placement.parentId}`])
+    bump()
   }, [blockId, bump, currentText, onKindChanged, placement])
 
   const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
@@ -163,13 +164,13 @@ export function useBlockMenuActions(
     onPin: canPin && !isPinned
       ? async () => {
           await localDataService.pinBlock(blockId)
-          bump([PINNED_BUMP_TOPIC])
+          bump()
         }
       : undefined,
     onUnpin: canPin && isPinned
       ? async () => {
           await localDataService.unpinBlock(blockId)
-          bump([PINNED_BUMP_TOPIC])
+          bump()
         }
       : undefined,
     showInGraph: () => {

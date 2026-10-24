@@ -59,5 +59,3 @@ export function useIsPinned(blockId: string) {
   const { items } = usePinnedBlocks()
   return items.some((row) => row.block.id === blockId)
 }
-
-export const PINNED_BUMP_TOPIC = PINNED_TOPIC

@@ -9,7 +9,7 @@ import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContex
 import { useChildren } from '../hooks/useChildren.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
-import { usePinnedBlocks, useShowPinned, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
+import { usePinnedBlocks, useShowPinned } from '../hooks/usePinnedBlocks.js'
 import { useRecentNodes } from '../hooks/useRecentNodes.js'
 import { SidebarSection } from './SidebarSection.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -120,7 +120,7 @@ function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPla
 
   const handleUnpin = useCallback(async () => {
     await localDataService.unpinBlock(block.block.id)
-    bump([PINNED_BUMP_TOPIC])
+    bump()
     closeMenu()
   }, [block.block.id, bump, closeMenu])
 

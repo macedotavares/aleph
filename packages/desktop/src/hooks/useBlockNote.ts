@@ -17,7 +17,7 @@ export function useBlockNote(blockId: string) {
 
   const persist = useCallback(async (note: string): Promise<string> => {
     const stored = await rawLocalDataService.setBlockNote(blockId, note)
-    bump([`block:${blockId}`])
+    bump()
     return stored
   }, [blockId, bump])
 

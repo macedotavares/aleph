@@ -1,5 +1,6 @@
 import type { Block, BlockTag, BlockWithPlacement, CaptureDraft } from '@aleph/shared'
 import { answerLocally } from '../lib/ipc.js'
+import { bridgeBump } from './data-version-bridge.js'
 
 // Quick capture's draft (docs/plans/capture-draft.md): the one row the
 // capture window holds, which nothing else sees until Enter lands it in
@@ -39,6 +40,15 @@ function change(patch: Partial<CaptureDraft>): CaptureDraft {
   return next
 }
 
+/**
+ * The draft's writes never reach the main process, so no change set names
+ * them (EA6): the draft lands what its own write changed, as one would.
+ */
+function landed<T>(value: T, ...topics: string[]): Promise<T> {
+  bridgeBump(topics)
+  return Promise.resolve(value)
+}
+
 function draftBlock(d: CaptureDraft): Block {
   return {
     id: d.id,
@@ -69,10 +79,10 @@ export function draftRow(d: CaptureDraft): BlockWithPlacement {
  * The draft's answers to the calls a capture row makes about itself, as the
  * main process would give them, read from a probe of the live window
  * (2026-10-11). Answered at the call, under the data service, so everything
- * the service does after a write (the topics it bumps, a tag's wave) and the
- * undo history run as for any row. Undefined for a call that isn't the
- * draft's; one that names the draft and isn't here is refused, as the main
- * process refuses an id it doesn't know.
+ * the service does after a write (a tag's wave) and the undo history run as
+ * for any row, and a write names the topics its change set would. Undefined
+ * for a call that isn't the draft's; one that names the draft and isn't here
+ * is refused, as the main process refuses an id it doesn't know.
  */
 export function answerForDraft(channel: string, args: Record<string, unknown> | undefined): Promise<unknown> | undefined {
   const d = current
@@ -91,23 +101,23 @@ export function answerForDraft(channel: string, args: Record<string, unknown> | 
     case 'get_block_row':
       return Promise.resolve(draftRow(d))
     case 'update_block':
-      return Promise.resolve(draftBlock(change({ content: String(args['content']) })))
+      return landed(draftBlock(change({ content: String(args['content']) })), `block:${d.id}`)
     case 'set_block_note':
-      return Promise.resolve(change({ note: String(args['note']) }).note)
+      return landed(change({ note: String(args['note']) }).note, `block:${d.id}`)
     case 'set_task_state':
       change({ task: args['state'] === 'todo' || args['state'] === 'done' ? args['state'] : null })
-      return Promise.resolve({ parents: [], fields: [], repeat: null })
+      return landed({ parents: [], fields: [], repeat: null }, `block:${d.id}`, `properties:${d.id}`)
     case 'get_block_tags':
       return Promise.resolve(d.tags.map((tag): BlockTag => ({ blockId: d.id, tag, createdAt: d.createdAt })))
     // A tag's template, fields and task setting come when the row lands.
     case 'add_tag': {
       const tag = String(args['tag'])
       if (!d.tags.includes(tag)) change({ tags: [...d.tags, tag] })
-      return Promise.resolve({ tagBlockCreated: null, seeded: [] })
+      return landed({ tagBlockCreated: null, seeded: [] }, `tags:${d.id}`, `block:${d.id}`)
     }
     case 'remove_tag':
       change({ tags: d.tags.filter((t) => t !== args['tag']) })
-      return Promise.resolve([])
+      return landed([], `tags:${d.id}`, `block:${d.id}`)
     case 'settle_labels':
     case 'take_relabel_receipt':
     case 'find_property_owner':

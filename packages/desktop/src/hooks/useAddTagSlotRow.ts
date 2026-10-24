@@ -36,6 +36,7 @@ export function useAddTagSlotRow(): (tagId: string, kind: TagContainerKind, open
     }, added.row.block.id)
     if (openKey !== null) ensureExpanded(openKey)
     ensureExpanded(added.containerPlacementId)
+    // The tag and its new container open: their lists mount in the commit.
     bump([`children:${tagId}`, `children:${added.containerId}`])
     ctx.requestFocus(added.row.block.id)
   }, [ensureExpanded, bump, ctx])

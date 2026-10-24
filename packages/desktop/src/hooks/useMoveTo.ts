@@ -22,6 +22,6 @@ export function useMoveTo(): (placement: Placement, destinationId: string) => Pr
       destinationId,
       position,
     )
-    bump([`children:${placement.parentId}`, `children:${destinationId}`, `block:${placement.blockId}`])
+    bump()
   }, [bump])
 }

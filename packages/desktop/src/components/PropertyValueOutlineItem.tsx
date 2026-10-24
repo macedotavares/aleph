@@ -258,7 +258,6 @@ function PropertyValueRow({
         if (row.hasChildren && !row.collapsed) {
           if (head !== row.content) {
             await localDataService.updateBlock(blockId, head, null)
-            bump([`block:${blockId}`])
           }
           const firstChildPos = row.children[0]?.placement.position ?? null
           const newItem = await localDataService.createBlock(
@@ -268,7 +267,7 @@ function PropertyValueRow({
             generateKeyBetween(null, firstChildPos),
           )
           ctx.requestFocus(newItem.block.id)
-          bump([`children:${blockId}`])
+          bump()
           return
         }
 
@@ -278,7 +277,6 @@ function PropertyValueRow({
 
         if (head !== row.content) {
           await localDataService.updateBlock(blockId, head, null)
-          bump([`block:${blockId}`])
         }
         const newBlock = await localDataService.createBlock(
           tail,

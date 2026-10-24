@@ -61,11 +61,6 @@ import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 
 interface UseBlockEditorProps {
   blockId: string
-  // Parent block id, when known. Saving bumps `children:${parentBlockId}` so
-  // the parent's `useChildren` items list refreshes its content for this
-  // block. Without this, the cached items keep the content they had at fetch
-  // time and a remount (e.g. collapse + expand) repaints an outdated value.
-  parentBlockId?: string | undefined
   initialContent: string
   divRef: React.RefObject<HTMLDivElement | null>
   onEnter: (head: string, tail: string) => void
@@ -149,7 +144,6 @@ const NAME_TAKEN = /(Property|Tag) ".*" already exists/
 
 export function useBlockEditor({
   blockId,
-  parentBlockId,
   initialContent,
   divRef,
   onEnter,
@@ -232,12 +226,10 @@ export function useBlockEditor({
         throw err
       }
       setNameTaken(false)
-      const topics = [`block:${blockId}`]
-      if (parentBlockId) topics.push(`children:${parentBlockId}`)
       // Typing is still (motion rule 1): the list refresh moves no rows.
-      bump(topics, undefined, { travel: false })
+      bump(undefined, undefined, { travel: false })
     },
-    [blockId, parentBlockId, bump],
+    [blockId, bump],
   )
   // A save still waiting on its timer, written now: for a key that acts on
   // the row in the main process (a paste of rows, Duplicate), which must

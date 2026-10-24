@@ -12,11 +12,9 @@ import { useOrphansOnly } from './LibraryFilter.js'
 
 export function PageViewButton({
   blockId,
-  parentBlockId,
   view,
 }: {
   blockId: string
-  parentBlockId: string | null
   view: BlockView | undefined
 }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -39,7 +37,7 @@ export function PageViewButton({
         {on && <span className="page-view-button-dot" aria-hidden="true" />}
       </button>
       {open && (
-        <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
+        <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
       )}
     </>
   )

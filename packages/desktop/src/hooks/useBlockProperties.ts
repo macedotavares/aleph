@@ -137,9 +137,9 @@ export function useBlockProperties(blockId: string) {
         ? { ...p, values: p.values.filter(v => v.id !== valueId) }
         : p
     ))
-    // A field a tag maps the box onto, left empty, unticks it (T9): the row
-    // reads its box again.
-    bridgeBump([`block:${blockId}`])
+    // A field a tag maps the box onto, left empty, unticks it (T9): its
+    // change set lands the row's box.
+    bridgeBump()
   }, [properties, blockId, addressOf, setProperties])
 
   const reorderValues = useCallback(async (propertyId: string, valueIds: string[]) => {
@@ -161,17 +161,18 @@ export function useBlockProperties(blockId: string) {
   // × on a field: its values go, and a field a tag of the block binds is
   // hidden on this block (P3), so it moves to the section's tray. The
   // definition under the Properties anchor isn't touched, nor the tag's
-  // other blocks. Every rendering of the block reads it again.
+  // other blocks. Every rendering of the block reads it again, as its
+  // change set says.
   const removeProperty = useCallback(async (propertyDefId: string) => {
     await localDataService.hideBlockField(blockId, propertyDefId)
     setProperties(prev => prev.filter(p => p.propertyId !== propertyDefId))
-    bridgeBump([`properties:${blockId}`])
+    bridgeBump()
   }, [blockId, setProperties])
 
   // "+ field" in the tray: the hidden field shows again, empty.
   const addProperty = useCallback(async (propertyDefId: string) => {
     await localDataService.showBlockField(blockId, propertyDefId)
-    bridgeBump([`properties:${blockId}`])
+    bridgeBump()
   }, [blockId])
 
   return { properties, addValue, removeValue, reorderValues, removeProperty, addProperty }

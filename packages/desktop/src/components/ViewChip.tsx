@@ -19,7 +19,7 @@ import { useLibraryFilter } from './LibraryFilter.js'
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
 
-export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; parentBlockId: string | null; view: BlockView }) {
+export function ViewChip({ blockId, view }: { blockId: string; view: BlockView }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const { bump } = useDataVersion()
@@ -29,7 +29,7 @@ export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; pa
     libraryFilter?.set('all')
     if (isNoView(view)) return
     await localDataService.setBlockView(blockId, NO_VIEW)
-    bump([`children:${blockId}`, `block:${blockId}`, `search:${blockId}`, ...(parentBlockId ? [`children:${parentBlockId}`] : [])])
+    bump()
   }
   const sortField = useFieldName(view.sort?.by === 'field' ? view.sort.propertyId : null)
   const groupField = useFieldName(view.groupPropertyId)
@@ -81,7 +81,7 @@ export function ViewChip({ blockId, parentBlockId, view }: { blockId: string; pa
         Clear
       </button>
       {open && (
-        <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
+        <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
       )}
     </>
   )

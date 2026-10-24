@@ -34,10 +34,22 @@ class HistoryStore {
 
   /**
    * A step is open: its writes are under way, and what they changed lands
-   * once it is done, with the bump that ends the edit (EA6, `DataVersion`).
+   * once it closes, with the bumps made inside it (EA6, `DataVersion`).
    */
   isBatching(): boolean {
     return this.active !== null
+  }
+
+  private closeListeners = new Set<() => void>()
+
+  /** Hear each step close, once its writes are done. Returns the unsubscribe. */
+  onStepClosed(fn: () => void): () => void {
+    this.closeListeners.add(fn)
+    return () => { this.closeListeners.delete(fn) }
+  }
+
+  private stepClosed(): void {
+    for (const fn of this.closeListeners) fn()
   }
 
   setRawService(svc: LocalDataService) {
@@ -148,6 +160,7 @@ class HistoryStore {
     } finally {
       this.active = null
       this.busy = false
+      this.stepClosed()
     }
     if (!madeOnly(made, blockId)) this.past.splice(at, 0, made)
     return true
@@ -229,11 +242,13 @@ class HistoryStore {
       const batch = this.active
       this.active = null
       if (batch.commands.length > 0) this.pushBatch(batch)
+      this.stepClosed()
       return result
     } catch (err) {
       // On error, drop the partial batch (the forward ops that did run will
       // not be undoable from here). The user would have seen the error.
       this.active = null
+      this.stepClosed()
       throw err
     }
   }

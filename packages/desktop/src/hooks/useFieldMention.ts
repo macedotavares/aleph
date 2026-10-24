@@ -56,9 +56,7 @@ export function useFieldMentionEntries(
               {
                 label: `Set as ${field.key}`,
                 run: () => {
-                  void setFieldTo(field, nodeId, label).then(() =>
-                    bump([`properties:${holderId}`, `block:${holderId}`, `block:${nodeId}`]),
-                  )
+                  void setFieldTo(field, nodeId, label).then(() => bump())
                 },
               },
             ]

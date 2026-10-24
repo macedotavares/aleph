@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import type { TagColorName } from '@aleph/shared'
 import { useTagColorsContext } from '../contexts/TagColorsContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { TAG_COLORS_TOPIC, bridgeBump } from '../services/data-version-bridge.js'
+import { bridgeBump } from '../services/data-version-bridge.js'
 
 /**
  * Every tag's colour (docs/plans/tag-colours.md), read from
@@ -19,7 +19,7 @@ export function useTagColors(): {
   const { byName, byId } = useTagColorsContext()
   const setColor = useCallback(async (tagId: string, name: TagColorName) => {
     await localDataService.setTagColor(tagId, name)
-    bridgeBump([TAG_COLORS_TOPIC])
+    bridgeBump()
   }, [])
   return { byName, byId, setColor }
 }

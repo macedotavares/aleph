@@ -19,6 +19,7 @@ export function useAddFirstChild(parentId: string) {
     const created = await historyStore.batch('note-enter', () =>
       localDataService.createBlock('', null, parentId, generateKeyBetween(null, first?.placement.position ?? null)),
     )
+    // Its first row: the list mounts in the commit.
     bump([`children:${parentId}`])
     ctx.requestFocus(created.block.id)
     return created.block.id

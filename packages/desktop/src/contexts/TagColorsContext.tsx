@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { TagColorName } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { TAG_COLORS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
+import { TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
 // Every tag's colour, fetched once for the whole app (docs/plans/tag-colours.md).
@@ -17,7 +17,7 @@ import { useShownCheck } from '../lib/shown-check.js'
 //
 // Refreshed on `TAG_SETTINGS_TOPIC`, which a change set lands when a tag's
 // settings or its tag block change (a colour, a rename, a delete, undo;
-// EA6), and on `TAG_COLORS_TOPIC`, which the picker bumps for immediacy.
+// EA6).
 
 export interface TagColors {
   /** Tag name (Org form) -> colour, what a chip and a tagged bullet read. */
@@ -36,7 +36,6 @@ function sameEntries(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, stri
 
 export function TagColorsProvider({ children }: { children: ReactNode }) {
   const settingsVersion = useTopicVersion(TAG_SETTINGS_TOPIC)
-  const colorsVersion = useTopicVersion(TAG_COLORS_TOPIC)
   const [colors, setColors] = useState<TagColors | null>(null)
 
   useEffect(() => {
@@ -64,7 +63,7 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
         setColors(prev => prev ?? EMPTY_TAG_COLORS)
       })
     return () => { cancelled = true }
-  }, [settingsVersion, colorsVersion])
+  }, [settingsVersion])
 
   useShownCheck(
     colors === null ? null : "the tags' colours",

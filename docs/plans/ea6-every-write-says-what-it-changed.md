@@ -447,3 +447,38 @@ second, through a build kept apart (`E2E_APP`):
   at once, the target's reference count and the edited block. Callers
   still name their topics until the third commit, so until then the check
   sees a gap of the map only where no caller names what it needs.
+
+### 3. Callers stop naming what changed (2026-10-24)
+
+- **91 bumps in 36 files named topics by hand; 10 do now**, each a list a
+  row opens in the same commit, which no change set can know is about to
+  mount (with the Graph's own topic and the travel topic besides): Enter
+  into a closed row, a search turned plain, Tab under a tag's
+  template, a selection's indent targets, a drop's host, a first child, a
+  tag's new container, a new day and its month, the PDF host a clipping
+  opens. A caller keeps how its edit lands: those lists, `still`,
+  `swapped`, `travel` and its caret.
+- **A bump inside an open history step lands when the step closes**,
+  merged with every other made in it (its lists, `still`, `swapped`, its
+  caret), where the second commit had it refresh only what it named: the
+  split's `still`, the paste's rows, each row of a selection's delete,
+  `maybeCollapseWrapper`'s swap all lived inside their steps, and with
+  their topics gone they would have waited for the pause. The history
+  store says when a step closes (`onStepClosed`), and `DataVersion` holds
+  the step's bumps until then.
+- **The service layer names nothing**: `touchesLibrary`, `touchesTags` and
+  `touchesDefinitions` go, with the task box's, the trash's and the record
+  helpers' topic bumps (a delete's, a pin's, a convert to clone's, the
+  recorded placement's), and `bridgeRefresh`. Those helpers' bumps had
+  landed the change sets before their callers' own bumps in the second
+  commit: a wrapper turning into a clone swapped without its `swapped`, so
+  its row would have faded out and in. The edits whose callers bumped
+  nothing land at their end now: a tick (`useTaskActions`), a selection's
+  ticks, a tag's task setting, an attachment's rename.
+- **Quick capture's draft names its own writes**: its answers never reach
+  the main process, so no change set comes for them.
+- **What went with them**: the pinned topic and the tag colours' topic,
+  whose landings come from their change sets; the parents threaded through
+  only for the bumps (the editor's, the pills' auto-rename, the View panel,
+  chip and page button, the block menu, the link label), and a delete's
+  tags.

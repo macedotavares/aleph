@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { TaskState } from '@aleph/shared'
 import { afterClick, afterCmdEnter } from '../lib/task.js'
 import { flushTextEdit, recordSetTaskState } from '../services/history/index.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 
 /**
  * What the task gestures do to one block (O8, docs/plans/o8-task-blocks.md),
@@ -12,14 +13,17 @@ import { flushTextEdit, recordSetTaskState } from '../services/history/index.js'
  * a task there (`decoration.task`). With it off, every gesture does nothing.
  */
 export function useTaskActions(blockId: string, state: TaskState | null, enabled: boolean) {
+  const { bump } = useDataVersion()
   const set = useCallback(
     (next: TaskState | null) => {
       flushTextEdit()
-      recordSetTaskState(blockId, state, next).catch((err: unknown) => {
+      // The box, the fields a tag maps it onto and the parents counting
+      // finished tasks land with its change set.
+      recordSetTaskState(blockId, state, next).then(() => bump(), (err: unknown) => {
         console.error('task state refused', err)
       })
     },
-    [blockId, state],
+    [blockId, state, bump],
   )
 
   /** Cmd+Enter: add an unticked box, tick it, take it off. */

@@ -66,8 +66,6 @@ interface BlockMenuProps {
   pill?: HTMLElement | null | undefined
   /** The editor holding the rendering's text, where that pill lives. */
   editorRef: React.RefObject<HTMLElement | null>
-  /** The block the rendering sits under, refreshed after a label edit. */
-  parentBlockId: string | null
   extraItems?: MenuExtra[] | undefined
   /** Opens a code block's language picker (C3), where the surface draws one. */
   onPickLanguage?: (() => void) | undefined
@@ -119,7 +117,6 @@ export function BlockMenu({
   onDuplicate,
   pill,
   editorRef,
-  parentBlockId,
   extraItems,
   onPickLanguage,
   namesFixed,
@@ -139,7 +136,7 @@ export function BlockMenu({
     namesFixed: namesFixed ?? false,
   })
   const moveTo = useMoveTo()
-  const editLinkLabel = useEditLinkLabel(editorRef, blockId, parentBlockId)
+  const editLinkLabel = useEditLinkLabel(editorRef, blockId)
   const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
   // The selection the batch picker moves, kept past the menu's close.
   const [batchMove, setBatchMove] = useState<{ anchor: HTMLElement | null; batch: MenuBatch } | null>(null)
@@ -235,7 +232,7 @@ export function BlockMenu({
         <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => setNamesAnchor(null)} />
       )}
       {viewAnchor && (
-        <ViewPanel blockId={blockId} parentBlockId={parentBlockId} anchorEl={viewAnchor} onClose={() => setViewAnchor(null)} />
+        <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => setViewAnchor(null)} />
       )}
       {labelPill && (
         <LinkLabelEditor

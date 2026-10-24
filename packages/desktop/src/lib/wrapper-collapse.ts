@@ -39,22 +39,12 @@ export async function maybeCollapseWrapper(
     if (soleLink.id === parentBlockId) return // self-link — never collapse
     const remaining = await localDataService.getChildren(parentBlockId)
     if (remaining.length > 0) return
-    // Emptied, the wrapper is one of the node's places again, collapsed or
-    // not: the node's other rows ask the clone rule again.
-    bumpFn([`block:${soleLink.id}`])
     const newPlacementId = await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id)
-    // Refresh the wrapper's parent so the row swaps from "wrapper W" to
-    // "placement of X" without waiting for a stray blur to retrigger
-    // bumps. `block:${parentBlockId}` invalidates anything still keyed on
-    // W (the trashed wrapper) so it can repaint as the canonical instead.
-    // The swap is one row to the user: it neither leaves nor arrives.
+    // The row swaps from "wrapper W" to "placement of X", and the node's
+    // other rows ask the clone rule again, as the change set says. The swap
+    // is one row to the user: it neither leaves nor arrives.
     const swapped: BumpOptions = { swapped: [[parentPlacementId, newPlacementId]] }
-    if (grandparentBlockId) {
-      bumpFn([`children:${grandparentBlockId}`, `block:${parentBlockId}`], undefined, swapped)
-    } else {
-      // Hoist root level — bump everything so the top-level outliner refreshes.
-      bumpFn(undefined, undefined, swapped)
-    }
+    bumpFn(undefined, undefined, swapped)
   } catch {
     // Stale parent / canonical trashed — leave the wrapper as-is.
   }

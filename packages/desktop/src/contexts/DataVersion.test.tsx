@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
 import { DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
-import { bridgeHear, bridgeRefresh, resetHeard } from '../services/data-version-bridge.js'
+import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setHistoryScope } from '../lib/history-scope.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -155,29 +155,13 @@ describe('a change set lands on what the window shows', () => {
     expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
   })
 
-  it("leaves the change sets to the edit's own bump when a side effect refreshes", async () => {
-    const { fetchLists, seen, api } = mount()
-    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
-    fetchLists.mockClear()
-
-    store = { a: ['x'], b: ['y'] }
-    act(() => bridgeHear(changeSet(1, { lists: ['a', 'b'] }), true))
-    api.upTo = 1
-    // The Library's filing, off screen: nothing of the change set lands.
-    await act(async () => bridgeRefresh(['children:lib'], { lazy: true }))
-    expect(fetchLists).not.toHaveBeenCalled()
-    expect(seen.at(-1)).toBe('x,y|')
-    // The edit's own bump lands it.
-    await act(async () => { api.bump(['children:a'], undefined, { still: ['y'] }) })
-    await waitFor(() => expect(seen.at(-1)).toBe('x|y'))
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a', 'b'])
-  })
-
-  it("lands nothing of an edit's writes from a bump inside its open step; the closing bump lands them", async () => {
+  it('holds the bumps made inside an open step, and lands them as one when it closes', async () => {
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
     const seen: string[] = []
     let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
     let open = false
+    const closers = new Set<() => void>()
+    const steps = { open: () => open, onClose: (fn: () => void) => { closers.add(fn); return () => { closers.delete(fn) } } }
     function Probe() {
       const a = useChildren('a')
       const b = useChildren('b')
@@ -185,24 +169,32 @@ describe('a change set lands on what the window shows', () => {
       seen.push(`${shown(a.items)}|${shown(b.items)}`)
       return null
     }
-    render(<DataVersionProvider fetchLists={fetchLists} answered={() => 1} editing={() => open}><Probe /></DataVersionProvider>)
+    render(<DataVersionProvider fetchLists={fetchLists} answered={() => 1} steps={steps}><Probe /></DataVersionProvider>)
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     fetchLists.mockClear()
+    seen.length = 0
 
-    // A selection's delete: the first row's write, then a helper's bump inside the step.
+    // A selection's delete: the first row's write, a helper's bump inside
+    // the step, then the second row's write and its caret.
     open = true
     store = { a: ['y'], b: [] }
     act(() => bridgeHear(changeSet(1, { lists: ['a'] }), true))
-    await act(async () => { bump(['block:x']) })
+    await act(async () => { bump(['block:x'], undefined, { swapped: [['p-x', 'p-x2']] }) })
+    store = { a: [], b: ['y'] }
+    act(() => bridgeHear(changeSet(2, { lists: ['b'] }), true))
+    let caret = false
+    await act(async () => { bump(undefined, () => { caret = true }) })
     await new Promise((r) => setTimeout(r, 150))
     expect(fetchLists).not.toHaveBeenCalled()
-    expect(seen.at(-1)).toBe('x,y|')
+    expect(seen.every((x) => x === 'x,y|')).toBe(true)
 
-    // The step closes, and its bump lands the whole edit.
+    // The step closes: both bumps, both change sets, one landing.
     open = false
-    await act(async () => { bump() })
-    await waitFor(() => expect(seen.at(-1)).toBe('y|'))
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    await act(async () => { for (const fn of closers) fn() })
+    await waitFor(() => expect(seen.at(-1)).toBe('|y'))
+    expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
+    expect(seen.filter((x) => x === 'y|' || x === '|')).toEqual([])
+    expect(caret).toBe(true)
   })
 
   it('keeps no change set while a version of History is in view', async () => {

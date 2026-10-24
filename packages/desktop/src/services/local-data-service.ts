@@ -71,48 +71,10 @@ import type {
   DuplicateRowsRequest,
   DateRepeatChange,
 } from '@aleph/shared'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
-import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, TRASH_TOPIC, bridgeBump, bridgeHear, bridgeNotify, bridgeRefresh } from './data-version-bridge.js'
+import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, bridgeHear, bridgeNotify } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
-
-/**
- * Tell `PropertyDefinitionsContext` that the set of definitions may have
- * changed. Done here, once, so no caller can create a definition and forget
- * — that is how a row added under Properties kept a stale role.
- */
-async function touchesDefinitions<T>(call: Promise<T>): Promise<T> {
-  const result = await call
-  bridgeRefresh([PROPERTY_DEFINITIONS_TOPIC])
-  return result
-}
-
-/**
- * The Library files itself (O7, `library-filing.ts`): tagging, a second
- * place, a delete or a trash can add or remove a Library row, or turn one
- * into an orphan. Bumped here so a mounted Library follows without a reload.
- */
-async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T> {
-  const result = await call
-  // Lazy: the Library's list is fetched only where it is on screen. Fetched
-  // regardless, every move read its 700 rows and their rows four levels
-  // down, and fifteen rows nested took two seconds (2026-10-10).
-  bridgeRefresh(blockId === undefined ? [`children:${LIBRARY_BLOCK_ID}`] : [`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`], { lazy: true })
-  return result
-}
-
-/**
- * Every rendering of a block reads its tags on `tags:<id>`. Bumped here, so
- * a tag added or removed in one place (a search result, the menu, undo)
- * shows in the others. It was the caller's job, and `useTags` bumped only
- * its own neighbours, so another rendering kept a removed tag.
- */
-async function touchesTags<T>(call: Promise<T>, blockId: string): Promise<T> {
-  const result = await call
-  bridgeRefresh([`tags:${blockId}`])
-  return result
-}
 
 /** Tells the views showing `blockId` that `tag` landed, for the tag wave. */
 async function announcesTag<T>(call: Promise<T>, blockId: string, tag: string): Promise<T> {
@@ -454,10 +416,9 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId)
   }
   createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
-    const call = ipc.createBlock(content, blockType, parentId, position)
-    return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
+    return ipc.createBlock(content, blockType, parentId, position)
   }
-  createLinkTarget(content: string) { return touchesLibrary(ipc.createLinkTarget(content)) }
+  createLinkTarget(content: string) { return ipc.createLinkTarget(content) }
   createSourceSearch(defId: string) { return ipc.createSourceSearch(defId) }
   updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }) {
     return ipc.updateBlock(id, content, blockType, opts)
@@ -468,8 +429,7 @@ class ElectronLocalDataService implements LocalDataService {
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
-    const call = touchesLibrary(ipc.createPlacement(blockId, parentId, position, isReference), blockId)
-    return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
+    return ipc.createPlacement(blockId, parentId, position, isReference)
   }
   movePlacement(
     placementId: string,
@@ -478,12 +438,7 @@ class ElectronLocalDataService implements LocalDataService {
     undoingPromotion?: boolean,
     restoringLibrary?: boolean,
   ) {
-    // Into Properties makes a definition, undo of that unmakes it; the
-    // old parent is not known here, so every move counts. A move can also
-    // take a node's second place away, or give it one, so the Library too.
-    return touchesDefinitions(
-      touchesLibrary(ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)),
-    )
+    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)
   }
   getBlockReferences(
     blockId: string,
@@ -498,14 +453,14 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.getUnlinkedMentions(blockId, limit, offset)
   }
   convertToClone(containerPlacementId: string, referencedBlockId: string, asReference?: boolean) {
-    return touchesLibrary(ipc.convertToClone(containerPlacementId, referencedBlockId, asReference), referencedBlockId)
+    return ipc.convertToClone(containerPlacementId, referencedBlockId, asReference)
   }
   reifyPlacementToWrapper(placementId: string) {
-    return touchesLibrary(ipc.reifyPlacementToWrapper(placementId))
+    return ipc.reifyPlacementToWrapper(placementId)
   }
   getBlockTags(blockId: string) { return ipc.getBlockTags(blockId) }
-  addTag(blockId: string, tag: string) { return announcesTag(touchesTags(touchesLibrary(ipc.addTag(blockId, tag), blockId), blockId), blockId, tag) }
-  removeTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.removeTag(blockId, tag), blockId), blockId) }
+  addTag(blockId: string, tag: string) { return announcesTag(ipc.addTag(blockId, tag), blockId, tag) }
+  removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   listTagColors() { return ipc.listTagColors() }
   listTaggedBlocks() { return ipc.listTaggedBlocks() }
@@ -527,25 +482,25 @@ class ElectronLocalDataService implements LocalDataService {
   historyClose() { return ipc.historyClose() }
   historyCut() { return ipc.historyCut() }
   historyTodayBlock(id: string) { return ipc.historyTodayBlock(id) }
-  restoreVersion(scope: string, blockId: string) { return touchesLibrary(ipc.historyRestore(scope, blockId)) }
-  undoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyUndoRestore(receipt)) }
-  redoRestoreVersion(receipt: RestoreReceipt) { return touchesLibrary(ipc.historyRedoRestore(receipt)) }
+  restoreVersion(scope: string, blockId: string) { return ipc.historyRestore(scope, blockId) }
+  undoRestoreVersion(receipt: RestoreReceipt) { return ipc.historyUndoRestore(receipt) }
+  redoRestoreVersion(receipt: RestoreReceipt) { return ipc.historyRedoRestore(receipt) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
-  deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
-  replaceTag(old: string, next: string) { return touchesLibrary(ipc.replaceTag(old, next)) }
+  deleteTag(tag: string) { return ipc.deleteTag(tag) }
+  replaceTag(old: string, next: string) { return ipc.replaceTag(old, next) }
   getInverseRelations(blockId: string) { return ipc.getInverseRelations(blockId) }
   getRelated(blockId: string) { return ipc.getRelated(blockId) }
   connectCandidates(from: string, query: string, limit: number) { return ipc.connectCandidates(from, query, limit) }
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return ipc.connectTrail(from, to, dismissed) }
-  keepTrail(request: KeepTrailRequest) { return touchesLibrary(ipc.keepTrail(request)) }
-  replaceTrailPath(request: ReplaceTrailPathRequest) { return touchesLibrary(ipc.replaceTrailPath(request)) }
+  keepTrail(request: KeepTrailRequest) { return ipc.keepTrail(request) }
+  replaceTrailPath(request: ReplaceTrailPathRequest) { return ipc.replaceTrailPath(request) }
   getTrail(id: string) { return ipc.getTrail(id) }
   getKeptTrails(from: string, to: string) { return ipc.getKeptTrails(from, to) }
   clearTemplateMarks(blockIds: string[]) { return ipc.clearTemplateMarks(blockIds) }
   restoreTemplateMarks(marks: ClearedTemplateMark[]) { return ipc.restoreTemplateMarks(marks) }
-  unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }
+  unbindTypedFieldRow(bound: BoundFieldRow) { return ipc.unbindTypedFieldRow(bound) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
@@ -553,66 +508,37 @@ class ElectronLocalDataService implements LocalDataService {
   semanticStatus() { return ipc.semanticStatus() }
   recentBlocks() { return ipc.recentBlocks() }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
-  trashBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.trashBlock(blockId))) }
-  removePlacement(placementId: string) { return touchesLibrary(ipc.removePlacement(placementId)) }
-  deleteRendering(placementId: string) { return touchesDefinitions(touchesLibrary(ipc.deleteRendering(placementId))) }
-  dissolveLibraryNode(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.dissolveLibraryNode(blockId), blockId)) }
-  undissolveLibraryNode(receipt: DissolvedLibraryNode) {
-    return touchesDefinitions(touchesLibrary(ipc.undissolveLibraryNode(receipt), receipt.blockId))
-  }
-  // A paste can file tagged copies in the Library and take them out again.
+  trashBlock(blockId: string) { return ipc.trashBlock(blockId) }
+  removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
+  deleteRendering(placementId: string) { return ipc.deleteRendering(placementId) }
+  dissolveLibraryNode(blockId: string) { return ipc.dissolveLibraryNode(blockId) }
+  undissolveLibraryNode(receipt: DissolvedLibraryNode) { return ipc.undissolveLibraryNode(receipt) }
   copyRows(request: CopyRowsRequest) { return ipc.copyRowsSync(request) }
-  pasteRows(request: PasteRowsRequest) { return touchesLibrary(ipc.pasteRows(request)) }
-  undoPasteRows(receipt: PasteReceipt) { return touchesLibrary(ipc.undoPasteRows(receipt)) }
-  redoPasteRows(receipt: PasteReceipt) { return touchesLibrary(ipc.redoPasteRows(receipt)) }
-  duplicateRows(request: DuplicateRowsRequest) { return touchesLibrary(ipc.duplicateRows(request)) }
+  pasteRows(request: PasteRowsRequest) { return ipc.pasteRows(request) }
+  undoPasteRows(receipt: PasteReceipt) { return ipc.undoPasteRows(receipt) }
+  redoPasteRows(receipt: PasteReceipt) { return ipc.redoPasteRows(receipt) }
+  duplicateRows(request: DuplicateRowsRequest) { return ipc.duplicateRows(request) }
   libraryNodeUsage(blockId: string) { return ipc.libraryNodeUsage(blockId) }
   pinBlock(blockId: string) { return ipc.pinBlock(blockId) }
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
-  restoreBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.restoreBlock(blockId))) }
+  restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
   listTrashEntries() { return ipc.listTrashEntries() }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) {
     reloadListeners.add(callback)
     return () => { reloadListeners.delete(callback) }
   }
   restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
-  async deleteForGood(ids: string[]) {
-    await ipc.deleteForGood(ids)
-    bridgeRefresh([TRASH_TOPIC])
-  }
-  async emptyTrash() {
-    await ipc.emptyTrash()
-    bridgeRefresh([TRASH_TOPIC])
-  }
+  deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
+  emptyTrash() { return ipc.emptyTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }
-  async setTaskState(id: string, state: TaskState | null) {
-    // Every parent it sits under counts its finished tasks again, and a
-    // field a tag maps the box onto shows its new value (T9).
-    const change = await ipc.setTaskState(id, state)
-    bridgeRefresh([`block:${id}`, `properties:${id}`, ...change.parents.map((p) => `children:${p}`)])
-    return change
-  }
-  async restoreTaskFields(snapshots: TaskFieldSnapshot[]) {
-    await ipc.restoreTaskFields(snapshots)
-    bridgeRefresh(snapshots.map((s) => `properties:${s.blockId}`))
-  }
-  async undoRepeat(receipt: RepeatReceipt) {
-    await ipc.undoRepeat(receipt)
-    bridgeRefresh([`block:${receipt.blockId}`, `properties:${receipt.blockId}`])
-  }
+  setTaskState(id: string, state: TaskState | null) { return ipc.setTaskState(id, state) }
+  restoreTaskFields(snapshots: TaskFieldSnapshot[]) { return ipc.restoreTaskFields(snapshots) }
+  undoRepeat(receipt: RepeatReceipt) { return ipc.undoRepeat(receipt) }
   getTagTask(tagId: string) { return ipc.getTagTask(tagId) }
-  // Boxes and fields on many blocks change: their change set lands them.
-  async setTagTask(tagId: string, setting: TagTaskSetting | null) {
-    const r = await ipc.setTagTask(tagId, setting)
-    bridgeBump()
-    return r
-  }
-  async undoTagTask(tagId: string | null, receipt: SetTagTaskResult) {
-    await ipc.undoTagTask(tagId, receipt)
-    bridgeBump()
-  }
+  setTagTask(tagId: string, setting: TagTaskSetting | null) { return ipc.setTagTask(tagId, setting) }
+  undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return ipc.undoTagTask(tagId, receipt) }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }
@@ -661,20 +587,19 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
-    return touchesDefinitions(ipc.createPropertyDefinition(name, propType, multi))
+    return ipc.createPropertyDefinition(name, propType, multi)
   }
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
-    // The type rides in `PropertyDefinitionsContext`, for the field's bullet.
-    return touchesDefinitions(ipc.updatePropertyDefinition(id, patch))
+    return ipc.updatePropertyDefinition(id, patch)
   }
   countFieldDefaultFill(propertyId: string) { return ipc.countFieldDefaultFill(propertyId) }
   fillFieldDefault(propertyId: string) { return ipc.fillFieldDefault(propertyId) }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
-  bindTypedFieldRow(blockId: string, defId?: string | null) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId, defId)) }
+  bindTypedFieldRow(blockId: string, defId?: string | null) { return ipc.bindTypedFieldRow(blockId, defId) }
   searchFieldCandidates(tag: string, query: string) { return ipc.searchFieldCandidates(tag, query) }
-  promoteAdhocKey(key: string) { return touchesDefinitions(ipc.promoteAdhocKey(key)) }
-  unpromoteAdhocKey(receipt: PromotedAdhocKey) { return touchesDefinitions(ipc.unpromoteAdhocKey(receipt)) }
+  promoteAdhocKey(key: string) { return ipc.promoteAdhocKey(key) }
+  unpromoteAdhocKey(receipt: PromotedAdhocKey) { return ipc.unpromoteAdhocKey(receipt) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
   // Promoting a row to Fields binds its children, which can mint definitions.
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }

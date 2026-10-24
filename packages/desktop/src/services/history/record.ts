@@ -76,8 +76,6 @@ export async function recordDeleteRendering(
 ): Promise<void> {
   const done = await svc().deleteRendering(placementId)
   await pushDeletedRendering(placementId, blockId, parentId, position, done)
-  // The rendering count dropped, so pill cells and clone bullets re-fetch.
-  bridgeBump([`block:${blockId}`])
 }
 
 /** The command a Delete that already ran leaves, as one step. */
@@ -103,7 +101,6 @@ async function pushDeletedRendering(
         blockId,
       )
     }, blockId)
-    bridgeBump([`children:${FAVORITES_BLOCK_ID}`])
   } else if (done.kind === 'detached') {
     historyStore.run(
       { kind: 'removePlacement', placementId, blockId, parentId, position, isReference: done.isReference },
@@ -246,6 +243,8 @@ export async function recordFillFieldDefault(propertyId: string): Promise<void> 
 export async function recordSetTagTask(tagId: string, setting: TagTaskSetting | null): Promise<void> {
   const receipt = await svc().setTagTask(tagId, setting)
   historyStore.run({ kind: 'setTagTask', tagId, receipt })
+  // Boxes and fields on many blocks changed.
+  bridgeBump()
 }
 
 export async function recordRemovePropertyValue(
@@ -358,10 +357,6 @@ export async function recordConvertToClone(
     newPlacementId: result.placement.id,
     newPlacementWasCreated: true,
   }, containerBlockId)
-  // The referenced block just gained a rendering — bump its topic so
-  // subscribers tracking its renderingCount (e.g. property-value cells
-  // deciding pill mode) update without waiting for a view change.
-  bridgeBump([`block:${referencedBlockId}`])
   return result.placement.id
 }
 

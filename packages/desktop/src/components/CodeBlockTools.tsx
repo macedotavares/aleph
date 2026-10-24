@@ -47,7 +47,7 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
   const named = headerLanguage(header)
   const pick = (org: string | null) => {
     onPickerOpenChange(false)
-    void setCodeLanguage(blockId, header, org).then(() => bump([`block:${blockId}`]))
+    void setCodeLanguage(blockId, header, org).then(() => bump())
   }
 
   return (
