@@ -10,10 +10,11 @@
 
 /**
  * What is read whole when it changes: the trash's list, the definitions, the
- * tags' settings, and the clippings, a quote made, trashed, restored or
- * turned into one (its id names no list or row a window shows before).
+ * tags' settings, the clippings (a quote made, trashed, restored or turned
+ * into one), and the calendar's days (a list of the Calendar, a year or a
+ * month changed): a new one's id names no list or row a window shows before.
  */
-export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings'
+export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days'
 
 /** What one or more writes changed. Ids by kind. */
 export interface ChangeSet {

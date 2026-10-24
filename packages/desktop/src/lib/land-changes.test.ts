@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
-import { CLIPPINGS_TOPIC, TAGGED_BLOCKS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
+import { CLIPPINGS_TOPIC, DAYS_TOPIC, TAGGED_BLOCKS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
@@ -43,6 +43,11 @@ describe('the landing of a change set', () => {
     }
     // A query or a tag's name shows in no row.
     expect(land({ queries: [B(3)], tagNames: ['note'] }).lists).toEqual([])
+  })
+
+  it("reads again a list holding a row whose own list changed: its facts count that list's rows", () => {
+    const l = land({ lists: [B(3)] })
+    expect(l.lists).toEqual(expect.arrayContaining([B(3), B(1)]))
   })
 
   it("lands a block's own reads by their kinds", () => {
@@ -95,6 +100,7 @@ describe('the landing of a change set', () => {
     expect(land({ tags: [B(1)] }).topics).toContain(TAGGED_BLOCKS_TOPIC)
     expect(land({ globals: ['trash'] }).topics).toContain(TAGGED_BLOCKS_TOPIC)
     expect(land({ globals: ['clippings'] }).topics).toContain(CLIPPINGS_TOPIC)
+    expect(land({ globals: ['days'] }).topics).toContain(DAYS_TOPIC)
     // Typing changes none of them.
     const typed = land({ blocks: [B(1)], refs: [B(4)] }).topics
     expect(typed).not.toContain(TAGGED_BLOCKS_TOPIC)

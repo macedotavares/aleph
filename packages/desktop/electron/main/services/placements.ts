@@ -55,6 +55,7 @@ import {
   leaveProperties,
 } from './properties-anchor.js'
 import { nodeNames } from './node-names.js'
+import { readNames } from './names.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
 
@@ -474,7 +475,8 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
 // b.id, b.content, b.type, b.created_at, b.updated_at,
 // p.id, p.block_id, p.parent_id, p.position, p.created_at,
 // placement_count, prop_value_refs, b.kind, tags_csv, p.is_reference,
-// b.template_tag, b.note, b.task_state, b.code_header, b.closed_at
+// b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
+// b.clip_place, b.clip_document, b.aliases
 type ChildRow = [
   string,
   string,
@@ -496,6 +498,9 @@ type ChildRow = [
   string | null,
   string | null,
   number | null,
+  string | null,
+  string | null,
+  string | null,
 ]
 
 export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
@@ -559,7 +564,10 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
                 b.note,
                 b.task_state,
                 b.code_header,
-                b.closed_at
+                b.closed_at,
+                b.clip_place,
+                b.clip_document,
+                b.aliases
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?${blockId === null ? '' : ' AND p.block_id = ?'}
@@ -573,20 +581,27 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
   return rows.map((row) => {
     const placementCount = row[10]
     const propValueRefs = row[11]
+    // The whole block, as `getBlock` reads it: a row its list brought reads
+    // no block of its own (EA6).
+    const block = toBlock({
+      id: row[0],
+      content: row[1],
+      type: row[2],
+      kind: row[12],
+      created_at: row[3],
+      updated_at: row[4],
+      template_tag: row[15],
+      note: row[16],
+      task_state: row[17],
+      code_header: row[18],
+      closed_at: row[19],
+      clip_place: row[20],
+      clip_document: row[21],
+    })
+    const aliases = readNames(row[22])
+    if (aliases.length > 0) block.aliases = aliases
     return {
-      block: toBlock({
-        id: row[0],
-        content: row[1],
-        type: row[2],
-        kind: row[12],
-        created_at: row[3],
-        updated_at: row[4],
-        template_tag: row[15],
-        note: row[16],
-        task_state: row[17],
-        code_header: row[18],
-        closed_at: row[19],
-      }),
+      block,
       placement: toPlacement({
         id: row[5],
         block_id: row[6],

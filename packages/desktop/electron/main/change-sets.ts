@@ -22,7 +22,7 @@
 // tables since the last one (`change-set-check.ts`).
 
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
+import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 
@@ -38,6 +38,8 @@ export type RawKind =
   | 'block'
   /** A block's kind or its PDF: a code block's links make no mention and no stand-in, a quote is a clipping. */
   | 'kind'
+  /** A block ticked, unticked or given a box: its parents count their tasks again (a row's "2/5"). */
+  | 'task'
   /** A parent whose child list or view changed; '' for the roots. */
   | 'list'
   /** A block placed, moved or unplaced. */
@@ -107,6 +109,7 @@ const WATCHED: readonly Watch[] = [
     names: r => [{ kind: 'block', id: `${r}.id` }],
     update: [
       { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
+      { kind: 'task', id: 'new.id', when: 'old.task_state IS NOT new.task_state' },
       // A tag's name is its carriers' link to it: their fields follow it.
       ...(['old', 'new'] as const).map(r => ({
         kind: 'tagSchema' as const,
@@ -220,6 +223,8 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
 
   // A value names its holder, and the node it names.
   add(fields, lookup(db, `SELECT block_id FROM block_properties WHERE id ${IN}`, get('value')))
+  // A task's box: each parent counts its tasks again, the count its row draws.
+  add(lists, lookup(db, `SELECT ifnull(parent_id, '') FROM placements WHERE block_id ${IN}`, get('task')))
   const valueRefs = new Set(get('valueRef'))
 
   // Blocks that may be stand-ins whose places changed: a block placed, a
@@ -332,7 +337,11 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   // restored: its carriers' fields, and the carriers of every tag extending it.
   const tagBlocks = new Set(get('tagBlock'))
   add(tagBlocks, lookup(db, `SELECT block_id FROM placements WHERE parent_id = '${TAGS_BLOCK_ID}' AND block_id ${IN}`, trashed))
-  const schemas = get('tagSchema')
+  // A definition trashed or restored: its holders' fields, and the tags
+  // binding it, whose carriers' fields follow as for a change to them.
+  const trashedDefs = lookup(db, `SELECT id FROM property_definitions WHERE id ${IN}`, trashed)
+  add(fields, lookup(db, `SELECT DISTINCT block_id FROM block_properties WHERE property_id ${IN}`, trashedDefs))
+  const schemas = new Set([...get('tagSchema'), ...lookup(db, `SELECT DISTINCT tag FROM tag_properties WHERE property_id ${IN}`, trashedDefs)])
   if (tagBlocks.size > 0 || schemas.size > 0) {
     globals.add('tag-settings')
     const named = lookup(
@@ -371,6 +380,22 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     )
     add(refs, lineage)
     add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, lineage))
+  }
+
+  // The calendar's days: a list of the Calendar, a year or a month changed,
+  // a month or a year with no day yet included, which no window's read names.
+  const named = [...lists].filter(id => id !== '')
+  if (
+    named.length > 0 &&
+    statement(
+      db,
+      `SELECT 1 FROM json_each(?) j WHERE j.value = '${DAYS_BLOCK_ID}' OR EXISTS (
+         SELECT 1 FROM placements p WHERE p.block_id = j.value
+            AND (p.parent_id = '${DAYS_BLOCK_ID}' OR p.parent_id IN (SELECT block_id FROM placements WHERE parent_id = '${DAYS_BLOCK_ID}'))
+       ) LIMIT 1`,
+    ).get(list(named)) !== undefined
+  ) {
+    globals.add('days')
   }
 
   return {

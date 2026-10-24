@@ -16,7 +16,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
+import { TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import {
   DIRECTOR,
   DONE,
@@ -128,7 +128,7 @@ interface Shown {
   taggedBlocks: string
   fileNodes: { shown: string; ids: string[] }
   clippings: { shown: string; ids: string[] }
-  days: { shown: string; ids: string[]; lists: string[] }
+  days: { shown: string; ids: string[] }
 }
 
 /** A list of entries as shown, and the blocks it shows. */
@@ -157,7 +157,7 @@ function shown(ctx: Ctx): Shown {
         parent,
         block: JSON.stringify(c.block),
         tags: JSON.stringify(c.tags ?? []),
-        facts: JSON.stringify([c.placementCount, c.propValueRefCount, c.referenceCount, c.isClone ?? null, c.orphan ?? null]),
+        facts: JSON.stringify([c.placementCount, c.propValueRefCount, c.referenceCount, c.isClone ?? null, c.orphan ?? null, c.facts ?? null]),
         view: JSON.stringify(c.view ?? null),
       })
     }
@@ -236,11 +236,7 @@ function shown(ctx: Ctx): Shown {
     })(),
     days: (() => {
       const days = listCalendarDays(db)
-      return {
-        shown: JSON.stringify(days),
-        ids: days.map(d => d.blockId),
-        lists: [DAYS_BLOCK_ID, ...new Set(days.flatMap(d => [d.yearId, d.monthId]))],
-      }
+      return { shown: JSON.stringify(days), ids: days.map(d => d.blockId) }
     })(),
   }
 }
@@ -269,7 +265,8 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   // A row's counts and marks are read again for a block named in any of these.
   // A tag block's count is its carriers': a tag whose carriers changed names
   // its tag block in refs, and the tags it extends theirs.
-  const facts = (id: string) => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.fields, id) || has(c.tags, id)
+  // A row's own list counts its rows and its tasks (`RowFacts`): a list named is its row's facts too.
+  const facts = (id: string) => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.fields, id) || has(c.tags, id) || has(c.lists, id)
   // A tag's page, for a tag whose carriers changed: the drain names the tags
   // it extends too, so a window needs no lineage.
   const carriers = (name: string) => c.tagNames.includes(name)
@@ -342,17 +339,14 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   // The whole lists the links draw from, as a window lands them, which knows
   // only what it read before: the tagged blocks by any tag or the trash; the
   // file nodes by a file link, or a change to one; the clippings by their
-  // own kind, or one of them; the days by a list under the Calendar, or a
-  // change to one.
+  // own kind, or one of them; the days by theirs, or one of them.
   const touched = (ids: readonly string[]) => ids.some(id => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.tags, id) || has(c.fields, id))
   if (before.taggedBlocks !== after.taggedBlocks && c.tags.length === 0 && !global('trash')) out.push('the tagged blocks')
   if (before.fileNodes.shown !== after.fileNodes.shown && !c.refs.some(r => !/^[0-9a-z]{8}-/.test(r)) && !touched(before.fileNodes.ids)) {
     out.push('the file nodes')
   }
   if (before.clippings.shown !== after.clippings.shown && !global('clippings') && !touched(before.clippings.ids)) out.push('the clippings')
-  if (before.days.shown !== after.days.shown && !touched(before.days.ids) && !before.days.lists.some(id => has(c.lists, id))) {
-    out.push('the calendar days')
-  }
+  if (before.days.shown !== after.days.shown && !global('days') && !touched(before.days.ids)) out.push('the calendar days')
   if (before.tagSettings !== after.tagSettings && !global('tag-settings')) out.push("the tags' settings")
   // A tag's task setting shows its fields' definitions and their options.
   for (const [id, is] of after.tagTasks) {

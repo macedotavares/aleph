@@ -521,6 +521,18 @@ The first part of §3; what is left of it closes this section.
   as it mounts, where it made seven calls. The third commit's search missed
   three bumps whose topics were computed (Shift+Enter, Tab, an attachment
   from the menu): each names only the list it opens now.
+- **What the facts made the landing name** (found by the window's check
+  in the e2e suite, then held by the change-set test, whose rows now carry
+  their facts): a row's facts count its own list, so a list named reads
+  again the lists holding its row (a row added under a tag's Fields); a
+  task's box names its parents' lists, whose rows count their tasks; a
+  definition trashed or restored names its holders' fields and the tags
+  binding it, whose carriers' fields followed it. And a list's row carries
+  the whole block, as `getBlock` reads it (its other names, a clipping's
+  place and PDF), since a row its list brought reads none of its own: a
+  clipping's page mark had gone. The calendar's days come by a drain
+  global, `days`, like the clippings: a month or a year with no day yet is
+  in no read of the days, and 2,000 walk steps found one.
 - **Left for the rest of §3**: whether a row can be ticked (read only by an
   open row's fields table), the open rows' lists in the page's read, and
   the link facts, which replace the four whole lists with the facts of the

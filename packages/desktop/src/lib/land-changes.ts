@@ -108,8 +108,8 @@ export const TAGGED_BLOCKS_TOPIC = 'tagged-blocks'
 export const CLIPPINGS_TOPIC = 'clippings'
 
 /**
- * The calendar's days (`useCalendarDays`, `useDayYearCss`), which say what
- * they show: the days, and the lists of the Calendar, its years and months.
+ * The calendar's days (`useCalendarDays`, `useDayYearCss`), by their own
+ * global, and the days they show changed.
  */
 export const DAYS_TOPIC = 'days'
 
@@ -125,9 +125,11 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   const definitions = c.globals.has('definitions')
   const tagSettings = c.globals.has('tag-settings')
 
-  // A row shows its block, its tags, its counts and marks: a block named by
-  // any of these changed in every row showing it.
+  // A row shows its block, its tags, its counts and marks, and its own
+  // list's count of rows and tasks (`RowFacts`): a block named by any of
+  // these changed in every row showing it.
   const rows = new Set<string>([...c.blocks, ...c.tags, ...c.places, ...c.refs, ...c.fields])
+  for (const key of c.lists) if (key !== 'null') rows.add(key)
   for (const id of rows) topics.add(`block:${id}`)
 
   for (const key of c.lists) {
@@ -188,6 +190,7 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   // tagged block, by any tag taken or lost or a trash; the clippings.
   if (c.tags.size > 0 || c.globals.has('trash')) topics.add(TAGGED_BLOCKS_TOPIC)
   if (c.globals.has('clippings')) topics.add(CLIPPINGS_TOPIC)
+  if (c.globals.has('days')) topics.add(DAYS_TOPIC)
   for (const id of c.refs) {
     if (!BLOCK_ID.test(id)) {
       topics.add('file-links')
