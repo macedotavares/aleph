@@ -345,6 +345,13 @@ second, through a build kept apart (`E2E_APP`):
    weigh it again in EA8, where the search reads places, with EA6's probe
    numbers for the Tags page. The other way builds both tables as planned.
 
+   Your answer, 2026-10-24: both tables in EA8, and EA6 closes without §5.
+   EA8's search reads them: the places for "in more than one place", and a
+   tag's count when it picks the clause to start from, which it counts up
+   to a cap today. EA8 builds them: the Tags page's count would take about
+   0.4 s at a million blocks by a straight line from its 42 ms at 100k,
+   past the target.
+
 3. **What a link draws from its target, at first paint.** A link draws its
    target's tint (its tags), a file node's chip, a clipping's quote mark
    and a day's year. This stage reads the four whole lists behind them only
@@ -361,6 +368,15 @@ second, through a build kept apart (`E2E_APP`):
    every tagged block). Recommended: the second, with a tint that comes a
    frame late on the few surfaces whose read brings none.
 
+   Your answer, 2026-10-24: the tints from the reads. Each list's read
+   brings the tints of its rows' links, the stylesheet holds a rule for
+   each target on screen, and the whole list of tagged blocks goes. The
+   file nodes, the clippings and the calendar's days stay whole lists, read
+   when a change set names them: they grow with use and with time, and a
+   chip, a quote mark and a year change a line's layout, so they draw at
+   the first paint of every surface. A surface whose read brings no tints
+   (a hoisted title, Recent) shows its tint a moment late.
+
 4. **A long list's facts, until EA10.** A list's read brings the facts of
    every row it lists, and the Library lists 27,891 at 100k, where the
    window draws about 36: its read takes 180 ms more SQL, and the Library
@@ -371,6 +387,10 @@ second, through a build kept apart (`E2E_APP`):
    row past them reads its own as it mounts, as every row did before EA6.
    Recommended: the second, with the number measured; it keeps a page's
    gains and gives the Library back its 0.26 s.
+
+   Your answer, 2026-10-24: the cap. A list's read brings the facts of its
+   first rows, their number measured, and a row past them reads its own as
+   it mounts; EA10's windows take the cap out.
 
 ## As built
 

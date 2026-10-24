@@ -357,9 +357,9 @@ designed for two writers. The refactor's plan, with the author's answers of
 | EA3 | Nothing for nothing: no-op writes, the Graph at rest, History off the event loop, the probe's gaps | S–M | ✅ shipped 2026-10-22 |
 | EA4 | The Trash from the index, its rows in `.aleph/trash.org` | M | ✅ shipped 2026-10-23 |
 | EA5 | Statements that read what they need: links kept on write, liveness per id, search from an index | L | ✅ shipped 2026-10-23 |
-| EA6 | Every write says what it changed: change sets, narrowed refreshes, one read per list | L | built in part 2026-10-24; its plan's Questions 2 to 4 open |
+| EA6 | Every write says what it changed: change sets, narrowed refreshes, one read per list | L | built in part 2026-10-24; its plan's Questions 2 to 4 answered 2026-10-24, the rest building |
 | EA7 | The CRDT, measured: Loro at a million blocks on the Mac and the iPhone | M | |
-| EA8 | Search kept current | L | |
+| EA8 | Search kept current; a tag's carriers and a block's places kept on write | L | |
 | EA9 | The semantic index by change, int8 vectors, the GPU measured | M–L | |
 | EA10 | Long lists by window | M–L | |
 | EA11 | A reload that takes what changed; a new build keeps the index | L | |

@@ -621,9 +621,11 @@ a7dddda4), detailed in its plan's As built:
   (0.64 s where 2.98 s), opening a row 22 renders where 1,257. The Library
   grew, its read bringing all 27,891 rows' facts at 100k (0.82 to 1.08 s).
   The numbers are in the ledger, under E9, E10 and E11.
-- **Left, with questions in its plan**: the kept counts (Question 2), the
-  links' facts (Question 3), a long list's facts until EA10 (Question 4);
-  and to build, References' entries bringing their facts, its and
+- **Left, its plan's questions answered 2026-10-24**: the kept counts go
+  to EA8 (Question 2); the links' tints come from the reads, and the file
+  nodes, the clippings and the days stay whole lists (Question 3); a long
+  list brings the facts of its first rows until EA10 (Question 4). To
+  build: those two, References' entries bringing their facts, its and
   Related's entries rendering only when they change (a write under a day
   renders its 20 entries three or four times at 100k), and the open rows'
   lists in the page's read.
@@ -660,6 +662,16 @@ Takes E6, and E1's queries.
   changed, a tag whose lineage changed, by meaning, this node) runs again
   when writing pauses. A search node on screen takes its change; one off
   screen runs when it shows.
+- **Counts kept by what changed** (moved here from EA6, your answer of
+  2026-10-24): a tag's count of the live, placed blocks carrying it or a
+  tag extending it (`tag_carriers`), and a block's count of its places
+  (`block_places`), kept from the change sets' tags, trash and places, up
+  the lineage, a block with two tags of one lineage counted once. The
+  search reads both: the places for "in more than one place", which walks
+  every block, and a tag's count when it picks the clause to start from.
+  So does a tag row's count of its carriers, 42 ms for the Tags page at
+  100k (EA6's probe), about 0.4 s at a million. A load fills them in one
+  statement each, and `kept-index.test.ts` holds them to a rebuild.
 - **The snapshot's searches by change.** The phone's snapshot runs only the
   queries a write could change, off the main process's way, and keeps the
   others' last results. It is still written whole until M6 gives the phone
