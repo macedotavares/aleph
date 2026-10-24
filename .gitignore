@@ -31,8 +31,11 @@ release/
 Thumbs.db
 
 # IDE
-.vscode/settings.json
+.vscode/
 .idea/
+/*.code-workspace
+# A language server's cache, from an editor extension
+.lsp/
 
 # Local agent / tool state
 .claude/
@@ -65,6 +68,7 @@ packages/desktop/release/
 # Playwright
 packages/desktop/test-results/
 packages/desktop/playwright-report/
+/test-results/
 
 # S1 evaluation reports
 packages/desktop/eval-results/
