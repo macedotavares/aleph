@@ -421,3 +421,161 @@ Your answer, 2026-10-25: Loro, in buckets. EA7 goes on to measure them: a
 bucket's size, a write's operations, a day's updates, two devices merged
 with their repairs counted, and the iPhone building its store from every
 bucket.
+
+## The buckets
+
+Planned 2026-10-25, after your answer. It measures the design that answer
+names before EA13 is planned on it.
+
+### What a bucket holds
+
+- **Its blocks.** A block's bucket is a hash of its id (FNV-1a, 32 bits)
+  modulo the bucket count, and never changes. A hash, because new rows' ids
+  will be UUIDv7 (the refactor plan's question 7), whose first characters
+  are their creation time: a day's rows would share them, and a bucket.
+- **Each block's record**, as the Lists document keeps it: a map holding
+  its text as a string, its kind, note, task, times and the rest of its own
+  row, its tags by id, its fields and its hidden fields.
+- **The settings that belong to a block**, in that block's bucket: a
+  definition's, a tag's colour, lineage, task setting, children's tag and
+  fields in order, a search node's query, a trail's question, a view, and a
+  trashed block's time and places.
+- **The child list of each of its blocks**: a movable list in the parent's
+  bucket, each entry the block placed and a mark for a reference.
+- **The Library's entries, in no list.** Each block's record says whether it
+  has an entry, and the Library's order stays its view's, by creation, as
+  today. At a million blocks the Library holds about 280,000 entries, the
+  list without bound your answer names. Two devices filing the same row
+  write the same mark, so filing needs no repair. Taken as Claude's call
+  for the measure; EA13 settles it.
+
+### Moves, and the repairs after a merge
+
+As answered: a move removes the row's entry from one list and inserts one
+into another, and the new entry names the parent it came from. Two repairs
+follow a merge, each a write every device makes alike from the merged
+state, so the devices converge:
+
+- **A row moved two ways**: two entries naming the same place they came
+  from. The later stays, by Loro's order of operations, and the other goes.
+  A clone made on purpose names no place it came from, so it is never taken
+  for one.
+- **A row put under its own descendant** on another device (A under B on
+  the Mac, B under A on the phone): both are then out of reach of the
+  roots. The later move goes back to the parent it came from, at the end of
+  its list.
+
+Weighed for the outline, and set aside as Claude's call: each place a
+record in its block's bucket, ordered by the index's own position keys. A
+move would be one value in one bucket, and a row moved two ways would land
+in one place with no repair. But two devices appending to the same day
+compute the same position keys from the same neighbours, so a merge would
+interleave their rows one by one. A list keeps each device's run of rows
+together, which matters whenever the phone captures into today while the
+Mac types there.
+
+### How many buckets
+
+About a thousand, as answered, swept at a million blocks: 256, 1,024 and
+4,096. Larger buckets cost each gesture more to load and decode; smaller
+ones mean a day touches more of them, and the folder holds more files. The
+count is picked from the numbers; how buckets map to files is EA13's.
+
+### What the buckets' measure takes
+
+A million is the probe's 100,000-block workspace grown ten times (`Growth`,
+as for the single documents), built a bucket at a time, each saved and let
+go before the next. For each bucket count:
+
+1. **A bucket's size**: its snapshot, the median and the largest, all of
+   them together, compressed with zstd, and the shallow snapshots.
+2. **A bucket's load**: the load, the first write and a read of every
+   block, the median and the worst over a sample of buckets; the memory a
+   loaded bucket holds; and WASM's high-water mark after every bucket is
+   loaded and let go in turn, since WASM's memory never shrinks.
+3. **A write**: each gesture of the probe's catalogue (Enter, a typed word,
+   Tab, Shift+Tab, a tick, a tag, a paste of three rows, a drag to another
+   page, a delete and a restore, undo, redo, a capture filed) made through
+   the main process's services on the 100,000 index, the rows it changed
+   named by EA6's triggers, and turned into operations in the million's
+   buckets, which hold that index's blocks as their first copy. Measured:
+   the buckets touched, each one's load, cold and from a cache, the reads
+   by id, the operations, the commit, and the update's bytes, which is what
+   a device appends to its log for the write.
+4. **A day**: 5,000 writes in a heavy day's mix (about 600 rows made, 3,000
+   typed words, 300 indents and outdents, 200 ticks, 200 tags, 100 drags,
+   100 deletes and restores, 100 captures, and the rest undo and redo) by
+   the same path; then a second device, holding the million's buckets from
+   before the day, takes it: the buckets touched, the bytes, the time, the
+   events its import sends (what EA13's projection applies to the index and
+   the files), and the memory.
+5. **Two devices**: each with its own copy of the index and of the buckets,
+   half a day's writes on each, among them the crossings (the same row
+   moved two ways, the same row's text edited on both, A under B against B
+   under A, the same row tagged on both); then each takes the other's
+   updates: the merge's time, and the repairs counted and timed.
+6. **A new device**: every bucket loaded once, every block read, the
+   bucket let go: the time and the peak memory, in WASM, on the Mac's
+   native core and on the iPhone. That is how the phone builds its store
+   (M6), and a second Mac its index.
+
+### A hit, for buckets
+
+The budgets you answered, read for buckets:
+
+- **A write**: the loads of the buckets it touches, its operations and its
+  commit, in 10 ms of the main process's time.
+- **The memory**: the buckets a device keeps loaded, as a cache, under 1 GB
+  on the Mac and about 650 MB on the iPhone. The cache's size is picked
+  from step 2.
+- **The open**: an open loads no bucket. A device back after a day away
+  takes the other devices' day, which is the 1 s budget, step 4.
+
+A new device's build (6) has no budget; it is measured for M6 and EA13.
+
+### The buckets' code
+
+- `audit/crdt/buckets.ts`: an id's bucket, a bucket's builder from the
+  index (grown), the translator from the rows a write changed to a bucket's
+  operations, and the repairs.
+- `audit/crdt/writes.ts`: the gestures through the services, a day's mix,
+  and two devices.
+- `pnpm crdt-measure buckets …`, its results in
+  `audit/results/crdt-buckets-<label>.json`.
+- `packages/mobile/CRDTMeasure`: a `buckets` command on the Mac and a test
+  on the iPhone, each reading a folder of buckets as a new device would.
+
+### Your steps, for buckets
+
+The iPhone's run, as before: the phone on the cable, unlocked, with
+Auto-Lock at Never, for about half an hour. Claude asks before it starts.
+
+### The buckets' order
+
+1. The builder at 100,000 with 1,024 buckets, about a hundred blocks each:
+   the sizes and loads, which check the code.
+2. A million at 256, 1,024 and 4,096 buckets: the sizes and loads.
+3. The translator and the writes, then a day, then two devices.
+4. A new device on the Mac, in WASM and on the native core.
+5. The iPhone.
+6. The write-up: the numbers in the ledger, the bucket count and the
+   cache's size recommended, and EA13's plan begun.
+
+### When the buckets miss
+
+- **A day's import past 1 s**: a row made on a page takes its bucket from
+  the page, its id carrying the bucket's number in its random part, so a
+  day's rows share a few buckets. Measured next, with what a page that
+  grows without bound does to its bucket.
+- **A write past 10 ms**: the buckets move to a worker, which is then
+  measured.
+- **Memory past the budget**: the cache shrinks, and each eviction's cost
+  is measured on the next write.
+
+### The buckets' limits
+
+- The grown workspace's ten copies share the anchors, so the roots' list
+  and the Calendar's hold ten times one person's.
+- A bucket's history grows with every write to its blocks. A year's growth
+  is taken as a day's bytes times 365, and the shallow snapshot is how it
+  would be trimmed.
