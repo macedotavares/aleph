@@ -416,3 +416,8 @@ someone with a million blocks ticks a task on their iPhone 13, which has
   Loro's native core as a Node addon, since WASM can't hold it; and each
   open decodes the whole document for 2 s in the background before its
   first write. The simplest sync, and the tree's single move kept.
+
+Your answer, 2026-10-25: Loro, in buckets. EA7 goes on to measure them: a
+bucket's size, a write's operations, a day's updates, two devices merged
+with their repairs counted, and the iPhone building its store from every
+bucket.

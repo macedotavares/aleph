@@ -145,6 +145,17 @@ own devices" forward from phase 4. Every device holds the whole document,
 so the spike measures Loro at a million blocks on the Mac and the iPhone
 first; if it misses the target, this question comes back with the numbers.
 
+**Your answer, 2026-10-25, after EA7's measure: Loro, in buckets.** One
+document of a million blocks held 1 to 2.4 GB in every shape (Automerge 3
+twice that), past the budgets of 1 GB on the Mac and about 650 MB on the
+iPhone. The workspace becomes about a thousand Loro documents, each holding
+the blocks whose ids fall in it and their child lists; a device loads the
+buckets it writes or receives. A move between parents is a remove and an
+insert, repaired after a merge, and a list that grows without bound is
+split or derived (EA13). The phone stays a full peer
+([`ea7-the-crdt-measured.md`](./ea7-the-crdt-measured.md), The question
+back to you).
+
 ### 3. How the phone's edits reach the files (EA7, EA13, M7)
 
 Recorded: the phone never writes the org file (phase 2, 2026-09-29), and is

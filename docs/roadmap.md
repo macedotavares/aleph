@@ -50,7 +50,7 @@ Decided with the plan (2026-09-29):
 | **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day, and TQ2, its meaning hops, on 2026-10-20, and TQ3, the trail node and Keep, the same day. TQ4, Y found by meaning in Connect…'s picker, shipped the same day; the blocks between X and Y are parked. TQ5, the answer in a helper pane as the trail's own rows, joined and shipped the same day at the author's word, and ended TQ. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. The efficiency audit, EA1 and EA2, measured every gesture up to 100,000 blocks on 2026-10-21; its refactor, EA3 to EA15, planned 2026-10-22, goes ahead of everything else, and EA3, nothing for nothing, shipped the same day, EA4, the Trash from the index, on 2026-10-23, and EA5, statements that read what they need, the same day, and EA6, every write says what it changed, on 2026-10-24. |
 | **2 — Mobile companion** | Started 2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, its first stage, shipped the same day, and M2, the desktop half, on 2026-10-21, ahead of M1's phone half. M1, the spike, M3, read, and M4, capture, shipped together on 2026-10-21 at the author's word (read and capture in five hours), and showoff moved into iCloud Drive the same evening, which ended V2. M5, search, was next; on 2026-10-22 it folded into M6, the phone a peer of the CRDT, which with M7, editing on the phone, follows the efficiency refactor. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
-| **4 — Multiplayer** | Not planned. Decide-first list; its CRDT (Loro, pending EA7) and sync between your own devices answered 2026-10-22, built in phase 1's EA13. |
+| **4 — Multiplayer** | Not planned. Decide-first list; its CRDT (Loro, in buckets of block ids since EA7's measure of 2026-10-25) and sync between your own devices answered 2026-10-22, built in phase 1's EA13. |
 | **5 — Federation** | Not planned. Decide-first list only. |
 | **Ledgers** | [`architecture-audit.md`](./architecture-audit.md): R4, R6, R12 open; R9 found shipped. [`design-system.md`](./design-system.md): D8 open; D10 decided 2026-10-09, to do. [`efficiency-audit.md`](./efficiency-audit.md): E1 to E14 open, their fixes the EA stages. All three run alongside phase 1. |
 
@@ -378,6 +378,13 @@ UUIDv7 ids of new rows; the Graph opens on a neighbourhood, which brings
 the local graph back. Put in their stages: the document's shape (EA7), when
 a new build rebuilds (EA11), what one file holds (EA12), and vectors shared
 between Macs (EA9).
+
+**Measured 2026-10-25** (EA7, `plans/ea7-the-crdt-measured.md`): no CRDT
+document holding the whole workspace fits at a million blocks. Loro held 1
+to 2.4 GB in every shape, and its WASM build ran out of its 4 GB; Automerge
+3 held twice Loro's memory. Your answer the same day: Loro, in buckets,
+about a thousand documents each holding the blocks whose ids fall in it and
+their child lists, a device loading the buckets it writes or receives.
 
 ### Verification template (T and X stages)
 
@@ -1114,6 +1121,8 @@ mechanism, a CRDT (Yjs or Automerge), and nothing more is planned.
   phone's own log (M6, M7).
 - **Yjs or Automerge.** **Loro, 2026-10-22**, pending EA7's measure at a
   million blocks, with Automerge measured beside it if Loro misses.
+  **Loro in buckets, 2026-10-25**, after the measure: one document of a
+  million blocks held 1 to 2.4 GB, and Automerge twice that.
 - **Where changes travel**: through the publishing instance
   (`packages/api`), peer to peer, or a relay. CLAUDE.md rule §9 (no
   server-side in-memory shared state) binds any relay.
@@ -1405,6 +1414,12 @@ Settled questions, kept here so they aren't relitigated:
   neighbourhood. See [EA](#ea--a-million-blocks) and
   [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md).
   *(2026-10-22)*
+- **Loro, in buckets**: about a thousand Loro documents, each the blocks
+  whose ids fall in it and their child lists, after EA7 measured one
+  document of a million blocks at 1 to 2.4 GB (Automerge 3 at twice that).
+  A move between parents is a remove and an insert, repaired after a merge.
+  See [`plans/ea7-the-crdt-measured.md`](./plans/ea7-the-crdt-measured.md).
+  *(2026-10-25)*
 
 ---
 
