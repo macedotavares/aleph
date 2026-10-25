@@ -453,8 +453,10 @@ names before EA13 is planned on it.
 
 As answered: a move removes the row's entry from one list and inserts one
 into another, and the new entry names the parent it came from. Two repairs
-follow a merge, each a write every device makes alike from the merged
-state, so the devices converge:
+follow a merge, each decided alike by every device from the merged state
+and written by the device whose write lost (revised by the measure:
+deleting an entry twice deletes it once, but two devices putting a row back
+would put it back twice):
 
 - **A row moved two ways**: two entries naming the same place they came
   from. The later stays, by Loro's order of operations, and the other goes.
@@ -579,3 +581,172 @@ Auto-Lock at Never, for about half an hour. Claude asks before it starts.
 - A bucket's history grows with every write to its blocks. A year's growth
   is taken as a day's bytes times 365, and the shallow snapshot is how it
   would be trimmed.
+
+## The buckets, measured (2026-10-25)
+
+`pnpm crdt-measure buckets` (`audit/crdt/buckets.ts` and `writes.ts`), its
+results in `audit/results/crdt-buckets-*.json`, which `buckets report`
+prints as these tables. A million is the probe's 100,000-block workspace
+grown ten times (1,061,589 blocks), built a bucket at a time in 49 to 52 s.
+The writes are made through the services on the 100,000 index, and go into
+the million's buckets, which hold that index's blocks as their first copy.
+Times are on the Mac, in Node unless named, medians of five.
+
+### A bucket, at a million
+
+| | 256 buckets | 1,024 buckets | 4,096 buckets |
+|---|---|---|---|
+| Blocks a bucket, median (largest) | 4,148 (4,312) | 1,037 (1,149) | 259 (316) |
+| Snapshots, all (zstd) | 591 MB (421) | 594 MB (413) | 602 MB (402) |
+| A bucket's load, median (p95) | 1.65 ms (3.5) | 0.73 ms (1.2) | 0.41 ms (0.67) |
+| Its first write, median (p95) | 3.4 ms (4.0) | 0.81 ms (1.3) | 0.24 ms (0.39) |
+| Memory a bucket holds, loaded and read (WASM) | 6.6 MB | 1.9 MB | 0.6 MB |
+| A new device reads every bucket | 9.4 s, 8.6 s in Electron's Node | 9.6 s, 8.9 s | 10.8 s, 9.9 s |
+| Its peak WASM | 12 MB | 4 MB | 3 MB |
+| The same on the native core, and its peak footprint | 15.6 s, 48 MB | 15.4 s, 10 MB | 16.5 s, 7 MB |
+
+One document of the million (Tree, above): a load of 0.26 s, a first write
+of 2.3 to 9 s, 1 to 2 GB held, every block read in 15 to 21 s.
+
+### Below a million
+
+Your question of the same day: whether buckets cost a smaller workspace
+anything. A gesture loads only the buckets it touches, and they shrink with
+the workspace, so its work and its memory shrink too. What stays is the
+bucket count: the documents, their overhead of about 0.8 KB each, and a new
+device's first read of all of them.
+
+| | One document (Lists) | 1,024 buckets | 4,096 buckets |
+|---|---|---|---|
+| showoff, 6,225 blocks: all (zstd) | 3.2 MB (2.2) | 4.0 MB (2.3) | 5.0 MB (3.0) |
+| showoff: a first write after an open | 11 ms | 0.08 ms, the bucket's load with it | 0.06 ms |
+| showoff: memory held | 16 MB | 1.5 MB at most | 1.4 MB at most |
+| showoff: a new device reads everything | 0.07 s | 0.2 s | 0.4 s |
+| 100,000 blocks: all (zstd) | 58 MB (39) | 61 MB (44) | 65 MB (40) |
+| 100,000: a first write after an open | 133 ms | 0.5 ms | 0.2 ms |
+| 100,000: a new device reads everything | 1.6 s | 1.5 s | 1.5 s |
+
+### A write, at a million
+
+Each gesture of the probe's catalogue, its CRDT work: the reads by id, the
+buckets' loads, the operations and the commit. Cold is with no bucket
+loaded, warm the same change made again from the cache.
+
+| Gesture | 256 buckets, cold; warm | 1,024 | 4,096 | Buckets it changes | Bytes |
+|---|---|---|---|---|---|
+| Enter | 20 ms; 0.12 | 5.9 ms; 0.09 | 2.2 ms; 0.10 | 2 | 353 |
+| A typed word | 16.5 ms; 0.12 | 4.2 ms; 0.09 | 1.2 ms; 0.10 | 1 | 108 |
+| Tab | 36 ms; 0.12 | 9.7 ms; 0.09 | 3.3 ms; 0.10 | 2 | 436 |
+| Shift+Tab | 47 ms; 0.12 | 12.8 ms; 0.09 | 4.1 ms; 0.10 | 2 | 377 |
+| A tick | 7.3 ms; 0.12 | 2.1 ms; 0.09 | 1.2 ms; 0.10 | 1 | 251 |
+| A tag | 9.4 ms; 0.12 | 3.3 ms; 0.09 | 1.6 ms; 0.10 | 1 | 190 |
+| A drag to another page | 23 ms; 0.12 | 6.9 ms; 0.09 | 2.7 ms; 0.10 | 2 | 389 |
+| A delete | 5.6 ms; 0.12 | 4.2 ms; 0.09 | 1.3 ms; 0.10 | 1 | 144 |
+| A paste of three rows | 33 ms; 20 | 9.4 ms; 5.8 | 3.9 ms; 2.8 | 4 | 814 |
+| A capture filed | 20 ms; 7 | 5.5 ms; 2.3 | 2.3 ms; 1.1 | 2 | 372 |
+| Undo, redo | 0.1 to 0.2 ms | 0.1 ms | 0.1 ms | 1 | 170 |
+
+A cold bucket at 1,024 costs its file (0.34 ms), its snapshot (0.6 ms), the
+updates the device holds beyond it (0.24 ms each, folded into a snapshot of
+the device's own past eight), and the first touch of its map of blocks
+(about 1 ms), so the work follows the bucket's size.
+
+### A day, and another device taking it
+
+A heavy day's 5,000 writes (the mix above) through the same path, with a
+cache of 64 buckets; then a second device, holding the million's buckets
+from before the day, takes its updates.
+
+| | 256 buckets | 1,024 buckets | 4,096 buckets |
+|---|---|---|---|
+| A write, median / p99 / the worst | 0.14 / 27 / 71 ms | 0.19 / 9.0 / 63 ms | 0.22 / 3.7 / 18.5 ms |
+| The day's CRDT work, all | 24 s | 8.3 s | 3.7 s |
+| Buckets it changed | 256 | 852 | 1,455 |
+| Its updates | 6,278, 1.0 MB | 6,280, 1.0 MB | 6,281, 1.0 MB |
+| Peak WASM of the device writing | 831 MB | 198 MB | 49 MB |
+| Another device takes it | 6.0 s | 4.1 s | 1.8 s |
+| Folded by its writer first, one update a bucket | 0.44 MB, 5.4 s to fold | 0.50 MB, 3.8 s | 0.56 MB, 1.7 s |
+| Another device takes it folded | 1.9 s | 1.7 s | 1.06 s (loads 0.43, imports 0.36) |
+
+A cache of 256 buckets at 4,096 changed nothing in the day (p99 4.0 ms)
+and held 159 MB: a day's new rows land in buckets nobody touched before.
+
+### Two devices
+
+Each with its own copy of the index and of the buckets, and today made
+before they part; half a day's writes on each, and the crossings: a row
+moved two ways, a row's text edited on both, two rows each put under the
+other, a row tagged on both. Then each takes the other's updates, writes
+the repairs its losing writes leave, and takes the other's repairs.
+
+| | 256 buckets | 1,024 buckets | 4,096 buckets |
+|---|---|---|---|
+| Each takes the other's | 8.5 and 7.7 s | 3.1 and 3.2 s | 1.0 and 1.0 s |
+| Repairs found | a row moved two ways, a cycle, two texts | the same | the same |
+| Repairs written, each once | 4, in 144 ms | 4, in 42 ms | 4, in 10 ms |
+| Buckets that differ after, of those changed | 0 of 254 | 0 of 833 | 0 of 1,423 |
+
+The row tagged on both needs no repair: both wrote the same mark. The
+second text is a row both devices typed into by chance.
+
+### Found on the way
+
+- **A handle keeps its document alive.** Each container's handle, and a
+  detached map's once it's attached, holds its whole document in WASM until
+  the handle goes; a finalizer lets it go only once the event loop turns,
+  and WASM's memory never shrinks. The first build of a million ran out of
+  WASM's 4 GB this way. EA13's code lets every handle go as soon as it is
+  used.
+- **The change sets are the windows'.** A word typed into a node that 585
+  rows hold as a field value named all 585 holders, since the index keeps
+  each value's text beside its node, and the translator loaded 405 buckets
+  to find nothing to write (1.5 s). A bucket keeps such a value by the
+  node's id, so the measure reads field values from a trigger of its own.
+  EA13 records what the document needs by its own triggers.
+- **Repairs are written by the device whose write lost.** Two devices
+  putting a row back would put it back twice (above).
+- **A root a device only read** is there, empty, in its document alone: the
+  same state, which a comparison of the two must leave out.
+- **Not measured, and EA13's**: a day made on two devices before they meet
+  is two days with one date unless a calendar block's id comes from its
+  date; and a node's rename rewrites the label in every row that links it,
+  each in its own bucket, since a row's text carries its links' labels as
+  the file writes them.
+
+### Against the budgets
+
+- **A write**: met at 4,096, cold, by every gesture (1.2 to 4.1 ms), and
+  over a day (p99 3.7 ms); warm, 0.1 ms. At 1,024 Tab and Shift+Tab take 10
+  to 13 ms cold, and at 256 everything misses.
+- **The memory**: met everywhere but at 256. At 4,096 a loaded bucket holds
+  0.6 MB, the device writing a day 49 MB at its peak, and a new device
+  3 MB in WASM and 7 MB on the native core.
+- **The open**: an open loads no bucket.
+- **Another device's day**: 1.06 s at 4,096 with the day folded by its
+  writer; 1.7 s at 1,024 and 1.9 s at 256 the same way. Not measured: the
+  day taken in two or more workers, which halves the 0.8 s of loads and
+  imports when they split.
+- **The iPhone**: not yet run.
+
+### Recommended
+
+- **4,096 buckets.** The only count whose cold writes meet 10 ms, and the
+  quickest to take a day. A smaller workspace pays for it in documents:
+  showoff becomes 4,096 buckets of one or two blocks, 5.0 MB (3.0 with
+  zstd) where one document is 3.2 MB, and a new device's first read takes
+  0.4 s where it would take 0.07.
+- **A cache of 64 buckets**, about 40 MB at a million.
+- **A day folded by its writer**, one update a bucket, before others take
+  it, and each bucket's updates folded into its snapshot past eight.
+- **The CRDT work after the gesture's answer**: a row's write answers the
+  window from the index first, so a cold bucket never holds a key back.
+- **History**: a heavy day adds 0.56 to 1.0 MB of updates, a year 200 to
+  370 MB, which shallow snapshots would trim.
+
+### What's left
+
+- **The iPhone** (step 5): every bucket read at 4,096 and at 1,024, on
+  your 15 Pro, the Swift binding's first run on iOS. Your steps, as above.
+- **EA13's plan**, begun in
+  [`ea13-devices-in-sync.md`](./ea13-devices-in-sync.md) from these
+  numbers.

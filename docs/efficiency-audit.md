@@ -708,6 +708,26 @@ Every document misses the budgets your answers set (1 GB on the Mac, about
 1 to 2.5 KB a block, and a write after an open decodes a container as large
 as the workspace. Question 2 of the refactor plan is back with you.
 
+**In buckets** (your answer the same day): the workspace as Loro documents
+by a hash of block ids, measured by `pnpm crdt-measure buckets` at a
+million blocks, on the Mac (the plan's "The buckets, measured"):
+
+| At a million | One document | 1,024 buckets | 4,096 buckets |
+|---|---|---|---|
+| A write's CRDT work, cold, the slowest gesture | 2.3 to 9 s | 12.8 ms (Shift+Tab) | 4.1 ms (Shift+Tab) |
+| A write's CRDT work, warm | – | 0.1 ms | 0.1 ms |
+| Memory held while writing a heavy day | 1 to 2.4 GB | 198 MB | 49 MB |
+| Another device takes the day, folded by its writer | – | 1.7 s | 1.06 s |
+| A new device reads everything (WASM; native) | 15 to 21 s, 2 GB | 9.6 s, 4 MB; 15.4 s, 10 MB | 10.8 s, 3 MB; 16.5 s, 7 MB |
+| All of it, with zstd | 295 MB | 413 MB | 402 MB |
+
+At 4,096 buckets every budget is met on the Mac but another device's day,
+at its edge (1.06 s against 1 s). Two devices merged with their crossings
+converge, each repair written by the device whose write lost. Below a
+million nothing grows but the bucket count: showoff in 4,096 buckets is
+5.0 MB (3.0 with zstd) where one document is 3.2 MB, and a new device's
+first read takes 0.4 s. The iPhone's run is next.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

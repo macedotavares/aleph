@@ -385,6 +385,11 @@ to 2.4 GB in every shape, and its WASM build ran out of its 4 GB; Automerge
 3 held twice Loro's memory. Your answer the same day: Loro, in buckets,
 about a thousand documents each holding the blocks whose ids fall in it and
 their child lists, a device loading the buckets it writes or receives.
+Measured the same day on the Mac at 256, 1,024 and 4,096 buckets: at 4,096
+every write meets its 10 ms cold, a heavy day's writer holds 49 MB, two
+devices with crossed writes converge, and another device takes a folded day
+in 1.06 s. 4,096 recommended; the iPhone's run ends EA7, and EA13's plan is
+begun (`plans/ea13-devices-in-sync.md`).
 
 ### Verification template (T and X stages)
 

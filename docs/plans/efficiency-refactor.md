@@ -691,6 +691,14 @@ twice Loro's memory. Question 2 is back with you, with three designs: Loro
 in buckets of a thousand blocks, the files as the truth with a log per
 device, or one Loro document with the budgets raised.
 
+**Measured in buckets 2026-10-25** (your answer the same day; its plan's
+"The buckets, measured"): at a million blocks in 4,096 buckets a write's
+CRDT work takes 1.2 to 4.1 ms cold and 0.1 ms warm, the device writing a
+heavy day holds 49 MB, two devices with crossed writes converge, and
+another device takes a day folded by its writer in 1.06 s, at the edge of
+its 1 s. At 1,024 buckets Tab and Shift+Tab take 10 to 13 ms cold. 4,096
+recommended; the iPhone's run is the stage's last step.
+
 ### EA8 — Search kept current (L)
 
 Takes E6, and E1's queries.
@@ -830,7 +838,9 @@ reads no org file.
 ### EA13 — Devices in sync (XL)
 
 Takes question 2's answer: the CRDT holds the truth, and a second Mac
-joins. Built on EA7's shape and numbers; its plan splits it.
+joins. Built on EA7's shape and numbers; its plan splits it. Begun
+2026-10-25 in [`ea13-devices-in-sync.md`](./ea13-devices-in-sync.md), with
+what EA7's buckets found.
 
 - **The document is the truth.** Each device holds it in app data and
   writes its updates to a file of its own in the folder, reading the
