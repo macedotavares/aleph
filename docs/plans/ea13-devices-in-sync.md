@@ -61,5 +61,5 @@ Found by EA7, each to be designed in:
   them, so a node's rename rewrites every row that links it, each in its own
   bucket. Kept in the document, or derived when the files are written.
 - **A new device**: every bucket read takes 10 to 16.5 s at a million, in
-  WASM and on the native core; the iPhone's time is EA7's last step, and its
-  store is M6's.
+  WASM and on the Mac's native core, and 16.7 s on the iPhone 15 Pro at a
+  peak of 12.5 MB; the phone's store is M6's.

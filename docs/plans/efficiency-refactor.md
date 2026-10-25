@@ -663,7 +663,7 @@ a7dddda4), detailed in its plan's As built:
   moving its row after three calls in turn (the ledger's To check). The
   e2e suite passed 710 of 710 before its two follow-ups.
 
-### EA7 — The CRDT, measured (M)
+### EA7 — The CRDT, measured (M) (✅ shipped 2026-10-25)
 
 Takes question 2's answer, before anything is built on it. Planned
 2026-10-25 in [`ea7-the-crdt-measured.md`](./ea7-the-crdt-measured.md).
@@ -697,7 +697,8 @@ CRDT work takes 1.2 to 4.1 ms cold and 0.1 ms warm, the device writing a
 heavy day holds 49 MB, two devices with crossed writes converge, and
 another device takes a day folded by its writer in 1.06 s, at the edge of
 its 1 s. At 1,024 buckets Tab and Shift+Tab take 10 to 13 ms cold. 4,096
-recommended; the iPhone's run is the stage's last step.
+recommended. On the iPhone 15 Pro a new device reads the million in 16.7 s
+at a peak of 12.5 MB, where its budget is about 650 MB.
 
 ### EA8 — Search kept current (L)
 

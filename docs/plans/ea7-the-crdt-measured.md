@@ -546,6 +546,10 @@ A new device's build (6) has no budget; it is measured for M6 and EA13.
   `audit/results/crdt-buckets-<label>.json`.
 - `packages/mobile/CRDTMeasure`: a `buckets` command on the Mac and a test
   on the iPhone, each reading a folder of buckets as a new device would.
+  As built: the test runs on the simulator only, since a package's tests
+  need a host app on a device, so the iPhone runs `Host/`, a small app of
+  the measure's own that reads the folder its launch names and writes the
+  result to its Documents.
 
 ### Your steps, for buckets
 
@@ -689,6 +693,25 @@ the repairs its losing writes leave, and takes the other's repairs.
 The row tagged on both needs no repair: both wrote the same mark. The
 second text is a row both devices typed into by chance.
 
+### The iPhone
+
+Your 15 Pro (iOS 27, 8 GB), on the native core through `loro-swift`, in a
+release build of `Host/`, the measure's own app: a package's tests can't
+run on a device, which needs a host app, and Aleph's app stays untouched.
+A new device's read of the million, three runs a count, each its own
+process:
+
+| | 4,096 buckets | 1,024 buckets |
+|---|---|---|
+| Every bucket read | 16.5, 16.7 and 17.2 s | 16.3, 16.7 and 17.0 s |
+| Of which the loads | 1.5 to 1.7 s | 1.2 to 1.7 s |
+| Peak footprint | 12.5 MB | 15 MB |
+| What iOS lets the app hold | 3.53 GB | 3.53 GB |
+
+The phone reads as fast as the Mac's native core (15.4 to 16.5 s), and
+holds 2% of its budget of about 650 MB: a phone with 4 GB, whose allowance
+is about half the 15 Pro's, holds it as easily.
+
 ### Found on the way
 
 - **A handle keeps its document alive.** Each container's handle, and a
@@ -726,7 +749,9 @@ second text is a row both devices typed into by chance.
   writer; 1.7 s at 1,024 and 1.9 s at 256 the same way. Not measured: the
   day taken in two or more workers, which halves the 0.8 s of loads and
   imports when they split.
-- **The iPhone**: not yet run.
+- **The iPhone**: met. A new device's read of the million holds 12.5 MB at
+  its peak, where the budget is about 650 MB; it takes 16.7 s, which has no
+  budget and is M6's to place.
 
 ### Recommended
 
@@ -743,10 +768,10 @@ second text is a row both devices typed into by chance.
 - **History**: a heavy day adds 0.56 to 1.0 MB of updates, a year 200 to
   370 MB, which shallow snapshots would trim.
 
-### What's left
+### Where it ends
 
-- **The iPhone** (step 5): every bucket read at 4,096 and at 1,024, on
-  your 15 Pro, the Swift binding's first run on iOS. Your steps, as above.
-- **EA13's plan**, begun in
-  [`ea13-devices-in-sync.md`](./ea13-devices-in-sync.md) from these
-  numbers.
+EA7 is done, 2026-10-25. Its numbers are in the ledger
+([`efficiency-audit.md`](../efficiency-audit.md), The CRDT, measured), and
+EA13's plan is begun in
+[`ea13-devices-in-sync.md`](./ea13-devices-in-sync.md) from them, with the
+bucket count among its Decide first questions.

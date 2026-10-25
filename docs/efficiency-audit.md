@@ -726,7 +726,8 @@ at its edge (1.06 s against 1 s). Two devices merged with their crossings
 converge, each repair written by the device whose write lost. Below a
 million nothing grows but the bucket count: showoff in 4,096 buckets is
 5.0 MB (3.0 with zstd) where one document is 3.2 MB, and a new device's
-first read takes 0.4 s. The iPhone's run is next.
+first read takes 0.4 s. On your iPhone 15 Pro a new device reads the
+million in 16.7 s at a peak of 12.5 MB, 2% of its budget. EA7 is done.
 
 ## How this ledger plugs into the plans
 
