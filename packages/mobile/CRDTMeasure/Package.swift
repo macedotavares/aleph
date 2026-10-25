@@ -9,6 +9,9 @@ import PackageDescription
 let package = Package(
     name: "CRDTMeasure",
     platforms: [.iOS(.v17), .macOS(.v14)],
+    // The measure's core for `Host/`, the app that runs it on the iPhone:
+    // a package's tests can't run on a device, which needs a host app.
+    products: [.library(name: "CRDTMeasureCore", targets: ["CRDTMeasureCore"])],
     dependencies: [
         .package(url: "https://github.com/loro-dev/loro-swift.git", exact: "1.17.1"),
     ],

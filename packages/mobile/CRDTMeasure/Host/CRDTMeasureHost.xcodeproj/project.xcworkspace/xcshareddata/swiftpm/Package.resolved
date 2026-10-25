@@ -1,0 +1,15 @@
+{
+  "originHash" : "d1ae1911bb6d7672188ed64b8110329246a1e4bcf474df18a218da7b5173b085",
+  "pins" : [
+    {
+      "identity" : "loro-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/loro-dev/loro-swift.git",
+      "state" : {
+        "revision" : "e0fb7775fa612130dd5c1c13a573fc3a377b8797",
+        "version" : "1.17.1"
+      }
+    }
+  ],
+  "version" : 3
+}
