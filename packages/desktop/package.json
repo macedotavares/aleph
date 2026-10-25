@@ -53,6 +53,7 @@
     "react-dom": "^18.3.0"
   },
   "devDependencies": {
+    "@automerge/automerge": "3.5.0",
     "@orama/orama": "3.1.18",
     "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^6.6.0",

@@ -2,7 +2,7 @@
 // EA7's measure (docs/plans/ea7-the-crdt-measured.md): Loro documents of a
 // grown workspace, their size, their load and the memory they hold.
 //
-//   pnpm crdt-measure run --workspace <folder> --label 100k [--documents rich,tree,lists,lean] [--runs 5] [--keep <dir>] [--copies N]
+//   pnpm crdt-measure run --workspace <folder> --label 100k [--documents rich,tree,lists,lean] [--runs 5] [--keep <dir>] [--copies N] [--reuse]
 //
 // `run` loads the folder's org file into an index once (kept in `--keep`,
 // or a folder of its own under the system's temporary one), then for each
@@ -10,7 +10,8 @@
 // in `--runs` fresh processes and once in Electron's own Node, so the
 // memory each step reads is the document's alone. `--copies 10` builds
 // each document from the index grown ten times (`Growth`), which is how a
-// million is measured with no index of a million. The results go to
+// million is measured with no index of a million. `--reuse` keeps each
+// document's earlier build and measures its loads again. The results go to
 // `audit/results/crdt-<label>-<document>.json`.
 //
 // The steps it runs, each a process of its own:
@@ -27,6 +28,7 @@ import { gzipSync, zstdCompressSync } from 'node:zlib'
 import { openDatabase } from '../../electron/main/db/index.js'
 import { loadWorkspace } from '../../electron/main/org-sync/load.js'
 import { syncTagTemplate } from '../../electron/main/services/blocks.js'
+import { AUTOMERGE, automerge, buildAutomerge, loadHandle, readAll as readAllAutomerge, writeOnce, type AutomergeName } from './automerge.js'
 import { buildCopy, buildDocument, loro, SHAPES, wasmBytes, type DocumentName } from './documents.js'
 
 const args = process.argv.slice(2)
@@ -92,6 +94,7 @@ function index(): void {
 
 /** One document built from the index, its snapshots written to `out`. */
 function build(): void {
+  if (AUTOMERGE.includes(need('document') as AutomergeName)) return buildAm()
   const name = need('document') as DocumentName
   const out = resolve(need('out'))
   const db = openDatabase(resolve(need('index')))
@@ -124,6 +127,54 @@ function build(): void {
   )
 }
 
+/** An Automerge document built from the index, saved to `out`; it has no shallow form. */
+function buildAm(): void {
+  const name = need('document') as AutomergeName
+  const db = openDatabase(resolve(need('index')))
+  const before = memory()
+  const [built, buildMs] = time(() => buildAutomerge(db, name, Number(arg('copies') ?? 1)))
+  db.close()
+  const after = memory()
+  const [saved, saveMs] = time(() => automerge().save(built.doc))
+  writeFileSync(join(resolve(need('out')), `${name}.snapshot`), saved)
+  console.log(
+    JSON.stringify({
+      document: name,
+      blocks: built.blocks,
+      places: built.places,
+      sample: built.sample,
+      buildMs: Math.round(buildMs),
+      memory: { before, after },
+      export: { snapshotMs: Math.round(saveMs) },
+      size: { snapshot: saved.byteLength, snapshotGzip: gzipSync(saved).byteLength, snapshotZstd: zstdCompressSync(saved).byteLength },
+    }),
+  )
+}
+
+/** An Automerge document loaded into a handle in this fresh process, as `load` loads Loro's. */
+function loadAm(): void {
+  const name = need('document') as AutomergeName
+  const block = need('sample').split(':')[0]!
+  const bytes = readFileSync(resolve(need('snapshot')))
+  const base = memory()
+  const [doc, loadMs] = time(() => loadHandle(bytes))
+  const loaded = memory()
+  const [, firstWriteMs] = time(() => writeOnce(doc, name, block))
+  const written = memory()
+  const [read, readAllMs] = time(() => readAllAutomerge(doc))
+  const readAll = memory()
+  console.log(
+    JSON.stringify({
+      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      loadMs,
+      firstWriteMs,
+      readAllMs,
+      nodesRead: read,
+      memory: { base, loaded, written, readAll },
+    }),
+  )
+}
+
 /** Copy `--k` of the index grown `--copies` times, onto `--base`, its update written to `--out`. */
 function copy(): void {
   const name = need('document') as DocumentName
@@ -141,6 +192,7 @@ function copy(): void {
  * block, which is what a rebuild of the index from the document reads.
  */
 function load(): void {
+  if (AUTOMERGE.includes(need('document') as AutomergeName)) return loadAm()
   const name = need('document') as DocumentName
   const shape = SHAPES[name]
   const [block, node] = need('sample').split(':') as [string, string | undefined]
@@ -246,9 +298,13 @@ function run(): void {
   mkdirSync(results, { recursive: true })
 
   for (const name of documents) {
+    const am = AUTOMERGE.includes(name as unknown as AutomergeName)
     let built: Record<string, unknown>
     try {
-      built = step('node', ['build', '--index', keep, '--document', name, '--out', keep, '--copies', String(copies)])
+      const earlier = join(results, `crdt-${label}-${name}.json`)
+      built = args.includes('--reuse') && existsSync(earlier)
+        ? ((JSON.parse(readFileSync(earlier, 'utf8')) as Record<string, unknown>)['built'] as Record<string, unknown>)
+        : step('node', ['build', '--index', keep, '--document', name, '--out', keep, '--copies', String(copies)])
     } catch (e) {
       // A build that can't finish is a result: at a million, WASM's 4 GB.
       const failed = String((e as Error).message).split('\n').slice(0, 12).join('\n')
@@ -262,9 +318,10 @@ function run(): void {
     for (let i = 0; i < runs; i++) {
       loads.push(step('node', ['load', '--snapshot', join(keep, `${name}.snapshot`), '--document', name, '--sample', sampleArg]))
     }
-    const shallowLoad = step('node', ['load', '--snapshot', join(keep, `${name}.shallow`), '--document', name, '--sample', sampleArg])
+    // Automerge has no shallow form.
+    const shallowLoad = am ? null : step('node', ['load', '--snapshot', join(keep, `${name}.shallow`), '--document', name, '--sample', sampleArg])
     const electronLoad = step('electron', ['load', '--snapshot', join(keep, `${name}.snapshot`), '--document', name, '--sample', sampleArg])
-    const out = { label, document: name, shape: SHAPES[name], measuredAt: new Date().toISOString(), loro: '1.17.1', built, loads, shallowLoad, electronLoad }
+    const out = { label, document: name, shape: am ? null : SHAPES[name], measuredAt: new Date().toISOString(), library: am ? '@automerge/automerge 3.5.0' : 'loro-crdt 1.17.1', built, loads, shallowLoad, electronLoad }
     writeFileSync(join(results, `crdt-${label}-${name}.json`), `${JSON.stringify(out, null, 2)}\n`)
 
     const size = built['size'] as Record<string, number>
@@ -272,6 +329,20 @@ function run(): void {
     const ms = (k: string) => loads.map(l => l[k] as number)
     const loaded = loads.map(l => (l['memory'] as Record<string, Memory>)['loaded']!)
     const readAll = loads.map(l => (l['memory'] as Record<string, Memory>)['readAll']!)
+    if (am) {
+      const rss = (step: string) => median(loads.map(l => (l['memory'] as Record<string, Memory>)[step]!.rss - (l['memory'] as Record<string, Memory>)['base']!.rss))
+      console.log(
+        [
+          `${label} ${name}: ${String(built['blocks'])} blocks, ${String(built['places'])} places`,
+          `  build ${String(built['buildMs'])} ms, then resident ${mb(mem.after.rss)}`,
+          `  saved ${mb(size['snapshot']!)} (zstd ${mb(size['snapshotZstd']!)})`,
+          `  load ${median(ms('loadMs')).toFixed(1)} ms (worst ${Math.max(...ms('loadMs')).toFixed(1)}), first write ${median(ms('firstWriteMs')).toFixed(1)} ms, read every block ${median(ms('readAllMs')).toFixed(0)} ms`,
+          `  resident over the base: loaded +${mb(rss('loaded'))}, written +${mb(rss('written'))}, every block read +${mb(rss('readAll'))}`,
+          `  in Electron's Node, load ${(electronLoad['loadMs'] as number).toFixed(1)} ms`,
+        ].join('\n'),
+      )
+      continue
+    }
     console.log(
       [
         `${label} ${name}: ${String(built['blocks'])} blocks, ${String(built['places'])} places`,
@@ -280,7 +351,7 @@ function run(): void {
         `  load ${median(ms('loadMs')).toFixed(1)} ms (worst ${Math.max(...ms('loadMs')).toFixed(1)}), first write ${median(ms('firstWriteMs')).toFixed(1)} ms, read every block ${median(ms('readAllMs')).toFixed(0)} ms`,
         `  memory loaded: WASM ${mb(median(loaded.map(m => m.wasm)))}, resident +${mb(median(loaded.map((m, i) => m.rss - (loads[i]!['memory'] as Record<string, Memory>)['base']!.rss)))}`,
         `  memory after reading every block: WASM ${mb(median(readAll.map(m => m.wasm)))}, resident ${mb(median(readAll.map(m => m.rss)))}`,
-        `  shallow load ${(shallowLoad['loadMs'] as number).toFixed(1)} ms; in Electron's Node, load ${(electronLoad['loadMs'] as number).toFixed(1)} ms, WASM ${mb((electronLoad['memory'] as Record<string, Memory>)['readAll']!.wasm)}`,
+        `  shallow load ${(shallowLoad!['loadMs'] as number).toFixed(1)} ms; in Electron's Node, load ${(electronLoad['loadMs'] as number).toFixed(1)} ms, WASM ${mb((electronLoad['memory'] as Record<string, Memory>)['readAll']!.wasm)}`,
       ].join('\n'),
     )
   }
@@ -410,6 +481,43 @@ function grow(): void {
   }
 }
 
+/**
+ * The results as tables, one row a document, for the ledger:
+ *
+ *   pnpm crdt-measure report 100k 1m
+ */
+function report(): void {
+  const labels = args.slice(1)
+  const files = readdirSync(results).filter(f => f.startsWith('crdt-') && f.endsWith('.json'))
+  const pick = (r: Record<string, unknown>[], k: string) => r.filter(l => l['failed'] === undefined).map(l => l[k] as number)
+  const fmt = (n: number | undefined, unit: string, digits = 0) => (n === undefined || Number.isNaN(n) ? '–' : `${n.toFixed(digits)} ${unit}`)
+  for (const label of labels) {
+    console.log(`\n${label}\n`)
+    console.log('| Document | Snapshot (zstd) | Load | First write | Read every block | WASM loaded / read | Native loaded / read |')
+    console.log('|---|---|---|---|---|---|---|')
+    for (const f of files.filter(f => f.startsWith(`crdt-${label}-`)).sort()) {
+      const r = JSON.parse(readFileSync(join(results, f), 'utf8')) as Record<string, unknown>
+      const name = String(r['document'])
+      if (r['failed'] !== undefined) {
+        console.log(`| ${name} | the build failed: ${String(r['failed']).split('\n').find(l => l.includes('memory')) ?? ''} | | | | | |`)
+        continue
+      }
+      const size = (r['built'] as { size: Record<string, number> }).size
+      const loads = (r['loads'] as Record<string, unknown>[]) ?? []
+      const wasm = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => (l['memory'] as Record<string, Memory>)[step]!.wasm))
+      const rss = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => (l['memory'] as Record<string, Memory>)[step]!.rss - (l['memory'] as Record<string, Memory>)['base']!.rss))
+      const native = Array.isArray(r['nativeLoads']) ? (r['nativeLoads'] as Record<string, unknown>[]) : []
+      const fp = (step: string) => median(native.map(l => (l['memory'] as Record<string, { footprint: number }>)[step]!.footprint - (l['memory'] as Record<string, { footprint: number }>)['start']!.footprint))
+      const am = name.startsWith('am-')
+      const mem = am ? `+${mb(rss('loaded'))} / +${mb(rss('readAll'))} resident` : loads.some(l => l['failed'] === undefined) ? `${mb(wasm('loaded'))} / ${mb(wasm('readAll'))}` : 'failed'
+      const nat = native.length > 0 ? `+${mb(fp('loaded'))} / +${mb(fp('readAll'))}` : '–'
+      console.log(
+        `| ${name} | ${mb(size['snapshot']!)} (${mb(size['snapshotZstd']!)}) | ${fmt(median(pick(loads, 'loadMs')), 'ms')} | ${fmt(median(pick(loads, 'firstWriteMs')), 'ms')} | ${fmt(median(pick(loads, 'readAllMs')), 'ms')} | ${mem} | ${nat} |`,
+      )
+    }
+  }
+}
+
 if (command === 'index') index()
 else if (command === 'build') build()
 else if (command === 'load') load()
@@ -417,6 +525,7 @@ else if (command === 'run') run()
 else if (command === 'native') native()
 else if (command === 'copy') copy()
 else if (command === 'grow') grow()
+else if (command === 'report') report()
 else {
   console.error('pnpm crdt-measure run --workspace <folder> --label <label> [--documents rich,tree,lists,lean] [--runs 5] [--keep <dir>]')
   process.exit(1)
