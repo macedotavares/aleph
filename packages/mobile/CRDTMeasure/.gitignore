@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+Tests/CRDTMeasureTests/Documents/*
+!Tests/CRDTMeasureTests/Documents/.gitkeep
