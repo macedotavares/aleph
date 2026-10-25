@@ -20,4 +20,16 @@ final class CRDTMeasureTests: XCTestCase {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "Documents", withExtension: nil)).appendingPathComponent(file)
         print("[crdt] \(json(try measureLoad(snapshot: url, document: document, sample: sample)))")
     }
+
+    /// Every bucket in the folder `CRDT_BUCKETS` names, read as a new device reads them:
+    ///
+    ///   xcodebuild test -scheme CRDTMeasure -destination 'id=<UDID>' -only-testing:CRDTMeasureTests/CRDTMeasureTests/testBuckets \
+    ///     TEST_RUNNER_CRDT_BUCKETS=buckets-1m-1024
+    func testBuckets() throws {
+        guard let folder = ProcessInfo.processInfo.environment["CRDT_BUCKETS"] else {
+            throw XCTSkip("CRDT_BUCKETS names the folder of buckets")
+        }
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "Documents", withExtension: nil)).appendingPathComponent(folder)
+        print("[crdt] \(json(try measureBuckets(dir: url)))")
+    }
 }

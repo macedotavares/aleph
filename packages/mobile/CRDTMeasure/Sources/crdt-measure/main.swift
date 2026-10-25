@@ -4,6 +4,7 @@
 //
 //   swift run -c release crdt-measure load <snapshot> <document> <sample>
 //   swift run -c release crdt-measure merge <snapshot out> <shallow out> <base> <update>...
+//   swift run -c release crdt-measure buckets <folder of buckets>
 
 import CRDTMeasureCore
 import Foundation
@@ -38,6 +39,9 @@ case "merge":
         "footprint": Double(memory().footprint),
     ]
     print(String(data: try JSONEncoder().encode(out), encoding: .utf8)!)
+case "buckets":
+    guard args.count == 3 else { fail("crdt-measure buckets <folder of buckets>") }
+    print(json(try measureBuckets(dir: URL(fileURLWithPath: args[2]))))
 default:
-    fail("crdt-measure load … | merge …")
+    fail("crdt-measure load … | merge … | buckets …")
 }

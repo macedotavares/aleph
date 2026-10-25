@@ -21,15 +21,23 @@
 //   pnpm crdt-measure load --snapshot <file> --document <name> --sample <block>[:<node>]
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { gzipSync, zstdCompressSync } from 'node:zlib'
 import { openDatabase } from '../../electron/main/db/index.js'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { loadWorkspace } from '../../electron/main/org-sync/load.js'
-import { syncTagTemplate } from '../../electron/main/services/blocks.js'
+import { addTag, syncTagTemplate, updateBlock } from '../../electron/main/services/blocks.js'
+import { movePlacement } from '../../electron/main/services/placements.js'
+import { positionAfterLast } from '../../electron/main/services/positions.js'
+import type { Database } from 'better-sqlite3'
+import type * as Loro from 'loro-crdt'
 import { AUTOMERGE, automerge, buildAutomerge, loadHandle, readAll as readAllAutomerge, writeOnce, type AutomergeName } from './automerge.js'
+import { bucketOf, buildBuckets, type BucketInfo, type BuiltBuckets, type Entry } from './buckets.js'
 import { buildCopy, buildDocument, loro, SHAPES, wasmBytes, type DocumentName } from './documents.js'
+import { BucketStore, GESTURES, Gestures, Translator, type Gesture, type WriteCost } from './writes.js'
 
 const args = process.argv.slice(2)
 const command = args[0]
@@ -518,7 +526,771 @@ function report(): void {
   }
 }
 
+// --- buckets (docs/plans/ea7-the-crdt-measured.md, The buckets) ---------------------
+//
+//   pnpm crdt-measure buckets run --index <dir> --label 1m --n 1024 [--copies 10] [--runs 5] [--keep <dir>] [--reuse]
+//
+// `run` builds every bucket in a process of its own (`buckets build`), then
+// loads a sample of them `--runs` times (`buckets load`) and every one once
+// as a new device would (`buckets every`), in Node and in Electron's Node.
+// The results go to `audit/results/crdt-buckets-<label>-<n>.json`. On the
+// buckets `run` built, each a process of its own (`writes.ts`):
+//
+//   buckets writes   each gesture through the services, its operations cold and warm
+//   buckets day      a heavy day's 5,000 writes, their updates to a log
+//   buckets fold     that log folded by its writer, one update a bucket
+//   buckets take     another device taking a log
+//   buckets merge    two devices, half a day each with the crossings, merged and repaired
+//   buckets report   the results as the ledger's tables
+
+/** What `buckets build` wrote beside the snapshots. */
+const BUILT = 'buckets.json'
+
+function bucketsBuild(): void {
+  const db = openDatabase(resolve(need('index')))
+  const out = resolve(need('out'))
+  mkdirSync(out, { recursive: true })
+  const built = buildBuckets(db, Number(need('n')), Number(arg('copies') ?? 1), out)
+  db.close()
+  writeFileSync(join(out, BUILT), JSON.stringify(built))
+  const sizes = built.buckets.map(b => b.snapshot)
+  console.log(JSON.stringify({ n: built.n, copies: built.copies, blocks: built.blocks, buildMs: Math.round(built.buildMs), largest: Math.max(...sizes), total: sizes.reduce((s, x) => s + x, 0), memory: memory() }))
+}
+
+/** A bucket's file, loaded: the doc, and how long the load took. */
+function loadBucket(dir: string, b: number): [Loro.LoroDoc, number] {
+  const bytes = readFileSync(join(dir, `${b}.snapshot`))
+  return time(() => loro.LoroDoc.fromSnapshot(bytes))
+}
+
+/**
+ * Every block of a loaded bucket read, and every list: what a store or an
+ * index takes from it. A container's handle keeps its document alive until
+ * the handle goes, so each is let go as soon as it's read, as the app would.
+ */
+function readBucket(doc: Loro.LoroDoc): number {
+  let n = 0
+  const blocks = doc.getMap('blocks')
+  for (const k of blocks.keys()) {
+    const v = blocks.get(k)
+    if (v instanceof loro.LoroMap) {
+      v.toJSON()
+      v.free()
+    }
+    n++
+  }
+  const lists = doc.getMap('lists')
+  for (const k of lists.keys()) {
+    const l = lists.get(k) as Loro.LoroMovableList
+    l.toJSON()
+    l.free()
+  }
+  blocks.free()
+  lists.free()
+  return n
+}
+
+/**
+ * A sample of buckets loaded in this fresh process and kept: each one's
+ * load, its first write (a word added to a block's text, which decodes the
+ * map holding the bucket's blocks) and a read of every block; then the
+ * memory the sample holds, per bucket.
+ */
+function bucketsLoad(): void {
+  const dir = resolve(need('dir'))
+  const built = JSON.parse(readFileSync(join(dir, BUILT), 'utf8')) as BuiltBuckets
+  const count = Math.min(Number(arg('sample') ?? 32), built.n)
+  const largest = built.buckets.reduce((a, b) => (b.snapshot > a.snapshot ? b : a))
+  const picks = [...new Set([...Array.from({ length: count - 1 }, (_, i) => Math.floor((i * built.n) / (count - 1))), largest.bucket])]
+  const base = memory()
+  const kept: Loro.LoroDoc[] = []
+  const loads = picks.map(b => {
+    const info = built.buckets[b]!
+    const [doc, loadMs] = loadBucket(dir, b)
+    doc.setPeerId(2)
+    const [, firstWriteMs] = time(() => {
+      if (info.sample === null) return
+      const blocks = doc.getMap('blocks')
+      const m = blocks.get(info.sample) as Loro.LoroMap
+      m.set('text', `${String(m.get('text') ?? '')} x`)
+      doc.commit()
+      m.free()
+      blocks.free()
+    })
+    const [read, readAllMs] = time(() => readBucket(doc))
+    kept.push(doc)
+    return { bucket: b, blocks: info.blocks, snapshot: info.snapshot, loadMs, firstWriteMs, readAllMs, read }
+  })
+  const held = memory()
+  for (const doc of kept) doc.free()
+  console.log(
+    JSON.stringify({
+      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      loads,
+      memory: { base, held, perBucket: { wasm: (held.wasm - base.wasm) / picks.length, rss: (held.rss - base.rss) / picks.length } },
+    }),
+  )
+}
+
+/**
+ * Every bucket loaded in turn, every block read, the bucket let go: what a
+ * new device reads to build its store or its index. WASM's memory never
+ * shrinks, so its size at the end is the high-water mark.
+ */
+function bucketsEvery(): void {
+  const dir = resolve(need('dir'))
+  const built = JSON.parse(readFileSync(join(dir, BUILT), 'utf8')) as BuiltBuckets
+  const base = memory()
+  let read = 0
+  let loadMs = 0
+  const [, totalMs] = time(() => {
+    for (let b = 0; b < built.n; b++) {
+      const [doc, ms] = loadBucket(dir, b)
+      loadMs += ms
+      read += readBucket(doc)
+      doc.free()
+    }
+  })
+  console.log(
+    JSON.stringify({
+      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      buckets: built.n,
+      read,
+      totalMs,
+      loadMs,
+      memory: { base, end: memory(), maxRss: process.resourceUsage().maxRSS * 1024 },
+    }),
+  )
+}
+
+const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))]!
+
+function bucketsRun(): void {
+  const label = need('label')
+  const n = Number(need('n'))
+  const copies = Number(arg('copies') ?? 1)
+  const runs = Number(arg('runs') ?? 5)
+  const keep = resolve(arg('keep') ?? mkdtempSync(join(tmpdir(), 'aleph-buckets-')))
+  const dir = join(keep, `buckets-${n}`)
+  mkdirSync(results, { recursive: true })
+  const built = args.includes('--reuse') && existsSync(join(dir, BUILT))
+    ? { reused: true }
+    : step('node', ['buckets', 'build', '--index', resolve(need('index')), '--n', String(n), '--copies', String(copies), '--out', dir])
+  const info = JSON.parse(readFileSync(join(dir, BUILT), 'utf8')) as BuiltBuckets
+  const loads: Record<string, unknown>[] = []
+  for (let i = 0; i < runs; i++) loads.push(step('node', ['buckets', 'load', '--dir', dir]))
+  const every = step('node', ['buckets', 'every', '--dir', dir])
+  const electronEvery = step('electron', ['buckets', 'every', '--dir', dir])
+  const out = { label, n, copies, measuredAt: new Date().toISOString(), library: 'loro-crdt 1.17.1', built, buckets: info.buckets, buildMs: info.buildMs, loads, every, electronEvery }
+  writeFileSync(join(results, `crdt-buckets-${label}-${n}.json`), `${JSON.stringify(out, null, 2)}\n`)
+
+  const b = info.buckets
+  const sizes = b.map(x => x.snapshot)
+  const all = loads.flatMap(l => l['loads'] as { loadMs: number; firstWriteMs: number; readAllMs: number }[])
+  const per = loads.map(l => (l['memory'] as { perBucket: { wasm: number } }).perBucket.wasm)
+  const ev = every as { totalMs: number; memory: { end: Memory; maxRss: number } }
+  const eev = electronEvery as { totalMs: number; memory: { end: Memory } }
+  console.log(
+    [
+      `${label}, ${n} buckets: ${info.blocks} blocks, ${b.reduce((s, x) => s + x.entries, 0)} entries; built in ${(info.buildMs / 1000).toFixed(1)} s`,
+      `  blocks a bucket: median ${median(b.map(x => x.blocks))}, largest ${Math.max(...b.map(x => x.blocks))}`,
+      `  snapshot: median ${mb(median(sizes))}, largest ${mb(Math.max(...sizes))}, all ${mb(sizes.reduce((s, x) => s + x, 0))} (zstd ${mb(b.reduce((s, x) => s + x.snapshotZstd, 0))}), shallow all ${mb(b.reduce((s, x) => s + x.shallow, 0))}`,
+      `  load median ${median(all.map(x => x.loadMs)).toFixed(2)} ms (p95 ${pct(all.map(x => x.loadMs), 0.95).toFixed(2)}), first write ${median(all.map(x => x.firstWriteMs)).toFixed(2)} ms (p95 ${pct(all.map(x => x.firstWriteMs), 0.95).toFixed(2)}), read every block ${median(all.map(x => x.readAllMs)).toFixed(2)} ms`,
+      `  memory a bucket holds, loaded and read: WASM ${mb(median(per))}`,
+      `  every bucket in turn: ${(ev.totalMs / 1000).toFixed(1)} s, WASM at the end ${mb(ev.memory.end.wasm)}, peak resident ${mb(ev.memory.maxRss)}; in Electron's Node ${(eev.totalMs / 1000).toFixed(1)} s, WASM ${mb(eev.memory.end.wasm)}`,
+    ].join('\n'),
+  )
+}
+
+/** A copy of the index in `dir`, in a folder of its own. */
+function copyIndex(dir: string): string {
+  const to = mkdtempSync(join(tmpdir(), 'aleph-writes-'))
+  for (const f of ['index.db', 'index.db-wal', 'index.db-shm']) {
+    if (existsSync(join(resolve(dir), f))) copyFileSync(join(resolve(dir), f), join(to, f), constants.COPYFILE_FICLONE)
+  }
+  return to
+}
+
+/** A copy of the index in `dir`, opened: the gestures write it. */
+function openCopy(dir: string): Database {
+  return openDatabase(copyIndex(dir))
+}
+
+/** A write's cost as the results keep it: the updates by their size. */
+function costOf(cost: WriteCost): Record<string, unknown> {
+  const { updates, ...rest } = cost
+  return { ...rest, updates: updates.map(([b, u]) => [b, u.byteLength]) }
+}
+
+/**
+ * Each gesture of the catalogue through the services on a copy of the
+ * index, its writes turned into the buckets' operations: cold, with no
+ * bucket loaded, then undone, then made again warm, its buckets in the cache.
+ *
+ *   pnpm crdt-measure buckets writes --index <dir> --dir <buckets> --n <buckets> [--rounds 5] [--cap 64]
+ */
+function bucketsWrites(): void {
+  const db = openCopy(need('index'))
+  const store = new BucketStore(resolve(need('dir')), Number(need('n')), 2, Number(arg('cap') ?? 64))
+  const gestures = new Gestures(db, 1)
+  const translator = new Translator(db, store, 'mac')
+  // Today with a few rows, so Tab has a row above to go under.
+  for (let i = 0; i < 3; i++) gestures.run('enter')
+  translator.translate()
+  const out: Record<string, unknown>[] = []
+  const measure = (g: Gesture, warmth: 'cold' | 'warm') => {
+    if (warmth === 'cold') store.drop()
+    const [made, serviceMs] = time(() => gestures.run(g))
+    out.push({ gesture: made, warmth, serviceMs, ...costOf(translator.translate()) })
+    return made
+  }
+  const rounds = Number(arg('rounds') ?? 5)
+  for (let r = 0; r < rounds; r++) {
+    for (const g of ['enter', 'type', 'tab', 'shiftTab', 'tick', 'tag', 'drag', 'delete', 'restore'] as Gesture[]) {
+      if (measure(g, 'cold') !== g) continue
+      measure('undo', 'warm')
+      measure('redo', 'warm')
+    }
+    for (const g of ['paste', 'capture'] as Gesture[]) {
+      measure(g, 'cold')
+      measure(g, 'warm')
+    }
+  }
+  console.log(JSON.stringify({ n: store.n, loads: store.loads, split: store.split, compactions: store.compactions, compactMs: store.compactMs, writes: out }))
+}
+
+/** A day's log: each update with its bucket, in the order made. */
+function writeLog(file: string, log: [number, Uint8Array][]): void {
+  const parts: Buffer[] = []
+  for (const [b, u] of log) {
+    const head = Buffer.alloc(8)
+    head.writeUInt32LE(b, 0)
+    head.writeUInt32LE(u.byteLength, 4)
+    parts.push(head, Buffer.from(u))
+  }
+  writeFileSync(file, Buffer.concat(parts))
+}
+
+function readLog(file: string): [number, Uint8Array][] {
+  const buf = readFileSync(file)
+  const out: [number, Uint8Array][] = []
+  for (let at = 0; at < buf.length; ) {
+    const b = buf.readUInt32LE(at)
+    const len = buf.readUInt32LE(at + 4)
+    out.push([b, new Uint8Array(buf.subarray(at + 8, at + 8 + len))])
+    at += 8 + len
+  }
+  return out
+}
+
+/**
+ * A heavy day's 5,000 writes through the services on a copy of the index,
+ * each turned into the buckets' operations with a cache of `--cap`; the
+ * day's updates written to `--log`, for `buckets take`.
+ *
+ *   pnpm crdt-measure buckets day --index <dir> --dir <buckets> --n <buckets> --log <file> [--seed 1] [--cap 64] [--scale 1]
+ */
+function bucketsDay(): void {
+  const db = openCopy(need('index'))
+  const store = new BucketStore(resolve(need('dir')), Number(need('n')), 2, Number(arg('cap') ?? 64))
+  const gestures = new Gestures(db, Number(arg('seed') ?? 1))
+  const translator = new Translator(db, store, 'mac')
+  const log: [number, Uint8Array][] = []
+  log.push(...translator.translate().updates)
+  const plan = gestures.day(Number(arg('scale') ?? 1))
+  const costs: { gesture: Gesture; serviceMs: number; cost: WriteCost }[] = []
+  const [, dayMs] = time(() => {
+    for (const g of plan) {
+      const [made, serviceMs] = time(() => gestures.run(g))
+      const cost = translator.translate()
+      log.push(...cost.updates)
+      costs.push({ gesture: made, serviceMs, cost })
+    }
+  })
+  writeLog(resolve(need('log')), log)
+  const crdt = (c: WriteCost) => c.readMs + c.loadMs + c.opsMs + c.commitMs
+  const byGesture: Record<string, unknown> = {}
+  for (const g of GESTURES) {
+    const cs = costs.filter(c => c.gesture === g)
+    if (cs.length === 0) continue
+    byGesture[g] = {
+      count: cs.length,
+      crdtMs: { median: median(cs.map(c => crdt(c.cost))), p95: pct(cs.map(c => crdt(c.cost)), 0.95), max: Math.max(...cs.map(c => crdt(c.cost))) },
+      bytes: { median: median(cs.map(c => c.cost.bytes)), total: cs.reduce((s, c) => s + c.cost.bytes, 0) },
+      buckets: median(cs.map(c => c.cost.buckets.length)),
+    }
+  }
+  const all = costs.map(c => crdt(c.cost))
+  const heaviest = [...costs]
+    .sort((a, b) => crdt(b.cost) - crdt(a.cost))
+    .slice(0, 8)
+    .map(c => ({ gesture: c.gesture, crdtMs: crdt(c.cost), serviceMs: c.serviceMs, buckets: c.cost.buckets.length, loaded: c.cost.loaded, loadMs: c.cost.loadMs, bytes: c.cost.bytes }))
+  console.log(
+    JSON.stringify({
+      n: store.n,
+      cap: store.cap,
+      writes: costs.length,
+      heaviest,
+      dayMs,
+      serviceMs: costs.reduce((s, c) => s + c.serviceMs, 0),
+      crdtMs: { total: all.reduce((s, x) => s + x, 0), median: median(all), p95: pct(all, 0.95), p99: pct(all, 0.99), max: Math.max(...all) },
+      loads: store.loads,
+      loadMs: store.loadMs,
+      compactions: store.compactions,
+      compactMs: store.compactMs,
+      updates: log.length,
+      bytes: log.reduce((s, [, u]) => s + u.byteLength, 0),
+      buckets: new Set(log.map(([b]) => b)).size,
+      byGesture,
+      memory: memory(),
+    }),
+  )
+}
+
+/**
+ * A day's log folded by the device that wrote it: one update a bucket,
+ * from the bucket as it was before the day, for others to take whole.
+ *
+ *   pnpm crdt-measure buckets fold --dir <buckets> --log <file> --out <file>
+ */
+function bucketsFold(): void {
+  const dir = resolve(need('dir'))
+  const log = readLog(resolve(need('log')))
+  const byBucket = new Map<number, Uint8Array[]>()
+  for (const [b, u] of log) byBucket.set(b, [...(byBucket.get(b) ?? []), u])
+  const folded: [number, Uint8Array][] = []
+  const [, ms] = time(() => {
+    for (const [b, updates] of byBucket) {
+      const [doc] = loadBucket(dir, b)
+      const from = doc.oplogVersion()
+      doc.importBatch(updates)
+      folded.push([b, doc.export({ mode: 'update', from })])
+      from.free()
+      doc.free()
+    }
+  })
+  writeLog(resolve(need('out')), folded)
+  console.log(JSON.stringify({ buckets: byBucket.size, updates: log.length, bytes: log.reduce((s, [, u]) => s + u.byteLength, 0), foldedBytes: folded.reduce((s, [, u]) => s + u.byteLength, 0), ms }))
+}
+
+/**
+ * Another device takes the day in this fresh process: each bucket the log
+ * names loaded from the buckets as they were before it, its updates
+ * imported, the events the import sends counted, and the bucket let go.
+ *
+ *   pnpm crdt-measure buckets take --dir <buckets> --log <file> [--compact]
+ */
+async function bucketsTake(): Promise<void> {
+  const dir = resolve(need('dir'))
+  const log = readLog(resolve(need('log')))
+  const byBucket = new Map<number, Uint8Array[]>()
+  for (const [b, u] of log) byBucket.set(b, [...(byBucket.get(b) ?? []), u])
+  const base = memory()
+  let loadMs = 0
+  let importMs = 0
+  let compactMs = 0
+  let batches = 0
+  let events = 0
+  const start = performance.now()
+  let i = 0
+  for (const [b, updates] of byBucket) {
+    const [doc, ms] = loadBucket(dir, b)
+    loadMs += ms
+    const sub = doc.subscribe(batch => {
+      batches++
+      events += batch.events.length
+    })
+    importMs += time(() => doc.importBatch(updates))[1]
+    await Promise.resolve()
+    sub()
+    if (args.includes('--compact')) compactMs += time(() => doc.export({ mode: 'snapshot' }))[1]
+    doc.free()
+    // An event's diff can hold a container's handle, which keeps its
+    // document alive until a finalizer runs, after the event loop turns:
+    // the loop turns every 16 buckets, with a collection forced unless
+    // `--no-gc`, which leaves it to V8.
+    if (++i % 16 === 0) {
+      if (!args.includes('--no-gc')) (globalThis as { gc?: () => void }).gc?.()
+      await new Promise(r => setImmediate(r))
+    }
+  }
+  const totalMs = performance.now() - start
+  console.log(
+    JSON.stringify({
+      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      buckets: byBucket.size,
+      updates: log.length,
+      bytes: log.reduce((s, [, u]) => s + u.byteLength, 0),
+      totalMs,
+      loadMs,
+      importMs,
+      compactMs,
+      batches,
+      events,
+      memory: { base, end: memory(), maxRss: process.resourceUsage().maxRSS * 1024 },
+    }),
+  )
+}
+
+/** The rows the crossings take, the same on both devices. */
+interface Crossings {
+  /** Moved two ways: its place, and the two pages. */
+  moved: { place: string; block: string; to: [string, string] }
+  /** Edited on both. */
+  text: string
+  /** Each put under the other: their places and blocks. */
+  pair: [{ place: string; block: string }, { place: string; block: string }]
+  /** Tagged on both. */
+  tagged: string
+}
+
+function crossingsOf(db: Database): Crossings {
+  const [page, x, y] = db
+    .prepare(
+      `SELECT parent_id FROM placements WHERE parent_id NOT LIKE '00000000-0000-0000-0000-0000000000%'
+       GROUP BY parent_id HAVING COUNT(*) BETWEEN 6 AND 40 ORDER BY parent_id LIMIT 3`,
+    )
+    .pluck()
+    .all() as [string, string, string]
+  const rows = db
+    .prepare(`SELECT p.id AS place, p.block_id AS block FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.kind IS NULL ORDER BY p.position LIMIT 5`)
+    .all(page) as { place: string; block: string }[]
+  return { moved: { ...rows[0]!, to: [x, y] }, pair: [rows[1]!, rows[2]!], text: rows[3]!.block, tagged: rows[4]!.block }
+}
+
+/** One side of the crossings, each its own write. */
+function cross(db: Database, translator: Translator, c: Crossings, side: 0 | 1): WriteCost[] {
+  const ctx = { db, requestOrgSync: () => {} }
+  const text = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(c.text) as string
+  const under = c.pair[side === 0 ? 1 : 0]
+  return [
+    () => movePlacement(ctx, c.moved.place, c.moved.to[side], positionAfterLast(db, c.moved.to[side])),
+    () => updateBlock(ctx, c.text, `${text} ${side === 0 ? 'from the Mac' : 'from the phone'}`, null),
+    () => movePlacement(ctx, c.pair[side].place, under.block, positionAfterLast(db, under.block)),
+    () => addTag(ctx, c.tagged, 'bug'),
+  ].map(write => {
+    write()
+    return translator.translate()
+  })
+}
+
+/** Another device's updates, taken into the buckets they name and kept. */
+function takeInto(store: BucketStore, log: [number, Uint8Array][]): { buckets: number; ms: number } {
+  const byBucket = new Map<number, Uint8Array[]>()
+  for (const [b, u] of log) byBucket.set(b, [...(byBucket.get(b) ?? []), u])
+  const [, ms] = time(() => {
+    for (const [b, updates] of byBucket) {
+      store.doc(b).importBatch(updates)
+      for (const u of updates) store.keep(b, u)
+      store.trim()
+    }
+  })
+  return { buckets: byBucket.size, ms }
+}
+
+/** A movable list's entries, by the parent it belongs to. */
+function listOf(store: BucketStore, parent: string): { list: Loro.LoroMovableList; entries: Entry[]; doc: Loro.LoroDoc } {
+  const doc = store.doc(bucketOf(parent, store.n))
+  const all = doc.getMap('lists')
+  const list = all.ensureMergeableMovableList(parent)
+  all.free()
+  return { list, entries: list.toArray() as unknown as Entry[], doc }
+}
+
+/** Later wins: by time, then by the device's name. */
+const later = (a: { t: number; p: string }, b: { t: number; p: string }) => a.t > b.t || (a.t === b.t && a.p > b.p)
+
+/**
+ * The repairs a merge leaves to this device: the ones whose losing write was
+ * its own. Deleting an entry twice deletes it once, but two devices putting
+ * a row back would put it back twice, so only the loser writes.
+ */
+function repair(self: { db: Database; store: BucketStore; tr: Translator; name: string }, other: Translator): { found: Record<string, number>; written: number; ms: number; log: [number, Uint8Array][] } {
+  const found = { movedTwoWays: 0, cycles: 0, texts: 0 }
+  let written = 0
+  const touched = new Map<number, { doc: Loro.LoroDoc; from: Loro.VersionVector }>()
+  const touch = (doc: Loro.LoroDoc, b: number) => {
+    if (!touched.has(b)) touched.set(b, { doc, from: doc.oplogVersion() })
+  }
+  const start = performance.now()
+  for (const [b, mine] of self.tr.moves) {
+    const theirs = other.moves.get(b)
+    if (theirs === undefined) continue
+    // The same row moved two ways: two entries, both from where it was.
+    if (theirs.from === mine.from) {
+      found.movedTwoWays++
+      if (later(theirs, mine)) {
+        const { list, entries, doc } = listOf(self.store, mine.to)
+        const i = entries.findIndex(e => e.b === b && e.p === self.name)
+        if (i >= 0) {
+          touch(doc, bucketOf(mine.to, self.store.n))
+          list.delete(i, 1)
+          written++
+        }
+        list.free()
+      }
+    }
+  }
+  for (const [b, mine] of self.tr.moves) {
+    // Each put under the other: neither is in reach of the roots.
+    const theirs = other.moves.get(mine.to)
+    if (theirs === undefined || theirs.to !== b) continue
+    found.cycles++
+    if (later(mine, theirs)) {
+      const into = listOf(self.store, mine.to)
+      const i = into.entries.findIndex(e => e.b === b && e.p === self.name)
+      touch(into.doc, bucketOf(mine.to, self.store.n))
+      if (i >= 0) into.list.delete(i, 1)
+      into.list.free()
+      const back = listOf(self.store, mine.from)
+      touch(back.doc, bucketOf(mine.from, self.store.n))
+      back.list.push({ b } as unknown as Loro.Value)
+      back.list.free()
+      written++
+    }
+  }
+  for (const b of self.tr.texts) {
+    if (!other.texts.has(b)) continue
+    // Edited on both: the merge kept one; the device whose text lost keeps
+    // it beside the row as a copy, as the live reload does.
+    const doc = self.store.doc(bucketOf(b, self.store.n))
+    const blocks = doc.getMap('blocks')
+    const m = blocks.get(b) as Loro.LoroMap
+    const kept = m.get('text')
+    m.free()
+    blocks.free()
+    const mineText = self.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(b) as string
+    if (kept === mineText) continue
+    found.texts++
+    const copy = randomUUID()
+    const cb = bucketOf(copy, self.store.n)
+    const cdoc = self.store.doc(cb)
+    touch(cdoc, cb)
+    const cblocks = cdoc.getMap('blocks')
+    const detached = new loro.LoroMap()
+    const cm = cblocks.setContainer(copy, detached)
+    detached.free()
+    cm.set('text', mineText)
+    cm.set('created', Date.now())
+    cm.set('updated', Date.now())
+    cm.free()
+    cblocks.free()
+    const parent = self.db.prepare(`SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ? LIMIT 1`).pluck().get(b, LIBRARY_BLOCK_ID) as string
+    const { list, entries, doc: pdoc } = listOf(self.store, parent)
+    touch(pdoc, bucketOf(parent, self.store.n))
+    list.insert(entries.findIndex(e => e.b === b) + 1, { b: copy } as unknown as Loro.Value)
+    list.free()
+    written++
+  }
+  const log: [number, Uint8Array][] = []
+  for (const [b, t] of touched) {
+    t.doc.commit()
+    const update = t.doc.export({ mode: 'update', from: t.from })
+    t.from.free()
+    self.store.keep(b, update)
+    log.push([b, update])
+  }
+  self.store.trim()
+  return { found, written, ms: performance.now() - start, log }
+}
+
+/**
+ * Two devices, each with its own copy of the index and of the buckets: a
+ * base device makes today first, then each device makes half a day's
+ * writes and the crossings (a row moved two ways, a row's text edited on
+ * both, two rows each put under the other, a row tagged on both); each
+ * takes the other's updates, makes the repairs its losing writes leave,
+ * and takes the other's repairs. The buckets both touched are then
+ * compared, which says whether the devices converged.
+ *
+ *   pnpm crdt-measure buckets merge --index <dir> --dir <buckets> --n <buckets> [--cap 64] [--scale 0.5]
+ */
+function bucketsMerge(): void {
+  const dir = resolve(need('dir'))
+  const n = Number(need('n'))
+  const cap = Number(arg('cap') ?? 64)
+  const scale = Number(arg('scale') ?? 0.5)
+
+  // The base: today made, its updates the starting point of both devices.
+  const baseDir = copyIndex(need('index'))
+  const baseDb = openDatabase(baseDir)
+  const baseStore = new BucketStore(dir, n, 4, cap)
+  const baseTr = new Translator(baseDb, baseStore, 'base')
+  new Gestures(baseDb, 0)
+  const base = baseTr.translate().updates
+  const crossings = crossingsOf(baseDb)
+  baseDb.close()
+
+  const device = (peer: number, name: string, seed: number) => {
+    const db = openDatabase(copyIndex(baseDir))
+    const store = new BucketStore(dir, n, peer, cap)
+    for (const [b, u] of base) store.keep(b, u)
+    const tr = new Translator(db, store, name)
+    const gestures = new Gestures(db, seed)
+    const log: [number, Uint8Array][] = [...tr.translate().updates]
+    const [, ms] = time(() => {
+      for (const g of gestures.day(scale)) {
+        gestures.run(g)
+        log.push(...tr.translate().updates)
+      }
+    })
+    return { db, store, tr, name, log, ms }
+  }
+  const a = device(2, 'mac', 1)
+  const b = device(3, 'phone', 2)
+  for (const [side, d] of [[0, a], [1, b]] as const) for (const c of cross(d.db, d.tr, crossings, side)) d.log.push(...c.updates)
+
+  const aTakes = takeInto(a.store, b.log)
+  const bTakes = takeInto(b.store, a.log)
+  const aRepairs = repair(a, b.tr)
+  const bRepairs = repair(b, a.tr)
+  takeInto(a.store, bRepairs.log)
+  takeInto(b.store, aRepairs.log)
+
+  // Every bucket either device changed, the same on both: its state, with a
+  // map's keys in order, since two documents may list them apart.
+  const canonical = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(canonical) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical((v as Record<string, unknown>)[k])])) : v
+  const changed = new Set([...a.log, ...b.log, ...aRepairs.log, ...bRepairs.log].map(([bk]) => bk))
+  let differ = 0
+  const differences: Record<string, unknown>[] = []
+  // A root map a device only read is there, empty, on that device alone: the same state.
+  const roots = (j: Record<string, Record<string, unknown>>) => Object.fromEntries(Object.entries(j).filter(([, v]) => Object.keys(v ?? {}).length > 0))
+  for (const bk of changed) {
+    const ja = roots(canonical(a.store.doc(bk).toJSON()) as Record<string, Record<string, unknown>>)
+    const jb = roots(canonical(b.store.doc(bk).toJSON()) as Record<string, Record<string, unknown>>)
+    if (JSON.stringify(ja) !== JSON.stringify(jb)) {
+      differ++
+      // Where they differ: the containers and the keys.
+      if (differences.length < 5) {
+        for (const root of new Set([...Object.keys(ja), ...Object.keys(jb)])) {
+          const ra = ja[root] ?? {}
+          const rb = jb[root] ?? {}
+          for (const k of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
+            if (JSON.stringify(ra[k]) !== JSON.stringify(rb[k])) differences.push({ bucket: bk, root, key: k, mac: ra[k], phone: rb[k] })
+          }
+        }
+      }
+    }
+    a.store.trim()
+    b.store.trim()
+  }
+  const bytes = (log: [number, Uint8Array][]) => log.reduce((s, [, u]) => s + u.byteLength, 0)
+  console.log(
+    JSON.stringify({
+      n,
+      cap,
+      writes: { mac: a.log.length, phone: b.log.length },
+      bytes: { mac: bytes(a.log), phone: bytes(b.log) },
+      dayMs: { mac: a.ms, phone: b.ms },
+      macTakes: aTakes,
+      phoneTakes: bTakes,
+      repairs: { mac: { ...aRepairs, log: undefined, bytes: bytes(aRepairs.log) }, phone: { ...bRepairs, log: undefined, bytes: bytes(bRepairs.log) } },
+      changedBuckets: changed.size,
+      differ,
+      differences: differences.slice(0, 10),
+      memory: memory(),
+    }),
+  )
+}
+
+/**
+ * The buckets' results as the ledger's tables:
+ *
+ *   pnpm crdt-measure buckets report 1m 256 1024 4096
+ */
+function bucketsReport(): void {
+  const [label, ...ns] = args.slice(2)
+  const read = (name: string) => {
+    const file = join(results, `crdt-buckets-${label}-${name}.json`)
+    if (!existsSync(file) || readFileSync(file, 'utf8').trim() === '') return null
+    return JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>
+  }
+  const ms = (x: number | undefined, d = 1) => (x === undefined ? '–' : `${x.toFixed(d)} ms`)
+  const s = (x: number) => `${(x / 1000).toFixed(1)} s`
+  const crdt = (w: Record<string, number>) => w['readMs']! + w['loadMs']! + w['opsMs']! + w['commitMs']!
+
+  console.log(`\n${label}: a bucket\n`)
+  console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
+  console.log(`|---|${ns.map(() => '---|').join('')}`)
+  const runs = ns.map(n => read(n))
+  const row = (name: string, f: (r: Record<string, any>) => string) => console.log(`| ${name} | ${runs.map(r => (r === null ? '–' : f(r))).join(' | ')} |`)
+  row('Blocks a bucket, median (largest)', r => `${median(r['buckets'].map((b: BucketInfo) => b.blocks))} (${Math.max(...r['buckets'].map((b: BucketInfo) => b.blocks))})`)
+  row('Snapshots, all (zstd)', r => `${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshot, 0))} (${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshotZstd, 0))})`)
+  row('A bucket\'s snapshot, median', r => mb(median(r['buckets'].map((b: BucketInfo) => b.snapshot))))
+  const loads = (r: Record<string, any>) => (r['loads'] as Record<string, any>[]).flatMap(l => l['loads'] as Record<string, number>[])
+  row('Load, median (p95)', r => `${ms(median(loads(r).map(l => l['loadMs']!)), 2)} (${ms(pct(loads(r).map(l => l['loadMs']!), 0.95), 2)})`)
+  row('First write, median (p95)', r => `${ms(median(loads(r).map(l => l['firstWriteMs']!)), 2)} (${ms(pct(loads(r).map(l => l['firstWriteMs']!), 0.95), 2)})`)
+  row('Read every block', r => ms(median(loads(r).map(l => l['readAllMs']!))))
+  row('Memory a bucket holds (WASM)', r => mb(median((r['loads'] as Record<string, any>[]).map(l => l['memory']['perBucket']['wasm'] as number))))
+  row('A new device reads every bucket', r => `${s(r['every']['totalMs'])}, ${s(r['electronEvery']['totalMs'])} in Electron`)
+  row('Its peak WASM', r => mb(r['every']['memory']['end']['wasm']))
+
+  console.log(`\n${label}: a write, its CRDT work (median; cold, then warm)\n`)
+  console.log(`| Gesture | ${ns.map(n => `${n} buckets`).join(' | ')} | Buckets it changes | Bytes |`)
+  console.log(`|---|${ns.map(() => '---|').join('')}---|---|`)
+  const writes = ns.map(n => read(`${n}-writes`)?.['writes'] as Record<string, any>[] | undefined)
+  const pick = (ws: Record<string, any>[] | undefined, g: string, warmth: string) => ws?.filter(w => w['gesture'] === g && w['warmth'] === warmth) ?? []
+  for (const g of ['enter', 'type', 'tab', 'shiftTab', 'tick', 'tag', 'drag', 'delete', 'restore', 'paste', 'capture', 'undo', 'redo']) {
+    const cold = g === 'undo' || g === 'redo' ? 'warm' : 'cold'
+    const cells = writes.map(ws => {
+      const c = pick(ws, g, cold).map(crdt)
+      const w = g === 'undo' || g === 'redo' ? [] : pick(ws, g === 'paste' || g === 'capture' ? g : 'redo', 'warm').map(crdt)
+      return c.length === 0 ? '–' : `${ms(median(c))}${w.length > 0 ? `; ${ms(median(w), 2)}` : ''}`
+    })
+    const any = writes.find(ws => pick(ws, g, cold).length > 0)
+    const sample = pick(any, g, cold)
+    console.log(`| ${g} | ${cells.join(' | ')} | ${sample.length > 0 ? median(sample.map(w => w['buckets'].length)) : '–'} | ${sample.length > 0 ? median(sample.map(w => w['bytes'])) : '–'} |`)
+  }
+
+  console.log(`\n${label}: a day of 5,000 writes, and another device taking it\n`)
+  console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
+  console.log(`|---|${ns.map(() => '---|').join('')}`)
+  const days = ns.map(n => read(`${n}-day`))
+  const takes = ns.map(n => read(`${n}-take`))
+  const etakes = ns.map(n => read(`${n}-take-electron`))
+  const drow = (name: string, f: (i: number) => string) => console.log(`| ${name} | ${ns.map((_, i) => f(i)).join(' | ')} |`)
+  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(days[i]!['crdtMs']['median'], 2)} / ${ms(days[i]!['crdtMs']['p95'])} / ${ms(days[i]!['crdtMs']['p99'])} / ${ms(days[i]!['crdtMs']['max'])}`))
+  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(days[i]!['crdtMs']['total'])))
+  drow('Buckets it changed', i => (days[i] === null ? '–' : String(days[i]!['buckets'])))
+  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${days[i]!['updates']} (${mb(days[i]!['bytes'])})`))
+  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(days[i]!['memory']['wasm'])))
+  drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(takes[i]!['totalMs'] - takes[i]!['compactMs'])} (loads ${s(takes[i]!['loadMs'])}, imports ${s(takes[i]!['importMs'])})`))
+  drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(etakes[i]!['totalMs'])))
+  drow('Compacting what it took', i => (takes[i] === null ? '–' : s(takes[i]!['compactMs'])))
+  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(takes[i]!['memory']['end']['wasm'])))
+
+  console.log(`\n${label}: two devices, half a day each, merged\n`)
+  console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
+  console.log(`|---|${ns.map(() => '---|').join('')}`)
+  const merges = ns.map(n => read(`${n}-merge`))
+  const mrow = (name: string, f: (m: Record<string, any>) => string) => console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`)
+  mrow('Each takes the other\'s', m => `${s(m['macTakes']['ms'])} and ${s(m['phoneTakes']['ms'])} (${m['macTakes']['buckets']} and ${m['phoneTakes']['buckets']} buckets)`)
+  mrow('Repairs found (moved two ways, cycles, texts)', m => `${m['repairs']['mac']['found']['movedTwoWays']}, ${m['repairs']['mac']['found']['cycles']}, ${m['repairs']['mac']['found']['texts'] + m['repairs']['phone']['found']['texts']}`)
+  mrow('Repairs written, by whose write lost', m => `${m['repairs']['mac']['written']} on the Mac, ${m['repairs']['phone']['written']} on the phone, in ${ms(m['repairs']['mac']['ms'] + m['repairs']['phone']['ms'])}`)
+  mrow('Buckets that differ after', m => `${m['differ']} of ${m['changedBuckets']}`)
+}
+
+function buckets(): void {
+  const sub = args[1]
+  if (sub === 'build') bucketsBuild()
+  else if (sub === 'load') bucketsLoad()
+  else if (sub === 'every') bucketsEvery()
+  else if (sub === 'run') bucketsRun()
+  else if (sub === 'writes') bucketsWrites()
+  else if (sub === 'day') bucketsDay()
+  else if (sub === 'take') void bucketsTake()
+  else if (sub === 'merge') bucketsMerge()
+  else if (sub === 'fold') bucketsFold()
+  else if (sub === 'report') bucketsReport()
+  else {
+    console.error('pnpm crdt-measure buckets run|writes|day|take … (see the comments above `buckets`)')
+    process.exit(1)
+  }
+}
+
 if (command === 'index') index()
+else if (command === 'buckets') buckets()
 else if (command === 'build') build()
 else if (command === 'load') load()
 else if (command === 'run') run()

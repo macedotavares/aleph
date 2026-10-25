@@ -131,6 +131,57 @@ public func measureLoad(snapshot url: URL, document: DocumentName, sample: Strin
     return LoadResult(runtime: runtime, document: document, loadMs: loadMs, firstWriteMs: firstWriteMs, readAllMs: readAllMs, nodesRead: read, memory: mem)
 }
 
-public func json(_ r: LoadResult) -> String {
+public func json<T: Encodable>(_ r: T) -> String {
     String(data: try! JSONEncoder().encode(r), encoding: .utf8)!
+}
+
+// The buckets (docs/plans/ea7-the-crdt-measured.md, The buckets): what a new
+// device reads to build its store, each bucket loaded in turn, every block
+// and list read, and the bucket let go.
+
+public struct BucketsResult: Codable, Sendable {
+    public let runtime: String
+    public let buckets: Int
+    public let blocks: Int
+    public let totalMs: Double
+    public let loadMs: Double
+    public let readMs: Double
+    /// `start`, then the highest footprint after any bucket, then `end`.
+    public let memory: [String: Memory]
+}
+
+public func measureBuckets(dir: URL) throws -> BucketsResult {
+    let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".snapshot") }
+    let start = memory()
+    var peak = start
+    var blocks = 0
+    var loadMs = 0.0
+    var readMs = 0.0
+    let began = DispatchTime.now().uptimeNanoseconds
+    for b in 0..<files.count {
+        try autoreleasepool {
+            let bytes = try Data(contentsOf: dir.appendingPathComponent("\(b).snapshot"))
+            let doc = LoroDoc()
+            loadMs += try elapsed { _ = try doc.import(bytes: bytes) }
+            readMs += elapsed {
+                let map = doc.getMap(id: "blocks")
+                for k in map.keys() {
+                    let v = map.get(key: k)
+                    if let m = v?.asLoroMap() { _ = m.getDeepValue() } else { _ = v?.asValue() }
+                    blocks += 1
+                }
+                let lists = doc.getMap(id: "lists")
+                for k in lists.keys() { _ = lists.get(key: k)?.asLoroMovableList()?.getDeepValue() }
+            }
+        }
+        let m = memory()
+        if m.footprint > peak.footprint { peak = m }
+    }
+    let totalMs = Double(DispatchTime.now().uptimeNanoseconds - began) / 1e6
+    #if os(iOS)
+    let runtime = "ios native"
+    #else
+    let runtime = "macos native"
+    #endif
+    return BucketsResult(runtime: runtime, buckets: files.count, blocks: blocks, totalMs: totalMs, loadMs: loadMs, readMs: readMs, memory: ["start": start, "peak": peak, "end": memory()])
 }
