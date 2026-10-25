@@ -176,8 +176,9 @@ document's share, proposed (Question 1):
 - **The open**: the document loaded in 0.5 s on the Mac and in 1 s on the
   iPhone.
 - **The memory**: 1 GB or less on the Mac, where WASM's ceiling is 4 GB; on
-  the iPhone, 1 GB or less, which leaves the store and the outline room on a
-  phone with 6 GB (Question 2).
+  the iPhone, about 650 MB or less, which leaves the store and the outline
+  room on a phone with 4 GB (Question 2's answer; 1 GB was proposed, for
+  phones with 6 GB).
 - **Another device's day**: imported in 1 s.
 
 Sizes have no budget. They are measured for EA12 and EA13.
@@ -262,6 +263,9 @@ busy. Claude asks before it starts.
    the rest of what Aleph holds at a million (the semantic vectors, 384 MB
    as int8, and the writer's model until EA12 splits the file).
 
+   Your answer, 2026-10-25: the plan's budgets. The iPhone's memory budget
+   follows Question 2's answer.
+
 2. **Which phones the memory budget holds for.** A document takes the same
    memory on any phone; what iOS lets an app hold grows with the phone's
    memory. A case: after the first public release (phase 3), someone keeps
@@ -270,3 +274,7 @@ busy. Claude asks before it starts.
    as the budget. Narrower: your 15 Pro alone, whose allowance the measure
    reads. Wider: phones with 4 GB too, the budget scaled with the memory to
    about 650 MB.
+
+   Your answer, 2026-10-25: phones with 4 GB too. The document holds about
+   650 MB or less on the iPhone at a million blocks, measured on your 15 Pro;
+   the Mac's budget stays 1 GB.
