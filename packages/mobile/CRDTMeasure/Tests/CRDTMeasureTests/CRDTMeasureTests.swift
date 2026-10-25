@@ -1,9 +1,11 @@
 // On the iPhone: the snapshot `CRDT_FILE` names, from the test bundle's
 // `Documents/`, loaded on the native core. Run one document a process, so
-// its memory is its own:
+// its memory is its own. xcodebuild hands the test its own environment's
+// `TEST_RUNNER_` variables, without the prefix (as build settings they
+// never reach it):
 //
-//   xcodebuild test -scheme CRDTMeasure -destination 'id=<UDID>' \
-//     TEST_RUNNER_CRDT_FILE=tree-1m.snapshot TEST_RUNNER_CRDT_DOCUMENT=tree TEST_RUNNER_CRDT_SAMPLE=<block>:<node>
+//   TEST_RUNNER_CRDT_FILE=tree-1m.snapshot TEST_RUNNER_CRDT_DOCUMENT=tree TEST_RUNNER_CRDT_SAMPLE=<block>:<node> \
+//     xcodebuild test -scheme CRDTMeasure -destination 'id=<UDID>'
 //
 // Its JSON line is printed after `[crdt] `.
 
@@ -23,8 +25,8 @@ final class CRDTMeasureTests: XCTestCase {
 
     /// Every bucket in the folder `CRDT_BUCKETS` names, read as a new device reads them:
     ///
-    ///   xcodebuild test -scheme CRDTMeasure -destination 'id=<UDID>' -only-testing:CRDTMeasureTests/CRDTMeasureTests/testBuckets \
-    ///     TEST_RUNNER_CRDT_BUCKETS=buckets-1m-1024
+    ///   TEST_RUNNER_CRDT_BUCKETS=buckets-1m-4096 xcodebuild test -scheme CRDTMeasure -destination 'id=<UDID>' \
+    ///     -only-testing:CRDTMeasureTests/CRDTMeasureTests/testBuckets
     func testBuckets() throws {
         guard let folder = ProcessInfo.processInfo.environment["CRDT_BUCKETS"] else {
             throw XCTSkip("CRDT_BUCKETS names the folder of buckets")
