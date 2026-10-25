@@ -278,3 +278,141 @@ busy. Claude asks before it starts.
    Your answer, 2026-10-25: phones with 4 GB too. The document holds about
    650 MB or less on the iPhone at a million blocks, measured on your 15 Pro;
    the Mac's budget stays 1 GB.
+
+## Measured, 2026-10-25
+
+`pnpm crdt-measure` (`packages/desktop/audit/crdt/`), its results in
+`audit/results/crdt-<size>-<document>.json`, which git ignores as the
+probe's. 100,000 is the probe's grown workspace (106,311 blocks, 123,398
+places). A million is that index copied ten times (`Growth`, 1,061,589
+blocks): an index of a million would need a load of several GB beside your
+session, and the Mac often has 3.5 GB free. Each load runs in a process of
+its own; the times are medians of five, the memory each step's reading. The
+native core is loro-swift's, run on the Mac (`packages/mobile/CRDTMeasure`),
+the same core the iPhone runs.
+
+### Loro at 100,000
+
+| Document | Snapshot (zstd) | Load | First write | Read every block | WASM, loaded / every block read | Native, loaded / every block read |
+|---|---|---|---|---|---|---|
+| Lean | 48 MB (36) | 33 ms | 416 ms | 0.55 s | 98 / 216 MB | 147 / 244 MB |
+| Lists | 58 MB (39) | 39 ms | 133 ms | 1.5 s | 120 / 135 MB | 178 / 120 MB |
+| Tree | 48 MB (32) | 32 ms | 312 ms | 1.3 s | 99 / 187 MB | 147 / 143 MB |
+| Rich | 55 MB (24) | 38 ms | 307 ms | 1.9 s | 112 / 194 MB | 167 / 177 MB |
+
+- A load is lazy: 35 ms. The first write after it decodes the whole
+  container it touches: the tree (310 ms), or the map holding every block
+  (130 ms when each block is a map, 420 ms when each is a value).
+- A loaded document holds about twice its snapshot in WASM, and three times
+  on the native core: 1 to 2.4 KB a block, whatever the shape. The shapes
+  move it by a third; the budgets need it cut to a half on the Mac and a
+  third on the iPhone.
+- A shallow snapshot loads eagerly, in 90 to 300 ms and with more memory
+  (150 to 230 MB of WASM), so it saves nothing at an open.
+- Electron's own Node holds the same memory as Node, its times within a
+  fifth.
+
+### Loro at a million
+
+- **The WASM build can't make one.** Built in one process, Lean and Lists
+  ran out of WASM memory, at single allocations of 320 and 416 MB past
+  4 GB. So each copy was built onto the 100,000 document in a process of its
+  own (33 MB of updates a copy, 8 s each), and the native core merged them:
+  18 s, with a footprint of 8.4 GB, most of it compressed by macOS. Its
+  snapshot's export took 55 s.
+- **Tree**, 1,061,589 blocks in 1.27 million nodes:
+
+  | | Native core | WASM | Electron's Node |
+  |---|---|---|---|
+  | Load | 0.70 s | 0.26 s | 0.40 s |
+  | First write | 2.3 s | 9.1 s | 7.6 s |
+  | Read every block | 21 s | 15 s | 17 s |
+  | Memory loaded | 1.49 GB | 1.0 GB | 1.0 GB |
+  | After the first write | 1.40 GB | 2.0 GB | 2.0 GB |
+  | After every block read | 1.62 GB | 2.0 GB | 2.0 GB |
+
+  Its snapshot is 491 MB (295 MB with zstd); its shallow snapshot 484 MB,
+  which loads in 3.2 s into 1.9 GB of WASM.
+- Tree at a million is ten times Tree at 100,000 within 2%, as Lean and Tree
+  at two copies were twice. Lean, Lists and Rich are taken at ten times
+  their 100,000 numbers: a merge of Lean's grows faster than Tree's 8.4 GB,
+  and would swap your Mac for minutes while you work. Measured on request.
+
+### Loro against the budgets
+
+- **Memory**: every document misses on both devices. At a million Loro
+  holds 1 to 2.4 GB where the Mac's budget is 1 GB and the iPhone's about
+  650 MB. The iPhone runs the same native core, so its footprint is the
+  Mac's native one; the phone's run would add only its allowance, and waits
+  until a design fits.
+- **The open**: 0.26 s in WASM, which can't build a million; 0.7 s on the
+  native core, past the Mac's 0.5 s and within the iPhone's 1 s.
+- **The first write after an open**: 2.3 s on the native core and 9 s in
+  WASM, ten to forty times the quarter second, because it decodes a
+  container that holds the whole workspace.
+- **A write's operations, a day's import, two devices**: not measured. Each
+  needs a document that fits, so they wait for your answer below.
+
+### Automerge 3 at 100,000
+
+`@automerge/automerge` 3.5.0, the same workspace with a list per parent (it
+has no move and no tree), loaded into its handle with nothing materialised.
+Its own `load` also builds the whole document as JS objects: 2.1 s and
+490 MB for am-lists.
+
+| Document | Saved (zstd) | Load | First write | Read every block | Resident, loaded / every block read |
+|---|---|---|---|---|---|
+| am-lists | 13.7 MB (13.4) | 0.85 s | 8 ms | 2.9 s | +250 / +283 MB |
+| am-rich | 15.8 MB (15.5) | 6.2 s | 8 ms | 3.4 s | +2.2 / +2.2 GB |
+
+Automerge saves a quarter of Loro's bytes and holds twice Loro's memory, and
+its text per block holds ten times that. At a million, am-lists would hold
+about 2.5 GB and load in 8.5 s, past WASM's 4 GB with its build. Its native
+core (automerge-swift) is not measured: nothing at 100,000 suggests it holds
+a quarter of that.
+
+### What it says
+
+No CRDT document holding the whole workspace fits the budgets at a million
+blocks. The cost is the libraries' own, about 1 to 2.5 KB for each block in
+memory, so no shape of one document brings it under 1 GB on the Mac or
+650 MB on the iPhone; and a write after an open decodes a container as large
+as the workspace, in 2 to 9 s. What does fit is a document a block's memory
+times the blocks it holds: a document of 1,000 blocks loads in about a
+millisecond, holds 1 to 2 MB, and decodes in its first write in about as
+long, by the rates above. So question 2 comes back to you.
+
+## The question back to you
+
+**How the truth is held between your devices, now that one document can't
+hold a million blocks.** It reopens the refactor plan's question 2 (your
+answer of 2026-10-22: a CRDT, now, Loro pending this measure). A case:
+someone with a million blocks ticks a task on their iPhone 13, which has
+4 GB, then types a line on their MacBook.
+
+- **Loro, in buckets** (recommended): the workspace as a fixed set of Loro
+  documents, about a thousand, each holding the blocks whose ids fall in it
+  and the child lists of those blocks; a device loads a bucket when it
+  writes into it or another device's update reaches it. The tick loads the
+  task's bucket, about 1,000 blocks and 1.5 MB, and writes one update; the
+  line on the Mac loads its row's bucket and its parent's. A block's record
+  never changes bucket, so an edit made during a move on another device
+  survives it. A move is a remove from one parent's list and an insert into
+  another's, as in the Lists document, so a row moved two ways on two
+  devices can end in both places, until a repair after the merge removes
+  one; the tree's single move is given up. A list that grows without bound
+  (the Library, which files itself) is split or derived, which EA13's plan
+  decides. Keeps your answers to questions 2 to 4: a CRDT, Loro, the phone a
+  full peer.
+- **The files stay the truth**: no CRDT. Each device writes Aleph's own
+  operations to its log in the folder and applies the others' through its
+  services; a heading changed on two devices keeps both, as live reload
+  does. The phone's tick reaches the files when a Mac applies it, which
+  reverses your answer to question 4 (the phone a full peer) for the
+  intents a Mac applies; a second Mac converges by rules Aleph defines.
+- **Loro, one document, the budgets raised**: one document holding
+  everything, as planned. At a million it holds about 1.5 GB on each device,
+  so phones with 4 GB are left out (reversing today's answer); the Mac runs
+  Loro's native core as a Node addon, since WASM can't hold it; and each
+  open decodes the whole document for 2 s in the background before its
+  first write. The simplest sync, and the tree's single move kept.

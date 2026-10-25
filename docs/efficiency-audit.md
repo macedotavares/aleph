@@ -686,6 +686,28 @@ kind of edge.
   accepted. Ten seconds idle take a profile of the window and list the
   animations running.)
 
+## The CRDT, measured (EA7, 2026-10-25)
+
+What one document holding the whole workspace costs, in Loro 1.17.1 and
+Automerge 3.5.0, measured by `pnpm crdt-measure` at 100,000 blocks and a
+million ([`plans/ea7-the-crdt-measured.md`](./plans/ea7-the-crdt-measured.md),
+Measured):
+
+| | 100,000 | A million |
+|---|---|---|
+| Loro, memory loaded (native core) | 147 to 178 MB | 1.49 GB (Tree), 1.5 to 1.8 GB by ten times the rest |
+| Loro, memory after every block read | 120 to 244 MB | 1.62 GB (Tree) |
+| Loro, its snapshot | 48 to 58 MB | 491 MB (295 MB with zstd) |
+| Loro, a load | 32 to 39 ms | 0.26 s (WASM), 0.70 s (native) |
+| Loro, the first write after a load | 133 to 416 ms | 2.3 s (native), 9.1 s (WASM) |
+| Loro's WASM build | 247 to 570 MB | out of its 4 GB |
+| Automerge, memory loaded (a list per parent) | 250 MB | about 2.5 GB |
+
+Every document misses the budgets your answers set (1 GB on the Mac, about
+650 MB on the iPhone, a write in 10 ms): the memory is the libraries' own,
+1 to 2.5 KB a block, and a write after an open decodes a container as large
+as the workspace. Question 2 of the refactor plan is back with you.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

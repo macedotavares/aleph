@@ -671,6 +671,15 @@ Takes question 2's answer, before anything is built on it. Planned
   plan. If Loro misses the target, Automerge is measured beside it, and
   question 2 comes back to you with both.
 
+**Measured 2026-10-25** (its plan's Measured): no CRDT document holding the
+whole workspace fits at a million blocks. Loro holds 1 to 2.4 GB in every
+shape, on its native core and in WASM, whose build of a million runs out of
+its 4 GB; a write after an open decodes a container as large as the
+workspace, 2.3 s native and 9 s in WASM for the tree. Automerge 3 holds
+twice Loro's memory. Question 2 is back with you, with three designs: Loro
+in buckets of a thousand blocks, the files as the truth with a log per
+device, or one Loro document with the budgets raised.
+
 ### EA8 — Search kept current (L)
 
 Takes E6, and E1's queries.
