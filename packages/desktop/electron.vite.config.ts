@@ -20,8 +20,16 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared', '@aleph/embeddings'] })],
     build: {
       // The semantic index's worker is a second entry: a utility process
-      // runs it (docs/plans/s2-semantic-index.md).
-      lib: { entry: { index: 'electron/main/index.ts', 'semantic-worker': 'electron/main/semantic/worker.ts' } },
+      // runs it (docs/plans/s2-semantic-index.md). The search thread is a
+      // third, a worker thread of the main process
+      // (docs/plans/ea8-search-kept-current.md, §5).
+      lib: {
+        entry: {
+          index: 'electron/main/index.ts',
+          'semantic-worker': 'electron/main/semantic/worker.ts',
+          'search-worker': 'electron/main/search-worker.ts',
+        },
+      },
     },
   },
 

@@ -19,11 +19,13 @@ import { pathToFileURL } from 'node:url'
 import {
   createWorkspaceSession,
   type ReloadListener,
+  type StartSearchRuns,
   type StartSemanticIndex,
   type WorkspaceSession,
 } from './workspace-session.js'
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
+import { startSearchRuns } from './services/search-runs.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './activity-attention.js'
@@ -288,6 +290,9 @@ function bootstrap(): void {
   // One store for the app's preferences, shared by the session and the IPC.
   const preferences = preferenceStore(appDataDir)
   appPreferences = preferences
+  // The search thread's code sits beside the main process's (EA8).
+  const startSearch: StartSearchRuns = (indexPath) =>
+    startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
@@ -295,6 +300,7 @@ function bootstrap(): void {
     tellWindowsReloaded,
     preferences,
     gitPath,
+    startSearch,
   )
   session = current
 

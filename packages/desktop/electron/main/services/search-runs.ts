@@ -1,0 +1,97 @@
+// Whole runs of a search node's query, off the main process (EA8,
+// docs/plans/ea8-search-kept-current.md, §5; your answer of 2026-10-26: a
+// worker thread). The thread (`../search-worker.ts`) holds a read-only
+// connection to the workspace's index, which is in WAL mode, and runs a
+// query by its blocks' own rows, as the main process keeps them
+// (`search-kept.ts`); the kept results then re-test what the writes changed
+// while it ran. A thread that dies starts again a few times a session; past
+// that, a run answers null and the main process runs the query itself.
+
+import { Worker } from 'node:worker_threads'
+import type { FilterNode } from '@aleph/shared'
+import { auditSend } from '../audit.js'
+import type { SearchMatch } from './search.js'
+
+/** What the main process asks of the thread. */
+export type SearchRunsRequest =
+  | { type: 'run'; id: number; filter: FilterNode; limit: number }
+  /** The index was built again, under the same path. */
+  | { type: 'reopen' }
+
+/** A run's answer: its matches in the query's order, or why there are none. */
+export interface SearchRunReply {
+  id: number
+  matches?: SearchMatch[]
+  error?: string
+}
+
+export interface SearchRuns {
+  /** `filter` run whole by its blocks' own rows, its nodes already named; null when the thread can't. */
+  run(filter: FilterNode, limit: number): Promise<SearchMatch[] | null>
+  /** The index was built again: the thread opens it again. */
+  reopened(): void
+  stop(): void
+}
+
+/** A thread that dies is started again this many times in a session, no more. */
+const RESTARTS = 3
+
+export function startSearchRuns(options: { workerPath: string; indexPath: string }): SearchRuns {
+  let worker: Worker | null = null
+  let stopped = false
+  let restarts = 0
+  let nextId = 1
+  const waiting = new Map<number, (reply: SearchRunReply | null) => void>()
+
+  function start(): Worker | null {
+    if (worker !== null || stopped) return worker
+    if (restarts > RESTARTS) return null
+    const thread = new Worker(options.workerPath, { workerData: { indexPath: options.indexPath } })
+    worker = thread
+    thread.on('message', (reply: SearchRunReply) => {
+      const answer = waiting.get(reply.id)
+      if (answer === undefined) return
+      waiting.delete(reply.id)
+      answer(reply)
+    })
+    thread.on('error', (err) => console.error('[search] the search thread failed:', err))
+    thread.once('exit', (code) => {
+      if (worker === thread) worker = null
+      for (const answer of waiting.values()) answer(null)
+      waiting.clear()
+      if (!stopped) {
+        restarts++
+        console.error(`[search] the search thread exited with ${code}`)
+      }
+    })
+    return thread
+  }
+
+  return {
+    run(filter, limit) {
+      const thread = start()
+      if (thread === null) return Promise.resolve(null)
+      const id = nextId++
+      const message: SearchRunsRequest = { type: 'run', id, filter, limit }
+      auditSend('search:run', message)
+      return new Promise((resolve) => {
+        waiting.set(id, (reply) => {
+          if (reply?.error !== undefined) console.error('[search] a run failed in the search thread:', reply.error)
+          resolve(reply?.matches ?? null)
+        })
+        thread.postMessage(message)
+      })
+    },
+    reopened() {
+      worker?.postMessage({ type: 'reopen' } satisfies SearchRunsRequest)
+    },
+    stop() {
+      stopped = true
+      const thread = worker
+      worker = null
+      for (const answer of waiting.values()) answer(null)
+      waiting.clear()
+      void thread?.terminate()
+    },
+  }
+}

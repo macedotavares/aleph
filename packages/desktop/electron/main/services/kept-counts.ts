@@ -93,8 +93,14 @@ export function restCountTriggers(db: Database): () => void {
   }
 }
 
-/** The counts brought up to the writes logged since they were last settled. */
+/**
+ * The counts brought up to the writes logged since they were last settled.
+ * A read-only connection (the search thread's, EA8) reads them as the
+ * writing one last settled them, which it does before each change set goes
+ * out.
+ */
 export function settleCounts(db: Database): void {
+  if (db.readonly) return
   if (statement(db, 'SELECT EXISTS (SELECT 1 FROM count_changes)', { pluck: true }).get() !== 1) return
   db.transaction(() => {
     const changes = statement(db, 'SELECT kind, id, other, delta FROM count_changes ORDER BY rowid').all() as Change[]

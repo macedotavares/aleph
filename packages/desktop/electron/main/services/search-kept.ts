@@ -50,6 +50,20 @@ const KEPT_QUERIES = 20_000
 /** What a change set names that a kept query reads. */
 export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'lists' | 'globals' | 'all'>
 
+/**
+ * A query run whole by its blocks' own rows, its nodes named, off the main
+ * process (`search-runs.ts`); null when it can't be.
+ */
+export type WholeRuns = (filter: FilterNode, limit: number) => Promise<SearchMatch[] | null>
+
+/** A whole run out, and what the writes changed since it began. */
+interface Running {
+  since: Set<string>
+  /** Fields or tags changed whole, or a query that no re-test keeps was written: it runs again. */
+  again: boolean
+  done: Promise<Kept | 'nothing' | null>
+}
+
 interface Kept {
   key: string
   compiled: CompiledQuery
@@ -80,10 +94,22 @@ export class SearchKeeper {
   private readonly loose = new Set<Kept>()
   /** The queries holding a block, by it. */
   private readonly byMatch = new Map<string, Set<Kept>>()
+  /** The whole runs out, by query. */
+  private readonly running = new Map<string, Running>()
+  /** One more each time the index is built again, which drops the runs out. */
+  private generation = 0
   private clock = 0
+  private readonly margin: number
+  private readonly runs: WholeRuns | null
 
-  /** `margin`: rows kept past a query's limit (a test keeps few, so lists fill). */
-  constructor(private readonly margin = MARGIN) {}
+  /**
+   * `runs`: where a whole run goes, the search thread; without it, here.
+   * `margin`: rows kept past a query's limit (a test keeps few, so lists fill).
+   */
+  constructor({ runs = null, margin = MARGIN }: { runs?: WholeRuns | null; margin?: number } = {}) {
+    this.runs = runs
+    this.margin = margin
+  }
 
   /**
    * The node's results, as its query lists them, kept current; null for a
@@ -97,9 +123,10 @@ export class SearchKeeper {
     const key = `${limit} ${JSON.stringify(filter)}`
     let kept = this.kept.get(key)
     if (kept === undefined || kept.stale) {
-      const compiled = await compileQuery(ctx, structuredClone(filter))
-      if (compiled === null) return []
-      kept = this.keep(key, compiled, limit, matchBlocks(ctx, compiled, new Set(), limit + this.margin, { ownRows: true }))
+      const made = await this.run(ctx, key, filter, limit)
+      if (made === 'nothing') return []
+      if (made === null) return null
+      kept = made
     }
     kept.asked = ++this.clock
     // What is kept matches by its own rows: the node and the blocks above
@@ -114,7 +141,7 @@ export class SearchKeeper {
 
   /** What a change set's writes changed, re-tested against every kept query they could change. */
   take(ctx: Ctx, changes: SearchChanges): void {
-    if (this.kept.size === 0) return
+    if (this.kept.size === 0 && this.running.size === 0) return
     if (changes.all === true) return this.clear()
     const definitions = changes.globals.includes('definitions')
     const tagSettings = changes.globals.includes('tag-settings')
@@ -125,6 +152,10 @@ export class SearchKeeper {
       if (kept.stale) continue
       if (!kept.retest || (definitions && kept.readsFields) || (tagSettings && kept.readsTags)) this.unkeep(kept, true)
     }
+    for (const running of this.running.values()) {
+      if (definitions || tagSettings) running.again = true
+      for (const id of touched) running.since.add(id)
+    }
     if (touched.size === 0) return
     // A value naming a changed block reads its text: its holder may match, or stop.
     const ids = [...touched]
@@ -134,7 +165,9 @@ export class SearchKeeper {
       `SELECT DISTINCT bp.block_id FROM block_property_values v CROSS JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id ${IN}`,
       { pluck: true },
     ).all(changed) as string[]) {
-      if (!touched.has(holder)) ids.push(holder)
+      if (touched.has(holder)) continue
+      ids.push(holder)
+      for (const running of this.running.values()) running.since.add(holder)
     }
     const reach = new Set<Kept>(this.loose)
     for (const id of ids) for (const kept of this.byMatch.get(id) ?? []) reach.add(kept)
@@ -144,12 +177,54 @@ export class SearchKeeper {
     for (const kept of reach) if (!kept.stale) this.retest(ctx, kept, ids)
   }
 
-  /** Nothing kept: the index was built again. */
+  /** Nothing kept: the index was built again. A run out answers nothing. */
   clear(): void {
+    this.generation++
     this.kept.clear()
     this.byAnchor.clear()
     this.loose.clear()
     this.byMatch.clear()
+    this.running.clear()
+  }
+
+  /**
+   * The query run whole and kept, off the main process when the search
+   * thread runs it; a run already out for it is the one awaited. It reads
+   * the index as the run found it, so what the writes changed meanwhile is
+   * re-tested once it is back; a query no re-test keeps, or one whose
+   * fields or tags changed whole, runs again. 'nothing' for a query that
+   * matches nothing; null when no run could be made (the thread stopped, the
+   * index was built again), for the caller's own run.
+   */
+  private run(ctx: Ctx, key: string, filter: FilterNode, limit: number): Promise<Kept | 'nothing' | null> {
+    const out = this.running.get(key)
+    if (out !== undefined) return out.done
+    const generation = this.generation
+    const running: Running = { since: new Set(), again: false, done: Promise.resolve(null) }
+    running.done = (async (): Promise<Kept | 'nothing' | null> => {
+      try {
+        for (let tries = 0; tries < 3; tries++) {
+          running.since.clear()
+          running.again = false
+          const compiled = await compileQuery(ctx, structuredClone(filter))
+          if (compiled === null) return 'nothing'
+          const matches =
+            this.runs === null
+              ? matchBlocks(ctx, compiled, new Set(), limit + this.margin, { ownRows: true })
+              : await this.runs(filter, limit + this.margin)
+          if (matches === null || generation !== this.generation) return null
+          if (running.again || (running.since.size > 0 && !retestable(compiled.filter))) continue
+          const kept = this.keep(key, compiled, limit, matches)
+          if (running.since.size > 0) this.retest(ctx, kept, [...running.since])
+          return kept
+        }
+        return null
+      } finally {
+        if (this.running.get(key) === running) this.running.delete(key)
+      }
+    })()
+    this.running.set(key, running)
+    return running.done
   }
 
   private keep(key: string, compiled: CompiledQuery, limit: number, matches: SearchMatch[]): Kept {

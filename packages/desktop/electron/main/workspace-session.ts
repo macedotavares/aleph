@@ -30,6 +30,7 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { SearchKeeper } from './services/search-kept.js'
+import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { hashText, leftOut, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
@@ -77,6 +78,13 @@ export interface OpenRequest {
  * the model are.
  */
 export type StartSemanticIndex = (files: { indexPath: string; vectorsPath: string }) => SemanticIndex | null
+
+/**
+ * Starts the thread that runs a workspace's search queries whole (EA8), or
+ * returns null (tests), where the main process runs them. Given by the app,
+ * which knows where the thread's code is.
+ */
+export type StartSearchRuns = (indexPath: string) => SearchRuns | null
 
 /** After the last event for the file, how long the watcher waits for quiet (LR1). */
 const WATCH_SETTLE_MS = 300
@@ -143,6 +151,8 @@ interface OpenWorkspace {
   /** The phone's snapshot (M2): one for the session, reading the index open now at each call. */
   snapshots: SnapshotWriter
   semantic: SemanticIndex | null
+  /** The thread that runs search queries whole (EA8). */
+  searchRuns: SearchRuns | null
   history: WorkspaceHistory | null
   /** Where the windows' check writes what they showed wrongly; null with no check. */
   windowMisses: string | null
@@ -158,6 +168,8 @@ export function createWorkspaceSession(
   preferences?: PreferenceStore,
   /** The bundled git, for the history; without it no history is kept. */
   gitPath: string | null = null,
+  /** The search thread; without it the main process runs every search (tests). */
+  startSearchRuns?: StartSearchRuns,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -256,6 +268,8 @@ export function createWorkspaceSession(
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md).
     const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
+    // And the thread a search query runs whole on (EA8).
+    const searchRuns = startSearchRuns?.(join(dir, DB_FILENAME)) ?? null
     // The activity log, in a file of its own beside them.
     let activity: ActivityLog | null = null
     if (preferences !== undefined) {
@@ -278,7 +292,7 @@ export function createWorkspaceSession(
     changes.install()
     // And kept in every search node's results, before any window hears of
     // them (EA8, docs/plans/ea8-search-kept-current.md).
-    const searches = new SearchKeeper()
+    const searches = new SearchKeeper({ runs: searchRuns === null ? null : (filter, limit) => searchRuns.run(filter, limit) })
     const keeping = (from: ChangeSets) => ({
       drain: () => {
         const body = from.drain()
@@ -597,6 +611,7 @@ export function createWorkspaceSession(
         history.commitPending()
       }
       semantic?.reopened()
+      searchRuns?.reopened()
       startWatching()
       scheduleIdleCheck()
       console.log(
@@ -835,6 +850,7 @@ export function createWorkspaceSession(
       trashHeld: () => trashHeld,
       snapshots,
       semantic,
+      searchRuns,
       history,
       windowMisses: verifying ? join(dir, 'window-change-misses.log') : null,
     }
@@ -878,7 +894,7 @@ export function createWorkspaceSession(
   function close(): void {
     if (current === null) return
     flush()
-    const { ctx, release, semantic, history } = current
+    const { ctx, release, semantic, searchRuns, history } = current
     const writer = current.writer()
     const changes = current.changes()
     const copies = current.copies()
@@ -895,6 +911,7 @@ export function createWorkspaceSession(
     ctx.versions?.closeAll()
     history?.close()
     semantic?.stop()
+    searchRuns?.stop()
     ctx.activity?.close()
     try {
       // The folder's copies, last, while the index is still open.

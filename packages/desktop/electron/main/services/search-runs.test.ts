@@ -1,0 +1,111 @@
+// EA8's search thread (docs/plans/ea8-search-kept-current.md, §5): the
+// thread runs a query whole on a read-only connection of its own, as the
+// main process would, and sees what the main process writes; and the kept
+// results take a run that comes back after writes landed, re-testing them.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import type { FilterNode, SearchQuery } from '@aleph/shared'
+import { HOME, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
+import { ChangeSets } from '../change-sets.js'
+import { DB_FILENAME, openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { addTag, createBlock, updatePropertyDefinition } from './blocks.js'
+import type { Ctx } from './context.js'
+import { positionAfterLast } from './positions.js'
+import { compileQuery, executeSearchQuery, matchBlocks, setBlockKind, setSearchQuery, type SearchMatch } from './search.js'
+import { SearchKeeper } from './search-kept.js'
+import { startSearchRuns } from './search-runs.js'
+
+let dir: string
+let db: Database
+let ctx: Ctx
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-search-runs-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+  ctx = { db, requestOrgSync: () => {} }
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const TASKS: FilterNode = { kind: 'tag', op: 'has-any', tags: ['task'] }
+
+/** The query run here, as the thread runs it: by its blocks' own rows. */
+async function here(filter: FilterNode, limit: number): Promise<SearchMatch[]> {
+  const compiled = await compileQuery(ctx, structuredClone(filter))
+  return compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { ownRows: true })
+}
+
+describe('the search thread', () => {
+  it('runs a query as the main process does, and reads what it writes', async () => {
+    // The thread's TypeScript runs through tsx, by a shim that registers it.
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, '../search-worker.ts')
+    const runs = startSearchRuns({
+      workerPath: resolve(import.meta.dirname, '../../../test-support/tsx-worker.mjs'),
+      indexPath: join(dir, DB_FILENAME),
+    })
+    try {
+      expect(await runs.run(TASKS, 50)).toEqual(await here(TASKS, 50))
+      addTag(ctx, STEP, 'task')
+      const after = await runs.run(TASKS, 50)
+      expect(after).toEqual(await here(TASKS, 50))
+      expect(after?.map(m => m.id)).toContain(STEP)
+      const field: FilterNode = { kind: 'property', key: 'status', op: 'exists', values: [] }
+      expect(await runs.run(field, 50)).toEqual(await here(field, 50))
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+})
+
+describe('a run that comes back after writes landed', () => {
+  /**
+   * The kept results with a thread stand-in that reads the index as it
+   * stands when asked, and answers once `land` has written more.
+   */
+  function keeperWith(land: () => void) {
+    const changes = new ChangeSets(db)
+    changes.install()
+    const searches = new SearchKeeper({
+      runs: async (filter, limit) => {
+        const read = await here(filter, limit)
+        land()
+        const body = changes.drain()
+        if (body !== null) searches.take(ctx, body)
+        return read
+      },
+    })
+    const kept: Ctx = { ...ctx, searches }
+    const node = createBlock(ctx, 'Tasks', null, HOME, positionAfterLast(db, HOME)).block.id
+    setBlockKind(ctx, node, 'search')
+    const query: SearchQuery = { filter: TASKS }
+    setSearchQuery(ctx, node, query)
+    changes.drain()
+    return { kept, node, query }
+  }
+
+  it('re-tests what the writes changed meanwhile', async () => {
+    const { kept, node, query } = keeperWith(() => addTag(ctx, STEP, 'task'))
+    const found = (await executeSearchQuery(kept, node, query)).map(r => r.block.id)
+    expect(found).toContain(STEP)
+    expect(found).toEqual((await executeSearchQuery(ctx, node, query)).map(r => r.block.id))
+  })
+
+  it('runs again when a field or a tag changed whole meanwhile', async () => {
+    let calls = 0
+    const { kept, node, query } = keeperWith(() => {
+      if (calls++ === 0) updatePropertyDefinition(ctx, 'fb000000-0000-4000-a000-000000000001', { name: 'state' })
+    })
+    const found = (await executeSearchQuery(kept, node, query)).map(r => r.block.id)
+    expect(calls).toBe(2)
+    expect(found).toEqual((await executeSearchQuery(ctx, node, query)).map(r => r.block.id))
+  })
+})

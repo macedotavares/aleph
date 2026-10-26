@@ -84,7 +84,7 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; che
   trashHeld.install()
   const changes = new ChangeSets(db)
   changes.install()
-  const searches = new SearchKeeper(2)
+  const searches = new SearchKeeper({ margin: 2 })
   const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
   const ctx: Ctx = { ...whole, searches }
   const nodes = QUERIES.map(([name, filter, limit, under]): [string, string, SearchQuery] => {
