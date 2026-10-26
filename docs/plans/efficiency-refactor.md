@@ -702,7 +702,8 @@ at a peak of 12.5 MB, where its budget is about 650 MB.
 
 ### EA8 — Search kept current (L)
 
-Takes E6, and E1's queries.
+Takes E6, and E1's queries. Planned 2026-10-26 in
+[`ea8-search-kept-current.md`](./ea8-search-kept-current.md).
 
 - **A query re-tested against what changed.** The main process keeps the
   search nodes in play: each one shown in a window, and for the phone's
