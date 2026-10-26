@@ -29,6 +29,7 @@ import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
+import { SearchKeeper } from './services/search-kept.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { hashText, leftOut, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
@@ -275,7 +276,17 @@ export function createWorkspaceSession(
     const changesLog = verifying ? join(dir, 'change-set-misses.log') : null
     let changes = new ChangeSets(db, changesLog)
     changes.install()
-    setChangeSource(changes)
+    // And kept in every search node's results, before any window hears of
+    // them (EA8, docs/plans/ea8-search-kept-current.md).
+    const searches = new SearchKeeper()
+    const keeping = (from: ChangeSets) => ({
+      drain: () => {
+        const body = from.drain()
+        if (body !== null && current !== null) searches.take(current.ctx, body)
+        return body
+      },
+    })
+    setChangeSource(keeping(changes))
     // And heard for the folder's copies (V2): positions and widths a second
     // after their last change. The trash file follows each save (EA4).
     let copies = new WorkspaceCopies(db, dirname(orgPath))
@@ -546,7 +557,8 @@ export function createWorkspaceSession(
         writer.install()
         changes = new ChangeSets(db, changesLog)
         changes.install()
-        setChangeSource(changes)
+        setChangeSource(keeping(changes))
+        searches.clear()
         copies = new WorkspaceCopies(db, dirname(orgPath))
         copies.install()
         trashFile = new TrashFile(db, dirname(orgPath))
@@ -563,7 +575,8 @@ export function createWorkspaceSession(
       writer.install()
       changes = new ChangeSets(db, changesLog)
       changes.install()
-      setChangeSource(changes)
+      setChangeSource(keeping(changes))
+      searches.clear()
       copies = new WorkspaceCopies(db, dirname(orgPath))
       copies.install()
       trashFile = new TrashFile(db, dirname(orgPath))
@@ -803,6 +816,7 @@ export function createWorkspaceSession(
         cutVersion,
         settleVersion,
         ...(semantic === null ? {} : { semantic }),
+        searches,
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
         indexDir: dir,

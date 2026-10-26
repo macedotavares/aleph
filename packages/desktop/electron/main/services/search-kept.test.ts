@@ -1,0 +1,165 @@
+// EA8's kept search results (docs/plans/ea8-search-kept-current.md, §2 to
+// §4): search nodes holding a clause of every kind, alone and combined, some
+// with a window so small their lists run past it; then the writer's cases and
+// a random walk over its operations. After each step's change set, every
+// node's results as kept equal its query run whole, row for row.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import type { FilterNode, SearchQuery } from '@aleph/shared'
+import { DIRECTOR, DONE, HOME, NOTE_TAG, PERSON, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { ChangeSets } from '../change-sets.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { OrgWriter } from '../org-sync/org-writer.js'
+import { createBlock, renameTag, updatePropertyDefinition } from './blocks.js'
+import type { Ctx } from './context.js'
+import { positionAfterLast } from './positions.js'
+import { executeSearchQuery, setBlockKind, setSearchQuery } from './search.js'
+import { SearchKeeper } from './search-kept.js'
+import { setTagExtends } from './tag-extends.js'
+import { trashBlock } from './trash.js'
+import { TrashHeldWatch } from './trash-held.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-search-kept-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const node = (id: string, raw = 'a node') => ({ type: 'search-result' as const, raw, refBlockId: id })
+
+/** A query of every kind of clause, and where its search node sits; a window of 2 runs most lists past it. */
+const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefined, under?: string]> = [
+  ['a tag, its extension included', { kind: 'tag', op: 'has-any', tags: ['task'] }],
+  ['two tags, all', { kind: 'tag', op: 'has-all', tags: ['task', 'note'] }],
+  ['any tag, two at most', { kind: 'tag', op: 'exists' }, 2],
+  ['no tag but note, two at most', { kind: 'not', child: { kind: 'tag', op: 'has-any', tags: ['note'] } }, 2],
+  ['a field is an option', { kind: 'property', key: 'status', op: 'eq', values: [node(TODO)] }],
+  ['a field is any of two options', { kind: 'property', key: 'status', op: 'has-any', values: [node(TODO), node(DONE)] }],
+  ['a field mentions a node beside text', { kind: 'property', key: 'director', op: 'eq', values: [node(PERSON)] }],
+  ['a field reads as text', { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'text', raw: 'Directed by Ana' }] }],
+  ['a field set', { kind: 'property', key: 'status', op: 'exists', values: [] }],
+  ['tasks with no status', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'property', key: 'status', op: 'not-exists', values: [] }] }],
+  ['open tasks', { kind: 'task', state: 'todo' }],
+  ['any task, two at most', { kind: 'task', state: 'any' }, 2],
+  ['not done', { kind: 'not', child: { kind: 'task', state: 'done' } }, 3],
+  ['words', { kind: 'text', text: 'Text' }, 2],
+  ['a phrase', { kind: 'text', text: 'Row 1', exact: true }],
+  ['a kind', { kind: 'block-kind', is: 'link' }],
+  ['child of Home, two at most', { kind: 'relation', relation: 'child-of', target: HOME }, 2],
+  ['child of the project', { kind: 'relation', relation: 'child-of', target: PROJECT }],
+  ['parent of the step', { kind: 'relation', relation: 'parent-of', target: STEP }],
+  ['links to Ana', { kind: 'relation', relation: 'links-to', target: PERSON }],
+  ['references Ana', { kind: 'relation', relation: 'references', target: PERSON }],
+  ['references the project', { kind: 'relation', relation: 'references', target: PROJECT }],
+  ['child of this node', { kind: 'relation', relation: 'child-of', target: 'this' }, undefined, PROJECT],
+  ['has rows', { kind: 'shape', shape: 'children' }],
+  ['in more than one place', { kind: 'shape', shape: 'multi-placed' }],
+  ['made after a day', { kind: 'time', field: 'created', op: 'after', date: '2026-01-01' }, 3],
+  ['edited this week', { kind: 'time', field: 'edited', op: 'within', days: 7 }, 3],
+  ['under Home, at any depth', { kind: 'relation', relation: 'descendant-of', target: HOME }, 3],
+  ['a tag or a child of the project', { kind: 'any', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'relation', relation: 'child-of', target: PROJECT }] }],
+  ['an option or a child of the step', { kind: 'any', children: [{ kind: 'property', key: 'status', op: 'eq', values: [node(TODO)] }, { kind: 'relation', relation: 'child-of', target: STEP }] }],
+  ['tasks not done', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'not', child: { kind: 'task', state: 'done' } }] }],
+]
+
+/** The index as a session holds it, its search results kept as the change sets come. */
+function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; check: (label: string) => Promise<void> } {
+  const writer = new OrgWriter(db)
+  writer.install()
+  writer.render()
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  const changes = new ChangeSets(db)
+  changes.install()
+  const searches = new SearchKeeper(2)
+  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+  const ctx: Ctx = { ...whole, searches }
+  const nodes = QUERIES.map(([name, filter, limit, under]): [string, string, SearchQuery] => {
+    const parent = under ?? HOME
+    const id = createBlock(ctx, name, null, parent, positionAfterLast(db, parent)).block.id
+    setBlockKind(ctx, id, 'search')
+    const query: SearchQuery = limit === undefined ? { filter } : { filter, limit }
+    setSearchQuery(ctx, id, query)
+    return [name, id, query]
+  })
+  const check = async (label: string) => {
+    const body = changes.drain()
+    if (body !== null) searches.take(ctx, body)
+    const misses: string[] = []
+    for (const [name, id, query] of nodes) {
+      const kept = (await executeSearchQuery(ctx, id, query)).map(r => r.block.id)
+      const run = (await executeSearchQuery(whole, id, query)).map(r => r.block.id)
+      if (JSON.stringify(kept) !== JSON.stringify(run)) misses.push(`${name}:\n  kept ${kept.join(' ')}\n  run  ${run.join(' ')}`)
+    }
+    expect(misses.join('\n'), label).toBe('')
+  }
+  return { ctx, nodes, check }
+}
+
+describe('a search node\'s kept results', () => {
+  it('equal a run of its query once asked, and find rows for most queries', async () => {
+    const { ctx, nodes, check } = session()
+    await check('asked')
+    let found = 0
+    for (const [, id, query] of nodes) if ((await executeSearchQuery(ctx, id, query)).length > 0) found++
+    expect(found).toBeGreaterThan(nodes.length * 0.6)
+  })
+
+  for (const [name, run] of SCENARIOS) {
+    it(`follow the writes: ${name}`, async () => {
+      const { ctx, check } = session()
+      await check('asked')
+      const steps: string[] = []
+      run(ctx, label => steps.push(label))
+      await check(`after ${steps.join(', ')}`)
+    })
+  }
+
+  const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
+  it(`follow a random walk of ${STEPS} steps`, async () => {
+    const { ctx, nodes, check } = session()
+    await check('asked')
+    const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x5ea8))
+    const { ops, at, pick } = walkOps(ctx, random)
+    const live = () =>
+      db
+        .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-%' ORDER BY rowid")
+        .pluck()
+        .all() as string[]
+    ops.push(
+      () => trashBlock(ctx, pick(live())),
+      () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
+      () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+      () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
+      () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by']) }),
+      // A search node moved: its "this node" is another.
+      () => {
+        const [, id] = pick(nodes)
+        const placement = db.prepare('SELECT id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1').pluck().get(id) as string | undefined
+        if (placement !== undefined) db.prepare('UPDATE placements SET parent_id = ? WHERE id = ?').run(pick([HOME, PROJECT, STEP]), placement)
+      },
+    )
+    for (at.n = 0; at.n < STEPS; at.n++) {
+      if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+      try {
+        pick(ops)()
+      } catch {
+        // A refused operation changes nothing, or rolls back what it began.
+      }
+      await check(`step ${at.n}`)
+    }
+  }, 300_000)
+})

@@ -17,6 +17,7 @@ import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
+import { statement } from '../db/statements.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -579,7 +580,7 @@ function candidateSource(node: FilterNode, meaning?: MeaningResolution): Candida
  * match may hold none of them (a text value, Is not, a comparison): Is and
  * Is any of hold one of the nodes, Is all of the first it names.
  */
-function namedNodes(node: Extract<FilterNode, { kind: 'property' }>): string[] | null {
+export function namedNodes(node: Extract<FilterNode, { kind: 'property' }>): string[] | null {
   const refs = node.values.map((v) => v.refBlockId ?? null)
   if (node.op === 'has-all') {
     const first = refs.find((r) => r !== null)
@@ -1104,10 +1105,14 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
 // the calendar nodes may come back when a criterion needs them.
 //
 // Every value inlined here is a fixed constant, never input.
+//
+// A year, month or day is one by where it sits, the first three levels under
+// Calendar; the rest is read from the block's own rows. EA8 keeps a query's
+// matches by those (`OWN_ROWS_SQL`), and asks the calendar, and the outline's
+// reach (`liveAmong`), of the few it lists (`listableAmong`).
 const quote = (v: string) => `'${v}'`
-const SYSTEM_BLOCK_EXCLUSION_SQL = `
+const OWN_EXCLUSION_SQL = `
            AND b.id NOT IN (${[...ANCHOR_BLOCK_IDS].map(quote).join(', ')})
-           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
            AND NOT EXISTS (
              SELECT 1 FROM placements tp WHERE tp.block_id = b.id AND tp.parent_id = ${quote(TAGS_BLOCK_ID)}
            )
@@ -1120,7 +1125,7 @@ const SYSTEM_BLOCK_EXCLUSION_SQL = `
  * first place's parent, and that block's. A search node with no parent finds
  * nothing for such a clause.
  */
-function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery): SearchQuery {
+export function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery): SearchQuery {
   if (query.filter === null || query.filter === undefined) return query
   const parentOf = (id: string): string | null =>
     (ctx.db
@@ -1134,95 +1139,57 @@ function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery): SearchQuery
   return { ...query, filter: resolveThisNodes(query.filter, resolve, '00000000-0000-0000-0000-000000000000') }
 }
 
+/** How many results a query lists, at most. */
+export function searchLimit(query: SearchQuery): number {
+  return Math.min(Math.max(query.limit ?? DEFAULT_SEARCH_LIMIT, 1), 1000)
+}
+
 /**
- * A search node's results, in its view (V1, docs/plans/views.md): sorted,
- * grouped, done tasks left out when it hides them, the fields it shows on
- * each. Results have no order of their own in the file, so they arrive in
- * the view's. With paths on, each carries the path a References entry
- * shows: where the node lives, past its Library entry or pin
- * (docs/plans/library-out-of-paths.md, §3).
+ * The search node and every block above it, through any placement: what it
+ * never lists, or a search node living under Library would list itself,
+ * creating visual recursion.
  */
-export async function executeSearchQuery(
-  ctx: Ctx,
-  blockId: string,
-  query: SearchQuery,
-): Promise<BlockWithPlacement[]> {
-  const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
-  attachViews(ctx.db, results.map(r => r.block))
-  const view = getBlockView(ctx.db, blockId)
-  const viewed = placeInView(ctx.db, view, results)
-  const ordered = viewed.some(r => r.view !== undefined)
-    ? [...viewed].sort((a, b) => (a.view?.rank ?? 0) - (b.view?.rank ?? 0))
-    : viewed
-  if (view?.showPath === true) {
-    const starts = ordered.map(r => pathParentId(ctx, r.block.id, r.placement.parentId))
-    const paths = buildAncestorPaths(ctx, starts)
-    ordered.forEach((r, i) => {
-      const start = starts[i]
-      const path = start === null || start === undefined ? [] : (paths.get(start) ?? [])
-      r.view = { ...(r.view ?? { rank: i, group: null, sorted: false }), path }
-    })
-  }
-  return ordered
-}
-
-/** The blocks a search node lists, in no order; none when it has no query. */
-export async function searchResultIds(ctx: Ctx, blockId: string): Promise<string[]> {
-  const query = getSearchQuery(ctx, blockId)
-  if (query === null) return []
-  const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
-  return results.map(r => r.block.id)
-}
-
-async function matchSearchQuery(
-  ctx: Ctx,
-  blockId: string,
-  query: SearchQuery,
-): Promise<BlockWithPlacement[]> {
-  // Collect the search node and its ancestors so they're excluded from the
-  // result set — otherwise a search node living under Library could list
-  // itself, creating visual recursion.
-  const excluded = new Set<string>()
-  excluded.add(blockId)
-  {
-    const frontier: string[] = [blockId]
-    const stmt = ctx.db
-      .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL')
-      .pluck()
-    for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
-      const parents = stmt.all(current) as string[]
-      for (const pid of parents) {
-        if (!excluded.has(pid)) {
-          excluded.add(pid)
-          frontier.push(pid)
-        }
+export function searchNodeAndAbove(ctx: Ctx, blockId: string): Set<string> {
+  const excluded = new Set<string>([blockId])
+  const frontier: string[] = [blockId]
+  const stmt = statement(ctx.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true })
+  for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
+    for (const pid of stmt.all(current) as string[]) {
+      if (!excluded.has(pid)) {
+        excluded.add(pid)
+        frontier.push(pid)
       }
     }
   }
+  return excluded
+}
 
+/** A filter made ready to run: its keys resolved, its meaning clauses asked, its SQL and bindings. */
+export interface CompiledQuery {
+  filter: FilterNode
+  where: string
+  params: string[]
+  meaning: MeaningResolution | null
+}
+
+/**
+ * `filter` made ready to run, or null for one that matches nothing. Its
+ * property keys are resolved in place.
+ */
+export async function compileQuery(ctx: Ctx, filter: FilterNode | null | undefined): Promise<CompiledQuery | null> {
   // No filter or an empty filter group → no results. Without this, an
   // empty AST translates to `1=1` and the search node would surface every
   // block in the workspace, which made newly-created search nodes look
   // like they were sucking in their siblings.
-  const filter = query.filter
-  let hasClauses: boolean
-  if (filter === null || filter === undefined) {
-    hasClauses = false
-  } else if (filter.kind === 'all' || filter.kind === 'any') {
-    hasClauses = filter.children.length > 0
-  } else {
-    hasClauses = true
-  }
-  if (!hasClauses || filter === null || filter === undefined) {
-    return []
-  }
+  if (filter === null || filter === undefined) return null
+  if ((filter.kind === 'all' || filter.kind === 'any') && filter.children.length === 0) return null
 
   // A meaning clause under Not never matches (refused at save; only an
   // edit outside Aleph writes one). Structural, because NOT(an empty IN)
   // would match everything instead.
   if (meaningUnderNot(filter)) {
     console.error('[search] a meaning clause under Not matches nothing')
-    return []
+    return null
   }
 
   // Meaning clauses resolve against the semantic index before the SQL
@@ -1237,21 +1204,73 @@ async function matchSearchQuery(
   resolvePropertyKeys(ctx.db, filter)
 
   const params: string[] = []
-  const whereSql = translate(filter, params, meaning ?? undefined)
+  const where = translate(filter, params, meaning ?? undefined)
+  return { filter, where, params, meaning }
+}
 
-  const limit = Math.min(Math.max(query.limit ?? DEFAULT_SEARCH_LIMIT, 1), 1000)
-  // With a meaning clause the score decides the final order and the window
-  // cuts last, so the SQL fetches up to the cap and the cut lands below.
-  const fetchLimit = meaning === null ? limit : 1000
+/** A block a query matches, with what orders it: last edited first. */
+export interface SearchMatch {
+  id: string
+  updatedAt: number
+  rowid: number
+}
 
-  // The clause that looks up the fewest blocks, when they are fewer than
-  // the walk in update order would read, gives the candidates; the whole
-  // filter then tests each, newest first (EA5). Each set is counted no
-  // further than that.
-  const cap = planning.lookupCap(ctx.db, fetchLimit)
+/** Whether `a` comes before `b` in a query's order. */
+export function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
+  return a.updatedAt !== b.updatedAt ? a.updatedAt > b.updatedAt : a.rowid > b.rowid
+}
+
+/** What a match is besides, by its own rows: out of the Trash, none of the schema or the anchors, placed. */
+const OWN_ROWS_SQL = `b.id NOT IN (SELECT block_id FROM trash)${OWN_EXCLUSION_SQL}
+           AND EXISTS (SELECT 1 FROM placements pl WHERE pl.block_id = b.id)`
+
+/** And by where it sits: no year, month or day. */
+const LISTABLE_SQL = `${OWN_ROWS_SQL}
+           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})`
+
+const toMatch = ([id, updatedAt, rowid]: unknown[]): SearchMatch => ({ id: id as string, updatedAt: updatedAt as number, rowid: rowid as number })
+
+/** `rows` with those of a block in the Trash left out, as the outline holds them (`liveAmong`). */
+function live(ctx: Ctx, rows: unknown[][]): SearchMatch[] {
+  const held = liveAmong(ctx.db, rows.map((row) => row[0] as string))
+  return rows.filter((row) => held.has(row[0] as string)).map(toMatch)
+}
+
+/**
+ * Those of `ids` a search may list by where they sit: in the outline, which
+ * a block in the Trash takes its rows out of (`liveAmong`), and none a year,
+ * month or day.
+ */
+export function listableAmong(ctx: Ctx, ids: readonly string[]): Set<string> {
+  const held = liveAmong(ctx.db, ids)
+  if (held.size === 0) return held
+  for (const id of statement(ctx.db, `SELECT value FROM json_each(?) WHERE value IN (${CALENDAR_BLOCK_IDS_SQL})`, { pluck: true }).all(
+    JSON.stringify([...held]),
+  ) as string[]) {
+    held.delete(id)
+  }
+  return held
+}
+
+/**
+ * The blocks a compiled query matches, in its order, up to `limit`, but for
+ * `excluded`. The clause that looks up the fewest blocks, when they are
+ * fewer than the walk in update order would read, gives the candidates; the
+ * whole filter then tests each, newest first (EA5). Each set is counted no
+ * further than that. With `ownRows`, a match is one by its own rows alone,
+ * where it sits asked later (`listableAmong`), as EA8 keeps them.
+ */
+export function matchBlocks(
+  ctx: Ctx,
+  compiled: CompiledQuery,
+  excluded: ReadonlySet<string>,
+  limit: number,
+  { ownRows = false }: { ownRows?: boolean } = {},
+): SearchMatch[] {
+  const cap = planning.lookupCap(ctx.db, limit)
   let start: CandidateSource | null = null
   let fewest = cap + 1
-  for (const source of candidateSources(filter, meaning ?? undefined)) {
+  for (const source of candidateSources(compiled.filter, compiled.meaning ?? undefined)) {
     const n =
       source.tags === undefined
         ? countUpTo(ctx.db, source.sql, source.params, cap)
@@ -1262,61 +1281,76 @@ async function matchSearchQuery(
     }
   }
   const from = start === null ? 'blocks b' : `(SELECT DISTINCT id FROM (${start.sql})) c CROSS JOIN blocks b ON b.id = c.id`
-
-  // Trailing positional params: LIBRARY_BLOCK_ID for canonical-placement
-  // ordering, then the limit. Excluded IDs use `IN (?, ?, ...)`.
-  const exclusionPlaceholders =
-    excluded.size === 0 ? "''" : new Array(excluded.size).fill('?').join(', ')
-
-  const sql = `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
-                b.task_state, b.note, b.code_header, b.template_tag
-         FROM ${from}
-         JOIN placements p ON p.id = (
-             SELECT id FROM placements
-             WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
-             LIMIT 1
-         )
-         WHERE b.id NOT IN (${exclusionPlaceholders})
-           AND b.id NOT IN (SELECT block_id FROM trash)${SYSTEM_BLOCK_EXCLUSION_SQL}
-           AND (${whereSql})
-         ORDER BY b.updated_at DESC, b.rowid DESC
-         LIMIT ?`
-
-  // Final binding order: the candidates' ids, when the read starts from
-  // them; LIBRARY id (anchors canonical-placement ordering — the
-  // `(parent_id = ?) DESC` sort is what makes a block's Library placement
-  // win over any other, so the result row's placement is the canonical
-  // one), then excluded ids, then the filter params, then the limit. The
-  // binding list has to mirror the statement's order exactly.
-  const bound: unknown[] = [...(start?.params ?? [])] // the candidates' ?s come first
-  bound.push(LIBRARY_BLOCK_ID) // then the ? in the JOIN ordering clause
-  for (const id of excluded) {
-    bound.push(id)
+  const select = statement(
+    ctx.db,
+    `SELECT b.id, b.updated_at, b.rowid FROM ${from}
+      WHERE b.id NOT IN (SELECT value FROM json_each(?)) AND ${ownRows ? OWN_ROWS_SQL : LISTABLE_SQL}
+        AND (${compiled.where})
+      ORDER BY b.updated_at DESC, b.rowid DESC
+      LIMIT ?`,
+    { raw: true },
+  )
+  // The candidates' bindings come first, then the excluded ids, the
+  // filter's, and the limit, as the statement names them.
+  const bound: unknown[] = [...(start?.params ?? []), JSON.stringify([...excluded]), ...compiled.params]
+  // A block in the Trash takes its rows with it, though the Trash names it
+  // alone: asked of the rows fetched, and when that drops some from a full
+  // fetch, the fetch asks for that many more.
+  if (ownRows) return (select.all(...bound, limit) as unknown[][]).map(toMatch)
+  let matches: SearchMatch[] = []
+  for (let fetched = limit; ; ) {
+    const rows = select.all(...bound, fetched) as unknown[][]
+    matches = live(ctx, rows)
+    if (matches.length >= limit || rows.length < fetched) break
+    fetched += limit - matches.length
   }
-  bound.push(...params)
+  return matches.slice(0, limit)
+}
 
+/**
+ * Which of `ids` a compiled query matches now by their own rows, with what
+ * orders them: its own test over those blocks alone (EA8's re-test,
+ * docs/plans/ea8-search-kept-current.md, §4).
+ */
+export function retestBlocks(ctx: Ctx, compiled: CompiledQuery, ids: readonly string[]): SearchMatch[] {
+  if (ids.length === 0) return []
+  const rows = statement(
+    ctx.db,
+    `SELECT b.id, b.updated_at, b.rowid FROM (SELECT DISTINCT value AS id FROM json_each(?)) c CROSS JOIN blocks b ON b.id = c.id
+      WHERE ${OWN_ROWS_SQL} AND (${compiled.where})`,
+    { raw: true },
+  ).all(JSON.stringify(ids), ...compiled.params) as unknown[][]
+  return rows.map(toMatch)
+}
+
+/**
+ * The rows of `ids`, in that order, each at its canonical placement
+ * (Library wins, a pin in Favorites last, otherwise the oldest), with what
+ * shapes its box.
+ */
+export function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
+  if (ids.length === 0) return []
   // Raw mode: the SELECT list repeats column names across `b` and `p`
   // (`id`, `created_at`), which an object-keyed row would collapse.
-  const select = ctx.db.prepare(sql).raw()
-  // What the outline holds (`liveAmong`): the rows of a block in the Trash
-  // go with it, though the Trash names it alone. Asked of the rows fetched;
-  // when it drops some from a full fetch, the fetch asks for that many more.
-  let rows: unknown[][] = []
-  for (let fetched = fetchLimit; ; ) {
-    const all = select.all(...bound, fetched) as unknown[][]
-    const live = liveAmong(ctx.db, all.map((row) => row[0] as string))
-    rows = all.filter((row) => live.has(row[0] as string))
-    if (rows.length >= fetchLimit || all.length < fetched) break
-    fetched += fetchLimit - rows.length
-  }
-  rows = rows.slice(0, fetchLimit)
-
-  const results = rows.map((row) => {
+  const rows = statement(
+    ctx.db,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
+            p.id, p.block_id, p.parent_id, p.position, p.created_at,
+            (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
+            b.task_state, b.note, b.code_header, b.template_tag
+       FROM json_each(?) c CROSS JOIN blocks b ON b.id = c.value
+       JOIN placements p ON p.id = (
+           SELECT id FROM placements
+           WHERE block_id = b.id
+           ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
+           LIMIT 1
+       )
+      ORDER BY c.key`,
+    { raw: true },
+  ).all(JSON.stringify(ids), LIBRARY_BLOCK_ID) as unknown[][]
+  return rows.map((row) => {
     const placementCount = row[11] as number
     const propValueRefs = row[12] as number
     const tagsCsv = row[13] as string | null
@@ -1354,6 +1388,66 @@ async function matchSearchQuery(
       ancestors: [],
     }
   })
+}
+
+/**
+ * A search node's results, in its view (V1, docs/plans/views.md): sorted,
+ * grouped, done tasks left out when it hides them, the fields it shows on
+ * each. Results have no order of their own in the file, so they arrive in
+ * the view's. With paths on, each carries the path a References entry
+ * shows: where the node lives, past its Library entry or pin
+ * (docs/plans/library-out-of-paths.md, §3).
+ */
+export async function executeSearchQuery(
+  ctx: Ctx,
+  blockId: string,
+  query: SearchQuery,
+): Promise<BlockWithPlacement[]> {
+  const kept = await ctx.searches?.ids(ctx, blockId, query)
+  const results =
+    kept === undefined || kept === null ? await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query)) : searchRows(ctx, kept)
+  attachViews(ctx.db, results.map(r => r.block))
+  const view = getBlockView(ctx.db, blockId)
+  const viewed = placeInView(ctx.db, view, results)
+  const ordered = viewed.some(r => r.view !== undefined)
+    ? [...viewed].sort((a, b) => (a.view?.rank ?? 0) - (b.view?.rank ?? 0))
+    : viewed
+  if (view?.showPath === true) {
+    const starts = ordered.map(r => pathParentId(ctx, r.block.id, r.placement.parentId))
+    const paths = buildAncestorPaths(ctx, starts)
+    ordered.forEach((r, i) => {
+      const start = starts[i]
+      const path = start === null || start === undefined ? [] : (paths.get(start) ?? [])
+      r.view = { ...(r.view ?? { rank: i, group: null, sorted: false }), path }
+    })
+  }
+  return ordered
+}
+
+/** The blocks a search node lists, in no order; none when it has no query. */
+export async function searchResultIds(ctx: Ctx, blockId: string): Promise<string[]> {
+  const query = getSearchQuery(ctx, blockId)
+  if (query === null) return []
+  const kept = await ctx.searches?.ids(ctx, blockId, query)
+  if (kept !== undefined && kept !== null) return kept
+  const results = await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query))
+  return results.map(r => r.block.id)
+}
+
+/** A search node's results, its query run whole. */
+async function matchSearchQuery(
+  ctx: Ctx,
+  blockId: string,
+  query: SearchQuery,
+): Promise<BlockWithPlacement[]> {
+  const compiled = await compileQuery(ctx, query.filter)
+  if (compiled === null) return []
+  const { meaning } = compiled
+  const limit = searchLimit(query)
+  // With a meaning clause the score decides the final order and the window
+  // cuts last, so the SQL fetches up to the cap and the cut lands below.
+  const matches = matchBlocks(ctx, compiled, searchNodeAndAbove(ctx, blockId), meaning === null ? limit : 1000)
+  const results = searchRows(ctx, matches.map(m => m.id))
 
   if (meaning === null) return results
 

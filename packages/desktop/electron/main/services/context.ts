@@ -5,6 +5,7 @@
 // exactly as the Tauri command wrappers did.
 
 import type { SemanticIndex } from './semantic-search.js'
+import type { SearchKeeper } from './search-kept.js'
 import type { ActivityLog } from './activity-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
@@ -27,6 +28,12 @@ export interface Ctx {
   requestOrgSync: () => void
   /** The open workspace's semantic index; absent in tests and without a model. */
   semantic?: SemanticIndex
+  /**
+   * The open workspace's search results, kept current as the writes come
+   * (EA8, `search-kept.ts`); absent in tests and in a past version, where a
+   * search runs its query whole.
+   */
+  searches?: SearchKeeper
   /**
    * The org writer's input as of now, for a copy of rows
    * (docs/plans/rows-on-the-clipboard.md): the session's writer brought up
