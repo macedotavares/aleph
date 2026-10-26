@@ -152,7 +152,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
 → TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
-→ EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 → EA8 → EA9 → EA10 → EA11 → EA12 → EA13 → EA14 → EA15
+→ EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 → EA8 → EA9 → EA10 → EA11 → EA12 → EA13 → EA14 → EA15
 → (phase 2's M6 and M7) → VZ3
 ```
 
@@ -221,6 +221,13 @@ Rationale:
   of 2026-10-22, and VZ3 waits for them, as it waited for M1 to M4
   (Claude's reading of those answers, 2026-10-22); EA10 reworks the
   visible-rows model VZ3 stands on.
+- **P4 between EA7 and EA8** (added 2026-10-26): the instant row move, at
+  the author's answers of 2026-10-25 and 26 (backlog 90279f8a,
+  [`plans/p4-instant-row-move.md`](./plans/p4-instant-row-move.md)). EA6's
+  probe found Tab, Enter and a paste painting only after one to four round
+  trips, 12 to 81 ms; the author's rule of 2026-10-24 has a row's gesture
+  answer at once. Every row gesture paints at its key from the lists the
+  window holds, and the main process's answer confirms it.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
