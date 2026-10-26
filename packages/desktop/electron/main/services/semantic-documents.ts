@@ -18,6 +18,14 @@ import { liveAmong, liveBlocks } from './library-filing.js'
 import { canonicalParents, canonicalParentsOf } from './placements.js'
 import { blockLabel } from './code-blocks.js'
 
+/**
+ * The version of what a document says. A store made under another version
+ * checks every vector (EA9, docs/plans/ea9-semantic-index-by-change.md, §2):
+ * bump it with any change to what `documentText` writes for a block, which
+ * `semantic-documents.test.ts` notices.
+ */
+export const DOCUMENTS_VERSION = 1
+
 /** A row's text as meaning reads it: a code block's whole code (C3), any other row's heading. */
 function textOf(row: { content: string; kind: string | null }): string {
   return row.kind === CODE_KIND ? row.content : flattenOrgLabel(row.content)

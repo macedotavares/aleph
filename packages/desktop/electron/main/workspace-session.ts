@@ -77,7 +77,7 @@ export interface OpenRequest {
  * null (no model, tests). Given by the app, which knows where the worker and
  * the model are.
  */
-export type StartSemanticIndex = (files: { indexPath: string; vectorsPath: string }) => SemanticIndex | null
+export type StartSemanticIndex = (files: { indexPath: string; vectorsPath: string; rebuilt: boolean }) => SemanticIndex | null
 
 /**
  * Starts the thread that runs a workspace's search queries whole (EA8), or
@@ -269,8 +269,9 @@ export function createWorkspaceSession(
     // the switch or the quit that closes it.
     history?.bundleEvery(HISTORY_BUNDLE_MS)
     // Vectors beside the index, in a file no rebuild touches
-    // (docs/plans/s2-semantic-index.md).
-    const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
+    // (docs/plans/s2-semantic-index.md); an index built again has each checked (EA9).
+    const semantic =
+      startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db'), rebuilt: opened.path === 'rebuilt' }) ?? null
     // And the thread a search query runs whole on (EA8).
     const searchRuns = startSearchRuns?.(join(dir, DB_FILENAME)) ?? null
     // The activity log, in a file of its own beside them.

@@ -1,17 +1,19 @@
 // The semantic index's passes (docs/plans/s2-semantic-index.md; EA9,
 // docs/plans/ea9-semantic-index-by-change.md). A pass by change reads the
-// documents a change set reaches (§1), builds them by id, embeds the ones
-// whose text changed and drops the vectors of blocks no longer documents. A
-// whole pass reads every document, for a store with nothing to go on. Runs
-// in the worker, and in tests with a fake embedder.
+// documents a change set reaches (§1); a whole pass reads every block, a
+// slice at a time (§2), for a store with nothing to go on. Either builds the
+// documents by id, embeds the ones whose text changed, and takes out of the
+// search the vectors of blocks no longer documents: kept while the block is
+// in the index (the trash, a rule), so a restore embeds nothing, and deleted
+// once it is gone. Runs in the worker, and in tests with a fake embedder.
 
 import { createHash } from 'node:crypto'
 import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
 import { canonicalParentsOf } from '../services/placements.js'
-import { documentText, listSemanticDocuments, semanticDocuments, type SemanticDocument } from '../services/semantic-documents.js'
-import { encodeVector, type VectorIndex, type VectorStore } from './vector-store.js'
+import { documentText, semanticDocuments, type SemanticDocument } from '../services/semantic-documents.js'
+import { encodeVector, type VectorIndex, type VectorStore, type WholePass } from './vector-store.js'
 import type { SemanticChanges } from './worker-protocol.js'
 
 /** Embed documents; called only when a pass has something to embed. */
@@ -23,11 +25,12 @@ export interface PassResult {
   /** Documents it built. */
   read: number
   embedded: number
+  /** Vectors taken out of the search. */
   removed: number
 }
 
 const BATCH = 64
-/** Documents a pass by change builds in one read. */
+/** Blocks a pass builds the documents of in one read. */
 const SLICE = 2000
 
 /** Ids bound as one JSON list. */
@@ -57,34 +60,6 @@ async function embedStale(
     for (const r of rows) index.set(r.blockId, r.vector.q8, r.vector.scale)
     onBatch(batch.length)
   }
-}
-
-/** Every document: a store emptied, another model, or nothing else to go on. */
-export async function runPass(
-  ctx: Ctx,
-  store: VectorStore,
-  index: VectorIndex,
-  embed: EmbedDocuments,
-  onProgress: (indexed: number, total: number) => void = () => {},
-): Promise<PassResult> {
-  // One read transaction, so every query sees the same state of the index
-  // while the window keeps writing.
-  const docs = ctx.db.transaction(() => listSemanticDocuments(ctx).filter((d) => d.excludedBy.length === 0))()
-  const wanted = wantedOf(docs)
-  const stored = store.hashes()
-  const keep = new Set(wanted.map((w) => w.blockId))
-  const gone = [...stored.keys()].filter((id) => !keep.has(id))
-  store.remove(gone)
-  for (const id of gone) index.delete(id)
-
-  const stale = wanted.filter((w) => stored.get(w.blockId) !== w.hash)
-  let indexed = wanted.length - stale.length
-  onProgress(indexed, wanted.length)
-  await embedStale(store, index, embed, stale, (n) => {
-    indexed += n
-    onProgress(indexed, wanted.length)
-  })
-  return { total: wanted.length, read: docs.length, embedded: stale.length, removed: gone.length }
 }
 
 /**
@@ -161,7 +136,12 @@ export function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
   return reach
 }
 
-/** Build `ids`' documents, embed the ones whose text changed, and drop the vectors of the rest. */
+/**
+ * Build `ids`' documents and embed the ones whose text changed. A vector
+ * whose block is no document leaves the search, kept while the block is in
+ * the index and deleted once it is gone; one whose block is a document of
+ * the same text again comes back with no model call.
+ */
 async function passOver(
   ctx: Ctx,
   store: VectorStore,
@@ -169,16 +149,91 @@ async function passOver(
   embed: EmbedDocuments,
   ids: readonly string[],
 ): Promise<{ read: number; embedded: number; removed: number }> {
-  const docs = ctx.db.transaction(() => semanticDocuments(ctx, ids).filter((d) => d.excludedBy.length === 0))()
+  const { docs, existing } = ctx.db.transaction(() => ({
+    docs: semanticDocuments(ctx, ids).filter((d) => d.excludedBy.length === 0),
+    existing: new Set(statement(ctx.db, `SELECT id FROM blocks WHERE id ${IN}`, { pluck: true }).all(JSON.stringify(ids)) as string[]),
+  }))()
   const wanted = wantedOf(docs)
   const stored = store.hashesOf(ids)
-  const keep = new Set(wanted.map((w) => w.blockId))
-  const gone = ids.filter((id) => !keep.has(id) && stored.has(id))
+  const written = new Set(wanted.map((w) => w.blockId))
+  const absent = ids.filter((id) => !written.has(id) && stored.has(id))
+  const gone = absent.filter((id) => !existing.has(id))
+  const kept = absent.filter((id) => existing.has(id) && stored.get(id)!.live)
   store.remove(gone)
-  for (const id of gone) index.delete(id)
-  const stale = wanted.filter((w) => stored.get(w.blockId) !== w.hash)
+  store.setLive(kept, false)
+  for (const id of [...gone, ...kept]) index.delete(id)
+  const back = wanted.filter((w) => stored.get(w.blockId)?.hash === w.hash && !stored.get(w.blockId)!.live).map((w) => w.blockId)
+  store.setLive(back, true)
+  store.loadInto(index, back)
+  const stale = wanted.filter((w) => stored.get(w.blockId)?.hash !== w.hash)
   await embedStale(store, index, embed, stale)
-  return { read: docs.length, embedded: stale.length, removed: gone.length }
+  return { read: docs.length, embedded: stale.length, removed: gone.length + kept.length }
+}
+
+/**
+ * Every block, a slice at a time in the index's order, from the block past
+ * `from` (§2): a first build, or a check after a rebuild or a crash. Then
+ * the vectors of blocks gone from the index are deleted, a slice of the
+ * store at a time. `onSlice` keeps where it got to, so a quit resumes
+ * there, and how far, of how many blocks.
+ */
+export async function runWhole(
+  ctx: Ctx,
+  store: VectorStore,
+  index: VectorIndex,
+  embed: EmbedDocuments,
+  options: { from?: number; slice?: number; onSlice?: (to: number, done: number, total: number) => void } = {},
+): Promise<PassResult> {
+  const slice = options.slice ?? SLICE
+  let from = options.from ?? 0
+  const db = ctx.db
+  const total = statement(db, 'SELECT COUNT(*) FROM blocks', { pluck: true }).get() as number
+  let done = statement(db, 'SELECT COUNT(*) FROM blocks WHERE rowid <= ?', { pluck: true }).get(from) as number
+  const result: PassResult = { total: 0, read: 0, embedded: 0, removed: 0 }
+  options.onSlice?.(from, Math.min(done, total), total)
+  for (;;) {
+    const rows = statement(db, 'SELECT rowid, id FROM blocks WHERE rowid > ? ORDER BY rowid LIMIT ?', { raw: true }).all(from, slice) as Array<
+      [number, string]
+    >
+    if (rows.length === 0) break
+    const r = await passOver(ctx, store, index, embed, rows.map((row) => row[1]))
+    result.read += r.read
+    result.embedded += r.embedded
+    result.removed += r.removed
+    from = rows.at(-1)![0]
+    done += rows.length
+    options.onSlice?.(from, Math.min(done, total), total)
+  }
+  for (let after = ''; ; ) {
+    const ids = store.idsAfter(after, slice)
+    if (ids.length === 0) break
+    const existing = new Set(statement(db, `SELECT id FROM blocks WHERE id ${IN}`, { pluck: true }).all(JSON.stringify(ids)) as string[])
+    const gone = ids.filter((id) => !existing.has(id))
+    store.remove(gone)
+    for (const id of gone) index.delete(id)
+    result.removed += gone.length
+    after = ids.at(-1)!
+  }
+  result.total = index.size
+  return result
+}
+
+/**
+ * The whole pass a worker owes as it starts (§2): a first build for a store
+ * made or emptied now; from the first block again after the document rules
+ * changed, the index was built again, or the last worker crashed; else the
+ * one a quit left under way, or none.
+ */
+export function wholeOwed(state: {
+  fresh: boolean
+  left: WholePass | null
+  documentsChanged: boolean
+  rebuilt: boolean
+  crashed: boolean
+}): WholePass | null {
+  if (state.fresh) return { kind: 'build', from: 0 }
+  if (state.documentsChanged || state.rebuilt || state.crashed) return { kind: state.left?.kind ?? 'check', from: 0 }
+  return state.left
 }
 
 /** A pass by change: the documents `changes` reach, a slice at a time. */

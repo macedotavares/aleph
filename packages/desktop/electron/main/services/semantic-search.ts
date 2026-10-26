@@ -4,7 +4,7 @@
 // names for it and sends that once the saves settle (EA9,
 // docs/plans/ea9-semantic-index-by-change.md), and asks it to search.
 
-import { utilityProcess, type UtilityProcess } from 'electron'
+import { powerMonitor, utilityProcess, type UtilityProcess } from 'electron'
 import { auditSend } from '../audit.js'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
@@ -39,6 +39,8 @@ export interface SemanticIndexOptions {
   workerPath: string
   indexPath: string
   vectorsPath: string
+  /** The open built the index again from the file: the worker checks every vector. */
+  rebuilt: boolean
   modelDir: string
   /** The launch goes first: the worker starts this long after the open. */
   startDelayMs: number
@@ -54,6 +56,13 @@ const RESTARTS = 3
 const PASS_QUIET_MS = 10_000
 /** And no later than this after the first save it hasn't taken, while you keep writing. */
 const PASS_MAX_WAIT_MS = 60_000
+/**
+ * On power, with no input for this long, the worker leaves macOS's
+ * background band for the rest of a whole pass (your answer, 2026-10-26).
+ */
+const AWAY_S = 120
+/** How often that is asked while a whole pass runs. */
+const AWAY_POLL_MS = 15_000
 /** Low priority (a nice value), so the first index shares the machine. */
 const NICE = 10
 
@@ -72,6 +81,26 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   let firstSave: number | null = null
   let lastSave = 0
   let passTimer: NodeJS.Timeout | null = null
+  /** A whole pass runs, and whether the worker is out of the background band for it. */
+  let whole = false
+  let lifted = false
+  let awayPoll: NodeJS.Timeout | null = null
+
+  /** Out of the band while a whole pass runs and you're away from a Mac on power. */
+  function band(): void {
+    const next = whole && !powerMonitor.isOnBatteryPower() && powerMonitor.getSystemIdleTime() >= AWAY_S
+    if (next === lifted) return
+    lifted = next
+    send({ type: 'band', lifted })
+  }
+  const onBattery = () => band()
+
+  function onWhole(running: boolean): void {
+    whole = running
+    if (awayPoll !== null) clearInterval(awayPoll)
+    awayPoll = running ? setInterval(band, AWAY_POLL_MS) : null
+    band()
+  }
 
   const send = (message: WorkerRequest) => {
     auditSend(`semantic:${message.type}`, message)
@@ -91,6 +120,10 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       }
     })
     child.on('message', (reply: WorkerReply) => {
+      if (reply.type === 'whole') {
+        onWhole(reply.running)
+        return
+      }
       const w = waiting.get(reply.id)
       if (w === undefined) return
       waiting.delete(reply.id)
@@ -98,6 +131,9 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
     })
     child.once('exit', (code) => {
       if (worker === child) worker = null
+      // A worker started again starts in the band.
+      onWhole(false)
+      lifted = false
       for (const w of waiting.values()) w.reject(new Error('The semantic index stopped'))
       waiting.clear()
       if (!stopped) {
@@ -112,6 +148,8 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       vectorsPath: options.vectorsPath,
       modelDir: options.modelDir,
       threads: Math.max(1, Math.floor(availableParallelism() / 2)),
+      // A worker started again after a crash checks every vector all the same.
+      rebuilt: options.rebuilt,
     })
     // What changed before it started.
     flush()
@@ -125,6 +163,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   }
 
   const delay = setTimeout(start, options.startDelayMs)
+  powerMonitor.on('on-battery', onBattery)
 
   function ask(
     message:
@@ -190,6 +229,8 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       stopped = true
       clearTimeout(delay)
       if (passTimer !== null) clearTimeout(passTimer)
+      if (awayPoll !== null) clearInterval(awayPoll)
+      powerMonitor.off('on-battery', onBattery)
       // The worker keeps what changed for the next launch's pass.
       flush()
       send({ type: 'stop' })

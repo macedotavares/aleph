@@ -5,6 +5,7 @@
 // read through the writer's cases and its random walk.
 
 import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,7 +16,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renameTag, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
-import { documentText, listSemanticDocuments, semanticDocuments, type SemanticDocument } from './semantic-documents.js'
+import { DOCUMENTS_VERSION, documentText, listSemanticDocuments, semanticDocuments, type SemanticDocument } from './semantic-documents.js'
 import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -154,6 +155,21 @@ describe('semantic documents', () => {
     expect(doc(2).excludedBy).toEqual(['bare-container'])
     // Two words with a row under it, but tagged: a node.
     expect(doc(13).excludedBy).toEqual([])
+  })
+})
+
+describe('what a document says', () => {
+  // The vectors in a store were made from these texts. A change to them
+  // leaves every stored vector made from the old text: bump
+  // DOCUMENTS_VERSION, and the next launch checks them all (EA9, §2). Then
+  // pin the new digest here with the version.
+  const PINNED = { version: 1, digest: 'da8cd32cff77cae0dd5e5d10137951062b913e884e11f3ed7aa15a149c8ba0e4' }
+  it('is the version the store was made under', () => {
+    const texts = [...docs().values()]
+      .sort((a, b) => (a.blockId < b.blockId ? -1 : 1))
+      .map((d) => `${d.blockId} ${d.excludedBy.join(',')}\n${documentText(d, 'full')}`)
+    const digest = createHash('sha256').update(texts.join('\n\n')).digest('hex')
+    expect({ version: DOCUMENTS_VERSION, digest }).toEqual(PINNED)
   })
 })
 

@@ -20,7 +20,13 @@ export interface SemanticChanges {
 }
 
 export type WorkerRequest =
-  | { type: 'start'; indexPath: string; vectorsPath: string; modelDir: string; threads: number }
+  /** `rebuilt`: the open built the index again from the file, so every vector is checked. */
+  | { type: 'start'; indexPath: string; vectorsPath: string; modelDir: string; threads: number; rebuilt: boolean }
+  /**
+   * Out of macOS's background band, or back in (your answer of 2026-10-26):
+   * lifted while the Mac is on power and has had no input for two minutes.
+   */
+  | { type: 'band'; lifted: boolean }
   /** What changed since the last; the worker keeps it in `vectors.db` before it reads anything. */
   | { type: 'sync'; changes: SemanticChanges }
   /** The index file was built again (a reload, LR1): read the new one. */
@@ -42,6 +48,8 @@ export type WorkerRequest =
   | { type: 'stop' }
 
 export type WorkerReply =
+  /** Unasked: a whole pass began or ended, while which the main process watches for you being away. */
+  | { type: 'whole'; running: boolean }
   | { type: 'search'; id: number; hits: SemanticHit[] }
   | { type: 'similarity'; id: number; scores: Float32Array }
   | { type: 'status'; id: number; status: SemanticStatus }

@@ -43,15 +43,27 @@ export interface StoredVector {
   vector: EncodedVector
 }
 
+/** A whole pass owed or under way (EA9 plan, §2): a first build, or a check of a full store; from the block after `from`, by rowid. */
+export interface WholePass {
+  kind: 'build' | 'check'
+  from: number
+}
+
 export interface VectorStore {
+  /** Made, or emptied for another model or format, by this open. */
+  readonly fresh: boolean
   /** The text hash each stored block's vector was made from. */
   hashes(): Map<string, string>
-  /** The same, for `blockIds` alone. */
-  hashesOf(blockIds: readonly string[]): Map<string, string>
+  /** The text hash of `blockIds`' vectors, and whether a search reads each. */
+  hashesOf(blockIds: readonly string[]): Map<string, { hash: string; live: boolean }>
+  /** Up to `limit` stored ids past `after`, in order: a walk of the store a slice at a time. */
+  idsAfter(after: string, limit: number): string[]
   put(rows: readonly StoredVector[]): void
   remove(blockIds: readonly string[]): void
-  /** Every stored vector a search reads, into the index a worker searches. */
-  loadInto(index: VectorIndex): void
+  /** In or out of the search: a block in the trash keeps its vector for its restore. */
+  setLive(blockIds: readonly string[], live: boolean): void
+  /** The stored vectors a search reads, every one or those of `blockIds`, into the index a worker searches. */
+  loadInto(index: VectorIndex, blockIds?: readonly string[]): void
   /** The float16 vectors of `blockIds`, for a re-rank. */
   exactOf(blockIds: readonly string[]): Map<string, Float16Array>
   /** Keep what the session sent until a pass takes it, across a quit or a crash. */
@@ -60,6 +72,17 @@ export interface VectorStore {
   pending(): { upTo: number; changes: SemanticChanges }
   /** A pass took what was kept up to `upTo`. */
   donePending(upTo: number): void
+  /** A whole pass under way, which a quit leaves to the next launch. */
+  whole(): WholePass | null
+  setWhole(pass: WholePass | null): void
+  /** The version of the document rules the vectors were made under (`DOCUMENTS_VERSION`). */
+  documents(): number | null
+  setDocuments(version: number): void
+  /** Whether the last worker on it ended without its stop: a crash, or a worker that died. */
+  crashed(): boolean
+  /** A worker began on it; `stop` says it ended as it should. */
+  begin(): void
+  stop(): void
   close(): void
 }
 
@@ -76,7 +99,8 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
   const meta = (key: string) =>
     (db.prepare('SELECT value FROM meta WHERE key = ?').pluck().get(key) as string | undefined) ?? null
   const stamp = { format: FORMAT, model: model.id, dimensions: String(model.dimensions) }
-  if (Object.entries(stamp).some(([k, v]) => meta(k) !== v)) {
+  const fresh = Object.entries(stamp).some(([k, v]) => meta(k) !== v)
+  if (fresh) {
     db.transaction(() => {
       db.exec('DROP TABLE IF EXISTS vectors; DELETE FROM meta')
       const set = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)')
@@ -108,17 +132,27 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
   )
   const del = db.prepare('DELETE FROM vectors WHERE block_id = ?')
   const exact = db.prepare('SELECT block_id, f16 FROM vectors WHERE block_id IN (SELECT value FROM json_each(?))')
-  const hashesOf = db.prepare('SELECT block_id, text_hash FROM vectors WHERE block_id IN (SELECT value FROM json_each(?))')
+  const hashesOf = db.prepare('SELECT block_id, text_hash, live FROM vectors WHERE block_id IN (SELECT value FROM json_each(?))')
   const addPending = db.prepare('INSERT OR REPLACE INTO pending (kind, block_id) VALUES (?, ?)')
+  const setMeta = db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)')
+  const dropMeta = db.prepare('DELETE FROM meta WHERE key = ?')
   return {
+    fresh,
     hashes() {
       const rows = db.prepare('SELECT block_id, text_hash FROM vectors').all() as Array<{ block_id: string; text_hash: string }>
       return new Map(rows.map((r) => [r.block_id, r.text_hash]))
     },
     hashesOf(ids) {
       if (ids.length === 0) return new Map()
-      const rows = hashesOf.all(JSON.stringify(ids)) as Array<{ block_id: string; text_hash: string }>
-      return new Map(rows.map((r) => [r.block_id, r.text_hash]))
+      const rows = hashesOf.all(JSON.stringify(ids)) as Array<{ block_id: string; text_hash: string; live: number }>
+      return new Map(rows.map((r) => [r.block_id, { hash: r.text_hash, live: r.live === 1 }]))
+    },
+    idsAfter(after, limit) {
+      return db.prepare('SELECT block_id FROM vectors WHERE block_id > ? ORDER BY block_id LIMIT ?').pluck().all(after, limit) as string[]
+    },
+    setLive(ids, live) {
+      if (ids.length === 0) return
+      db.prepare('UPDATE vectors SET live = ? WHERE block_id IN (SELECT value FROM json_each(?))').run(live ? 1 : 0, JSON.stringify(ids))
     },
     put: db.transaction((rows: readonly StoredVector[]) => {
       for (const r of rows) upsert.run(r.blockId, r.hash, r.vector.scale, bytesOf(r.vector.q8), bytesOf(r.vector.f16))
@@ -126,8 +160,12 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
     remove: db.transaction((ids: readonly string[]) => {
       for (const id of ids) del.run(id)
     }),
-    loadInto(index) {
-      const rows = db.prepare('SELECT block_id, scale, q8 FROM vectors WHERE live = 1').iterate() as Iterable<{ block_id: string; scale: number; q8: Buffer }>
+    loadInto(index, ids) {
+      const rows = (
+        ids === undefined
+          ? db.prepare('SELECT block_id, scale, q8 FROM vectors WHERE live = 1').iterate()
+          : db.prepare('SELECT block_id, scale, q8 FROM vectors WHERE live = 1 AND block_id IN (SELECT value FROM json_each(?))').iterate(JSON.stringify(ids))
+      ) as Iterable<{ block_id: string; scale: number; q8: Buffer }>
       for (const r of rows) index.set(r.block_id, new Int8Array(r.q8.buffer, r.q8.byteOffset, r.q8.byteLength), r.scale)
     },
     exactOf(ids) {
@@ -150,6 +188,30 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
     },
     donePending(upTo) {
       db.prepare('DELETE FROM pending WHERE seq <= ?').run(upTo)
+    },
+    whole() {
+      const raw = meta('whole')
+      return raw === null ? null : (JSON.parse(raw) as WholePass)
+    },
+    setWhole(pass) {
+      if (pass === null) dropMeta.run('whole')
+      else setMeta.run('whole', JSON.stringify(pass))
+    },
+    documents() {
+      const raw = meta('documents')
+      return raw === null ? null : Number(raw)
+    },
+    setDocuments(version) {
+      setMeta.run('documents', String(version))
+    },
+    crashed() {
+      return meta('session') === 'open'
+    },
+    begin() {
+      setMeta.run('session', 'open')
+    },
+    stop() {
+      setMeta.run('session', 'stopped')
     },
     close() {
       db.close()

@@ -34,10 +34,10 @@ import { movePlacement } from '../services/placements.js'
 import { positionAfterLast } from '../services/positions.js'
 import { documentText, listSemanticDocuments } from '../services/semantic-documents.js'
 import { setTagExtends } from '../services/tag-extends.js'
-import { trashBlock } from '../services/trash.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
 import { GatheredChanges } from './changes.js'
-import { runChanges, runPass } from './indexer.js'
+import { runChanges, runWhole, wholeOwed } from './indexer.js'
 import { VectorIndex, nearest, openVectorStore, type VectorStore } from './vector-store.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
@@ -92,43 +92,83 @@ afterEach(() => {
 describe('a pass of the semantic index', () => {
   it('embeds every block first, and nothing the second time', async () => {
     const first = fakeEmbedder()
-    const r1 = await runPass(ctx, store, index, first.embed)
+    const r1 = await runWhole(ctx, store, index, first.embed)
     expect(r1).toEqual({ total: 3, read: 3, embedded: 3, removed: 0 })
     expect(index.size).toBe(3)
 
     const second = fakeEmbedder()
-    const r2 = await runPass(ctx, store, index, second.embed)
+    const r2 = await runWhole(ctx, store, index, second.embed)
     expect(r2.embedded).toBe(0)
     expect(second.embedded).toEqual([])
   })
 
   it('embeds an edited block again, and its children when a parent is renamed', async () => {
-    await runPass(ctx, store, index, fakeEmbedder().embed)
+    await runWhole(ctx, store, index, fakeEmbedder().embed)
     updateBlock(ctx, OTHER, 'Receita de bacalhau à Brás', null)
     const edit = fakeEmbedder()
-    expect((await runPass(ctx, store, index, edit.embed)).embedded).toBe(1)
+    expect((await runWhole(ctx, store, index, edit.embed)).embedded).toBe(1)
     expect(edit.embedded[0]).toContain('bacalhau à Brás')
 
     // The child's document carries its parent's heading.
     updateBlock(ctx, PROJECT, 'Loja online da Lusomar', null)
     const rename = fakeEmbedder()
-    expect((await runPass(ctx, store, index, rename.embed)).embedded).toBe(2)
+    expect((await runWhole(ctx, store, index, rename.embed)).embedded).toBe(2)
     expect(rename.embedded.some((t) => t.startsWith('Loja online da Lusomar\nPortes'))).toBe(true)
   })
 
-  it('drops a trashed block, and one a rule now leaves out', async () => {
-    await runPass(ctx, store, index, fakeEmbedder().embed)
+  it('takes a trashed block out of the search, and one a rule now leaves out, keeping their vectors', async () => {
+    await runWhole(ctx, store, index, fakeEmbedder().embed)
     trashBlock(ctx, OTHER)
     updateBlock(ctx, CHILD, '...', null)
-    const r = await runPass(ctx, store, index, fakeEmbedder().embed)
+    const r = await runWhole(ctx, store, index, fakeEmbedder().embed)
     expect(r.removed).toBe(2)
     expect(index.size).toBe(1)
+    expect(store.hashesOf([OTHER]).get(OTHER)).toEqual({ hash: expect.any(String), live: false })
+
+    // Restored, it is searched again with no model call.
+    restoreBlock(ctx, OTHER)
+    const back = fakeEmbedder()
+    expect((await runWhole(ctx, store, index, back.embed)).embedded).toBe(0)
+    expect(back.embedded).toEqual([])
+    expect(index.size).toBe(2)
+    expect(nearest(index, store, (await fakeEmbedder().embed(['Receita de bacalhau com natas']))[0]!, 1)[0]!.blockId).toBe(OTHER)
+  })
+
+  it('deletes the vectors of blocks gone from the index', async () => {
+    await runWhole(ctx, store, index, fakeEmbedder().embed)
+    db.prepare('DELETE FROM blocks WHERE id = ?').run(OTHER)
+    const r = await runWhole(ctx, store, index, fakeEmbedder().embed)
+    expect(r.removed).toBe(1)
     expect(store.hashes().has(OTHER)).toBe(false)
+    expect(index.size).toBe(2)
+  })
+
+  it('goes a slice at a time, and a quit resumes where it stopped', async () => {
+    const first = fakeEmbedder()
+    let reached = 0
+    await expect(
+      runWhole(ctx, store, index, first.embed, {
+        slice: 2,
+        onSlice: (to, done) => {
+          reached = to
+          // A quit after the first slice.
+          if (done >= 2) throw new Error('quit')
+        },
+      }),
+    ).rejects.toThrow('quit')
+    const rest = fakeEmbedder()
+    const seen: Array<[number, number]> = []
+    await runWhole(ctx, store, index, rest.embed, { from: reached, slice: 2, onSlice: (_to, done, total) => seen.push([done, total]) })
+    // Nothing embedded twice, and every document once.
+    expect(first.embedded.length + rest.embedded.length).toBe(3)
+    expect(new Set([...first.embedded, ...rest.embedded]).size).toBe(3)
+    expect(seen.at(-1)![0]).toBe(seen.at(-1)![1])
+    expect(index.size).toBe(3)
   })
 
   it('finds a block by its vector, as a search would', async () => {
     const { embed } = fakeEmbedder()
-    await runPass(ctx, store, index, embed)
+    await runWhole(ctx, store, index, embed)
     const [target] = await embed(['Receita de bacalhau com natas'])
     expect(nearest(index, store, target!, 1)[0]!.blockId).toBe(OTHER)
   })
@@ -149,24 +189,34 @@ describe('a pass by change', () => {
     const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
     const store = openVectorStore(join(dir, `vectors-${Math.random().toString(36).slice(2)}.db`), { id: 'fake', dimensions: 8 })
     const index = new VectorIndex(8)
-    await runPass(ctx, store, index, fakeEmbedder().embed)
+    await runWhole(ctx, store, index, fakeEmbedder().embed)
     const gathered = new GatheredChanges()
     /** What the writes since the last drain named, gathered as the session gathers it. */
     const drain = () => {
       const body = changes.drain()
       if (body !== null) gathered.add(body)
     }
-    /** The store as a whole pass would leave it, and as it is. */
+    /** The store as a whole pass would leave it, and as it is: a vector searched for each document, and kept for none gone. */
     const differences = (label: string): string => {
       const wanted = new Map(
         listSemanticDocuments(ctx)
           .filter((d) => d.excludedBy.length === 0)
           .map((d) => [d.blockId, createHash('sha1').update(documentText(d, 'full')).digest('hex')]),
       )
-      const stored = store.hashes()
+      const stored = store.hashesOf([...store.hashes().keys()])
+      const existing = new Set(db.prepare('SELECT id FROM blocks').pluck().all() as string[])
       const out: string[] = []
-      for (const [id, hash] of wanted) if (stored.get(id) !== hash) out.push(`${id}: ${stored.has(id) ? 'stale' : 'missing'}`)
-      for (const id of stored.keys()) if (!wanted.has(id)) out.push(`${id}: kept, no document`)
+      for (const [id, hash] of wanted) {
+        const kept = stored.get(id)
+        if (kept === undefined) out.push(`${id}: missing`)
+        else if (kept.hash !== hash) out.push(`${id}: stale`)
+        else if (!kept.live) out.push(`${id}: out of the search`)
+      }
+      for (const [id, kept] of stored) {
+        if (wanted.has(id)) continue
+        if (kept.live) out.push(`${id}: searched, no document`)
+        else if (!existing.has(id)) out.push(`${id}: kept, gone from the index`)
+      }
       if (index.size !== wanted.size) out.push(`the index holds ${index.size}, the documents are ${wanted.size}`)
       return out.length === 0 ? '' : `${label}:\n  ${out.join('\n  ')}`
     }
@@ -329,5 +379,23 @@ describe('a pass by change', () => {
       { read: 1, embedded: 1 },
       { read: 1, embedded: 1 },
     ])
+  })
+})
+
+describe('the whole pass a worker owes as it starts', () => {
+  const none = { fresh: false, left: null, documentsChanged: false, rebuilt: false, crashed: false }
+  it('builds a store made or emptied now', () => {
+    expect(wholeOwed({ ...none, fresh: true })).toEqual({ kind: 'build', from: 0 })
+    expect(wholeOwed({ ...none, fresh: true, left: { kind: 'check', from: 40 } })).toEqual({ kind: 'build', from: 0 })
+  })
+  it('checks every vector after a rebuild, a crash or new document rules', () => {
+    for (const cause of ['rebuilt', 'crashed', 'documentsChanged'] as const) {
+      expect(wholeOwed({ ...none, [cause]: true })).toEqual({ kind: 'check', from: 0 })
+      expect(wholeOwed({ ...none, [cause]: true, left: { kind: 'build', from: 40 } })).toEqual({ kind: 'build', from: 0 })
+    }
+  })
+  it('resumes the one a quit left, or owes none', () => {
+    expect(wholeOwed({ ...none, left: { kind: 'build', from: 40 } })).toEqual({ kind: 'build', from: 40 })
+    expect(wholeOwed(none)).toBeNull()
   })
 })
