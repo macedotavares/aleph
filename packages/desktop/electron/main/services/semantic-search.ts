@@ -6,12 +6,14 @@
 
 import { powerMonitor, utilityProcess, type UtilityProcess } from 'electron'
 import { auditSend } from '../audit.js'
+import { existsSync } from 'node:fs'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
 import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import type { ChangeSetBody } from '../change-sets.js'
 import { GatheredChanges } from '../semantic/changes.js'
+import { openVectorStore } from '../semantic/vector-store.js'
 import type { RankInput } from '../semantic/related-vector.js'
 import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 
@@ -250,10 +252,23 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       if (passTimer !== null) clearTimeout(passTimer)
       if (awayPoll !== null) clearInterval(awayPoll)
       powerMonitor.off('on-battery', onBattery)
-      // The worker keeps what changed for the next launch's pass.
-      flush()
-      send({ type: 'stop' })
-      worker = null
+      if (worker !== null) {
+        // The worker keeps what changed for the next launch's pass.
+        flush()
+        send({ type: 'stop' })
+        worker = null
+      } else if (!gathered.empty && existsSync(options.vectorsPath)) {
+        // No worker to hand it to (a quit inside the launch's first
+        // seconds, or a worker that died): kept in its file all the same.
+        // With no file yet, the next launch builds everything.
+        try {
+          const store = openVectorStore(options.vectorsPath, APP_MODEL)
+          store.addPending(gathered.take())
+          store.close()
+        } catch (err) {
+          console.error('[semantic] what changed could not be kept for the next launch:', err)
+        }
+      }
     },
   }
 }
