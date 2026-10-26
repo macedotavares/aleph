@@ -11,7 +11,7 @@ As built). Size M. No migration: the time columns' indexes are EA5's
 (v16).
 
 **Status: planned 2026-10-26**, from the measures below. Decide first
-open.
+answered the same day, both as recommended (at the end).
 
 ## The problem
 
@@ -193,3 +193,7 @@ pause; and a row that arrives or leaves that way takes the list's motion
      days back), midnight's timer alone: simpler, and the answer changes
      once a day.
    - As it is.
+
+**Answered 2026-10-26**: a node by meaning kept by its pool, run whole on
+the search thread when a pass names its text; the clock kept with a timer
+at its next change, its windows rolling to the millisecond as today.
