@@ -500,6 +500,13 @@ interface CandidateSource {
    * gives (EA8, `kept-counts.ts`), where the others are counted up to the cap.
    */
   tags?: string[]
+  /**
+   * Each block once, read from `blocks` itself: no DISTINCT around it. With
+   * one, SQLite reads a time clause's range by scanning every block in id
+   * order, which gives distinct ids unsorted (P5,
+   * docs/plans/p5-every-search-node-kept.md).
+   */
+  unique?: true
 }
 
 /**
@@ -553,16 +560,17 @@ function candidateSource(node: FilterNode, meaning?: MeaningResolution): Candida
       return {
         sql: node.state === 'any' ? 'SELECT id FROM blocks WHERE task_state IS NOT NULL' : 'SELECT id FROM blocks WHERE task_state = ?',
         params: node.state === 'any' ? [] : [node.state],
+        unique: true,
       }
     case 'block-kind': {
       if (!(KIND_FILTERS as readonly string[]).includes(node.is)) return null
       const column = (CONTENT_KIND_FILTERS as readonly string[]).includes(node.is) ? 'type' : 'kind'
-      return { sql: `SELECT id FROM blocks WHERE ${column} = ?`, params: [node.is] }
+      return { sql: `SELECT id FROM blocks WHERE ${column} = ?`, params: [node.is], unique: true }
     }
     case 'time': {
       const params: string[] = []
       const where = timeSql(node, params)
-      return { sql: `SELECT b.id AS id FROM blocks b WHERE ${where}`, params }
+      return { sql: `SELECT b.id AS id FROM blocks b WHERE ${where}`, params, unique: true }
     }
     case 'meaning':
       return { sql: 'SELECT value AS id FROM json_each(?)', params: [JSON.stringify(meaning?.ids.get(node) ?? [])] }
@@ -1258,7 +1266,10 @@ export function matchBlocks(
       fewest = n
     }
   }
-  const from = start === null ? 'blocks b' : `(SELECT DISTINCT id FROM (${start.sql})) c CROSS JOIN blocks b ON b.id = c.id`
+  const from =
+    start === null
+      ? 'blocks b'
+      : `(${start.unique === true ? start.sql : `SELECT DISTINCT id FROM (${start.sql})`}) c CROSS JOIN blocks b ON b.id = c.id`
   const select = statement(
     ctx.db,
     `SELECT b.id, b.updated_at, b.rowid FROM ${from}

@@ -197,6 +197,10 @@ describe("the statements a gesture's services run", () => {
     ['search: a task', search({ kind: 'task', state: 'todo' })],
     ['search: in more than one place', search({ kind: 'shape', shape: 'multi-placed' })],
     ['search: a kind', search({ kind: 'block-kind', is: 'search' })],
+    // A time clause's window, read by its index (P5): the rows were made on
+    // the 23rd, so few fall after the 24th.
+    ['search: done this week', search({ kind: 'time', field: 'done', op: 'within', days: 7 })],
+    ['search: made after a day', search({ kind: 'time', field: 'created', op: 'after', date: '2026-10-24' })],
   ]
 
   const WALK = /^blocks: SCAN \w+ USING INDEX idx_blocks_updated_at$/
