@@ -1142,7 +1142,9 @@ function OutlineItemRow({
           at: Date.now(),
         })
         const last = made?.edit.ops.at(-1)
-        if (made !== null && last?.kind === 'create' && editAtKey({ label: 'paste-multi-line', ...made, primaryBlockId: item.block.id })) {
+        // The editor rewrote the row before the key's step: the step is told
+        // where the caret stood, where the paste went in, after the head.
+        if (made !== null && last?.kind === 'create' && editAtKey({ label: 'paste-multi-line', ...made, primaryBlockId: item.block.id, caretBefore: contentToVisibleText(head).length })) {
           // The caret goes to the end of the last row made.
           ctx.requestFocus(last.blockId)
           return

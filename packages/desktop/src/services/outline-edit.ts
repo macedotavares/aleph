@@ -29,6 +29,12 @@ export interface AtKey extends EditLanding {
   /** The row a refusal rings, where it isn't `primaryBlockId`'s. */
   bellBlockId?: string
   /**
+   * Where the caret stood in `primaryBlockId` before the gesture, for one
+   * whose editor rewrote the row before the step (a paste of lines): what
+   * an undo puts back. Read from the row when left out.
+   */
+  caretBefore?: number
+  /**
    * The text each row the gesture takes away holds in its editor, by block,
    * where its list may lag the typing just saved: what an undo brings back.
    */
@@ -43,7 +49,7 @@ export function editAtKey(made: AtKey): boolean {
   const { edit } = made
   const seq = bridgeLandEdit(edit.ops, made.lists, { ...made, ...(made.rows !== undefined ? { made: made.rows } : {}) })
   if (seq === null) return false
-  const step = historyStore.recordStep(made.label, edit.ops.map(commandOf), made.primaryBlockId)
+  const step = historyStore.recordStep(made.label, edit.ops.map(commandOf), made.primaryBlockId, made.caretBefore)
   if (step !== null) {
     // What its undo or redo shows again at the key: the rows it made, and
     // the rows it took away as the window showed them.

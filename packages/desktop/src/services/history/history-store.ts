@@ -154,18 +154,19 @@ class HistoryStore {
   /**
    * A step made at the key (P4, docs/plans/p4-instant-row-move.md): its
    * commands recorded before their writes return, with where the caret
-   * stood in `primaryBlockId`, as `batch` keeps it. Joins the open batch, if
+   * stood in `primaryBlockId`, as `batch` keeps it (`caretBefore`, for a
+   * caller that rewrote the row before the step). Joins the open batch, if
    * there is one. Returns the step, for `dropStep` should the main process
    * refuse its edit; null when it joined another, which stays.
    */
-  recordStep(label: string, commands: Command[], primaryBlockId: string | null): Batch | null {
+  recordStep(label: string, commands: Command[], primaryBlockId: string | null, caretBefore?: number): Batch | null {
     if (commands.length === 0) return null
     if (this.active) {
       for (const command of commands) this.run(command, primaryBlockId)
       return null
     }
     const batch: Batch = { label, commands, primaryBlockId }
-    const caret = caretIn(primaryBlockId)
+    const caret = caretBefore ?? caretIn(primaryBlockId)
     if (caret !== null) batch.caretBefore = caret
     this.pushBatch(batch)
     return batch
