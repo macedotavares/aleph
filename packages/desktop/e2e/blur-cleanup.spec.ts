@@ -149,6 +149,52 @@ test.describe('leaving a row', () => {
     }
   })
 
+  // Another app taking the focus: the page hears what Chromium sends as the
+  // window resigns key, and the caret's row keeps the caret through it.
+  test('an empty row stays while another app has the focus, and goes when the caret leaves it here', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      const before = await rowCount(page)
+      await editor(page, 'Alpha').click()
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        range.collapse(false)
+        getSelection()!.removeAllRanges()
+        getSelection()!.addRange(range)
+      })
+      await page.keyboard.press('Enter')
+      await expect.poll(() => rowCount(page)).toBe(before + 1)
+
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        el.dispatchEvent(new FocusEvent('blur'))
+        el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+        window.dispatchEvent(new FocusEvent('blur'))
+      })
+      await page.waitForTimeout(1000)
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        window.dispatchEvent(new FocusEvent('focus'))
+        el.dispatchEvent(new FocusEvent('focus'))
+        el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      })
+      await page.waitForTimeout(400)
+      expect(await rowCount(page)).toBe(before + 1)
+
+      // Back in Aleph, the caret goes elsewhere: the empty row goes.
+      await page.locator('.section-title').click()
+      await expect.poll(() => rowCount(page)).toBe(before)
+      await page.waitForTimeout(1500)
+      expect(org(ws)).not.toMatch(/^\*+ *$/m)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('an emptied row with a tag stays, with it', async () => {
     const ws = await launchWith(SOURCE)
     try {

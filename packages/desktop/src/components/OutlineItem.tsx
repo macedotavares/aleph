@@ -2853,6 +2853,10 @@ function OutlineItemRow({
     // box may link into it, the picker's files land in it, and the policy
     // below runs when they let it go (lib/row-hold.ts).
     if (isRowHeld(divRef.current)) return
+    // Another app took the window's focus (an app switch, a panel of the
+    // OS's): the editor keeps the caret, and what leaving the row does waits
+    // until the caret leaves it here.
+    if (divRef.current !== null && (document.activeElement === divRef.current || !document.hasFocus())) return
     // A past version in view (H2), or a read-only outline (the Trash):
     // nothing to settle.
     if (historyInView() || readOnly) return
