@@ -132,16 +132,34 @@ function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<str
  * re-test of a write's rows (P5, docs/plans/p5-every-search-node-kept.md, §1).
  * A text clause's list of the rows its words match stands: the full-text
  * index asked one row at a time expands each word's prefix again for every
- * row, and a whole run of a common word took 6.7 s at 100k blocks.
+ * row, and a whole run of a common word took 6.7 s at 100k blocks. So does a
+ * walk up from one block, its places sought by its id at each step, as long
+ * as the block is deep: Ancestor of's chain.
  */
 function builtLists(sql: string, db: Database, args: unknown[]): string[] {
   const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ id: number; parent: number; detail: string }>
   const children = new Map<number, typeof plan>()
   for (const row of plan) children.set(row.parent, [...(children.get(row.parent) ?? []), row])
   const below = (id: number): typeof plan => (children.get(id) ?? []).flatMap((row) => [row, ...below(row.id)])
-  const fromTables = (detail: string) => /^(SCAN|SEARCH) /.test(detail) && !detail.includes('json_each') && !/_fts VIRTUAL TABLE/.test(detail)
+  const walksUp = (detail: string) => /INDEX uq_placements_block_parent \(block_id=\?/.test(detail)
+  // A recursive walk reads the rows it found so far, under its own name.
+  const walks = new Set([...sql.matchAll(/WITH RECURSIVE (\w+)\s*\(/gi)].map((m) => m[1]!))
+  const fromTables = (detail: string) => {
+    const read = /^(?:SCAN|SEARCH) (\w+)/.exec(detail)
+    if (read === null || walks.has(read[1]!)) return false
+    return !detail.includes('json_each') && !/_fts VIRTUAL TABLE/.test(detail) && !walksUp(detail)
+  }
+  // A list inside a correlated subquery is one row's: the walk up from it.
+  const parentOf = new Map(plan.map((row) => [row.id, row.parent]))
+  const detailOf = new Map(plan.map((row) => [row.id, row.detail]))
+  const perRow = (id: number): boolean => {
+    for (let at = parentOf.get(id); at !== undefined && at !== 0; at = parentOf.get(at)) {
+      if (detailOf.get(at)?.startsWith('CORRELATED') === true) return true
+    }
+    return false
+  }
   return plan
-    .filter((row) => /^(LIST SUBQUERY|CO-ROUTINE|MATERIALIZE)/.test(row.detail))
+    .filter((row) => /^(LIST SUBQUERY|CO-ROUTINE|MATERIALIZE)/.test(row.detail) && !perRow(row.id))
     .filter((row) => below(row.id).some((r) => fromTables(r.detail)))
     .map((row) => `${row.detail}: ${below(row.id).map((r) => r.detail).join('; ')}`)
 }
@@ -255,6 +273,11 @@ describe("the statements a gesture's services run", () => {
     ['a field', { kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] }],
     ['words', { kind: 'text', text: 'row' }],
     ['child of', { kind: 'relation', relation: 'child-of', target: HOME }],
+    ['under a row', { kind: 'relation', relation: 'descendant-of', target: HOME }],
+    ['above a row', { kind: 'relation', relation: 'ancestor-of', target: id(10_009) }],
+    ['linked from a row', { kind: 'relation', relation: 'linked-from', target: id(5) }],
+    ['part of a row', { kind: 'relation', relation: 'part-of', target: id(1) }],
+    ['a direct part of a row', { kind: 'relation', relation: 'part-of', target: id(1), depth: 1 }],
   ]
   for (const [name, filter] of retests) {
     it(`a re-test of ${name} builds no list from the tables`, async () => {

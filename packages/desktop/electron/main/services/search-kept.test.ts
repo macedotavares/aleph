@@ -10,17 +10,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { FilterNode, SearchQuery } from '@aleph/shared'
-import { DIRECTOR, DONE, HOME, NOTE_TAG, PERSON, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
-import { createBlock, renameTag, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, createBlock, createPropertyDefinition, removePropertyValue, renameTag, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
+import { movePlacement } from './placements.js'
 import { positionAfterLast } from './positions.js'
 import { executeSearchQuery, setBlockKind, setSearchQuery } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { setTagExtends } from './tag-extends.js'
+import { fieldRowId } from './tag-fields.js'
 import { trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { mergeChanges, relinkedBy } from '../../../src/lib/land-changes.js'
@@ -74,10 +76,22 @@ const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefin
   ['a tag or a child of the project', { kind: 'any', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'relation', relation: 'child-of', target: PROJECT }] }],
   ['an option or a child of the step', { kind: 'any', children: [{ kind: 'property', key: 'status', op: 'eq', values: [node(TODO)] }, { kind: 'relation', relation: 'child-of', target: STEP }] }],
   ['tasks not done', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'not', child: { kind: 'task', state: 'done' } }] }],
+  // Relations read past a block (P5): kept, and run whole when a write
+  // changes what they read of it.
+  ['above the detail', { kind: 'relation', relation: 'ancestor-of', target: DETAIL }],
+  ['linked from the lunch', { kind: 'relation', relation: 'linked-from', target: MENTION }],
+  ['done under the project', { kind: 'all', children: [{ kind: 'relation', relation: 'descendant-of', target: PROJECT }, { kind: 'task', state: 'done' }] }],
+  ['under the project', { kind: 'relation', relation: 'descendant-of', target: PROJECT }],
 ]
 
+/** The fixture's part-of field, made in each session with a chain of parts under Home, each part of the one before. */
+let PART_OF = ''
+
+const partOfValue = (ctx: Ctx, holder: string, whole: string) =>
+  addPropertyValue(ctx, { id: fieldRowId(holder, PART_OF), blockId: holder, propertyId: PART_OF }, 'a part', whole)
+
 /** The index as a session holds it, its search results kept as the change sets come. */
-function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; check: (label: string) => Promise<void> } {
+function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; parts: string[]; check: (label: string) => Promise<void> } {
   const writer = new OrgWriter(db)
   writer.install()
   writer.render()
@@ -85,10 +99,20 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; che
   trashHeld.install()
   const changes = new ChangeSets(db)
   changes.install()
-  const searches = new SearchKeeper({ margin: 2 })
+  // A move of more than three rows runs a Descendant of whole.
+  const searches = new SearchKeeper({ margin: 2, movedRows: 3 })
   const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
   const ctx: Ctx = { ...whole, searches }
-  const nodes = QUERIES.map(([name, filter, limit, under]): [string, string, SearchQuery] => {
+  PART_OF = createPropertyDefinition(ctx, 'part of', 'node', false).id
+  updatePropertyDefinition(ctx, PART_OF, { partOf: true })
+  const parts = ['A whole', 'A part', 'A part of a part', 'A last part'].map((text) => createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME)).block.id)
+  for (let i = 1; i < parts.length; i++) partOfValue(ctx, parts[i]!, parts[i - 1]!)
+  const queries: typeof QUERIES = [
+    ...QUERIES,
+    ['part of the whole', { kind: 'relation', relation: 'part-of', target: parts[0]! }],
+    ['a direct part of the part', { kind: 'relation', relation: 'part-of', target: parts[1]!, depth: 1 }, 2],
+  ]
+  const nodes = queries.map(([name, filter, limit, under]): [string, string, SearchQuery] => {
     const parent = under ?? HOME
     const id = createBlock(ctx, name, null, parent, positionAfterLast(db, parent)).block.id
     setBlockKind(ctx, id, 'search')
@@ -126,7 +150,7 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; che
     }
     expect(misses.join('\n'), label).toBe('')
   }
-  return { ctx, nodes, check }
+  return { ctx, nodes, parts, check }
 }
 
 describe('a search node\'s kept results', () => {
@@ -199,6 +223,24 @@ describe('a search node\'s kept results', () => {
     expect(keeper.byMeaning(['travel'])).toEqual([])
   })
 
+  it('follow a row moved under a block or out of it, with the rows under it (P5)', async () => {
+    const { ctx, check } = session()
+    await check('asked')
+    const make = (text: string, parent: string) => createBlock(ctx, text, null, parent, positionAfterLast(db, parent)).block.id
+    const placement = (id: string) => db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+    const small = make('A small subtree', HOME)
+    for (const text of ['One', 'Two']) make(text, small)
+    const large = make('A large subtree', HOME)
+    for (const text of ['One', 'Two', 'Three', 'Four', 'Five']) make(text, large)
+    await check('made')
+    movePlacement(ctx, placement(small), PROJECT, 'z0')
+    await check('two rows moved in with the row above them')
+    movePlacement(ctx, placement(large), PROJECT, 'z1')
+    await check('five rows moved in, past the rows a re-test takes')
+    movePlacement(ctx, placement(small), HOME, 'z2')
+    await check('moved out')
+  })
+
   it('names at midnight the nodes whose query reads the clock, and runs them again', async () => {
     const { ctx, nodes } = session()
     for (const [, id, query] of nodes) await executeSearchQuery(ctx, id, query)
@@ -209,7 +251,7 @@ describe('a search node\'s kept results', () => {
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follow a random walk of ${STEPS} steps`, async () => {
-    const { ctx, nodes, check } = session()
+    const { ctx, nodes, parts, check } = session()
     await check('asked')
     const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x5ea8))
     const { ops, at, pick } = walkOps(ctx, random)
@@ -224,6 +266,15 @@ describe('a search node\'s kept results', () => {
       () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
       () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
       () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by']) }),
+      // A chain of parts joined or cut (P5).
+      () => partOfValue(ctx, pick([...parts, ...live()]), pick([...parts, ...parts, ...live()])),
+      () => {
+        const values = db
+          .prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.property_id = ? ORDER BY v.rowid')
+          .pluck()
+          .all(PART_OF) as string[]
+        if (values.length > 0) removePropertyValue(ctx, pick(values))
+      },
       // A search node moved: its "this node" is another.
       () => {
         const [, id] = pick(nodes)

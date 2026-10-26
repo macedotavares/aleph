@@ -261,12 +261,13 @@ export function holdsMeaningClause(node: FilterNode): boolean {
 }
 
 /**
- * Whether a query's clauses read a block's own rows and lists alone, so the
- * main process keeps its results current by re-testing the blocks each write
- * changes (EA8, docs/plans/ea8-search-kept-current.md). One that reads past
- * a block (its descendants, its ancestors, another block's links, a chain of
- * parts), the clock or the vectors runs whole, and its search nodes are
- * named once writing pauses.
+ * Whether the main process keeps a query's results current by re-testing the
+ * blocks each write changes (EA8, docs/plans/ea8-search-kept-current.md). A
+ * relation that reads past a block (its descendants, its ancestors, another
+ * block's links, a chain of parts) is kept too, run whole when a write
+ * changes what it reads of the block it names (P5,
+ * docs/plans/p5-every-search-node-kept.md). One that reads the clock or the
+ * vectors runs whole, and its search nodes are named once writing pauses.
  */
 export function keptByRetest(node: FilterNode): boolean {
   switch (node.kind) {
@@ -278,7 +279,7 @@ export function keptByRetest(node: FilterNode): boolean {
     case 'meaning':
       return false
     case 'relation':
-      return node.relation === 'child-of' || node.relation === 'parent-of' || node.relation === 'links-to' || node.relation === 'references'
+      return true
     case 'time':
       return node.op !== 'within' && node.date !== 'today'
     case 'property':

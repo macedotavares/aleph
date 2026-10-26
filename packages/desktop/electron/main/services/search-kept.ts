@@ -31,6 +31,7 @@ import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { liveAmong } from './library-filing.js'
 import {
+  ABOVE_SQL,
   comesBefore,
   compileQuery,
   matchBlocks,
@@ -53,6 +54,12 @@ const MARGIN = 32
 /** Queries kept at most; those asked least lately go first. */
 const KEPT_QUERIES = 20_000
 
+/**
+ * The rows under a move a Descendant of re-tests, at most: past them, the
+ * query runs whole at its next ask (EA8's "reaches far").
+ */
+const MOVED_ROWS = 2_000
+
 /** What a change set names that a kept query reads. */
 export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'lists' | 'refs' | 'queries' | 'globals' | 'all'>
 
@@ -73,7 +80,26 @@ interface Running {
   since: Set<string>
   /** Fields or tags changed whole: it runs again. */
   again: boolean
+  /** What the query reads past the blocks it lists. */
+  past: PastReads | null
   done: Promise<Kept | 'nothing' | null>
+}
+
+/**
+ * What a query reads past the blocks it lists (P5,
+ * docs/plans/p5-every-search-node-kept.md, §2): the blocks its relations
+ * name, by what a write must change of each to change the query's results
+ * beyond the rows it re-tests.
+ */
+interface PastReads {
+  /** Descendant of: the rows under each, which a move changes below the row that moved. */
+  below: string[]
+  /** Ancestor of: the blocks above each, which a move of it or of one of them changes. */
+  above: string[]
+  /** Linked from: the links of each, which a write to its text changes. */
+  linkedFrom: string[]
+  /** Part of: a chain of part-of values, which a change to any value may cut or join. */
+  partOf: boolean
 }
 
 interface Kept {
@@ -92,6 +118,8 @@ interface Kept {
   anchors: ReadonlySet<string> | null
   /** Its clauses read a block's own rows and lists alone, so a re-test keeps it current. */
   retest: boolean
+  /** What it reads past the blocks it lists, which a write can change though it names none of them. */
+  past: PastReads | null
   readsFields: boolean
   readsTags: boolean
   asked: number
@@ -125,15 +153,19 @@ export class SearchKeeper {
   private generation = 0
   private clock = 0
   private readonly margin: number
+  private readonly movedRows: number
   private readonly runs: WholeRuns | null
 
   /**
    * `runs`: where a whole run goes, the search thread; without it, here.
    * `margin`: rows kept past a query's limit (a test keeps few, so lists fill).
+   * `movedRows`: the rows under a move a Descendant of re-tests (a test
+   * takes few, so moves past it run whole too).
    */
-  constructor({ runs = null, margin = MARGIN }: { runs?: WholeRuns | null; margin?: number } = {}) {
+  constructor({ runs = null, margin = MARGIN, movedRows = MOVED_ROWS }: { runs?: WholeRuns | null; margin?: number; movedRows?: number } = {}) {
     this.runs = runs
     this.margin = margin
+    this.movedRows = movedRows
   }
 
   /**
@@ -210,12 +242,27 @@ export class SearchKeeper {
     for (const id of changes.lists) if (id !== null) touched.add(id)
     if (touched.size === 0 && !definitions && !tagSettings) return named()
 
+    // A relation past its block (P5, §2): a write that changes what it reads
+    // of that block runs it whole; the rows under a move enter or leave a
+    // Descendant of, re-tested with the write's own rows.
+    const fieldsChanged = changes.fields.length > 0 || definitions
+    let movedBelow: string[] = []
+    let movedTooMany = false
+    if (changes.places.length > 0 && [...this.kept.values()].some((k) => !k.stale && (k.past?.below.length ?? 0) > 0)) {
+      const rows = rowsBelow(ctx, changes.places, this.movedRows)
+      if (rows === null) movedTooMany = true
+      else movedBelow = rows
+    }
     for (const kept of this.kept.values()) {
       if (kept.stale) continue
       if (!kept.retest) {
         this.unindex(kept, true)
         this.name(kept, later)
-      } else if ((definitions && kept.readsFields) || (tagSettings && kept.readsTags)) {
+      } else if (
+        (definitions && kept.readsFields) ||
+        (tagSettings && kept.readsTags) ||
+        (kept.past !== null && pastChanged(ctx, kept.past, changes, fieldsChanged, movedTooMany))
+      ) {
         this.unindex(kept, true)
         this.name(kept, now)
       }
@@ -223,6 +270,9 @@ export class SearchKeeper {
     for (const node of this.ranked.keys()) later.add(node)
     for (const running of this.running.values()) {
       if (definitions || tagSettings) running.again = true
+      // What it reads past its blocks changed while it ran: a run again.
+      const past = running.past
+      if (past !== null && (changes.places.length > 0 || fieldsChanged || past.linkedFrom.some((x) => changes.blocks.includes(x)))) running.again = true
       for (const id of touched) running.since.add(id)
     }
     if (touched.size === 0) return named()
@@ -247,7 +297,11 @@ export class SearchKeeper {
     if (this.byAnchor.size > 0) {
       for (const node of relatedNodes(ctx, ids)) for (const kept of this.byAnchor.get(node) ?? []) reach.add(kept)
     }
-    for (const kept of reach) if (!kept.stale && this.retest(ctx, kept, ids)) this.name(kept, now)
+    for (const kept of reach) {
+      if (kept.stale) continue
+      const tested = movedBelow.length > 0 && (kept.past?.below.length ?? 0) > 0 ? [...ids, ...movedBelow] : ids
+      if (this.retest(ctx, kept, tested)) this.name(kept, now)
+    }
     // A list holding a block the writes touched shows its row afresh, its
     // view's order and its counts with it (a block whose references changed
     // counts them); so does one holding a row a move above it took into or
@@ -321,7 +375,7 @@ export class SearchKeeper {
     const out = this.running.get(key)
     if (out !== undefined) return out.done
     const generation = this.generation
-    const running: Running = { since: new Set(), again: false, done: Promise.resolve(null) }
+    const running: Running = { since: new Set(), again: false, past: pastReadsOf(filter), done: Promise.resolve(null) }
     running.done = (async (): Promise<Kept | 'nothing' | null> => {
       try {
         for (let tries = 0; tries < 3; tries++) {
@@ -365,6 +419,7 @@ export class SearchKeeper {
       stale: false,
       anchors: retest ? anchorsOf(compiled.filter) : null,
       retest,
+      past: pastReadsOf(compiled.filter),
       readsFields: reads(compiled.filter, 'property'),
       readsTags: reads(compiled.filter, 'tag'),
       asked: 0,
@@ -472,10 +527,64 @@ function anchorsOf(node: FilterNode): Set<string> | null {
       return nodes === null || nodes.some(isThisNode) ? null : new Set(nodes)
     }
     case 'relation':
-      return isThisNode(node.target) ? null : new Set([node.target])
+      // A row under X, above Y, linked from X or part of X relates to it by
+      // no edge of its own (P5): any block can enter.
+      return isThisNode(node.target) || PAST_RELATIONS.has(node.relation) ? null : new Set([node.target])
     default:
       return null
   }
+}
+
+const PAST_RELATIONS: ReadonlySet<string> = new Set(['descendant-of', 'ancestor-of', 'linked-from', 'part-of'])
+
+/** What `node` reads past the blocks it lists, or null for nothing. */
+function pastReadsOf(node: FilterNode): PastReads | null {
+  const out: PastReads = { below: [], above: [], linkedFrom: [], partOf: false }
+  const walk = (n: FilterNode): void => {
+    if (n.kind === 'all' || n.kind === 'any') n.children.forEach(walk)
+    else if (n.kind === 'not') walk(n.child)
+    else if (n.kind === 'relation') {
+      if (n.relation === 'descendant-of') out.below.push(n.target)
+      else if (n.relation === 'ancestor-of') out.above.push(n.target)
+      else if (n.relation === 'linked-from') out.linkedFrom.push(n.target)
+      else if (n.relation === 'part-of') out.partOf = true
+    }
+  }
+  walk(node)
+  return out.below.length + out.above.length + out.linkedFrom.length > 0 || out.partOf ? out : null
+}
+
+/**
+ * Whether a change set changes what `past` reads of the blocks it names,
+ * beyond the rows a re-test takes: a move of Y or of a block above it, a
+ * write to X's text, any part-of value, more rows moved under a block than
+ * a re-test takes.
+ */
+function pastChanged(ctx: Ctx, past: PastReads, changes: SearchChanges, fieldsChanged: boolean, movedTooMany: boolean): boolean {
+  if (past.partOf && fieldsChanged) return true
+  if (past.linkedFrom.some((x) => changes.blocks.includes(x))) return true
+  if (past.below.length > 0 && movedTooMany) return true
+  if (past.above.length > 0 && changes.places.length > 0) {
+    const moved = new Set(changes.places)
+    for (const y of past.above) {
+      if (moved.has(y)) return true
+      for (const id of statement(ctx.db, ABOVE_SQL, { pluck: true }).all(y) as string[]) if (moved.has(id)) return true
+    }
+  }
+  return false
+}
+
+/** The rows under `ids`, through every placement, or null past `cap` of them. */
+function rowsBelow(ctx: Ctx, ids: readonly string[], cap: number): string[] | null {
+  const rows = statement(
+    ctx.db,
+    `WITH RECURSIVE below(id) AS (
+       SELECT block_id FROM placements WHERE parent_id ${IN}
+       UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id
+     ) SELECT id FROM below LIMIT ?`,
+    { pluck: true },
+  ).all(JSON.stringify(ids), cap + 1) as string[]
+  return rows.length > cap ? null : rows
 }
 
 /** Whether a clause of `kind` sits anywhere in the tree. */

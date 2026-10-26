@@ -154,24 +154,25 @@ const VALUE_MENTIONS_SQL =
  * returned fragment — the caller splices that fragment into a larger
  * statement and must preserve the order.
  */
-export function translate(node: FilterNode, params: string[], lineage: TagLineage, meaning?: MeaningResolution): string {
+export function translate(node: FilterNode, params: string[], resolved: Resolved): string {
+  const { lineage, meaning } = resolved
   switch (node.kind) {
     case 'all': {
       if (node.children.length === 0) {
         return '1=1'
       }
-      const parts = node.children.map((c) => translate(c, params, lineage, meaning))
+      const parts = node.children.map((c) => translate(c, params, resolved))
       return `(${parts.join(' AND ')})`
     }
     case 'any': {
       if (node.children.length === 0) {
         return '1=0'
       }
-      const parts = node.children.map((c) => translate(c, params, lineage, meaning))
+      const parts = node.children.map((c) => translate(c, params, resolved))
       return `(${parts.join(' OR ')})`
     }
     case 'not': {
-      const inner = translate(node.child, params, lineage, meaning)
+      const inner = translate(node.child, params, resolved)
       return `NOT (${inner})`
     }
     case 'tag': {
@@ -234,7 +235,7 @@ export function translate(node: FilterNode, params: string[], lineage: TagLineag
       }
     }
     case 'relation':
-      return relationSql(node.relation, node.target, params, node.depth)
+      return relationSql(node.relation, node.target, params, node.depth, resolved.rows === true)
     case 'text':
       return textSql(node.text, node.exact ?? false, params)
     case 'time':
@@ -268,6 +269,18 @@ export function translate(node: FilterNode, params: string[], lineage: TagLineag
 
 /** Each tag a query's tag clauses name, with every tag that extends it. */
 export type TagLineage = ReadonlyMap<string, readonly string[]>
+
+/** What a query's clauses resolved to before its SQL is written, and what the SQL is for. */
+export interface Resolved {
+  lineage: TagLineage
+  meaning?: MeaningResolution
+  /**
+   * A re-test of a write's few rows (`retestBlocks`): a relation that reads
+   * below a block walks up from each row, where a whole run lists the rows
+   * below the block once.
+   */
+  rows?: boolean
+}
 
 /** Membership in the JSON list bound here. Binds one `?`. */
 const IN_LIST = 'IN (SELECT value FROM json_each(?))'
@@ -452,7 +465,7 @@ const BELOW_SQL =
   ') SELECT id FROM below'
 
 /** Every block above the bound one, through any placement. Binds one `?`. */
-const ABOVE_SQL =
+export const ABOVE_SQL =
   'WITH RECURSIVE above(id) AS (' +
   'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ' +
   'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
@@ -460,12 +473,24 @@ const ABOVE_SQL =
   ') SELECT id FROM above'
 
 /**
+ * Every block above the row `b`, through any placement, as deep as the row
+ * sits: a re-test's Descendant of (P5, docs/plans/p5-every-search-node-kept.md,
+ * §2), where `BELOW_SQL` lists every row under the block for each re-test.
+ * Binds nothing; the caller selects from `above`.
+ */
+const ABOVE_ROW_SQL =
+  'WITH RECURSIVE above(id) AS (' +
+  'SELECT parent_id FROM placements WHERE block_id = b.id AND parent_id IS NOT NULL ' +
+  'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
+  'WHERE p.parent_id IS NOT NULL)'
+
+/**
  * Every placement counts, clones included — a clone is the block itself
  * (decided 2026-09-25). Pins under Favorites need no exclusion: Favorites
  * is an anchor, never a result, and the picker never offers it as X.
  * The recursive CTEs use UNION, which drops repeats, so a cycle ends.
  */
-function relationSql(relation: SearchRelation, target: string, params: string[], depth?: number): string {
+function relationSql(relation: SearchRelation, target: string, params: string[], depth?: number, rows = false): string {
   switch (relation) {
     case 'child-of':
       params.push(target)
@@ -475,7 +500,7 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
       return PARENT_OF_SQL
     case 'descendant-of':
       params.push(target)
-      return `b.id IN (${BELOW_SQL})`
+      return rows ? `EXISTS (${ABOVE_ROW_SQL} SELECT 1 FROM above WHERE id = ?)` : `b.id IN (${BELOW_SQL})`
     case 'ancestor-of':
       params.push(target)
       return `b.id IN (${ABOVE_SQL})`
@@ -498,7 +523,7 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
       return `(${links} OR ${clones} OR ${values})`
     }
     case 'part-of':
-      return partOfSql(target, params, depth)
+      return rows ? partOfRowSql(target, params, depth) : partOfSql(target, params, depth)
   }
 }
 
@@ -528,6 +553,32 @@ function partOfSql(target: string, params: string[], depth?: number): string {
     `SELECT bp.block_id${first} FROM block_property_values bpv ${holders} AND bpv.ref_block_id = ? ` +
     `UNION SELECT bp.block_id${next} FROM parts JOIN block_property_values bpv ON bpv.ref_block_id = parts.id ${holders}${bound}` +
     ') SELECT id FROM parts)'
+  )
+}
+
+/**
+ * Part of the bound block, walked up from the row `b` through its part-of
+ * values, as many as `depth` allows: a re-test's form (P5, §2), where
+ * `partOfSql` lists every part of the block for each re-test. A trashed
+ * block breaks the chain, as it does there. Binds one `?`.
+ */
+function partOfRowSql(target: string, params: string[], depth?: number): string {
+  const values =
+    'JOIN property_definitions pd ON pd.id = bp.property_id AND pd.part_of = 1 ' +
+    'JOIN block_property_values bpv ON bpv.property_id = bp.id'
+  const levels = typeof depth === 'number' && depth >= 1 ? Math.floor(depth) : null
+  const whole = levels === null
+  const level = whole ? '' : ', level'
+  const first = whole ? '' : ', 1'
+  const next = whole ? '' : ', up.level + 1'
+  const bound = whole ? '' : ` AND up.level < ${levels}`
+  params.push(target)
+  return (
+    `EXISTS (WITH RECURSIVE up(id${level}) AS (` +
+    `SELECT bpv.ref_block_id${first} FROM block_properties bp ${values} WHERE bp.block_id = b.id AND bpv.ref_block_id IS NOT NULL ` +
+    `UNION SELECT bpv.ref_block_id${next} FROM up JOIN block_properties bp ON bp.block_id = up.id ${values} ` +
+    `WHERE bpv.ref_block_id IS NOT NULL AND up.id NOT IN (SELECT block_id FROM trash)${bound}` +
+    ') SELECT 1 FROM up WHERE id = ?)'
   )
 }
 
@@ -1220,6 +1271,8 @@ export interface CompiledQuery {
   params: string[]
   meaning: MeaningResolution | null
   lineage: TagLineage
+  /** The same test in a re-test's form (`Resolved.rows`), for `retestBlocks`. */
+  rows: { where: string; params: string[] }
 }
 
 /**
@@ -1254,9 +1307,12 @@ export async function compileQuery(ctx: Ctx, filter: FilterNode | null | undefin
   resolvePropertyKeys(ctx.db, filter)
   const lineage = resolveTagLineage(ctx.db, filter)
 
+  const resolved: Resolved = meaning === null ? { lineage } : { lineage, meaning }
   const params: string[] = []
-  const where = translate(filter, params, lineage, meaning ?? undefined)
-  return { filter, where, params, meaning, lineage }
+  const where = translate(filter, params, resolved)
+  const rowParams: string[] = []
+  const rowWhere = translate(filter, rowParams, { ...resolved, rows: true })
+  return { filter, where, params, meaning, lineage, rows: { where: rowWhere, params: rowParams } }
 }
 
 /** A block a query matches, with what orders it: last edited first. */
@@ -1364,9 +1420,9 @@ export function retestBlocks(ctx: Ctx, compiled: CompiledQuery, ids: readonly st
   const rows = statement(
     ctx.db,
     `SELECT b.id, b.updated_at, b.rowid FROM (SELECT DISTINCT value AS id FROM json_each(?)) c CROSS JOIN blocks b ON b.id = c.id
-      WHERE ${LISTABLE_ROW_SQL} AND (${compiled.where})`,
+      WHERE ${LISTABLE_ROW_SQL} AND (${compiled.rows.where})`,
     { raw: true },
-  ).all(JSON.stringify(ids), ...compiled.params) as unknown[][]
+  ).all(JSON.stringify(ids), ...compiled.rows.params) as unknown[][]
   return rows.map(toMatch)
 }
 
