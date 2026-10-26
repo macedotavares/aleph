@@ -153,6 +153,12 @@ runs:
 
 What a run after a pause still costs is the nodes named at every write,
 those by meaning and those reading the clock or past a block, run whole.
+Measured by node on 2026-10-26 and planned as P5
+([`plans/p5-every-search-node-kept.md`](./plans/p5-every-search-node-kept.md)):
+a node by meaning takes 15 to 26 ms of the main process at every size;
+Done within 7 days 3.3 / 8.3 / 21 / 68 ms of the search thread, growing
+with the done tasks it starts from; Descendant of X about 2.5 ms for each
+1,000 rows under X.
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -616,8 +622,9 @@ the way: ONNX Runtime's threads spinning between runs (a lone document
 127 ms of CPU where it needs 21, 4ae2aa44), and every search node by
 meaning asking the model for its clause's text again after each pause, 40
 nodes 1.6 s at 100k (the worker answers a clause's pool as kept until a
-pass names it, 88e036ee). Those nodes still run whole on the search
-thread after each pause, by EA8's rule for a query by meaning.
+pass names it, 88e036ee). Those nodes still run whole on the main
+process after each pause, by EA8's rule for a query by meaning; P5 keeps
+them.
 
 ### E14 — A new build rebuilds the whole index *(high at scale)*
 

@@ -414,9 +414,9 @@ planned, but for these:
   again, 40 nodes in the probe's 100k workspace (2 in showoff, the rest its
   Library's copies). The worker answers a clause's pool as kept until a
   pass names it, and searches a named one again with the vector it kept
-  (88e036ee). The nodes still run whole on the search thread at every
-  pause, which EA8's rule asks; keeping a node by meaning's results is
-  left to a later stage.
+  (88e036ee). The nodes still run whole on the main process at every
+  pause, which EA8's rule asks; P5 keeps them
+  ([`p5-every-search-node-kept.md`](./p5-every-search-node-kept.md)).
 - **A quit with no worker running**, inside the launch's first ten seconds
   or after the worker died, dropped what changed that session; the main
   process now writes it into `vectors.db`'s pending rows (f475773b).
