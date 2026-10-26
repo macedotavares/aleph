@@ -6,7 +6,8 @@ ledger's E6 and E1's queries ([`../efficiency-audit.md`](../efficiency-audit.md)
 and the kept counts EA6 handed on (its Question 2, your answer of
 2026-10-24: both tables in EA8). Size L. Two migrations, for the counts.
 
-**Status: planned 2026-10-26. Decide first open** (at the end).
+**Status: planned 2026-10-26. Decide first answered the same day, as
+recommended** (at the end): whole runs in a worker thread.
 
 ## The problem
 
@@ -158,8 +159,9 @@ pauses and at local midnight; when a kept row leaves a full list; when the
 search node moves; when X's lookup reaches far (the rows under a large
 page); and at a reload, every node, until EA11 names what a reload changed.
 
-**Where**: off the main process, by E1's fix as answered. How is Decide
-first 1. A run reads the index as it stood when the run began. The writes
+**Where**: a worker thread of the main process, with a read-only
+connection of its own (Decide first 1), by E1's fix as answered. A run
+reads the index as it stood when the run began. The writes
 made while it ran are re-tested against its results when they come back,
 so they come back current. A meaning clause's ids are asked of the
 semantic index before the run begins, as today.
@@ -287,3 +289,4 @@ One commit each, on main:
    after each save, 3 s at 100k until EA9 (E13). Or **the main process,
    the walk cut into turns of 10,000 rows**, which reverses the answer: no
    second connection, and a whole run shares the thread with every call.
+   **Your answer, 2026-10-26: a worker thread.**
