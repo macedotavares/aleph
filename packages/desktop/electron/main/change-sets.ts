@@ -25,6 +25,7 @@ import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
+import { settleCounts } from './services/kept-counts.js'
 
 /** A change set as the drain names it; the sender numbers it and names its windows. */
 export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'>
@@ -457,6 +458,9 @@ export class ChangeSets {
   drain(): ChangeSetBody | null {
     const db = this.db
     if (!db.open) return null
+    // The kept counts follow the writes before any window hears of them, so
+    // a read on another connection finds them settled (EA8).
+    settleCounts(db)
     const rows = statement(db, `SELECT kind, id FROM ${TABLE}`, { raw: true }).all() as Array<[RawKind, string]>
     if (rows.length > 0) statement(db, `DELETE FROM ${TABLE}`).run()
     const raw: RawChanges = new Map()

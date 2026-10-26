@@ -15,6 +15,7 @@ import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_
 import { attachViews, getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
+import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
 
 // ---------------------------------------------------------------------------
@@ -355,32 +356,20 @@ async function resolveMeaningClauses(ctx: Ctx, root: FilterNode): Promise<Meanin
 
 /**
  * Shape: a block with rows under it, or one in more than one place. Binds
- * nothing: the Library anchor's id is a constant.
+ * nothing.
  */
 function shapeSql(shape: ShapeFilter): string {
   if (shape === 'children') {
     return 'EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))'
   }
   // The places the clone rule counts (`batchPlaceCounts`, placements.ts), so
-  // the criterion and the diamond bullet agree: a placement under a live
-  // parent other than the Library (filing's, D3) and Favorites (a pin is a
-  // bookmark), and each such placement of a stand-in with no live children,
-  // a row whose whole text is one link to the block, drawn as a pill. A
-  // wrapper with children is no place. A stand-in is a text that is one
-  // link, whole, by the links table (EA5), as the place count reads it.
-  const place = (p: string) =>
-    `${p}.parent_id IS NOT '${LIBRARY_BLOCK_ID}' AND ${p}.parent_id IS NOT '${FAVORITES_BLOCK_ID}' ` +
-    `AND ${p}.parent_id NOT IN (SELECT block_id FROM trash)`
-  return (
-    `((SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id AND ${place('sp')})` +
-    ` + (SELECT COUNT(*) FROM block_links sl JOIN blocks si ON si.id = sl.source_id` +
-    ` JOIN placements sip ON sip.block_id = si.id` +
-    ` WHERE sl.target = b.id AND sl.kind IN ('id', 'ref') AND sl.source_kind = 'block' AND sl.sole = 1` +
-    ` AND si.id != b.id AND si.id NOT IN (SELECT block_id FROM trash) AND ${notCode('si')}` +
-    ` AND NOT EXISTS (SELECT 1 FROM placements sic WHERE sic.parent_id = si.id` +
-    ` AND sic.block_id NOT IN (SELECT block_id FROM trash))` +
-    ` AND ${place('sip')})) > 1`
-  )
+  // the criterion and the diamond bullet agree, kept as they change (EA8,
+  // `kept-counts.ts`): a placement under a live parent other than the
+  // Library (filing's, D3) and Favorites (a pin is a bookmark), and each such
+  // placement of a stand-in with no live children, a row whose whole text is
+  // one link to the block, drawn as a pill. A wrapper with children is no
+  // place.
+  return 'EXISTS (SELECT 1 FROM block_places bpl WHERE bpl.block_id = b.id AND bpl.places > 1)'
 }
 
 /**
@@ -505,6 +494,11 @@ function partOfSql(target: string, params: string[], depth?: number): string {
 interface CandidateSource {
   sql: string
   params: unknown[]
+  /**
+   * The tags whose kept counts, summed, stand for how many blocks the lookup
+   * gives (EA8, `kept-counts.ts`), where the others are counted up to the cap.
+   */
+  tags?: string[]
 }
 
 /**
@@ -531,6 +525,7 @@ function candidateSource(node: FilterNode, meaning?: MeaningResolution): Candida
       return {
         sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks}) OR tag IN (SELECT tag FROM tag_lineage WHERE ancestor IN (${marks}))`,
         params: [...named, ...named],
+        tags: named,
       }
     }
     case 'property': {
@@ -570,6 +565,10 @@ function candidateSource(node: FilterNode, meaning?: MeaningResolution): Candida
     }
     case 'meaning':
       return { sql: 'SELECT value AS id FROM json_each(?)', params: [JSON.stringify(meaning?.ids.get(node) ?? [])] }
+    case 'shape':
+      // In more than one place: a range of the kept places (EA8). A block
+      // with rows under it is found by the walk.
+      return node.shape === 'multi-placed' ? { sql: 'SELECT block_id AS id FROM block_places WHERE places > 1', params: [] } : null
     default:
       return null
   }
@@ -1230,6 +1229,9 @@ async function matchSearchQuery(
   // runs; every other query skips the round-trip.
   const meaning = await resolveMeaningClauses(ctx, filter)
 
+  // The kept counts the planner and In more than one place read (EA8).
+  settleCounts(ctx.db)
+
   // Stored queries name properties by key; the compiler works in ids.
   // Resolve once here so `translate` stays a pure AST → SQL function.
   resolvePropertyKeys(ctx.db, filter)
@@ -1250,7 +1252,10 @@ async function matchSearchQuery(
   let start: CandidateSource | null = null
   let fewest = cap + 1
   for (const source of candidateSources(filter, meaning ?? undefined)) {
-    const n = countUpTo(ctx.db, source.sql, source.params, cap)
+    const n =
+      source.tags === undefined
+        ? countUpTo(ctx.db, source.sql, source.params, cap)
+        : [...tagCarrierCounts(ctx.db, source.tags).values()].reduce((sum, count) => sum + count, 0)
     if (n < fewest) {
       start = source
       fewest = n

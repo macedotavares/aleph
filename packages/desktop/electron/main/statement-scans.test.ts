@@ -159,8 +159,8 @@ describe("the statements a gesture's services run", () => {
 
   // A gesture marked `walks` may read blocks in the order they changed, and
   // nothing else whole: the walk stops when its page fills, and reads fewer
-  // rows than a lookup of a clause most rows match, or of one no index
-  // serves (a block's count of places, which EA6's change sets keep).
+  // rows than a lookup of a clause most rows match. In more than one place
+  // reads the places kept as they change (EA8).
   const gestures: Array<[string, () => unknown, { walks?: true }?]> = [
     ['a page', () => getChildren(ctx, HOME)],
     ['the Library', () => getChildren(ctx, LIBRARY)],
@@ -193,7 +193,7 @@ describe("the statements a gesture's services run", () => {
     ['search: child of a page most rows are under', search({ kind: 'relation', relation: 'child-of', target: HOME }), { walks: true }],
     ['search: text', search({ kind: 'text', text: 'row' })],
     ['search: a task', search({ kind: 'task', state: 'todo' })],
-    ['search: in more than one place', search({ kind: 'shape', shape: 'multi-placed' }), { walks: true }],
+    ['search: in more than one place', search({ kind: 'shape', shape: 'multi-placed' })],
     ['search: a kind', search({ kind: 'block-kind', is: 'search' })],
   ]
 

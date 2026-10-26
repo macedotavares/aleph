@@ -43,6 +43,7 @@ import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
+import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { readDrawerView, writeViewRow } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -112,6 +113,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
 
   const searchIndex = tableExists(db, 'search_fts')
   const linksTable = tableExists(db, 'block_links')
+  const countsTable = tableExists(db, 'count_changes')
   const run = db.transaction(() => {
     // Cmd+F's index is rebuilt once, after the load (V31): its triggers rest
     // until then. Inside the transaction, so a failed load leaves them on.
@@ -120,6 +122,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // then (`restLinkTriggers`, EA5); a failed load puts them back with the
     // rest of the transaction.
     const linkTriggersBack = linksTable ? restLinkTriggers(db) : null
+    // The kept counts are made once the passes are done, their log's
+    // triggers gone till then (EA8).
+    const countTriggersBack = countsTable ? restCountTriggers(db) : null
 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
@@ -262,6 +267,10 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // read as a session does (EA4).
     settleTrashHeld(db)
     runRepairPasses(db, now, trashedSet, held, opts, pendingExtends, pendingTagTasks, pendingChildren)
+    if (countTriggersBack !== null) {
+      fillCounts(db)
+      countTriggersBack()
+    }
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 

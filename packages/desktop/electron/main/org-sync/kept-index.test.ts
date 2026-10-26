@@ -47,6 +47,7 @@ import { setDatePropertyValue } from '../services/date-values.js'
 import { saveGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
 import { readCalendarBlocks } from '../services/calendar-blocks.js'
+import { settleCounts } from '../services/kept-counts.js'
 import { deleteForGood, listTrashEntries } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
@@ -183,9 +184,18 @@ function snapshot(db: Database) {
       'SELECT id, type, multi, values_mode, suggest_saved FROM property_definitions ORDER BY 1',
     ),
   ]
+  // The counts search and the Tags page read (EA8), settled as a read
+  // settles them.
+  settleCounts(db)
+  const carriers = all<{ tag: string; count: number }>('SELECT tag, count FROM tag_carriers ORDER BY 1').map(r => `${r.tag} ${r.count}`)
+  const places = all<{ block_id: string; places: number; filed: number }>('SELECT block_id, places, filed FROM block_places ORDER BY 1')
+    .filter(r => !ownDays.has(r.block_id))
+    .map(r => `${r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
   return {
+    carriers,
+    places,
     file: files.text,
     trashFile: renderTrash(db, files.written).text,
     listed: listTrashEntries(ctx).map(e => e.ids.join(' ')),

@@ -82,6 +82,7 @@ const clauses: Array<[string, FilterNode]> = [
   ['a field is a node', { kind: 'property', key: 'partner', op: 'eq', values: [node(1)] }],
   ['a field holds a node beside text', { kind: 'property', key: 'partner', op: 'has-any', values: [node(2)] }],
   ['a field holds a node and its text', { kind: 'property', key: 'partner', op: 'has-all', values: [{ type: 'text', raw: 'Row 1 pear' }, node(1)] }],
+  ['in more than one place', { kind: 'shape', shape: 'multi-placed' }],
 ]
 
 const queries: Array<[string, FilterNode]> = [

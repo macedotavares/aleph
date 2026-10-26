@@ -38,6 +38,7 @@ import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { isCodeBlock, notCode } from './code-blocks.js'
+import { tagCarrierCounts } from './kept-counts.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
   getTagContainer,
@@ -233,39 +234,27 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
  * For each tag block among `blockIds` (placed directly under Tags), how many
  * live blocks carry the tag or a tag that extends it (T7): the "Tagged with
  * this" section of its References (`getBlocksByTag`), which a reference
- * count takes in so the tag's row shows it. Other blocks are absent.
+ * count takes in so the tag's row shows it. Other blocks are absent. The
+ * counts are kept as they change (EA8, `kept-counts.ts`), where each read
+ * counted every carrier: 42 ms for the Tags page's list at 100,000 blocks.
  */
 export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, number> {
   const out = new Map<string, number>()
   if (blockIds.length === 0) return out
-  // Only a tag has a count, and most lists hold none. The tags among the
-  // ids come first, and the count starts from them (CROSS JOIN): left to
-  // the planner, it counted every carrier of every tag before keeping the
-  // ids', 0.6 s for a page holding no tag and 1.4 s for the Tags page's list
-  // at 100,000 blocks, where it takes nothing and 42 ms (EA5's probe,
-  // 2026-10-23).
+  // Only a tag has a count, and most lists hold none.
   const tags = rawAll(
     ctx,
-    `SELECT DISTINCT block_id FROM placements WHERE parent_id = ? AND block_id IN (${blockIds.map(() => '?').join(',')})`,
+    `SELECT DISTINCT b.id, b.content FROM placements p CROSS JOIN blocks b ON b.id = p.block_id
+      WHERE p.parent_id = ? AND p.block_id IN (${blockIds.map(() => '?').join(',')})
+        AND b.id NOT IN (SELECT block_id FROM trash)`,
     TAGS_BLOCK_ID,
     ...blockIds,
-  ).map((r) => r[0] as string)
+  ) as Array<[string, string]>
   if (tags.length === 0) return out
-  const marks = tags.map(() => '?').join(',')
-  for (const [id, n] of rawAll(
-    ctx,
-    `SELECT t.id, COUNT(DISTINCT bt.block_id) FROM blocks t
-       CROSS JOIN placements tp ON tp.block_id = t.id AND tp.parent_id = ?
-       CROSS JOIN tag_lineage l ON l.ancestor = t.content
-       CROSS JOIN block_tags bt ON bt.tag = l.tag
-       WHERE t.id IN (${marks})
-         AND bt.block_id NOT IN (SELECT block_id FROM trash)
-         AND EXISTS (SELECT 1 FROM placements cp WHERE cp.block_id = bt.block_id)
-       GROUP BY t.id`,
-    TAGS_BLOCK_ID,
-    ...tags,
-  )) {
-    out.set(id as string, Number(n))
+  const counts = tagCarrierCounts(ctx.db, tags.map(([, name]) => name))
+  for (const [id, name] of tags) {
+    const n = counts.get(name)
+    if (n !== undefined && n > 0) out.set(id, n)
   }
   return out
 }
