@@ -25,10 +25,19 @@ export function readChildTags(ids: readonly string[]): void {
   )
 }
 
+/** The blocks read again at once when a tag change forgets the reads: the latest ones, where the caret has been. */
+const REREAD = 16
+
 /**
  * A landing's changes: a tag added or taken off, or a tag's settings
  * changed, may change what a row made anywhere takes, and the reads go.
+ * The latest are read again at once, so the next Enter beside the caret
+ * still paints at the key, where it would wait for the caret to settle
+ * anew (the probe's paste after a tag, 2026-10-26).
  */
 export function forgetChildTags(changes: Pick<Changes, 'all' | 'tags' | 'tagNames' | 'globals'>): void {
-  if (changes.all || changes.tags.size > 0 || changes.tagNames.size > 0 || changes.globals.size > 0) known.clear()
+  if (!(changes.all || changes.tags.size > 0 || changes.tagNames.size > 0 || changes.globals.size > 0)) return
+  const latest = [...known.keys()].slice(-REREAD)
+  known.clear()
+  readChildTags(latest)
 }

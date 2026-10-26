@@ -266,6 +266,24 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
     })
   })
 
+  test('Enter right after a row takes a tag paints at the key', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Bravo')
+      // A tag made and put on the row: what a row made under a block takes
+      // is read again with the change.
+      await page.keyboard.type(' #ide', { delay: 40 })
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      // Enter in the same row, the caret never having settled anew: the new
+      // row goes first under Bravo, which is open.
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = first.indexOf('Bravo')
+      expect(first.slice(at, at + 4)).toEqual(['Bravo', '  ', '  b1', '  b2'])
+      expect(after).toEqual(first)
+    })
+  })
+
   test('undo and redo of a Tab paint at their keys', async () => {
     await withHome(async (page) => {
       await caretAtEnd(page, 'Charlie')
