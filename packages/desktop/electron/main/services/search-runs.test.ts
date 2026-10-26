@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { FilterNode, SearchQuery } from '@aleph/shared'
-import { HOME, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
+import { FILM, HOME, MENTION, PERSON, PROJECT, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -53,13 +53,22 @@ describe('the search thread', () => {
       indexPath: join(dir, DB_FILENAME),
     })
     try {
-      expect(await runs.run(TASKS, 50)).toEqual(await here(TASKS, 50))
+      expect(await runs.run(TASKS, 50, null)).toEqual(await here(TASKS, 50))
       addTag(ctx, STEP, 'task')
-      const after = await runs.run(TASKS, 50)
+      const after = await runs.run(TASKS, 50, null)
       expect(after).toEqual(await here(TASKS, 50))
       expect(after?.map(m => m.id)).toContain(STEP)
       const field: FilterNode = { kind: 'property', key: 'status', op: 'exists', values: [] }
-      expect(await runs.run(field, 50)).toEqual(await here(field, 50))
+      expect(await runs.run(field, 50, null)).toEqual(await here(field, 50))
+      // A query by meaning comes with its pool, keyed by its own clauses (P5):
+      // the thread has no semantic index, and matches the pool it is given.
+      const pool = [PROJECT, PERSON, MENTION, FILM].map((blockId, i) => ({ blockId, score: 1 - i / 10 }))
+      const byMeaning: Ctx = { ...ctx, semantic: { pool: async () => pool } as unknown as NonNullable<Ctx['semantic']> }
+      const ranked: FilterNode = { kind: 'any', children: [{ kind: 'meaning', text: 'rows', count: 4 }, TASKS] }
+      const compiled = (await compileQuery(byMeaning, structuredClone(ranked)))!
+      const thread = await runs.run(compiled.filter, 50, compiled.meaning)
+      expect(thread).toEqual(matchBlocks(ctx, compiled, new Set(), 50, { kept: true }))
+      expect(thread!.length).toBeGreaterThan((await here(TASKS, 50)).length)
     } finally {
       runs.stop()
     }

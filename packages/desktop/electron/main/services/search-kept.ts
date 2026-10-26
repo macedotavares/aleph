@@ -14,33 +14,38 @@
 // (`take`): the blocks it names, by one statement a query over those blocks
 // alone. A query is reached by a node its changed blocks relate to, when it
 // needs one (§4's keys), by a changed block it holds, which reaches every
-// row that leaves, and otherwise always. A query whose clauses read past a
-// block or the clock runs whole at its next ask, on the search thread
-// (`search-runs.ts`), and so does one whose fields or tags changed whole.
+// row that leaves, and otherwise always. A query whose clauses read the
+// clock runs whole at its next ask, on the search thread (`search-runs.ts`),
+// and so does one whose fields or tags changed whole, one past a block whose
+// block a write changed (P5, docs/plans/p5-every-search-node-kept.md, §2),
+// and one by meaning whose pool a semantic pass changed (`byMeaning`, §3).
 //
 // `take` also names the search nodes to read again: those whose results
 // changed or hold a block that did, now, and those whose query no re-test
-// keeps, or ranks by meaning, once writing pauses; `midnight` names those
-// whose query reads the clock. `search-kept.test.ts`
-// holds what is kept to a whole run after every write of a random walk.
+// keeps once writing pauses; `midnight` names those whose query reads the
+// clock. `search-kept.test.ts` holds what is kept to a whole run after every
+// write of a random walk.
 
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
-import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest, meaningTexts, readsClock } from '@aleph/shared'
+import { DAYS_BLOCK_ID, isThisNode, keptByRetest, meaningTexts, readsClock } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { liveAmong } from './library-filing.js'
 import {
   ABOVE_SQL,
-  comesBefore,
+  MEANING_POOL_LIMIT,
   compileQuery,
   matchBlocks,
+  meaningCut,
   namedNodes,
+  orderOf,
   retestBlocks,
   searchLimit,
   searchNodeAndAbove,
   thisNodesOf,
   type CompiledQuery,
+  type MeaningResolution,
   type SearchMatch,
 } from './search.js'
 
@@ -65,9 +70,10 @@ export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'plac
 
 /**
  * A query run whole by its blocks' own rows, its nodes named, off the main
- * process (`search-runs.ts`); null when it can't be.
+ * process (`search-runs.ts`), with the pools its clauses by meaning resolved
+ * to; null when it can't be.
  */
-export type WholeRuns = (filter: FilterNode, limit: number) => Promise<SearchMatch[] | null>
+export type WholeRuns = (filter: FilterNode, limit: number, meaning: MeaningResolution | null) => Promise<SearchMatch[] | null>
 
 /** The search nodes a change set's writes name: to read again now, and once writing pauses. */
 export interface NamedNodes {
@@ -82,6 +88,8 @@ interface Running {
   again: boolean
   /** What the query reads past the blocks it lists. */
   past: PastReads | null
+  /** The texts its clauses by meaning ask for. */
+  texts: readonly string[]
   done: Promise<Kept | 'nothing' | null>
 }
 
@@ -110,6 +118,10 @@ interface Kept {
   window: number
   /** In the query's order: every match ordered at or before the last one, up to its window. */
   matches: SearchMatch[]
+  /** Whether a match comes before another: the newest edit first, or closest first by meaning. */
+  order: (a: SearchMatch, b: SearchMatch) => boolean
+  /** The texts its clauses by meaning ask for, whose pools a semantic pass can change (P5, §3). */
+  texts: readonly string[]
   /** More matches lie past the last one held. */
   full: boolean
   /** Writes came that no re-test keeps it through: it runs whole at its next ask. */
@@ -141,8 +153,6 @@ export class SearchKeeper {
   /** The search nodes asked for each query, and each node's query, by key. */
   private readonly nodesOf = new Map<string, Set<string>>()
   private readonly keyOf = new Map<string, string>()
-  /** The search nodes whose query ranks by meaning, which runs whole at every ask, and the texts its clauses ask for. */
-  private readonly ranked = new Map<string, readonly string[]>()
   /**
    * Each asking node and the blocks above it at its last ask, both ways: a
    * move above a node changes what it never lists, and its "this node".
@@ -170,17 +180,16 @@ export class SearchKeeper {
 
   /**
    * The node's results, as its query lists them, kept current; null for a
-   * query to run whole: one by meaning, which the vectors rank, or a node
-   * whose list even a wider window can't fill.
+   * node with no query, or one whose list even a wider window can't fill.
+   * A query by meaning lists as many as its root clause's count at most.
    */
   async ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null> {
     const filter = thisNodesOf(ctx, nodeId, query).filter
-    if (filter === null || filter === undefined || holdsMeaningClause(filter)) {
+    if (filter === null || filter === undefined) {
       this.register(nodeId, null)
-      if (filter !== null && filter !== undefined) this.ranked.set(nodeId, meaningTexts(filter))
       return null
     }
-    const limit = searchLimit(query)
+    const limit = Math.min(searchLimit(query), meaningCut(filter) ?? Infinity)
     const key = `${limit} ${JSON.stringify(filter)}`
     this.register(nodeId, key)
     const above = searchNodeAndAbove(ctx, nodeId)
@@ -208,13 +217,22 @@ export class SearchKeeper {
   }
 
   /**
-   * The search nodes whose clauses by meaning ask for one of `texts`: a
-   * semantic pass changed their pool (EA9, docs/plans/ea9-semantic-index-by-change.md, §4).
+   * A semantic pass changed the pools of `texts` (EA9,
+   * docs/plans/ea9-semantic-index-by-change.md, §4): each kept query whose
+   * clauses by meaning ask for one runs whole at its next ask, a run out
+   * runs again, and their search nodes are named (P5, §3).
    */
   byMeaning(texts: readonly string[]): string[] {
     if (texts.length === 0) return []
     const asked = new Set(texts)
-    return [...this.ranked].filter(([, mine]) => mine.some((text) => asked.has(text))).map(([node]) => node)
+    const nodes = new Set<string>()
+    for (const kept of this.kept.values()) {
+      if (!kept.texts.some((text) => asked.has(text))) continue
+      if (!kept.stale) this.unindex(kept, true)
+      this.name(kept, nodes)
+    }
+    for (const running of this.running.values()) if (running.texts.some((text) => asked.has(text))) running.again = true
+    return [...nodes]
   }
 
   /**
@@ -233,8 +251,8 @@ export class SearchKeeper {
     // A search node whose question or view changed, or whose rows did; and
     // one below a block that moved, whose "this node" and what it never
     // lists move with it.
-    for (const id of changes.queries) if (this.keyOf.has(id) || this.ranked.has(id)) now.add(id)
-    for (const id of changes.lists) if (id !== null && (this.keyOf.has(id) || this.ranked.has(id))) now.add(id)
+    for (const id of changes.queries) if (this.keyOf.has(id)) now.add(id)
+    for (const id of changes.lists) if (id !== null && this.keyOf.has(id)) now.add(id)
     for (const id of changes.places) for (const node of this.nodesBelow.get(id) ?? []) now.add(node)
     const definitions = changes.globals.includes('definitions')
     const tagSettings = changes.globals.includes('tag-settings')
@@ -267,7 +285,6 @@ export class SearchKeeper {
         this.name(kept, now)
       }
     }
-    for (const node of this.ranked.keys()) later.add(node)
     for (const running of this.running.values()) {
       if (definitions || tagSettings) running.again = true
       // What it reads past its blocks changed while it ran: a run again.
@@ -337,7 +354,6 @@ export class SearchKeeper {
 
   /** The node asks for the query `key`, or for none it keeps. */
   private register(nodeId: string, key: string | null): void {
-    this.ranked.delete(nodeId)
     const was = this.keyOf.get(nodeId)
     if (was === key) return
     if (was !== undefined) dropFrom(this.nodesOf, was, nodeId)
@@ -375,21 +391,28 @@ export class SearchKeeper {
     const out = this.running.get(key)
     if (out !== undefined) return out.done
     const generation = this.generation
-    const running: Running = { since: new Set(), again: false, past: pastReadsOf(filter), done: Promise.resolve(null) }
+    const running: Running = { since: new Set(), again: false, past: pastReadsOf(filter), texts: meaningTexts(filter), done: Promise.resolve(null) }
     running.done = (async (): Promise<Kept | 'nothing' | null> => {
       try {
         for (let tries = 0; tries < 3; tries++) {
           running.since.clear()
           running.again = false
+          // A clause by meaning asks the worker for its pool, which it keeps.
           const compiled = await compileQuery(ctx, structuredClone(filter))
           if (compiled === null) return 'nothing'
+          // A query by meaning ranks by score: every match of its pool is
+          // read, put in that order, and its window kept.
+          const { meaning } = compiled
+          const fetch = meaning === null ? window : Math.max(window, MEANING_POOL_LIMIT)
           const matches =
             this.runs === null
-              ? matchBlocks(ctx, compiled, new Set(), window, { kept: true })
-              : await this.runs(filter, window)
+              ? matchBlocks(ctx, compiled, new Set(), fetch, { kept: true })
+              : await this.runs(compiled.filter, fetch, meaning)
           if (matches === null || generation !== this.generation) return null
           if (running.again) continue
-          const kept = this.keep(key, compiled, limit, window, matches)
+          const order = orderOf(meaning)
+          const ordered = meaning === null ? matches : [...matches].sort((a, b) => (order(a, b) ? -1 : order(b, a) ? 1 : 0))
+          const kept = this.keep(key, compiled, limit, window, ordered.slice(0, window), matches.length >= fetch || ordered.length > window)
           if (running.since.size > 0) {
             if (kept.retest) this.retest(ctx, kept, [...running.since])
             else this.unindex(kept, true)
@@ -405,7 +428,7 @@ export class SearchKeeper {
     return running.done
   }
 
-  private keep(key: string, compiled: CompiledQuery, limit: number, window: number, matches: SearchMatch[]): Kept {
+  private keep(key: string, compiled: CompiledQuery, limit: number, window: number, matches: SearchMatch[], full: boolean): Kept {
     const old = this.kept.get(key)
     if (old !== undefined) this.unkeep(old)
     const retest = keptByRetest(compiled.filter)
@@ -415,7 +438,9 @@ export class SearchKeeper {
       limit,
       window,
       matches,
-      full: matches.length >= window,
+      order: orderOf(compiled.meaning),
+      texts: meaningTexts(compiled.filter),
+      full,
       stale: false,
       anchors: retest ? anchorsOf(compiled.filter) : null,
       retest,
@@ -469,10 +494,10 @@ export class SearchKeeper {
       else if (!now.has(m.id)) left = true
     }
     for (const m of now.values()) {
-      if (kept.full && last !== undefined && comesBefore(last, m)) continue
+      if (kept.full && last !== undefined && kept.order(last, m)) continue
       matches.push(m)
     }
-    matches.sort((a, b) => (comesBefore(a, b) ? -1 : comesBefore(b, a) ? 1 : 0))
+    matches.sort((a, b) => (kept.order(a, b) ? -1 : kept.order(b, a) ? 1 : 0))
     const before = kept.matches
     for (const m of before) dropFrom(this.byMatch, m.id, kept)
     kept.full = kept.full || matches.length > kept.window

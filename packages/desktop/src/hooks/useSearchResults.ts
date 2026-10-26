@@ -147,7 +147,7 @@ export function useSearchResults(
   // The window's check reads the results again once a landing settles
   // (EA6): a change set that should have named the node shows here. Not
   // while rows are held under the hand, nor for a query the main process
-  // names once writing pauses, or one by meaning, which the passes refresh.
+  // names once writing pauses, one that reads the clock.
   useShownCheck(
     query !== null && !loading && held.current.size === 0 && query.filter !== null && query.filter !== undefined && keptByRetest(query.filter)
       ? `the results of the search node ${blockId}`

@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { FilterNode, SearchQuery } from '@aleph/shared'
+import type { FilterNode, SearchQuery, SemanticHit } from '@aleph/shared'
 import { DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
@@ -82,7 +82,35 @@ const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefin
   ['linked from the lunch', { kind: 'relation', relation: 'linked-from', target: MENTION }],
   ['done under the project', { kind: 'all', children: [{ kind: 'relation', relation: 'descendant-of', target: PROJECT }, { kind: 'task', state: 'done' }] }],
   ['under the project', { kind: 'relation', relation: 'descendant-of', target: PROJECT }],
+  // By meaning (P5): kept with the pool it ran with, run whole when a pass
+  // names its text.
+  ['by meaning, three', { kind: 'meaning', text: 'rows', count: 3 }],
+  ['tasks by meaning', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'meaning', text: 'tasks' }] }],
+  ['by meaning or open', { kind: 'any', children: [{ kind: 'meaning', text: 'rows', count: 2 }, { kind: 'task', state: 'todo' }] }, 4],
+  ['by meaning, two at most', { kind: 'meaning', text: 'tasks' }, 2],
 ]
+
+/** The texts the queries by meaning ask for. */
+const TEXTS = ['rows', 'tasks']
+
+/** A stand-in for a vector's closeness: a fixed number for a text and a block. */
+function closeness(text: string, id: string): number {
+  let h = 2166136261
+  for (const c of `${text}:${id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return (h >>> 0) / 2 ** 32
+}
+
+/**
+ * The semantic index as a pass leaves it: each text's pool, the eight blocks
+ * out of the Trash it scores highest. It changes at a pass alone, as the
+ * worker's kept pools do.
+ */
+function passOver(db: Database): Map<string, SemanticHit[]> {
+  const ids = db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[]
+  return new Map(
+    TEXTS.map((text) => [text, ids.map((blockId) => ({ blockId, score: closeness(text, blockId) })).sort((a, b) => b.score - a.score).slice(0, 8)]),
+  )
+}
 
 /** The fixture's part-of field, made in each session with a chain of parts under Home, each part of the one before. */
 let PART_OF = ''
@@ -91,7 +119,13 @@ const partOfValue = (ctx: Ctx, holder: string, whole: string) =>
   addPropertyValue(ctx, { id: fieldRowId(holder, PART_OF), blockId: holder, propertyId: PART_OF }, 'a part', whole)
 
 /** The index as a session holds it, its search results kept as the change sets come. */
-function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; parts: string[]; check: (label: string) => Promise<void> } {
+function session(): {
+  ctx: Ctx
+  nodes: Array<[string, string, SearchQuery]>
+  parts: string[]
+  pass: () => void
+  check: (label: string) => Promise<void>
+} {
   const writer = new OrgWriter(db)
   writer.install()
   writer.render()
@@ -101,8 +135,17 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; par
   changes.install()
   // A move of more than three rows runs a Descendant of whole.
   const searches = new SearchKeeper({ margin: 2, movedRows: 3 })
-  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+  let pools = passOver(db)
+  const semantic = { pool: async (text: string, limit: number) => (pools.get(text) ?? []).slice(0, limit) } as unknown as NonNullable<Ctx['semantic']>
+  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData(), semantic }
   const ctx: Ctx = { ...whole, searches }
+  // A semantic pass: the pools as the index stands now, and the nodes whose
+  // texts it names, which the session sends as a change set of their own.
+  const passed = new Set<string>()
+  const pass = () => {
+    pools = passOver(db)
+    for (const node of searches.byMeaning(TEXTS)) passed.add(node)
+  }
   PART_OF = createPropertyDefinition(ctx, 'part of', 'node', false).id
   updatePropertyDefinition(ctx, PART_OF, { partOf: true })
   const parts = ['A whole', 'A part', 'A part of a part', 'A last part'].map((text) => createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME)).block.id)
@@ -128,7 +171,8 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; par
   const check = async (label: string) => {
     const body = changes.drain()
     const named = body === null ? { now: [], later: [] } : searches.take(ctx, body)
-    const told = new Set([...named.now, ...named.later])
+    const told = new Set([...named.now, ...named.later, ...passed])
+    passed.clear()
     if (body !== null) {
       const c = mergeChanges([{ ...body, seq: 0, from: [] }])
       const rows = new Set([...c.blocks, ...c.tags, ...c.places, ...c.refs, ...c.fields, ...[...c.lists].filter(k => k !== 'null')])
@@ -150,7 +194,7 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; par
     }
     expect(misses.join('\n'), label).toBe('')
   }
-  return { ctx, nodes, parts, check }
+  return { ctx, nodes, parts, pass, check }
 }
 
 describe('a search node\'s kept results', () => {
@@ -207,17 +251,24 @@ describe('a search node\'s kept results', () => {
     expect(retests).toBe(0)
   })
 
-  it('finds the nodes whose clause by meaning asks for a text a semantic pass named (EA9)', async () => {
-    const ctx: Ctx = { db, requestOrgSync: () => {} }
+  it('keep a query by meaning with its pool, until a semantic pass names its text (P5)', async () => {
+    let pool: SemanticHit[] = [PROJECT, PERSON, STEP].map((blockId, i) => ({ blockId, score: 0.9 - i / 10 }))
+    const semantic = { pool: async () => pool } as unknown as NonNullable<Ctx['semantic']>
+    const ctx: Ctx = { db, requestOrgSync: () => {}, semantic }
     const keeper = new SearchKeeper()
     const node = createBlock(ctx, 'By meaning', null, HOME, positionAfterLast(db, HOME)).block.id
     const other = createBlock(ctx, 'Tagged and by meaning', null, HOME, positionAfterLast(db, HOME)).block.id
-    expect(await keeper.ids(ctx, node, { filter: { kind: 'meaning', text: ' travel ' } })).toBeNull()
+    const travel: SearchQuery = { filter: { kind: 'meaning', text: 'travel', count: 2 } }
+    expect(await keeper.ids(ctx, node, travel)).toEqual([PROJECT, PERSON])
     const both: FilterNode = { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'meaning', text: 'cooking' }] }
-    expect(await keeper.ids(ctx, other, { filter: both })).toBeNull()
-    expect(keeper.byMeaning(['travel'])).toEqual([node])
-    expect(keeper.byMeaning(['cooking', 'travel']).sort()).toEqual([node, other].sort())
+    expect(await keeper.ids(ctx, other, { filter: both })).toEqual([])
+    // The pool changes at a pass alone: until one names the text, the list stands.
+    pool = [STEP, PERSON].map((blockId, i) => ({ blockId, score: 0.9 - i / 10 }))
+    expect(await keeper.ids(ctx, node, travel)).toEqual([PROJECT, PERSON])
     expect(keeper.byMeaning(['gardening'])).toEqual([])
+    expect(keeper.byMeaning(['travel'])).toEqual([node])
+    expect(await keeper.ids(ctx, node, travel)).toEqual([STEP, PERSON])
+    expect(keeper.byMeaning(['cooking', 'travel']).sort()).toEqual([node, other].sort())
     // A query that no longer ranks by meaning leaves.
     expect(await keeper.ids(ctx, node, { filter: { kind: 'tag', op: 'has-any', tags: ['task'] } })).not.toBeNull()
     expect(keeper.byMeaning(['travel'])).toEqual([])
@@ -251,7 +302,7 @@ describe('a search node\'s kept results', () => {
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follow a random walk of ${STEPS} steps`, async () => {
-    const { ctx, nodes, parts, check } = session()
+    const { ctx, nodes, parts, pass, check } = session()
     await check('asked')
     const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x5ea8))
     const { ops, at, pick } = walkOps(ctx, random)
@@ -266,6 +317,8 @@ describe('a search node\'s kept results', () => {
       () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
       () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
       () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by']) }),
+      // A semantic pass over what the writes changed (P5).
+      pass,
       // A chain of parts joined or cut (P5).
       () => partOfValue(ctx, pick([...parts, ...live()]), pick([...parts, ...parts, ...live()])),
       () => {

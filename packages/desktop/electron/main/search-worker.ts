@@ -8,7 +8,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import type { FilterNode } from '@aleph/shared'
-import { compileQuery, matchBlocks } from './services/search.js'
+import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
 import type { SearchRunReply, SearchRunsRequest } from './services/search-runs.js'
 
 const { indexPath } = workerData as { indexPath: string }
@@ -19,7 +19,7 @@ const port = parentPort!
 port.on('message', (message: SearchRunsRequest) => {
   switch (message.type) {
     case 'run':
-      void run(message.id, message.filter, message.limit)
+      void run(message.id, message.filter, message.limit, message.meaning)
       break
     case 'reopen':
       db.close()
@@ -28,11 +28,12 @@ port.on('message', (message: SearchRunsRequest) => {
   }
 })
 
-async function run(id: number, filter: FilterNode, limit: number): Promise<void> {
+async function run(id: number, filter: FilterNode, limit: number, meaning: MeaningResolution | null): Promise<void> {
   const reply = (answer: SearchRunReply) => port.postMessage(answer)
   try {
+    // The thread has no semantic index: a clause by meaning comes with its pool.
     const ctx = { db, requestOrgSync: () => {} }
-    const compiled = await compileQuery(ctx, filter)
+    const compiled = await compileQuery(ctx, filter, { meaning })
     reply({ id, matches: compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { kept: true }) })
   } catch (err) {
     reply({ id, error: err instanceof Error ? err.message : String(err) })

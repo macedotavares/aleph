@@ -9,11 +9,15 @@
 import { Worker } from 'node:worker_threads'
 import type { FilterNode } from '@aleph/shared'
 import { auditSend } from '../audit.js'
-import type { SearchMatch } from './search.js'
+import type { MeaningResolution, SearchMatch } from './search.js'
 
-/** What the main process asks of the thread. */
+/**
+ * What the main process asks of the thread. A run's `meaning` holds the
+ * pools of its clauses by meaning, keyed by the clauses of `filter` itself:
+ * sent in one message, they stay the same objects there.
+ */
 export type SearchRunsRequest =
-  | { type: 'run'; id: number; filter: FilterNode; limit: number }
+  | { type: 'run'; id: number; filter: FilterNode; limit: number; meaning: MeaningResolution | null }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -26,7 +30,7 @@ export interface SearchRunReply {
 
 export interface SearchRuns {
   /** `filter` run whole as the kept results hold it, its nodes already named; null when the thread can't. */
-  run(filter: FilterNode, limit: number): Promise<SearchMatch[] | null>
+  run(filter: FilterNode, limit: number, meaning: MeaningResolution | null): Promise<SearchMatch[] | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void
   stop(): void
@@ -67,11 +71,11 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
   }
 
   return {
-    run(filter, limit) {
+    run(filter, limit, meaning) {
       const thread = start()
       if (thread === null) return Promise.resolve(null)
       const id = nextId++
-      const message: SearchRunsRequest = { type: 'run', id, filter, limit }
+      const message: SearchRunsRequest = { type: 'run', id, filter, limit, meaning }
       auditSend('search:run', message)
       return new Promise((resolve) => {
         waiting.set(id, (reply) => {

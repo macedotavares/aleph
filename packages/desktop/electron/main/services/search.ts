@@ -326,7 +326,7 @@ const marks = (values: readonly unknown[]) => values.map(() => '?').join(', ')
 // ---------------------------------------------------------------------------
 
 /** The candidate pool a meaning clause asks the worker for. */
-const MEANING_POOL_LIMIT = 1000
+export const MEANING_POOL_LIMIT = 1000
 
 /** What the pre-pass resolved: per clause the ids its SQL admits, per
  * matched block its score (the best, when clauses overlap), and the
@@ -343,6 +343,36 @@ function meaningCount(node: Extract<FilterNode, { kind: 'meaning' }>): number {
   const raw = node.count ?? MEANING_DEFAULT_COUNT
   if (!Number.isFinite(raw)) return MEANING_DEFAULT_COUNT
   return Math.min(Math.max(Math.floor(raw), 1), MEANING_POOL_LIMIT)
+}
+
+/**
+ * The tightest count among a query's clauses by meaning at its root (the
+ * root itself, or a child of a root All), which cuts its list once the other
+ * clauses have filtered: the resolution's `rootCount`, read from the query
+ * alone. Null with none there.
+ */
+export function meaningCut(root: FilterNode): number | null {
+  type MeaningNode = Extract<FilterNode, { kind: 'meaning' }>
+  const atRoot: MeaningNode[] =
+    root.kind === 'meaning' ? [root] : root.kind === 'all' ? root.children.filter((c): c is MeaningNode => c.kind === 'meaning') : []
+  return atRoot.length === 0 ? null : Math.min(...atRoot.map(meaningCount))
+}
+
+/**
+ * Whether a match comes before another in a query's order: the newest edit
+ * first; for a query by meaning, its scored matches first, closest first,
+ * and the rest after them, newest edit first (S4).
+ */
+export function orderOf(meaning: MeaningResolution | null): (a: SearchMatch, b: SearchMatch) => boolean {
+  if (meaning === null) return comesBefore
+  const { scores } = meaning
+  return (a, b) => {
+    const sa = scores.get(a.id)
+    const sb = scores.get(b.id)
+    if (sa !== undefined && sb !== undefined) return sa !== sb ? sa > sb : comesBefore(a, b)
+    if (sa !== undefined || sb !== undefined) return sa !== undefined
+    return comesBefore(a, b)
+  }
 }
 
 /**
@@ -1279,7 +1309,11 @@ export interface CompiledQuery {
  * `filter` made ready to run, or null for one that matches nothing. Its
  * property keys are resolved in place.
  */
-export async function compileQuery(ctx: Ctx, filter: FilterNode | null | undefined): Promise<CompiledQuery | null> {
+export async function compileQuery(
+  ctx: Ctx,
+  filter: FilterNode | null | undefined,
+  given?: { meaning: MeaningResolution | null },
+): Promise<CompiledQuery | null> {
   // No filter or an empty filter group → no results. Without this, an
   // empty AST translates to `1=1` and the search node would surface every
   // block in the workspace, which made newly-created search nodes look
@@ -1296,8 +1330,9 @@ export async function compileQuery(ctx: Ctx, filter: FilterNode | null | undefin
   }
 
   // Meaning clauses resolve against the semantic index before the SQL
-  // runs; every other query skips the round-trip.
-  const meaning = await resolveMeaningClauses(ctx, filter)
+  // runs; every other query skips the round-trip. A run on the search
+  // thread is given the pools the main process resolved (P5).
+  const meaning = given !== undefined ? given.meaning : await resolveMeaningClauses(ctx, filter)
 
   // The kept counts the planner and In more than one place read (EA8).
   settleCounts(ctx.db)
@@ -1553,22 +1588,11 @@ async function matchSearchQuery(
   const { meaning } = compiled
   const limit = searchLimit(query)
   // With a meaning clause the score decides the final order and the window
-  // cuts last, so the SQL fetches up to the cap and the cut lands below.
-  const matches = matchBlocks(ctx, compiled, searchNodeAndAbove(ctx, blockId), meaning === null ? limit : 1000)
-  const results = searchRows(ctx, matches.map(m => m.id))
-
-  if (meaning === null) return results
-
-  // A ranked criterion ranks its results: scored rows first, closest
-  // first; the rest keep the SQL's newest-edit order (the sort is stable).
-  results.sort((x, y) => {
-    const sx = meaning.scores.get(x.block.id)
-    const sy = meaning.scores.get(y.block.id)
-    if (sx !== undefined && sy !== undefined) return sy - sx
-    if (sx !== undefined) return -1
-    if (sy !== undefined) return 1
-    return 0
-  })
-  const cut = Math.min(limit, meaning.rootCount ?? limit)
-  return results.slice(0, cut)
+  // cuts last, so the SQL fetches the whole pool, and the cut lands before
+  // any row is read (P5).
+  const matches = matchBlocks(ctx, compiled, searchNodeAndAbove(ctx, blockId), meaning === null ? limit : MEANING_POOL_LIMIT)
+  if (meaning === null) return searchRows(ctx, matches.map((m) => m.id))
+  const order = orderOf(meaning)
+  const ranked = [...matches].sort((a, b) => (order(a, b) ? -1 : order(b, a) ? 1 : 0))
+  return searchRows(ctx, ranked.slice(0, Math.min(limit, meaning.rootCount ?? limit)).map((m) => m.id))
 }

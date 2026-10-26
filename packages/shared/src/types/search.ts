@@ -266,8 +266,9 @@ export function holdsMeaningClause(node: FilterNode): boolean {
  * relation that reads past a block (its descendants, its ancestors, another
  * block's links, a chain of parts) is kept too, run whole when a write
  * changes what it reads of the block it names (P5,
- * docs/plans/p5-every-search-node-kept.md). One that reads the clock or the
- * vectors runs whole, and its search nodes are named once writing pauses.
+ * docs/plans/p5-every-search-node-kept.md); one by meaning too, its pool as
+ * it ran, and run whole when a semantic pass names its text. One that reads
+ * the clock runs whole, and its search nodes are named once writing pauses.
  */
 export function keptByRetest(node: FilterNode): boolean {
   switch (node.kind) {
@@ -277,7 +278,6 @@ export function keptByRetest(node: FilterNode): boolean {
     case 'not':
       return keptByRetest(node.child)
     case 'meaning':
-      return false
     case 'relation':
       return true
     case 'time':

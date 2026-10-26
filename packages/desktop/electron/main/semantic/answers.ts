@@ -3,9 +3,9 @@
 // change (EA9, docs/plans/ea9-semantic-index-by-change.md, §4): the window
 // reads one again when a pass names it, where it read Related at every pause
 // and polled the index's status for the clauses. A clause's pool no pass has
-// named since is answered as kept: a search node by meaning runs whole after
-// every pause in the writes (EA8), and asked the model for its text each
-// time, 40 nodes 1.6 s of the worker at 100k.
+// named since is answered as kept: a search node by meaning ran whole after
+// every pause in the writes (EA8, until P5 kept it), and asked the model for
+// its text each time, 40 nodes 1.6 s of the worker at 100k.
 
 import type { SemanticHit } from '@aleph/shared'
 

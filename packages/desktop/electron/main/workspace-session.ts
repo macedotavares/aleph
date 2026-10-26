@@ -315,7 +315,7 @@ export function createWorkspaceSession(
     changes.install()
     // And kept in every search node's results, before any window hears of
     // them (EA8, docs/plans/ea8-search-kept-current.md).
-    const searches = new SearchKeeper({ runs: searchRuns === null ? null : (filter, limit) => searchRuns.run(filter, limit) })
+    const searches = new SearchKeeper({ runs: searchRuns === null ? null : (filter, limit, meaning) => searchRuns.run(filter, limit, meaning) })
     // Each change set names the search nodes whose results changed, and
     // the phone's snapshot hears them; a node whose query no re-test keeps
     // is named once writing pauses, in a change set of its own.
