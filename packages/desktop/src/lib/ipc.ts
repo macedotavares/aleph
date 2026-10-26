@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -249,6 +249,7 @@ const BATCHED = new Set([
   'get_tag_schema',
   'is_block_trashed',
   'child_tags_under',
+  'child_places',
   'preview_outline_edit',
 ])
 interface Queued {
@@ -781,6 +782,11 @@ export async function movePlacement(
 /** The lists under `parentIds` as they would read after `edit`, which the main process rolls back (P4, read ahead); null when refused. */
 export async function previewOutlineEdit(edit: OutlineEdit, parentIds: Array<string | null>): Promise<BlockWithPlacement[][] | null> {
   return invoke<BlockWithPlacement[][] | null>('preview_outline_edit', { edit, parentIds })
+}
+
+/** Every live row under a block, whatever its view leaves out of its list: what a merge moves. */
+export async function childPlaces(parentId: string): Promise<ChildPlace[]> {
+  return invoke<ChildPlace[]>('child_places', { parentId })
 }
 
 /** What a row made under each block takes: the child tags of its tags (P4, read ahead for Enter). */

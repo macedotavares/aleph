@@ -168,6 +168,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_clippings_tag: on('tagId'),
   get_tag_child_tag: READ,
   child_tags_under: READ,
+  child_places: READ,
   set_tag_child_tag: on('tagId'),
   get_tag_extends: READ,
   set_tag_extends: on('tagId'),

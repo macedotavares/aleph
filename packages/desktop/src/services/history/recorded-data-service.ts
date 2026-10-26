@@ -238,6 +238,9 @@ export class RecordedLocalDataService implements LocalDataService {
   applyOutlineEdit(edit: OutlineEdit) {
     return this.raw.applyOutlineEdit(edit)
   }
+  childPlaces(parentId: string) {
+    return this.raw.childPlaces(parentId)
+  }
   childTagsUnder(ids: string[]) {
     return this.raw.childTagsUnder(ids)
   }

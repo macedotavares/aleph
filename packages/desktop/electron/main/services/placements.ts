@@ -24,6 +24,7 @@ import type {
   Block,
   BlockReferences,
   BlockWithPlacement,
+  ChildPlace,
   ClonedInEntry,
   InverseRelation,
   Placement,
@@ -714,6 +715,17 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
  * refreshes every list a structural edit touched together, so they land in
  * one commit (`docs/plans/u3a-one-commit-edits.md`).
  */
+/** Every live row under `parentId`, in your order, whatever its view leaves out of its list. */
+export function childPlaces(ctx: Ctx, parentId: string): ChildPlace[] {
+  return (
+    ctx.db
+      .prepare(
+        'SELECT id, block_id, position FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid',
+      )
+      .all(parentId) as Array<{ id: string; block_id: string; position: string }>
+  ).map((r) => ({ placementId: r.id, blockId: r.block_id, position: r.position }))
+}
+
 export function getChildrenOf(ctx: Ctx, parentIds: (string | null)[]): BlockWithPlacement[][] {
   return parentIds.map((parentId) => getChildren(ctx, parentId))
 }

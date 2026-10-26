@@ -116,6 +116,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
   set_tag_child_tag: (c, x) => tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')),
   // What a row made under each block takes, read ahead for Enter at the key (P4).
+  child_places: (c, x) => placements.childPlaces(c, a(x, 'parentId')),
   child_tags_under: (c, x) => Object.fromEntries(a<string[]>(x, 'ids').map(id => [id, tagChildren.childTagsUnder(c, id)])),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),

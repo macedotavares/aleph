@@ -163,6 +163,17 @@ export interface NodeNames {
   names: string[]
 }
 
+/**
+ * A row under a block as the tree holds it, whatever the block's view shows
+ * (a view that hides done tasks leaves some out of its list): what a merge
+ * moves and the positions it places among.
+ */
+export interface ChildPlace {
+  placementId: string
+  blockId: string
+  position: string
+}
+
 export interface Placement {
   id: string
   blockId: string

@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChildPlace, ClearedTemplateMark, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -146,6 +146,7 @@ export interface LocalDataService {
   applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAnswer>
   /** What a row made under each block takes: the child tags of its tags (P4). */
   childTagsUnder(ids: string[]): Promise<Record<string, string[]>>
+  childPlaces(parentId: string): Promise<ChildPlace[]>
   /** The lists as they would read after an edit, which the main process rolls back (P4, read ahead). */
   previewOutlineEdit(edit: OutlineEdit, parentIds: Array<string | null>): Promise<BlockWithPlacement[][] | null>
   getBlockReferences(
@@ -447,6 +448,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   applyOutlineEdit(edit: OutlineEdit) { return ipc.applyOutlineEdit(edit) }
   childTagsUnder(ids: string[]) { return ipc.childTagsUnder(ids) }
+  childPlaces(parentId: string) { return ipc.childPlaces(parentId) }
   previewOutlineEdit(edit: OutlineEdit, parentIds: Array<string | null>) { return ipc.previewOutlineEdit(edit, parentIds) }
   getBlockReferences(
     blockId: string,

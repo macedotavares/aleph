@@ -561,3 +561,69 @@ test("a search node's Paths puts each result's path above it, in the file, and a
     await ws.close()
   }
 })
+
+/**
+ * Two rows whose views hide their done tasks: Errands, holding one visible
+ * row and one done, under Groceries; and Blank, no text, holding a done
+ * task alone.
+ */
+const HIDING = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Groceries
+${drawer(id(20))}*** Errands
+${drawer(id(21), ':FILTER: hide-done\n')}**** Post office
+${drawer(id(22))}**** DONE Bank
+${drawer(id(23))}*** Before blank
+${drawer(id(24))}***${' '}
+${drawer(id(25), ':FILTER: hide-done\n')}**** DONE Paid the rent
+${drawer(id(26))}`
+
+async function caretAtStart(page: Page, locator: ReturnType<typeof text>): Promise<void> {
+  await locator.click()
+  await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const range = document.createRange()
+    range.setStart(el, 0)
+    range.collapse(true)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+  })
+  await page.waitForTimeout(300)
+}
+
+test('a merge takes the done tasks a view hides with the row, into the row it joins', async () => {
+  const ws = await launchWith(HIDING)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await caretAtStart(page, text(page, 'Errands'))
+    await page.keyboard.press('Backspace')
+    await expect(text(page, 'GroceriesErrands')).toBeVisible()
+    // Bank, done and hidden there, is under the joined row in the file, out of the trash.
+    await page.waitForTimeout(1500)
+    expect(org(ws)).toMatch(/\*\*\* GroceriesErrands\n[^*]*:END:\n\*\*\*\* Post office\n[^*]*:END:\n\*\*\*\* DONE Bank\n/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Backspace on an empty row whose view hides its done tasks keeps the row, with them', async () => {
+  const ws = await launchWith(HIDING)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const blank = row(page, id(25)).locator('.block-editor-input').first()
+    await blank.click()
+    await page.keyboard.press('Backspace')
+    await page.waitForTimeout(600)
+    await expect(row(page, id(25))).toHaveCount(1)
+    // And left with the caret elsewhere, it stays too.
+    await text(page, 'Groceries').click()
+    await page.waitForTimeout(1500)
+    await expect(row(page, id(25))).toHaveCount(1)
+    expect(org(ws)).toContain('**** DONE Paid the rent')
+    expect(org(ws)).toContain(`:ID: ${id(25)}`)
+  } finally {
+    await ws.close()
+  }
+})

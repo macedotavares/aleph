@@ -1348,8 +1348,10 @@ function OutlineItemRow({
       // rendering count so a clone whose other instances were just
       // deleted (references panel, marquee, …) is recognized as a
       // singleton on the very next backspace.
-      // A note is content too: a row holding one is kept.
-      if (liveRenderingCount === 1 && !hasChildren && noteRef.current === '') {
+      // A note is content too: a row holding one is kept. So is a done task
+      // its view hides, which its count leaves out.
+      const holdsHidden = !hasChildren && item.block.view?.hideDone === true && (await localDataService.childPlaces(item.block.id)).length > 0
+      if (liveRenderingCount === 1 && !hasChildren && !holdsHidden && noteRef.current === '') {
         // At the key, from what the window shows (P4): the row to the trash.
         // A wrapper it leaves empty becomes a clone of its node, read ahead
         // (`unwrapAhead`), in the same step.
@@ -1434,14 +1436,15 @@ function OutlineItemRow({
         // The merge trashes this row's block: not one that is held or
         // pointed at anywhere else.
         if (!(await canMergeAway(item.block.id))) { ringRowBell(divRef.current); return }
-        // A closed row its list brought hasn't read its rows: they are read
-        // now, with the rows they go after. A node holds one place under each
+        // The rows it moves, and the rows they go after, read as the tree
+        // holds them, a done task a view hides among them: a merge leaves
+        // none under the row it trashes. A node holds one place under each
         // parent: a row of this one's that stands under the row above
         // already rings the merge before anything is written, where its move
         // refused halfway left the text joined and this row in the trash.
-        const moving = !hasChildren ? [] : readsChildren && !childrenLoading ? children : await localDataService.getChildren(item.block.id)
-        const prevExistingChildren = moving.length === 0 ? [] : (await localDataService.getChildren(prevInfo.blockId)).filter((c) => c.placement.id !== item.placement?.id)
-        if (moving.some((c) => prevExistingChildren.some((p) => p.block.id === c.block.id))) { ringRowBell(divRef.current); return }
+        const moving = await localDataService.childPlaces(item.block.id)
+        const prevExistingChildren = moving.length === 0 ? [] : (await localDataService.childPlaces(prevInfo.blockId)).filter((c) => c.placementId !== item.placement?.id)
+        if (moving.some((c) => prevExistingChildren.some((p) => p.blockId === c.blockId))) { ringRowBell(divRef.current); return }
         const prevContent = serializeEditorDOM(prevInfo.el)
         const mergedContent = joinContent(prevContent, currentContent)
         // Cursor lands at the join in visible-text space, where prev's
@@ -1476,13 +1479,13 @@ function OutlineItemRow({
               const prevPlacementId = prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
               if (prevPlacementId) ensureExpanded(prevPlacementId)
               let lastPos =
-                prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
+                prevExistingChildren[prevExistingChildren.length - 1]?.position ?? null
               for (const child of moving) {
                 const newPos = generateKeyBetween(lastPos, null)
                 await recordMovePlacement(
-                  child.placement.id,
+                  child.placementId,
                   item.block.id,
-                  child.placement.position,
+                  child.position,
                   prevInfo.blockId,
                   newPos,
                 )
@@ -1560,12 +1563,13 @@ function OutlineItemRow({
       // The merge trashes the next row's block: not one that is held or
       // pointed at anywhere else.
       if (!(await canMergeAway(nextInfo.blockId))) { ringRowBell(divRef.current); return }
-      const nextChildren = await localDataService.getChildren(nextInfo.blockId)
-      // A row of the next one's that stands under this row already rings the
-      // merge before anything is written, as above.
+      // Its rows, and the rows they go after, as the tree holds them, a done
+      // task a view hides among them; one that stands under this row already
+      // rings the merge before anything is written, as above.
+      const nextChildren = await localDataService.childPlaces(nextInfo.blockId)
       const nextPlacement = nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
-      const currentExistingChildren = nextChildren.length === 0 ? [] : (await localDataService.getChildren(item.block.id)).filter((c) => c.placement.id !== nextPlacement)
-      if (nextChildren.some((c) => currentExistingChildren.some((p) => p.block.id === c.block.id))) { ringRowBell(divRef.current); return }
+      const currentExistingChildren = nextChildren.length === 0 ? [] : (await localDataService.childPlaces(item.block.id)).filter((c) => c.placementId !== nextPlacement)
+      if (nextChildren.some((c) => currentExistingChildren.some((p) => p.blockId === c.blockId))) { ringRowBell(divRef.current); return }
       const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
       const nextContent = serializeEditorDOM(nextInfo.el)
       const mergedContent = joinContent(currentContent, nextContent)
@@ -1593,13 +1597,13 @@ function OutlineItemRow({
             // This row takes the children, and opens to show them.
             if (item.placement) ensureExpanded(item.placement.id)
             let lastPos =
-              currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
+              currentExistingChildren[currentExistingChildren.length - 1]?.position ?? null
             for (const child of nextChildren) {
               const newPos = generateKeyBetween(lastPos, null)
               await recordMovePlacement(
-                child.placement.id,
+                child.placementId,
                 nextInfo.blockId,
-                child.placement.position,
+                child.position,
                 item.block.id,
                 newPos,
               )
@@ -2934,6 +2938,8 @@ function OutlineItemRow({
       // were just deleted (in the references panel, marquee, …) is
       // correctly recognized as a singleton on the very next blur.
       if (liveRenderingCount > 1 || hasChildren || noteRef.current !== '') return
+      // A done task its view hides is a row too, which its count leaves out.
+      if (item.block.view?.hideDone === true && (await localDataService.childPlaces(item.block.id)).length > 0) return
       // An editor that came up blank by itself, over a block that still has
       // text, is not the user emptying it. Trashing it lost a node's text for
       // good (the pill seed, 2026-09-26).
