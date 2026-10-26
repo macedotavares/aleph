@@ -2191,3 +2191,34 @@ a snapshot holds them (`plans/m4-capture.md`). The contract is held by two
 fixtures in `packages/shared/fixtures/`. The deferred measurements (ten
 writes, cellular, airplane mode, eviction) wait in Diagnostics. showoff
 moved into `iCloud Drive/showoff` the same evening, which ended V2.
+
+## Phase 1, P4 — the instant row move (✅ shipped 2026-10-26)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **P4 between EA7 and EA8** (added 2026-10-26): the instant row move, at
+  the author's answers of 2026-10-25 and 26 (backlog 90279f8a,
+  [`plans/p4-instant-row-move.md`](./plans/p4-instant-row-move.md)). EA6's
+  probe found Tab, Enter and a paste painting only after one to four round
+  trips, 12 to 81 ms; the author's rule of 2026-10-24 has a row's gesture
+  answer at once. Every row gesture paints at its key from the lists the
+  window holds, and the main process's answer confirms it.
+
+What shipped (`docs/plans/p4-instant-row-move.md`, As built and Measured):
+every row gesture computes its edit from the lists the window shows (the
+rules in `@aleph/shared`'s `outline-edits.ts`), lands it in the key's own
+commit, and sends one `apply_outline_edit` call, which the main process
+runs in one transaction through the services that make each write and
+refuses whole when the window's rows were stale; a refused edit travels
+back with the bell. Tab, Shift+Tab, Enter, Shift+Enter, a paste of lines,
+Backspace and Delete, Cmd+Shift+↑/↓, the tick, a selection's Tab and
+Shift+Tab, a drop, a paste of whole rows, Duplicate, and undo and redo of
+each. What the window hasn't read is read ahead when the caret settles: a
+closed row's rows, an emptied wrapper's node, a move into a list a view
+orders. A case a rule can't make exactly keeps the main process's way.
+Measured at four sizes (the plan's Measured): each gesture makes one call
+and paints before its answer; the time from the key to its first commit is
+6 to 14 ms at 6k for Tab, Enter and a merge (3 for the tick), flat to 50k,
+and 14 to 52 ms at 100k, where the probe's day page renders more rows (the
+other years' same day) on every travel. EA6's probe had those commits 12
+to 81 ms after its counters' reset, after one to four round trips.

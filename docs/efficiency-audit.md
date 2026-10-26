@@ -644,15 +644,20 @@ kind of edge.
   643 / 839 / 1,084 / 1,574.
 - **Cmd+Opt+→ renders more since EA6's rest**: 17,487 components where it
   rendered 13,474, at every size, in the same felt time.
-- **A row's structural gestures move it once the main process answers**:
-  Tab makes three calls in turn before its row moves (`isClonePlacement`,
-  the row above's children, `move_placement`), so its first commit comes
-  15 ms after the counters' reset at 6k and 55 ms at 100k; Enter's at 21
-  and 14 ms, a paste's at 26 and 81. The reset's clock takes in the
-  harness's own steps and the key's way through the main process, which
-  the probe tells apart from 767a7a98 on (`input`). Your rule of
-  2026-10-24 has a row's gesture answer in the first frame at every size:
-  filed for you (Performance).
+- **A row's structural gestures move it once the main process answers**
+  (✅ 2026-10-26, P4, [`plans/p4-instant-row-move.md`](./plans/p4-instant-row-move.md),
+  Measured): every row gesture paints from the lists the window holds and
+  sends one call nothing waits for. From the key to the first commit, Tab
+  takes 6 / 9 / 13 / 27 ms at 6k / 25k / 50k / 100k, Enter 14 / 14 / 13 /
+  15, the tick 3 / 6 / 6 / 21, a merge 14 / 14 / 17 / 22. What still grows
+  is the page's rows, below.
+- **A row's gesture renders every row on screen for its travel**: a Tab
+  renders 46 rows at 6k and 84 at 100k over its commits on the probe's
+  day, which shows the same 14 rows at every size and the other years'
+  same day beside them ("A day's page grows with the years", above), and
+  its first commit comes 6 ms after the key at 6k and 27 ms at 100k. Every row on screen renders for a
+  travel (`BlockRowShell`'s layout dependency); a profile of the key's task
+  comes first (filed, Performance).
 - **iCloud and dotted paths**: outl keeps its files undotted because iCloud
   "drops dotted paths during cross-device sync"; the phone reads
   `.aleph/snapshot.json`. To confirm on the phone.

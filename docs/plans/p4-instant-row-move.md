@@ -14,7 +14,7 @@ pastes of whole rows, and undo and redo. No schema change.
 recommended** (at the end): every row gesture, undo and redo included; the
 window's own edits on the lists it holds; a read ahead when the caret
 settles; configuration rows keep today's path, filed (backlog, Performance).
-**Built 2026-10-26** (As built, at the end).
+**Built and measured 2026-10-26** (As built and Measured, at the end).
 
 ## The problem
 
@@ -301,11 +301,11 @@ Answered 2026-10-26, each as recommended.
 
 ## As built (2026-10-26)
 
-Built on main in three commits: a1c6885d (the path, Tab and Shift+Tab, the
-read ahead), the rest of the gestures, and the docs with the probe's
-numbers. The keyboard's gestures and the drops, pastes and undo landed
-together: their rules share one file and one test, so the second PR became
-the same commit.
+Built on main: a1c6885d (the path, Tab and Shift+Tab, the read ahead),
+531d1cbc (every other gesture), 042a58dd and dea6227c (fixes the full suite
+and the probe found), and the docs with the probe's numbers. The keyboard's
+gestures and the drops, pastes and undo landed together: their rules share
+one file and one test, so the second PR became the same commit.
 
 **The path** (§1 to §6), as planned. `apply_outline_edit`
 (`electron/main/services/outline-edit.ts`) runs an edit's ops in one
@@ -390,3 +390,49 @@ facts and times included, and every refusal foreseen; checked over a
 hundred seeds while it was built. `row-facts.test.ts` (`repeats`,
 `dated`), `plain-paste.test.ts`, and `e2e/at-key.spec.ts`: each gesture's
 first frame is its settled outline.
+
+## Measured (2026-10-26)
+
+The probe at 042a58dd (`<size>-p4` in `audit/results/`), with three
+gestures added to its catalogue (three Tabs and three Shift+Tabs pressed
+at once, the tick, a merge). Each cell is the time from the key's event to
+the first commit it causes, in ms (`firstCommit − input`), on the probe's
+day, 14 rows at every size. EA6's run predates the key's stamp, so its
+column counts from the counters' reset, a few ms earlier:
+
+| Gesture | 6k | 25k | 50k | 100k | EA6, from the reset |
+|---|---|---|---|---|---|
+| Tab | 6 | 9 | 13 | 27 | 15 / 12 / 17 / 55 |
+| Shift+Tab | 12 | 11 | 7 | 29 | 25 / 27 / 48 / 35 |
+| Three Tabs at once | 7 | 8 | 41 | 14 | |
+| Three Shift+Tabs at once | 9 | 9 | 13 | 21 | |
+| Enter, a new row | 14 | 14 | 13 | 15 | 21 / 14 / 12 / 14 |
+| The tick | 3 | 6 | 6 | 21 | |
+| A merge | 14 | 14 | 17 | 22 | |
+| A drag's drop | 23 | 22 | 32 | 52 | 51 / 54 / 53 / 67 |
+
+- **Each gesture makes one call, and nothing waits for it.** Every one
+  above sends one `apply_outline_edit` (1.4 to 19 ms of the main process's
+  time, at 6k and 100k) and paints before its answer; `at-key.spec.ts`
+  holds each first frame to the settled outline.
+- **The target is met in part.** The plan asked for the first commit
+  within one frame, 8 ms at 120 Hz, at every size. The tick makes it up to
+  50k (3 to 6 ms), Tab at 6k (6) and the fast Tabs up to 25k (7, 8); Enter,
+  Shift+Tab, a merge and a drop take one to two frames at 6k (12 to
+  23 ms), and at 100k every gesture's first commit comes 14 to 52 ms after
+  its key.
+- **What grows is the page, not the workspace's reads.** The probe's day
+  shows the same 14 rows at every size, and the other years' same day
+  under them (the ledger's To check, "A day's page grows with the years"):
+  a Tab renders 46 rows at 6k, 54, 64 and 84 at 100k, every row on screen
+  rendering for the travel. That is the likeliest cost, to profile before
+  any change (filed, Performance).
+- **The paste fell back in this run.** The probe tags its row just before
+  the paste, and a tag change forgot what rows made under a block take, so
+  the paste's Enter went the main process's way (`create_block`, 16 to
+  88 ms). Fixed after the run (dea6227c, a test in `at-key.spec.ts`); the
+  next run measures it at the key. Undo, redo and delete in the catalogue
+  undo a tag and delete by Cmd+Shift+Backspace, both still the main
+  process's way.
+- **One outlier**: three Tabs at once at 50k came 41 ms after the key, in a
+  run with one 55 ms frame and no long task; 25k and 100k took 8 and 14.
