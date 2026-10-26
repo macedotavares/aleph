@@ -1,4 +1,4 @@
-import type { RelabelReceipt } from '@aleph/shared'
+import type { BlockWithPlacement, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
@@ -30,6 +30,57 @@ class HistoryStore {
 
   setBump(fn: BumpFn) {
     this.bumpFn = fn
+  }
+
+  // How a step made at the key replays at the key (P4, `../outline-edit.ts`).
+  private replayAtKeyFn: ReplayAtKey | null = null
+
+  setReplayAtKey(fn: ReplayAtKey) {
+    this.replayAtKeyFn = fn
+  }
+
+  /**
+   * Undo or redo a step made at the key, at the key: its ops built from its
+   * commands, landed on what the window shows with the rows it kept, and
+   * sent; the text it puts back written into its editors, and the caret put
+   * back. False when the step holds a command the window can't rebuild
+   * exactly (a wrapper, a merge, a relabel, a repeat), or the window can't
+   * land it: the main process's replay then.
+   */
+  private replayedAtKey(batch: Batch, dir: 'undo' | 'redo'): boolean {
+    if (batch.rows === undefined || this.replayAtKeyFn === null) return false
+    const ops = replayOps(batch, dir, Date.now())
+    if (ops === null) return false
+    const landed = this.replayAtKeyFn(ops, batch.rows, batch.primaryBlockId, () => {
+      // Refused: the step goes back where it was.
+      if (dir === 'undo') {
+        this.future = this.future.filter((b) => b !== batch)
+        this.past.push(batch)
+      } else {
+        this.past = this.past.filter((b) => b !== batch)
+        this.future.push(batch)
+      }
+    })
+    if (!landed) return false
+    this.replayCaret = null
+    this.coalescerSuspend?.()
+    try {
+      for (const op of ops) {
+        if (op.kind === 'text') {
+          setBlockDomContent(op.blockId, op.content)
+          this.rebaseTextEditFn(op.blockId, op.content)
+          this.replayCaret = { blockId: op.blockId, offset: changeEnd(op.before, op.content) }
+        } else if (op.kind === 'note') {
+          setNoteDomContent(op.blockId, op.note)
+        }
+      }
+    } finally {
+      this.coalescerResume?.()
+    }
+    this.focusBatch(batch, dir)
+    const touched = touchedBy(batch.commands)
+    requestAnimationFrame(() => markTouched(touched))
+    return true
   }
 
   /**
@@ -303,6 +354,10 @@ class HistoryStore {
       ringRowBell(document.activeElement)
       return
     }
+    if (this.replayedAtKey(batch, 'undo')) {
+      this.future.push(batch)
+      return
+    }
     this.busy = true
     const at = this.reportStep('undo')
     try {
@@ -325,6 +380,10 @@ class HistoryStore {
     }
     if (batch.stale) {
       ringRowBell(document.activeElement)
+      return
+    }
+    if (this.replayedAtKey(batch, 'redo')) {
+      this.past.push(batch)
       return
     }
     this.busy = true
@@ -510,6 +569,75 @@ class HistoryStore {
       sel?.addRange(range)
     })
   }
+}
+
+/** How a step made at the key is replayed at the key (`../outline-edit.ts`'s `replayAtKey`). */
+type ReplayAtKey = (
+  ops: OutlineOp[],
+  rows: ReadonlyMap<string, BlockWithPlacement>,
+  primaryBlockId: string | null,
+  refused: () => void,
+) => boolean
+
+/**
+ * A step made at the key as the ops its undo or redo makes, in order, at
+ * `at`; null when one command is none the window can rebuild exactly: a
+ * wrapper (its node's row is the main process's), a relabel, a repeat, a
+ * row brought back with rows moved into it (a merge's: its kept row counts
+ * them already), a move whose row the step doesn't name.
+ */
+function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] | null {
+  const rows = batch.rows ?? new Map<string, BlockWithPlacement>()
+  const rowOf = (blockId: string) => [...rows.values()].find((r) => r.block.id === blockId)
+  if (batch.commands.some((c) => c.kind === 'trashBlock') && batch.commands.some((c) => c.kind === 'movePlacement')) return null
+  const ops: OutlineOp[] = []
+  for (const c of dir === 'undo' ? [...batch.commands].reverse() : batch.commands) {
+    const undo = dir === 'undo'
+    switch (c.kind) {
+      case 'movePlacement': {
+        if (c.blockId === undefined) return null
+        const [from, to] = undo
+          ? [{ parentId: c.newParentId, position: c.newPos }, { parentId: c.oldParentId, position: c.oldPos }]
+          : [{ parentId: c.oldParentId, position: c.oldPos }, { parentId: c.newParentId, position: c.newPos }]
+        ops.push({ kind: 'move', placementId: c.placementId, blockId: c.blockId, from, to })
+        break
+      }
+      case 'createBlock': {
+        if (c.placementId === undefined || c.parentId === undefined || c.position === undefined) return null
+        if (undo) ops.push({ kind: 'trash', blockId: c.blockId, placementId: c.placementId, parentId: c.parentId })
+        else if (rows.has(c.placementId)) ops.push({ kind: 'restore', blockId: c.blockId, placementId: c.placementId, parentId: c.parentId, position: c.position })
+        else return null
+        break
+      }
+      case 'trashBlock': {
+        const row = rowOf(c.blockId)
+        if (row === undefined) return null
+        const slot = { blockId: c.blockId, placementId: row.placement.id, parentId: row.placement.parentId }
+        ops.push(undo ? { kind: 'restore', ...slot, position: row.placement.position } : { kind: 'trash', ...slot })
+        break
+      }
+      case 'updateBlock': {
+        if ((c.labels?.length ?? 0) > 0 || c.beforeKind !== c.afterKind) return null
+        const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
+        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at })
+        break
+      }
+      case 'setBlockNote': {
+        const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
+        ops.push({ kind: 'note', blockId: c.blockId, note: to, before: from, at })
+        break
+      }
+      case 'setTaskState': {
+        if (c.repeat !== undefined && c.repeat !== null) return null
+        const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
+        ops.push({ kind: 'task', blockId: c.blockId, before: from, after: to, at, ...(undo && c.fields !== undefined ? { fields: c.fields } : {}) })
+        break
+      }
+      default:
+        return null
+    }
+  }
+  return ops
 }
 
 /**

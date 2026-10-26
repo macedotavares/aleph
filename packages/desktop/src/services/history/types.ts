@@ -1,4 +1,4 @@
-import type { PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
+import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -75,6 +75,8 @@ export type Command =
       oldPos: string
       newParentId: string | null
       newPos: string
+      /** The row's block, for a step made at the key, which undo replays at the key too (P4). */
+      blockId?: string
     }
   // `receipt` names the tag's block, when the tag was new, and the Template
   // rows the tag seeded: undo takes them away with the tag. Redo tags again
@@ -305,4 +307,10 @@ export interface Batch {
    * redoing it would revert that edit, so it is dropped when reached.
    */
   stale?: boolean
+  /**
+   * A step made at the key (P4, docs/plans/p4-instant-row-move.md): the rows
+   * it made or took away, by placement, as the window showed them, which its
+   * undo or redo shows again at the key.
+   */
+  rows?: Map<string, BlockWithPlacement>
 }

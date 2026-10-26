@@ -5,11 +5,15 @@
 // (`apply_outline_edit`), and reads the lists back equal to what the window
 // made of them, which the main process's prediction test holds.
 
-import { generateKeyBetween } from 'fractional-indexing'
-import type { BlockWithPlacement } from './types/block.js'
-import type { MoveOp, OutlineEdit, OutlineOp, ReifyOp } from './types/outline-edit.js'
+import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
+import type { Block, BlockWithPlacement, TaskState } from './types/block.js'
+import type { CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
+import { LIBRARY_BLOCK_ID } from './constants/index.js'
+
+/** A whole text that is one file link (`db/links.ts`): a file's row. */
+const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
 
 /** A children list's key, as the window keeps it: the parent's id, or `null` for the roots. */
 export function listKey(parentId: string | null): string {
@@ -28,13 +32,134 @@ export function editableList(row: BlockWithPlacement): boolean {
 }
 
 /**
- * A gesture's edit, with the lists it read that the window may not show: a
- * closed row's, which opens with the row in it. The window lands the edit on
- * what it shows and on these.
+ * A gesture's edit, with the lists it read that the window may not show (a
+ * closed row's, which opens with the row in it) and the rows it makes, by
+ * placement, as the main process will read them back. The window lands the
+ * edit on what it shows and on these.
  */
 export interface KeyEdit {
   edit: OutlineEdit
   lists: Map<string, readonly BlockWithPlacement[]>
+  rows?: Map<string, BlockWithPlacement>
+}
+
+/**
+ * The nodes a text links to, once each and in their order as the links
+ * table lists them (`textLinks`, `batchLinkFacts`): what follows `[[id:` up
+ * to the first `]`.
+ */
+export function idLinks(text: string): string[] {
+  const out = new Set<string>()
+  let pos = 0
+  for (;;) {
+    const at = text.indexOf('[[id:', pos)
+    if (at === -1) break
+    const end = text.indexOf(']', at + 5)
+    if (end === -1) break
+    const target = text.slice(at + 5, end)
+    if (target !== '') out.add(target)
+    pos = end + 1
+  }
+  return [...out].sort()
+}
+
+/**
+ * A row made at the key, as the main process reads it back (`childRows`,
+ * `finishRows`, `attachRowFacts`): one rendering, no clone mark, no rows of
+ * its own, its links tinted by `links` (each node it links to, with its
+ * tags).
+ */
+export function madeRow(op: CreateOp, links: Record<string, string[] | null>): BlockWithPlacement {
+  return {
+    block: laidOut({
+      id: op.blockId,
+      content: op.content,
+      type: contentKind(op.content, null),
+      kind: null,
+      createdAt: op.at,
+      updatedAt: op.at,
+      ...(op.note !== undefined && op.note !== '' ? { note: op.note } : {}),
+      ...(op.task !== null ? { task: op.task } : {}),
+      ...(op.task === 'done' ? { closedAt: op.closedAt ?? op.at } : {}),
+    }),
+    placement: { id: op.placementId, blockId: op.blockId, parentId: op.parentId, position: op.position, createdAt: op.at, isReference: false },
+    placementCount: 1,
+    propValueRefCount: 0,
+    referenceCount: 1,
+    tags: [],
+    ancestors: [],
+    isClone: false,
+    facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links },
+  }
+}
+
+/** Enter in a row (`OutlineItem`'s `handleEnter`), as `splitEdit` takes it. */
+export interface Split {
+  /** The row Enter is pressed in, as its list shows it. */
+  row: BlockWithPlacement
+  /** The list the row is in, in your order. */
+  list: readonly BlockWithPlacement[]
+  /** Its own rows, when they show: the new row goes first among them. */
+  children: readonly BlockWithPlacement[] | null
+  /** The text before the caret, and after it. */
+  head: string
+  tail: string
+  /** The text the row held as the key came: its editor's, saved before the key's write. */
+  before: string
+  /**
+   * Where the new row goes: `above` (Enter at the start, the row's text
+   * staying), `after` it, or `first` among its own rows.
+   */
+  where: 'above' | 'after' | 'first'
+  /** The new row's ids and time, made by the caller. */
+  made: { blockId: string; placementId: string; at: number }
+  /** A task's Enter makes a task (O8). */
+  task: TaskState | null
+}
+
+/**
+ * Enter, at the key: the row keeps its head and a new row takes its tail,
+ * after it or first among its rows; at the row's start, an empty row above.
+ * Null when the window can't make the edit itself: a list a view orders, a
+ * row of another kind, or a link in the tail whose node's tags it doesn't
+ * hold.
+ */
+export function splitEdit(s: Split): KeyEdit | null {
+  const { row, list, where } = s
+  if (row.view !== undefined || (row.block.kind ?? null) !== null) return null
+  if (where === 'first' && (s.children === null || !editableList(row))) return null
+  const at = list.findIndex((r) => r.placement.id === row.placement.id)
+  if (at === -1) return null
+  const position =
+    where === 'above'
+      ? keyBetween(list[at - 1]?.placement.position ?? null, row.placement.position)
+      : where === 'after'
+        ? keyBetween(row.placement.position, list[at + 1]?.placement.position ?? null)
+        : keyBetween(null, s.children![0]?.placement.position ?? null)
+  if (position === null) return null
+  const content = where === 'above' ? '' : s.tail
+  const links: Record<string, string[] | null> = {}
+  for (const id of idLinks(content)) {
+    const tags = row.facts?.links[id]
+    if (tags === undefined) return null
+    links[id] = tags
+  }
+  const create: CreateOp = {
+    kind: 'create',
+    blockId: s.made.blockId,
+    placementId: s.made.placementId,
+    parentId: where === 'first' ? row.block.id : row.placement.parentId,
+    position,
+    content,
+    at: s.made.at,
+    task: s.task,
+  }
+  const ops: OutlineOp[] = []
+  if (where !== 'above' && s.head !== s.before) ops.push({ kind: 'text', blockId: row.block.id, content: s.head, before: s.before, at: s.made.at })
+  ops.push(create)
+  const lists = new Map<string, readonly BlockWithPlacement[]>()
+  if (where === 'first') lists.set(listKey(row.block.id), s.children!)
+  return { edit: { ops }, lists, rows: new Map([[create.placementId, madeRow(create, links)]]) }
 }
 
 /** The wrapper a clone becomes under a Tab, as the window makes it: its id, its text, its time. */
@@ -52,8 +177,8 @@ export interface WrapperMade {
  * one link already is a wrapper as it is (`reifyPlacementToWrapper` hands
  * it back): `wrapper` is `'as-is'`, and the row goes under it.
  * Null when the window can't make the edit itself: a clone with no wrapper
- * made, a list it can't place a row in, rows it hasn't read, or a row in a
- * list a view orders.
+ * made or in a list a view orders, a list it can't place a row in, or rows
+ * it hasn't read.
  */
 export function indentEdit(
   row: BlockWithPlacement,
@@ -61,9 +186,10 @@ export function indentEdit(
   targetRows: readonly BlockWithPlacement[] | null,
   wrapper?: WrapperMade | 'as-is',
 ): KeyEdit | null {
-  if (row.view !== undefined || !editableList(target)) return null
+  if (!editableList(target)) return null
   if (target.isClone === true && wrapper !== 'as-is') {
-    if (wrapper === undefined) return null
+    // A wrapper takes a place in the view the clone held: the read gives it.
+    if (wrapper === undefined || target.view !== undefined) return null
     const reify: ReifyOp = {
       kind: 'reify',
       placementId: target.placement.id,
@@ -86,22 +212,502 @@ export function indentEdit(
 }
 
 /**
+ * Shift+Enter, at the key: an empty row made first under `row`, whose own
+ * rows are `rows` (null when the window hasn't read them). Under a clone the
+ * row made stays local: the clone becomes `wrapper` first, and the row goes
+ * under it, alone (the clone rule), as Tab's does.
+ */
+export function childEdit(
+  row: BlockWithPlacement,
+  rows: readonly BlockWithPlacement[] | null,
+  made: { blockId: string; placementId: string; at: number },
+  wrapper?: WrapperMade | 'as-is',
+): KeyEdit | null {
+  if (!editableList(row)) return null
+  const create = (parentId: string, next: BlockWithPlacement | undefined): CreateOp | null => {
+    const position = keyBetween(null, next?.placement.position ?? null)
+    return position === null
+      ? null
+      : { kind: 'create', blockId: made.blockId, placementId: made.placementId, parentId, position, content: '', at: made.at, task: null }
+  }
+  if (row.isClone === true && wrapper !== 'as-is') {
+    if (wrapper === undefined || row.view !== undefined) return null
+    const reify: ReifyOp = {
+      kind: 'reify',
+      placementId: row.placement.id,
+      canonicalId: row.block.id,
+      wrapperId: wrapper.id,
+      content: wrapper.content,
+      at: wrapper.at,
+      wasReference: row.placement.isReference ?? true,
+    }
+    const op = create(wrapper.id, undefined)
+    return op === null ? null : { edit: { ops: [reify, op] }, lists: new Map(), rows: new Map([[op.placementId, madeRow(op, {})]]) }
+  }
+  const own = rows ?? (row.facts?.children === 0 ? [] : null)
+  if (own === null) return null
+  const op = create(row.block.id, own[0])
+  return op === null
+    ? null
+    : { edit: { ops: [op] }, lists: new Map([[listKey(row.block.id), own]]), rows: new Map([[op.placementId, madeRow(op, {})]]) }
+}
+
+/** A paste of lines (`OutlineItem`'s `handleMultiLinePaste`), as `linesEdit` takes it. */
+export interface PastedLines {
+  /** The row pasted into, as its list shows it. */
+  row: BlockWithPlacement
+  /** The list the row is in, in your order. */
+  list: readonly BlockWithPlacement[]
+  /** The row's text as the paste leaves it: its head and the first line. */
+  content: string
+  /** The text the row held as the paste came: its editor's, saved before the paste's write. */
+  before: string
+  /** The rows the other lines make, in order, the last one holding the row's tail. */
+  contents: readonly string[]
+  /** Their ids, made by the caller, and the paste's time. */
+  made: ReadonlyArray<{ blockId: string; placementId: string }>
+  at: number
+}
+
+/**
+ * A paste of lines, at the key: the row takes its head and the first line,
+ * and each other line becomes a row after it, in order, the last holding the
+ * tail. Null when the window can't make the edit itself: a list a view
+ * orders, a row of another kind, or a pasted link to a node whose tags it
+ * doesn't hold, in a new row or the row's own text.
+ */
+export function linesEdit(p: PastedLines): KeyEdit | null {
+  const { row, list } = p
+  if (row.view !== undefined || (row.block.kind ?? null) !== null || p.made.length !== p.contents.length) return null
+  const at = list.findIndex((r) => r.placement.id === row.placement.id)
+  if (at === -1) return null
+  const upper = list[at + 1]?.placement.position ?? null
+  let lower = row.placement.position
+  const ops: OutlineOp[] = []
+  // A link the row's own text gains points at a node whose tags it doesn't hold.
+  const had = new Set(idLinks(p.before))
+  if (idLinks(p.content).some((id) => !had.has(id) && row.facts?.links[id] === undefined)) return null
+  if (p.content !== p.before) ops.push({ kind: 'text', blockId: row.block.id, content: p.content, before: p.before, at: p.at })
+  const rows = new Map<string, BlockWithPlacement>()
+  for (let i = 0; i < p.contents.length; i++) {
+    const position = keyBetween(lower, upper)
+    if (position === null) return null
+    lower = position
+    const content = p.contents[i]!
+    const links: Record<string, string[] | null> = {}
+    for (const id of idLinks(content)) {
+      const tags = row.facts?.links[id]
+      if (tags === undefined) return null
+      links[id] = tags
+    }
+    const { blockId, placementId } = p.made[i]!
+    const create: CreateOp = { kind: 'create', blockId, placementId, parentId: row.placement.parentId, position, content, at: p.at, task: null }
+    ops.push(create)
+    rows.set(placementId, madeRow(create, links))
+  }
+  return { edit: { ops }, lists: new Map(), rows }
+}
+
+/**
+ * A row a paste of whole rows or a Duplicate makes (docs/plans/rows-on-the-clipboard.md),
+ * as the window builds it from the clipboard or from the rows it holds: its
+ * text, note and box, the tags of the nodes its links point at, and its rows.
+ */
+export interface PastedNode {
+  content: string
+  /** Normalized as a note is kept; empty for none. */
+  note: string
+  task: TaskState | null
+  /** A done task's `CLOSED:` time, as it was. */
+  closedAt: number | null
+  /** The tags of each node its text links to: its links' tints. */
+  links: Record<string, string[] | null>
+  children: PastedNode[]
+}
+
+/** Where a paste of rows lands: the gap between two positions under a parent, and an empty row it takes the place of. */
+export interface PasteSlot {
+  parentId: string
+  lower: string | null
+  upper: string | null
+  /** The empty row a paste onto it replaces, to the trash. */
+  replace: BlockWithPlacement | null
+}
+
+/**
+ * A paste of whole rows or a Duplicate, at the key: each node a row in
+ * `slot`, in order, its rows under it, every row made with the ids `ids`
+ * hands out, in the order the rows are made (each row, then its rows). The
+ * rows made at the top come back in order (`top`). Null when no key falls
+ * in the gap.
+ */
+export function rowsEdit(
+  slot: PasteSlot,
+  nodes: readonly PastedNode[],
+  ids: () => { blockId: string; placementId: string },
+  at: number,
+): (KeyEdit & { top: Array<{ blockId: string; placementId: string }> }) | null {
+  if (nodes.length === 0) return null
+  const ops: OutlineOp[] = []
+  const lists = new Map<string, readonly BlockWithPlacement[]>()
+  const rows = new Map<string, BlockWithPlacement>()
+  if (slot.replace !== null) {
+    const r = slot.replace
+    ops.push({ kind: 'trash', blockId: r.block.id, placementId: r.placement.id, parentId: r.placement.parentId })
+  }
+  const keys = keysBetween(slot.lower, slot.upper, nodes.length)
+  if (keys === null) return null
+  const make = (node: PastedNode, parentId: string, position: string): { blockId: string; placementId: string } | null => {
+    const made = ids()
+    const create: CreateOp = {
+      kind: 'create',
+      blockId: made.blockId,
+      placementId: made.placementId,
+      parentId,
+      position,
+      content: node.content,
+      at,
+      task: node.task,
+      ...(node.note !== '' ? { note: node.note } : {}),
+      ...(node.task === 'done' && node.closedAt !== null ? { closedAt: node.closedAt } : {}),
+    }
+    ops.push(create)
+    rows.set(create.placementId, madeRow(create, node.links))
+    if (node.children.length > 0) {
+      lists.set(listKey(made.blockId), [])
+      const under = keysBetween(null, null, node.children.length)
+      if (under === null) return null
+      for (let i = 0; i < node.children.length; i++) if (make(node.children[i]!, made.blockId, under[i]!) === null) return null
+    }
+    return made
+  }
+  const top: Array<{ blockId: string; placementId: string }> = []
+  for (let i = 0; i < nodes.length; i++) {
+    const made = make(nodes[i]!, slot.parentId, keys[i]!)
+    if (made === null) return null
+    top.push(made)
+  }
+  return { edit: { ops }, lists, rows, top }
+}
+
+/** `n` positions between two, in order, or null when none fall between them. */
+function keysBetween(a: string | null, b: string | null, n: number): string[] | null {
+  if (a !== null && b !== null && b <= a) return null
+  try {
+    return generateNKeysBetween(a, b, n)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Cmd+Shift+↑/↓, at the key: the row swaps with the one above or below it,
+ * in its list, in your order. Null at the list's end, in a list a view
+ * orders, or with no key between its new neighbours.
+ */
+export function swapEdit(row: BlockWithPlacement, list: readonly BlockWithPlacement[], dir: 'up' | 'down'): KeyEdit | null {
+  if (row.view !== undefined) return null
+  const at = list.findIndex((r) => r.placement.id === row.placement.id)
+  if (at === -1) return null
+  const [low, high] = dir === 'up' ? [list[at - 2], list[at - 1]] : [list[at + 1], list[at + 2]]
+  if ((dir === 'up' ? high : low) === undefined) return null
+  const position = keyBetween(low?.placement.position ?? null, high?.placement.position ?? null)
+  return position === null ? null : { edit: { ops: [moveOp(row, { parentId: row.placement.parentId, position })] }, lists: new Map() }
+}
+
+/**
+ * Backspace on an empty row, at the key: the row goes to the trash, as the
+ * main process's delete trashes a node with nothing else holding it. Null
+ * when something else does (another place, a tag, a value, a mention): the
+ * delete keeps the node then, and files it. Null too when the row's view
+ * hides its done tasks: the window can't see whether it holds any.
+ */
+export function removeEdit(row: BlockWithPlacement, unwrap?: UnwrapAhead): KeyEdit | null {
+  const held = (row.tags?.length ?? 0) > 0 || (row.propValueRefCount ?? 0) > 0 || row.placementCount !== 1 || row.referenceCount > 1
+  if (held || row.block.view?.hideDone === true) return null
+  const made: KeyEdit = {
+    edit: { ops: [{ kind: 'trash', blockId: row.block.id, placementId: row.placement.id, parentId: row.placement.parentId }] },
+    lists: new Map(),
+  }
+  // A wrapper it leaves empty becomes a clone of its node, read ahead.
+  return unwrap === undefined ? made : withUnwrap(made, unwrap)
+}
+
+/** A merge (`OutlineItem`'s `handleMergeWithPrev` and `handleMergeWithNext`), as `mergeEdit` takes it. */
+export interface Merge {
+  /** The row that stays, taking the other's text, note and rows. */
+  into: BlockWithPlacement
+  /** The row that goes to the trash. */
+  away: BlockWithPlacement
+  /** The staying row's text after, the two joined (the editor shows it already), and before. */
+  content: string
+  before: string
+  /** The staying row's note after, the two joined and normalized; null when the leaving row has none. */
+  note: string | null
+  /** The leaving row's own rows, which go last under the staying row. */
+  awayRows: readonly BlockWithPlacement[]
+  /** The staying row's own rows, null when the window hasn't read them. */
+  intoRows: readonly BlockWithPlacement[] | null
+  at: number
+  /** A wrapper the leaving row leaves empty, back to a clone of its node, read ahead. */
+  unwrap?: UnwrapAhead
+}
+
+/**
+ * A merge, at the key: the staying row takes the leaving row's text, note
+ * and rows, which go last under it, and the leaving row goes to the trash.
+ * `'refused'` when a row the leaving row holds is placed under the staying
+ * row already: a node holds one place under each parent, and the merge
+ * rings, changing nothing.
+ * Null when the leaving row is held elsewhere (another place, a reference, a
+ * tag, a field), which a merge refuses, when either row is of another kind
+ * or in a list a view orders (the joined text may move the row there), when
+ * the leaving row is a file's (its clippings may hold it) or its view hides
+ * done tasks among its rows, or when the rows the leaving row's go after are
+ * unread or ordered by a view.
+ */
+export function mergeEdit(m: Merge): KeyEdit | 'refused' | null {
+  const { into, away } = m
+  const held =
+    away.placementCount + (away.propValueRefCount ?? 0) > 1 || away.referenceCount > 1 || (away.tags?.length ?? 0) > 0 || away.facts?.fields !== 'none'
+  if (held || (into.block.kind ?? null) !== null || (away.block.kind ?? null) !== null || away.view !== undefined || into.view !== undefined) return null
+  // A file's row may hold its clippings' place (the main process keeps it
+  // for them), and a view hiding done tasks hides rows from the window.
+  if (away.block.view?.hideDone === true || SOLE_FILE_LINK.test(away.block.content.trim())) return null
+  // A row can't link to itself: its write keeps the link's label alone.
+  if (idLinks(m.content).includes(into.block.id)) return null
+  const ops: OutlineOp[] = []
+  if (m.content !== m.before) {
+    // A link the joined text gains is the leaving row's: tinted as it was.
+    const had = new Set(idLinks(m.before))
+    const links: Record<string, string[] | null> = {}
+    for (const id of idLinks(m.content)) {
+      if (had.has(id)) continue
+      const tags = away.facts?.links[id]
+      if (tags === undefined) return null
+      links[id] = tags
+    }
+    ops.push({ kind: 'text', blockId: into.block.id, content: m.content, before: m.before, at: m.at, ...(Object.keys(links).length > 0 ? { links } : {}) })
+  }
+  const intoNote = into.block.note ?? ''
+  if (m.note !== null && m.note !== intoNote) ops.push({ kind: 'note', blockId: into.block.id, note: m.note, before: intoNote, at: m.at })
+  if (m.awayRows.length > 0) {
+    if (m.intoRows === null || !editableList(into)) return null
+    const staying = m.intoRows.filter((r) => r.placement.id !== away.placement.id)
+    if (m.awayRows.some((r) => staying.some((s) => s.block.id === r.block.id))) return 'refused'
+    let last = staying[staying.length - 1]?.placement.position ?? null
+    for (const row of m.awayRows) {
+      const position = keyBetween(last, null)
+      if (position === null) return null
+      ops.push(moveOp(row, { parentId: into.block.id, position }))
+      last = position
+    }
+  }
+  ops.push({ kind: 'trash', blockId: away.block.id, placementId: away.placement.id, parentId: away.placement.parentId })
+  const lists = new Map<string, readonly BlockWithPlacement[]>([[listKey(away.block.id), m.awayRows]])
+  if (m.intoRows !== null) lists.set(listKey(into.block.id), m.intoRows)
+  const made: KeyEdit = { edit: { ops }, lists }
+  return m.unwrap === undefined ? made : withUnwrap(made, m.unwrap)
+}
+
+/**
+ * A tick at the key (O8): the row's box from `before` to `after`. Null for a
+ * task a tick moves on (it repeats: its dates move and its box stays open),
+ * a row whose facts the window doesn't hold, a row of another kind, or a row
+ * in a list a view orders, where a tick may move it (by the time it was
+ * edited, or a field the tick sets).
+ */
+export function tickEdit(row: BlockWithPlacement, after: TaskState | null, at: number): KeyEdit | null {
+  const before = row.block.task ?? null
+  if (before === after || (row.block.kind ?? null) !== null || row.facts === undefined || row.view !== undefined) return null
+  if (before === 'todo' && after === 'done' && row.facts.repeats === true) return null
+  return { edit: { ops: [{ kind: 'task', blockId: row.block.id, before, after, at }] }, lists: new Map() }
+}
+
+/**
+ * A selection's Tab, at the key (O3): each top-most selected row, in the
+ * order shown, goes last under the nearest unselected row above it, as a
+ * row's Tab does, the lists kept in step as the rows move. `held` reads the
+ * lists the window holds. Null when one row can't go at the key: a clone
+ * above (its wrapper is the main process's here), a list it can't place a
+ * row in, rows it hasn't read, or a row a view orders.
+ */
+export function indentRunsEdit(
+  rows: readonly BlockWithPlacement[],
+  selected: ReadonlySet<string>,
+  held: (key: string) => readonly BlockWithPlacement[] | undefined,
+): (KeyEdit & { open: string[] }) | null {
+  const work = new Map<string, readonly BlockWithPlacement[]>()
+  const read = (key: string) => work.get(key) ?? held(key)
+  const lists = new Map<string, readonly BlockWithPlacement[]>()
+  const ops: OutlineOp[] = []
+  const open: string[] = []
+  for (const row of rows) {
+    const parentKey = listKey(row.placement.parentId)
+    if (row.placement.parentId === LIBRARY_BLOCK_ID) continue
+    const siblings = read(parentKey)
+    if (siblings === undefined) return null
+    const at = siblings.findIndex((r) => r.placement.id === row.placement.id)
+    if (at <= 0) continue
+    let t = at - 1
+    while (t >= 0 && selected.has(siblings[t]!.placement.id)) t--
+    if (t < 0) continue
+    const target = siblings[t]!
+    const current = siblings[at]!
+    if (target.isClone === true || !editableList(target)) return null
+    const targetKey = listKey(target.block.id)
+    let kids = read(targetKey)
+    if (kids === undefined) {
+      if (target.facts?.children !== 0) return null
+      kids = []
+      lists.set(targetKey, kids)
+    }
+    if (kids.some((r) => r.block.id === current.block.id)) return null
+    const op = indentOp(current, target, kids)
+    if (op === null) return null
+    ops.push(op)
+    open.push(target.placement.id)
+    for (const [key, next] of applyOutlineOps(new Map([[parentKey, siblings], [targetKey, kids]]), [op])) work.set(key, next)
+  }
+  return ops.length === 0 ? null : { edit: { ops }, lists, open }
+}
+
+/**
+ * A selection's Shift+Tab, at the key (O3): each top-most selected row goes
+ * right after its parent, in the grandparent's list, the rows of one parent
+ * keeping their order. `parentOf` names a row's parent's row, as shown;
+ * `wrappers`, the parents that are one link with rows of their own: a run
+ * that leaves one empty goes the main process's way, which collapses it to
+ * a clone of its node.
+ */
+export function outdentRunsEdit(
+  rows: readonly BlockWithPlacement[],
+  parentOf: (row: BlockWithPlacement) => BlockWithPlacement | undefined,
+  held: (key: string) => readonly BlockWithPlacement[] | undefined,
+  wrappers: ReadonlySet<string>,
+): KeyEdit | null {
+  const work = new Map<string, readonly BlockWithPlacement[]>()
+  const read = (key: string) => work.get(key) ?? held(key)
+  const landed = new Map<string, string>()
+  const ops: OutlineOp[] = []
+  for (const row of rows) {
+    const parent = parentOf(row)
+    if (parent === undefined || parent.placement.parentId === null || parent.placement.parentId === LIBRARY_BLOCK_ID) continue
+    const parentKey = listKey(row.placement.parentId)
+    const outerKey = listKey(parent.placement.parentId)
+    const own = read(parentKey)?.find((r) => r.placement.id === row.placement.id)
+    const outer = read(outerKey)
+    if (own === undefined || outer === undefined || parent.view !== undefined) return null
+    if (outer.some((r) => r.block.id === own.block.id)) return null
+    const after = landed.get(parentKey) ?? outer.find((r) => r.placement.id === parent.placement.id)?.placement.position
+    if (after === undefined) return null
+    const next = outer.find((r) => r.placement.position > after)
+    const position = keyBetween(after, next?.placement.position ?? null)
+    if (position === null) return null
+    const op = moveOp(own, { parentId: parent.placement.parentId, position })
+    ops.push(op)
+    landed.set(parentKey, position)
+    for (const [key, list] of applyOutlineOps(new Map([[parentKey, read(parentKey)!], [outerKey, outer]]), [op])) work.set(key, list)
+  }
+  for (const id of wrappers) if ((read(listKey(id)) ?? [null]).length === 0) return null
+  return ops.length === 0 ? null : { edit: { ops }, lists: new Map() }
+}
+
+/**
+ * A drop, at the key: the dragged rows, in order, under `parentId` before the
+ * row `insertBefore` (at the end when null), as `useOutlinerDnD`'s
+ * `movePlacements` places them. Dropped under a clone, `parentRow`, the rows
+ * stay local: the clone becomes `wrapper` first, and they go under it.
+ * `targetRows` is the parent's list (null when unread). Null when the drop
+ * can't go at the key: a list a view orders, a parent of another kind, rows
+ * unread, or a node placed twice under one parent.
+ */
+export function dropEdit(
+  rows: readonly BlockWithPlacement[],
+  parentId: string,
+  parentRow: BlockWithPlacement | null,
+  targetRows: readonly BlockWithPlacement[] | null,
+  insertBefore: string | null,
+  wrapper?: WrapperMade | 'as-is',
+): KeyEdit | null {
+  if (rows.some((r) => r.view !== undefined) || (parentRow !== null && !editableList(parentRow))) return null
+  const ops: OutlineOp[] = []
+  let into = parentId
+  let list = targetRows
+  let before = insertBefore
+  if (parentRow?.isClone === true && wrapper !== 'as-is') {
+    if (wrapper === undefined || parentRow.view !== undefined) return null
+    ops.push({
+      kind: 'reify',
+      placementId: parentRow.placement.id,
+      canonicalId: parentRow.block.id,
+      wrapperId: wrapper.id,
+      content: wrapper.content,
+      at: wrapper.at,
+      wasReference: parentRow.placement.isReference ?? true,
+    })
+    into = wrapper.id
+    list = []
+    before = null
+  }
+  list = list ?? (parentRow?.facts?.children === 0 ? [] : null)
+  if (list === null) return null
+  const dragged = new Set(rows.map((r) => r.placement.id))
+  const staying = list.filter((r) => !dragged.has(r.placement.id))
+  if (rows.some((r) => staying.some((s) => s.block.id === r.block.id))) return null
+  const at = before === null ? staying.length : staying.findIndex((r) => r.placement.id === before)
+  const next = staying[at === -1 ? staying.length : at]?.placement.position ?? null
+  let low = staying[(at === -1 ? staying.length : at) - 1]?.placement.position ?? null
+  for (const row of rows) {
+    const position = keyBetween(low, next)
+    if (position === null) return null
+    ops.push(moveOp(row, { parentId: into, position }))
+    low = position
+  }
+  const lists = new Map<string, readonly BlockWithPlacement[]>()
+  if (ops[0]?.kind !== 'reify') lists.set(listKey(parentId), list)
+  return { edit: { ops }, lists }
+}
+
+/**
+ * A wrapper's node as the main process read it ahead: the op that turns the
+ * wrapper back into a clone of it, and the node's row that op makes.
+ */
+export interface UnwrapAhead {
+  op: UnwrapOp
+  row: BlockWithPlacement
+}
+
+/** `made` with a wrapper the edit leaves empty turned back into a clone of its node, read ahead. */
+function withUnwrap(made: KeyEdit, ahead: UnwrapAhead): KeyEdit {
+  return {
+    ...made,
+    edit: { ops: [...made.edit.ops, ahead.op] },
+    rows: new Map([...(made.rows ?? []), [ahead.op.newPlacementId, ahead.row]]),
+  }
+}
+
+/**
  * Shift+Tab, at the key: the row goes right after its parent's row,
- * `parentRow`, in the grandparent's list, `grandparentRows`. Null when the
- * window can't make the edit itself: a wrapper the row leaves empty
- * (`emptiesWrapper`: it becomes a clone of its node), a list a view orders,
- * or a grandparent's list that doesn't show the parent's row.
+ * `parentRow`, in the grandparent's list, `grandparentRows`. A wrapper the
+ * row leaves empty (`emptiesWrapper`) becomes a clone of its node, `unwrap`,
+ * read ahead. Null when the window can't make the edit itself: an emptied
+ * wrapper's node unread, a list a view orders, or a grandparent's list that
+ * doesn't show the parent's row.
  */
 export function outdentEdit(
   row: BlockWithPlacement,
   parentRow: BlockWithPlacement,
   grandparentRows: readonly BlockWithPlacement[],
   emptiesWrapper: boolean,
+  unwrap?: UnwrapAhead,
 ): KeyEdit | null {
-  if (emptiesWrapper || row.view !== undefined || parentRow.view !== undefined) return null
+  if ((emptiesWrapper && unwrap === undefined) || parentRow.view !== undefined) return null
   if (grandparentRows.some((r) => r.block.id === row.block.id)) return null
   const op = outdentOp(row, parentRow, grandparentRows)
-  return op === null ? null : { edit: { ops: [op] }, lists: new Map([[listKey(parentRow.placement.parentId), grandparentRows]]) }
+  if (op === null) return null
+  const made: KeyEdit = { edit: { ops: [op] }, lists: new Map([[listKey(parentRow.placement.parentId), grandparentRows]]) }
+  return emptiesWrapper ? withUnwrap(made, unwrap!) : made
 }
 
 /**
@@ -162,28 +768,265 @@ function moveOp(row: BlockWithPlacement, to: MoveOp['to']): MoveOp {
 /**
  * The lists `ops` change, from `lists` (every list held, by `listKey`), each
  * as the main process will read it back: a row moved out of one list and
- * into another at its position, and the facts of the rows that show its old
- * and new parents (their rows' and tasks' counts). A list `lists` doesn't
- * hold stays out: a row leaving it is only taken from the lists that hold
- * it. Only the changed lists come back, each a new array whose unchanged
- * rows keep their objects.
+ * into another at its position, a row made, a text written, a clone made a
+ * wrapper, and the facts of the rows that show the parents (their rows' and
+ * tasks' counts). A list `lists` doesn't hold stays out: a row leaving it is
+ * only taken from the lists that hold it. Only the changed lists come back,
+ * each a new array whose unchanged rows keep their objects.
  *
- * `known`: rows by placement, as the edit found them, for a move whose
- * source list `lists` doesn't hold: a list read before the edit, which the
- * window brings up to it (`DataVersion`).
+ * `rows`, by placement: the rows the edit makes (`KeyEdit.rows`), and each
+ * moved row as the edit found it, for a move whose source list `lists`
+ * doesn't hold: a list read before the edit, which the window brings up to
+ * it (`DataVersion`).
  */
 export function applyOutlineOps(
   lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
   ops: readonly OutlineOp[],
-  known?: ReadonlyMap<string, BlockWithPlacement>,
+  rows?: ReadonlyMap<string, BlockWithPlacement>,
 ): Map<string, BlockWithPlacement[]> {
   const out = new Map<string, BlockWithPlacement[]>()
   const read = (key: string): readonly BlockWithPlacement[] | undefined => out.get(key) ?? lists.get(key)
   for (const op of ops) {
-    if (op.kind === 'move') applyMove(op, read, out, lists, known)
+    if (op.kind === 'move') applyMove(op, read, out, lists, rows)
     else if (op.kind === 'reify') applyReify(op, read, out, lists)
+    else if (op.kind === 'create') applyCreate(op, read, out, lists, rows)
+    else if (op.kind === 'text') applyText(op, read, out, lists)
+    else if (op.kind === 'trash') applyTrash(op, read, out, lists)
+    else if (op.kind === 'task') applyTask(op, read, out, lists)
+    else if (op.kind === 'note') applyNote(op, read, out, lists)
+    else if (op.kind === 'restore') applyRestore(op, read, out, lists, rows)
+    else applyUnwrap(op, read, out, lists, rows)
   }
   return out
+}
+
+/**
+ * A wrapper back to a clone of its node: its row, where a list shows it,
+ * becomes the node's as the main process read it ahead (`rows`, by the new
+ * placement), counted in its parent where the wrapper was.
+ */
+function applyUnwrap(
+  op: UnwrapOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
+): void {
+  const clone = rows?.get(op.newPlacementId)
+  if (clone === undefined) return
+  for (const key of new Set([...lists.keys(), ...out.keys()])) {
+    const shown = read(key)
+    const at = shown?.findIndex((r) => r.placement.id === op.placementId) ?? -1
+    if (shown === undefined || at === -1) continue
+    const wrapper = shown[at]!
+    out.set(key, [...shown.slice(0, at), clone, ...shown.slice(at + 1)])
+    if (wrapper.placement.parentId !== null) {
+      countRow(wrapper.placement.parentId, wrapper, -1, read, out, lists)
+      countRow(wrapper.placement.parentId, clone, 1, read, out, lists)
+    }
+  }
+}
+
+/** A row back from the trash: the row kept for it, into its parent's list at its position, counted there. */
+function applyRestore(
+  op: RestoreOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
+): void {
+  const kept = rows?.get(op.placementId)
+  if (kept === undefined) return
+  const key = listKey(op.parentId)
+  const target = read(key)
+  const hidden = kept.block.task === 'done' && op.parentId !== null && hidesDone(op.parentId, read, out, lists)
+  if (target !== undefined && !hidden) out.set(key, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), kept))
+  if (op.parentId !== null) countRow(op.parentId, kept, 1, read, out, lists)
+}
+
+/**
+ * A row's note written, on every row that shows its block in your order:
+ * none when it is empty, as `toBlock` reads it.
+ */
+function applyNote(
+  op: NoteOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+): void {
+  for (const key of new Set([...lists.keys(), ...out.keys()])) {
+    const rows = read(key)
+    if (rows === undefined || !shownInOrder(rows, op.blockId)) continue
+    out.set(
+      key,
+      rows.map((r) => {
+        if (r.block.id !== op.blockId) return r
+        const { note: _note, ...rest } = r.block
+        return { ...r, block: laidOut({ ...rest, updatedAt: op.at, ...(op.note !== '' ? { note: op.note } : {}) }) }
+      }),
+    )
+  }
+}
+
+/** A block as `toBlock` lays it out, its keys in its order: what a row's equality reads. */
+function laidOut(block: Block): Block {
+  const { id, content, type, kind, createdAt, updatedAt, templateTag, note, task, closedAt, codeHeader, clipPlace, clipDocument, aliases, ...rest } = block
+  return {
+    id,
+    content,
+    type,
+    kind,
+    createdAt,
+    updatedAt,
+    ...(templateTag !== undefined ? { templateTag } : {}),
+    ...(note !== undefined ? { note } : {}),
+    ...(task !== undefined ? { task } : {}),
+    ...(closedAt !== undefined ? { closedAt } : {}),
+    ...(codeHeader !== undefined ? { codeHeader } : {}),
+    ...(clipPlace !== undefined ? { clipPlace } : {}),
+    ...(clipDocument !== undefined ? { clipDocument } : {}),
+    ...(aliases !== undefined ? { aliases } : {}),
+    ...rest,
+  }
+}
+
+/**
+ * A row's box, on every row that shows its block in your order: ticked at
+ * `at` (a done task's time stays when it was done already), and the counts
+ * of each list holding it, a done task left out where its parent's view
+ * hides them, and the row with it, where the window holds that view.
+ */
+function applyTask(
+  op: TaskOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+): void {
+  const ticked = (r: BlockWithPlacement): BlockWithPlacement => {
+    const { task: _task, closedAt, ...rest } = r.block
+    const block = laidOut({
+      ...rest,
+      updatedAt: op.at,
+      ...(op.after !== null ? { task: op.after } : {}),
+      ...(op.after === 'done' ? { closedAt: op.before === 'done' && closedAt !== undefined ? closedAt : op.at } : {}),
+    })
+    return { ...r, block }
+  }
+  const parents = new Map<string, BlockWithPlacement>()
+  for (const key of new Set([...lists.keys(), ...out.keys()])) {
+    const rows = read(key)
+    if (rows === undefined || !rows.some((r) => r.block.id === op.blockId)) continue
+    // A list a view orders is counted, and its row left to the read.
+    const inOrder = shownInOrder(rows, op.blockId)
+    const next = rows.map((r) => {
+      if (r.block.id !== op.blockId) return r
+      const changed = ticked(r)
+      if (r.placement.parentId !== null) parents.set(r.placement.parentId, changed)
+      return inOrder ? changed : r
+    })
+    if (inOrder) out.set(key, next)
+  }
+  for (const [parentId, row] of parents) {
+    const { task: _now, ...plain } = row.block
+    const was: BlockWithPlacement = { ...row, block: laidOut({ ...plain, ...(op.before !== null ? { task: op.before } : {}) }) }
+    countRow(parentId, was, -1, read, out, lists)
+    countRow(parentId, row, 1, read, out, lists)
+    // A done task leaves the list of a parent whose view hides them.
+    if (op.after === 'done' && hidesDone(parentId, read, out, lists)) {
+      const key = listKey(parentId)
+      const shown = read(key)
+      const gone = shown?.find((r) => r.block.id === op.blockId)
+      if (shown !== undefined && gone !== undefined) out.set(key, without(shown, gone))
+    }
+  }
+}
+
+/** Whether a row the lists hold shows `parentId` with a view that hides done tasks. */
+function hidesDone(
+  parentId: string,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+): boolean {
+  return [...new Set([...lists.keys(), ...out.keys()])].some((key) =>
+    (read(key) ?? []).some((r) => r.block.id === parentId && r.block.view?.hideDone === true),
+  )
+}
+
+/**
+ * Whether `rows` show `blockId` in your order: a list a view orders places
+ * the row by values a write may change (its text, its time edited, a field),
+ * and its read places it, with the change set.
+ */
+function shownInOrder(rows: readonly BlockWithPlacement[], blockId: string): boolean {
+  return rows.some((r) => r.block.id === blockId) && !rows.some((r) => r.block.id === blockId && r.view !== undefined)
+}
+
+/** A row taken away: out of every list that shows its placement, and counted out of its parent. */
+function applyTrash(
+  op: TrashOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+): void {
+  const key = listKey(op.parentId)
+  const rows = read(key)
+  const gone = rows?.find((r) => r.placement.id === op.placementId)
+  if (rows === undefined || gone === undefined) return
+  out.set(key, without(rows, gone))
+  if (op.parentId !== null) countRow(op.parentId, gone, -1, read, out, lists)
+}
+
+/** A row made: into its parent's list at its position, and counted there. */
+function applyCreate(
+  op: CreateOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
+): void {
+  const made = rows?.get(op.placementId)
+  if (made === undefined) return
+  const key = listKey(op.parentId)
+  const target = read(key)
+  if (target !== undefined) out.set(key, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), made))
+  if (op.parentId !== null) countRow(op.parentId, made, 1, read, out, lists)
+}
+
+/**
+ * A row's text written, on every row that shows its block in your order: its
+ * content kind with it, and its links' tints kept for the nodes it still
+ * links to, a link it gains tinted as the op says (`TextOp.links`). Any
+ * other link it gains comes with the main process's answer, as its node's
+ * tags do.
+ */
+function applyText(
+  op: TextOp,
+  read: (key: string) => readonly BlockWithPlacement[] | undefined,
+  out: Map<string, BlockWithPlacement[]>,
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+): void {
+  const linked = idLinks(op.content)
+  for (const key of new Set([...lists.keys(), ...out.keys()])) {
+    const rows = read(key)
+    if (rows === undefined || !shownInOrder(rows, op.blockId)) continue
+    out.set(
+      key,
+      rows.map((r) => {
+        if (r.block.id !== op.blockId) return r
+        const block = { ...r.block, content: op.content, type: contentKind(op.content, r.block.kind ?? null), updatedAt: op.at }
+        if (r.facts === undefined) return { ...r, block }
+        const tints = r.facts.links
+        // In the order the links table lists them, by node.
+        const links: Record<string, string[] | null> = {}
+        for (const id of linked) {
+          const tags = id in tints ? tints[id] : op.links?.[id]
+          if (tags !== undefined) links[id] = tags
+        }
+        return { ...r, block, facts: { ...r.facts, links } }
+      }),
+    )
+  }
 }
 
 /**
@@ -199,6 +1042,7 @@ function applyReify(
   out: Map<string, BlockWithPlacement[]>,
   lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
 ): void {
+  let swapped: [BlockWithPlacement, BlockWithPlacement] | null = null
   for (const key of new Set([...lists.keys(), ...out.keys()])) {
     const rows = read(key)
     const at = rows?.findIndex((r) => r.placement.id === op.placementId) ?? -1
@@ -216,16 +1060,26 @@ function applyReify(
       facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links: { [op.canonicalId]: clone.tags ?? [] } },
     }
     out.set(key, [...rows.slice(0, at), wrapper, ...rows.slice(at + 1)])
+    swapped = [clone, wrapper]
   }
   out.set(listKey(op.wrapperId), [])
+  // The parent counts the wrapper where it counted the clone: a task's clone
+  // was a task, the wrapper isn't.
+  const parentId = swapped?.[0].placement.parentId ?? null
+  if (swapped !== null && parentId !== null) {
+    countRow(parentId, swapped[0], -1, read, out, lists)
+    countRow(parentId, swapped[1], 1, read, out, lists)
+  }
 }
 
 /**
  * Whether an op moves a row under a block inside its own subtree, as `lists`
- * show it: cut off from every root, which the main process refuses. A
- * subtree the window doesn't show is the main process's to find.
+ * show it, a wrapper the edit makes standing where its clone stood: cut off
+ * from every root, which the main process refuses. A subtree the window
+ * doesn't show is the main process's to find.
  */
 export function movesInsideItself(lists: ReadonlyMap<string, readonly BlockWithPlacement[]>, ops: readonly OutlineOp[]): boolean {
+  const wrapperAt = new Map(ops.flatMap((op) => (op.kind === 'reify' ? [[op.placementId, op.wrapperId] as const] : [])))
   for (const op of ops) {
     if (op.kind !== 'move' || op.to.parentId === null) continue
     if (op.to.parentId === op.blockId) return true
@@ -236,7 +1090,7 @@ export function movesInsideItself(lists: ReadonlyMap<string, readonly BlockWithP
       if (seen.has(id)) continue
       seen.add(id)
       for (const r of lists.get(listKey(id)) ?? []) {
-        if (r.block.id === op.to.parentId) return true
+        if (r.block.id === op.to.parentId || wrapperAt.get(r.placement.id) === op.to.parentId) return true
         below.push(r.block.id)
       }
     }
@@ -244,15 +1098,48 @@ export function movesInsideItself(lists: ReadonlyMap<string, readonly BlockWithP
   return false
 }
 
-/** Each moved row as `lists` hold it before `ops`, by placement: `applyOutlineOps`'s `known`. */
+/**
+ * Whether `ops` put a done task, as `rows` hold it (by placement, as
+ * `applyOutlineOps` takes them), under a parent whose view may keep it out
+ * of the window's sight: one a row in `lists` shows hiding done tasks, where
+ * the node may stand already, unseen, or one no row in `lists` or `rows`
+ * shows (a row the edit makes shows no view). The main process's way then.
+ */
+export function movesDoneOutOfSight(
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  ops: readonly OutlineOp[],
+  rows: ReadonlyMap<string, BlockWithPlacement>,
+): boolean {
+  for (const op of ops) {
+    const into = op.kind === 'move' ? op.to.parentId : op.kind === 'restore' || op.kind === 'create' ? op.parentId : null
+    if (into === null || !('placementId' in op) || rows.get(op.placementId)?.block.task !== 'done') continue
+    let shown = [...rows.values()].some((r) => r.block.id === into && isNoView(r.block.view))
+    for (const list of lists.values()) {
+      for (const r of list) {
+        if (r.block.id !== into) continue
+        if (r.block.view?.hideDone === true) return true
+        shown = true
+      }
+    }
+    if (!shown) return true
+  }
+  return false
+}
+
+/**
+ * Each row `ops` move or take away, as `lists` hold it before them, by
+ * placement: some of `applyOutlineOps`'s `rows`, and what an undo of a
+ * row's delete shows again.
+ */
 export function rowsMovedBy(
   lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
   ops: readonly OutlineOp[],
 ): Map<string, BlockWithPlacement> {
   const out = new Map<string, BlockWithPlacement>()
   for (const op of ops) {
-    if (op.kind !== 'move') continue
-    const row = lists.get(listKey(op.from.parentId))?.find((r) => r.placement.id === op.placementId)
+    if (op.kind !== 'move' && op.kind !== 'trash') continue
+    const parentId = op.kind === 'move' ? op.from.parentId : op.parentId
+    const row = lists.get(listKey(parentId))?.find((r) => r.placement.id === op.placementId)
     if (row !== undefined) out.set(op.placementId, row)
   }
   return out
@@ -263,26 +1150,43 @@ function applyMove(
   read: (key: string) => readonly BlockWithPlacement[] | undefined,
   out: Map<string, BlockWithPlacement[]>,
   lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-  known: ReadonlyMap<string, BlockWithPlacement> | undefined,
+  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
 ): void {
   const fromKey = listKey(op.from.parentId)
   const toKey = listKey(op.to.parentId)
   const source = read(fromKey)
   const there = source?.find((r) => r.placement.id === op.placementId)
-  if (source !== undefined && there !== undefined) out.set(fromKey, source.filter((r) => r !== there))
-  const found = there ?? known?.get(op.placementId)
+  if (source !== undefined && there !== undefined) out.set(fromKey, without(source, there))
+  const found = there ?? rows?.get(op.placementId)
   if (found === undefined) return
+  // Its place in the view it left goes with it: the window moves rows into
+  // lists in your order only.
+  const { view: _view, ...unplaced } = found
   const moved: BlockWithPlacement = {
-    ...found,
+    ...(fromKey === toKey ? found : unplaced),
     placement: { ...found.placement, parentId: op.to.parentId, position: op.to.position },
   }
   const target = read(toKey)
-  if (target !== undefined) {
+  // A done task goes out of sight under a parent whose view hides them.
+  const hidden = moved.block.task === 'done' && op.to.parentId !== null && hidesDone(op.to.parentId, read, out, lists)
+  if (target !== undefined && !hidden) {
     out.set(toKey, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), moved))
   }
   if (fromKey === toKey) return
   if (op.from.parentId !== null) countRow(op.from.parentId, moved, -1, read, out, lists)
   if (op.to.parentId !== null) countRow(op.to.parentId, moved, 1, read, out, lists)
+}
+
+/**
+ * `rows` without `gone`: in a list a view orders, the rows it showed below
+ * take a rank one higher, as the main process's read renumbers them
+ * (`placeInView`), their groups and values as they were.
+ */
+function without(rows: readonly BlockWithPlacement[], gone: BlockWithPlacement): BlockWithPlacement[] {
+  const rank = gone.view?.rank
+  return rows
+    .filter((r) => r !== gone)
+    .map((r) => (rank === undefined || r.view === undefined || r.view.rank < rank ? r : { ...r, view: { ...r.view, rank: r.view.rank - 1 } }))
 }
 
 /** `rows` with `row` at its position, after any row whose position is equal. */

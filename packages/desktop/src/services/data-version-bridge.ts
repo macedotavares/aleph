@@ -27,6 +27,8 @@ export interface LandingBridge {
   landEdit: (ops: readonly OutlineOp[], extra?: ReadonlyMap<string, readonly BlockWithPlacement[]>, options?: EditLanding) => number | null
   /** The main process's answer to an edit made at the key. */
   settleEdit: (seq: number, ok: boolean) => void
+  /** The rows an edit made at the key moved, took away or made, by placement, as it found them. */
+  editRows: (seq: number) => ReadonlyMap<string, BlockWithPlacement> | undefined
 }
 
 let bridge: LandingBridge | null = null
@@ -57,6 +59,11 @@ export function bridgeLandEdit(
 /** The main process's answer to an edit made at the key. */
 export function bridgeSettleEdit(seq: number, ok: boolean): void {
   bridge?.settleEdit(seq, ok)
+}
+
+/** The rows an edit made at the key moved, took away or made, by placement. */
+export function bridgeEditRows(seq: number): ReadonlyMap<string, BlockWithPlacement> | undefined {
+  return bridge?.editRows(seq)
 }
 
 // The last change set heard, and the bumps waiting for one not heard yet.

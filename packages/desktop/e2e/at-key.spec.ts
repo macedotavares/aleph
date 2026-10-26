@@ -1,0 +1,283 @@
+// A row's gesture paints at its key (P4, docs/plans/p4-instant-row-move.md):
+// the first frame after the key shows its whole result, before the main
+// process answers, and nothing moves after it. Each case reads the outline
+// in the first animation frame after the key, from a capture listener, and
+// again once the answer has landed.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-26 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+*** Bravo
+**** b1
+**** b2
+*** Charlie
+*** Delta
+*** Echo
+*** TODO Foxtrot
+`
+
+/** Runs in the page: the open outline as indented lines, a task with its box. */
+function readOutline(): string[] {
+  const lines: string[] = []
+  for (const row of document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]')) {
+    if (getComputedStyle(row).visibility === 'hidden') continue
+    let depth = 0
+    for (let el = row.parentElement; el; el = el.parentElement) if (el.classList.contains('outline-item-children')) depth++
+    const editor = row.querySelector('.block-editor-input, .pill-widget')
+    const box = row.querySelector('.task-checkbox')
+    const mark = box === null ? '' : box.classList.contains('is-done') ? '[done] ' : '[todo] '
+    lines.push('  '.repeat(depth) + mark + (editor?.textContent ?? '').replace(/\u200B/g, ''))
+  }
+  return lines
+}
+
+/**
+ * The outline in the first frame after `key`, read from a capture listener
+ * that waits for the frame, then the outline once the answer has landed.
+ */
+async function firstFrameAndAfter(page: Page, key: string): Promise<{ first: string[]; after: string[] }> {
+  await page.evaluate(`window.__readOutline = ${readOutline.toString()}`)
+  await page.evaluate((key) => {
+    const w = window as unknown as { __first: string[] | null; __readOutline: () => string[] }
+    w.__first = null
+    const name = key.split('+').at(-1)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== name) return
+      document.removeEventListener('keydown', onKey, true)
+      requestAnimationFrame(() => { w.__first = w.__readOutline() })
+    }
+    document.addEventListener('keydown', onKey, true)
+  }, key)
+  await page.keyboard.press(key)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __first: string[] | null }).__first)).not.toBeNull()
+  const first = await page.evaluate(() => (window as unknown as { __first: string[] }).__first)
+  await page.waitForTimeout(600)
+  return { first, after: await page.evaluate(readOutline) }
+}
+
+const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\u200B?$`)
+const editorOf = (page: Page, text: string) =>
+  page
+    .locator('.outline-item-row[data-placement-id]')
+    .filter({ has: page.locator('.block-editor-input', { hasText: exactly(text) }) })
+    .first()
+    .locator('.block-editor-input')
+    .first()
+
+async function caretAtEnd(page: Page, text: string) {
+  await editorOf(page, text).click()
+  await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.collapse(false)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  })
+  // The caret settles: what the row's next gesture needs is read ahead.
+  await page.waitForTimeout(250)
+}
+
+async function withHome(fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(SOURCE)
+  try {
+    await gotoSection(ws.page, 'Home')
+    await editorOf(ws.page, 'Bravo').click()
+    await ws.page.keyboard.press('Meta+ArrowDown')
+    await ws.page.waitForTimeout(300)
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+test.describe('a row gesture at its key', () => {
+  test('Tab and Shift+Tab: the first frame shows the move, and nothing moves after', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Charlie')
+      const tab = await firstFrameAndAfter(page, 'Tab')
+      expect(tab.first).toContain('  Charlie')
+      expect(tab.after).toEqual(tab.first)
+      const out = await firstFrameAndAfter(page, 'Shift+Tab')
+      expect(out.first).toContain('Charlie')
+      expect(out.first).not.toContain('  Charlie')
+      expect(out.after).toEqual(out.first)
+    })
+  })
+
+  test('Tab under a closed row with rows opens it, its rows in the first frame', async () => {
+    await withHome(async (page) => {
+      await editorOf(page, 'Bravo').click()
+      await page.keyboard.press('Meta+ArrowUp')
+      await page.waitForTimeout(300)
+      await caretAtEnd(page, 'Charlie')
+      const { first, after } = await firstFrameAndAfter(page, 'Tab')
+      expect(first.slice(1, 5)).toEqual(['Bravo', '  b1', '  b2', '  Charlie'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('Enter makes its row in the first frame, the tail in it', async () => {
+    await withHome(async (page) => {
+      await editorOf(page, 'Delta').click()
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        const range = document.createRange()
+        range.setStart(el.firstChild!, 3)
+        range.collapse(true)
+        window.getSelection()!.removeAllRanges()
+        window.getSelection()!.addRange(range)
+      })
+      await page.waitForTimeout(250)
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = first.indexOf('Del')
+      expect(first.slice(at, at + 2)).toEqual(['Del', 'ta'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('three Tabs pressed at once land three levels in', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Delta')
+      await page.keyboard.press('Tab')
+      await caretAtEnd(page, 'Echo')
+      // Echo under Charlie, then under Delta, then nowhere further: one key
+      // after another, no pause between.
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(600)
+      const lines = await page.evaluate(readOutline)
+      expect(lines).toContain('    Echo')
+    })
+  })
+
+  test('an open row moves with its rows, in the first frame', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Bravo')
+      const { first, after } = await firstFrameAndAfter(page, 'Tab')
+      const at = first.indexOf('  Bravo')
+      expect(first.slice(at, at + 3)).toEqual(['  Bravo', '    b1', '    b2'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('the tick, Cmd+Shift+↑ and Backspace on an empty row paint at the key', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Foxtrot')
+      const tick = await firstFrameAndAfter(page, 'Meta+Enter')
+      expect(tick.first.find((l) => l.endsWith('Foxtrot'))).toMatch(/\[done\]/)
+      expect(tick.after).toEqual(tick.first)
+
+      await caretAtEnd(page, 'Echo')
+      const up = await firstFrameAndAfter(page, 'Meta+Shift+ArrowUp')
+      expect(up.first.indexOf('Echo')).toBeLessThan(up.first.indexOf('Delta'))
+      expect(up.after).toEqual(up.first)
+
+      await caretAtEnd(page, 'Charlie')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(400)
+      const gone = await firstFrameAndAfter(page, 'Backspace')
+      expect(gone.first.filter((l) => l.trim() === '')).toEqual([])
+      expect(gone.after).toEqual(gone.first)
+    })
+  })
+
+  test('Tab into a closed row a view sorts lands the row in its sorted place, in the first frame', async () => {
+    const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Sorted
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-0000000000a1
+:CREATED: ${STAMP}
+:SORT: text
+:END:
+**** Zulu
+**** Mike
+*** Kilo
+`)
+    try {
+      await gotoSection(ws.page, 'Home')
+      // The caret settles: the sorted row's rows, and Kilo's place among
+      // them, are read ahead.
+      await caretAtEnd(ws.page, 'Kilo')
+      await ws.page.waitForTimeout(300)
+      const { first, after } = await firstFrameAndAfter(ws.page, 'Tab')
+      const at = first.indexOf('Sorted')
+      expect(first.slice(at, at + 4)).toEqual(['Sorted', '  Kilo', '  Mike', '  Zulu'])
+      expect(after).toEqual(first)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('Shift+Tab out into a page a view sorts lands the row in its sorted place, in the first frame', async () => {
+    const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: ${STAMP}
+:SORT: text
+:END:
+*** Bravo
+**** alpha
+*** Delta
+`)
+    try {
+      await gotoSection(ws.page, 'Home')
+      await editorOf(ws.page, 'Bravo').click()
+      await ws.page.keyboard.press('Meta+ArrowDown')
+      await ws.page.waitForTimeout(300)
+      await caretAtEnd(ws.page, 'alpha')
+      await ws.page.waitForTimeout(300)
+      const { first, after } = await firstFrameAndAfter(ws.page, 'Shift+Tab')
+      expect(first.filter((l) => l.trim() !== '')).toEqual(['alpha', 'Bravo', 'Delta'])
+      expect(after).toEqual(first)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('Cmd+D copies the row with its rows after it, in the first frame', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Bravo')
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+d')
+      const at = first.indexOf('Bravo')
+      expect(first.slice(at, at + 7)).toEqual(['Bravo', '  b1', '  b2', 'Bravo', '  b1', '  b2', 'Charlie'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('a paste of an indented outline makes its rows in the first frame', async () => {
+    await withHome(async (page, ws) => {
+      await caretAtEnd(page, 'Delta')
+      await ws.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), '- one\n  - two\n- three')
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+v')
+      const at = first.indexOf('Delta')
+      expect(first.slice(at, at + 5)).toEqual(['Delta', 'one', '  two', 'three', 'Echo'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('undo and redo of a Tab paint at their keys', async () => {
+    await withHome(async (page) => {
+      await caretAtEnd(page, 'Charlie')
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(400)
+      const undo = await firstFrameAndAfter(page, 'Meta+z')
+      expect(undo.first).toContain('Charlie')
+      expect(undo.first).not.toContain('  Charlie')
+      expect(undo.after).toEqual(undo.first)
+      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z')
+      expect(redo.first).toContain('  Charlie')
+      expect(redo.after).toEqual(redo.first)
+    })
+  })
+})

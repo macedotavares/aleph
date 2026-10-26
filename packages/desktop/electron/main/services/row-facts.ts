@@ -10,7 +10,7 @@
 // `row-facts.test.ts` holds each fact to the per-block read it replaces
 // (`getPlaceCount`, `getBlockProperties`) over the writer's cases and walk.
 
-import type { RowFacts } from '@aleph/shared'
+import { repeatOrgDates, type RowFacts } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
@@ -151,6 +151,42 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
 }
 
 /**
+ * The open tasks among `blockIds` that a tick moves on and leaves open, as
+ * `repeatTask` finds them (DT3): a stamp with a repeater on the planning
+ * line, in the note, or in a Date value held by no place of its own. And
+ * the blocks with dates a row's read doesn't bring (`dated`): a planning
+ * line, or a repeat done.
+ */
+export function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<string>; dated: Set<string> } {
+  const out = new Set<string>()
+  const dated = new Set<string>()
+  if (blockIds.length === 0) return { repeats: out, dated }
+  const repeats = (text: string | null) => text !== null && text.includes('<') && repeatOrgDates(text, new Date(0)) !== null
+  const rows = statement(
+    ctx.db,
+    `SELECT id, planning, note, task_state = 'todo', last_repeat IS NOT NULL FROM blocks
+      WHERE id ${IN} AND (task_state = 'todo' OR planning IS NOT NULL OR last_repeat IS NOT NULL)`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, number, number]>
+  for (const [id, planning, , , repeated] of rows) if ((planning !== null && planning !== '') || repeated === 1) dated.add(id)
+  const open = rows.filter(([, , , todo]) => todo === 1)
+  if (open.length === 0) return { repeats: out, dated }
+  for (const [id, planning, note] of open) if (repeats(planning) || repeats(note)) out.add(id)
+  for (const [id, content] of statement(
+    ctx.db,
+    `SELECT bp.block_id, vb.content FROM block_property_values bpv
+       JOIN block_properties bp ON bp.id = bpv.property_id
+       JOIN blocks vb ON vb.id = bpv.ref_block_id
+      WHERE bp.block_id ${IN} AND instr(vb.content, '<') > 0
+        AND vb.id NOT IN (SELECT block_id FROM placements)`,
+    { raw: true },
+  ).all(JSON.stringify(open.map(([id]) => id))) as Array<[string, string]>) {
+    if (repeats(content)) out.add(id)
+  }
+  return { repeats: out, dated }
+}
+
+/**
  * Give each row its facts, the first `ROW_FACTS_CAP` of `rows` in their
  * order. `unlisted` is each block's Library entry and pin, which
  * `finishRows` counted for its reference count; a row that doesn't carry
@@ -167,6 +203,7 @@ export function attachRowFacts(
   const fields = batchFieldFacts(ctx, ids)
   const lists = batchChildFacts(ctx, ids)
   const links = batchLinkFacts(ctx, ids)
+  const dates = batchDateFacts(ctx, ids)
   const needValues = [...new Set(rows.filter(r => r.propValueRefCount === undefined).map(r => r.block.id))]
   const valueRefs = new Map<string, number>()
   if (needValues.length > 0) {
@@ -186,6 +223,8 @@ export function attachRowFacts(
       fields: fields.get(id) ?? 'none',
       ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),
       links: links.get(id) ?? {},
+      ...(dates.repeats.has(id) ? { repeats: true as const } : {}),
+      ...(dates.dated.has(id) ? { dated: true as const } : {}),
     }
   }
 }

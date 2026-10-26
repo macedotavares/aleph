@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyOutlineOps, LIBRARY_BLOCK_ID, movesInsideItself, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type OutlineOp } from '@aleph/shared'
+import { applyOutlineOps, generateKeyBetween, isNoView, LIBRARY_BLOCK_ID, listKey, movesDoneOutOfSight, movesInsideItself, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -10,6 +10,9 @@ import { auditBump, auditNotify } from '../lib/audit.js'
 import { answeredUpTo } from '../lib/ipc.js'
 import { landingFor, mergeChanges, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
+import { forgetChildTags } from '../lib/child-tags.js'
+import { parseSoleLink } from '../lib/render-links.js'
+import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
 import { historyStore } from '../services/history/history-store.js'
 
@@ -156,9 +159,25 @@ interface DataVersionContextValue {
    * The caret settled in a row (P4, docs/plans/p4-instant-row-move.md, §7):
    * read the rows of the row above it and of its own, where either is
    * closed and has rows, for the Tab, Shift+Enter or Enter then Tab it may
-   * take next.
+   * take next; and, in a wrapper's only row, the node's row the wrapper
+   * becomes when that row leaves it.
    */
   readAheadAround: (parentKey: string, placementId: string) => void
+  /** A wrapper's node as read ahead (`readAheadAround`), by the wrapper's placement, while nothing changed it. */
+  unwrapAhead: (wrapperPlacementId: string) => UnwrapAhead | undefined
+  /**
+   * A row's Tab or Shift+Tab into a list a view orders, as read ahead: the
+   * move, and that list as the main process lists it with the row in it.
+   */
+  viewAhead: (placementId: string, toParentId: string | null) => ViewAhead | undefined
+  /** A row on screen by its placement: it, and the list that shows it. */
+  rowWhere: (placementId: string) => { row: BlockWithPlacement; list: readonly BlockWithPlacement[] } | undefined
+}
+
+/** A move into a list a view orders, read ahead (`viewAhead`). */
+export interface ViewAhead {
+  op: MoveOp
+  rows: readonly BlockWithPlacement[]
 }
 
 /** How an edit made at the key lands (`landEdit`). */
@@ -172,6 +191,14 @@ export interface EditLanding {
    * shows it, where the list's copy holds the text from before.
    */
   live?: { blockId: string; content: string }
+  /** The rows the edit makes, by placement, as the main process will read them back. */
+  made?: ReadonlyMap<string, BlockWithPlacement>
+  /**
+   * Lists as the main process read them ahead with the edit made (a list a
+   * view orders, `viewAhead`): landed as they are, the ranks and groups its
+   * view gives them with them.
+   */
+  overrides?: ReadonlyMap<string, readonly BlockWithPlacement[]>
 }
 
 const GLOBAL_TOPIC = '*'
@@ -312,7 +339,25 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   shownList: () => undefined,
   heldList: () => undefined,
   readAheadAround: () => {},
+  unwrapAhead: () => undefined,
+  viewAhead: () => undefined,
+  rowWhere: () => undefined,
 })
+
+/** A position after `last`, or none where no key follows it. */
+function keyAfter(last: string | null): string {
+  return keyBetweenOrNull(last, null) ?? 'zzzzzz'
+}
+
+/** A position between two, or null where none falls between them. */
+function keyBetweenOrNull(a: string | null, b: string | null): string | null {
+  if (a !== null && b !== null && b <= a) return null
+  try {
+    return generateKeyBetween(a, b)
+  } catch {
+    return null
+  }
+}
 
 /**
  * A closed row's rows are read ahead up to this many: a longer list waits
@@ -331,6 +376,8 @@ interface MadeEdit {
   ops: readonly OutlineOp[]
   keys: string[]
   rows: ReadonlyMap<string, BlockWithPlacement>
+  /** Lists landed as the main process read them ahead (`EditLanding.overrides`). */
+  overrides: ReadonlyMap<string, readonly BlockWithPlacement[]>
   settled: boolean
 }
 
@@ -407,6 +454,10 @@ export function DataVersionProvider({
   // Lists read ahead for the caret's row (P4, §7), each with the version of
   // its list when it was read: a list that moved since is read again.
   const aheads = useRef(new Map<string, { rows: readonly BlockWithPlacement[]; version: number }>())
+  // The node's row each wrapper becomes, read ahead by the wrapper's placement.
+  const unwraps = useRef(new Map<string, UnwrapAhead & { parentKey: string }>())
+  // A row's moves into lists views order, read ahead, by the row's placement.
+  const viewMoves = useRef(new Map<string, ViewAhead[]>())
 
   const getVersion = useCallback((topic: string): number => {
     return (versions.current.get(topic) ?? 0) + (versions.current.get(GLOBAL_TOPIC) ?? 0)
@@ -456,7 +507,12 @@ export function DataVersionProvider({
     const later = edits.current.filter((e) => e.seq > sentAt)
     if (later.length === 0) return lists
     const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, lists[i]!]))
-    for (const e of later) for (const [key, rows] of applyOutlineOps(current, e.ops, e.rows)) current.set(key, rows)
+    for (const e of later) {
+      for (const [key, rows] of applyOutlineOps(current, e.ops, e.rows)) current.set(key, rows)
+      // A list read ahead with the edit made is that list then: nothing
+      // changed it since, or the read ahead would have gone.
+      for (const [key, rows] of e.overrides) if (current.has(key)) current.set(key, rows)
+    }
     return keys.map((key) => [...current.get(key)!])
   }, [])
 
@@ -716,6 +772,28 @@ export function DataVersionProvider({
     if (caller.others.length > 0) notify(caller.others)
     const afterNotify = caller.after.length === 0 ? undefined : () => caller.after.forEach((fn) => fn())
     const changes = mergeChanges(sets)
+    // What a row made under a block takes goes with a tag's change (P4).
+    forgetChildTags(changes)
+    // A move read ahead goes when a change set names the list it leaves or
+    // the one it goes into, the row, or a row of that list or its own rows.
+    for (const [key, moves] of viewMoves.current) {
+      const stale = moves.some(({ op, rows }) =>
+        changes.all ||
+        changes.lists.has(listKey(op.from.parentId)) ||
+        changes.lists.has(listKey(op.to.parentId)) ||
+        changes.blocks.has(op.blockId) ||
+        rows.some((row) => changes.blocks.has(row.block.id) || changes.lists.has(row.block.id)),
+      )
+      if (stale) viewMoves.current.delete(key)
+    }
+    // A wrapper's node read ahead goes when a change set names its list, the
+    // wrapper or the node.
+    for (const [key, ahead] of unwraps.current) {
+      const { op } = ahead
+      if (changes.all || changes.lists.has(ahead.parentKey) || changes.lists.has(op.canonicalId) || changes.blocks.has(op.wrapperId) || changes.blocks.has(op.canonicalId)) {
+        unwraps.current.delete(key)
+      }
+    }
     // A list read ahead for the caret is dropped when a change set names it,
     // or one of its rows: the next settle reads it again (P4).
     if (aheads.current.size > 0) {
@@ -946,15 +1024,129 @@ export function DataVersionProvider({
         return row !== undefined && n > 0 && n <= READ_AHEAD_CAP && heldList(row.block.id) === undefined
       })
       .map((row) => row.block.id)
+    readUnwrapAhead(parentKey, list)
+    readViewAhead(parentKey, list, at)
     if (keys.length === 0) return
     const versions = keys.map((key) => getVersion(CHILDREN_PREFIX + key))
     fetchGuarded(keys).then(
-      (lists) => keys.forEach((key, i) => {
-        if (getVersion(CHILDREN_PREFIX + key) === versions[i]) aheads.current.set(key, { rows: lists[i]!, version: versions[i]! })
-      }),
+      (lists) => {
+        keys.forEach((key, i) => {
+          if (getVersion(CHILDREN_PREFIX + key) === versions[i]) aheads.current.set(key, { rows: lists[i]!, version: versions[i]! })
+        })
+        // A closed row above whose rows a view orders: its Tab now reads.
+        readViewAhead(parentKey, list, at)
+      },
       () => {},
     )
   }, [getVersion, heldList, fetchGuarded])
+
+  /**
+   * In a wrapper's only row: the node's row the wrapper becomes when the row
+   * leaves it, as the main process would list it, read with a placement id
+   * and a time made here, which the edit then sends.
+   */
+  const readUnwrapAhead = useCallback((parentKey: string, list: readonly BlockWithPlacement[]) => {
+    if (list.length !== 1) return
+    let wrapper: BlockWithPlacement | undefined
+    for (const [key, rows] of shownRows.current) {
+      if (!mountedLists.current.has(key)) continue
+      wrapper = rows.find((r) => r.block.id === parentKey)
+      if (wrapper !== undefined) break
+    }
+    // A wrapper in a list a view orders: the clone takes its own place there.
+    // A wrapper with other places goes from all of them (a known bug, filed):
+    // the main process's way.
+    const target =
+      wrapper === undefined || (wrapper.block.kind ?? null) !== null || wrapper.view !== undefined || wrapper.placementCount > 1
+        ? null
+        : parseSoleLink(wrapper.block.content)
+    if (wrapper === undefined || target === null || target.id === parentKey || unwraps.current.has(wrapper.placement.id)) return
+    const op: UnwrapOp = {
+      kind: 'unwrap',
+      placementId: wrapper.placement.id,
+      wrapperId: parentKey,
+      canonicalId: target.id,
+      newPlacementId: crypto.randomUUID(),
+      at: Date.now(),
+    }
+    const outer = wrapper.placement.parentId
+    // The wrapper's last row taken away, then the wrapper unwrapped: as the
+    // gesture leaves it.
+    const only = list[0]!
+    const leave: OutlineOp = { kind: 'move', placementId: only.placement.id, blockId: only.block.id, from: { parentId: parentKey, position: only.placement.position }, to: { parentId: outer, position: 'zzzzzz' } }
+    localDataService.previewOutlineEdit({ ops: [leave, op] }, [outer]).then(
+      (lists) => {
+        const row = lists?.[0]?.find((r) => r.placement.id === op.newPlacementId)
+        if (row !== undefined) unwraps.current.set(op.placementId, { op, row, parentKey: outer ?? 'null' })
+      },
+      () => {},
+    )
+  }, [])
+
+  /**
+   * The caret's row's Tab into the row above, and its Shift+Tab out of its
+   * parent, where the list it goes into is one a view orders: the move it
+   * would make, and that list as the main process would list it then.
+   */
+  const readViewAhead = useCallback((parentKey: string, list: readonly BlockWithPlacement[], at: number) => {
+    const row = list[at]
+    if (row === undefined) return
+    const moves: Array<{ op: MoveOp; into: string | null }> = []
+    // Tab: under the row shown above, in the list's view when it has one.
+    const entry = viewEntries(list).find((e) => e.kind === 'row' && e.item.placement.id === row.placement.id)
+    const above = entry?.kind === 'row' && entry.prev !== undefined ? (entry.prev ?? undefined) : list[at - 1]
+    const aboveRows = above === undefined ? undefined : heldList(above.block.id) ?? (above.facts?.children === 0 ? [] : undefined)
+    if (above !== undefined && aboveRows !== undefined && !isNoView(above.block.view) && (above.block.kind ?? null) === null && above.isClone !== true) {
+      // Last in your order: the list keeps it under its view.
+      const last = aboveRows.reduce<string | null>((max, r) => (max === null || r.placement.position > max ? r.placement.position : max), null)
+      moves.push({ op: { kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: above.block.id, position: keyAfter(last) } }, into: above.block.id })
+    }
+    // Shift+Tab: the parent's row is in a list a view orders when it shows
+    // with a place in that view.
+    for (const [key, rows] of shownRows.current) {
+      if (!mountedLists.current.has(key)) continue
+      const parent = rows.find((r) => r.block.id === parentKey && r.view !== undefined)
+      if (parent === undefined) continue
+      const by = [...rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : 1))
+      const next = by[by.findIndex((r) => r.placement.id === parent.placement.id) + 1]
+      const position = keyBetweenOrNull(parent.placement.position, next?.placement.position ?? null)
+      if (position !== null) {
+        moves.push({ op: { kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: parent.placement.parentId, position } }, into: parent.placement.parentId })
+      }
+      break
+    }
+    const known = viewMoves.current.get(row.placement.id) ?? []
+    for (const { op, into } of moves) {
+      if (known.some((m) => m.op.to.parentId === into)) continue
+      localDataService.previewOutlineEdit({ ops: [op] }, [into]).then(
+        (lists) => {
+          const rows = lists?.[0]
+          if (rows === undefined) return
+          viewMoves.current.set(row.placement.id, [...(viewMoves.current.get(row.placement.id) ?? []).filter((m) => m.op.to.parentId !== into), { op, rows }])
+        },
+        () => {},
+      )
+    }
+  }, [heldList])
+
+  const viewAhead = useCallback(
+    (placementId: string, toParentId: string | null) => viewMoves.current.get(placementId)?.find((m) => m.op.to.parentId === toParentId),
+    [],
+  )
+
+  const rowWhere = useCallback((placementId: string) => {
+    for (const key of mountedLists.current.keys()) {
+      const list = shownRows.current.get(key)
+      const row = list?.find((r) => r.placement.id === placementId)
+      if (list !== undefined && row !== undefined) return { row, list }
+    }
+    return undefined
+  }, [])
+
+  const unwrapAhead = useCallback((wrapperPlacementId: string) => {
+    const ahead = unwraps.current.get(wrapperPlacementId)
+    return ahead === undefined ? undefined : { op: ahead.op, row: ahead.row }
+  }, [])
 
   const landEdit = useCallback((
     ops: readonly OutlineOp[],
@@ -972,7 +1164,16 @@ export function DataVersionProvider({
     }
     // A row under its own subtree is the main process's to refuse.
     if (movesInsideItself(held, ops)) return null
-    const changed = applyOutlineOps(held, ops)
+    // The rows it makes, and each row it moves as it finds it: what a read
+    // from before it is brought up to it with. A row it moves that no list
+    // holds (under a row closed since) is the main process's to move.
+    const rows = new Map([...rowsMovedBy(held, ops), ...(options.made ?? [])])
+    if (ops.some((op) => op.kind === 'move' && !rows.has(op.placementId))) return null
+    // A done task put where a view may keep it out of sight is the main
+    // process's to place.
+    if (movesDoneOutOfSight(held, ops, rows)) return null
+    const changed = applyOutlineOps(held, ops, rows)
+    for (const [key, list] of options.overrides ?? []) changed.set(key, [...list])
     if (changed.size === 0) return null
     const live = options.live
     if (live !== undefined) {
@@ -997,15 +1198,33 @@ export function DataVersionProvider({
     }
     const seq = ++editSeq.current
     const keys = [...changed.keys()]
-    edits.current.push({ seq, ops, keys, rows: rowsMovedBy(held, ops), settled: false })
+    edits.current.push({ seq, ops, keys, rows, overrides: options.overrides ?? new Map(), settled: false })
     // A list read ahead that the edit opens is stashed with it, and mounts.
     for (const key of keys) aheads.current.delete(key)
+    // A move read ahead goes with a list it goes into that the edit changes,
+    // or a row the edit names.
+    const named = new Set<string>()
+    for (const op of ops) {
+      if ('placementId' in op) named.add(op.placementId)
+      if ('blockId' in op) named.add(op.blockId)
+      if (op.kind === 'reify' || op.kind === 'unwrap') named.add(op.canonicalId).add(op.wrapperId)
+    }
+    for (const [placementId, moves] of viewMoves.current) {
+      if (named.has(placementId) || moves.some(({ op }) => changed.has(listKey(op.to.parentId)) || named.has(op.blockId))) viewMoves.current.delete(placementId)
+    }
     landLists(
       keys,
       keys.map((key) => changed.get(key)!),
       [...keys.map((key) => CHILDREN_PREFIX + key), ROW_TRAVEL_TOPIC],
       undefined,
-      { global: false, travel: true, still: options.still ?? [], swapped: options.swapped ?? [] },
+      // A wrapper turned back into a clone of its node is one row to you:
+      // its slot's new placement neither leaves nor arrives.
+      {
+        global: false,
+        travel: true,
+        still: options.still ?? [],
+        swapped: [...(options.swapped ?? []), ...ops.flatMap((op): SwappedPlacement[] => (op.kind === 'unwrap' ? [[op.placementId, op.newPlacementId]] : []))],
+      },
       null,
     )
     return seq
@@ -1035,15 +1254,17 @@ export function DataVersionProvider({
     [],
   )
 
+  const editRows = useCallback((seq: number) => edits.current.find((e) => e.seq === seq)?.rows, [])
+
   // Expose the landing to the service-layer bridge so non-React code can
   // land edits and change sets too. Runs once per Provider mount.
   useEffect(() => {
-    setBumpBridge({ bump, hear, notify, landEdit, settleEdit })
+    setBumpBridge({ bump, hear, notify, landEdit, settleEdit, editRows })
     return () => {
       setBumpBridge(null)
       clearPauses()
     }
-  }, [bump, hear, notify, landEdit, settleEdit, clearPauses])
+  }, [bump, hear, notify, landEdit, settleEdit, editRows, clearPauses])
 
   return (
     <DataVersionContext.Provider value={{
@@ -1067,6 +1288,9 @@ export function DataVersionProvider({
       shownList,
       heldList,
       readAheadAround,
+      unwrapAhead,
+      viewAhead,
+      rowWhere,
     }}>
       {children}
     </DataVersionContext.Provider>
@@ -1166,6 +1390,9 @@ export function useDataVersion() {
     primeChildren: ctx.primeChildren,
     shownList: ctx.shownList,
     heldList: ctx.heldList,
+    unwrapAhead: ctx.unwrapAhead,
+    viewAhead: ctx.viewAhead,
+    rowWhere: ctx.rowWhere,
   }
 }
 

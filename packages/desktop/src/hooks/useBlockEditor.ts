@@ -101,7 +101,7 @@ interface UseBlockEditorProps {
   // for persisting the new current-block content and creating sibling blocks
   // for `lines[1..N-1]` (with `tail` appended to the last line). Single-line
   // pastes are handled internally as plain-text insertion at the cursor.
-  onMultiLinePaste?: (params: { head: string; tail: string; lines: string[] }) => void
+  onMultiLinePaste?: (params: { head: string; tail: string; lines: string[]; before: string }) => void
   // A paste of rows (docs/plans/rows-on-the-clipboard.md): Aleph's own
   // rows, or text with depth (Org headings, indentation, a list). They land
   // as whole rows and the row's text stays as it is: after the row, before
@@ -1495,6 +1495,8 @@ export function useBlockEditor({
       // in `tail`.
       // The paste is a step of its own: the typing before it closes first.
       closeTypingRun()
+      // The row as it was, which the paste's undo writes back.
+      const held = serializeEditorDOM(el)
       const sel = window.getSelection()
       if (sel && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0)
@@ -1508,7 +1510,7 @@ export function useBlockEditor({
       const firstLine = lines[0] ?? ''
       // Joined as pieces: a code span at the seam stays code (C2).
       setEditorContent(el, joinContent(head, textToContent(firstLine)))
-      handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
+      handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
     [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, codeChanged, pasteNodeAddress],
   )

@@ -201,6 +201,15 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
   holds each fact to the read it replaces; a row with no list, and a search's results
   until EA8, read their own.
+  A row's gesture lands at its key first (P4, `docs/plans/p4-instant-row-move.md`):
+  the window computes its edit from the lists it shows (the rules in
+  `@aleph/shared`'s `outline-edits.ts`), lands it in the key's commit
+  (`DataVersion.landEdit`), and sends it as one call, `apply_outline_edit`, which
+  runs it through the same services in one transaction and refuses it whole when
+  the window's rows were stale. A rule returns null for anything it can't make
+  exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
+  rule to the main process's read over a random walk: a gesture or a write path a
+  rule reaches joins it.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
   opens the kept index with no load; a new build rebuilds the index from the file. A
   file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):

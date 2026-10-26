@@ -230,13 +230,16 @@ export function OutlinerProvider({
       // Use the closure directly rather than a focusMap lookup so that a
       // subsequent unregisterBlock call (from the old instance's cleanup
       // running after this registration) cannot delete this entry and
-      // prevent focus from being set on the newly-mounted instance.
-      setTimeout(() => {
+      // prevent focus from being set on the newly-mounted instance. A
+      // microtask, after the commit's effects and before the next key: a
+      // key pressed right after a row's move (three Tabs at once, P4) finds
+      // the caret in the row, where a timeout let it fall on the page.
+      queueMicrotask(() => {
         focusFn(col)
         // Clear the moving flag after focus is restored — the block has
         // successfully remounted and received focus.
         movingBlocks.current.delete(blockId)
-      }, 0)
+      })
     }
   }, [])
 

@@ -167,6 +167,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_clippings_tag: READ,
   set_clippings_tag: on('tagId'),
   get_tag_child_tag: READ,
+  child_tags_under: READ,
   set_tag_child_tag: on('tagId'),
   get_tag_extends: READ,
   set_tag_extends: on('tagId'),
@@ -252,6 +253,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   remove_placement: placed('placementId'),
   // A row's gesture made at the key (P4): its first op's row, where it stood
   // and where it went, and the kinds of its ops.
+  preview_outline_edit: READ,
   apply_outline_edit: {
     target: x => {
       const ops = field(x['edit'], 'ops')

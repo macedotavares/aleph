@@ -115,6 +115,8 @@ export const HANDLERS: Record<string, Handler> = {
   set_clippings_tag: (c, x) => tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')),
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
   set_tag_child_tag: (c, x) => tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')),
+  // What a row made under each block takes, read ahead for Enter at the key (P4).
+  child_tags_under: (c, x) => Object.fromEntries(a<string[]>(x, 'ids').map(id => [id, tagChildren.childTagsUnder(c, id)])),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),
@@ -212,6 +214,8 @@ export const HANDLERS: Record<string, Handler> = {
   remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
   // A row's gesture as the window made it at the key (P4): one transaction, refused whole.
   apply_outline_edit: (c, x) => outlineEdit.applyOutlineEdit(c, a(x, 'edit')),
+  // The lists as they would read after an edit, written and rolled back: read ahead (P4).
+  preview_outline_edit: (c, x) => outlineEdit.previewOutlineEdit(c, a(x, 'edit'), a(x, 'parentIds')),
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),

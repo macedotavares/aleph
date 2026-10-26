@@ -1091,6 +1091,22 @@ export function cloneTarget(
  */
 const ownWrappers = new WeakMap<Ctx['db'], Map<string, string>>()
 
+/**
+ * Run `fn` with the wrappers made from a node's own place kept as they are,
+ * whatever it does to them: a preview of an edit that rolls its writes back
+ * (./outline-edit.ts) keeps this memory of them too.
+ */
+export function keepingOwnWrappers<T>(ctx: Ctx, fn: () => T): T {
+  const before = ownWrappers.get(ctx.db)
+  const copy = before === undefined ? undefined : new Map(before)
+  try {
+    return fn()
+  } finally {
+    if (copy === undefined) ownWrappers.delete(ctx.db)
+    else ownWrappers.set(ctx.db, copy)
+  }
+}
+
 export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
@@ -1100,8 +1116,10 @@ export function convertToClone(
   // node's own placement comes back as its own (`[[id:…]]`); left out, a
   // wrapper made from the node's own place comes back as its own too.
   asReference?: boolean,
+  /** The new placement's id and its time, when the window made them (P4). */
+  given: { placementId?: string; at?: number } = {},
 ): BlockWithPlacement {
-  const now = nowMs()
+  const now = given.at ?? nowMs()
 
   // 1. Read the container placement to get parent_id, position, and container block_id.
   const containerRow = rawGet(
@@ -1127,7 +1145,7 @@ export function convertToClone(
   // location should reify it locally rather than propagating to the
   // canonical's children list. The undo of a wrapper says otherwise when
   // the place was the node's own (`asReference`).
-  const newPlacementId = randomUUID()
+  const newPlacementId = given.placementId ?? randomUUID()
   ctx.db
     .prepare(
       'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',

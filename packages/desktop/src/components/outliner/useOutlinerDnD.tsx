@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, generateKeyBetween, readDayHeading } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading } from '@aleph/shared'
+import { editAtKey } from '../../services/outline-edit.js'
+import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
 import {
@@ -120,7 +122,9 @@ export function useOutlinerDnD({
   hoistedBlockId: string
 }): DnDOverlayState {
   const outlinerCtx = useOutlinerContext()
-  const { bump } = useDataVersion()
+  const { bump, heldList } = useDataVersion()
+  const heldListRef = useRef(heldList)
+  heldListRef.current = heldList
   const { selectedIds, clear: clearSelection } = useSelectionContext()
   const { isCollapsed, toggleCollapsed, ensureExpanded } = useCollapseContext()
 
@@ -746,7 +750,40 @@ export function useOutlinerDnD({
       return false
     }
 
+    // A drop at the release, from what the window shows (P4,
+    // docs/plans/p4-instant-row-move.md): the moves as one edit, under a
+    // clone's wrapper made here. The Tags page's and Properties' rows keep
+    // the main process's way (your answer of 2026-10-26), as do rows or a
+    // parent's list the window doesn't hold.
+    function dropAtKey(state: DragState, target: DropTarget & { kind: 'placement' }): boolean {
+      const config = new Set<string>([TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID])
+      if (outlinerCtx.readOnly || config.has(target.newParentId) || state.startParentBlockIds.some((p) => config.has(p))) return false
+      const held = heldListRef.current
+      const rows = state.placementIds.map((p, i) => held(state.startParentBlockIds[i]!)?.find((r) => r.placement.id === p))
+      if (rows.some((r) => r === undefined)) return false
+      let parentRow = null
+      if (target.newParentPlacementId !== null) {
+        const el = container!.querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(target.newParentPlacementId)}"]`)
+        const key = el?.dataset.parentBlockId
+        parentRow = key === undefined ? undefined : held(key)?.find((r) => r.placement.id === target.newParentPlacementId)
+        if (parentRow === undefined) return false
+      }
+      const wrapper = parentRow?.isClone === true ? wrapperFor(parentRow) : undefined
+      const made = dropEdit(rows as NonNullable<(typeof rows)[number]>[], target.newParentId, parentRow, held(target.newParentId) ?? null, target.insertBeforePlacementId, wrapper)
+      if (made === null) return false
+      // The typing before the drag is its own step, undone after the drop's.
+      flushTextEdit()
+      if (!editAtKey({ label: 'drop', ...made, primaryBlockId: state.draggedBlockIds[0] ?? state.placementIds[0]! })) return false
+      if (state.draggedBlockIds[0]) outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
+      return true
+    }
+
     async function performDrop(state: DragState, target: DropTarget) {
+      if (target.kind === 'placement' && dropAtKey(state, target)) {
+        // The host opens in the drop's commit, its rows with it.
+        if (target.newParentPlacementId) collapseRef.current.ensureExpanded(target.newParentPlacementId)
+        return
+      }
       // Cycle gate: only relevant when the target is a placement-tree drop
       // and the source carries blocks that could become their own ancestors.
       if (target.kind === 'placement' && state.draggedBlockIds.length > 0) {

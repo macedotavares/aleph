@@ -8,23 +8,149 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import type { MoveOp, OutlineEdit, OutlineOp, ReifyOp } from '@aleph/shared'
+import type { BlockWithPlacement, CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineEditAnswer, OutlineOp, ReifyOp, RestoreOp, TaskOp, TaskStateChange, TextOp, TrashOp, UnwrapOp } from '@aleph/shared'
+import { createBlock, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
-import { movePlacement, reifyPlacementToWrapper } from './placements.js'
+import { deleteRendering } from './delete-rendering.js'
+import { restoreTaskFields } from './tag-tasks.js'
+import { restoreBlock } from './trash.js'
+import { convertToClone, getChildrenOf, keepingOwnWrappers, movePlacement, reifyPlacementToWrapper } from './placements.js'
+import { applyChildTags } from './tag-children.js'
 
-export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): void {
-  ctx.db.transaction(() => {
-    for (const op of edit.ops) applyOp(ctx, op)
-  })()
+export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
+  return ctx.db.transaction(() => ({ receipts: edit.ops.map((op) => applyOp(ctx, op)) }))()
 }
 
-function applyOp(ctx: Ctx, op: OutlineOp): void {
+/**
+ * The lists under `parentIds` as they would read after `edit`, which is
+ * written and then rolled back, the memory a write keeps with it put back:
+ * what the window reads ahead for a gesture it can't make from its own rows
+ * (a wrapper's node, a list a view orders). Null when the edit is refused.
+ */
+export function previewOutlineEdit(ctx: Ctx, edit: OutlineEdit, parentIds: Array<string | null>): BlockWithPlacement[][] | null {
+  const quiet: Ctx = { ...ctx, requestOrgSync: () => {} }
+  return keepingOwnWrappers(ctx, () => {
+    ctx.db.exec('SAVEPOINT outline_preview')
+    try {
+      for (const op of edit.ops) applyOp(quiet, op)
+      return getChildrenOf(quiet, parentIds)
+    } catch {
+      return null
+    } finally {
+      ctx.db.exec('ROLLBACK TO outline_preview')
+      ctx.db.exec('RELEASE outline_preview')
+    }
+  })
+}
+
+/** One op, written; what its undo needs that only the main process knows, or null. */
+function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | null {
+  if (op.kind === 'task') return applyTask(ctx, op)
+  applyWrite(ctx, op)
+  return null
+}
+
+function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
+  const was = ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(op.blockId) as TaskOp['before'] | undefined
+  if (was === undefined || (was ?? null) !== op.before) throw AppError.invalidInput(`The box changed since the edit was made: ${op.blockId}`)
+  const change = setTaskState(ctx, op.blockId, op.after, op.at)
+  // A repeating task stays open, its dates moved on: the window ticked it.
+  if (change.repeat !== null) throw AppError.invalidInput(`The task repeats, and stays open: ${op.blockId}`)
+  // An undo puts back what the tick set the mapped fields from (T9).
+  if (op.fields !== undefined && op.fields.length > 0) restoreTaskFields(ctx, op.fields)
+  return change
+}
+
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp>): void {
   switch (op.kind) {
     case 'move':
       return applyMove(ctx, op)
     case 'reify':
       return applyReify(ctx, op)
+    case 'create':
+      return applyCreate(ctx, op)
+    case 'text':
+      return applyText(ctx, op)
+    case 'trash':
+      return applyTrash(ctx, op)
+    case 'note':
+      return applyNote(ctx, op)
+    case 'restore':
+      return applyRestore(ctx, op)
+    case 'unwrap':
+      return applyUnwrap(ctx, op)
   }
+}
+
+function applyUnwrap(ctx: Ctx, op: UnwrapOp): void {
+  const at = ctx.db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck().get(op.placementId) as string | undefined
+  const left = ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(op.wrapperId) as number
+  if (at !== op.wrapperId || left > 0) throw AppError.invalidInput(`The wrapper changed since the edit was made: ${op.placementId}`)
+  const made = convertToClone(ctx, op.placementId, op.canonicalId, undefined, { placementId: op.newPlacementId, at: op.at })
+  if (made.placement.id !== op.newPlacementId || made.block.id !== op.canonicalId) {
+    throw AppError.invalidInput(`The wrapper became another clone than the edit made: ${op.placementId}`)
+  }
+}
+
+function applyRestore(ctx: Ctx, op: RestoreOp): void {
+  restoreBlock(ctx, op.blockId)
+  const at = ctx.db.prepare('SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
+    | { block_id: string; parent_id: string | null; position: string }
+    | undefined
+  if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId || at.position !== op.position) {
+    throw AppError.invalidInput(`The row came back somewhere else than the edit put it: ${op.blockId}`)
+  }
+}
+
+function applyNote(ctx: Ctx, op: NoteOp): void {
+  // The window normalized it as the note is kept, so it is written as it came.
+  if (setBlockNote(ctx, op.blockId, op.note, op.at) !== op.note) {
+    throw AppError.invalidInput(`The note is kept otherwise than the edit wrote it: ${op.blockId}`)
+  }
+}
+
+function applyTrash(ctx: Ctx, op: TrashOp): void {
+  const at = ctx.db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(op.placementId) as
+    | { block_id: string; parent_id: string | null }
+    | undefined
+  if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId) {
+    throw AppError.invalidInput(`The row moved since the edit was made: ${op.placementId}`)
+  }
+  // The delete keeps a node something else holds, and files it: the window
+  // took the row away as trashed, so the edit stands on nothing then.
+  if (deleteRendering(ctx, op.placementId).kind !== 'trashed') {
+    throw AppError.invalidInput(`The row is held elsewhere, and stays: ${op.blockId}`)
+  }
+}
+
+function applyCreate(ctx: Ctx, op: CreateOp): void {
+  const taken = ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ? UNION ALL SELECT 1 FROM placements WHERE id = ?').get(op.blockId, op.placementId)
+  if (taken !== undefined) throw AppError.invalidInput(`The row's ids are taken: ${op.blockId}`)
+  const made = createBlock(ctx, op.content, null, op.parentId, op.position, { id: op.blockId, placementId: op.placementId, at: op.at })
+  if (made.placement.parentId !== op.parentId || made.placement.position !== op.position) {
+    throw AppError.invalidInput(`The row went somewhere else than the edit put it: ${op.blockId}`)
+  }
+  // A row you make takes the child tags of the block it is made under, as
+  // `create_block` gives them (./tag-children.ts).
+  applyChildTags(ctx, op.parentId, op.blockId)
+  if (op.task !== null) {
+    setTaskState(ctx, op.blockId, op.task, op.at)
+    // A pasted or duplicated done task keeps when it was done.
+    if (op.task === 'done' && op.closedAt !== undefined) {
+      ctx.db.prepare('UPDATE blocks SET closed_at = ? WHERE id = ?').run(op.closedAt, op.blockId)
+    }
+  }
+  // The window normalized it as a note is kept, so it is written as it came.
+  if (op.note !== undefined && op.note !== '' && setBlockNote(ctx, op.blockId, op.note, op.at) !== op.note) {
+    throw AppError.invalidInput(`The note is kept otherwise than the edit wrote it: ${op.blockId}`)
+  }
+  // Made at the key: the row keeps the window's time as edited too.
+  if (op.task !== null || op.note !== undefined) ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(op.at, op.blockId)
+}
+
+function applyText(ctx: Ctx, op: TextOp): void {
+  if (ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(op.blockId) === undefined) throw AppError.notFound(op.blockId)
+  updateBlock(ctx, op.blockId, op.content, null, { at: op.at })
 }
 
 function applyReify(ctx: Ctx, op: ReifyOp): void {

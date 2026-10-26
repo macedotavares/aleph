@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { applyOutlineOps, indentEdit, movesInsideItself, outdentEdit, rowsMovedBy } from './outline-edits.js'
+import {
+  applyOutlineOps,
+  childEdit,
+  idLinks,
+  indentEdit,
+  linesEdit,
+  mergeEdit,
+  movesDoneOutOfSight,
+  movesInsideItself,
+  outdentEdit,
+  removeEdit,
+  rowsEdit,
+  rowsMovedBy,
+  splitEdit,
+  tickEdit,
+  type Merge,
+} from './outline-edits.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
 
@@ -113,5 +129,265 @@ describe('a row under its own subtree', () => {
     const op = { kind: 'move' as const, placementId: a.placement.id, blockId: 'a', from: { parentId: 'home', position: 'a0' }, to: { parentId: a1.block.id, position: 'a0' } }
     expect(movesInsideItself(lists, [op])).toBe(true)
     expect(movesInsideItself(lists, [{ ...op, to: { parentId: 'c', position: 'a0' } }])).toBe(false)
+  })
+})
+
+describe('Enter at the key', () => {
+  const made = { blockId: 'n', placementId: 'p-n', at: 7 }
+
+  it('cuts the row to its head and makes a row after it with the tail, counted in its parent', () => {
+    const { b, lists } = outline()
+    const split = splitEdit({ row: b, list: lists.get('home')!, children: null, head: 'b', tail: 'tail', before: 'btail', where: 'after', made, task: 'todo' })!
+    expect(split.edit.ops.map((op) => op.kind)).toEqual(['text', 'create'])
+    const out = applyOutlineOps(lists, split.edit.ops, split.rows)
+    expect(out.get('home')!.map((r) => r.block.content)).toEqual(['a', 'b', 'tail', 'c'])
+    const row = out.get('home')![2]!
+    expect(row.block).toEqual({ id: 'n', content: 'tail', type: null, kind: null, createdAt: 7, updatedAt: 7, task: 'todo' })
+    expect(row.placement).toMatchObject({ id: 'p-n', parentId: 'home', createdAt: 7, isReference: false })
+    expect(out.get('home')![1]!.block).toMatchObject({ content: 'b', updatedAt: 7 })
+    // home counts one row more, and one task more.
+    expect(out.get('root')![0]!.facts).toMatchObject({ children: 4, tasks: { done: 1, total: 2 } })
+  })
+
+  it('makes an empty row above at the row’s start, its text left as it is', () => {
+    const { b, lists } = outline()
+    const split = splitEdit({ row: b, list: lists.get('home')!, children: null, head: '', tail: 'b', before: 'b', where: 'above', made, task: null })!
+    expect(split.edit.ops.map((op) => op.kind)).toEqual(['create'])
+    expect(applyOutlineOps(lists, split.edit.ops, split.rows).get('home')!.map((r) => r.block.content)).toEqual(['a', '', 'b', 'c'])
+  })
+
+  it('makes the first row among the row’s own, and tints the tail’s links from the row’s', () => {
+    const { a, lists } = outline()
+    const linked = { ...a, facts: { ...a.facts!, links: { x: ['idea'] } } }
+    const split = splitEdit({ row: linked, list: lists.get('home')!, children: lists.get('a')!, head: 'a', tail: 'see [[id:x][X]]', before: 'asee [[id:x][X]]', where: 'first', made, task: null })!
+    const out = applyOutlineOps(lists, split.edit.ops, split.rows)
+    expect(out.get('a')!.map((r) => r.block.id)).toEqual(['n', 'a1'])
+    expect(out.get('a')![0]!.facts?.links).toEqual({ x: ['idea'] })
+    expect(out.get('a')![0]!.block.type).toBe('link')
+  })
+
+  it('leaves a link whose node’s tags it doesn’t hold, and a row a view orders, to the main process', () => {
+    const { b, lists } = outline()
+    expect(splitEdit({ row: b, list: lists.get('home')!, children: null, head: 'b', tail: '[[id:y][Y]]', before: 'b[[id:y][Y]]', where: 'after', made, task: null })).toBeNull()
+    const viewed = { ...b, view: { rank: 0, group: null, sorted: true } }
+    expect(splitEdit({ row: viewed, list: lists.get('home')!, children: null, head: 'b', tail: 't', before: 'bt', where: 'after', made, task: null })).toBeNull()
+  })
+})
+
+describe('Shift+Enter at the key', () => {
+  const made = { blockId: 'n', placementId: 'p-n', at: 7 }
+
+  it('makes an empty row first under the row', () => {
+    const { a, lists } = outline()
+    const child = childEdit(a, lists.get('a')!, made)!
+    expect(applyOutlineOps(lists, child.edit.ops, child.rows).get('a')!.map((r) => r.block.id)).toEqual(['n', 'a1'])
+  })
+
+  it('makes a clone a wrapper first, and the row under it alone', () => {
+    const { c, lists } = outline()
+    const clone = { ...c, isClone: true, tags: ['idea'] }
+    const held = new Map(lists)
+    held.set('home', lists.get('home')!.map((r) => (r.block.id === 'c' ? clone : r)))
+    const child = childEdit(clone, null, made, { id: 'w', content: '[[id:c][c]]', at: 7 })!
+    expect(child.edit.ops.map((op) => op.kind)).toEqual(['reify', 'create'])
+    const out = applyOutlineOps(held, child.edit.ops, child.rows)
+    const wrapper = out.get('home')!.find((r) => r.block.id === 'w')!
+    expect(wrapper.placement.id).toBe('p-c')
+    expect(wrapper.facts).toMatchObject({ children: 1, links: { c: ['idea'] } })
+    expect(out.get('w')!.map((r) => r.block.id)).toEqual(['n'])
+  })
+})
+
+describe('a text’s links', () => {
+  it('are its nodes once each, in id order, up to the first ]', () => {
+    expect(idLinks('[[id:b][B]] and [[id:a][A]] and [[id:b]] [[file:x][X]] [[id:]]')).toEqual(['a', 'b'])
+  })
+})
+
+const ranked = (r: BlockWithPlacement, rank: number): BlockWithPlacement => ({ ...r, view: { rank, group: null, sorted: true } })
+
+describe('a list a view orders', () => {
+  it('keeps its rows as they were for a text written: the read places the row', () => {
+    const { b, lists } = outline()
+    const held = new Map(lists)
+    // b shows a second time, in a list sorted by text.
+    held.set('sorted', [ranked({ ...b, placement: { ...b.placement, id: 'p-b2', parentId: 'sorted' } }, 0)])
+    const out = applyOutlineOps(held, [{ kind: 'text', blockId: 'b', content: 'zzz', before: 'b', at: 9 }])
+    expect(out.get('home')!.find((r) => r.block.id === 'b')!.block.content).toBe('zzz')
+    expect(out.has('sorted')).toBe(false)
+  })
+
+  it('takes no tick at the key for a row it orders', () => {
+    const { b } = outline()
+    expect(tickEdit(ranked(b, 0), 'todo', 9)).toBeNull()
+    expect(tickEdit(b, 'todo', 9)).not.toBeNull()
+  })
+
+  it('renumbers the rows below one that leaves it', () => {
+    const { a, b, c } = outline()
+    const held = new Map<string, readonly BlockWithPlacement[]>([
+      ['home', [ranked(a, 2), ranked(b, 0), ranked(c, 1)]],
+      ['a', []],
+    ])
+    const op = { kind: 'move' as const, placementId: 'p-b', blockId: 'b', from: { parentId: 'home', position: 'a1' }, to: { parentId: 'c', position: 'a0' } }
+    const out = applyOutlineOps(held, [op])
+    expect(out.get('home')!.map((r) => [r.block.id, r.view?.rank])).toEqual([['a', 1], ['c', 0]])
+  })
+})
+
+describe('done tasks a view hides', () => {
+  const hiding = (r: BlockWithPlacement): BlockWithPlacement => ({
+    ...r,
+    block: { ...r.block, view: { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false } },
+  })
+
+  it('keep a done task moved under such a parent out of its list, and out of its count', () => {
+    const { a, b, c, lists } = outline()
+    const held = new Map(lists)
+    held.set('home', [a, b, hiding(c)])
+    held.set('c', [])
+    const op = { kind: 'move' as const, placementId: 'p-b', blockId: 'b', from: { parentId: 'home', position: 'a1' }, to: { parentId: 'c', position: 'a0' } }
+    const out = applyOutlineOps(held, [op])
+    expect(out.get('c') ?? []).toEqual([])
+    expect(out.get('home')!.find((r) => r.block.id === 'c')!.facts?.children).toBe(0)
+  })
+
+  it('leave a done task moved where a view may hide it to the main process', () => {
+    const { a, b, c, lists } = outline()
+    const op = { kind: 'move' as const, placementId: 'p-b', blockId: 'b', from: { parentId: 'home', position: 'a1' }, to: { parentId: 'c', position: 'a0' } }
+    const held = new Map(lists)
+    held.set('home', [a, b, hiding(c)])
+    expect(movesDoneOutOfSight(held, [op], rowsMovedBy(held, [op]))).toBe(true)
+    // Under a parent no list shows, the same.
+    expect(movesDoneOutOfSight(lists, [{ ...op, to: { parentId: 'nowhere', position: 'a0' } }], rowsMovedBy(lists, [op]))).toBe(true)
+    // A parent shown with no such view takes it.
+    expect(movesDoneOutOfSight(lists, [op], rowsMovedBy(lists, [op]))).toBe(false)
+  })
+
+  it('keep a row whose view hides them from Backspace and a merge at the key', () => {
+    const { b, c } = outline()
+    expect(removeEdit({ ...hiding(c), tags: [], propValueRefCount: 0 })).toBeNull()
+    expect(mergeEdit(merge(b, hiding(c)))).toBeNull()
+  })
+})
+
+function merge(into: BlockWithPlacement, away: BlockWithPlacement, more: Partial<Merge> = {}): Merge {
+  return {
+    into,
+    away: { ...away, tags: [], propValueRefCount: 0 },
+    content: `${into.block.content}${away.block.content}`,
+    before: into.block.content,
+    note: null,
+    awayRows: [],
+    intoRows: [],
+    at: 9,
+    ...more,
+  }
+}
+
+describe('a merge at the key', () => {
+  it('tints a link the joined text gains as the leaving row tinted it', () => {
+    const { a, c, lists } = outline()
+    const away = { ...c, block: { ...c.block, content: 'see [[id:x][X]]' }, facts: { ...c.facts!, links: { x: ['idea'] } } }
+    const made = mergeEdit(merge(a, away))
+    expect(made).not.toBeNull()
+    expect(made).not.toBe('refused')
+    const edit = made as Exclude<typeof made, null | 'refused'>
+    const out = applyOutlineOps(lists, edit.edit.ops)
+    expect(out.get('home')!.find((r) => r.block.id === 'a')!.facts?.links).toEqual({ x: ['idea'] })
+  })
+
+  it('leaves a text that would link to its own row to the main process, which keeps the label', () => {
+    const { a, c } = outline()
+    const away = { ...c, block: { ...c.block, content: 'with [[id:a][A]]' }, facts: { ...c.facts!, links: { a: [] } } }
+    expect(mergeEdit(merge(a, away))).toBeNull()
+  })
+
+  it('rings when a row the leaving row holds stands under the staying row already', () => {
+    const { a, a1, c } = outline()
+    const twin = { ...a1, placement: { ...a1.placement, id: 'p-a1-under-c', parentId: 'c' } }
+    expect(mergeEdit(merge(a, c, { awayRows: [twin], intoRows: [a1] }))).toBe('refused')
+  })
+
+  it('leaves a file’s row, which its clippings may hold, to the main process', () => {
+    const { a, c } = outline()
+    const file = { ...c, block: { ...c.block, content: '[[file:assets/paper.pdf][paper.pdf]]' } }
+    expect(mergeEdit(merge(a, file))).toBeNull()
+  })
+})
+
+describe('a paste of lines at the key', () => {
+  it('leaves a link the row’s own text gains to the main process', () => {
+    const { b, lists } = outline()
+    const pasted = {
+      row: b,
+      list: lists.get('home')!,
+      content: 'b[[id:y][Y]]',
+      before: 'b',
+      contents: ['line'],
+      made: [{ blockId: 'n', placementId: 'p-n' }],
+      at: 9,
+    }
+    expect(linesEdit(pasted)).toBeNull()
+    expect(linesEdit({ ...pasted, content: 'b and more' })).not.toBeNull()
+  })
+})
+
+describe('a move under a wrapper the edit makes', () => {
+  it('is inside itself when the clone stood in the moved row’s own rows', () => {
+    const { a, a1, lists } = outline()
+    // a1 is a clone; a drop of `a` onto it makes a wrapper in its place.
+    const reify = { kind: 'reify' as const, placementId: a1.placement.id, canonicalId: 'a1', wrapperId: 'w', content: '[[id:a1][a1]]', at: 9, wasReference: true }
+    const move = { kind: 'move' as const, placementId: a.placement.id, blockId: 'a', from: { parentId: 'home', position: 'a0' }, to: { parentId: 'w', position: 'a0' } }
+    expect(movesInsideItself(lists, [reify, move])).toBe(true)
+  })
+})
+
+describe('a paste of whole rows at the key', () => {
+  let n = 0
+  const ids = () => {
+    n += 1
+    return { blockId: `new${n}`, placementId: `p-new${n}` }
+  }
+  const node = (content: string, more: Partial<import('./outline-edits.js').PastedNode> = {}) => ({
+    content,
+    note: '',
+    task: null,
+    closedAt: null,
+    links: {},
+    children: [],
+    ...more,
+  })
+
+  it('makes each row after the target, its rows under it, counted in their parents', () => {
+    const { a, b, lists } = outline()
+    n = 0
+    const made = rowsEdit(
+      { parentId: 'home', lower: a.placement.position, upper: b.placement.position, replace: null },
+      [node('one', { children: [node('one.a', { task: 'done', closedAt: 5 })] }), node('two', { note: 'a note' })],
+      ids,
+      9,
+    )!
+    expect(made.top.map((r) => r.blockId)).toEqual(['new1', 'new3'])
+    const out = applyOutlineOps(new Map([...lists, ...made.lists]), made.edit.ops, made.rows)
+    expect(out.get('home')!.map((r) => r.block.content)).toEqual(['a', 'one', 'two', 'b', 'c'])
+    expect(out.get('new1')!.map((r) => r.block)).toEqual([
+      { id: 'new2', content: 'one.a', type: null, kind: null, createdAt: 9, updatedAt: 9, task: 'done', closedAt: 5 },
+    ])
+    expect(out.get('home')![1]!.facts).toMatchObject({ children: 1, tasks: { done: 1, total: 1 } })
+    expect(out.get('home')![2]!.block.note).toBe('a note')
+    // home counts the two rows made at its top.
+    expect(out.get('root')![0]!.facts).toMatchObject({ children: 5 })
+  })
+
+  it('takes the place of an empty row, which goes to the trash', () => {
+    const { b, lists } = outline()
+    n = 0
+    const empty = { ...b, block: { ...b.block, content: '' } }
+    const held = new Map(lists)
+    held.set('home', lists.get('home')!.map((r) => (r.block.id === 'b' ? empty : r)))
+    const made = rowsEdit({ parentId: 'home', lower: 'a1', upper: 'a2', replace: empty }, [node('pasted')], ids, 9)!
+    expect(made.edit.ops.map((op) => op.kind)).toEqual(['trash', 'create'])
+    expect(applyOutlineOps(held, made.edit.ops, made.rows).get('home')!.map((r) => r.block.content)).toEqual(['a', 'pasted', 'c'])
   })
 })

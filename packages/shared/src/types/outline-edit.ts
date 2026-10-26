@@ -6,6 +6,8 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
+import type { TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {
   parentId: string | null
@@ -38,7 +40,113 @@ export interface ReifyOp {
   wasReference: boolean
 }
 
-export type OutlineOp = MoveOp | ReifyOp
+/**
+ * A row made: its block and placement with the ids and the time the window
+ * made, under `parentId` at `position`, holding `content`, a task when
+ * `task` says so. The main process gives it the child tags of its parent's
+ * tags, as `create_block` does.
+ */
+export interface CreateOp {
+  kind: 'create'
+  blockId: string
+  placementId: string
+  parentId: string | null
+  position: string
+  content: string
+  at: number
+  task: TaskState | null
+  /** Its note, normalized as a note is kept (a pasted or duplicated row's). */
+  note?: string
+  /** A done task's `CLOSED:` time, a pasted or duplicated one's as it was; `at` when left out. */
+  closedAt?: number
+}
+
+/** A row's text written: Enter's head, a paste's first line. */
+export interface TextOp {
+  kind: 'text'
+  blockId: string
+  content: string
+  /** The text it held: its undo writes it back. */
+  before: string
+  /** When the window wrote it: the row's time as edited. */
+  at: number
+  /**
+   * The tags of each node a link the text gains points at, as the window
+   * holds them (a merge takes the leaving row's): its tint, drawn at the key.
+   */
+  links?: Record<string, string[] | null>
+}
+
+/**
+ * A row taken away: Backspace on an empty row, a merge's row. The main
+ * process's delete (`deleteRendering`) trashes a node with no place, tag,
+ * value or mention left, and the edit holds only when it does.
+ */
+export interface TrashOp {
+  kind: 'trash'
+  blockId: string
+  placementId: string
+  parentId: string | null
+}
+
+/** A row's box added, ticked, unticked or taken off (O8), at `at`. */
+export interface TaskOp {
+  kind: 'task'
+  blockId: string
+  before: TaskState | null
+  after: TaskState | null
+  at: number
+  /** An undo's: the fields a tag maps the box onto, as they were (T9), written back. */
+  fields?: TaskFieldSnapshot[]
+}
+
+/**
+ * A row back from the trash, at its place: an undo of its delete, a redo of
+ * its making. The window shows the row it kept.
+ */
+export interface RestoreOp {
+  kind: 'restore'
+  blockId: string
+  placementId: string
+  parentId: string | null
+  position: string
+}
+
+/** A row's note written (O6): a merge joins the leaving row's onto it. */
+export interface NoteOp {
+  kind: 'note'
+  blockId: string
+  note: string
+  /** The note it held: its undo writes it back. */
+  before: string
+  at: number
+}
+
+/**
+ * A wrapper left with no rows of its own back to a clone of its node
+ * (`convertToClone`): a placement of the node, `newPlacementId`, made at
+ * `at` in the wrapper's slot, and the wrapper to the trash. The window shows
+ * the node's row as the main process read it ahead (`preview_outline_edit`).
+ */
+export interface UnwrapOp {
+  kind: 'unwrap'
+  placementId: string
+  wrapperId: string
+  canonicalId: string
+  newPlacementId: string
+  at: number
+}
+
+export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp
+
+/**
+ * What the main process answers an edit with: for each op, in order, what
+ * its undo needs that only the main process knows (a tick's mapped fields,
+ * T9), or null.
+ */
+export interface OutlineEditAnswer {
+  receipts: Array<TaskStateChange | null>
+}
 
 /** One gesture's ops, applied in order and as one. */
 export interface OutlineEdit {

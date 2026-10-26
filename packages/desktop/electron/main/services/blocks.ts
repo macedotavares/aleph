@@ -1361,7 +1361,13 @@ export function getBlock(ctx: Ctx, id: string): Block {
  * file to carry one (an orphan value block's content lives on its drawer
  * line). docs/plans/o6-block-notes.md.
  */
-export function setBlockNote(ctx: Ctx, id: string, note: string): string {
+export function setBlockNote(
+  ctx: Ctx,
+  id: string,
+  note: string,
+  /** The time the window wrote it, a merge at the key (P4). */
+  at?: number,
+): string {
   const { db } = ctx
   const normalized = normalizeNote(note)
   const exists = scalar<number>(db, 'SELECT COUNT(*) FROM blocks WHERE id = ?', [id]) ?? 0
@@ -1370,7 +1376,7 @@ export function setBlockNote(ctx: Ctx, id: string, note: string): string {
   if (placed === 0 && normalized !== '') {
     throw AppError.invalidInput('a block with no place in the outline cannot hold a note')
   }
-  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, nowMs(), id)
+  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, at ?? nowMs(), id)
   ctx.requestOrgSync()
   return normalized
 }
@@ -1383,7 +1389,13 @@ export function setBlockNote(ctx: Ctx, id: string, note: string): string {
  * whose text lives on a drawer line) are refused. Returns the parents the
  * block sits under, whose counts of finished tasks just changed.
  */
-export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): TaskStateChange {
+export function setTaskState(
+  ctx: Ctx,
+  id: string,
+  state: TaskState | null,
+  /** The time the window ticked it, a tick at the key (P4). */
+  at?: number,
+): TaskStateChange {
   const { db } = ctx
   if (state !== null && state !== 'todo' && state !== 'done') {
     throw AppError.invalidInput(`unknown task state: ${String(state)}`)
@@ -1401,7 +1413,7 @@ export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): Tas
     if (row.kind !== null && row.kind !== '') throw AppError.invalidInput(`a ${row.kind} block cannot be a task`)
     if (parents.length === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
   }
-  const now = nowMs()
+  const now = at ?? nowMs()
   const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
   // A tick on a repeating task moves its dates on and leaves it to do, as
   // Emacs does (docs/plans/datetime.md, DT3): the box and its fields stay.
@@ -1426,9 +1438,12 @@ export function createBlock(
   requestedPosition: string,
   /**
    * The id and the time made the block keeps when they come with it: a
-   * phone's capture keeps its own (M2). Otherwise a new id, and now.
+   * phone's capture keeps its own (M2). Otherwise a new id, and now. A row
+   * the window made at the key (P4) brings its placement's id too, and its
+   * time, `at`, which the block takes as made and as edited, and the
+   * placement as made.
    */
-  given: { id?: string; created?: number } = {},
+  given: { id?: string; created?: number; placementId?: string; at?: number } = {},
 ): BlockWithPlacement {
   const { db } = ctx
 
@@ -1484,10 +1499,10 @@ export function createBlock(
   const underProperties = parentId === PROPERTIES_BLOCK_ID
   if (underProperties) assertDefinitionNameFree(db, content, null)
 
-  const now = nowMs()
+  const now = given.at ?? nowMs()
   const blockId = given.id ?? randomUUID()
   const createdAt = given.created ?? now
-  const placementId = randomUUID()
+  const placementId = given.placementId ?? randomUUID()
 
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
@@ -1562,10 +1577,11 @@ export function updateBlock(
   id: string,
   rawContent: string,
   blockType: string | null,
-  { labels = 'now' }: { labels?: 'now' | 'later' | 'keep' } = {},
+  /** `at`: the time the window wrote it, a text written at the key (P4). */
+  { labels = 'now', at }: { labels?: 'now' | 'later' | 'keep'; at?: number } = {},
 ): Block {
   const { db } = ctx
-  const now = nowMs()
+  const now = at ?? nowMs()
 
   // A code block's content is its code, as typed (C3): nothing in it is a
   // link, so nothing is canonicalised and no sole link is trimmed.

@@ -2,8 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import { chipPageId } from '../../lib/file-nodes.js'
 import {
   LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
   ROWS_CLIPBOARD_MIME,
+  TAGS_BLOCK_ID,
   generateKeyBetween,
+  indentRunsEdit,
+  outdentRunsEdit,
+  type BlockWithPlacement,
   type ClipboardSourceRow,
   type CopiedRows,
   type PasteTarget,
@@ -19,7 +24,8 @@ import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
 import { focusedRowKey, pageRows, rangeKeys, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
 import { ROW_FOCUSABLE, RowsModel, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
-import { contentToPlainText } from '../../lib/render-links.js'
+import { contentToPlainText, parseSoleLink } from '../../lib/render-links.js'
+import { editAtKey } from '../../services/outline-edit.js'
 import {
   historyStore,
   recordRemovePropertyValue,
@@ -33,6 +39,7 @@ import {
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 import { IS_MAC, isMacContextClick, isModKey, typesCharacter } from '../../lib/keys.js'
 import { registerSelectAll, takePasteAsClones } from '../../lib/edit-menu.js'
+import { rememberCopied } from '../../lib/plain-paste.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
@@ -428,7 +435,9 @@ export function useSelectionActions(
   const { ensureExpanded } = useCollapseContext()
   const ensureExpandedRef = useRef(ensureExpanded)
   ensureExpandedRef.current = ensureExpanded
-  const { bump } = useDataVersion()
+  const { bump, heldList } = useDataVersion()
+  const heldListRef = useRef(heldList)
+  heldListRef.current = heldList
   const outlinerCtx = useOutlinerContext()
   // The rows on screen, in order, with their facts (`lib/visible-rows.ts`).
   const model = outlinerCtx.rows
@@ -641,11 +650,38 @@ export function useSelectionActions(
       }
     }
 
+    // The selected rows as their lists show them, when each is a row of the
+    // outline a gesture moves at the key (P4): none of the Tags page's or
+    // Properties' rows, which keep the main process's way (your answer of
+    // 2026-10-26), and none a list the window doesn't hold.
+    function rowsAtKey(rows: KnownRow[]): BlockWithPlacement[] | null {
+      const config = new Set<string | null>([TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID])
+      if (outlinerCtxRef.current.readOnly || config.has(pageIdRef.current)) return null
+      const out: BlockWithPlacement[] = []
+      for (const r of rows) {
+        for (let at: KnownRow | null = r; at !== null; at = at.parent) {
+          if (config.has(at.blockId) || config.has(at.parentBlockId)) return null
+        }
+        const row = heldListRef.current(r.parentBlockId!)?.find((c) => c.placement.id === r.placementId)
+        if (row === undefined) return null
+        out.push(row)
+      }
+      return out
+    }
+
     // Tab on a selection (O3): each run of selected siblings goes to the end
     // of the nearest unselected sibling above it, as single-row Tab does.
     async function indentSelected() {
       const rows = structuralRows()
       if (rows.length === 0) return
+      // At the key, from what the window shows (P4): the moves as one edit,
+      // the rows they go under opened in its commit.
+      const shown = rowsAtKey(rows)
+      const made = shown === null ? null : indentRunsEdit(shown, selectedIdsRef.current, (key) => heldListRef.current(key))
+      if (made !== null && editAtKey({ label: 'selection-indent', ...made, primaryBlockId: null, bellBlockId: shown![0]!.block.id })) {
+        for (const id of made.open) ensureExpandedRef.current(id)
+        return
+      }
       const keys = selectedIdsRef.current
       const touched = new Set<string>()
       const lists = listCache()
@@ -701,6 +737,20 @@ export function useSelectionActions(
     async function outdentSelected() {
       const rows = structuralRows()
       if (rows.length === 0) return
+      // At the key, from what the window shows (P4): the moves as one edit. A
+      // wrapper a run leaves empty becomes a clone of its node, the main
+      // process's way.
+      const shown = rowsAtKey(rows)
+      const parentRow = (r: KnownRow) =>
+        r.parent?.placementId != null && r.parent.parentBlockId !== null
+          ? heldListRef.current(r.parent.parentBlockId)?.find((c) => c.placement.id === r.parent!.placementId)
+          : undefined
+      if (shown !== null && !rows.some((r) => r.parent === null || r.parent.calendar)) {
+        const parents = new Map(rows.map((r, i) => [shown[i]!.placement.id, parentRow(r)]))
+        const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null).map((p) => p!.block.id))
+        const made = outdentRunsEdit(shown, (row) => parents.get(row.placement.id), (key) => heldListRef.current(key), wrappers)
+        if (made !== null && editAtKey({ label: 'selection-outdent', ...made, primaryBlockId: null, bellBlockId: shown[0]!.block.id })) return
+      }
       const touched = new Set<string>()
       // Where the last row taken out of each parent landed, so the next one
       // goes after it and the run keeps its order.
@@ -812,6 +862,7 @@ export function useSelectionActions(
       }
       const result = await rowsClipboardRef.current.duplicate(
         rows.map((r) => ({ placementId: r.placementId!, blockId: r.blockId! })),
+        rows.every((r) => r.el?.dataset.atKey === 'true'),
       )
       if (result === null || result.rows.length === 0) {
         ringRowBell(last.el ?? undefined)
@@ -955,6 +1006,8 @@ export function useSelectionActions(
         bellAtSelection()
         return
       }
+      // Its rows are this workspace's: a paste of them can paint at the key.
+      rememberCopied(copied.payload)
       const payload = { ...copied.payload, collapsed: rowsClipboardRef.current.collapsedOf(copied.payload.placements) }
       e.clipboardData?.setData('text/plain', copied.plain)
       if (copied.html !== '') e.clipboardData?.setData('text/html', copied.html)
@@ -969,6 +1022,8 @@ export function useSelectionActions(
       const field = active !== null && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
       let target: PasteTarget | null = null
       let selectAfter = false
+      // Where the rows land is a list of the outline: they paint at the key (P4).
+      let atKey = false
       if (selectedIdsRef.current.size > 0 && !field) {
         // With rows selected the selection holds the keyboard: the rows go
         // after its last tree row, and become the selection.
@@ -985,9 +1040,12 @@ export function useSelectionActions(
         }
         target = { kind: 'after', placementId: last.placementId! }
         selectAfter = true
+        atKey = last.el?.dataset.atKey === 'true'
       } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body)) {
         // Nothing focused: at the end of the page.
         target = { kind: 'end', parentId: pageIdRef.current }
+        const pageId = pageIdRef.current
+        atKey = model.visible().some((r) => r.parentBlockId === pageId && r.el?.dataset.atKey === 'true')
       }
       if (target === null) return
       const payload = e.clipboardData?.getData(ROWS_CLIPBOARD_MIME) || null
@@ -998,7 +1056,7 @@ export function useSelectionActions(
       const asClones = takePasteAsClones()
       const request = { target, payload, text, asClones }
       void (async () => {
-        const result = await rowsClipboardRef.current.paste(request)
+        const result = await rowsClipboardRef.current.paste(request, atKey)
         const bellRow = selectAfter
           ? topMostSelected(model, selectedIdsRef.current).at(-1)?.el
           : model.visible().at(-1)?.el

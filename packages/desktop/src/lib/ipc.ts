@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ClearedTemplateMark, OutlineEdit, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -248,6 +248,8 @@ const BATCHED = new Set([
   'get_inverse_relations',
   'get_tag_schema',
   'is_block_trashed',
+  'child_tags_under',
+  'preview_outline_edit',
 ])
 interface Queued {
   channel: string
@@ -776,12 +778,22 @@ export async function movePlacement(
   })
 }
 
+/** The lists under `parentIds` as they would read after `edit`, which the main process rolls back (P4, read ahead); null when refused. */
+export async function previewOutlineEdit(edit: OutlineEdit, parentIds: Array<string | null>): Promise<BlockWithPlacement[][] | null> {
+  return invoke<BlockWithPlacement[][] | null>('preview_outline_edit', { edit, parentIds })
+}
+
+/** What a row made under each block takes: the child tags of its tags (P4, read ahead for Enter). */
+export async function childTagsUnder(ids: string[]): Promise<Record<string, string[]>> {
+  return invoke<Record<string, string[]>>('child_tags_under', { ids })
+}
+
 /**
  * A row's gesture as the window made it at the key (P4,
  * docs/plans/p4-instant-row-move.md): one transaction, refused whole.
  */
-export async function applyOutlineEdit(edit: OutlineEdit): Promise<void> {
-  return invoke<void>('apply_outline_edit', { edit })
+export async function applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAnswer> {
+  return invoke<OutlineEditAnswer>('apply_outline_edit', { edit })
 }
 
 // The Library files itself (O7, docs/plans/o7-home-and-library.md).

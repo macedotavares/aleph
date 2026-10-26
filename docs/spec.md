@@ -2670,10 +2670,16 @@ so does one pasted into a note (2026-10-18, `useBlockEditor.ts`,
 Split and merge are string operations on the row's text, with links intact:
 a pill is atomic and never cut.
 
-Every structural edit lands in one frame: the lists it touched are fetched
-together and shown in one React commit, so no frame shows a row in two
-places, in none, or its text twice (`docs/plans/u3a-one-commit-edits.md`).
-The same holds for undo and redo.
+Every row gesture paints at its key (P4, `docs/plans/p4-instant-row-move.md`):
+the window computes the edit from the lists it shows and lands it in the
+key's own commit, before the main process answers, which applies the same
+edit in one transaction and confirms it. An edit the main process refuses
+travels back, with the bell. A gesture the window can't make from what it
+holds (the plan's list: configuration rows, rows a view sorts, rows with
+tags or fields in a paste) lands as every structural edit did before: the
+lists it touched fetched together and shown in one React commit. Either
+way no frame shows a row in two places, in none, or its text twice
+(`docs/plans/u3a-one-commit-edits.md`). The same holds for undo and redo.
 
 **Split (Enter mid-text):**
 
@@ -2685,9 +2691,10 @@ The same holds for undo and redo.
    the row shows children, else the next sibling. A task passes on an
    unticked box. Tags, properties and the note stay with the head.
 4. Both writes are one undo step.
-5. The caret goes to the start of the new row. Text typed before it gets
-   there goes into the new row too; any other edit in that wait is dropped.
-   The same for Enter at a row's start or end.
+5. The caret goes to the start of the new row, in the key's commit. On the
+   main process's way (above), text typed before it gets there goes into
+   the new row too, and any other edit in that wait is dropped. The same
+   for Enter at a row's start or end.
 
 **Merge (Backspace at the start):**
 

@@ -263,6 +263,19 @@ export interface RowFacts {
    * in the trash, or one no block is: its link takes no tint.
    */
   links: Record<string, string[] | null>
+  /**
+   * An open task a tick moves on and leaves open (DT3): a stamp with a
+   * repeater on its planning line, in its note or in a Date value. Present
+   * only then. A tick at the key (P4) leaves such a task to the main process.
+   */
+  repeats?: true
+  /**
+   * A block with dates on its planning line (SCHEDULED, DEADLINE) or a
+   * repeat done, which a row's read doesn't bring. Present only then. A
+   * Duplicate at the key (P4) leaves such a row to the main process, whose
+   * copy keeps them.
+   */
+  dated?: true
 }
 
 /**

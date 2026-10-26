@@ -80,6 +80,11 @@ interface BlockRowShellProps {
   // any other row only has its rendering deleted.
   libraryEntry?: boolean
 
+  // The row makes its gestures at the key (P4, docs/plans/p4-instant-row-move.md):
+  // a row of the outline, where the window places what a gesture makes. Stamped
+  // so a selection's paste and Duplicate know it too.
+  atKey?: boolean
+
   // Property-value rows pass these so marquee Delete can remove the value
   // (via removePropertyValue) instead of trashing the underlying block —
   // value blocks are orphan and trashing them doesn't clear the field.
@@ -162,6 +167,7 @@ export function BlockRowShell({
   foldable = true,
   notTreePosition = false,
   libraryEntry = false,
+  atKey = false,
   propertyValueId,
   propertyId,
   itemClassName,
@@ -291,6 +297,7 @@ export function BlockRowShell({
         data-row-block-id={blockId}
         data-placement-id={placementId}
         data-library-entry={libraryEntry ? 'true' : undefined}
+        data-at-key={atKey ? 'true' : undefined}
         data-parent-block-id={parentBlockId}
         data-not-tree-position={notTreePosition ? 'true' : undefined}
         data-property-value-id={propertyValueId}

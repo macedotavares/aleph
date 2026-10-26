@@ -14,6 +14,7 @@ pastes of whole rows, and undo and redo. No schema change.
 recommended** (at the end): every row gesture, undo and redo included; the
 window's own edits on the lists it holds; a read ahead when the caret
 settles; configuration rows keep today's path, filed (backlog, Performance).
+**Built 2026-10-26** (As built, at the end).
 
 ## The problem
 
@@ -297,3 +298,95 @@ Answered 2026-10-26, each as recommended.
    they're seldom edited. Or they answer at the key too, their rules (a
    definition's unique name, one binding a field, a definition's place)
    moved to shared as well. **Your answer: today's path, filed.**
+
+## As built (2026-10-26)
+
+Built on main in three commits: a1c6885d (the path, Tab and Shift+Tab, the
+read ahead), the rest of the gestures, and the docs with the probe's
+numbers. The keyboard's gestures and the drops, pastes and undo landed
+together: their rules share one file and one test, so the second PR became
+the same commit.
+
+**The path** (§1 to §6), as planned. `apply_outline_edit`
+(`electron/main/services/outline-edit.ts`) runs an edit's ops in one
+transaction through the services that make each write, which take the
+window's ids and times (`createBlock`, `reifyPlacementToWrapper`,
+`convertToClone`, `updateBlock`, `setTaskState`, `setBlockNote`), and
+refuses the edit whole when a row isn't where the window found it or a
+write lands somewhere else. `DataVersion.landEdit` lands an edit in one
+commit; the edit log brings a read sent before an edit up to it
+(`reapply`); a refused edit's lists are read again (`settleEdit`), and its
+step goes. `services/outline-edit.ts` records the step and sends the edit;
+an undo or redo of a step made at the key replays at the key
+(`replayAtKey`), and goes the main process's way when the window can't.
+
+**The rules** (`@aleph/shared`, `outline-edits.ts`): `indentEdit`,
+`outdentEdit`, `splitEdit`, `childEdit`, `linesEdit`, `swapEdit`,
+`removeEdit`, `mergeEdit`, `tickEdit`, `indentRunsEdit`, `outdentRunsEdit`,
+`dropEdit` and `rowsEdit`, landed by `applyOutlineOps`. Each returns null
+for a case it can't make exactly, and the gesture goes the main process's
+way, as before. `movesInsideItself` and `movesDoneOutOfSight` are the
+window's own refusals. A row's content kind is the SQL rule ported
+(`content-kind.ts`, held to it by `content-kind-sql.test.ts`).
+
+**The read ahead** (§7, `hooks/useReadAhead.ts`, `readAheadAround`), 60 ms
+after the caret settles in a row: a closed row's rows, the row above's and
+its own, up to 500 rows; what a row made beside it or under it takes
+(`child_tags_under`); the node an emptied wrapper becomes; and a move into
+a list a view orders (Tab into the row above, Shift+Tab out of the parent),
+the list read as the main process lists it with the row in it
+(`preview_outline_edit`, the edit written and rolled back), landed as read
+(`EditLanding.overrides`).
+
+**At the key**: Tab and Shift+Tab (under a clone, out of a wrapper, into
+and out of lists a view orders, three pressed at once), Enter (a split, a
+row above, a first row), Shift+Enter, Enter on an empty row, a paste of
+lines, Backspace on an empty row, Backspace and Delete merges,
+Cmd+Shift+↑/↓, the tick, a selection's Tab and Shift+Tab, a drop, a paste
+of whole rows, Duplicate, and undo and redo of each.
+
+**What keeps today's path**, the rule's null: configuration rows (Decide
+first 4, filed 2520b573); Enter, a paste or a Duplicate under a block
+whose tags give its rows a tag; a tick, Enter, a merge or a paste in a list
+a view orders (the write may move the row there); a repeating task's
+tick; a done task put under a parent whose view hides done tasks, or under
+one no list on screen shows; a wrapper with other places; a merge of a
+file's row, or of a row whose view hides done tasks; a paste of a cut, of
+Paste as Clones, of another workspace's rows, of rows with tags, fields, a
+kind, a view, dates or links to nodes, of Org whose headings carry IDs, or
+onto an empty page; a Duplicate of rows like those, of a clone, or of rows
+whose rows the window hasn't read. A paste and a Duplicate at the key make
+every row with a fresh ID, a copy's text, note, box and `CLOSED:` time
+kept (`RowFacts.dated` tells a row with planning dates, which a copy
+keeps, apart).
+
+**What lands with the change set**, as the target says: a clone made a
+wrapper (its node's other rows' clone marks and counts); the mention counts
+and link tints of the nodes a written, made or trashed text links to;
+labels following a rename; the Library's filing (a stand-in filed under its
+new parent, the Library's own row); a write pointing a link at the node its
+target stands for (`canonicalizeContentLinks`, the label kept); a list a
+view orders showing a block whose text, note or box changed, or a row
+changed elsewhere; a task opened again under a parent hiding done tasks.
+
+**Found on the way.** A row moved by Tab or Shift+Tab remounts under its
+new parent, and its editor took the caret in a timeout: the second of
+three Tabs pressed at once fell on the page. The caret now goes in a
+microtask, after the commit's effects and before the next key
+(`OutlinerContext.registerBlock`). Three bugs both paths share, filed:
+emptying a wrapper that has other places trashes it from all of them; a
+row whose view hides done tasks keeps them out of the gestures that take
+its rows (a merge leaves them under the row it trashes, Backspace on it
+trashes them, and a row made at a list's end can take a hidden task's
+position); and a merge whose leaving row holds a node already under the
+row above half-happens on the main process's way (at the key it rings and
+changes nothing).
+
+**Tests.** `outline-edits.test.ts` (shared, 29 cases); the prediction
+(`electron/main/services/outline-edit.test.ts`): a 600-step walk over the
+writer's workspace with views set as it goes, every gesture above on
+random rows, every list read back equal to the window's, row for row,
+facts and times included, and every refusal foreseen; checked over a
+hundred seeds while it was built. `row-facts.test.ts` (`repeats`,
+`dated`), `plain-paste.test.ts`, and `e2e/at-key.spec.ts`: each gesture's
+first frame is its settled outline.

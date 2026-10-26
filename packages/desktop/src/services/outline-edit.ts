@@ -4,13 +4,13 @@
 // applies it in one transaction. A refusal reads the lists again, so the
 // rows go back where the main process keeps them, and the step goes.
 
-import { CODE_KIND, codeTitle, formatOrgLink, type BlockWithPlacement, type OutlineEdit, type OutlineOp, type WrapperMade } from '@aleph/shared'
-import { flattenOrgLabel, parseSolePlacementHeading } from '@aleph/org'
+import { contentKind, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import type { EditLanding } from '../contexts/DataVersion.js'
-import { bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
+import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
 import type { Command } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
+import { ringRowBell } from '../lib/row-bell.js'
 
 export interface AtKey extends EditLanding {
   /** The undo step's label. */
@@ -18,10 +18,21 @@ export interface AtKey extends EditLanding {
   edit: OutlineEdit
   /** Lists the gesture holds off screen: a closed row's rows, read ahead. */
   lists?: ReadonlyMap<string, readonly BlockWithPlacement[]>
-  /** The row the caret is in: an undo puts the caret back there. */
-  primaryBlockId: string
-  /** The main process refused the edit, and its rows have gone back. */
-  onRefused?: () => void
+  /** The rows the gesture makes, by placement, as the main process will read them back. */
+  rows?: ReadonlyMap<string, BlockWithPlacement>
+  /**
+   * The row the caret is in: an undo puts the caret back there, and a
+   * refusal rings it. None for a selection's gesture, whose undo leaves the
+   * selection be.
+   */
+  primaryBlockId: string | null
+  /** The row a refusal rings, where it isn't `primaryBlockId`'s. */
+  bellBlockId?: string
+  /**
+   * The text each row the gesture takes away holds in its editor, by block,
+   * where its list may lag the typing just saved: what an undo brings back.
+   */
+  texts?: ReadonlyMap<string, string>
 }
 
 /**
@@ -30,19 +41,70 @@ export interface AtKey extends EditLanding {
  */
 export function editAtKey(made: AtKey): boolean {
   const { edit } = made
-  const seq = bridgeLandEdit(edit.ops, made.lists, made)
+  const seq = bridgeLandEdit(edit.ops, made.lists, { ...made, ...(made.rows !== undefined ? { made: made.rows } : {}) })
   if (seq === null) return false
   const step = historyStore.recordStep(made.label, edit.ops.map(commandOf), made.primaryBlockId)
+  if (step !== null) {
+    // What its undo or redo shows again at the key: the rows it made, and
+    // the rows it took away as the window showed them.
+    const taken = bridgeEditRows(seq)
+    const trashed = new Set(edit.ops.flatMap((op) => (op.kind === 'trash' ? [op.placementId] : [])))
+    const asTyped = (row: BlockWithPlacement): BlockWithPlacement => {
+      const content = made.texts?.get(row.block.id)
+      return content === undefined || content === row.block.content
+        ? row
+        : { ...row, block: { ...row.block, content, type: contentKind(content, row.block.kind ?? null) } }
+    }
+    step.rows = new Map([...(made.rows ?? []), ...[...(taken ?? [])].filter(([id]) => trashed.has(id)).map(([id, row]) => [id, asTyped(row)] as const)])
+  }
+  // A text written is the baseline the typing after it is measured from.
+  for (const op of edit.ops) if (op.kind === 'text') historyStore.rebaseText(op.blockId, op.content)
+  send(edit, seq, made.bellBlockId ?? made.primaryBlockId, (answer) => {
+    // What only the main process knew goes into the step: a tick's mapped
+    // fields as they were (T9), which its undo puts back.
+    answer.receipts.forEach((receipt, i) => {
+      const command = step?.commands[i]
+      if (receipt !== null && command?.kind === 'setTaskState' && receipt.fields.length > 0) command.fields = receipt.fields
+    })
+  }, () => {
+    if (step !== null) historyStore.dropStep(step)
+  })
+  return true
+}
+
+/**
+ * An undo or a redo of a step made at the key, replayed at the key: `ops`,
+ * landed on what the window shows with the rows the step kept, and sent.
+ * False when the window can't land them: the history store replays the step
+ * the main process's way. `refused`: the main process refused them, and the
+ * lists read again show where the rows are.
+ */
+export function replayAtKey(ops: OutlineOp[], rows: ReadonlyMap<string, BlockWithPlacement>, primaryBlockId: string | null, refused: () => void): boolean {
+  const seq = bridgeLandEdit(ops, new Map(), { made: rows })
+  if (seq === null) return false
+  send({ ops }, seq, primaryBlockId, () => {}, refused)
+  return true
+}
+
+historyStore.setReplayAtKey(replayAtKey)
+
+/** Send an edit landed at the key; settle it with the main process's answer. */
+function send(edit: OutlineEdit, seq: number, primaryBlockId: string | null, answered: (answer: OutlineEditAnswer) => void, refused: () => void): void {
   rawLocalDataService.applyOutlineEdit(edit).then(
-    () => bridgeSettleEdit(seq, true),
+    (answer) => {
+      answered(answer)
+      bridgeSettleEdit(seq, true)
+    },
     (err: unknown) => {
       console.warn('[edit] refused by the main process', err)
       bridgeSettleEdit(seq, false)
-      if (step !== null) historyStore.dropStep(step)
-      made.onRefused?.()
+      refused()
+      // Heard, and refused: the bell on the row, wherever it stands now.
+      if (primaryBlockId !== null) {
+        requestAnimationFrame(() => ringRowBell(document.querySelector(`[data-block-id="${CSS.escape(primaryBlockId)}"]`)))
+      }
     },
   )
-  return true
 }
 
 /** An op as the undo step's command, which undo replays backwards. */
@@ -56,6 +118,7 @@ function commandOf(op: OutlineOp): Command {
         oldPos: op.from.position,
         newParentId: op.to.parentId,
         newPos: op.to.position,
+        blockId: op.blockId,
       }
     case 'reify':
       return {
@@ -65,19 +128,38 @@ function commandOf(op: OutlineOp): Command {
         wrapperBlockId: op.wrapperId,
         wasReference: op.wasReference,
       }
+    case 'create':
+      // Undo trashes the row (its task with it); redo restores it.
+      return {
+        kind: 'createBlock',
+        blockId: op.blockId,
+        placementId: op.placementId,
+        parentId: op.parentId,
+        position: op.position,
+        content: op.content,
+        blockType: null,
+      }
+    case 'text':
+      return { kind: 'updateBlock', blockId: op.blockId, before: op.before, after: op.content, beforeKind: null, afterKind: null }
+    case 'trash':
+      // Undo restores the row from the trash, where its place waits.
+      return { kind: 'trashBlock', blockId: op.blockId }
+    case 'task':
+      // Its mapped fields come with the main process's answer.
+      return { kind: 'setTaskState', blockId: op.blockId, before: op.before, after: op.after, repeat: null }
+    case 'note':
+      return { kind: 'setBlockNote', blockId: op.blockId, before: op.before, after: op.note }
+    case 'restore':
+      // An edit made at the key never restores; an undo replays it.
+      return { kind: 'restoreFromTrash', blockId: op.blockId }
+    case 'unwrap':
+      return {
+        kind: 'convertToClone',
+        containerPlacementId: op.placementId,
+        containerBlockId: op.wrapperId,
+        referencedBlockId: op.canonicalId,
+        newPlacementId: op.newPlacementId,
+        newPlacementWasCreated: true,
+      }
   }
-}
-
-/**
- * The wrapper a clone becomes under a Tab (the clone rule), as
- * `reifyPlacementToWrapper` makes it: a new block whose text is one link to
- * the node, labelled with its text flattened (a code block's title), with an
- * id and a time made here. A node that is one link already is a wrapper as
- * it is: `'as-is'`.
- */
-export function wrapperFor(clone: BlockWithPlacement): WrapperMade | 'as-is' {
-  const isCode = clone.block.kind === CODE_KIND
-  if (!isCode && clone.block.content !== '' && parseSolePlacementHeading(clone.block.content) !== null) return 'as-is'
-  const label = isCode ? codeTitle(clone.block.content) : flattenOrgLabel(clone.block.content)
-  return { id: crypto.randomUUID(), content: formatOrgLink(clone.block.id, label), at: Date.now() }
 }

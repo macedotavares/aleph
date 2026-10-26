@@ -12,18 +12,28 @@ import { useDataVersion } from '../contexts/DataVersion.js'
  * `state` is what the rendering shows; `enabled` is whether the block may be
  * a task there (`decoration.task`). With it off, every gesture does nothing.
  */
-export function useTaskActions(blockId: string, state: TaskState | null, enabled: boolean) {
+export function useTaskActions(
+  blockId: string,
+  state: TaskState | null,
+  enabled: boolean,
+  /**
+   * The rendering's tick at the key (P4, docs/plans/p4-instant-row-move.md):
+   * true when it painted the box itself and sent the edit.
+   */
+  atKey?: (next: TaskState | null) => boolean,
+) {
   const { bump } = useDataVersion()
   const set = useCallback(
     (next: TaskState | null) => {
       flushTextEdit()
+      if (atKey?.(next) === true) return
       // The box, the fields a tag maps it onto and the parents counting
       // finished tasks land with its change set.
       recordSetTaskState(blockId, state, next).then(() => bump(), (err: unknown) => {
         console.error('task state refused', err)
       })
     },
-    [blockId, state, bump],
+    [blockId, state, bump, atKey],
   )
 
   /** Cmd+Enter: add an unticked box, tick it, take it off. */

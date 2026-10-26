@@ -20,6 +20,7 @@ import { createBlock, getBlock, getBlockProperties, getBlocksByTag, getPlaceCoun
 import type { Ctx } from './context.js'
 import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getUnlinkedMentions, isClonePlacement } from './placements.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
+import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
 import { countTasks } from '../../../src/lib/task.js'
 
@@ -59,12 +60,42 @@ function linksRead(id: string): Record<string, string[] | null> {
   return out
 }
 
+/**
+ * Whether a tick would move the task's dates on and leave it open: what
+ * `repeatTask` does to it, run on a copy of its row that is rolled back.
+ */
+function repeatsRead(ctx: Ctx, id: string): boolean {
+  const open = db.prepare("SELECT 1 FROM blocks WHERE id = ? AND task_state = 'todo'").get(id) !== undefined
+  if (!open) return false
+  db.exec('SAVEPOINT repeats_read')
+  try {
+    return repeatTask(db, id, Date.now()) !== null
+  } finally {
+    db.exec('ROLLBACK TO repeats_read')
+    db.exec('RELEASE repeats_read')
+  }
+}
+
 /** A row's facts as the per-block reads give them. */
 function factsRead(ctx: Ctx, id: string) {
   const props = getBlockProperties(ctx, id)
   const fields = props.some(p => p.values.length > 0) ? 'held' : props.some(p => p.source === 'tag') ? 'shown' : 'none'
   const own = getChildren(ctx, id)
-  return { places: getPlaceCount(ctx, id), fields, children: own.length, tasks: countTasks(own), links: linksRead(id) }
+  return {
+    places: getPlaceCount(ctx, id),
+    fields,
+    children: own.length,
+    tasks: countTasks(own),
+    links: linksRead(id),
+    ...(repeatsRead(ctx, id) ? { repeats: true } : {}),
+    ...(datedRead(id) ? { dated: true } : {}),
+  }
+}
+
+/** Whether the block has a planning line or a repeat done, by its own row. */
+function datedRead(id: string): boolean {
+  const row = db.prepare('SELECT planning, last_repeat FROM blocks WHERE id = ?').get(id) as { planning: string | null; last_repeat: number | null }
+  return (row.planning !== null && row.planning !== '') || row.last_repeat !== null
 }
 
 /**

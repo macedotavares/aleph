@@ -3,7 +3,7 @@ import type { ChangeSet } from '@aleph/shared'
 import { bridgeBump, bridgeHear, bridgeNotify, heardSeq, resetHeard, setBumpBridge, whenHeard, type LandingBridge } from './data-version-bridge.js'
 
 function spyBridge(): LandingBridge & { bump: ReturnType<typeof vi.fn>; hear: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> } {
-  return { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => null), settleEdit: vi.fn() }
+  return { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => null), settleEdit: vi.fn(), editRows: vi.fn(() => undefined) }
 }
 
 const changeSet = (seq: number): ChangeSet => ({

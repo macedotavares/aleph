@@ -1,14 +1,17 @@
 // A gesture made at the key (P4, docs/plans/p4-instant-row-move.md) is the
 // window's prediction of what the main process will hold: over the org
 // writer's workspace and its random walk (`test-support/writer-workspace.ts`),
-// Tab and Shift+Tab on random rows, each edit computed from the lists the
-// window would hold (`indentEdit`, `outdentEdit`) and landed on them
-// (`applyOutlineOps`), then applied here (`applyOutlineEdit`): every list
+// with views set on random rows as it goes, each gesture on random rows is
+// computed from the lists the window would hold (`indentEdit`, `splitEdit`,
+// `tickEdit`, …) and landed on them (`applyOutlineOps`), a list a view
+// orders that a move goes into as the main process reads it ahead
+// (`previewOutlineEdit`), then applied here (`applyOutlineEdit`): every list
 // read again equals the window's, row for row, facts included. And an edit
 // whose rows have moved since, or that a write would put elsewhere, is
 // refused whole, with nothing written.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,24 +23,53 @@ import {
   LIBRARY_BLOCK_ID,
   listKey,
   outdentEdit,
+  outdentOp,
+  splitEdit,
+  childEdit,
+  linesEdit,
+  removeEdit,
+  swapEdit,
+  tickEdit,
+  mergeEdit,
+  indentRunsEdit,
+  outdentRunsEdit,
+  dropEdit,
+  type UnwrapAhead,
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
   movesInsideItself,
+  movesDoneOutOfSight,
+  rowsMovedBy,
   ROOT_BLOCK_ID,
   type BlockWithPlacement,
+  type BlockView,
   type KeyEdit,
+  type MoveOp,
   type OutlineEdit,
+  type PasteSlot,
+  type PastedNode,
+  type TaskState,
+  isNoView,
+  rowsEdit,
 } from '@aleph/shared'
-import { HOME, PROJECT, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, HOME, PROJECT, SOURCE, STATUS, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { applyOutlineEdit } from './outline-edit.js'
-import { wrapperFor } from '../../../src/services/outline-edit.js'
-import { getChildren } from './placements.js'
+import { applyOutlineEdit, previewOutlineEdit } from './outline-edit.js'
+import { childTagsUnder } from './tag-children.js'
+import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
+import { createPlacement, getChildren } from './placements.js'
+import { createBlock } from './blocks.js'
 import { reconcileAllLibraryFiling } from './library-filing.js'
+import { settleTrashHeld } from './trash-held.js'
+import { getBlockView, setBlockView } from './views.js'
+import { isCalendarBlock } from './calendar-blocks.js'
+import { isSchemaBlock } from './schema-blocks.js'
+import { canonicalizeContentLinks } from './canonical.js'
 
 let dir: string
 let db: Database
@@ -65,12 +97,21 @@ function everyList(ctx: Ctx): Map<string, BlockWithPlacement[]> {
   return new Map(parents.map((p) => [listKey(p), getChildren(ctx, p)]))
 }
 
-/** The lists after the edit, as the window lands them: the edit's on top of the rest, and the lists it read. */
-function landed(before: Map<string, BlockWithPlacement[]>, made: KeyEdit): Map<string, BlockWithPlacement[]> {
+/**
+ * The lists after the edit, as the window lands them: the edit's on top of
+ * the rest, and the lists it read, a list read ahead with the edit made
+ * (`overrides`) as it was read.
+ */
+function landed(
+  before: Map<string, BlockWithPlacement[]>,
+  made: KeyEdit,
+  overrides: ReadonlyMap<string, readonly BlockWithPlacement[]> = new Map(),
+): Map<string, BlockWithPlacement[]> {
   const held = new Map<string, readonly BlockWithPlacement[]>(before)
   for (const [key, rows] of made.lists) if (!held.has(key)) held.set(key, rows)
   const out = new Map(before)
-  for (const [key, rows] of applyOutlineOps(held, made.edit.ops)) out.set(key, rows)
+  for (const [key, rows] of applyOutlineOps(held, made.edit.ops, made.rows)) out.set(key, rows)
+  for (const [key, rows] of overrides) out.set(key, [...rows])
   // A list the window holds empty reads as none.
   for (const [key, rows] of out) if (rows.length === 0) out.delete(key)
   return out
@@ -83,22 +124,140 @@ function landed(before: Map<string, BlockWithPlacement[]>, made: KeyEdit): Map<s
  * and the nodes its text links to count one mention less (a mention counts
  * each place of the text holding it).
  */
-function elsewhere(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>): Set<string> {
-  const out = new Set<string>()
+function elsewhere(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>, repointed: ReadonlySet<string>): Set<string> {
+  // The Library's own row counts the nodes it files, which a stand-in made or
+  // a place taken files or lets go: the filing's upkeep, elsewhere.
+  const out = new Set<string>([LIBRARY_BLOCK_ID, ...repointed])
+  const linkedFrom = (text: string) => {
+    for (const target of [...text.matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => m[1]!)) out.add(target)
+  }
   for (const op of edit.ops) {
-    if (op.kind !== 'reify') continue
-    out.add(op.canonicalId)
-    const node = [...before.values()].flat().find((r) => r.block.id === op.canonicalId)
-    for (const target of [...(node?.block.content ?? '').matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => m[1]!)) out.add(target)
+    if (op.kind === 'reify') {
+      out.add(op.canonicalId)
+      linkedFrom([...before.values()].flat().find((r) => r.block.id === op.canonicalId)?.block.content ?? '')
+    }
+    // A link moved from one text to another counts the places of the text
+    // that holds it now: the node it links to counts its mentions anew, the
+    // links a text lost and the ones it gained alike.
+    if (op.kind === 'text') {
+      linkedFrom(op.before)
+      linkedFrom(op.content)
+      // A row renamed relabels the links to it (labels follow renames).
+      for (const r of [...before.values()].flat()) if (r.block.content.includes(`[[id:${op.blockId}]`)) out.add(r.block.id)
+    }
+    if (op.kind === 'create') linkedFrom(op.content)
+    // A task opened again under a parent hiding done tasks comes back into
+    // its list there, which the window doesn't hold: the parent counts it.
+    if (op.kind === 'task' && op.before === 'done' && op.after !== 'done') {
+      const parents = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck().all(op.blockId) as string[]
+      for (const parent of parents) if (getBlockView(db, parent)?.hideDone === true) out.add(parent)
+    }
+    // A row trashed: a row linking to it tints the link no more. Only a row
+    // in the trash can (a live mention keeps the row from going). A wrapper
+    // turned back into a clone of its node goes to the trash too.
+    if (op.kind === 'trash' || op.kind === 'unwrap') {
+      const gone = op.kind === 'trash' ? op.blockId : op.wrapperId
+      for (const r of [...before.values()].flat()) if (r.facts?.links[gone] !== undefined) out.add(r.block.id)
+    }
+    // A row that is one link and holds no rows is a place of its node: a row
+    // moved or made under it, or moved out of it, takes that place away or
+    // gives it back.
+    if (op.kind === 'move' || op.kind === 'create') {
+      // A stand-in moved is a place of its node in its new parent, as filed.
+      for (const parent of op.kind === 'move' ? [op.from.parentId, op.to.parentId, op.blockId] : [op.parentId]) {
+        const text = [...before.values()].flat().find((r) => r.block.id === parent)?.block.content ?? ''
+        if (/^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(text.trim())) linkedFrom(text)
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * A row the edit doesn't touch, as the window holds it to: its counts and
+ * clone mark left out, which the Library's filing and the places of the
+ * clone rule move elsewhere, with the change set.
+ */
+function untouched(row: BlockWithPlacement): unknown {
+  const { isClone: _c, placementCount: _p, referenceCount: _r, orphan: _o, ...rest } = row
+  return rest.facts === undefined ? rest : { ...rest, facts: { ...rest.facts, places: 0 } }
+}
+
+/**
+ * An edit's own rows: by placement, the rows it moves, makes, brings back or
+ * takes away, a wrapper's and a clone's it makes; by block, the rows whose
+ * text, note or box it writes, wherever they show. `moved`: the rows it
+ * moves, whose places the Library's filing may change as they go (a
+ * stand-in, filed under its new parent), with the change set.
+ */
+function touchedBy(edit: OutlineEdit): { placements: Set<string>; blocks: Set<string>; moved: Set<string> } {
+  const placements = new Set<string>()
+  const blocks = new Set<string>()
+  const moved = new Set<string>()
+  for (const op of edit.ops) {
+    if (op.kind === 'text' || op.kind === 'note' || op.kind === 'task') blocks.add(op.blockId)
+    else placements.add(op.kind === 'unwrap' ? op.newPlacementId : op.placementId)
+    if (op.kind === 'move') moved.add(op.placementId)
+  }
+  return { placements, blocks, moved }
+}
+
+/**
+ * The lists a gesture changes that the window leaves to the read, with the
+ * change set: a list a view orders that shows a block whose text, note or
+ * box the edit writes (the write may move the row there), or a row changed
+ * elsewhere, and the list of a parent hiding done tasks that a task opened
+ * again comes back into.
+ */
+function readLater(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>, elsewhere: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>()
+  // A row changed elsewhere (a link relabelled by a rename) may move in a
+  // list a view orders, the rows around it with it.
+  for (const [key, rows] of before) if (rows.some((r) => r.view !== undefined && elsewhere.has(r.block.id))) out.add(key)
+  for (const op of edit.ops) {
+    if (op.kind !== 'text' && op.kind !== 'note' && op.kind !== 'task') continue
+    for (const [key, rows] of before) if (rows.some((r) => r.block.id === op.blockId && r.view !== undefined)) out.add(key)
+    if (op.kind === 'task' && op.before === 'done' && op.after !== 'done') {
+      const parents = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck().all(op.blockId) as string[]
+      for (const parent of parents) if (getBlockView(db, parent)?.hideDone === true) out.add(listKey(parent))
+    }
   }
   return out
 }
 
 /** Each list whose read differs from the window's: its rows, and what differs in each. */
-function differences(window: Map<string, BlockWithPlacement[]>, read: Map<string, BlockWithPlacement[]>, leave: Set<string> = new Set()) {
+function differences(
+  window: Map<string, BlockWithPlacement[]>,
+  read: Map<string, BlockWithPlacement[]>,
+  leave: Set<string> = new Set(),
+  touched: { placements: Set<string>; blocks: Set<string>; moved: Set<string> } | null = null,
+  later: Set<string> = new Set(),
+) {
   const out: Array<{ key: string; rows: unknown }> = []
-  const kept = (rows: BlockWithPlacement[]) => rows.filter((r) => !leave.has(r.block.id))
+  // A link's tint blends its node's tags in equal shares, so their order
+  // draws nothing: a row's tags come in name order, a link's in the order
+  // the node took them.
+  const tintsAsSets = (r: BlockWithPlacement): BlockWithPlacement =>
+    r.facts === undefined
+      ? r
+      : { ...r, facts: { ...r.facts, links: Object.fromEntries(Object.entries(r.facts.links).map(([id, tags]) => [id, tags === null ? null : [...tags].sort()])) } }
+  const kept = (rows: BlockWithPlacement[]) =>
+    rows
+      .filter((r) => !leave.has(r.block.id))
+      .map(tintsAsSets)
+      .map((r) => {
+        if (touched === null || touched.blocks.has(r.block.id)) return r
+        if (!touched.placements.has(r.placement.id)) return untouched(r) as BlockWithPlacement
+        if (!touched.moved.has(r.placement.id)) return r
+        const { isClone: _c, placementCount: _p, ...rest } = r
+        return rest as BlockWithPlacement
+      })
   for (const key of new Set([...window.keys(), ...read.keys()])) {
+    // The Library files itself: its list is the filing's, elsewhere. A
+    // block in the trash shows its rows in the Trash alone, which reads them
+    // there, the rows trashed under it before with them (TV1).
+    if (touched !== null && (key === LIBRARY_BLOCK_ID || db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(key) !== undefined)) continue
+    if (later.has(key)) continue
     const w = kept(window.get(key) ?? [])
     const r = kept(read.get(key) ?? [])
     if (JSON.stringify(w) === JSON.stringify(r)) continue
@@ -117,6 +276,96 @@ function differences(window: Map<string, BlockWithPlacement[]>, read: Map<string
     out.push({ key, rows })
   }
   return out
+}
+
+/**
+ * Whether a row the window can't see stands somewhere under `blockId`: a
+ * done task a view hides, or a block in the trash, whose rows keep their
+ * places there.
+ */
+function hiddenUnder(blockId: string): boolean {
+  const seen = new Set<string>()
+  const below = [blockId]
+  while (below.length > 0) {
+    const id = below.pop()!
+    if (seen.has(id)) continue
+    seen.add(id)
+    const hides = getBlockView(db, id)?.hideDone === true
+    const children = db
+      .prepare('SELECT b.id, b.task_state, (SELECT 1 FROM trash t WHERE t.block_id = b.id) AS trashed FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?')
+      .all(id) as Array<{ id: string; task_state: string | null; trashed: number | null }>
+    for (const child of children) {
+      if ((hides && child.task_state === 'done') || child.trashed === 1) return true
+      below.push(child.id)
+    }
+  }
+  return false
+}
+
+/** Rows a paste brings: plain ones, a box, a note or a web link on some, rows under some. */
+function pastedNodes(random: () => number, step: number): PastedNode[] {
+  const one = (i: string, depth: number): PastedNode => {
+    const task = [null, null, 'todo', 'done'][Math.floor(random() * 4)] as TaskState | null
+    return {
+      content: random() < 0.2 ? `pasted [[https://example.com/${i}][site ${i}]]` : `pasted ${step}.${i}`,
+      note: random() < 0.25 ? normalizeNote(`a note on ${i}`) : '',
+      task,
+      closedAt: task === 'done' ? 1_790_000_000_000 + step : null,
+      links: {},
+      children: depth < 1 && random() < 0.4 ? Array.from({ length: 1 + Math.floor(random() * 2) }, (_, j) => one(`${i}.${j}`, depth + 1)) : [],
+    }
+  }
+  return Array.from({ length: 1 + Math.floor(random() * 3) }, (_, i) => one(String(i), 0))
+}
+
+/**
+ * A Duplicate's copy of a row, as the window builds it from the rows it
+ * holds: null when a row in it is anything a plain copy can't make (a
+ * clone, tags, fields, dates, a view, a kind, a template mark, a clipping,
+ * a link to a node gone), or its rows aren't all held.
+ */
+function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]>): PastedNode | null {
+  const b = row.block
+  const plain =
+    (b.kind ?? null) === null &&
+    row.isClone !== true &&
+    row.placementCount === 1 &&
+    (row.tags?.length ?? 0) === 0 &&
+    row.facts !== undefined &&
+    row.facts.fields === 'none' &&
+    row.facts.dated !== true &&
+    row.facts.repeats !== true &&
+    (b.templateTag ?? null) === null &&
+    b.clipPlace === undefined &&
+    b.clipDocument === undefined &&
+    b.codeHeader === undefined &&
+    isNoView(b.view) &&
+    Object.values(row.facts.links).every((tags) => tags !== null)
+  if (!plain) return null
+  const own = lists.get(listKey(b.id)) ?? []
+  if (own.length !== row.facts!.children) return null
+  const children: PastedNode[] = []
+  for (const r of own) {
+    const child = copied(r, lists)
+    if (child === null) return null
+    children.push(child)
+  }
+  return { content: b.content, note: b.note ?? '', task: b.task ?? null, closedAt: b.closedAt ?? null, links: row.facts!.links, children }
+}
+
+/** A position after `last`, or null where none follows it (a walk's key no key follows). */
+function keyAfterOrNull(last: string | null): string | null {
+  try {
+    return generateKeyBetween(last, null)
+  } catch {
+    return null
+  }
+}
+
+/** Whether offset `i` of `text` falls inside a link's markup, where no caret stands. */
+function insideLink(text: string, i: number): boolean {
+  for (const m of text.matchAll(/\[\[[^\]]*\](\[[^\]]*\])?\]/g)) if (i > m.index! && i < m.index! + m[0].length) return true
+  return false
 }
 
 /** The ancestors of a parent, up its first placement, to tell an outline row from a configuration one. */
@@ -139,17 +388,26 @@ function ancestorsOf(id: string): string[] {
 function outlineRow(row: BlockWithPlacement): boolean {
   // A year, a month or a day stays in the calendar: the walk moves them
   // anywhere, where the outline leaves them be (their rows are read-only).
-  if (/^\d{4}(-\d{2}){0,2}( |$)/.test(row.block.content)) return false
+  if (/^\d{4}(-\d{2}){0,2}( |$)/.test(row.block.content) || isCalendarBlock(db, row.block.id)) return false
   const parent = row.placement.parentId
   // The anchors are pages, the Library's top level files itself, and the
   // pins are the sidebar's.
   if (parent === null || parent === ROOT_BLOCK_ID || parent === LIBRARY_BLOCK_ID || parent === FAVORITES_BLOCK_ID) return false
   const up = ancestorsOf(parent)
-  if (up.includes(TAGS_BLOCK_ID) || up.includes(PROPERTIES_BLOCK_ID)) return false
+  // Under a pin, rows are no places (a pin is a bookmark): the walk pins
+  // nodes whose only place is the pin, which the outline never lists.
+  if (up.includes(TAGS_BLOCK_ID) || up.includes(PROPERTIES_BLOCK_ID) || up.includes(FAVORITES_BLOCK_ID)) return false
   const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(parent) as string | null
   if (kind !== null) return false
-  // The calendar, its years and months hold the calendar's own rows.
+  // The calendar, its years and months hold the calendar's own rows: a year
+  // is placed under the calendar, a month under a year (createBlock's rule).
   if (up.includes(DAYS_BLOCK_ID) && up.indexOf(DAYS_BLOCK_ID) <= 2) return false
+  const yearOrMonth = db
+    .prepare(
+      'SELECT 1 FROM placements p1 WHERE p1.block_id = ? AND (p1.parent_id = ? OR p1.parent_id IN (SELECT block_id FROM placements WHERE parent_id = ?))',
+    )
+    .get(parent, DAYS_BLOCK_ID, DAYS_BLOCK_ID)
+  if (yearOrMonth !== undefined || parent === DAYS_BLOCK_ID) return false
   return db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(parent) === undefined
 }
 
@@ -160,8 +418,16 @@ describe('a gesture made at the key', () => {
     const { ops, at, pick } = walkOps(ctx, random)
     let made = 0
     let reified = 0
+    let created = 0
+    let ticked = 0
+    let merged = 0
+    let unwrapped = 0
+    let runs = 0
+    let viewMoves = 0
+    let pasted = 0
+    let duplicated = 0
     const refusals: string[] = []
-    for (let step = 0; step < 300; step++) {
+    for (let step = 0; step < 600; step++) {
       at.n = step
       // The walk's own step moves the workspace on.
       try {
@@ -169,58 +435,310 @@ describe('a gesture made at the key', () => {
       } catch {
         // A step the services refuse writes nothing.
       }
+      // Every twentieth step, a node placed on Home a second time, a clone,
+      // with a row after it: a Tab under a clone to make.
+      if (step % 20 === 10) {
+        const homeRows = getChildren(ctx, HOME)
+        const last = homeRows[homeRows.length - 1]?.placement.position ?? null
+        const node = pick(homeRows.filter((r) => r.isClone !== true && (r.block.kind ?? null) === null && !homeRows.some((o) => o !== r && o.block.id === r.block.id)))
+        try {
+          if (node !== undefined && /^[a-zA-Z0-9]+$/.test(last ?? 'a0')) {
+            const p = generateKeyBetween(last, null)
+            createPlacement(ctx, node.block.id, PROJECT, generateKeyBetween(getChildren(ctx, PROJECT).at(-1)?.placement.position ?? null, null))
+            createBlock(ctx, `after a clone ${step}`, null, HOME, p)
+          }
+        } catch {
+          // Refused (a node inside itself): the walk goes on.
+        }
+      }
+      // Every tenth step, a view on an outline row's own list, or none:
+      // sorted, grouped, done tasks hidden, fields shown.
+      if (step % 10 === 7) {
+        const outline = [...everyList(ctx).values()].flat().filter((r) => outlineRow(r) && (r.block.kind ?? null) === null)
+        const row = pick(outline)
+        const view = pick<BlockView | null>([
+          null,
+          { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
+          { sort: { by: 'created', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
+          { sort: { by: 'edited', propertyId: null, desc: false }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+          { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+          { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: null, showPath: false },
+          { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS], showPath: false },
+        ])
+        try {
+          if (row !== undefined) setBlockView(ctx, row.block.id, view)
+        } catch {
+          // A block that takes no view: the walk goes on.
+        }
+      }
       // The walk tags and moves blocks as the app never does (a calendar's
       // own), and can leave a node's filing behind: the load's repair pass
       // puts it right, so each gesture is predicted from a workspace that
       // holds the filing rule, as a user's does.
       reconcileAllLibraryFiling(db)
+      // And it can trash a block without settling the rows that hang under
+      // it alone, which every trash of the app settles (EA4).
+      settleTrashHeld(db)
       const before = everyList(ctx)
       const rows = [...before.values()].flat().filter(outlineRow)
       // A few rows tried, until one takes the gesture at the key.
       let made_: KeyEdit | null = null
+      // A list a move goes into that a view orders, as read ahead.
+      let overrides = new Map<string, readonly BlockWithPlacement[]>()
+      const viewMove = (op: MoveOp | null): KeyEdit | null => {
+        if (op === null) return null
+        const read = previewOutlineEdit(ctx, { ops: [op] }, [op.to.parentId])
+        // The preview wrote nothing.
+        expect(differences(before, everyList(ctx))).toEqual([])
+        if (read === null) return null
+        overrides = new Map([[listKey(op.to.parentId), read[0]!]])
+        return { edit: { ops: [op] }, lists: new Map() }
+      }
+      // A row with a clone above, half the time, so the clone rule's
+      // wrapper is met as often as the walk makes clones.
+      const underClones = rows.filter((r) => {
+        const list = before.get(listKey(r.placement.parentId))!
+        return list[list.findIndex((x) => x.placement.id === r.placement.id) - 1]?.isClone === true
+      })
+      const towardClone = underClones.length > 0 && random() < 0.5
       for (let tries = 0; tries < 20 && made_ === null && rows.length > 0; tries++) {
-        const row = pick(rows)
+        overrides = new Map()
+        const row = towardClone ? pick(underClones) : pick(rows)
         const list = before.get(listKey(row.placement.parentId))!
-        if (random() < 0.5) {
+        const gesture = towardClone ? 0.5 : random()
+        if (gesture < 0.35) {
+          // Enter: a split at a word's edge (the editor never splits a link),
+          // an empty row above, or a first row under an open row with rows.
+          const where = pick(['above', 'after', 'after', 'first'] as const)
+          const under = where === 'first' ? row.block.id : row.placement.parentId!
+          if (childTagsUnder(ctx, under).length > 0) continue
+          const content = row.block.content
+          // At the row's start, Enter makes the empty row above (`handleEnter`).
+          const edges = [content.length, ...[...content.matchAll(/ /g)].map((m) => m.index!)].filter((i) => i > 0 && !insideLink(content, i))
+          if (where === 'after' && edges.length === 0) continue
+          const cut = where === 'after' ? pick(edges) : 0
+          const head = where === 'above' ? '' : content.slice(0, cut)
+          const tail = where === 'above' ? content : content.slice(cut).replace(/^\s+/u, '')
+          if (where === 'above' && content === '') continue
+          made_ = splitEdit({
+            row,
+            list,
+            children: where === 'first' ? (before.get(listKey(row.block.id)) ?? null) : null,
+            head: where === 'first' ? content : head,
+            tail: where === 'first' ? '' : tail,
+            before: content,
+            where,
+            made: { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step },
+            task: row.block.task !== undefined ? 'todo' : null,
+          })
+        } else if (gesture < 0.45) {
+          // Shift+Enter: an empty first row under it, under a clone's wrapper.
+          const wrapper = row.isClone === true ? wrapperFor(row) : undefined
+          if (!(wrapper !== undefined && wrapper !== 'as-is') && childTagsUnder(ctx, row.block.id).length > 0) continue
+          const own = random() < 0.5 ? (before.get(listKey(row.block.id)) ?? []) : null
+          made_ = childEdit(row, own, { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step }, wrapper)
+        } else if (gesture < 0.52) {
+          // A paste of lines, a swap up or down, or Backspace on a row with
+          // nothing under it (the editor takes it only when it is empty).
+          const kind = pick(['paste', 'up', 'down', 'remove', 'tick', 'tick', 'merge', 'merge', 'rows', 'duplicate'] as const)
+          if (kind === 'rows' || kind === 'duplicate') {
+            // A paste of whole rows, before, after or onto an empty row, or a
+            // Duplicate of a row whose rows the window holds.
+            const parentId = row.placement.parentId!
+            // A list a view orders places rows by values the window doesn't hold.
+            if (childTagsUnder(ctx, parentId).length > 0 || list.some((r) => r.view !== undefined)) continue
+            const at = list.findIndex((r) => r.placement.id === row.placement.id)
+            const next = list[at + 1]?.placement.position ?? null
+            const where = kind === 'duplicate' ? 'after' : pick(['after', 'before', 'replace'] as const)
+            const empty =
+              row.block.content.replace(/[\u200B\uFEFF]/gu, '').trim() === '' &&
+              (row.block.kind ?? null) === null &&
+              (row.facts?.children ?? 0) === 0 &&
+              row.placementCount === 1 &&
+              (row.tags?.length ?? 0) === 0
+            const slot: PasteSlot =
+              where === 'before'
+                ? { parentId, lower: list[at - 1]?.placement.position ?? null, upper: row.placement.position, replace: null }
+                : { parentId, lower: row.placement.position, upper: next, replace: where === 'replace' && empty ? row : null }
+            const nodes = kind === 'duplicate' ? copied(row, before) : pastedNodes(random, step)
+            if (nodes === null) continue
+            made_ = rowsEdit(slot, kind === 'duplicate' ? [nodes as PastedNode] : (nodes as PastedNode[]), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step)
+            if (made_ !== null) (kind === 'duplicate' ? duplicated++ : pasted++)
+          } else if (kind === 'merge') {
+            // A merge into the row above it (its sibling, or its parent when
+            // it is the first) or of the row below it into it.
+            const at = list.findIndex((r) => r.placement.id === row.placement.id)
+            const parentRow = [...before.values()].flat().find((r) => r.block.id === row.placement.parentId && outlineRow(r))
+            const pair = random() < 0.5
+              ? { into: list[at - 1] ?? parentRow, away: row }
+              : { into: row, away: list[at + 1] }
+            const { into, away } = pair
+            if (into === undefined || away === undefined) continue
+            const awayList = before.get(listKey(away.placement.parentId)) ?? []
+            const awayParent = [...before.values()].flat().find((r) => r.block.id === away.placement.parentId)
+            const empties = awayList.length === 1 && away.placement.parentId !== into.block.id && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((awayParent?.block.content ?? '').trim())
+            if (empties) continue
+            const awayNote = away.block.note ?? ''
+            const merge = mergeEdit({
+              into,
+              away,
+              content: `${into.block.content}${away.block.content}`,
+              before: into.block.content,
+              note: awayNote !== '' ? normalizeNote(into.block.note !== undefined ? `${into.block.note}\n\n${awayNote}` : awayNote) : null,
+              awayRows: before.get(listKey(away.block.id)) ?? [],
+              intoRows: before.get(listKey(into.block.id)) ?? [],
+              at: 1_800_000_000_000 + step,
+            })
+            // Refused, the merge rings and writes nothing.
+            made_ = merge === 'refused' ? null : merge
+          } else if (kind === 'tick') {
+            // A tag's row ticks the main process's way (`tickAtKey`).
+            if (isSchemaBlock(db, row.block.id)) continue
+            const next = pick([null, 'todo', 'done'] as const)
+            made_ = tickEdit(row, next, 1_800_000_000_000 + step)
+          } else if (kind === 'paste') {
+            if (childTagsUnder(ctx, row.placement.parentId!).length > 0) continue
+            const n = 1 + Math.floor(random() * 3)
+            made_ = linesEdit({
+              row,
+              list,
+              content: `${row.block.content} pasted ${step}`,
+              before: row.block.content,
+              contents: Array.from({ length: n }, (_, i) => `line ${step}.${i}`),
+              made: Array.from({ length: n }, () => ({ blockId: randomUUID(), placementId: randomUUID() })),
+              at: 1_800_000_000_000 + step,
+            })
+          } else if (kind === 'remove') {
+            const parentRow = [...before.values()].flat().find((r) => r.block.id === row.placement.parentId)
+            const wrapperLeftEmpty = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((parentRow?.block.content ?? '').trim())
+            // Backspace takes a row once its text is gone.
+            if (row.block.content !== '' || (before.get(listKey(row.block.id))?.length ?? 0) > 0 || wrapperLeftEmpty) continue
+            made_ = removeEdit(row)
+          } else {
+            made_ = swapEdit(row, list, kind)
+          }
+        } else if (gesture < 0.6) {
+          // A selection of a row and its next siblings: Tab or Shift+Tab; or
+          // a drop of the run elsewhere.
+          const at = list.findIndex((r) => r.placement.id === row.placement.id)
+          const run = list.slice(at, at + 1 + Math.floor(random() * 3)).filter(outlineRow)
+          const held = (key: string) => before.get(key)
+          const kind = pick(['indent', 'outdent', 'drop'] as const)
+          if (kind === 'indent') {
+            made_ = indentRunsEdit(run, new Set(run.map((r) => r.placement.id)), held)
+          } else if (kind === 'outdent') {
+            const parentOf = (r: BlockWithPlacement) => [...before.values()].flat().find((p) => p.block.id === r.placement.parentId && outlineRow(p))
+            const wrappers = new Set(
+              run.map(parentOf).filter((p): p is BlockWithPlacement => p !== undefined && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(p.block.content.trim())).map((p) => p.block.id),
+            )
+            made_ = outdentRunsEdit(run, parentOf, held, wrappers)
+          } else {
+            const parents = [...before.values()].flat().filter((r) => outlineRow(r) && !run.some((x) => x.block.id === r.block.id))
+            const parentRow = pick(parents)
+            if (parentRow === undefined) continue
+            if (run.some((r) => childTagsUnder(ctx, parentRow.block.id).length < 0 || r.block.id === parentRow.block.id)) continue
+            const targetRows = before.get(listKey(parentRow.block.id)) ?? []
+            const insertBefore = targetRows.length > 0 && random() < 0.5 ? pick(targetRows).placement.id : null
+            made_ = dropEdit(run, parentRow.block.id, parentRow, targetRows, insertBefore, parentRow.isClone === true ? wrapperFor(parentRow) : undefined)
+          }
+          if (made_ !== null && movesInsideItself(before, made_.edit.ops)) made_ = null
+        } else if (gesture < 0.7) {
           const target = list[list.findIndex((r) => r.placement.id === row.placement.id) - 1]
           if (target === undefined) continue
           // Half the time the target is closed: the window holds no list of it.
           const targetRows = random() < 0.5 ? (before.get(listKey(target.block.id)) ?? []) : null
           made_ = indentEdit(row, target, targetRows, target.isClone === true ? wrapperFor(target) : undefined)
+          // Into a list a view orders, last in your order, as read ahead.
+          if (made_ === null && !isNoView(target.block.view) && (target.block.kind ?? null) === null && target.isClone !== true) {
+            const own = before.get(listKey(target.block.id)) ?? []
+            const last = own.reduce<string | null>((max, r) => (max === null || r.placement.position > max ? r.placement.position : max), null)
+            const position = keyAfterOrNull(last)
+            const to = { parentId: target.block.id, position: position ?? '' }
+            if (position !== null && !own.some((r) => r.block.id === row.block.id)) {
+              made_ = viewMove({ kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to })
+            }
+          }
         } else {
           const parentId = row.placement.parentId!
           const parentRows = [...before.values()].flat().filter((r) => r.block.id === parentId && outlineRow(r))
           if (parentRows.length === 0) continue
           const parentRow = pick(parentRows)
           const emptiesWrapper = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parentRow.block.content.trim())
-          made_ = outdentEdit(row, parentRow, before.get(listKey(parentRow.placement.parentId))!, emptiesWrapper)
+          // The wrapper's node, read ahead as the window reads it: the row
+          // leaving, the wrapper unwrapped, written and rolled back.
+          let unwrap: UnwrapAhead | undefined
+          const target = /^\[\[id:([^\]]+)\]/.exec(parentRow.block.content.trim())?.[1]
+          // A wrapper with other places is the main process's (`readUnwrapAhead`).
+          if (emptiesWrapper && target !== undefined && target !== parentRow.block.id && parentRow.placementCount === 1) {
+            const op = { kind: 'unwrap' as const, placementId: parentRow.placement.id, wrapperId: parentRow.block.id, canonicalId: target, newPlacementId: randomUUID(), at: 1_800_000_000_000 + step }
+            const leave = { kind: 'move' as const, placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: parentRow.placement.parentId, position: 'zzzzzz' } }
+            const preview = previewOutlineEdit(ctx, { ops: [leave, op] }, [parentRow.placement.parentId])
+            const read = preview?.[0]?.find((r) => r.placement.id === op.newPlacementId)
+            if (read !== undefined) unwrap = { op, row: read }
+            // The preview wrote nothing.
+            expect(differences(before, everyList(ctx))).toEqual([])
+          }
+          const grandparentRows = before.get(listKey(parentRow.placement.parentId))!
+          made_ = outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap)
+          // Out into a list a view orders, as read ahead.
+          if (made_ === null && parentRow.view !== undefined && !emptiesWrapper && !grandparentRows.some((r) => r.block.id === row.block.id)) {
+            made_ = viewMove(outdentOp(row, parentRow, grandparentRows))
+          }
         }
-        // The window's own check, on every list it holds (`landEdit`).
+        // The window's own checks, on every list it holds (`landEdit`).
         if (made_ !== null && movesInsideItself(before, made_.edit.ops)) made_ = null
+        if (made_ !== null && movesDoneOutOfSight(before, made_.edit.ops, new Map([...rowsMovedBy(before, made_.edit.ops), ...(made_.rows ?? [])]))) made_ = null
       }
       if (made_ === null) continue
       const { edit } = made_
-      const window = landed(before, made_)
+      const window = landed(before, made_, overrides)
+      // A text's write points a link at the node its target stands for (a
+      // stand-in, one link alone), label kept (`canonicalizeContentLinks`):
+      // the row's read brings it, with the change set.
+      const repointed = new Set(
+        edit.ops.flatMap((op) => (op.kind === 'text' && canonicalizeContentLinks(db, op.content, op.blockId) !== op.content ? [op.blockId] : [])),
+      )
       try {
         applyOutlineEdit(ctx, edit)
       } catch (err) {
-        // Refused: nothing written, and the window reads its lists back.
-        refusals.push(`step ${step}: ${String(err)}`)
+        // Refused: nothing written, and the window reads its lists back. A
+        // move into the row's own subtree down a row a view hides, or one in
+        // the trash, is one the window can't see, and the main process
+        // refuses it.
+        if (!(String(err).includes('cannot move inside itself') && edit.ops.some((op) => op.kind === 'move' && hiddenUnder(op.blockId)))) {
+          refusals.push(`step ${step}: ${String(err)}`)
+        }
         expect(differences(before, everyList(ctx))).toEqual([])
         continue
       }
       made++
       if (edit.ops.some((op) => op.kind === 'reify')) reified++
-      const diff = differences(window, everyList(ctx), elsewhere(edit, before))
+      if (edit.ops.some((op) => op.kind === 'create')) created++
+      if (edit.ops.some((op) => op.kind === 'task')) ticked++
+      if (edit.ops.some((op) => op.kind === 'trash') && edit.ops.some((op) => op.kind === 'text' || op.kind === 'note')) merged++
+      if (edit.ops.some((op) => op.kind === 'unwrap')) unwrapped++
+      if (edit.ops.filter((op) => op.kind === 'move').length > 1) runs++
+      if (overrides.size > 0) viewMoves++
+      const leave = elsewhere(edit, before, repointed)
+      const diff = differences(window, everyList(ctx), leave, touchedBy(edit), readLater(edit, before, leave))
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
     }
     // The walk made gestures enough to hold the rule, and the window
     // foresaw every refusal.
     expect(refusals).toEqual([])
-    expect(made).toBeGreaterThan(150)
-    // Clones above met often enough to hold the clone rule's wrapper.
+    expect(made).toBeGreaterThan(500)
+    // Clones above met often enough to hold the clone rule's wrapper, and
+    // rows made often enough to hold Enter's.
     expect(reified).toBeGreaterThan(5)
-  })
+    expect(created).toBeGreaterThan(150)
+    expect(ticked).toBeGreaterThan(30)
+    expect(merged).toBeGreaterThan(20)
+    expect(runs).toBeGreaterThan(8)
+    expect(unwrapped).toBeGreaterThan(0)
+    expect(viewMoves).toBeGreaterThan(5)
+    expect(pasted).toBeGreaterThan(20)
+    expect(duplicated).toBeGreaterThan(10)
+  }, 120_000)
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {
     const ctx = ctxOf()

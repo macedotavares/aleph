@@ -7,7 +7,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, type NoterPlace } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -26,8 +26,11 @@ import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useIsCalendarBlock } from '../hooks/useIsCalendarBlock.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
-import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-import { editAtKey, wrapperFor } from '../services/outline-edit.js'
+import { useDataVersion, useTopicVersion, type ViewAhead } from '../contexts/DataVersion.js'
+import { editAtKey } from '../services/outline-edit.js'
+import { wrapperFor } from '../lib/clone-wrapper.js'
+import { childTagsKnown } from '../lib/child-tags.js'
+import { normalizeNote } from '@aleph/org'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { isDrawnTemplate, tagSlotKind, withTagSlots } from '../lib/tag-slots.js'
@@ -275,6 +278,16 @@ function joinNotes(a: string, b: string): string {
   return a !== '' && b !== '' ? `${a}\n\n${b}` : a || b
 }
 
+/**
+ * A move into a list a view orders, read ahead (`viewAhead`), as the edit
+ * its key makes, that list landed as the main process read it. Null when
+ * nothing was read ahead, or the row has moved since.
+ */
+function viewMove(ahead: ViewAhead | undefined, placement: Placement): (KeyEdit & { overrides: Map<string, readonly BlockWithPlacement[]> }) | null {
+  if (ahead === undefined || ahead.op.from.parentId !== placement.parentId || ahead.op.from.position !== placement.position) return null
+  return { edit: { ops: [ahead.op] }, lists: new Map(), overrides: new Map([[listKey(ahead.op.to.parentId), ahead.rows]]) }
+}
+
 function OutlineItemRow({
   item,
   parentBlockId,
@@ -403,8 +416,31 @@ function OutlineItemRow({
   // are schema, and a value cell's block has no heading for the keyword.
   const taskable = decoration.task && item.placement !== null && (item.block.kind ?? null) === null && !isTagBlock
   const liveLoaded = liveBlock !== undefined && liveBlock !== null
+  // A gesture this row makes at its key, from the lists the window shows
+  // (P4, docs/plans/p4-instant-row-move.md): a row of the outline. A tag's
+  // row on the Tags page, the rows of a tag's subtree there, and Properties'
+  // definitions keep the main process's way (your answer of 2026-10-26).
+  const atKeyRow =
+    !readOnly &&
+    !isTagBlock &&
+    tagContext == null &&
+    parentKind == null &&
+    parentBlockId !== PROPERTIES_BLOCK_ID &&
+    !ancestorIds.includes(PROPERTIES_BLOCK_ID) &&
+    !ancestorIds.includes(TAGS_BLOCK_ID)
   const taskState = taskable ? ((liveLoaded ? liveBlock.task : item.block.task) ?? null) : null
-  const taskActions = useTaskActions(item.block.id, taskState, taskable)
+  // A tick at the key (P4), from the row its list brought: its box and its
+  // parents' counts paint now, and a tag's mapped fields come with the
+  // answer. A task a tick moves on (it repeats) goes the main process's way.
+  const tickAtKey = useCallback((next: TaskState | null) => {
+    const placement = item.placement
+    // A tag's row placed in the outline is schema, which takes no box: the
+    // main process refuses it.
+    if (!atKeyRow || placement === null || liveLoaded || isLiveTag) return false
+    const made = tickEdit({ ...item, placement }, next, Date.now())
+    return made !== null && editAtKey({ label: 'setTaskState', ...made, primaryBlockId: item.block.id })
+  }, [item, atKeyRow, liveLoaded, isLiveTag])
+  const taskActions = useTaskActions(item.block.id, taskState, taskable, tickAtKey)
 
   // A property definition opens into its settings rows, which are drawn from
   // the block itself — so the role has to be known before the collapse key
@@ -502,19 +538,13 @@ function OutlineItemRow({
   // `rereadRow`; set once it exists.
   const rereadRowRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
-  const { bump, shownList, heldList } = useDataVersion()
-  // A gesture this row makes at its key, from the lists the window shows
-  // (P4, docs/plans/p4-instant-row-move.md): a row of the outline. A tag's
-  // row on the Tags page, the rows of a tag's subtree there, and Properties'
-  // definitions keep the main process's way (your answer of 2026-10-26).
-  const atKeyRow =
-    !readOnly &&
-    !isTagBlock &&
-    tagContext == null &&
-    parentKind == null &&
-    parentBlockId !== PROPERTIES_BLOCK_ID &&
-    !ancestorIds.includes(PROPERTIES_BLOCK_ID) &&
-    !ancestorIds.includes(TAGS_BLOCK_ID)
+  const { bump, shownList, heldList, unwrapAhead, viewAhead } = useDataVersion()
+  // Whether this row's parent is a wrapper, one link with rows of its own: a
+  // gesture that leaves it empty collapses it to a clone of its node.
+  const parentRowIsWrapper = useCallback(() => {
+    const row = grandparentBlockId ? shownList(grandparentBlockId)?.find((r) => r.placement.id === parentPlacementId) : undefined
+    return row !== undefined && parseSoleLink(row.block.content) !== null
+  }, [grandparentBlockId, parentPlacementId, shownList])
   const { ensureExpanded, isCollapsed: isCollapsedKey, toggleCollapsed: toggleCollapsedKey } = useCollapseContext()
   useEffect(() => {
     if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
@@ -920,6 +950,38 @@ function OutlineItemRow({
         hold?.landIn(newBlockId)
         landed = true
       }
+      // At the key, from what the window shows (P4): the new row, with ids
+      // and a time made here, and the row cut to its head, where the block
+      // the new row goes under gives it no child tag (`lib/child-tags.ts`).
+      if (atKeyRow && !opts.below) {
+        const where = head === '' ? 'above' : hasChildren && !collapsed ? 'first' : 'after'
+        const under = where === 'first' ? item.block.id : parentBlockId
+        if (under !== null && childTagsKnown(under)?.length === 0) {
+          const newBlockId = crypto.randomUUID()
+          const made = splitEdit({
+            row: { ...item, placement },
+            list: siblings,
+            children: where === 'first' ? (shownList(item.block.id) ?? null) : null,
+            head,
+            tail,
+            before: divRef.current ? serializeEditorDOM(divRef.current) : item.block.content,
+            where,
+            made: { blockId: newBlockId, placementId: crypto.randomUUID(), at: Date.now() },
+            task: taskState !== null ? 'todo' : null,
+          })
+          // A tail was on screen a moment ago, in this row: its new row shows
+          // it at once, with no fade (lib/row-presence.ts).
+          if (made !== null && editAtKey({ label: 'enter-split', ...made, primaryBlockId: item.block.id, ...(tail !== '' && where !== 'above' ? { still: [newBlockId] } : {}) })) {
+            // The row keeps its tail until the list shows the new row, and
+            // drops it in that commit (the layout effect below).
+            if (where !== 'above') pendingCutRef.current = { newBlockId, head }
+            // The caret goes to the start of the new row (SPEC §11.3).
+            landIn(newBlockId, where === 'above' ? undefined : 0)
+            isProcessing.current = false
+            return
+          }
+        }
+      }
       try {
         await historyStore.batch('enter-split', async () => {
           // A1: cursor was at position 0 — create empty sibling above and
@@ -1007,6 +1069,9 @@ function OutlineItemRow({
       storedChildren,
       ensureExpanded,
       effectiveCollapseKey,
+      item,
+      atKeyRow,
+      shownList,
     ],
   )
 
@@ -1019,7 +1084,7 @@ function OutlineItemRow({
     async ({ payload, text, asClones, at }: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => {
       const placement = item.placement
       if (placement === null) return false
-      const result = await rowsClipboard.paste({ target: { kind: at, placementId: placement.id }, payload, text, asClones })
+      const result = await rowsClipboard.paste({ target: { kind: at, placementId: placement.id }, payload, text, asClones }, atKeyRow)
       if (result === null || result.rows.length === 0) {
         ringRowBell(divRef.current)
         return false
@@ -1028,13 +1093,13 @@ function OutlineItemRow({
       if (result.lastBlockId !== null) ctx.requestFocus(result.lastBlockId)
       return true
     },
-    [item.placement, rowsClipboard, ctx],
+    [item.placement, rowsClipboard, ctx, atKeyRow],
   )
   const handleDuplicate = useCallback(
     async (caret: number) => {
       const placement = item.placement
       if (placement === null) return
-      const result = await rowsClipboard.duplicate([{ placementId: placement.id, blockId: item.block.id }])
+      const result = await rowsClipboard.duplicate([{ placementId: placement.id, blockId: item.block.id }], atKeyRow)
       const copy = result?.rows[0]
       if (copy === undefined) {
         ringRowBell(divRef.current)
@@ -1042,7 +1107,7 @@ function OutlineItemRow({
       }
       ctx.requestFocus(copy.blockId, caret)
     },
-    [item.placement, item.block.id, rowsClipboard, ctx],
+    [item.placement, item.block.id, rowsClipboard, ctx, atKeyRow],
   )
 
   // Multi-line paste: the editor has split the current block at the cursor
@@ -1051,7 +1116,7 @@ function OutlineItemRow({
   // `tail` appended to the last new sibling. Cursor lands at the end of
   // the last new block.
   const handleMultiLinePaste = useCallback(
-    async ({ head, tail, lines }: { head: string; tail: string; lines: string[] }) => {
+    async ({ head, tail, lines, before }: { head: string; tail: string; lines: string[]; before: string }) => {
     // A property value has no placement, and every structural operation
     // below is expressed in placement terms. `decoration.structural` is
     // false for such a row so these are unreachable there; the guard says
@@ -1061,6 +1126,28 @@ function OutlineItemRow({
       if (atLibraryTop) { ringRowBell(divRef.current); return }
       if (isProcessing.current) return
       if (lines.length < 2) return
+      // At the key, from what the window shows (P4): the row's head and first
+      // line, and a row for each other line after it, the last holding the
+      // tail, where the row's parent gives a new row no child tag.
+      const contents = lines.slice(1).map(textToContent)
+      contents[contents.length - 1] = joinContent(contents[contents.length - 1] ?? '', tail)
+      if (atKeyRow && parentBlockId !== null && childTagsKnown(parentBlockId)?.length === 0) {
+        const made = linesEdit({
+          row: { ...item, placement },
+          list: siblings,
+          content: joinContent(head, textToContent(lines[0] ?? '')),
+          before,
+          contents,
+          made: contents.map(() => ({ blockId: crypto.randomUUID(), placementId: crypto.randomUUID() })),
+          at: Date.now(),
+        })
+        const last = made?.edit.ops.at(-1)
+        if (made !== null && last?.kind === 'create' && editAtKey({ label: 'paste-multi-line', ...made, primaryBlockId: item.block.id })) {
+          // The caret goes to the end of the last row made.
+          ctx.requestFocus(last.blockId)
+          return
+        }
+      }
       isProcessing.current = true
       try {
         // The editor rewrote the row before this step opened, so the step is
@@ -1108,14 +1195,13 @@ function OutlineItemRow({
       }
     },
     [
-      item.block.id,
-      item.block.content,
-      item.placement?.position,
+      item,
       parentBlockId,
       ctx,
       bump,
       siblings,
       selfIndex,
+      atKeyRow,
     ],
   )
 
@@ -1144,6 +1230,24 @@ function OutlineItemRow({
     const placement = item.placement
     if (placement === null) return
     if (isProcessing.current) return
+    // At the key, from what the window shows (P4): an empty row first under
+    // this one, which opens; under a clone, the wrapper made here first. A
+    // new wrapper has no tags, so its new row takes none.
+    if (atKeyRow) {
+      const row = { ...item, placement }
+      const wrapper = item.isClone === true ? wrapperFor(row) : undefined
+      if ((wrapper !== undefined && wrapper !== 'as-is') || childTagsKnown(item.block.id)?.length === 0) {
+        const newBlockId = crypto.randomUUID()
+        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: newBlockId, placementId: crypto.randomUUID(), at: Date.now() }, wrapper)
+        if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
+          // Forced open so the new row shows, under the row or its wrapper,
+          // which keeps the placement.
+          ensureExpanded(placement.id)
+          ctx.requestFocus(newBlockId)
+          return
+        }
+      }
+    }
     isProcessing.current = true
     try {
       await historyStore.batch('shift-enter-create-child', async () => {
@@ -1182,7 +1286,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey])
+  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -1243,8 +1347,17 @@ function OutlineItemRow({
       // singleton on the very next backspace.
       // A note is content too: a row holding one is kept.
       if (liveRenderingCount === 1 && !hasChildren && noteRef.current === '') {
-        await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
-        bump()
+        // At the key, from what the window shows (P4): the row to the trash.
+        // A wrapper it leaves empty becomes a clone of its node, read ahead
+        // (`unwrapAhead`), in the same step.
+        const emptiesWrapper = siblings.length === 1 && parentRowIsWrapper()
+        const unwrap = emptiesWrapper && parentPlacementId !== null ? unwrapAhead(parentPlacementId) : undefined
+        const made = atKeyRow && !isLibraryEntry && (!emptiesWrapper || unwrap !== undefined) ? removeEdit({ ...item, placement }, unwrap) : null
+        // Its text is gone: an undo brings it back empty, as the list may still hold what it held.
+        if (made === null || !editAtKey({ label: 'backspace-trash', ...made, primaryBlockId: item.block.id, texts: new Map([[item.block.id, '']]) })) {
+          await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
+          bump()
+        }
       }
       if (prevInfo) {
         requestAnimationFrame(() => {
@@ -1255,7 +1368,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement?.position, liveRenderingCount, ctx, isSearchKind, hasChildren, turnSearchPlain, deleteEmptyRow])
+  }, [item, liveRenderingCount, ctx, isSearchKind, hasChildren, turnSearchPlain, deleteEmptyRow, siblings, atKeyRow, isLibraryEntry, parentRowIsWrapper, parentPlacementId, unwrapAhead])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -1271,6 +1384,50 @@ function OutlineItemRow({
       if (prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.notTreePosition === 'true') { ringRowBell(divRef.current); return }
       isProcessing.current = true
       try {
+        // At the key, from what the window shows (P4): the row above takes
+        // this one's text, note and rows, and this one goes to the trash. A
+        // wrapper it leaves empty becomes a clone of its node, read ahead
+        // (`unwrapAhead`), in the same step.
+        const prevRowEl = prevInfo.el.closest<HTMLElement>('.outline-item-row')
+        const prevKey = prevRowEl?.dataset.parentBlockId
+        const prevPlacementId = prevRowEl?.dataset.placementId
+        const prevRow = prevKey !== undefined && prevPlacementId !== undefined ? shownList(prevKey)?.find((r) => r.placement.id === prevPlacementId) : undefined
+        const ownRows = !hasChildren ? [] : readsChildren && !childrenLoading ? children : (heldList(item.block.id) ?? null)
+        const placement = item.placement
+        const emptiesWrapper = siblings.length === 1 && parentRowIsWrapper()
+        const unwrap = emptiesWrapper && parentPlacementId !== null ? unwrapAhead(parentPlacementId) : undefined
+        if (atKeyRow && prevRow !== undefined && placement !== null && ownRows !== null && (!emptiesWrapper || unwrap !== undefined)) {
+          const prevContent = serializeEditorDOM(prevInfo.el)
+          const mergedContent = joinContent(prevContent, currentContent)
+          const made = mergeEdit({
+            into: prevRow,
+            away: { ...item, placement },
+            content: mergedContent,
+            before: prevContent,
+            note: noteRef.current !== '' ? normalizeNote(joinNotes(prevRow.block.note ?? '', noteRef.current)) : null,
+            awayRows: ownRows,
+            intoRows: heldList(prevRow.block.id) ?? (prevRow.facts?.children === 0 ? [] : null),
+            at: Date.now(),
+            ...(unwrap !== undefined ? { unwrap } : {}),
+          })
+          // A row it holds is placed under the row above already: the merge
+          // rings, and nothing changes.
+          if (made === 'refused') { ringRowBell(divRef.current); return }
+          // The leaving row closes as its line's space alone: its rows move
+          // into the row above in the same commit (`leaveAsSpace`).
+          const showAgain = made !== null ? hideLeavingRow(divRef.current) : () => {}
+          if (made !== null && editAtKey({ label: 'merge-prev', ...made, primaryBlockId: prevInfo.blockId, texts: new Map([[item.block.id, currentContent]]) })) {
+            setEditorContent(prevInfo.el, mergedContent)
+            prevInfo.el.dispatchEvent(new Event('input', { bubbles: true }))
+            prevInfo.el.focus()
+            // The caret at the join, where the row above's text ends.
+            setCursorAt(prevInfo.el, contentToVisibleText(prevContent).length)
+            // The row that takes the rows opens, so they stay on screen.
+            if (ownRows.length > 0) ensureExpanded(prevPlacementId!)
+            return
+          }
+          showAgain()
+        }
         // The merge trashes this row's block: not one that is held or
         // pointed at anywhere else.
         if (!(await canMergeAway(item.block.id))) { ringRowBell(divRef.current); return }
@@ -1337,7 +1494,7 @@ function OutlineItemRow({
         isProcessing.current = false
       }
     },
-    [item.block.id, hasChildren, children, readsChildren, childrenLoading, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded],
+    [item, hasChildren, children, readsChildren, childrenLoading, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded, atKeyRow, shownList, heldList, siblings, parentRowIsWrapper, unwrapAhead],
   )
 
   const handleMergeWithNext = useCallback(async () => {
@@ -1351,6 +1508,47 @@ function OutlineItemRow({
     if (nextRow?.dataset.parentBlockId === LIBRARY_BLOCK_ID || nextRow?.dataset.notTreePosition === 'true') { ringRowBell(divRef.current); return }
     isProcessing.current = true
     try {
+      // At the key, from what the window shows (P4): this row takes the next
+      // one's text, note and rows, and the next goes to the trash. The only
+      // row of another parent goes the main process's way: its parent may be
+      // a wrapper, left empty.
+      const nextKey = nextRow?.dataset.parentBlockId
+      const nextPlacementId = nextRow?.dataset.placementId
+      const nextList = nextKey !== undefined ? shownList(nextKey) : undefined
+      const next = nextPlacementId !== undefined ? nextList?.find((r) => r.placement.id === nextPlacementId) : undefined
+      const placement = item.placement
+      if (atKeyRow && next !== undefined && placement !== null && divRef.current && !(nextList!.length === 1 && next.placement.parentId !== item.block.id)) {
+        const nextRows = next.facts?.children === 0 ? [] : (heldList(next.block.id) ?? null)
+        const currentContent = serializeEditorDOM(divRef.current)
+        const mergedContent = joinContent(currentContent, serializeEditorDOM(nextInfo.el))
+        const nextNote = next.block.note ?? ''
+        const ownNote = noteRef.current
+        const into = { ...item, placement, block: { ...item.block, ...(ownNote !== '' ? { note: ownNote } : {}) } }
+        if (ownNote === '') delete into.block.note
+        const made = nextRows === null ? null : mergeEdit({
+          into,
+          away: next,
+          content: mergedContent,
+          before: currentContent,
+          note: nextNote !== '' ? normalizeNote(joinNotes(ownNote, nextNote)) : null,
+          awayRows: nextRows,
+          intoRows: heldList(item.block.id) ?? (item.facts?.children === 0 ? [] : null),
+          at: Date.now(),
+        })
+        if (made === 'refused') { ringRowBell(divRef.current); return }
+        // The next row closes as its line's space alone, as above.
+        const showAgain = made !== null ? hideLeavingRow(nextInfo.el) : () => {}
+        if (made !== null && editAtKey({ label: 'merge-next', ...made, primaryBlockId: item.block.id, texts: new Map([[next.block.id, serializeEditorDOM(nextInfo.el)]]) })) {
+          setEditorContent(divRef.current, mergedContent)
+          divRef.current.dispatchEvent(new Event('input', { bubbles: true }))
+          divRef.current.focus()
+          setCursorAt(divRef.current, contentToVisibleText(currentContent).length)
+          // This row takes the next one's rows, and opens to show them.
+          if (nextRows !== null && nextRows.length > 0) ensureExpanded(placement.id)
+          return
+        }
+        showAgain()
+      }
       // The merge trashes the next row's block: not one that is held or
       // pointed at anywhere else.
       if (!(await canMergeAway(nextInfo.blockId))) { ringRowBell(divRef.current); return }
@@ -1405,7 +1603,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement, ctx, bump, divRef, ensureExpanded])
+  }, [item, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList])
 
   const handleTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -1433,8 +1631,12 @@ function OutlineItemRow({
     // local: the clone becomes a wrapper first (the clone rule,
     // docs/plans/library-home-clones.md, D4), made here.
     const wrapper = prevSibling.isClone === true ? wrapperFor(prevSibling) : undefined
-    const made = atKeyRow ? indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id) ?? null, wrapper) : null
     const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
+    // Into a list a view orders, the list as the main process read it ahead
+    // with the row in it (`viewAhead`).
+    const made = !atKeyRow
+      ? null
+      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id) ?? null, wrapper) ?? viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
     if (made !== null && editAtKey({ label: 'tab-indent', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
       ensureExpanded(prevSibling.placement.id)
       // forcePendingFocus, not requestFocus: the block unmounts from this
@@ -1497,7 +1699,7 @@ function OutlineItemRow({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural, isTagBlock, atKeyRow, heldList])
+  }, [rowKey, item, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural, isTagBlock, atKeyRow, heldList, viewAhead])
 
   const handleShiftTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -1523,12 +1725,14 @@ function OutlineItemRow({
       if (parentIsCalendarBlock) { ringRowBell(divRef.current); return } // can't escape a calendar block
       // At the key, from what the window shows (P4): right after its parent,
       // in the list that shows the parent. A wrapper the row leaves empty
-      // becomes a clone of its node, the main process's way.
+      // becomes a clone of its node, read ahead (`unwrapAhead`).
       const grandparentRows = atKeyRow ? shownList(grandparentBlockId) : undefined
       const parentRow = grandparentRows?.find((r) => r.placement.id === parentPlacementId)
       if (grandparentRows !== undefined && parentRow !== undefined) {
         const emptiesWrapper = siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null
-        const made = outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper)
+        const made =
+          outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper, emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined) ??
+          (emptiesWrapper ? null : viewMove(viewAhead(placement.id, parentRow.placement.parentId), placement))
         const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
         if (made !== null && editAtKey({ label: 'shift-tab', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
           // Same reasoning as handleTab: block remounts under new parent.
@@ -1567,7 +1771,7 @@ function OutlineItemRow({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item, siblings, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural, atKeyRow, shownList])
+  }, [rowKey, item, siblings, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural, atKeyRow, shownList, unwrapAhead, viewAhead])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -1586,6 +1790,12 @@ function OutlineItemRow({
     if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return }
     if (isProcessing.current) return
     if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to move at this level
+    // At the key, from what the window shows (P4): above the row above.
+    const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up') : null
+    if (up !== null && editAtKey({ label: 'move-up', ...up, primaryBlockId: item.block.id })) {
+      ctx.forcePendingFocus(item.block.id)
+      return
+    }
     // A sorted list can't show the move: it asks to turn the sort off.
     if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
     isProcessing.current = true
@@ -1610,7 +1820,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump, decoration.structural])
+  }, [selfIndex, siblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
@@ -1622,6 +1832,12 @@ function OutlineItemRow({
     if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return } // see handleMoveUp
     if (isProcessing.current) return
     if (selfIndex >= siblings.length - 1) { ringRowBell(divRef.current); return } // last sibling — nowhere to move at this level
+    // At the key, from what the window shows (P4): below the row below.
+    const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down') : null
+    if (down !== null && editAtKey({ label: 'move-down', ...down, primaryBlockId: item.block.id })) {
+      ctx.forcePendingFocus(item.block.id)
+      return
+    }
     if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
     isProcessing.current = true
     try {
@@ -1645,7 +1861,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, item.view?.sorted, parentBlockId, ctx, bump, decoration.structural])
+  }, [selfIndex, siblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow])
 
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering()
   const handleDeleteBlock = useCallback(async () => {
@@ -3044,6 +3260,7 @@ function OutlineItemRow({
           propertyValueId={propertyValueId}
           propertyId={propertyId}
           libraryEntry={isLibraryEntry}
+          atKey={atKeyRow}
           parentBlockId={parentBlockId}
           dndDisabled={!decoration.draggable}
           notTreePosition={!decoration.structural}
@@ -3128,6 +3345,7 @@ function OutlineItemRow({
       propertyValueId={propertyValueId}
       propertyId={propertyId}
       libraryEntry={isLibraryEntry}
+      atKey={atKeyRow}
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
       notTreePosition={!decoration.structural}

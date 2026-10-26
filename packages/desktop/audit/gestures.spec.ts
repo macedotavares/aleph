@@ -134,6 +134,15 @@ test('the gestures', async () => {
     await step('type a word', () => s.page.keyboard.type('audit', { delay: 60 }))
     await step('Tab', () => s.page.keyboard.press('Tab'))
     await step('Shift+Tab', () => s.page.keyboard.press('Shift+Tab'))
+    // A row's gestures at the key (P4): three keys pressed with no pause
+    // between, each landing on what the one before left; the tick.
+    await step('three Tabs, fast', async () => {
+      for (let i = 0; i < 3; i++) await s.page.keyboard.press('Tab')
+    })
+    await step('three Shift+Tabs, fast', async () => {
+      for (let i = 0; i < 3; i++) await s.page.keyboard.press('Shift+Tab')
+    })
+    await step('the tick', () => s.page.keyboard.press('Meta+Enter'))
     await step('a picker, typing', async () => {
       await s.page.keyboard.type(` @${t.word}`, { delay: 60 })
       await pause(s.page, 300)
@@ -151,6 +160,8 @@ test('the gestures', async () => {
       await s.page.keyboard.press('Enter')
       await s.page.keyboard.press('Meta+v')
     })
+    // The last row pasted joins the one above it (P4).
+    await step('a merge', () => s.page.keyboard.press('Backspace'), { prepare: () => s.page.keyboard.press('Meta+ArrowLeft') })
     await step('drag a row', async () => {
       const box = await s.page.evaluate(() => {
         const bullets = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .outline-item-bullet')].filter(e => {
