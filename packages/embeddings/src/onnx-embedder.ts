@@ -35,6 +35,10 @@ export async function createOnnxEmbedder(
   const session = await ort.InferenceSession.create(join(dir, spec.onnxFile), {
     graphOptimizationLevel: 'all',
     ...(options.threads === undefined ? {} : { intraOpNumThreads: options.threads }),
+    // Threads that spin between runs, ONNX Runtime's default, cost a lone
+    // document 127 ms of CPU where it needs 21, and a first build twice its
+    // CPU, at the same speed or slower (an M4, 2026-10-26).
+    extra: { session: { intra_op: { allow_spinning: '0' }, inter_op: { allow_spinning: '0' } } },
   })
   const maxTokens = Math.min(options.maxTokens ?? spec.maxTokens, spec.maxTokens)
   const batchTokens = options.batchTokens ?? 16_384
