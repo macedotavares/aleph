@@ -202,9 +202,16 @@ async function pass(): Promise<void> {
     }
     const { upTo, changes } = kept.pending()
     if (upTo > 0) {
-      const { changed } = await runChanges(on, kept, index, embed, changes)
+      const start = performance.now()
+      const cpu = process.cpuUsage()
+      const result = await runChanges(on, kept, index, embed, changes)
       kept.donePending(upTo)
-      if (changed.size > 0) passed(on, changed)
+      if (result.changed.size > 0) passed(on, result.changed)
+      const used = process.cpuUsage(cpu)
+      console.log(
+        `[semantic] a pass read ${result.read} documents, embedded ${result.embedded} and took out ${result.removed}` +
+          ` in ${Math.round(performance.now() - start)} ms (${Math.round((used.user + used.system) / 1000)} ms of CPU)`,
+      )
     }
     error = null
   } catch (err) {
@@ -243,19 +250,23 @@ function status(): SemanticStatus {
   }
 }
 
-/** What an answer is kept by before there is anything to rank: any vector a pass makes changes it. */
-const NOTHING_YET = new Float32Array(APP_MODEL.dimensions)
-
-async function search(query: string, limit: number, within?: string[], keep = false): Promise<SemanticHit[]> {
+/**
+ * The blocks nearest `query`. A search node's clause (`pool`) is answered as
+ * kept while no pass has named it, and searched again with its kept vector
+ * once one has: its text asks the model once.
+ */
+async function search(query: string, limit: number, within?: string[], pool = false): Promise<SemanticHit[]> {
   if (store === null || query.trim() === '') return []
+  const kept = pool && within === undefined ? answers.pool(query, limit) : null
+  if (kept?.hits) return [...kept.hits]
   if (index.size === 0) {
-    if (keep && within === undefined) answers.keepPool(query, NOTHING_YET, [], limit)
+    if (pool && within === undefined) answers.keepPool(query, null, [], limit)
     return []
   }
-  const kept = store
-  const [vector] = await band.serving(async () => (await embedder()).embed([query], 'query'))
-  const hits = nearest(index, kept, vector!, limit, within === undefined ? undefined : new Set(within))
-  if (keep && within === undefined) answers.keepPool(query, vector!, hits, limit)
+  const on = store
+  const vector = kept?.vector ?? (await band.serving(async () => (await embedder()).embed([query], 'query')))[0]!
+  const hits = nearest(index, on, vector, limit, within === undefined ? undefined : new Set(within))
+  if (pool && within === undefined) answers.keepPool(query, vector, hits, limit)
   return hits
 }
 
@@ -265,7 +276,7 @@ function related(blockId: string, levels: string[][], decay: number, limit: numb
   if (store === null) return []
   // No vector of its own yet: kept all the same, so the pass that makes one names the page.
   if (rank === undefined) {
-    answers.keepRelated(blockId, NOTHING_YET, levels, [], limit)
+    answers.keepRelated(blockId, null, levels, [], limit)
     return []
   }
   const hits = nearest(index, store, rank, limit)

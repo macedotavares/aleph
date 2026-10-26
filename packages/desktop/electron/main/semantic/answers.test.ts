@@ -60,9 +60,27 @@ describe('the kept answers', () => {
 
   it('name an answer kept before there was anything to rank, at any change', () => {
     const answers = new KeptAnswers()
-    answers.keepRelated('new page', new Float32Array(3), [], [], 10)
-    answers.keepPool('travel', new Float32Array(3), [], 1000)
+    answers.keepRelated('new page', null, [], [], 10)
+    answers.keepPool('travel', null, [], 1000)
     expect(answers.named(new Set(['far']), vectorOf, none)).toEqual({ related: ['new page'], queries: ['travel'] })
+  })
+
+  it('answer a pool as kept until a pass names it, and keep its vector after', () => {
+    const answers = kept()
+    expect(answers.pool('travel', 1)).toEqual({ hits: [{ blockId: 'hit', score: 0.95 }], vector: PAGE })
+    // Another limit is another answer.
+    expect(answers.pool('travel', 5)!.hits).toBeNull()
+    expect(answers.pool('gardening', 1)).toBeNull()
+    // A pass that leaves it as it was keeps it current.
+    answers.named(new Set(['far']), vectorOf, none)
+    expect(answers.pool('travel', 1)!.hits).not.toBeNull()
+    // One that names it: searched again, with no model call.
+    answers.named(new Set(['near']), vectorOf, none)
+    expect(answers.pool('travel', 1)).toEqual({ hits: null, vector: PAGE })
+    // And a whole pass's end names every one.
+    const again = kept()
+    again.all()
+    expect(again.pool('travel', 1)!.hits).toBeNull()
   })
 
   it('keep the answers asked last, and name them all at a whole pass end', () => {
