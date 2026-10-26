@@ -1,16 +1,24 @@
 // What semantic search indexes (docs/plans/s1-semantic-evaluation.md): one
 // document per block written in full, its text under each variant, and the
-// rules that would leave it out.
+// rules that would leave it out. The documents by id, which the index reads
+// (EA9, docs/plans/ea9-semantic-index-by-change.md), are held to the whole
+// read through the writer's cases and its random walk.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { NOTE_TAG, SCENARIOS, SOURCE as WRITER_SOURCE, STATUS, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { OrgWriter } from '../org-sync/org-writer.js'
+import { renameTag, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
-import { documentText, listSemanticDocuments, type SemanticDocument } from './semantic-documents.js'
+import { documentText, listSemanticDocuments, semanticDocuments, type SemanticDocument } from './semantic-documents.js'
+import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { TrashHeldWatch } from './trash-held.js'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -38,21 +46,52 @@ const SOURCE =
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
   `*** autor\n${drawer(id(12), ':TYPE: text\n')}`
 
-function docs(change: (ctx: Ctx) => void = () => {}): Map<string, SemanticDocument> {
+/** A workspace loaded from `source` in a folder of its own, for `use`. */
+function withWorkspace<T>(source: string, use: (db: Database) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-semantic-docs-'))
   try {
     const db = openDatabase(dir)
     try {
-      loadWorkspace(db, SOURCE)
-      const ctx: Ctx = { db, requestOrgSync: () => {} }
-      change(ctx)
-      return new Map(listSemanticDocuments(ctx, { rows: true }).map((d) => [d.blockId, d]))
+      loadWorkspace(db, source)
+      return use(db)
     } finally {
       db.close()
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+function docs(change: (ctx: Ctx) => void = () => {}): Map<string, SemanticDocument> {
+  return withWorkspace(SOURCE, (db) => {
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    change(ctx)
+    return new Map(listSemanticDocuments(ctx, { rows: true }).map((d) => [d.blockId, d]))
+  })
+}
+
+const byBlock = (list: SemanticDocument[]) => new Map(list.map((d) => [d.blockId, d]))
+
+/**
+ * What the documents by id say that the whole read doesn't, for every block
+ * and for a few picked by `random`; empty when they agree.
+ */
+function differences(ctx: Ctx, label: string, random: () => number): string {
+  const whole = byBlock(listSemanticDocuments(ctx))
+  const ids = ctx.db.prepare('SELECT id FROM blocks ORDER BY rowid').pluck().all() as string[]
+  const out: string[] = []
+  for (const [what, asked] of [
+    ['every block', ids],
+    ['a few', ids.filter(() => random() < 0.1)],
+  ] as const) {
+    const read = byBlock(semanticDocuments(ctx, asked))
+    for (const id of asked) {
+      const a = JSON.stringify(read.get(id) ?? null)
+      const b = JSON.stringify(whole.get(id) ?? null)
+      if (a !== b) out.push(`${label}, ${what}: ${id}\n  by id: ${a}\n  whole: ${b}`)
+    }
+  }
+  return out.join('\n')
 }
 
 describe('semantic documents', () => {
@@ -116,4 +155,73 @@ describe('semantic documents', () => {
     // Two words with a row under it, but tagged: a node.
     expect(doc(13).excludedBy).toEqual([])
   })
+})
+
+describe('semantic documents by id', () => {
+  it('equal the whole read on the fixture, for every block and for a few', () => {
+    withWorkspace(SOURCE, (db) => {
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      expect(differences(ctx, 'loaded', seeded(1))).toBe('')
+      trashBlock(ctx, id(1))
+      expect(differences(ctx, 'trashed', seeded(2))).toBe('')
+      expect(semanticDocuments(ctx, [id(1), id(3), 'no-such-block'])).toEqual([])
+    })
+  })
+
+  /** The index as a session holds it: the writer's triggers and the trash's watch. */
+  const session = (db: Database): Ctx => {
+    const writer = new OrgWriter(db)
+    writer.install()
+    writer.render()
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    return { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+  }
+
+  for (const [name, run] of SCENARIOS) {
+    it(`equal the whole read through the writes: ${name}`, () => {
+      withWorkspace(WRITER_SOURCE, (db) => {
+        const ctx = session(db)
+        const random = seeded(3)
+        run(ctx, (label) => expect(differences(ctx, label, random)).toBe(''))
+        expect(differences(ctx, 'at the end', random)).toBe('')
+      })
+    })
+  }
+
+  const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
+  it(`equal the whole read along a random walk of ${STEPS} steps`, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-semantic-docs-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, WRITER_SOURCE)
+      const ctx = session(db)
+      const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0xea9))
+      const { ops, at, pick } = walkOps(ctx, random)
+      const live = () =>
+        db
+          .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND id NOT LIKE '00000000-%' ORDER BY rowid")
+          .pluck()
+          .all() as string[]
+      ops.push(
+        () => trashBlock(ctx, pick(live())),
+        () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
+        () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+        () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
+      )
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        if (at.n % 100 === 0) await new Promise((resolve) => setImmediate(resolve))
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
+        const diff = differences(ctx, `step ${at.n}`, random)
+        if (diff !== '') expect(diff).toBe('')
+      }
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 300_000)
 })

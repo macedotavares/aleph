@@ -12,9 +12,10 @@ import {
   TAGS_BLOCK_ID,
   calendarLabel,
 } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
-import { liveBlocks } from './library-filing.js'
-import { canonicalParents } from './placements.js'
+import { liveAmong, liveBlocks } from './library-filing.js'
+import { canonicalParents, canonicalParentsOf } from './placements.js'
 import { blockLabel } from './code-blocks.js'
 
 /** A row's text as meaning reads it: a code block's whole code (C3), any other row's heading. */
@@ -76,40 +77,141 @@ export const EXCLUSION_RULES: readonly ExclusionRule[] = [
 const STRUCTURE_KINDS = new Set(['fields', 'template', 'options'])
 const LETTER = /\p{L}/u
 
+/** A block's own row as its document reads it. */
+interface DocumentRow {
+  id: string
+  content: string
+  note: string
+  kind: string | null
+  has_children: number
+}
+
+/**
+ * The blocks written in full: out of the trash and placed. What the outline
+ * holds (`liveBlocks`) keeps them: the rows of a block in the Trash go with
+ * it, though the Trash names it alone.
+ */
+const DOCUMENT_ROWS = `
+  SELECT b.id, b.content, b.note, b.kind,
+         EXISTS(SELECT 1 FROM placements c WHERE c.parent_id = b.id) AS has_children
+    FROM blocks b
+   WHERE b.id NOT IN (SELECT block_id FROM trash)
+     AND EXISTS(SELECT 1 FROM placements p WHERE p.block_id = b.id)`
+
+/** A field value's text, by its holder and its field. */
+interface ValueRow {
+  block_id: string
+  key: string
+  value: string
+  ref_content: string | null
+}
+
+const VALUES = `
+  SELECT bp.block_id, bp.key, v.value, r.content AS ref_content
+    FROM block_properties bp
+    JOIN block_property_values v ON v.property_id = bp.id
+    LEFT JOIN blocks r ON r.id = v.ref_block_id`
+
+/** Each holder's values by field, in the order read; a value with no text is left out. */
+function fieldsBy(values: readonly ValueRow[]): Map<string, Map<string, string[]>> {
+  const fields = new Map<string, Map<string, string[]>>()
+  for (const v of values) {
+    const text = flattenOrgLabel(v.ref_content ?? v.value).trim()
+    if (text === '') continue
+    let keys = fields.get(v.block_id)
+    if (keys === undefined) fields.set(v.block_id, (keys = new Map()))
+    const list = keys.get(v.key)
+    if (list === undefined) keys.set(v.key, [text])
+    else list.push(text)
+  }
+  return fields
+}
+
+/** Each block's tags, in the order read. */
+function tagsBy(rows: ReadonlyArray<{ block_id: string; tag: string }>): Map<string, string[]> {
+  const tags = new Map<string, string[]>()
+  for (const t of rows) {
+    const list = tags.get(t.block_id)
+    if (list === undefined) tags.set(t.block_id, [t.tag])
+    else list.push(t.tag)
+  }
+  return tags
+}
+
+/** Calendar blocks sit one (year), two (month) or three (day) below Calendar. */
+const calendarDepth = (chain: readonly string[]): number => chain.indexOf(DAYS_BLOCK_ID) + 1
+
+/** The chain above a block by canonical parents, nearest first, to the root. */
+function chainOf(id: string, parentOf: (id: string) => string | null): string[] {
+  const out: string[] = []
+  const seen = new Set([id])
+  for (let p = parentOf(id); p !== null && !seen.has(p); p = parentOf(p)) {
+    out.push(p)
+    seen.add(p)
+  }
+  return out
+}
+
+/**
+ * How a block reads in the path of the rows under it, from its chain and its
+ * row: none for an anchor, a year or a month, or a block written in no
+ * document; a day by its name.
+ */
+function pathLabel(id: string, chain: readonly string[], row: DocumentRow | undefined): string | null {
+  if (ANCHOR_BLOCK_IDS.has(id) || row === undefined) return null
+  const depth = calendarDepth(chain)
+  if (depth === 1 || depth === 2) return null
+  if (depth === 3) return calendarLabel('day', row.content) ?? row.content
+  return blockLabel(row.content, row.kind).trim() || null
+}
+
+/** A block's document, from its chain and what the reads gathered. */
+function documentOf(
+  row: DocumentRow,
+  chain: readonly string[],
+  label: (id: string) => string | null,
+  tags: readonly string[] | undefined,
+  fields: ReadonlyMap<string, string[]> | undefined,
+  rows: string[],
+): SemanticDocument {
+  const heading = textOf(row).trim()
+  const note = row.note.trim()
+  const excludedBy: ExclusionRule[] = []
+  if (ANCHOR_BLOCK_IDS.has(row.id)) excludedBy.push('anchor')
+  const depth = calendarDepth(chain)
+  if (depth >= 1 && depth <= 3) excludedBy.push('calendar')
+  if (row.kind !== null && STRUCTURE_KINDS.has(row.kind)) excludedBy.push('container')
+  if (chain.includes(TAGS_BLOCK_ID) || chain.includes(PROPERTIES_BLOCK_ID)) excludedBy.push('schema')
+  if (!LETTER.test(heading + note)) excludedBy.push('no-letters')
+  const bare = note === '' && row.has_children === 1 && tags === undefined && fields === undefined
+  if (bare && heading.split(/\s+/).filter(Boolean).length <= 2) {
+    excludedBy.push('bare-container')
+  }
+  return {
+    blockId: row.id,
+    heading,
+    note,
+    path: chain.slice(0, 2).map(label).filter((l): l is string => l !== null),
+    tags: tags === undefined ? [] : [...tags],
+    fields: [...(fields ?? new Map<string, string[]>())].map(([key, values]) => ({ key, values })),
+    rows,
+    excludedBy,
+  }
+}
+
 /**
  * Every block written in full: live, with a place in the outline. `rows`
  * collects each block's subtree, which only the `subtree` variant reads:
- * the Library's is the whole workspace.
+ * the Library's is the whole workspace. S1's evaluation reads it; the
+ * index reads `semanticDocuments`, by id.
  */
 export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}): SemanticDocument[] {
-  // What the outline holds (`liveBlocks`): the rows of a block in the Trash
-  // go with it, though the Trash names it alone, so a pass drops their
-  // vectors and Restore brings them back.
   const live = liveBlocks(ctx.db)
-  const rows = (ctx.db
-    .prepare(
-      `SELECT b.id, b.content, b.note, b.kind,
-              EXISTS(SELECT 1 FROM placements c WHERE c.parent_id = b.id) AS has_children
-         FROM blocks b
-        WHERE b.id NOT IN (SELECT block_id FROM trash)
-          AND EXISTS(SELECT 1 FROM placements p WHERE p.block_id = b.id)`,
-    )
-    .all() as Array<{ id: string; content: string; note: string; kind: string | null; has_children: number }>)
-    .filter((r) => live.has(r.id))
+  const rows = (ctx.db.prepare(DOCUMENT_ROWS).all() as DocumentRow[]).filter((r) => live.has(r.id))
   const byId = new Map(rows.map((r) => [r.id, r]))
 
   const parent = canonicalParents(ctx)
   const parentOf = (id: string): string | null => parent.get(id) ?? null
-  /** The chain above a block, nearest first, to the root. */
-  const ancestors = (id: string): string[] => {
-    const out: string[] = []
-    const seen = new Set([id])
-    for (let p = parentOf(id); p !== null && !seen.has(p); p = parentOf(p)) {
-      out.push(p)
-      seen.add(p)
-    }
-    return out
-  }
 
   const childrenOf = new Map<string, string[]>()
   if (options.rows === true) {
@@ -140,70 +242,59 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
     return out
   }
 
-  const tags = new Map<string, string[]>()
-  for (const t of ctx.db.prepare('SELECT block_id, tag FROM block_tags ORDER BY tag').all() as Array<{ block_id: string; tag: string }>) {
-    tags.set(t.block_id, [...(tags.get(t.block_id) ?? []), t.tag])
+  const tags = tagsBy(ctx.db.prepare('SELECT block_id, tag FROM block_tags ORDER BY tag').all() as Array<{ block_id: string; tag: string }>)
+  const fields = fieldsBy(ctx.db.prepare(`${VALUES} ORDER BY bp.block_id, bp.key, v.position`).all() as ValueRow[])
+  const label = (id: string) => pathLabel(id, chainOf(id, parentOf), byId.get(id))
+  return rows.map((row) =>
+    documentOf(row, chainOf(row.id, parentOf), label, tags.get(row.id), fields.get(row.id), options.rows === true ? rowsUnder(row.id) : []),
+  )
+}
+
+/** Ids bound as one JSON list. */
+const IN = 'IN (SELECT value FROM json_each(?))'
+
+/**
+ * The documents `listSemanticDocuments` writes for `ids`, each read by key
+ * (EA9, docs/plans/ea9-semantic-index-by-change.md): its row, the chain
+ * above its home placement, its parent's and grandparent's rows, its tags
+ * and values. An id written in no document (gone, in the Trash, unplaced,
+ * out of the outline's reach) gives none. The index's pass hands it what a
+ * change set reaches; `semantic-documents.test.ts` holds it to the whole read.
+ */
+export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocument[] {
+  const wanted = [...new Set(ids)]
+  if (wanted.length === 0) return []
+  const db = ctx.db
+  // The chains, one level of parents a statement.
+  const parent = new Map<string, string | null>()
+  for (let level = wanted; level.length > 0; ) {
+    const found = canonicalParentsOf(ctx, level)
+    for (const id of level) parent.set(id, found.get(id) ?? null)
+    level = [...new Set(found.values())].filter((p): p is string => p !== null && !parent.has(p))
   }
-
-  const fields = new Map<string, Map<string, string[]>>()
-  const values = ctx.db
-    .prepare(
-      `SELECT bp.block_id, bp.key, v.value, r.content AS ref_content
-         FROM block_properties bp
-         JOIN block_property_values v ON v.property_id = bp.id
-         LEFT JOIN blocks r ON r.id = v.ref_block_id
-        ORDER BY bp.block_id, bp.key, v.position`,
-    )
-    .all() as Array<{ block_id: string; key: string; value: string; ref_content: string | null }>
-  for (const v of values) {
-    const text = flattenOrgLabel(v.ref_content ?? v.value).trim()
-    if (text === '') continue
-    const keys = fields.get(v.block_id) ?? new Map<string, string[]>()
-    keys.set(v.key, [...(keys.get(v.key) ?? []), text])
-    fields.set(v.block_id, keys)
-  }
-
-  /** Calendar blocks sit one (year), two (month) or three (day) below Calendar. */
-  const calendarDepth = (chain: string[]): number => chain.indexOf(DAYS_BLOCK_ID) + 1
-
-  const pathLabel = (id: string): string | null => {
-    if (ANCHOR_BLOCK_IDS.has(id)) return null
-    const chain = ancestors(id)
-    const depth = calendarDepth(chain)
-    const row = byId.get(id)
-    if (row === undefined) return null
-    if (depth === 1 || depth === 2) return null
-    if (depth === 3) return calendarLabel('day', row.content) ?? row.content
-    return blockLabel(row.content, row.kind).trim() || null
-  }
-
-  return rows.map((row) => {
-    const chain = ancestors(row.id)
-    const heading = textOf(row).trim()
-    const note = row.note.trim()
-    const excludedBy: ExclusionRule[] = []
-    if (ANCHOR_BLOCK_IDS.has(row.id)) excludedBy.push('anchor')
-    const depth = calendarDepth(chain)
-    if (depth >= 1 && depth <= 3) excludedBy.push('calendar')
-    if (row.kind !== null && STRUCTURE_KINDS.has(row.kind)) excludedBy.push('container')
-    if (chain.includes(TAGS_BLOCK_ID) || chain.includes(PROPERTIES_BLOCK_ID)) excludedBy.push('schema')
-    if (!LETTER.test(heading + note)) excludedBy.push('no-letters')
-    const bare = note === '' && row.has_children === 1 && !tags.has(row.id) && !fields.has(row.id)
-    if (bare && heading.split(/\s+/).filter(Boolean).length <= 2) {
-      excludedBy.push('bare-container')
-    }
-    const path = chain.slice(0, 2).map(pathLabel).filter((l): l is string => l !== null)
-    return {
-      blockId: row.id,
-      heading,
-      note,
-      path,
-      tags: tags.get(row.id) ?? [],
-      fields: [...(fields.get(row.id) ?? new Map<string, string[]>())].map(([key, vs]) => ({ key, values: vs })),
-      rows: options.rows === true ? rowsUnder(row.id) : [],
-      excludedBy,
-    }
-  })
+  const parentOf = (id: string): string | null => parent.get(id) ?? null
+  const chains = new Map(wanted.map((id) => [id, chainOf(id, parentOf)]))
+  // The rows the documents read: their own, and their parents' and grandparents' for their paths.
+  const read = [...new Set([...wanted, ...[...chains.values()].flatMap((chain) => chain.slice(0, 2))])]
+  const live = liveAmong(db, read)
+  const byId = new Map(
+    (statement(db, `${DOCUMENT_ROWS} AND b.id ${IN}`).all(JSON.stringify(read)) as DocumentRow[])
+      .filter((r) => live.has(r.id))
+      .map((r) => [r.id, r]),
+  )
+  const written = wanted.filter((id) => byId.has(id))
+  if (written.length === 0) return []
+  const tags = tagsBy(
+    statement(db, `SELECT block_id, tag FROM block_tags WHERE block_id ${IN} ORDER BY tag`).all(JSON.stringify(written)) as Array<{
+      block_id: string
+      tag: string
+    }>,
+  )
+  const fields = fieldsBy(
+    statement(db, `${VALUES} WHERE bp.block_id ${IN} ORDER BY bp.block_id, bp.key, v.position`).all(JSON.stringify(written)) as ValueRow[],
+  )
+  const label = (id: string) => pathLabel(id, chainOf(id, parentOf), byId.get(id))
+  return written.map((id) => documentOf(byId.get(id)!, chains.get(id)!, label, tags.get(id), fields.get(id), []))
 }
 
 /** The text a model embeds, or a keyword index holds, for one variant. */

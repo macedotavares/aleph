@@ -1462,20 +1462,33 @@ const LISTED_MENTION_SQL =
      SELECT 1 FROM placements o WHERE o.block_id = b.id
        AND o.parent_id IS NOT '${LIBRARY_BLOCK_ID}' AND o.parent_id IS NOT '${FAVORITES_BLOCK_ID}'))`
 
+/** Each block's first placement in the canonical order, for every block or those `where` keeps. */
+const canonicalParentsSql = (where: string): string =>
+  `SELECT block_id, parent_id FROM (
+     SELECT block_id, parent_id, ROW_NUMBER() OVER (PARTITION BY block_id ORDER BY ${CANONICAL_ORDER}) AS n
+       FROM placements ${where}
+   ) WHERE n = 1`
+
 /**
  * Every placed block's canonical parent, in one query: what
  * `pickCanonicalPlacement` answers for one block, for all of them. A root
  * placement's parent is null.
  */
 export function canonicalParents(ctx: Ctx): Map<string, string | null> {
-  const rows = ctx.db
-    .prepare(
-      `SELECT block_id, parent_id FROM (
-         SELECT block_id, parent_id, ROW_NUMBER() OVER (PARTITION BY block_id ORDER BY ${CANONICAL_ORDER}) AS n
-           FROM placements
-       ) WHERE n = 1`,
-    )
-    .all() as Array<{ block_id: string; parent_id: string | null }>
+  const rows = ctx.db.prepare(canonicalParentsSql('')).all() as Array<{ block_id: string; parent_id: string | null }>
+  return new Map(rows.map((r) => [r.block_id, r.parent_id]))
+}
+
+/**
+ * The canonical parents of `ids` alone, each read by key (EA9,
+ * docs/plans/ea9-semantic-index-by-change.md); a block with no placement is
+ * left out, as `canonicalParents` leaves it out.
+ */
+export function canonicalParentsOf(ctx: Ctx, ids: readonly string[]): Map<string, string | null> {
+  if (ids.length === 0) return new Map()
+  const rows = statement(ctx.db, canonicalParentsSql('WHERE block_id IN (SELECT value FROM json_each(?))')).all(
+    JSON.stringify(ids),
+  ) as Array<{ block_id: string; parent_id: string | null }>
   return new Map(rows.map((r) => [r.block_id, r.parent_id]))
 }
 
