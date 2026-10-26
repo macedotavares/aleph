@@ -223,13 +223,15 @@ Rationale:
   visible-rows model VZ3 stands on.
 - **P4 between EA7 and EA8** (✅ shipped 2026-10-26; its rationale is archived).
 - **P5 between EA9 and EA10** (added 2026-10-26, at the author's word):
-  the search nodes a pause still runs whole, by meaning, by the clock and
-  past a block, kept by change
+  the search nodes a pause still runs whole, by meaning and past a block,
+  kept by change, and each write's re-tests made to cost what they test
   ([`plans/p5-every-search-node-kept.md`](./plans/p5-every-search-node-kept.md)).
-  Measured first: the clock's cost grows with the tasks a node starts from
-  and Descendant's with the rows under its page, both at every pause, and
-  a node by meaning runs on the main process. It finishes what EA8 and EA9
-  built while they are fresh, before EA10 turns to the view layer.
+  Measured first: Descendant's cost grows with the rows under its page at
+  every pause, a node by meaning runs on the main process, and a typed
+  word's re-tests grow with the Calendar, 101 ms at 100k (E17). The clock's
+  run read every block, fixed in its first commit, and stays at pauses at
+  the author's word. It finishes what EA8 and EA9 built while they are
+  fresh, before EA10 turns to the view layer.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging

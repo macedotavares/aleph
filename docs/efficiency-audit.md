@@ -155,10 +155,12 @@ What a run after a pause still costs is the nodes named at every write,
 those by meaning and those reading the clock or past a block, run whole.
 Measured by node on 2026-10-26 and planned as P5
 ([`plans/p5-every-search-node-kept.md`](./plans/p5-every-search-node-kept.md)):
-a node by meaning takes 15 to 26 ms of the main process at every size;
-Done within 7 days 3.3 / 8.3 / 21 / 68 ms of the search thread, growing
-with the done tasks it starts from; Descendant of X about 2.5 ms for each
-1,000 rows under X.
+a node by meaning takes 15 to 26 ms of the main process at every size,
+and Descendant of X about 2.5 ms for each 1,000 rows under X. Done within
+7 days took 3.3 / 8.3 / 21 / 68 ms of the search thread because its run
+read every block, the time clause's window wrapped in a DISTINCT SQLite
+served by scanning `blocks` (fixed in 5ed2cbe0: 0.2 ms with an empty
+window at every size). The measure also found E17.
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -704,6 +706,33 @@ day reads the calendar, 4 ms at 100k, only when no edge before its dates
 answers. `graph-data.test.ts` holds each block's membership, read alone and
 together, equal to the nodes the graph draws, on a workspace with every
 kind of edge.
+
+### E17 — Each re-test lists the Calendar *(high)*
+
+Found 2026-10-26 while measuring P5. EA8 keeps a search node's results by
+re-testing a write's blocks against each kept query the write reaches, one
+statement a query, on the main process, as the change set is sent. Every
+search statement leaves out the Calendar's years, months and days by
+listing them first (`SYSTEM_BLOCK_EXCLUSION_SQL`, `CALENDAR_BLOCK_IDS_SQL`),
+and a tag clause lists its tag lineage the same way, for each statement.
+The Calendar gains about 380 blocks a year of use, so ten years of days
+make a re-test cost what it costs at 100k here.
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| The Calendar's years, months and days | 244 | 1,211 | 2,421 | 4,861 |
+| A re-test of one row, open tasks | 0.06 ms | 0.38 ms | 0.81 ms | 1.78 ms |
+| A re-test of one row, a tag | 1.06 ms | 1.64 ms | 2.14 ms | 3.09 ms |
+| A typed word's re-tests | 14 ms | 32 ms | 51 ms | 101 ms |
+| how many | 20 | 25 | 29 | 38 |
+
+**Fix** (P5's first step,
+[`plans/p5-every-search-node-kept.md`](./plans/p5-every-search-node-kept.md),
+§1): the Calendar left out by each row's own places, three lookups (a
+re-test of open tasks 0.005 ms at every size, the same rows at all four),
+and a tag's lineage read once as its query compiles. **Test**:
+`statement-scans.test.ts` holds a re-test's plan to list nothing from the
+Calendar or the tag lineage.
 
 ## Measured and fine
 
