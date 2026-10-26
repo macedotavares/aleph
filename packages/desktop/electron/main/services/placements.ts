@@ -47,7 +47,7 @@ import { DATE_COVERS_DAY_SQL } from './date-values.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
-import { assertNotIntoLibrary, libraryOrphans, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, libraryOrphans, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
 import {
   assertCanEnterProperties,
   assertCanPlaceUnderProperties,
@@ -1133,6 +1133,12 @@ export function convertToClone(
   const parentId = containerRow[0]
   const position = containerRow[1]
   const containerBlockId = containerRow[2]
+  // The container goes to the trash below, every place of it with it: one
+  // that stands elsewhere too (a wrapper cloned, a row made one link) stays
+  // as it is, where this row's gesture would change those places as well.
+  if (placesOutsideLibrary(ctx.db, containerBlockId, livenessOf(ctx.db), containerPlacementId, false) > 0) {
+    throw AppError.invalidInput('the block stands elsewhere too, and stays as it is')
+  }
   const referencedBlockId = cloneTarget(ctx, parentId, containerBlockId, requestedBlockId)
   const ownOf = ownWrappers.get(ctx.db)
   const wasOwn = ownOf?.get(containerBlockId) === referencedBlockId

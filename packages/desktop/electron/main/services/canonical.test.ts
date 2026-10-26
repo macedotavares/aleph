@@ -230,6 +230,17 @@ describe('convertToClone', () => {
     insertBlock('w', link('host', 'host'))
     expect(() => convertToClone(ctx, placement, 'w')).toThrow()
   })
+
+  it('leaves a container that stands elsewhere too as it is, in every place', () => {
+    const placement = host()
+    insertBlock('lara', 'lara')
+    insertBlock('elsewhere', 'another page')
+    insertPlacement('p-elsewhere', 'elsewhere', LIBRARY_BLOCK_ID, 'a1')
+    insertPlacement('p-host-2', 'host', 'elsewhere', 'a0')
+    expect(() => convertToClone(ctx, placement, 'lara')).toThrow(/elsewhere too/)
+    expect(db.prepare('SELECT id FROM placements WHERE block_id = ? ORDER BY id').pluck().all('host')).toEqual(['p-host', 'p-host-2'])
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get('host')).toBeUndefined()
+  })
 })
 
 describe('reifyPlacementToWrapper', () => {

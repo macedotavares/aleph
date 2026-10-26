@@ -1054,8 +1054,8 @@ export function DataVersionProvider({
       if (wrapper !== undefined) break
     }
     // A wrapper in a list a view orders: the clone takes its own place there.
-    // A wrapper with other places goes from all of them (a known bug, filed):
-    // the main process's way.
+    // A wrapper with other places stays as it is when emptied
+    // (`convertToClone` refuses it), so nothing turns it back.
     const target =
       wrapper === undefined || (wrapper.block.kind ?? null) !== null || wrapper.view !== undefined || wrapper.placementCount > 1
         ? null

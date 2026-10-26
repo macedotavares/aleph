@@ -747,7 +747,8 @@ export function useSelectionActions(
           : undefined
       if (shown !== null && !rows.some((r) => r.parent === null || r.parent.calendar)) {
         const parents = new Map(rows.map((r, i) => [shown[i]!.placement.id, parentRow(r)]))
-        const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null).map((p) => p!.block.id))
+        // A wrapper that stands elsewhere too stays as it is when emptied.
+        const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null && p.placementCount <= 1).map((p) => p!.block.id))
         const made = outdentRunsEdit(shown, (row) => parents.get(row.placement.id), (key) => heldListRef.current(key), wrappers)
         if (made !== null && editAtKey({ label: 'selection-outdent', ...made, primaryBlockId: null, bellBlockId: shown[0]!.block.id })) return
       }

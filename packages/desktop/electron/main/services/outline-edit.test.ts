@@ -576,7 +576,7 @@ describe('a gesture made at the key', () => {
             if (into === undefined || away === undefined) continue
             const awayList = before.get(listKey(away.placement.parentId)) ?? []
             const awayParent = [...before.values()].flat().find((r) => r.block.id === away.placement.parentId)
-            const empties = awayList.length === 1 && away.placement.parentId !== into.block.id && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((awayParent?.block.content ?? '').trim())
+            const empties = awayList.length === 1 && away.placement.parentId !== into.block.id && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((awayParent?.block.content ?? '').trim()) && (awayParent?.placementCount ?? 0) <= 1
             if (empties) continue
             const awayNote = away.block.note ?? ''
             const merge = mergeEdit({
@@ -610,7 +610,7 @@ describe('a gesture made at the key', () => {
             })
           } else if (kind === 'remove') {
             const parentRow = [...before.values()].flat().find((r) => r.block.id === row.placement.parentId)
-            const wrapperLeftEmpty = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((parentRow?.block.content ?? '').trim())
+            const wrapperLeftEmpty = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((parentRow?.block.content ?? '').trim()) && (parentRow?.placementCount ?? 0) <= 1
             // Backspace takes a row once its text is gone.
             if (row.block.content !== '' || (before.get(listKey(row.block.id))?.length ?? 0) > 0 || wrapperLeftEmpty) continue
             made_ = removeEdit(row)
@@ -629,7 +629,7 @@ describe('a gesture made at the key', () => {
           } else if (kind === 'outdent') {
             const parentOf = (r: BlockWithPlacement) => [...before.values()].flat().find((p) => p.block.id === r.placement.parentId && outlineRow(p))
             const wrappers = new Set(
-              run.map(parentOf).filter((p): p is BlockWithPlacement => p !== undefined && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(p.block.content.trim())).map((p) => p.block.id),
+              run.map(parentOf).filter((p): p is BlockWithPlacement => p !== undefined && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(p.block.content.trim()) && p.placementCount <= 1).map((p) => p.block.id),
             )
             made_ = outdentRunsEdit(run, parentOf, held, wrappers)
           } else {
@@ -663,13 +663,13 @@ describe('a gesture made at the key', () => {
           const parentRows = [...before.values()].flat().filter((r) => r.block.id === parentId && outlineRow(r))
           if (parentRows.length === 0) continue
           const parentRow = pick(parentRows)
-          const emptiesWrapper = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parentRow.block.content.trim())
+          // A wrapper that stands elsewhere too stays as it is when emptied (`convertToClone`).
+          const emptiesWrapper = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parentRow.block.content.trim()) && parentRow.placementCount <= 1
           // The wrapper's node, read ahead as the window reads it: the row
           // leaving, the wrapper unwrapped, written and rolled back.
           let unwrap: UnwrapAhead | undefined
           const target = /^\[\[id:([^\]]+)\]/.exec(parentRow.block.content.trim())?.[1]
-          // A wrapper with other places is the main process's (`readUnwrapAhead`).
-          if (emptiesWrapper && target !== undefined && target !== parentRow.block.id && parentRow.placementCount === 1) {
+          if (emptiesWrapper && target !== undefined && target !== parentRow.block.id) {
             const op = { kind: 'unwrap' as const, placementId: parentRow.placement.id, wrapperId: parentRow.block.id, canonicalId: target, newPlacementId: randomUUID(), at: 1_800_000_000_000 + step }
             const leave = { kind: 'move' as const, placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: parentRow.placement.parentId, position: 'zzzzzz' } }
             const preview = previewOutlineEdit(ctx, { ops: [leave, op] }, [parentRow.placement.parentId])

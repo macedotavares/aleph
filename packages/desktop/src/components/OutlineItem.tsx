@@ -540,10 +540,11 @@ function OutlineItemRow({
   const ctx = useOutlinerContext()
   const { bump, shownList, heldList, unwrapAhead, viewAhead } = useDataVersion()
   // Whether this row's parent is a wrapper, one link with rows of its own: a
-  // gesture that leaves it empty collapses it to a clone of its node.
+  // gesture that leaves it empty collapses it to a clone of its node. One
+  // that stands elsewhere too stays as it is (`convertToClone`).
   const parentRowIsWrapper = useCallback(() => {
     const row = grandparentBlockId ? shownList(grandparentBlockId)?.find((r) => r.placement.id === parentPlacementId) : undefined
-    return row !== undefined && parseSoleLink(row.block.content) !== null
+    return row !== undefined && parseSoleLink(row.block.content) !== null && row.placementCount <= 1
   }, [grandparentBlockId, parentPlacementId, shownList])
   const { ensureExpanded, isCollapsed: isCollapsedKey, toggleCollapsed: toggleCollapsedKey } = useCollapseContext()
   useEffect(() => {
@@ -1740,7 +1741,8 @@ function OutlineItemRow({
       const grandparentRows = atKeyRow ? shownList(grandparentBlockId) : undefined
       const parentRow = grandparentRows?.find((r) => r.placement.id === parentPlacementId)
       if (grandparentRows !== undefined && parentRow !== undefined) {
-        const emptiesWrapper = siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null
+        // A wrapper that stands elsewhere too stays as it is when emptied.
+        const emptiesWrapper = siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null && parentRow.placementCount <= 1
         const made =
           outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper, emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined) ??
           (emptiesWrapper ? null : viewMove(viewAhead(placement.id, parentRow.placement.parentId), placement))
