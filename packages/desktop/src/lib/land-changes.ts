@@ -22,6 +22,8 @@
 //   are read again when one is named.
 // - A search node's results are read again where the main process names the
 //   node (`results`, EA8): its results changed, or hold a block that did.
+// - A page's Related is read again where a semantic pass names the page
+//   (`related`, EA9), and the index's status at every pass's end (`meaning`).
 // - Whether a row can be ticked depends on where it sits (a day can't be):
 //   the rows on screen under a block whose places changed ask again.
 // - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
@@ -44,6 +46,8 @@ export interface Changes {
   queries: Set<string>
   /** Search nodes whose results changed, or hold a block that did (EA8). */
   results: Set<string>
+  /** Pages whose Related a semantic pass could have changed (EA9). */
+  related: Set<string>
   globals: Set<ChangeSetGlobal>
   all: boolean
 }
@@ -65,6 +69,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     refs: new Set(),
     queries: new Set(),
     results: new Set(),
+    related: new Set(),
     globals: new Set(),
     all: false,
   }
@@ -79,6 +84,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     for (const id of s.refs) c.refs.add(id)
     for (const id of s.queries) c.queries.add(id)
     for (const id of s.results) c.results.add(id)
+    for (const id of s.related) c.related.add(id)
     for (const g of s.globals) c.globals.add(g)
     if (s.all === true) c.all = true
   }
@@ -130,6 +136,9 @@ export const CLIPPINGS_TOPIC = 'clippings'
  * global, and the days they show changed.
  */
 export const DAYS_TOPIC = 'days'
+
+/** The semantic index's status: how far a pass has got, at every pass's end (EA9). */
+export const SEMANTIC_STATUS_TOPIC = 'semantic-status'
 
 /** How far below a block whose places changed its rows ask again whether they can be ticked: a day sits three below the Calendar. */
 const TICK_DEPTH = 4
@@ -193,6 +202,8 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   // a change set names it, and nowhere else.
   for (const id of c.results) topics.add(`search:${id}`)
   if (c.queries.size > 0) topics.add(TRAILS_TOPIC)
+  // A page's Related, named by a semantic pass whose vectors could change it (EA9).
+  for (const id of c.related) topics.add(`related:${id}`)
 
   // A row's place decides whether it can be ticked: the rows on screen
   // under a block that moved, came or went ask again.
@@ -227,6 +238,7 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   // The whole lists the links draw from: the clippings' quote marks.
   if (c.globals.has('clippings')) topics.add(CLIPPINGS_TOPIC)
   if (c.globals.has('days')) topics.add(DAYS_TOPIC)
+  if (c.globals.has('meaning')) topics.add(SEMANTIC_STATUS_TOPIC)
   for (const id of c.refs) {
     if (!BLOCK_ID.test(id)) {
       topics.add('file-links')

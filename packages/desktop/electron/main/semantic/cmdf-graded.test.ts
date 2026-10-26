@@ -113,12 +113,15 @@ describe.skipIf(PAGE === undefined || WORKSPACE === undefined)('Cmd+F against yo
               .sort((a, b) => b.score - a.score)
               .slice(0, limit)
           },
+          pool(query, limit) {
+            return this.search(query, limit)
+          },
           status: async () => ({ model: APP_MODEL.id, indexed: ids.length, total: ids.length, indexing: false, error: null }),
           related: async () => [],
           similarity: async () => new Float32Array(),
           changed: () => {},
           saved: () => {},
-    reopened: () => {},
+          reopened: () => {},
           stop: () => {},
         },
       }

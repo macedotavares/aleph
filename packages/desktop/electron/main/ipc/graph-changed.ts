@@ -94,7 +94,7 @@ export function sendChangeSet(): void {
 export function sendEverything(): void {
   pending = false
   writers.clear()
-  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [], all: true })
+  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], all: true })
 }
 
 /**
@@ -104,7 +104,16 @@ export function sendEverything(): void {
  */
 export function sendSearchResults(nodes: readonly string[]): void {
   if (nodes.length === 0) return
-  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [...nodes], globals: [] })
+  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [...nodes], related: [], globals: [] })
+}
+
+/**
+ * A semantic pass ended (EA9, docs/plans/ea9-semantic-index-by-change.md,
+ * §4): the pages whose Related its vectors could have changed, which a
+ * window showing one reads again, and the index's status.
+ */
+export function sendMeaning(related: readonly string[]): void {
+  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [...related], globals: ['meaning'] })
 }
 
 function send(changes: ChangeSet): void {

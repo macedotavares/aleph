@@ -14,15 +14,21 @@ import { DataVersionProvider, useDataVersion, useRowTravel } from '../contexts/D
 import { localDataService } from '../services/local-data-service.js'
 import { useBlockReferences } from './useBlockReferences.js'
 
+/** What the change sets named since the last read, as a test sets it. */
+const named = vi.hoisted(() => ({ since: { ids: [] as string[], all: true } }))
+
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
     getBlockReferences: vi.fn(),
     getUnlinkedMentions: vi.fn(),
+    mentionsUnlinked: vi.fn(),
   },
+  trackNamed: () => ({ take: () => named.since, stop: () => {} }),
 }))
 
 const getRefs = vi.mocked(localDataService.getBlockReferences)
 const getUnlinked = vi.mocked(localDataService.getUnlinkedMentions)
+const mentions = vi.mocked(localDataService.mentionsUnlinked)
 
 function refs(mentionedInTotal: number): BlockReferences {
   return {
@@ -55,6 +61,8 @@ function renderRefs(blockId = 'node-1') {
 }
 
 beforeEach(() => {
+  named.since = { ids: [], all: true }
+  mentions.mockReset()
   getRefs.mockReset()
   getUnlinked.mockReset()
   getRefs.mockResolvedValue(refs(1))
@@ -62,6 +70,34 @@ beforeEach(() => {
 })
 
 describe('useBlockReferences', () => {
+  it('reads unlinked mentions again at a pause only when a block the writes named could be one (EA9)', async () => {
+    const { result } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    getUnlinked.mockClear()
+    const pause = async (since: { ids: string[]; all: boolean }) => {
+      named.since = since
+      act(() => result.current.bump(['graph-settled']))
+      await act(async () => {})
+    }
+    // Nothing named.
+    await pause({ ids: [], all: false })
+    expect(getUnlinked).not.toHaveBeenCalled()
+    // A block that is no mention: asked about, not read.
+    mentions.mockResolvedValue(false)
+    await pause({ ids: ['other'], all: false })
+    expect(mentions).toHaveBeenCalledWith('node-1', ['other'])
+    expect(getUnlinked).not.toHaveBeenCalled()
+    // One that is.
+    mentions.mockResolvedValue(true)
+    await pause({ ids: ['mention'], all: false })
+    await waitFor(() => expect(getUnlinked).toHaveBeenCalledTimes(1))
+    // A reload names everything.
+    mentions.mockClear()
+    await pause({ ids: [], all: true })
+    await waitFor(() => expect(getUnlinked).toHaveBeenCalledTimes(2))
+    expect(mentions).not.toHaveBeenCalled()
+  })
+
   it('keeps the panel on screen while a landing refetches it', async () => {
     const { result, seen } = renderRefs()
     await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))

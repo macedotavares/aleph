@@ -18,6 +18,11 @@ import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 export interface SemanticIndex {
   /** The blocks nearest `query` in meaning; `within` keeps the search to those blocks. */
   search(query: string, limit: number, within?: readonly string[]): Promise<SemanticHit[]>
+  /**
+   * A search node's clause by meaning: what `search` answers, kept by the
+   * worker, which names the clause's text when a pass changes it (EA9).
+   */
+  pool(query: string, limit: number): Promise<SemanticHit[]>
   /** The blocks nearest a page's rank vector (RB1): its own and its descendants', a level a list. */
   related(blockId: string, levels: string[][], decay: number, limit: number): Promise<SemanticHit[]>
   /**
@@ -44,6 +49,11 @@ export interface SemanticIndexOptions {
   modelDir: string
   /** The launch goes first: the worker starts this long after the open. */
   startDelayMs: number
+  /**
+   * A pass, or a slice of a whole one, ended: the pages whose Related and
+   * the clauses whose pool it could have changed, for the windows (EA9).
+   */
+  onPassed?: (related: string[], queries: string[]) => void
 }
 
 /** A worker that dies is started again this many times in a session, no more. */
@@ -124,6 +134,10 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
         onWhole(reply.running)
         return
       }
+      if (reply.type === 'passed') {
+        options.onPassed?.(reply.related, reply.queries)
+        return
+      }
       const w = waiting.get(reply.id)
       if (w === undefined) return
       waiting.delete(reply.id)
@@ -167,7 +181,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
 
   function ask(
     message:
-      | { type: 'search'; query: string; limit: number; within?: string[] }
+      | { type: 'search'; query: string; limit: number; within?: string[]; kept?: boolean }
       | { type: 'related'; blockId: string; levels: string[][]; decay: number; limit: number }
       | { type: 'similarity'; rows: RankInput[]; cols: RankInput[]; decay: number }
       | { type: 'status' },
@@ -183,6 +197,11 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   return {
     async search(query, limit, within) {
       const reply = await ask(within === undefined ? { type: 'search', query, limit } : { type: 'search', query, limit, within: [...within] })
+      if (reply.type === 'error') throw new Error(reply.message)
+      return reply.type === 'search' ? reply.hits : []
+    },
+    async pool(query, limit) {
+      const reply = await ask({ type: 'search', query, limit, kept: true })
       if (reply.type === 'error') throw new Error(reply.message)
       return reply.type === 'search' ? reply.hits : []
     },

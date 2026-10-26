@@ -111,6 +111,9 @@ export class RecordedLocalDataService implements LocalDataService {
   getUnlinkedMentions(blockId: string, limit: number, offset: number): Promise<UnlinkedMentions> {
     return this.raw.getUnlinkedMentions(blockId, limit, offset)
   }
+  mentionsUnlinked(blockId: string, ids: string[]): Promise<boolean> {
+    return this.raw.mentionsUnlinked(blockId, ids)
+  }
   getBlockTags(blockId: string): Promise<BlockTag[]> { return this.raw.getBlockTags(blockId) }
   searchBlocks(query: string) { return this.raw.searchBlocks(query) }
   searchAll(query: string, limit: number) { return this.raw.searchAll(query, limit) }

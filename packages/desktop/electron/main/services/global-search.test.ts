@@ -135,12 +135,13 @@ describe('the one list', () => {
     semantic: {
       search: async (_q, limit) =>
         Object.entries(scores).map(([blockId, score]) => ({ blockId, score })).sort((a, b) => b.score - a.score).slice(0, limit),
+      pool: async () => [],
       status: async () => ({ model: 'test', indexed: 1, total: 1, indexing: false, error: null }),
       related: async () => [],
       similarity: async () => new Float32Array(),
       changed: () => {},
       saved: () => {},
-    reopened: () => {},
+      reopened: () => {},
       stop: () => {},
     },
   })

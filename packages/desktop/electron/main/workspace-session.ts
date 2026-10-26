@@ -27,7 +27,7 @@ import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { notifyGraphChanged, sendEverything, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { SearchKeeper } from './services/search-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
@@ -77,7 +77,12 @@ export interface OpenRequest {
  * null (no model, tests). Given by the app, which knows where the worker and
  * the model are.
  */
-export type StartSemanticIndex = (files: { indexPath: string; vectorsPath: string; rebuilt: boolean }) => SemanticIndex | null
+export type StartSemanticIndex = (files: {
+  indexPath: string
+  vectorsPath: string
+  rebuilt: boolean
+  onPassed: (related: string[], queries: string[]) => void
+}) => SemanticIndex | null
 
 /**
  * Starts the thread that runs a workspace's search queries whole (EA8), or
@@ -271,7 +276,21 @@ export function createWorkspaceSession(
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md); an index built again has each checked (EA9).
     const semantic =
-      startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db'), rebuilt: opened.path === 'rebuilt' }) ?? null
+      startSemantic?.({
+        indexPath: join(dir, DB_FILENAME),
+        vectorsPath: join(dir, 'vectors.db'),
+        rebuilt: opened.path === 'rebuilt',
+        // A pass's end names the Related lists and the search nodes by
+        // meaning it could have changed, with the index's status (EA9).
+        onPassed: (related, queries) => {
+          if (current === null) return
+          sendMeaning(related)
+          const nodes = searches.byMeaning(queries)
+          if (nodes.length === 0) return
+          snapshots.searchesChanged(nodes)
+          sendSearchResults(nodes)
+        },
+      }) ?? null
     // And the thread a search query runs whole on (EA8).
     const searchRuns = startSearchRuns?.(join(dir, DB_FILENAME)) ?? null
     // The activity log, in a file of its own beside them.

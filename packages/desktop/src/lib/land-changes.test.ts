@@ -4,12 +4,12 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
-import { CLIPPINGS_TOPIC, DAYS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
+import { CLIPPINGS_TOPIC, DAYS_TOPIC, SEMANTIC_STATUS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
 function changeSet(names: Partial<Omit<ChangeSet, 'seq' | 'from'>>): ChangeSet {
-  return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [], ...names }
+  return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], ...names }
 }
 
 /**
@@ -38,6 +38,14 @@ function screen(extra: Partial<OnScreen> = {}): OnScreen {
 const land = (names: Partial<Omit<ChangeSet, 'seq' | 'from'>>, on = screen()) => landingFor(mergeChanges([changeSet(names)]), on)
 
 describe('the landing of a change set', () => {
+  it("reads a page's Related where a semantic pass names it, and the index's status at every pass's end (EA9)", () => {
+    const landed = land({ related: ['page'], globals: ['meaning'] })
+    expect(landed.topics).toContain('related:page')
+    expect(landed.topics).toContain(SEMANTIC_STATUS_TOPIC)
+    expect(landed.lists).toEqual([])
+    expect(land({ blocks: [B(1)] }).topics).not.toContain(SEMANTIC_STATUS_TOPIC)
+  })
+
   it('reads a list it names where it is on screen, and notifies it anywhere', () => {
     const l = land({ lists: ['home', 'elsewhere', null] })
     expect(l.lists).toEqual(['home'])

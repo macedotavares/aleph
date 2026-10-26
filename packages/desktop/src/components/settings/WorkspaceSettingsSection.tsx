@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { workspaceName } from '@aleph/shared'
+import { useSemanticStatus } from '../../hooks/useSemanticSearch.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus, showEmojiPanel } from '../../lib/ipc.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
@@ -10,6 +11,39 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // carried with it. The name stands apart from the folder's, which stays as
 // it is, and shows in the switcher, the recent workspaces and the window's
 // title. The emoji comes from macOS's character picker.
+
+/** About how long, in words: a minute, minutes, hours. */
+function timeLeft(seconds: number): string {
+  if (seconds < 90) return 'about a minute left'
+  if (seconds < 90 * 60) return `about ${Math.round(seconds / 60)} minutes left`
+  return `about ${Math.round(seconds / 3600)} hours left`
+}
+
+/**
+ * The semantic index, in one line (EA9, docs/plans/ea9-semantic-index-by-change.md,
+ * §5): ready, building or checking with how far it has got, stopped, or off.
+ * Text alone, changing in place as each pass's status lands.
+ */
+function SemanticIndexGroup() {
+  const status = useSemanticStatus()
+  if (status === null) return null
+  const n = (x: number) => x.toLocaleString()
+  const says =
+    status.model === null
+      ? 'No model in this build.'
+      : status.error !== null
+        ? `Stopped: ${status.error}`
+        : status.pass?.kind === 'build'
+          ? `${n(status.pass.done)} of ${n(status.pass.of)} blocks indexed${status.pass.secondsLeft === null ? '' : `, ${timeLeft(status.pass.secondsLeft)}`}. It works on the efficiency cores, faster while the Mac is on power and you're away.`
+          : status.pass?.kind === 'check'
+            ? `Checking ${n(status.pass.done)} of ${n(status.pass.of)} blocks.`
+            : `${n(status.indexed)} blocks indexed.`
+  return (
+    <SettingsGroup title="Search by meaning">
+      <SettingsRow label="Index" description={says} />
+    </SettingsGroup>
+  )
+}
 
 /** The first character a person sees in `text`: an emoji, with its joiners and modifiers. */
 function firstGrapheme(text: string): string | null {
@@ -89,6 +123,7 @@ export function WorkspaceSettingsSection() {
           />
         </SettingsRow>
       </SettingsGroup>
+      <SemanticIndexGroup />
     </SettingsPage>
   )
 }

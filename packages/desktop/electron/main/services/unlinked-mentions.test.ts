@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { getUnlinkedMentions } from './placements.js'
+import { getUnlinkedMentions, mentionsUnlinked } from './placements.js'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -89,6 +89,24 @@ describe('unlinked mentions', () => {
   it('list none on a field page', () => {
     withCtx((ctx) => {
       expect(getUnlinkedMentions(ctx, FIELD, 50, 0)).toEqual({ entries: [], total: 0 })
+    })
+  })
+})
+
+describe('a pause reads unlinked mentions again', () => {
+  // EA9 (docs/plans/ea9-semantic-index-by-change.md, §4): only when a block
+  // the writes named is a mention now, or is the page, whose names it looks for.
+  it('when a named block says one of the page’s names, or is the page', () => {
+    withCtx((ctx) => {
+      expect(mentionsUnlinked(ctx, PESSOAS, [NOTE])).toBe(true)
+      expect(mentionsUnlinked(ctx, PESSOAS, [PESSOAS])).toBe(true)
+      expect(mentionsUnlinked(ctx, PESSOAS, [PROJECT_NOTE, MEETING])).toBe(false)
+      expect(mentionsUnlinked(ctx, PESSOAS, [])).toBe(false)
+      // A tag's page lists none, whatever the writes named.
+      expect(mentionsUnlinked(ctx, TAG, [PROJECT_NOTE])).toBe(false)
+      // A block linking the page is no unlinked mention.
+      ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(`Falar com as [[id:${PESSOAS}][pessoas]]`, NOTE)
+      expect(mentionsUnlinked(ctx, PESSOAS, [NOTE])).toBe(false)
     })
   })
 })

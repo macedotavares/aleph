@@ -183,6 +183,22 @@ describe('a search node\'s kept results', () => {
     expect(retests).toBe(0)
   })
 
+  it('finds the nodes whose clause by meaning asks for a text a semantic pass named (EA9)', async () => {
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    const keeper = new SearchKeeper()
+    const node = createBlock(ctx, 'By meaning', null, HOME, positionAfterLast(db, HOME)).block.id
+    const other = createBlock(ctx, 'Tagged and by meaning', null, HOME, positionAfterLast(db, HOME)).block.id
+    expect(await keeper.ids(ctx, node, { filter: { kind: 'meaning', text: ' travel ' } })).toBeNull()
+    const both: FilterNode = { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'meaning', text: 'cooking' }] }
+    expect(await keeper.ids(ctx, other, { filter: both })).toBeNull()
+    expect(keeper.byMeaning(['travel'])).toEqual([node])
+    expect(keeper.byMeaning(['cooking', 'travel']).sort()).toEqual([node, other].sort())
+    expect(keeper.byMeaning(['gardening'])).toEqual([])
+    // A query that no longer ranks by meaning leaves.
+    expect(await keeper.ids(ctx, node, { filter: { kind: 'tag', op: 'has-any', tags: ['task'] } })).not.toBeNull()
+    expect(keeper.byMeaning(['travel'])).toEqual([])
+  })
+
   it('names at midnight the nodes whose query reads the clock, and runs them again', async () => {
     const { ctx, nodes } = session()
     for (const [, id, query] of nodes) await executeSearchQuery(ctx, id, query)

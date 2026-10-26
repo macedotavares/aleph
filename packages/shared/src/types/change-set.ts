@@ -13,8 +13,9 @@
  * tags' settings, the clippings (a quote made, trashed, restored or turned
  * into one), and the calendar's days (a list of the Calendar, a year or a
  * month changed): a new one's id names no list or row a window shows before.
+ * `meaning`: the semantic index's status, at each pass's end (EA9).
  */
-export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days'
+export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days' | 'meaning'
 
 /** What one or more writes changed. Ids by kind. */
 export interface ChangeSet {
@@ -48,6 +49,12 @@ export interface ChangeSet {
    * change set of its own.
    */
   results: string[]
+  /**
+   * Pages whose Related a semantic pass could have changed: a vector it made
+   * or took out scores into their list, is one of it, or is one of their own
+   * rows' (EA9, docs/plans/ea9-semantic-index-by-change.md, §4).
+   */
+  related: string[]
   globals: ChangeSetGlobal[]
   /** The index was built again (a reload from the file): read everything. */
   all?: true

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockReferences, BlockWithPlacement, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
-import { localDataService } from '../services/local-data-service.js'
+import { localDataService, trackNamed } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -204,17 +204,40 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     return () => { stale = true }
   }, [blockId, currentParentId, refsVersion, land])
 
+  // What the change sets named since unlinked mentions were last read (EA9).
+  const named = useRef<ReturnType<typeof trackNamed> | null>(null)
+  useEffect(() => {
+    const tracker = trackNamed()
+    named.current = tracker
+    return () => tracker.stop()
+  }, [blockId])
+
   // First page of unlinked entries is loaded with the initial fetch above —
   // no separate fetch on expand needed. A pause in the writes reads them
-  // again, as far as they were paged.
+  // again, as far as they were paged, when what the writes named could be
+  // in them (EA9, docs/plans/ea9-semantic-index-by-change.md, §4): a block
+  // listed, or one whose text now holds one of the page's names. A list
+  // paged past what it shows reads again at every pause: the window can't
+  // see the entries past its page.
   const settledAt = useRef(settled)
   useEffect(() => {
     if (settledAt.current === settled) return
     settledAt.current = settled
+    const since = named.current?.take() ?? { ids: [], all: true }
+    if (!since.all && since.ids.length === 0) return
     let stale = false
-    localDataService.getUnlinkedMentions(blockId, loaded.current.unlinked, 0).then((unlinked) => {
-      if (!stale) setUnlinkedMentions((prev) => keepUnchangedUnlinked(prev, unlinked))
-    }, () => {})
+    const read = () =>
+      localDataService.getUnlinkedMentions(blockId, loaded.current.unlinked, 0).then((unlinked) => {
+        if (!stale) setUnlinkedMentions((prev) => keepUnchangedUnlinked(prev, unlinked))
+      }, () => {})
+    const listed = shown.current.unlinkedMentions
+    const whole = listed !== null && listed.total <= listed.entries.length
+    if (since.all || !whole || since.ids.some((id) => listed.entries.some((e) => e.block.id === id))) void read()
+    else {
+      localDataService.mentionsUnlinked(blockId, since.ids).then((could) => {
+        if (could && !stale) void read()
+      }, () => {})
+    }
     return () => { stale = true }
   }, [blockId, settled])
 

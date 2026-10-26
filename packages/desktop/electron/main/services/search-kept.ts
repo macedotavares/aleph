@@ -25,7 +25,7 @@
 // holds what is kept to a whole run after every write of a random walk.
 
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
-import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest, readsClock } from '@aleph/shared'
+import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest, meaningTexts, readsClock } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
@@ -113,8 +113,8 @@ export class SearchKeeper {
   /** The search nodes asked for each query, and each node's query, by key. */
   private readonly nodesOf = new Map<string, Set<string>>()
   private readonly keyOf = new Map<string, string>()
-  /** The search nodes whose query ranks by meaning, which runs whole at every ask. */
-  private readonly ranked = new Set<string>()
+  /** The search nodes whose query ranks by meaning, which runs whole at every ask, and the texts its clauses ask for. */
+  private readonly ranked = new Map<string, readonly string[]>()
   /**
    * Each asking node and the blocks above it at its last ask, both ways: a
    * move above a node changes what it never lists, and its "this node".
@@ -145,7 +145,7 @@ export class SearchKeeper {
     const filter = thisNodesOf(ctx, nodeId, query).filter
     if (filter === null || filter === undefined || holdsMeaningClause(filter)) {
       this.register(nodeId, null)
-      if (filter !== null && filter !== undefined) this.ranked.add(nodeId)
+      if (filter !== null && filter !== undefined) this.ranked.set(nodeId, meaningTexts(filter))
       return null
     }
     const limit = searchLimit(query)
@@ -173,6 +173,16 @@ export class SearchKeeper {
       kept.window += limit - ids.length + this.margin
       this.unindex(kept, true)
     }
+  }
+
+  /**
+   * The search nodes whose clauses by meaning ask for one of `texts`: a
+   * semantic pass changed their pool (EA9, docs/plans/ea9-semantic-index-by-change.md, §4).
+   */
+  byMeaning(texts: readonly string[]): string[] {
+    if (texts.length === 0) return []
+    const asked = new Set(texts)
+    return [...this.ranked].filter(([, mine]) => mine.some((text) => asked.has(text))).map(([node]) => node)
   }
 
   /**
@@ -210,7 +220,7 @@ export class SearchKeeper {
         this.name(kept, now)
       }
     }
-    for (const node of this.ranked) later.add(node)
+    for (const node of this.ranked.keys()) later.add(node)
     for (const running of this.running.values()) {
       if (definitions || tagSettings) running.again = true
       for (const id of touched) running.since.add(id)

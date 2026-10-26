@@ -421,6 +421,8 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     queries: [...get('query')],
     // The kept search results name theirs (`services/search-kept.ts`).
     results: [],
+    // The semantic index's passes name theirs (`ipc/graph-changed.ts`, `sendMeaning`).
+    related: [],
     globals: [...globals],
     ...(get('label').size > 0 ? { renamed: [...get('label')] } : {}),
   }

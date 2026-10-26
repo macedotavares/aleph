@@ -71,6 +71,7 @@ afterEach(() => {
 function fakeIndex(hits: SemanticHit[], asked: Array<{ blockId: string; levels: string[][] }>): SemanticIndex {
   return {
     search: async () => [],
+    pool: async () => [],
     related: async (blockId, levels) => {
       asked.push({ blockId, levels })
       return hits

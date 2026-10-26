@@ -244,6 +244,7 @@ export const HANDLERS: Record<string, Handler> = {
     ),
   get_unlinked_mentions: (c, x) =>
     placements.getUnlinkedMentions(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
+  mentions_unlinked: (c, x) => placements.mentionsUnlinked(c, a(x, 'blockId'), a(x, 'ids')),
   convert_to_clone: (c, x) =>
     placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
   reify_placement_to_wrapper: (c, x) =>

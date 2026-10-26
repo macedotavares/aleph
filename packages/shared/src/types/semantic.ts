@@ -20,4 +20,11 @@ export interface SemanticStatus {
   indexing: boolean
   /** The last pass failed, and why; null when it didn't. */
   error: string | null
+  /**
+   * A whole pass under way (EA9, docs/plans/ea9-semantic-index-by-change.md,
+   * §2): a first build, or a check of every vector after a rebuild or a
+   * crash; how many blocks it has read of how many, and the seconds left at
+   * the last minute's rate, null until it has one.
+   */
+  pass?: { kind: 'build' | 'check'; done: number; of: number; secondsLeft: number | null }
 }

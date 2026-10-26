@@ -8,9 +8,10 @@
 import { execFile } from 'node:child_process'
 import Database from 'better-sqlite3'
 import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
-import type { SemanticHit, SemanticStatus } from '@aleph/shared'
+import { RELATED_CONFIG, type SemanticHit, type SemanticStatus } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { DOCUMENTS_VERSION } from '../services/semantic-documents.js'
+import { KeptAnswers } from './answers.js'
 import { runChanges, runWhole, wholeOwed } from './indexer.js'
 import { rankOf, scorePairs } from './related-vector.js'
 import { VectorIndex, nearest, openVectorStore, type WholePass } from './vector-store.js'
@@ -45,9 +46,14 @@ let again = false
 /** The whole pass owed, and a count each ask for one from the first block bumps. */
 let whole: WholePass | null = null
 let wholeAsked = 0
-/** How far a whole pass has got, of how many blocks. */
-let progress: { done: number; total: number } | null = null
+/** How far a whole pass has got, of how many blocks, and when it read each slice in the last minute. */
+let progress: { done: number; total: number; samples: Array<[ms: number, done: number]> } | null = null
 let error: string | null = null
+/** What Related and the clauses by meaning were last answered, which a pass's end tests (§4). */
+const answers = new KeptAnswers()
+
+/** The rate a whole pass's time left is read at: its last minute. */
+const RATE_MS = 60_000
 
 /** The model, loaded on first need and let go after IDLE_MS of quiet. */
 async function embedder(): Promise<Embedder> {
@@ -107,6 +113,38 @@ const band = (() => {
   }
 })()
 
+/** The blocks `ids` sit under within Related's depth, by any place: a page's rows it gained. */
+function pagesAbove(db: Ctx['db'], ids: readonly string[]): Set<string> {
+  if (ids.length === 0) return new Set()
+  return new Set(
+    db
+      .prepare(
+        `WITH RECURSIVE up(id, depth) AS (
+           SELECT value, 0 FROM json_each(?)
+           UNION SELECT p.parent_id, up.depth + 1 FROM placements p JOIN up ON p.block_id = up.id
+            WHERE up.depth < ? AND p.parent_id IS NOT NULL
+         ) SELECT DISTINCT id FROM up WHERE depth > 0`,
+      )
+      .pluck()
+      .all(JSON.stringify(ids), RELATED_CONFIG.subtreeMaxDepth) as string[],
+  )
+}
+
+/**
+ * A pass, or a slice of a whole one, ended: the answers its vectors could
+ * have changed go to the main process, which names them to the windows with
+ * the index's status. `everything`: a whole pass ended, and every answer
+ * says whether it still indexes.
+ */
+function passed(on: Ctx, changed: ReadonlySet<string>, everything = false): void {
+  const named = everything
+    ? answers.all()
+    : answers.empty
+      ? { related: [], queries: [] }
+      : answers.named(changed, (id) => index.get(id), pagesAbove(on.db, [...changed]))
+  reply({ type: 'passed', ...named })
+}
+
 /** Owe a whole pass from the first block: the index was built again. */
 function owe(pass: WholePass): void {
   whole = pass
@@ -129,20 +167,24 @@ async function pass(): Promise<void> {
   const kept = store
   try {
     const embed = async (texts: string[]) => (await embedder()).embed(texts, 'document')
+    const on = ctx
     if (whole !== null) {
       const asked = wholeAsked
       const { kind } = whole
       const { upTo } = kept.pending()
       reply({ type: 'whole', running: true })
       try {
-        await runWhole(ctx, kept, index, embed, {
+        await runWhole(on, kept, index, embed, {
           from: whole.from,
-          onSlice: (to, done, total) => {
+          onSlice: (to, done, total, changed) => {
             // Asked again from the first block meanwhile: that pass follows.
             if (asked !== wholeAsked) return
             whole = { kind, from: to }
             kept.setWhole(whole)
-            progress = { done, total }
+            const now = Date.now()
+            const samples = [...(progress?.samples ?? []).filter(([ms]) => now - ms <= RATE_MS), [now, done] as [number, number]]
+            progress = { done, total, samples }
+            if (changed.size > 0) passed(on, changed)
           },
         })
       } finally {
@@ -153,14 +195,16 @@ async function pass(): Promise<void> {
         progress = null
         kept.setWhole(null)
         kept.donePending(upTo)
+        passed(on, new Set(), true)
       } else {
         again = true
       }
     }
     const { upTo, changes } = kept.pending()
     if (upTo > 0) {
-      await runChanges(ctx, kept, index, embed, changes)
+      const { changed } = await runChanges(on, kept, index, embed, changes)
       kept.donePending(upTo)
+      if (changed.size > 0) passed(on, changed)
     }
     error = null
   } catch (err) {
@@ -176,23 +220,57 @@ async function pass(): Promise<void> {
   }
 }
 
-function status(): SemanticStatus {
-  return progress === null
-    ? { model: APP_MODEL.id, indexed: index.size, total: index.size, indexing: running || whole !== null, error }
-    : { model: APP_MODEL.id, indexed: progress.done, total: progress.total, indexing: true, error }
+/** A whole pass's seconds left at the last minute's rate; null until it has two slices in it. */
+function secondsLeft(p: NonNullable<typeof progress>): number | null {
+  const first = p.samples[0]
+  const last = p.samples.at(-1)
+  if (first === undefined || last === undefined || last[0] === first[0] || last[1] === first[1]) return null
+  const perMs = (last[1] - first[1]) / (last[0] - first[0])
+  return Math.round((p.total - p.done) / perMs / 1000)
 }
 
-async function search(query: string, limit: number, within?: string[]): Promise<SemanticHit[]> {
-  if (store === null || index.size === 0 || query.trim() === '') return []
+function status(): SemanticStatus {
+  if (progress === null || whole === null) {
+    return { model: APP_MODEL.id, indexed: index.size, total: index.size, indexing: running || whole !== null, error }
+  }
+  return {
+    model: APP_MODEL.id,
+    indexed: progress.done,
+    total: progress.total,
+    indexing: true,
+    error,
+    pass: { kind: whole.kind, done: progress.done, of: progress.total, secondsLeft: secondsLeft(progress) },
+  }
+}
+
+/** What an answer is kept by before there is anything to rank: any vector a pass makes changes it. */
+const NOTHING_YET = new Float32Array(APP_MODEL.dimensions)
+
+async function search(query: string, limit: number, within?: string[], keep = false): Promise<SemanticHit[]> {
+  if (store === null || query.trim() === '') return []
+  if (index.size === 0) {
+    if (keep && within === undefined) answers.keepPool(query, NOTHING_YET, [], limit)
+    return []
+  }
   const kept = store
   const [vector] = await band.serving(async () => (await embedder()).embed([query], 'query'))
-  return nearest(index, kept, vector!, limit, within === undefined ? undefined : new Set(within))
+  const hits = nearest(index, kept, vector!, limit, within === undefined ? undefined : new Set(within))
+  if (keep && within === undefined) answers.keepPool(query, vector!, hits, limit)
+  return hits
 }
 
 /** The blocks nearest a page by its rank vector; none while it has no vector of its own. */
 function related(blockId: string, levels: string[][], decay: number, limit: number): SemanticHit[] {
   const rank = rankOf((id) => index.get(id), { blockId, levels }, decay)
-  return rank === undefined || store === null ? [] : nearest(index, store, rank, limit)
+  if (store === null) return []
+  // No vector of its own yet: kept all the same, so the pass that makes one names the page.
+  if (rank === undefined) {
+    answers.keepRelated(blockId, NOTHING_YET, levels, [], limit)
+    return []
+  }
+  const hits = nearest(index, store, rank, limit)
+  answers.keepRelated(blockId, rank, levels, hits, limit)
+  return hits
 }
 
 port.on('message', (event) => {
@@ -218,6 +296,8 @@ port.on('message', (event) => {
       opened.setDocuments(DOCUMENTS_VERSION)
       opened.begin()
       opened.loadInto(index)
+      // The status a window shows waited for this.
+      passed(ctx, new Set())
       void pass()
       return
     }
@@ -242,7 +322,7 @@ port.on('message', (event) => {
       void pass()
       return
     case 'search':
-      search(message.query, message.limit, message.within).then(
+      search(message.query, message.limit, message.within, message.kept === true).then(
         (hits) => reply({ type: 'search', id: message.id, hits }),
         (err: unknown) => reply({ type: 'error', id: message.id, message: String(err) }),
       )

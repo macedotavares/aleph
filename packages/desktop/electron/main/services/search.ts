@@ -334,7 +334,7 @@ async function resolveMeaningClauses(ctx: Ctx, root: FilterNode): Promise<Meanin
     let hits: SemanticHit[] = []
     if (text !== '' && ctx.semantic !== undefined) {
       try {
-        hits = await ctx.semantic.search(text, MEANING_POOL_LIMIT)
+        hits = await ctx.semantic.pool(text, MEANING_POOL_LIMIT)
       } catch (err) {
         // A worker that is down answers like an empty index; the panel's
         // status line says why.

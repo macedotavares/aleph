@@ -93,7 +93,7 @@ describe('a pass of the semantic index', () => {
   it('embeds every block first, and nothing the second time', async () => {
     const first = fakeEmbedder()
     const r1 = await runWhole(ctx, store, index, first.embed)
-    expect(r1).toEqual({ total: 3, read: 3, embedded: 3, removed: 0 })
+    expect(r1).toEqual({ total: 3, read: 3, embedded: 3, removed: 0, changed: new Set([PROJECT, CHILD, OTHER]) })
     expect(index.size).toBe(3)
 
     const second = fakeEmbedder()

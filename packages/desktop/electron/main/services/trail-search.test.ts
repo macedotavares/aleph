@@ -349,6 +349,7 @@ const VECTORS = new Map<string, Float32Array>([
 function fakeIndex(status: { indexing: boolean } = { indexing: false }): SemanticIndex {
   return {
     search: async () => [],
+    pool: async () => [],
     related: async () => [],
     similarity: async (rows, cols, decay) => scorePairs((id) => VECTORS.get(id), rows, cols, decay),
     status: async () => ({ model: 'fake', indexed: VECTORS.size, total: VECTORS.size, indexing: status.indexing, error: null }),

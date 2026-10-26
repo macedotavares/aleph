@@ -26,6 +26,7 @@ const body = (blocks: string[]): ChangeSetBody => ({
   refs: [],
   queries: [],
   results: [],
+  related: [],
   globals: [],
 })
 

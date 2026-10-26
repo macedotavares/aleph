@@ -225,6 +225,27 @@ export const PART_OF_DEFAULT_DEPTH = 3
 
 /** Whether any meaning clause sits in the tree (the executor and the
  * results hook both ask, to take the semantic path only when needed). */
+/**
+ * The texts a query's clauses by meaning ask the semantic index for,
+ * trimmed: what a semantic pass names when it changes a clause's pool
+ * (EA9, docs/plans/ea9-semantic-index-by-change.md, §4).
+ */
+export function meaningTexts(node: FilterNode): string[] {
+  switch (node.kind) {
+    case 'meaning': {
+      const text = node.text.trim()
+      return text === '' ? [] : [text]
+    }
+    case 'all':
+    case 'any':
+      return node.children.flatMap(meaningTexts)
+    case 'not':
+      return meaningTexts(node.child)
+    default:
+      return []
+  }
+}
+
 export function holdsMeaningClause(node: FilterNode): boolean {
   switch (node.kind) {
     case 'meaning':

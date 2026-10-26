@@ -157,6 +157,8 @@ export interface LocalDataService {
     currentParentId: string | null,
   ): Promise<BlockReferences>
   getUnlinkedMentions(blockId: string, limit: number, offset: number): Promise<UnlinkedMentions>
+  /** Whether one of `ids` is an unlinked mention of `blockId` now, or the page itself (EA9). */
+  mentionsUnlinked(blockId: string, ids: string[]): Promise<boolean>
   convertToClone(
     containerPlacementId: string,
     referencedBlockId: string,
@@ -462,6 +464,9 @@ class ElectronLocalDataService implements LocalDataService {
   getUnlinkedMentions(blockId: string, limit: number, offset: number) {
     return ipc.getUnlinkedMentions(blockId, limit, offset)
   }
+  mentionsUnlinked(blockId: string, ids: string[]) {
+    return ipc.mentionsUnlinked(blockId, ids)
+  }
   convertToClone(containerPlacementId: string, referencedBlockId: string, asReference?: boolean) {
     return ipc.convertToClone(containerPlacementId, referencedBlockId, asReference)
   }
@@ -741,6 +746,31 @@ function listenForWorkspaceReloads(): void {
   })
 }
 
+/** What the change sets named since a list that searches every text last read (EA9): their blocks and places, or a reload's everything. */
+export interface NamedSince {
+  ids: string[]
+  all: boolean
+}
+
+const trackers = new Set<{ ids: Set<string>; all: boolean }>()
+
+/** Gather what the change sets name from now on, until `stop`; `take` hands it over and starts again. */
+export function trackNamed(): { take(): NamedSince; stop(): void } {
+  const tracker = { ids: new Set<string>(), all: false }
+  trackers.add(tracker)
+  return {
+    take() {
+      const since = { ids: [...tracker.ids], all: tracker.all }
+      tracker.ids = new Set()
+      tracker.all = false
+      return since
+    },
+    stop() {
+      trackers.delete(tracker)
+    },
+  }
+}
+
 /**
  * What every write changed, from any caller (history replay and the typing
  * autosave included), heard from the app's entry on: the change sets land
@@ -775,6 +805,13 @@ export function listenForGraphChanges(): void {
   ipc.onGraphChanged((changes) => {
     const others = own !== null && changes.from.some((id) => id !== own)
     bridgeHear(changes, !others)
+    for (const tracker of trackers) {
+      if (changes.all === true) tracker.all = true
+      for (const id of [...changes.blocks, ...changes.places]) tracker.ids.add(id)
+    }
+    // A semantic pass's end names what it changed and writes nothing: no
+    // pause in the writes follows from it (EA9).
+    if (changes.related.length > 0 || changes.globals.includes('meaning')) return
     changed()
     settled()
     if (!others) return

@@ -2222,6 +2222,32 @@ export function getBlockReferences(
   }
 }
 
+/**
+ * Whether one of `ids` is an unlinked mention of `blockId` now, or is the
+ * page itself, whose names are what the list looks for: a pause reads the
+ * list again only then, or when one of them is listed, which the window
+ * knows (EA9, docs/plans/ea9-semantic-index-by-change.md, §4). Today's
+ * names and texts, as `getUnlinkedMentions` reads them.
+ */
+export function mentionsUnlinked(ctx: Ctx, blockId: string, ids: readonly string[]): boolean {
+  if (ids.length === 0) return false
+  if (ids.includes(blockId)) return true
+  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return false
+  const names = nodeNames(ctx.db, blockId).filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
+  if (names.length === 0) return false
+  const linkedMarker = `[[id:${blockId}]`
+  const rows = statement(
+    ctx.db,
+    `SELECT b.content FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND ${notCode('b')}`,
+    { pluck: true },
+  ).all(JSON.stringify(ids)) as string[]
+  return rows.some((content) => {
+    if (content.includes(linkedMarker)) return false
+    const plain = stripOrgLinks(content)
+    return names.some((name) => isWholeWordMatch(plain, name))
+  })
+}
+
 export function getUnlinkedMentions(
   ctx: Ctx,
   blockId: string,

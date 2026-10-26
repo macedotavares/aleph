@@ -27,6 +27,8 @@ export interface PassResult {
   embedded: number
   /** Vectors taken out of the search. */
   removed: number
+  /** The blocks whose vector it made, took out or brought back: what an answer kept by the worker is tested against. */
+  changed: Set<string>
 }
 
 const BATCH = 64
@@ -148,7 +150,7 @@ async function passOver(
   index: VectorIndex,
   embed: EmbedDocuments,
   ids: readonly string[],
-): Promise<{ read: number; embedded: number; removed: number }> {
+): Promise<Omit<PassResult, 'total'>> {
   const { docs, existing } = ctx.db.transaction(() => ({
     docs: semanticDocuments(ctx, ids).filter((d) => d.excludedBy.length === 0),
     existing: new Set(statement(ctx.db, `SELECT id FROM blocks WHERE id ${IN}`, { pluck: true }).all(JSON.stringify(ids)) as string[]),
@@ -167,7 +169,16 @@ async function passOver(
   store.loadInto(index, back)
   const stale = wanted.filter((w) => stored.get(w.blockId)?.hash !== w.hash)
   await embedStale(store, index, embed, stale)
-  return { read: docs.length, embedded: stale.length, removed: gone.length + kept.length }
+  const changed = new Set([...gone, ...kept, ...back, ...stale.map((w) => w.blockId)])
+  return { read: docs.length, embedded: stale.length, removed: gone.length + kept.length, changed }
+}
+
+/** A slice's result added to the pass's. */
+function addUp(into: PassResult, r: Omit<PassResult, 'total'>): void {
+  into.read += r.read
+  into.embedded += r.embedded
+  into.removed += r.removed
+  for (const id of r.changed) into.changed.add(id)
 }
 
 /**
@@ -182,27 +193,29 @@ export async function runWhole(
   store: VectorStore,
   index: VectorIndex,
   embed: EmbedDocuments,
-  options: { from?: number; slice?: number; onSlice?: (to: number, done: number, total: number) => void } = {},
+  options: {
+    from?: number
+    slice?: number
+    onSlice?: (to: number, done: number, total: number, changed: ReadonlySet<string>) => void
+  } = {},
 ): Promise<PassResult> {
   const slice = options.slice ?? SLICE
   let from = options.from ?? 0
   const db = ctx.db
   const total = statement(db, 'SELECT COUNT(*) FROM blocks', { pluck: true }).get() as number
   let done = statement(db, 'SELECT COUNT(*) FROM blocks WHERE rowid <= ?', { pluck: true }).get(from) as number
-  const result: PassResult = { total: 0, read: 0, embedded: 0, removed: 0 }
-  options.onSlice?.(from, Math.min(done, total), total)
+  const result: PassResult = { total: 0, read: 0, embedded: 0, removed: 0, changed: new Set() }
+  options.onSlice?.(from, Math.min(done, total), total, new Set())
   for (;;) {
     const rows = statement(db, 'SELECT rowid, id FROM blocks WHERE rowid > ? ORDER BY rowid LIMIT ?', { raw: true }).all(from, slice) as Array<
       [number, string]
     >
     if (rows.length === 0) break
     const r = await passOver(ctx, store, index, embed, rows.map((row) => row[1]))
-    result.read += r.read
-    result.embedded += r.embedded
-    result.removed += r.removed
+    addUp(result, r)
     from = rows.at(-1)![0]
     done += rows.length
-    options.onSlice?.(from, Math.min(done, total), total)
+    options.onSlice?.(from, Math.min(done, total), total, r.changed)
   }
   for (let after = ''; ; ) {
     const ids = store.idsAfter(after, slice)
@@ -210,7 +223,10 @@ export async function runWhole(
     const existing = new Set(statement(db, `SELECT id FROM blocks WHERE id ${IN}`, { pluck: true }).all(JSON.stringify(ids)) as string[])
     const gone = ids.filter((id) => !existing.has(id))
     store.remove(gone)
-    for (const id of gone) index.delete(id)
+    for (const id of gone) {
+      index.delete(id)
+      result.changed.add(id)
+    }
     result.removed += gone.length
     after = ids.at(-1)!
   }
@@ -245,13 +261,8 @@ export async function runChanges(
   changes: SemanticChanges,
 ): Promise<PassResult> {
   const reach = [...ctx.db.transaction(() => reachOf(ctx, changes))()]
-  const result: PassResult = { total: 0, read: 0, embedded: 0, removed: 0 }
-  for (let i = 0; i < reach.length; i += SLICE) {
-    const r = await passOver(ctx, store, index, embed, reach.slice(i, i + SLICE))
-    result.read += r.read
-    result.embedded += r.embedded
-    result.removed += r.removed
-  }
+  const result: PassResult = { total: 0, read: 0, embedded: 0, removed: 0, changed: new Set() }
+  for (let i = 0; i < reach.length; i += SLICE) addUp(result, await passOver(ctx, store, index, embed, reach.slice(i, i + SLICE)))
   result.total = index.size
   return result
 }

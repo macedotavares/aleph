@@ -279,6 +279,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   create_source_search: { target: (_x, r) => madeRow(r) },
   get_block_references: READ,
   get_unlinked_mentions: READ,
+  mentions_unlinked: READ,
   convert_to_clone: placed('containerPlacementId', x => ({ to: x['referencedBlockId'] })),
   reify_placement_to_wrapper: placed('placementId'),
   get_block_ancestors: READ,

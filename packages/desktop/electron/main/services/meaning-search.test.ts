@@ -38,12 +38,16 @@ const index = (hits: SemanticHit[], onSearch?: (query: string) => void): Semanti
     onSearch?.(query)
     return hits
   },
+  pool: async (query) => {
+    onSearch?.(query)
+    return hits
+  },
   status: async () => ({ model: 'fake', indexed: 4, total: 4, indexing: false, error: null }),
   related: async () => [],
   similarity: async () => new Float32Array(),
   changed: () => {},
   saved: () => {},
-    reopened: () => {},
+  reopened: () => {},
   stop: () => {},
 })
 
@@ -129,12 +133,16 @@ describe('a meaning clause', () => {
             if (query.trim() === '') throw new Error('an empty text reached the worker')
             throw new Error('the semantic index stopped')
           },
+          pool: async (query: string) => {
+            if (query.trim() === '') throw new Error('an empty text reached the worker')
+            throw new Error('the semantic index stopped')
+          },
           status: async () => ({ model: 'fake', indexed: 0, total: 0, indexing: false, error: 'stopped' }),
           related: async () => [],
           similarity: async () => new Float32Array(),
           changed: () => {},
           saved: () => {},
-    reopened: () => {},
+          reopened: () => {},
           stop: () => {},
         },
       ),

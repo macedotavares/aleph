@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
-import { holdsMeaningClause, keptByRetest } from '@aleph/shared'
+import { keptByRetest } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useSemanticFillSettled } from './useSemanticSearch.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { historyScope } from '../lib/history-scope.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -44,7 +43,8 @@ interface SearchResultsOptions {
  * docs/plans/ea8-search-kept-current.md), and names the node in the change
  * set that changed them, or changed a block they hold: the node reads them
  * again then (`search:<id>`), and when its query changes. A query by
- * meaning reads again too as the semantic index finishes a pass.
+ * meaning is named too by a semantic pass that changed its clause's pool
+ * (EA9, docs/plans/ea9-semantic-index-by-change.md, §4).
  *
  * A row held by `holdWithin` never goes from under the hand working on it,
  * and a tick by mistake is undone where it happened. A changed query drops
@@ -66,11 +66,6 @@ export function useSearchResults(
   const shown = useRef({ key: '', items: [] as BlockWithPlacement[], json: '[]' })
   const held = useRef(new Set<string>())
   const inside = useRef(false)
-
-  // A query that matches by meaning runs again when the index finishes a
-  // pass, so its list completes as the vectors do (S4).
-  const ranked = query?.filter !== null && query?.filter !== undefined && holdsMeaningClause(query.filter)
-  const fillTick = useSemanticFillSettled(ranked)
 
   // Stable cache key so the effect doesn't fire when an equal query is
   // re-built each render.
@@ -122,7 +117,7 @@ export function useSearchResults(
     const previous = shown.current.key === listKey ? shown.current.items : []
     const holding = holds && inside.current
     // Every naming of the node moves this.
-    const at = `${searchVersion}:${fillTick}:${historyScope() ?? ''}`
+    const at = `${searchVersion}:${historyScope() ?? ''}`
     void (async () => {
       try {
         const fresh = await sharedRun(blockId, query, listKey, at)
@@ -142,7 +137,7 @@ export function useSearchResults(
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion, releases, fillTick, land])
+  }, [blockId, queryKey, searchVersion, releases, land])
 
   // Its rows carry what they draw (EA6's facts), the tags of the nodes they
   // link to among them: a change set naming one of their blocks, or retagging

@@ -31,8 +31,12 @@ export type WorkerRequest =
   | { type: 'sync'; changes: SemanticChanges }
   /** The index file was built again (a reload, LR1): read the new one. */
   | { type: 'reopen' }
-  /** A search by meaning; `within` keeps it to those blocks (Connect…'s picker). */
-  | { type: 'search'; id: number; query: string; limit: number; within?: string[] }
+  /**
+   * A search by meaning; `within` keeps it to those blocks (Connect…'s
+   * picker). `kept`: a search node's clause, whose pool the worker keeps and
+   * names when a pass changes it (EA9).
+   */
+  | { type: 'search'; id: number; query: string; limit: number; within?: string[]; kept?: boolean }
   /**
    * The blocks nearest a page (RB1): its stored vector with its
    * descendants', a level a list, as `rankVector` makes it. Answered as a
@@ -50,6 +54,11 @@ export type WorkerRequest =
 export type WorkerReply =
   /** Unasked: a whole pass began or ended, while which the main process watches for you being away. */
   | { type: 'whole'; running: boolean }
+  /**
+   * Unasked: a pass, or a slice of a whole one, ended; the pages whose Related
+   * and the clauses (by their text) whose pool its vectors could have changed.
+   */
+  | { type: 'passed'; related: string[]; queries: string[] }
   | { type: 'search'; id: number; hits: SemanticHit[] }
   | { type: 'similarity'; id: number; scores: Float32Array }
   | { type: 'status'; id: number; status: SemanticStatus }

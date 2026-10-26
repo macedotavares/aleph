@@ -894,6 +894,11 @@ export async function getUnlinkedMentions(
   return invoke<UnlinkedMentions>('get_unlinked_mentions', { blockId, limit, offset })
 }
 
+/** Whether one of `ids` is an unlinked mention of `blockId` now, or the page itself (EA9). */
+export async function mentionsUnlinked(blockId: string, ids: string[]): Promise<boolean> {
+  return invoke<boolean>('mentions_unlinked', { blockId, ids })
+}
+
 export async function convertToClone(
   containerPlacementId: string,
   referencedBlockId: string,
