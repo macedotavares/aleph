@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { LIBRARY_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
+import { applyOutlineOps, LIBRARY_BLOCK_ID, movesInsideItself, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type OutlineOp } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -9,6 +9,7 @@ import { historyScope } from '../lib/history-scope.js'
 import { auditBump, auditNotify } from '../lib/audit.js'
 import { answeredUpTo } from '../lib/ipc.js'
 import { landingFor, mergeChanges, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
+import { keepUnchangedRows } from '../lib/keep-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
 import { historyStore } from '../services/history/history-store.js'
 
@@ -122,6 +123,55 @@ interface DataVersionContextValue {
    * could land a commit ahead of the other lists.
    */
   isRefreshing: (parentKey: string) => boolean
+  /**
+   * Land an edit the window made itself (P4, docs/plans/p4-instant-row-move.md):
+   * the lists its ops change, from what the window shows and from `extra`
+   * (lists it holds off screen, a closed row's read ahead), in one commit
+   * now, the rows travelling as a landing's do. `keep`: lists that mount
+   * again in the commit as they are, a moved row's open ones. Returns the
+   * edit's number, for `settleEdit`, or null when it changes nothing on
+   * screen, and the caller goes the main process's way.
+   */
+  landEdit: (ops: readonly OutlineOp[], extra?: ReadonlyMap<string, readonly BlockWithPlacement[]>, options?: EditLanding) => number | null
+  /**
+   * The main process answered an edit: `ok`, it holds it; refused, the lists
+   * it changed read again, and its rows go back where the main process
+   * keeps them.
+   */
+  settleEdit: (seq: number, ok: boolean) => void
+  /**
+   * A list read for a hook that mounts with none stashed, brought up to the
+   * edits made while it read.
+   */
+  readList: (parentId: string | null) => Promise<BlockWithPlacement[]>
+  /** The rows a list on screen shows, by its key. */
+  shownList: (parentKey: string) => readonly BlockWithPlacement[] | undefined
+  /**
+   * The rows a list shows, or the window read ahead for it and nothing has
+   * changed since (`readAheadAround`): what a gesture at the key may stand
+   * on.
+   */
+  heldList: (parentKey: string) => readonly BlockWithPlacement[] | undefined
+  /**
+   * The caret settled in a row (P4, docs/plans/p4-instant-row-move.md, §7):
+   * read the rows of the row above it and of its own, where either is
+   * closed and has rows, for the Tab, Shift+Enter or Enter then Tab it may
+   * take next.
+   */
+  readAheadAround: (parentKey: string, placementId: string) => void
+}
+
+/** How an edit made at the key lands (`landEdit`). */
+export interface EditLanding {
+  keep?: readonly string[]
+  still?: readonly string[]
+  swapped?: readonly SwappedPlacement[]
+  /**
+   * The caret's row as its editor holds it: typing whose save is on its way
+   * (`closeTypingRun` sent it before the edit). A row the edit remounts
+   * shows it, where the list's copy holds the text from before.
+   */
+  live?: { blockId: string; content: string }
 }
 
 const GLOBAL_TOPIC = '*'
@@ -256,7 +306,33 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   isArriving: () => false,
   isLeaving: () => false,
   isRefreshing: () => false,
+  landEdit: () => null,
+  settleEdit: () => {},
+  readList: (parentId) => localDataService.getChildren(parentId),
+  shownList: () => undefined,
+  heldList: () => undefined,
+  readAheadAround: () => {},
 })
+
+/**
+ * A closed row's rows are read ahead up to this many: a longer list waits
+ * for EA10's windows, and its Tab goes the main process's way.
+ */
+const READ_AHEAD_CAP = 500
+
+/**
+ * An edit made at the key, kept while a read sent before it may land: the
+ * read is brought up to it (`reapply`). `keys` are the lists it changed, read
+ * again should the main process refuse it; `rows`, each moved row as the
+ * edit found it.
+ */
+interface MadeEdit {
+  seq: number
+  ops: readonly OutlineOp[]
+  keys: string[]
+  rows: ReadonlyMap<string, BlockWithPlacement>
+  settled: boolean
+}
 
 export function DataVersionProvider({
   children,
@@ -322,6 +398,15 @@ export function DataVersionProvider({
   const queue = useRef<ChangeSet[]>([])
   const ownPause = useRef<ReturnType<typeof setTimeout> | null>(null)
   const otherPause = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The edits made at the key (P4), in the order made, and the list reads in
+  // flight, each with the last edit made when it was sent.
+  const editSeq = useRef(0)
+  const edits = useRef<MadeEdit[]>([])
+  const listReads = useRef(new Map<number, number>())
+  const readCount = useRef(0)
+  // Lists read ahead for the caret's row (P4, §7), each with the version of
+  // its list when it was read: a list that moved since is read again.
+  const aheads = useRef(new Map<string, { rows: readonly BlockWithPlacement[]; version: number }>())
 
   const getVersion = useCallback((topic: string): number => {
     return (versions.current.get(topic) ?? 0) + (versions.current.get(GLOBAL_TOPIC) ?? 0)
@@ -351,25 +436,69 @@ export function DataVersionProvider({
   }, [])
 
   /**
+   * An edit is kept while a read sent before it may land; once settled and
+   * older than every read in flight, it goes. An edit not settled stays, for
+   * the lists a refusal reads again.
+   */
+  const sweepEdits = useCallback(() => {
+    let oldest = Infinity
+    for (const sentAt of listReads.current.values()) oldest = Math.min(oldest, sentAt)
+    edits.current = edits.current.filter((e) => !e.settled || e.seq > oldest)
+  }, [])
+
+  /**
+   * Lists read with `sentAt` the last edit made when the read was sent,
+   * brought up to every edit made since. The main process answers calls in
+   * the order made (`lib/ipc.ts`), so a read holds every edit sent before it
+   * and none sent after.
+   */
+  const reapply = useCallback((keys: readonly string[], lists: BlockWithPlacement[][], sentAt: number): BlockWithPlacement[][] => {
+    const later = edits.current.filter((e) => e.seq > sentAt)
+    if (later.length === 0) return lists
+    const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, lists[i]!]))
+    for (const e of later) for (const [key, rows] of applyOutlineOps(current, e.ops, e.rows)) current.set(key, rows)
+    return keys.map((key) => [...current.get(key)!])
+  }, [])
+
+  /** Lists `read` reads, with every edit made while it read applied (`reapply`). */
+  const guardedRead = useCallback(async (keys: readonly string[], read: () => Promise<BlockWithPlacement[][]>): Promise<BlockWithPlacement[][]> => {
+    const sentAt = editSeq.current
+    const id = ++readCount.current
+    listReads.current.set(id, sentAt)
+    try {
+      return reapply(keys, await read(), sentAt)
+    } finally {
+      listReads.current.delete(id)
+      sweepEdits()
+    }
+  }, [reapply, sweepEdits])
+
+  /** Lists read in one call, with every edit made while they were read applied. */
+  const fetchGuarded = useCallback(
+    (parentIds: (string | null)[]) => guardedRead(parentIds.map((p) => p ?? 'null'), () => fetchRef.current(parentIds)),
+    [guardedRead],
+  )
+
+  /**
    * The lists asked for, and the lists of rows that appear in them for the
    * first time: a row an undo brings back, or a merge moves, mounts its own
    * list in the same commit, and would otherwise fetch it a frame late.
    */
   const fetchWithNewRows = useCallback(async (first: string[]) => {
     const keys = [...first]
-    const lists = await fetchRef.current(first.map(parentOfKey))
+    const lists = await fetchGuarded(first.map(parentOfKey))
     const known = new Set([...first, ...mountedLists.current.keys()])
     let batch = lists
     for (let depth = 0; depth < NEW_ROW_DEPTH; depth++) {
       const fresh = [...new Set(batch.flat().map((row) => row.block.id))].filter((id) => !known.has(id))
       if (fresh.length === 0) break
       fresh.forEach((id) => known.add(id))
-      batch = await fetchRef.current(fresh)
+      batch = await fetchGuarded(fresh)
       keys.push(...fresh)
       lists.push(...batch)
     }
     return { keys, lists }
-  }, [])
+  }, [fetchGuarded])
 
   /**
    * The rows a landing reads alone (`Landing.rows`), each put into its list
@@ -383,12 +512,16 @@ export function DataVersionProvider({
     const lists: BlockWithPlacement[][] = []
     if (reads.length === 0) return { keys, lists }
     const pairs = reads.flatMap(([key, ids]) => ids.map((id): [string, string] => [key, id]))
+    const sentAt = editSeq.current
     const fresh = await fetchRowsRef.current(pairs)
     const read = new Map<string, BlockWithPlacement | null>()
     pairs.forEach(([key, id], i) => read.set(`${key} ${id}`, fresh[i] ?? null))
+    // A list an edit made at the key changed while its rows were read is
+    // read whole, and brought up to the edit (P4).
+    const edited = new Set(edits.current.filter((e) => e.seq > sentAt).flatMap((e) => e.keys))
     const whole: string[] = []
     for (const [key, ids] of reads) {
-      if (ids.some((id) => read.get(`${key} ${id}`) === null)) {
+      if (edited.has(key) || ids.some((id) => read.get(`${key} ${id}`) === null)) {
         whole.push(key)
         continue
       }
@@ -403,10 +536,65 @@ export function DataVersionProvider({
     }
     if (whole.length > 0) {
       keys.push(...whole)
-      lists.push(...(await fetchRef.current(whole.map(parentOfKey))))
+      lists.push(...(await fetchGuarded(whole.map(parentOfKey))))
     }
     return { keys, lists }
-  }, [])
+  }, [fetchGuarded])
+
+  /**
+   * Read `keys` in one call per level, and the rows `rows` names alone,
+   * hand every list to its hooks in one notification with `toNotify`, then
+   * `afterNotify`. `global`: every topic moves, a refresh of everything.
+   */
+  /**
+   * Hand `lists` to their hooks in one notification with `toNotify`, then
+   * `afterNotify`: every list stashed for the version its hook will read
+   * once notified, so React renders them in one commit. A new row's list
+   * isn't notified: its hook mounts in that commit, at the version it has
+   * now. Rows come and go, and travel, where `landing` says.
+   */
+  const landLists = useCallback((
+    fetched: readonly string[],
+    lists: readonly BlockWithPlacement[][],
+    toNotify: readonly string[],
+    afterNotify: (() => void) | undefined,
+    landing: { global: boolean; travel: boolean; still: readonly string[]; swapped: readonly SwappedPlacement[] },
+    scopeAt: string | null,
+  ) => {
+    const notified = new Set(toNotify)
+    const at = ++bumpCount.current
+    // Rows come and go only where they travel.
+    if (landing.global || landing.travel) {
+      presence.current = { ...rowPresence(shown.current, fetched, lists as BlockWithPlacement[][], new Set(landing.still), landing.swapped), at }
+      // Every row's layout snapshot, taken now, while the DOM still shows
+      // the lists as they were: a row that moves morphs from this box
+      // (lib/row-layout-group.ts).
+      snapshotRowLayouts()
+    }
+    fetched.forEach((key, i) => {
+      awaiting.current.delete(key)
+      stashes.current.set(key, {
+        items: lists[i]!,
+        version: getVersion(CHILDREN_PREFIX + key) + (landing.global || notified.has(CHILDREN_PREFIX + key) ? 1 : 0),
+        kind: 'bump',
+        at,
+        scope: scopeAt,
+      })
+    })
+    notify([...toNotify])
+    afterNotify?.()
+    // A notified update renders, and its effects run, before the next
+    // task, so a stash no hook kept by then belongs to a list that went
+    // away. Left, a later mount of that parent would read it stale. A
+    // later bump's stash for the same list stays.
+    setTimeout(() => {
+      for (const key of fetched) {
+        const s = stashes.current.get(key)
+        if (s?.kind === 'bump' && s.at === at) stashes.current.delete(key)
+      }
+      if (presence.current?.at === at) presence.current = null
+    }, 0)
+  }, [getVersion, notify])
 
   /**
    * Read `keys` in one call per level, and the rows `rows` names alone,
@@ -435,9 +623,6 @@ export function DataVersionProvider({
       }
     }
     for (const key of reading) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
-    // Each list is stashed for the version its notification leaves: a list
-    // a change set names off screen, read as a new row's, moves too.
-    const notified = new Set(toNotify)
     // The version of a node's history the lists are read from (`Stash.scope`).
     const scopeAt = historyScope()
     Promise.all([keys.length === 0 ? { keys: [], lists: [] } : fetchWithNewRows(keys), readRows(rows)]).then(
@@ -445,42 +630,25 @@ export function DataVersionProvider({
     ).then(
       ({ keys: fetched, lists }) => {
         settle()
-        // Every list is stashed for the version its hook will read once
-        // notified, then all are notified in one go, so React renders them
-        // in one commit. A new row's list isn't notified: its hook mounts
-        // in that commit, at the version it has now.
-        const at = ++bumpCount.current
-        // Rows come and go only where they travel.
-        if (landing.global || landing.travel) {
-          presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(landing.still), landing.swapped), at }
-          // Every row's layout snapshot, taken now, while the DOM still shows
-          // the lists as they were: a row that moves morphs from this box
-          // (lib/row-layout-group.ts).
-          snapshotRowLayouts()
-        }
+        // A list read back as it shows lands nothing: an edit the window
+        // made at the key, confirmed (P4), or a change set that named a list
+        // its writes left as it was. Its hooks hear nothing, and with no
+        // list changed, no row travels.
+        const landKeys: string[] = []
+        const landRows: BlockWithPlacement[][] = []
+        const quiet = new Set<string>()
         fetched.forEach((key, i) => {
-          awaiting.current.delete(key)
-          stashes.current.set(key, {
-            items: lists[i]!,
-            version: getVersion(CHILDREN_PREFIX + key) + (landing.global || notified.has(CHILDREN_PREFIX + key) ? 1 : 0),
-            kind: 'bump',
-            at,
-            scope: scopeAt,
-          })
-        })
-        notify(toNotify)
-        afterNotify?.()
-        // A notified update renders, and its effects run, before the next
-        // task, so a stash no hook kept by then belongs to a list that went
-        // away. Left, a later mount of that parent would read it stale. A
-        // later bump's stash for the same list stays.
-        setTimeout(() => {
-          for (const key of fetched) {
-            const s = stashes.current.get(key)
-            if (s?.kind === 'bump' && s.at === at) stashes.current.delete(key)
+          const was = shownRows.current.get(key)
+          if (!landing.global && was !== undefined && mountedLists.current.has(key) && keepUnchangedRows(was, lists[i]!) === was) {
+            awaiting.current.delete(key)
+            quiet.add(CHILDREN_PREFIX + key)
+            return
           }
-          if (presence.current?.at === at) presence.current = null
-        }, 0)
+          landKeys.push(key)
+          landRows.push(lists[i]!)
+        })
+        const topics = toNotify.filter((t) => !quiet.has(t) && !(t === ROW_TRAVEL_TOPIC && landKeys.length === 0))
+        landLists(landKeys, landRows, topics, afterNotify, landing, scopeAt)
         shownCheck.landed(landing.seqs)
       },
       (err: unknown) => {
@@ -492,7 +660,7 @@ export function DataVersionProvider({
         shownCheck.landed(landing.seqs)
       },
     )
-  }, [getVersion, notify, fetchWithNewRows, readRows])
+  }, [notify, fetchWithNewRows, readRows, landLists])
 
   /** What the window shows, as the map reads it (`lib/land-changes.ts`). */
   const onScreen = useCallback((): OnScreen => {
@@ -548,6 +716,13 @@ export function DataVersionProvider({
     if (caller.others.length > 0) notify(caller.others)
     const afterNotify = caller.after.length === 0 ? undefined : () => caller.after.forEach((fn) => fn())
     const changes = mergeChanges(sets)
+    // A list read ahead for the caret is dropped when a change set names it,
+    // or one of its rows: the next settle reads it again (P4).
+    if (aheads.current.size > 0) {
+      for (const [key, ahead] of aheads.current) {
+        if (changes.all || changes.lists.has(key) || ahead.rows.some((row) => changes.blocks.has(row.block.id))) aheads.current.delete(key)
+      }
+    }
     // A list read ahead whose rows link to a node retagged, trashed or
     // restored draws the tags it had: it is read again when it mounts.
     const relinked = relinkedBy(changes)
@@ -651,16 +826,6 @@ export function DataVersionProvider({
     pause.current = setTimeout(fire, ms)
   }, [land])
 
-  // Expose the landing to the service-layer bridge so non-React code can
-  // land edits and change sets too. Runs once per Provider mount.
-  useEffect(() => {
-    setBumpBridge({ bump, hear, notify })
-    return () => {
-      setBumpBridge(null)
-      clearPauses()
-    }
-  }, [bump, hear, notify, clearPauses])
-
   const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[], options?: PrimeOptions) => {
     const version = getVersion(CHILDREN_PREFIX + parentKey)
     if (options?.readAt !== undefined && options.readAt !== version) return
@@ -716,11 +881,17 @@ export function DataVersionProvider({
       const n = (counts.get(parentKey) ?? 1) - 1
       if (n <= 0) {
         counts.delete(parentKey)
-        shown.current.delete(parentKey)
-        shownBlocks.current.delete(parentKey)
-        shownLinks.current.delete(parentKey)
-        shownRows.current.delete(parentKey)
-        byRowLists.current.delete(parentKey)
+        // A list that mounts again in the same commit (a moved row's, under
+        // its new parent) said what it shows in its layout effect, before
+        // this cleanup ran: it keeps it.
+        queueMicrotask(() => {
+          if (counts.has(parentKey)) return
+          shown.current.delete(parentKey)
+          shownBlocks.current.delete(parentKey)
+          shownLinks.current.delete(parentKey)
+          shownRows.current.delete(parentKey)
+          byRowLists.current.delete(parentKey)
+        })
       } else counts.set(parentKey, n)
     }
   }, [])
@@ -759,6 +930,121 @@ export function DataVersionProvider({
 
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
+  const heldList = useCallback((parentKey: string) => {
+    if (mountedLists.current.has(parentKey)) return shownRows.current.get(parentKey)
+    const ahead = aheads.current.get(parentKey)
+    return ahead !== undefined && ahead.version === getVersion(CHILDREN_PREFIX + parentKey) ? ahead.rows : undefined
+  }, [getVersion])
+
+  const readAheadAround = useCallback((parentKey: string, placementId: string) => {
+    const list = shownRows.current.get(parentKey)
+    const at = list?.findIndex((row) => row.placement.id === placementId) ?? -1
+    if (list === undefined || at === -1) return
+    const keys = [list[at - 1], list[at]]
+      .filter((row): row is BlockWithPlacement => {
+        const n = row?.facts?.children ?? 0
+        return row !== undefined && n > 0 && n <= READ_AHEAD_CAP && heldList(row.block.id) === undefined
+      })
+      .map((row) => row.block.id)
+    if (keys.length === 0) return
+    const versions = keys.map((key) => getVersion(CHILDREN_PREFIX + key))
+    fetchGuarded(keys).then(
+      (lists) => keys.forEach((key, i) => {
+        if (getVersion(CHILDREN_PREFIX + key) === versions[i]) aheads.current.set(key, { rows: lists[i]!, version: versions[i]! })
+      }),
+      () => {},
+    )
+  }, [getVersion, heldList, fetchGuarded])
+
+  const landEdit = useCallback((
+    ops: readonly OutlineOp[],
+    extra: ReadonlyMap<string, readonly BlockWithPlacement[]> = new Map(),
+    options: EditLanding = {},
+  ): number | null => {
+    // A version of History in view reads from the version: nothing is edited there.
+    if (historyScope() !== null) return null
+    const held = new Map<string, readonly BlockWithPlacement[]>()
+    for (const [key, rows] of shownRows.current) if (mountedLists.current.has(key)) held.set(key, rows)
+    for (const [key, rows] of extra) if (!held.has(key)) held.set(key, rows)
+    for (const key of aheads.current.keys()) {
+      const rows = heldList(key)
+      if (rows !== undefined && !held.has(key)) held.set(key, rows)
+    }
+    // A row under its own subtree is the main process's to refuse.
+    if (movesInsideItself(held, ops)) return null
+    const changed = applyOutlineOps(held, ops)
+    if (changed.size === 0) return null
+    const live = options.live
+    if (live !== undefined) {
+      for (const [key, rows] of changed) {
+        if (!rows.some((row) => row.block.id === live.blockId && row.block.content !== live.content)) continue
+        changed.set(key, rows.map((row) => (row.block.id === live.blockId ? { ...row, block: { ...row.block, content: live.content } } : row)))
+      }
+    }
+    // A moved row mounts again under its new parent, and its open lists with
+    // it: they mount full, as they were.
+    const under = new Set<string>()
+    const walk = (key: string) => {
+      const rows = held.get(key)
+      if (rows === undefined || under.has(key)) return
+      under.add(key)
+      for (const row of rows) walk(row.block.id)
+    }
+    for (const op of ops) if (op.kind === 'move') walk(op.blockId)
+    for (const key of [...under, ...(options.keep ?? [])]) {
+      const rows = held.get(key)
+      if (!changed.has(key) && rows !== undefined) changed.set(key, [...rows])
+    }
+    const seq = ++editSeq.current
+    const keys = [...changed.keys()]
+    edits.current.push({ seq, ops, keys, rows: rowsMovedBy(held, ops), settled: false })
+    // A list read ahead that the edit opens is stashed with it, and mounts.
+    for (const key of keys) aheads.current.delete(key)
+    landLists(
+      keys,
+      keys.map((key) => changed.get(key)!),
+      [...keys.map((key) => CHILDREN_PREFIX + key), ROW_TRAVEL_TOPIC],
+      undefined,
+      { global: false, travel: true, still: options.still ?? [], swapped: options.swapped ?? [] },
+      null,
+    )
+    return seq
+  }, [landLists, heldList])
+
+  const settleEdit = useCallback((seq: number, ok: boolean) => {
+    const made = edits.current.find((e) => e.seq === seq)
+    if (made === undefined) return
+    made.settled = true
+    if (!ok) {
+      // Refused: no read is brought up to it, and its lists read again put
+      // its rows back where the main process keeps them.
+      edits.current = edits.current.filter((e) => e !== made)
+      bump(made.keys.map((key) => CHILDREN_PREFIX + key))
+    }
+    sweepEdits()
+  }, [bump, sweepEdits])
+
+  const readList = useCallback(
+    (parentId: string | null) =>
+      guardedRead([parentId ?? 'null'], () => localDataService.getChildren(parentId).then((rows) => [rows])).then((lists) => lists[0] ?? []),
+    [guardedRead],
+  )
+
+  const shownList = useCallback(
+    (parentKey: string) => (mountedLists.current.has(parentKey) ? shownRows.current.get(parentKey) : undefined),
+    [],
+  )
+
+  // Expose the landing to the service-layer bridge so non-React code can
+  // land edits and change sets too. Runs once per Provider mount.
+  useEffect(() => {
+    setBumpBridge({ bump, hear, notify, landEdit, settleEdit })
+    return () => {
+      setBumpBridge(null)
+      clearPauses()
+    }
+  }, [bump, hear, notify, landEdit, settleEdit, clearPauses])
+
   return (
     <DataVersionContext.Provider value={{
       subscribe,
@@ -775,6 +1061,12 @@ export function DataVersionProvider({
       isArriving,
       isLeaving,
       isRefreshing,
+      landEdit,
+      settleEdit,
+      readList,
+      shownList,
+      heldList,
+      readAheadAround,
     }}>
       {children}
     </DataVersionContext.Provider>
@@ -872,6 +1164,8 @@ export function useDataVersion() {
     bump: ctx.bump,
     refreshEverything: ctx.refreshEverything,
     primeChildren: ctx.primeChildren,
+    shownList: ctx.shownList,
+    heldList: ctx.heldList,
   }
 }
 

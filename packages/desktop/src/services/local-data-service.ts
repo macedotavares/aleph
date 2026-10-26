@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ClearedTemplateMark, Clipping, OutlineEdit, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -142,6 +142,8 @@ export interface LocalDataService {
     /** Only history replay sets this: undo of a move out of the Library. */
     restoringLibrary?: boolean,
   ): Promise<Placement>
+  /** A row's gesture as the window made it at the key (P4): one transaction, refused whole. */
+  applyOutlineEdit(edit: OutlineEdit): Promise<void>
   getBlockReferences(
     blockId: string,
     mentionsLimit: number, mentionsOffset: number,
@@ -439,6 +441,7 @@ class ElectronLocalDataService implements LocalDataService {
   ) {
     return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)
   }
+  applyOutlineEdit(edit: OutlineEdit) { return ipc.applyOutlineEdit(edit) }
   getBlockReferences(
     blockId: string,
     mentionsLimit: number, mentionsOffset: number,

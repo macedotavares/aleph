@@ -7,7 +7,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, type NoterPlace } from '@aleph/shared'
+import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, type NoterPlace } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -27,6 +27,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useIsCalendarBlock } from '../hooks/useIsCalendarBlock.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
+import { editAtKey, wrapperFor } from '../services/outline-edit.js'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { isDrawnTemplate, tagSlotKind, withTagSlots } from '../lib/tag-slots.js'
@@ -501,7 +502,19 @@ function OutlineItemRow({
   // `rereadRow`; set once it exists.
   const rereadRowRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
-  const { bump } = useDataVersion()
+  const { bump, shownList, heldList } = useDataVersion()
+  // A gesture this row makes at its key, from the lists the window shows
+  // (P4, docs/plans/p4-instant-row-move.md): a row of the outline. A tag's
+  // row on the Tags page, the rows of a tag's subtree there, and Properties'
+  // definitions keep the main process's way (your answer of 2026-10-26).
+  const atKeyRow =
+    !readOnly &&
+    !isTagBlock &&
+    tagContext == null &&
+    parentKind == null &&
+    parentBlockId !== PROPERTIES_BLOCK_ID &&
+    !ancestorIds.includes(PROPERTIES_BLOCK_ID) &&
+    !ancestorIds.includes(TAGS_BLOCK_ID)
   const { ensureExpanded, isCollapsed: isCollapsedKey, toggleCollapsed: toggleCollapsedKey } = useCollapseContext()
   useEffect(() => {
     if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
@@ -1411,12 +1424,26 @@ function OutlineItemRow({
     // The row remounts under its new parent; the caret goes back to this
     // column (SPEC §11.3).
     const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
+    // Under the row shown above: in a sorted or grouped list, that is the
+    // view's, which your order may put anywhere.
+    const prevSibling = viewPrev !== undefined ? viewPrev : siblings[selfIndex - 1]
+    if (!prevSibling) { ringRowBell(divRef.current); return } // first row — nowhere to indent into
+    // At the key, from what the window shows (P4): the row above opens, with
+    // its rows, and the row goes last under it. Under a clone the row stays
+    // local: the clone becomes a wrapper first (the clone rule,
+    // docs/plans/library-home-clones.md, D4), made here.
+    const wrapper = prevSibling.isClone === true ? wrapperFor(prevSibling) : undefined
+    const made = atKeyRow ? indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id) ?? null, wrapper) : null
+    const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
+    if (made !== null && editAtKey({ label: 'tab-indent', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
+      ensureExpanded(prevSibling.placement.id)
+      // forcePendingFocus, not requestFocus: the block unmounts from this
+      // parent and remounts under the row above.
+      ctx.forcePendingFocus(item.block.id, caretCol)
+      return
+    }
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
-      // Under the row shown above: in a sorted or grouped list, that is the
-      // view's, which your order may put anywhere.
-      const prevSibling = viewPrev !== undefined ? viewPrev : siblings[selfIndex - 1]
-      if (!prevSibling) { ringRowBell(divRef.current); return } // first row — nowhere to indent into
       // Indented under a clone, the row stays local: the clone becomes a
       // wrapper first (the clone rule, docs/plans/library-home-clones.md,
       // D4), so the row doesn't appear under every place of the node.
@@ -1470,7 +1497,7 @@ function OutlineItemRow({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural, isTagBlock])
+  }, [rowKey, item, siblings, selfIndex, viewPrev, parentBlockId, ctx, bump, ensureExpanded, decoration.structural, isTagBlock, atKeyRow, heldList])
 
   const handleShiftTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -1494,6 +1521,21 @@ function OutlineItemRow({
       // row stays, and rings.
       if (!grandparentBlockId) { ringRowBell(divRef.current); return }
       if (parentIsCalendarBlock) { ringRowBell(divRef.current); return } // can't escape a calendar block
+      // At the key, from what the window shows (P4): right after its parent,
+      // in the list that shows the parent. A wrapper the row leaves empty
+      // becomes a clone of its node, the main process's way.
+      const grandparentRows = atKeyRow ? shownList(grandparentBlockId) : undefined
+      const parentRow = grandparentRows?.find((r) => r.placement.id === parentPlacementId)
+      if (grandparentRows !== undefined && parentRow !== undefined) {
+        const emptiesWrapper = siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null
+        const made = outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper)
+        const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
+        if (made !== null && editAtKey({ label: 'shift-tab', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
+          // Same reasoning as handleTab: block remounts under new parent.
+          ctx.forcePendingFocus(item.block.id, caretCol)
+          return
+        }
+      }
       // Find where the current parent sits in the grandparent's children list
       // so we can insert this block immediately after it.
       const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -1525,7 +1567,7 @@ function OutlineItemRow({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement?.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural])
+  }, [rowKey, item, siblings, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural, atKeyRow, shownList])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab

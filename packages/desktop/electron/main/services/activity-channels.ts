@@ -250,6 +250,20 @@ export const CHANNELS: Record<string, ChannelUse> = {
   create_placement: { target: x => ({ block: str(x['blockId']), parent: str(x['parentId']) }) },
   move_placement: placed('placementId', x => ({ to: x['newParentId'] })),
   remove_placement: placed('placementId'),
+  // A row's gesture made at the key (P4): its first op's row, where it stood
+  // and where it went, and the kinds of its ops.
+  apply_outline_edit: {
+    target: x => {
+      const ops = field(x['edit'], 'ops')
+      const all = Array.isArray(ops) ? ops : []
+      const first: unknown = all[0]
+      return {
+        block: str(field(first, 'blockId')),
+        parent: str(field(field(first, 'from'), 'parentId')),
+        detail: { ops: all.map(o => field(o, 'kind')), to: field(field(first, 'to'), 'parentId') },
+      }
+    },
+  },
   delete_rendering: placed('placementId'),
   dissolve_library_node: on('blockId'),
   undissolve_library_node: RECEIPT,

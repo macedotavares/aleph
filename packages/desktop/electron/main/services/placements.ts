@@ -1217,8 +1217,16 @@ export function convertToClone(
  * Inverse: `convertToClone(W.placement, X)` — collapses the empty
  * wrapper back into a placement of X. The history layer uses this for undo.
  */
-export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWithPlacement {
-  const now = nowMs()
+export function reifyPlacementToWrapper(
+  ctx: Ctx,
+  placementId: string,
+  /**
+   * The wrapper's id and the time it is made, when the window made them: a
+   * Tab at the key shows the wrapper before the main process answers (P4).
+   */
+  given: { wrapperId?: string; at?: number } = {},
+): BlockWithPlacement {
+  const now = given.at ?? nowMs()
 
   // 1. Read placement coords and the canonical block it currently points at.
   // Preserve is_reference across the swap — the row is still semantically a
@@ -1288,7 +1296,7 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
 
   // 3. Insert the wrapper block W. created_at and updated_at are the same
   // instant, so `now` is bound twice.
-  const wrapperId = randomUUID()
+  const wrapperId = given.wrapperId ?? randomUUID()
   ctx.db
     .prepare(
       'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) ' +

@@ -19,7 +19,7 @@ interface CachedChildren {
 export function useChildren(parentId: string | null, enabled = true) {
   const key = parentId ?? 'null'
   const version = useTopicVersion(enabled ? `children:${key}` : IDLE_TOPIC)
-  const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing } = useContext(DataVersionContext)
+  const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing, readList } = useContext(DataVersionContext)
   // Items are tagged with the parentId they belong to so a render where
   // `parentId` has just changed doesn't leak the previous parent's
   // children for one frame. That stale frame caused the hoist morph to
@@ -49,15 +49,16 @@ export function useChildren(parentId: string | null, enabled = true) {
     // notification runs this effect again, with the rows.
     if (isRefreshing(key)) return
     // A fetch overtaken by a newer version, or by a stash, is dropped: it may
-    // have been read before the write that bumped this list.
+    // have been read before the write that bumped this list. An edit made at
+    // the key while it read is applied to it (P4, `readList`).
     let current = true
-    localDataService.getChildren(parentId).then((children) => {
+    readList(parentId).then((children) => {
       if (current) setCached({ parentId, items: children })
     })
     return () => { current = false }
     // `stashed` is read for `version`, so the two change together.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, parentId, version, keptChildren, isRefreshing, enabled])
+  }, [key, parentId, version, keptChildren, isRefreshing, enabled, readList])
 
   const isCurrent = enabled && (stashed !== undefined || cached.parentId === parentId)
   const fetched = stashed ?? (isCurrent ? cached.items : NONE)

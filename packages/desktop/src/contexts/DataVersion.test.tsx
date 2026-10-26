@@ -6,7 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
-import { DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
+import { useContext } from 'react'
+import { DataVersionContext, DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setHistoryScope } from '../lib/history-scope.js'
@@ -285,3 +286,110 @@ describe('a change set lands on what the window shows', () => {
     expect(fetchLists).not.toHaveBeenCalled()
   })
 })
+
+// P4's edits (docs/plans/p4-instant-row-move.md): a gesture the window makes
+// at the key lands its lists from what the window shows, in one render, with
+// no read; a read sent before it is brought up to it; a refusal reads the
+// lists again; and the confirming landing, reading the lists back as they
+// show, lands nothing.
+describe('an edit made at the key', () => {
+  // Rows with their places, so an edit can move them.
+  const placed = (parentId: string, ids: string[]) =>
+    ids.map((id, i) => ({ block: { id, content: id, kind: null }, placement: { id: `p-${id}`, blockId: id, parentId, position: `a${i}` } }) as unknown as BlockWithPlacement)
+  let lists: Record<string, BlockWithPlacement[]>
+
+  function mountEdits(fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => lists[p ?? 'null'] ?? []))) {
+    getChildren.mockImplementation(async (id) => lists[id ?? 'null'] ?? [])
+    const seen: string[] = []
+    const api: { ctx: ReturnType<typeof useEditApi> | null } = { ctx: null }
+    function Probe() {
+      const a = useChildren('a')
+      const b = useChildren('b')
+      api.ctx = useEditApi()
+      seen.push(`${shown(a.items)}|${shown(b.items)}`)
+      return null
+    }
+    render(<DataVersionProvider fetchLists={fetchLists} answered={() => 0}><Probe /></DataVersionProvider>)
+    return { fetchLists, seen, api }
+  }
+
+  /** y moves from a to b, at the key. */
+  const moveY = { kind: 'move' as const, placementId: 'p-y', blockId: 'y', from: { parentId: 'a', position: 'a1' }, to: { parentId: 'b', position: 'a0' } }
+
+  beforeEach(() => {
+    lists = { a: placed('a', ['x', 'y']), b: [] }
+  })
+
+  it('lands in one render, before anything is read', async () => {
+    const { fetchLists, seen, api } = mountEdits()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    fetchLists.mockClear()
+    getChildren.mockClear()
+    seen.length = 0
+    let seq: number | null = null
+    act(() => { seq = api.ctx!.landEdit([moveY]) })
+    expect(seq).not.toBeNull()
+    // The render the key causes shows the move; the hooks keeping their rows
+    // after it render the same.
+    expect(seen[0]).toBe('x|y')
+    expect(seen.filter((s) => s !== 'x|y')).toEqual([])
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(getChildren).not.toHaveBeenCalled()
+  })
+
+  it('brings a read sent before it up to it, so the row stays where the edit put it', async () => {
+    const gate: { open: () => void } = { open: () => {} }
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => {
+      // Read now, from before the edit; answered once the gate opens.
+      const read = parentIds.map((p) => lists[p ?? 'null'] ?? [])
+      await new Promise<void>((resolve) => { gate.open = resolve })
+      return read
+    })
+    const { seen, api } = mountEdits(fetchLists)
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    // A landing starts reading both lists...
+    act(() => api.ctx!.bump(['children:a', 'children:b']))
+    await waitFor(() => expect(fetchLists).toHaveBeenCalled())
+    // ...the edit lands meanwhile...
+    act(() => { api.ctx!.landEdit([moveY]) })
+    expect(seen.at(-1)).toBe('x|y')
+    // ...and the read, answered with the lists from before, keeps it.
+    seen.length = 0
+    await act(async () => { gate.open() })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(seen.filter((s) => s !== 'x|y')).toEqual([])
+  })
+
+  it('puts the row back when the main process refuses it', async () => {
+    const { seen, api } = mountEdits()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    let seq = 0
+    act(() => { seq = api.ctx!.landEdit([moveY])! })
+    expect(seen.at(-1)).toBe('x|y')
+    // The main process still holds y under a.
+    await act(async () => { api.ctx!.settleEdit(seq, false) })
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+  })
+
+  it('lands nothing when its lists read back as they show', async () => {
+    const { fetchLists, seen, api } = mountEdits()
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    let seq = 0
+    act(() => { seq = api.ctx!.landEdit([moveY])! })
+    // The main process applied it: the lists read back as the window shows them.
+    lists = { a: [lists.a![0]!], b: [{ ...lists.a![1]!, placement: { ...lists.a![1]!.placement, parentId: 'b', position: 'a0' } }] }
+    act(() => api.ctx!.settleEdit(seq, true))
+    seen.length = 0
+    fetchLists.mockClear()
+    await act(async () => { api.ctx!.bump(['children:a', 'children:b']) })
+    await waitFor(() => expect(fetchLists).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 10))
+    expect(seen).toEqual([])
+  })
+})
+
+/** The edit side of the provider, for the tests above. */
+function useEditApi() {
+  const ctx = useContext(DataVersionContext)
+  return { landEdit: ctx.landEdit, settleEdit: ctx.settleEdit, bump: ctx.bump }
+}

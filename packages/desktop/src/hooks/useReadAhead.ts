@@ -1,0 +1,32 @@
+import { useContext, useEffect } from 'react'
+import { DataVersionContext } from '../contexts/DataVersion.js'
+
+// What the caret's row may need next (P4, docs/plans/p4-instant-row-move.md,
+// §7). When the caret settles in a row, the rows of a closed row above it,
+// which Tab opens, and of its own, which Shift+Enter, or Enter then Tab,
+// opens, are read ahead: those gestures then paint at the key too, where a
+// closed row's rows would otherwise come a round trip after it.
+
+/** After the caret's last move into a row: one read a pause, short enough for Enter then Tab. */
+const SETTLE_MS = 60
+
+/** Read ahead around the caret's row once it settles there. Mounted once, by the app. */
+export function useReadAhead(): void {
+  const { readAheadAround } = useContext(DataVersionContext)
+  useEffect(() => {
+    let timer = 0
+    const onFocus = (e: FocusEvent) => {
+      const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-placement-id]') : null
+      const placementId = row?.dataset.placementId
+      const parentKey = row?.dataset.parentBlockId
+      if (placementId === undefined || parentKey === undefined) return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => readAheadAround(parentKey, placementId), SETTLE_MS)
+    }
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      document.removeEventListener('focusin', onFocus)
+      window.clearTimeout(timer)
+    }
+  }, [readAheadAround])
+}

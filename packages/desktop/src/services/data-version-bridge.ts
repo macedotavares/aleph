@@ -11,7 +11,8 @@
 // bump waits here until the window has heard every change set the answers
 // it lands named.
 
-import type { ChangeSet } from '@aleph/shared'
+import type { BlockWithPlacement, ChangeSet, OutlineOp } from '@aleph/shared'
+import type { EditLanding } from '../contexts/DataVersion.js'
 
 type BumpFn = (topics?: string[]) => void
 
@@ -22,6 +23,10 @@ export interface LandingBridge {
   hear: (changes: ChangeSet, own: boolean) => void
   /** Notify topics, landing nothing: the writes' own signals for the search nodes. */
   notify: (topics: string[]) => void
+  /** An edit made at the key, landed now (P4, `DataVersion`'s `landEdit`): its number, or null. */
+  landEdit: (ops: readonly OutlineOp[], extra?: ReadonlyMap<string, readonly BlockWithPlacement[]>, options?: EditLanding) => number | null
+  /** The main process's answer to an edit made at the key. */
+  settleEdit: (seq: number, ok: boolean) => void
 }
 
 let bridge: LandingBridge | null = null
@@ -38,6 +43,20 @@ export function bridgeBump(topics?: string[]): void {
 /** Notify topics without landing anything. */
 export function bridgeNotify(topics: string[]): void {
   bridge?.notify(topics)
+}
+
+/** Land an edit made at the key (P4): its number, or null when no window shows what it changes. */
+export function bridgeLandEdit(
+  ops: readonly OutlineOp[],
+  extra?: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+  options?: EditLanding,
+): number | null {
+  return bridge?.landEdit(ops, extra, options) ?? null
+}
+
+/** The main process's answer to an edit made at the key. */
+export function bridgeSettleEdit(seq: number, ok: boolean): void {
+  bridge?.settleEdit(seq, ok)
 }
 
 // The last change set heard, and the bumps waiting for one not heard yet.

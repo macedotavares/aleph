@@ -13,6 +13,7 @@ import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
+import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
 import * as tagReplace from '../services/tag-replace.js'
 import * as related from '../services/related.js'
@@ -209,6 +210,8 @@ export const HANDLERS: Record<string, Handler> = {
       x['restoringLibrary'] === true,
     ),
   remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
+  // A row's gesture as the window made it at the key (P4): one transaction, refused whole.
+  apply_outline_edit: (c, x) => outlineEdit.applyOutlineEdit(c, a(x, 'edit')),
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),

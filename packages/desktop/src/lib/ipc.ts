@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ClearedTemplateMark, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ClearedTemplateMark, OutlineEdit, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -174,7 +174,12 @@ function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> 
   const atVersion = historyScope()
   // A past version's reads come from git, slower than the index's.
   if (atVersion !== null) return answered(window.aleph.invoke<T>(channel, { ...(args ?? {}), atVersion }))
-  return BATCHED.has(channel) ? send<T>(channel, args) : one<T>(channel, args)
+  if (BATCHED.has(channel)) return send<T>(channel, args)
+  // The reads made before it in this tick go first: calls reach the main
+  // process in the order made, so a read made before an edit never holds it
+  // (P4, `DataVersion`'s edits).
+  if (queued !== null) flush()
+  return one<T>(channel, args)
 }
 
 // What a call's writes changed reaches the window as change sets (EA6,
@@ -267,6 +272,8 @@ function send<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
 function flush(): void {
   const calls = queued ?? []
   queued = null
+  // Sent already, by a call that couldn't wait for the tick's end.
+  if (calls.length === 0) return
   if (calls.length === 1) {
     const only = calls[0]!
     one(only.channel, only.args).then(only.resolve, only.reject)
@@ -767,6 +774,14 @@ export async function movePlacement(
     undoingPromotion,
     restoringLibrary,
   })
+}
+
+/**
+ * A row's gesture as the window made it at the key (P4,
+ * docs/plans/p4-instant-row-move.md): one transaction, refused whole.
+ */
+export async function applyOutlineEdit(edit: OutlineEdit): Promise<void> {
+  return invoke<void>('apply_outline_edit', { edit })
 }
 
 // The Library files itself (O7, docs/plans/o7-home-and-library.md).

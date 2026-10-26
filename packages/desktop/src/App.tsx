@@ -61,6 +61,7 @@ import { SelectionToolbar } from './components/SelectionToolbar.js'
 import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
+import { useReadAhead } from './hooks/useReadAhead.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -893,6 +894,7 @@ export default function App() {
   useRowFocusLog()
   // A row's "Show in graph" for the palette, shortcuts and the toolbar.
   useGraphMembershipUpkeep()
+  useReadAhead()
 
   useEffect(() => {
     workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {

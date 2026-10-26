@@ -101,6 +101,36 @@ class HistoryStore {
   }
 
   /**
+   * A step made at the key (P4, docs/plans/p4-instant-row-move.md): its
+   * commands recorded before their writes return, with where the caret
+   * stood in `primaryBlockId`, as `batch` keeps it. Joins the open batch, if
+   * there is one. Returns the step, for `dropStep` should the main process
+   * refuse its edit; null when it joined another, which stays.
+   */
+  recordStep(label: string, commands: Command[], primaryBlockId: string | null): Batch | null {
+    if (commands.length === 0) return null
+    if (this.active) {
+      for (const command of commands) this.run(command, primaryBlockId)
+      return null
+    }
+    const batch: Batch = { label, commands, primaryBlockId }
+    const caret = caretIn(primaryBlockId)
+    if (caret !== null) batch.caretBefore = caret
+    this.pushBatch(batch)
+    return batch
+  }
+
+  /**
+   * A step whose edit the main process refused: gone from both stacks (P4).
+   * An edit made on top of it is refused in its turn, since it names the row
+   * where the refused one put it, and its step goes the same way.
+   */
+  dropStep(batch: Batch): void {
+    this.past = this.past.filter((b) => b !== batch)
+    this.future = this.future.filter((b) => b !== batch)
+  }
+
+  /**
    * What the typing just committed in `blockId` meant, as a command: a tag
    * row's new name is a rename of the tag. The typing's text change gives way
    * to it, so the two are one step; with no typing of that block on top,
