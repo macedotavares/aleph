@@ -28,6 +28,7 @@
     "crdt-measure": "tsx audit/crdt/measure.ts",
     "backlog": "tsx scripts/backlog.ts",
     "grow-workspace": "tsx scripts/grow-workspace.ts",
+    "kernel": "tsx scripts/assemble-kernel.ts",
     "related-eval": "tsx scripts/related-eval.ts",
     "trail-eval": "tsx scripts/trail-eval.ts",
     "fetch-model": "node scripts/fetch-model.mjs"
@@ -78,6 +79,7 @@
     "tsx": "^4.21.0",
     "typescript": "^5.4.0",
     "vite": "^7.3.6",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "wabt": "1.0.37"
   }
 }

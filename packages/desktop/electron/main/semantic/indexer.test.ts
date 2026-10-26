@@ -14,7 +14,7 @@ import { updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { trashBlock } from '../services/trash.js'
 import { runPass } from './indexer.js'
-import { VectorIndex, openVectorStore, type VectorStore } from './vector-store.js'
+import { VectorIndex, nearest, openVectorStore, type VectorStore } from './vector-store.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -106,6 +106,6 @@ describe('a pass of the semantic index', () => {
     const { embed } = fakeEmbedder()
     await runPass(ctx, store, index, embed)
     const [target] = await embed(['Receita de bacalhau com natas'])
-    expect(index.search(target!, 1)[0]!.blockId).toBe(OTHER)
+    expect(nearest(index, store, target!, 1)[0]!.blockId).toBe(OTHER)
   })
 })

@@ -1,71 +1,116 @@
-// The semantic index's vectors (docs/plans/s2-semantic-index.md): one per
-// block, as 32-bit floats, in `vectors.db` beside the workspace's index, a
-// file no rebuild touches. int8 cost granite-97m 0.013 MRR in S1's harness,
-// so the vectors stay whole: 1.5 KB a block. It is a cache, derived from
-// the index and the model: a different model or format empties it, and
-// nothing in it migrates.
+// The semantic index's vectors (docs/plans/s2-semantic-index.md; EA9,
+// docs/plans/ea9-semantic-index-by-change.md): one per block, in
+// `vectors.db` beside the workspace's index, a file no rebuild touches. Each
+// is kept twice: as int8 with one scale, which the worker holds and a search
+// scores, 388 bytes a block; and as float16, which a search reads back for
+// its best candidates to rank them as the float vectors would. On showoff's
+// vectors the int8 search alone keeps 95 to 97% of each top ten, and the
+// re-rank of its best 50 gives the float top ten exactly (2026-10-26). It
+// is a cache, derived from the index and the model: a different model or
+// format empties it, and nothing in it migrates.
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import type { SemanticHit } from '@aleph/shared'
+import { loadKernel, type DotKernel } from './kernel.js'
 
 /** Bumped when the table's shape changes; a mismatch starts the cache over. */
-const FORMAT = '1'
+const FORMAT = '2'
+
+/** A vector as the store keeps it: int8 with its scale for the search, float16 for the re-rank. */
+export interface EncodedVector {
+  q8: Int8Array
+  /** What one step of `q8` is worth: `v[k]` is about `q8[k] * scale`. */
+  scale: number
+  f16: Float16Array
+}
+
+/** A unit vector encoded: each component in steps of its largest over 127. */
+export function encodeVector(v: Float32Array): EncodedVector {
+  let max = 0
+  for (let k = 0; k < v.length; k++) max = Math.max(max, Math.abs(v[k]!))
+  const scale = max === 0 ? 1 : max / 127
+  const q8 = new Int8Array(v.length)
+  for (let k = 0; k < v.length; k++) q8[k] = Math.round(v[k]! / scale)
+  return { q8, scale, f16: Float16Array.from(v) }
+}
+
+export interface StoredVector {
+  blockId: string
+  /** The hash of the document text it was made from. */
+  hash: string
+  vector: EncodedVector
+}
 
 export interface VectorStore {
   /** The text hash each stored block's vector was made from. */
   hashes(): Map<string, string>
-  put(rows: ReadonlyArray<{ blockId: string; hash: string; vector: Float32Array }>): void
+  put(rows: readonly StoredVector[]): void
   remove(blockIds: readonly string[]): void
-  /** Every stored vector, for the index a worker searches. */
+  /** Every stored vector a search reads, into the index a worker searches. */
   loadInto(index: VectorIndex): void
+  /** The float16 vectors of `blockIds`, for a re-rank. */
+  exactOf(blockIds: readonly string[]): Map<string, Float16Array>
   close(): void
 }
+
+/** A typed array's bytes, for a BLOB. */
+const bytesOf = (a: Int8Array | Float16Array): Buffer => Buffer.from(a.buffer, a.byteOffset, a.byteLength)
 
 export function openVectorStore(path: string, model: { id: string; dimensions: number }): VectorStore {
   const db: Db = new Database(path)
   db.pragma('journal_mode = WAL')
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS vectors (
-      block_id  TEXT PRIMARY KEY,
-      text_hash TEXT NOT NULL,
-      vector    BLOB NOT NULL
-    );
-  `)
+  db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
   const meta = (key: string) =>
     (db.prepare('SELECT value FROM meta WHERE key = ?').pluck().get(key) as string | undefined) ?? null
   const stamp = { format: FORMAT, model: model.id, dimensions: String(model.dimensions) }
   if (Object.entries(stamp).some(([k, v]) => meta(k) !== v)) {
     db.transaction(() => {
-      db.exec('DELETE FROM vectors')
-      const set = db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)')
+      db.exec('DROP TABLE IF EXISTS vectors; DELETE FROM meta')
+      const set = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)')
       for (const [k, v] of Object.entries(stamp)) set.run(k, v)
     })()
   }
+  // `live`: whether a search reads it.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS vectors (
+      block_id  TEXT PRIMARY KEY,
+      text_hash TEXT NOT NULL,
+      live      INTEGER NOT NULL DEFAULT 1,
+      scale     REAL NOT NULL,
+      q8        BLOB NOT NULL,
+      f16       BLOB NOT NULL
+    );
+  `)
 
   const upsert = db.prepare(
-    'INSERT OR REPLACE INTO vectors (block_id, text_hash, vector) VALUES (?, ?, ?)',
+    'INSERT OR REPLACE INTO vectors (block_id, text_hash, live, scale, q8, f16) VALUES (?, ?, 1, ?, ?, ?)',
   )
   const del = db.prepare('DELETE FROM vectors WHERE block_id = ?')
+  const exact = db.prepare('SELECT block_id, f16 FROM vectors WHERE block_id IN (SELECT value FROM json_each(?))')
   return {
     hashes() {
       const rows = db.prepare('SELECT block_id, text_hash FROM vectors').all() as Array<{ block_id: string; text_hash: string }>
       return new Map(rows.map((r) => [r.block_id, r.text_hash]))
     },
-    put: db.transaction((rows: ReadonlyArray<{ blockId: string; hash: string; vector: Float32Array }>) => {
-      for (const r of rows) {
-        const v = r.vector
-        upsert.run(r.blockId, r.hash, Buffer.from(v.buffer, v.byteOffset, v.byteLength))
-      }
+    put: db.transaction((rows: readonly StoredVector[]) => {
+      for (const r of rows) upsert.run(r.blockId, r.hash, r.vector.scale, bytesOf(r.vector.q8), bytesOf(r.vector.f16))
     }),
     remove: db.transaction((ids: readonly string[]) => {
       for (const id of ids) del.run(id)
     }),
     loadInto(index) {
-      for (const r of db.prepare('SELECT block_id, vector FROM vectors').iterate() as Iterable<{ block_id: string; vector: Buffer }>) {
-        index.set(r.block_id, new Float32Array(r.vector.buffer.slice(r.vector.byteOffset, r.vector.byteOffset + r.vector.byteLength)))
+      const rows = db.prepare('SELECT block_id, scale, q8 FROM vectors WHERE live = 1').iterate() as Iterable<{ block_id: string; scale: number; q8: Buffer }>
+      for (const r of rows) index.set(r.block_id, new Int8Array(r.q8.buffer, r.q8.byteOffset, r.q8.byteLength), r.scale)
+    },
+    exactOf(ids) {
+      const out = new Map<string, Float16Array>()
+      if (ids.length === 0) return out
+      for (const r of exact.all(JSON.stringify(ids)) as Array<{ block_id: string; f16: Buffer }>) {
+        // A copy, aligned for two-byte reads.
+        out.set(r.block_id, new Float16Array(r.f16.buffer.slice(r.f16.byteOffset, r.f16.byteOffset + r.f16.byteLength)))
       }
+      return out
     },
     close() {
       db.close()
@@ -74,50 +119,58 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
 }
 
 /**
- * The vectors a worker searches, in one array: brute-force cosine over
- * 100,000 blocks of 384 dimensions takes tens of milliseconds.
+ * The vectors a worker searches: int8 rows in the kernel's memory, each
+ * padded to a multiple of 16 bytes, with a scale each. The last row moves
+ * into a deleted one's place, so the rows stay dense. After them in the
+ * memory sit a query and the rows' products, rewritten by each search.
  */
 export class VectorIndex {
+  private readonly kernel: DotKernel = loadKernel()
+  /** The bytes a row takes. */
+  private readonly stride: number
   private ids: string[] = []
   private slots = new Map<string, number>()
-  private data: Float32Array
-  private capacity: number
+  private scales = new Float32Array(0)
+  private capacity = 0
 
   constructor(readonly dimensions: number, capacity = 1024) {
-    this.capacity = capacity
-    this.data = new Float32Array(capacity * dimensions)
+    this.stride = Math.ceil(dimensions / 16) * 16
+    this.reserve(capacity)
   }
 
   get size(): number {
     return this.ids.length
   }
 
-  set(blockId: string, v: Float32Array): void {
+  /** A block's int8 vector and its scale, as `encodeVector` makes them. */
+  set(blockId: string, q8: Int8Array, scale: number): void {
     let slot = this.slots.get(blockId)
     if (slot === undefined) {
       slot = this.ids.length
-      if (slot >= this.capacity) this.grow()
+      if (slot >= this.capacity) this.reserve(this.capacity * 2)
       this.ids.push(blockId)
       this.slots.set(blockId, slot)
     }
-    this.data.set(v, slot * this.dimensions)
+    this.rows().set(q8.subarray(0, this.dimensions), slot * this.stride)
+    this.scales[slot] = scale
   }
 
-  /** A block's stored vector, or undefined when it has none. */
+  /** A block's stored vector, scaled back to floats, or undefined when it has none. */
   get(blockId: string): Float32Array | undefined {
     const slot = this.slots.get(blockId)
     if (slot === undefined) return undefined
-    return this.data.subarray(slot * this.dimensions, (slot + 1) * this.dimensions)
+    const scale = this.scales[slot]!
+    return Float32Array.from(this.rows().subarray(slot * this.stride, slot * this.stride + this.dimensions), (q) => q * scale)
   }
 
-  /** The last slot moves into the freed one, so the array stays dense. */
   delete(blockId: string): void {
     const slot = this.slots.get(blockId)
     if (slot === undefined) return
     const last = this.ids.length - 1
     if (slot !== last) {
       const moved = this.ids[last]!
-      this.data.copyWithin(slot * this.dimensions, last * this.dimensions, (last + 1) * this.dimensions)
+      this.rows().copyWithin(slot * this.stride, last * this.stride, (last + 1) * this.stride)
+      this.scales[slot] = this.scales[last]!
       this.ids[slot] = moved
       this.slots.set(moved, slot)
     }
@@ -125,31 +178,133 @@ export class VectorIndex {
     this.slots.delete(blockId)
   }
 
-  /** The `limit` blocks closest to `query`, a unit vector, closest first; `keep` narrows the blocks read. */
-  search(query: Float32Array, limit: number, keep?: (blockId: string) => boolean): SemanticHit[] {
-    const d = this.dimensions
-    const top: SemanticHit[] = []
-    let floor = -Infinity
-    for (let i = 0; i < this.ids.length; i++) {
-      if (keep !== undefined && !keep(this.ids[i]!)) continue
-      let score = 0
-      const at = i * d
-      for (let k = 0; k < d; k++) score += this.data[at + k]! * query[k]!
-      if (top.length === limit && score <= floor) continue
-      top.push({ blockId: this.ids[i]!, score })
-      if (top.length > limit) {
-        top.sort((a, b) => b.score - a.score)
-        top.length = limit
+  /**
+   * The `count` blocks closest to `query`, a unit vector, by their int8
+   * vectors, closest first: the candidates a re-rank reads (`nearest`).
+   * `within` keeps the search to those blocks.
+   */
+  candidates(query: Float32Array, count: number, within?: ReadonlySet<string>): SemanticHit[] {
+    const n = this.ids.length
+    if (n === 0 || count <= 0) return []
+    const { memory, relaxed } = this.kernel
+    const queryAt = this.capacity * this.stride
+    const outAt = queryAt + this.stride
+    // The query in the kernel's steps: seven bits for the relaxed build.
+    let max = 0
+    for (let k = 0; k < this.dimensions; k++) max = Math.max(max, Math.abs(query[k]!))
+    const queryScale = max === 0 ? 1 : max / (relaxed ? 63 : 127)
+    const q = new Int8Array(memory.buffer, queryAt, this.stride).fill(0)
+    for (let k = 0; k < this.dimensions; k++) q[k] = Math.round(query[k]! / queryScale)
+    const best = new Best(Math.min(count, n))
+    if (within === undefined) {
+      this.kernel.dots(0, n, this.stride, queryAt, outAt)
+      const out = new Int32Array(memory.buffer, outAt, n)
+      for (let i = 0; i < n; i++) best.offer(i, out[i]! * this.scales[i]! * queryScale)
+    } else {
+      // A few blocks, scored here.
+      const rows = this.rows()
+      for (const id of within) {
+        const slot = this.slots.get(id)
+        if (slot === undefined) continue
+        let dot = 0
+        for (let k = 0, at = slot * this.stride; k < this.dimensions; k++) dot += rows[at + k]! * q[k]!
+        best.offer(slot, dot * this.scales[slot]! * queryScale)
       }
-      if (top.length === limit) floor = Math.min(...top.map((h) => h.score))
     }
-    return top.sort((a, b) => b.score - a.score)
+    return best.sorted().map(([slot, score]) => ({ blockId: this.ids[slot]!, score }))
   }
 
-  private grow(): void {
-    this.capacity *= 2
-    const data = new Float32Array(this.capacity * this.dimensions)
-    data.set(this.data)
-    this.data = data
+  private rows(): Int8Array {
+    return new Int8Array(this.kernel.memory.buffer, 0, this.capacity * this.stride)
   }
+
+  /** Room for `capacity` rows, a query and the rows' products; the rows keep their place. */
+  private reserve(capacity: number): void {
+    const need = capacity * (this.stride + 4) + this.stride
+    const have = this.kernel.memory.buffer.byteLength
+    if (need > have) this.kernel.memory.grow(Math.ceil((need - have) / 65536))
+    // The new rows' bytes held the last query and products: their padding is read.
+    new Int8Array(this.kernel.memory.buffer, this.capacity * this.stride, (capacity - this.capacity) * this.stride).fill(0)
+    const scales = new Float32Array(capacity)
+    scales.set(this.scales.subarray(0, this.ids.length))
+    this.scales = scales
+    this.capacity = capacity
+  }
+}
+
+/** The best `k` of the scores offered: a min-heap, its root the worst kept. */
+class Best {
+  private readonly slots: Int32Array
+  private readonly scores: Float64Array
+  private size = 0
+
+  constructor(private readonly k: number) {
+    this.slots = new Int32Array(k)
+    this.scores = new Float64Array(k)
+  }
+
+  offer(slot: number, score: number): void {
+    if (this.size < this.k) {
+      let i = this.size++
+      while (i > 0) {
+        const parent = (i - 1) >> 1
+        if (this.scores[parent]! <= score) break
+        this.scores[i] = this.scores[parent]!
+        this.slots[i] = this.slots[parent]!
+        i = parent
+      }
+      this.scores[i] = score
+      this.slots[i] = slot
+      return
+    }
+    if (score <= this.scores[0]!) return
+    let i = 0
+    for (;;) {
+      const left = 2 * i + 1
+      if (left >= this.k) break
+      const right = left + 1
+      const child = right < this.k && this.scores[right]! < this.scores[left]! ? right : left
+      if (this.scores[child]! >= score) break
+      this.scores[i] = this.scores[child]!
+      this.slots[i] = this.slots[child]!
+      i = child
+    }
+    this.scores[i] = score
+    this.slots[i] = slot
+  }
+
+  /** The kept, best first; equal scores by slot. */
+  sorted(): Array<[slot: number, score: number]> {
+    const out: Array<[number, number]> = []
+    for (let i = 0; i < this.size; i++) out.push([this.slots[i]!, this.scores[i]!])
+    return out.sort((a, b) => b[1] - a[1] || a[0] - b[0])
+  }
+}
+
+/** The candidates a re-rank reads: 40 past the ask, and twice the ask past 40. */
+const poolFor = (limit: number): number => limit + Math.max(40, limit)
+
+/**
+ * The `limit` blocks closest to `query`, a unit vector, closest first, as
+ * the float vectors rank them: the int8 search's best candidates, ranked
+ * again by their float16 copies. `within` keeps the search to those blocks.
+ */
+export function nearest(
+  index: VectorIndex,
+  store: VectorStore,
+  query: Float32Array,
+  limit: number,
+  within?: ReadonlySet<string>,
+): SemanticHit[] {
+  if (limit <= 0) return []
+  const pool = index.candidates(query, poolFor(limit), within)
+  const exact = store.exactOf(pool.map((c) => c.blockId))
+  const ranked = pool.map((c) => {
+    const v = exact.get(c.blockId)
+    if (v === undefined) return c
+    let score = 0
+    for (let k = 0; k < v.length; k++) score += v[k]! * query[k]!
+    return { blockId: c.blockId, score }
+  })
+  return ranked.sort((a, b) => b.score - a.score).slice(0, limit)
 }

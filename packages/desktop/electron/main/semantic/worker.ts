@@ -9,13 +9,18 @@ import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { runPass } from './indexer.js'
 import { rankOf, scorePairs } from './related-vector.js'
-import { VectorIndex, openVectorStore } from './vector-store.js'
+import { VectorIndex, nearest, openVectorStore } from './vector-store.js'
 import type { WorkerRequest, WorkerReply } from './worker-protocol.js'
 
 /** Past this long with nothing to embed or search, the model is let go. */
 const IDLE_MS = 10 * 60 * 1000
 /** A pasted wall of text in one row reads its first 2,048 tokens. */
 const MAX_TOKENS = 2048
+/**
+ * Tokens a batch embeds, padding included: as fast as 8,192 and half the
+ * memory, and a query waits behind one small batch (EA9, 2026-10-26).
+ */
+const BATCH_TOKENS = 1024
 
 const port = process.parentPort
 const reply = (message: WorkerReply) => port.postMessage(message)
@@ -44,7 +49,7 @@ async function embedder(): Promise<Embedder> {
     idle = null
     void m?.then((e) => e.dispose())
   }, IDLE_MS)
-  model ??= createOnnxEmbedder(APP_MODEL, modelDir, { threads, maxTokens: MAX_TOKENS, batchTokens: 8192 })
+  model ??= createOnnxEmbedder(APP_MODEL, modelDir, { threads, maxTokens: MAX_TOKENS, batchTokens: BATCH_TOKENS })
   return model
 }
 
@@ -79,16 +84,15 @@ function status(): SemanticStatus {
 }
 
 async function search(query: string, limit: number, within?: string[]): Promise<SemanticHit[]> {
-  if (index.size === 0 || query.trim() === '') return []
+  if (store === null || index.size === 0 || query.trim() === '') return []
   const [vector] = await (await embedder()).embed([query], 'query')
-  const among = within === undefined ? null : new Set(within)
-  return index.search(vector!, limit, among === null ? undefined : (id) => among.has(id))
+  return nearest(index, store, vector!, limit, within === undefined ? undefined : new Set(within))
 }
 
 /** The blocks nearest a page by its rank vector; none while it has no vector of its own. */
 function related(blockId: string, levels: string[][], decay: number, limit: number): SemanticHit[] {
   const rank = rankOf((id) => index.get(id), { blockId, levels }, decay)
-  return rank === undefined ? [] : index.search(rank, limit)
+  return rank === undefined || store === null ? [] : nearest(index, store, rank, limit)
 }
 
 port.on('message', (event) => {

@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto'
 import type { Ctx } from '../services/context.js'
 import { documentText, listSemanticDocuments } from '../services/semantic-documents.js'
-import type { VectorIndex, VectorStore } from './vector-store.js'
+import { encodeVector, type VectorIndex, type VectorStore } from './vector-store.js'
 
 /** Embed documents; called only when a pass has something to embed. */
 export type EmbedDocuments = (texts: string[]) => Promise<Float32Array[]>
@@ -50,9 +50,9 @@ export async function runPass(
   for (let i = 0; i < stale.length; i += BATCH) {
     const batch = stale.slice(i, i + BATCH)
     const vectors = await embed(batch.map((b) => b.text))
-    const rows = batch.map((b, k) => ({ blockId: b.blockId, hash: b.hash, vector: vectors[k]! }))
+    const rows = batch.map((b, k) => ({ blockId: b.blockId, hash: b.hash, vector: encodeVector(vectors[k]!) }))
     store.put(rows)
-    for (const r of rows) index.set(r.blockId, r.vector)
+    for (const r of rows) index.set(r.blockId, r.vector.q8, r.vector.scale)
     indexed += batch.length
     onProgress(indexed, wanted.length)
   }
