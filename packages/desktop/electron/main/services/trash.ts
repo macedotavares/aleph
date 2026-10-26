@@ -13,6 +13,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { settleTrashHeld } from './trash-held.js'
+import { rebindKeysTo } from './adhoc-properties.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   const now = nowMs()
@@ -110,8 +111,10 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
     throw AppError.notFound(blockId)
   }
   // The inverse of `trashBlock`'s unbinding: a restored definition is bound
-  // again by every `Fields` container that still holds it.
+  // again by every `Fields` container that still holds it, and takes back
+  // the keys an open read as ad hoc while it was gone.
   for (const fields of fieldsParentsOfBlock(ctx, blockId)) reconcileTagFields(ctx, fields)
+  rebindKeysTo(ctx, blockId)
   // And the subtree is back in the outline, with the places it brings.
   reconcileSubtree(ctx, blockId)
   // A restored tag is live again. Its colour row survived the trash; one

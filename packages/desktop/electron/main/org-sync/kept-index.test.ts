@@ -744,6 +744,16 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.listed).toEqual([TASK])
   })
 
+  it('after a field goes to the trash, is kept there across an open, and comes back', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => trashBlock(ctx, STATUS),
+      () => {},
+      ctx => restoreBlock(ctx, STATUS),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
   it('after a field is deleted: rebuilt once, then kept, the definition in the trash with its options', () => {
     const { path, kept, rebuilt } = session(
       ctx => deletePropertyDefinition(ctx, STATUS),

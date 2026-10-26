@@ -12,7 +12,7 @@
 // becomes `:mood:` — a one-time diff, pinned by the round-trip test.
 
 import type { PromotedAdhocKey } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID } from '@aleph/org'
+import { PROPERTIES_BLOCK_ID, resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
 import { findOrCreatePropertyDefinition } from './blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 
@@ -88,6 +88,57 @@ export function unpromoteAdhocKey(ctx: Ctx, receipt: PromotedAdhocKey): void {
   // A definition this created has no reason to outlive it.
   if (receipt.definitionCreated) {
     db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(receipt.definitionId, now)
+  }
+  ctx.requestOrgSync()
+}
+
+/**
+ * A definition back from the trash takes back the keys a load would give it
+ * (21830861): an open while it was in the trash read its rows' values as ad
+ * hoc, keyed by the name the file writes them under. Each such row becomes
+ * the field's again, as a load reads it: keyed by the definition's name, a
+ * tag's where a tag of the block binds it. A block that holds a row of the
+ * field already takes the values into it, after its own.
+ */
+export function rebindKeysTo(ctx: Ctx, definitionId: string): void {
+  const { db } = ctx
+  const live = db
+    .prepare('SELECT pd.id, b.content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id NOT IN (SELECT block_id FROM trash)')
+    .all() as Array<{ id: string; content: string }>
+  const name = live.find((d) => d.id === definitionId)?.content
+  if (name === undefined) return
+  const ids = new Set(live.map((d) => d.id))
+  const slugToIds = new Map<string, string[]>()
+  for (const d of live) {
+    const slug = slugifyPropertyName(d.content)
+    if (slug !== null) slugToIds.set(slug, [...(slugToIds.get(slug) ?? []), d.id])
+  }
+  // A row keyed by the name already goes first: the rows after it join it.
+  const rows = (db.prepare('SELECT id, block_id, key FROM block_properties WHERE property_id IS NULL').all() as Array<{ id: string; block_id: string; key: string }>)
+    .filter((r) => resolveDrawerKey(r.key, ids, slugToIds) === definitionId)
+    .sort((a, b) => Number(b.key === name) - Number(a.key === name))
+  if (rows.length === 0) return
+  const now = nowMs()
+  const tagged = db.prepare(
+    'SELECT EXISTS(SELECT 1 FROM block_tags bt JOIN tag_properties tp ON tp.tag = bt.tag WHERE bt.block_id = ? AND tp.property_id = ?)',
+  ).pluck()
+  const own = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck()
+  const relink = db.prepare('UPDATE block_properties SET key = ?, property_id = ?, source = ?, updated_at = ? WHERE id = ?')
+  const valuesOf = db.prepare('SELECT id FROM block_property_values WHERE property_id = ? ORDER BY position')
+  const lastPosition = db.prepare('SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?').pluck()
+  const moveValue = db.prepare('UPDATE block_property_values SET property_id = ?, position = ? WHERE id = ?')
+  const dropRow = db.prepare('DELETE FROM block_properties WHERE id = ?')
+  const unhide = db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?')
+  for (const row of rows) {
+    const existing = own.get(row.block_id, definitionId) as string | undefined
+    if (existing === undefined) {
+      relink.run(name, definitionId, tagged.get(row.block_id, definitionId) === 1 ? 'tag' : 'adhoc', now, row.id)
+    } else {
+      for (const v of valuesOf.all(row.id) as Array<{ id: string }>) moveValue.run(existing, (lastPosition.get(existing) as number) + 1, v.id)
+      dropRow.run(row.id)
+    }
+    // A field that holds a value is shown (P3): a mark that hid it goes.
+    unhide.run(row.block_id, definitionId)
   }
   ctx.requestOrgSync()
 }
