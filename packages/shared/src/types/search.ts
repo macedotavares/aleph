@@ -267,6 +267,28 @@ export function keptByRetest(node: FilterNode): boolean {
   }
 }
 
+/**
+ * Whether a query reads the clock: a time Within N days or on Today, or a
+ * date field against Today or Now. Its results change as time passes with
+ * nothing written, so its search nodes read again at local midnight too
+ * (EA8).
+ */
+export function readsClock(node: FilterNode): boolean {
+  switch (node.kind) {
+    case 'all':
+    case 'any':
+      return node.children.some(readsClock)
+    case 'not':
+      return readsClock(node.child)
+    case 'time':
+      return node.op === 'within' || node.date === 'today'
+    case 'property':
+      return node.values.some((v) => v.dateConstant !== undefined)
+    default:
+      return false
+  }
+}
+
 /** Whether a `not` anywhere in the tree holds a meaning clause, which no
  * query may: the save refuses it and the executor returns no rows. */
 export function meaningUnderNot(node: FilterNode): boolean {

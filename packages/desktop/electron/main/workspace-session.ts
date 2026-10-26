@@ -301,6 +301,23 @@ export function createWorkspaceSession(
     // is named once writing pauses, in a change set of its own.
     let later = new Set<string>()
     let laterTimer: NodeJS.Timeout | null = null
+    // And a query that reads the clock changes at local midnight with
+    // nothing written: its nodes are named then.
+    let midnightTimer: NodeJS.Timeout | null = null
+    const armMidnight = () => {
+      if (midnightTimer !== null) clearTimeout(midnightTimer)
+      const now = new Date()
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      midnightTimer = setTimeout(() => {
+        midnightTimer = null
+        if (current !== null) {
+          const nodes = searches.midnight()
+          snapshots.searchesChanged(nodes)
+          sendSearchResults(nodes)
+        }
+        armMidnight()
+      }, next.getTime() - now.getTime() + 1000)
+    }
     const keeping = (from: ChangeSets) => ({
       drain: () => {
         const body = from.drain()
@@ -602,6 +619,7 @@ export function createWorkspaceSession(
         trashHeld.install()
         if (current !== null) current.ctx = { ...current.ctx, db }
         startWatching()
+        armMidnight()
         // The edit Aleph held is still in the index; a save waits for the
         // next change to the file, and quit merges it then.
         return 'failed'
@@ -636,6 +654,7 @@ export function createWorkspaceSession(
       semantic?.reopened()
       searchRuns?.reopened()
       startWatching()
+      armMidnight()
       scheduleIdleCheck()
       console.log(
         `[org] reloaded from the file in ${Math.round(performance.now() - start)} ms` +
@@ -710,6 +729,11 @@ export function createWorkspaceSession(
       watcher?.close()
       watcher = null
       captures.stop()
+      if (laterTimer !== null) clearTimeout(laterTimer)
+      laterTimer = null
+      later = new Set()
+      if (midnightTimer !== null) clearTimeout(midnightTimer)
+      midnightTimer = null
     }
 
     // The folder, since a sync service or an editor often replaces the file
@@ -878,6 +902,7 @@ export function createWorkspaceSession(
       windowMisses: verifying ? join(dir, 'window-change-misses.log') : null,
     }
     startWatching()
+    armMidnight()
     // A snapshot of another file than the one the index holds (an edit made
     // while Aleph was closed) is written again.
     void snapshots.opened()

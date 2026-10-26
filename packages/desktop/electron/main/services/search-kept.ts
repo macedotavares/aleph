@@ -20,11 +20,12 @@
 //
 // `take` also names the search nodes to read again: those whose results
 // changed or hold a block that did, now, and those whose query no re-test
-// keeps, or ranks by meaning, once writing pauses. `search-kept.test.ts`
+// keeps, or ranks by meaning, once writing pauses; `midnight` names those
+// whose query reads the clock. `search-kept.test.ts`
 // holds what is kept to a whole run after every write of a random walk.
 
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
-import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest } from '@aleph/shared'
+import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest, readsClock } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
@@ -244,6 +245,20 @@ export class SearchKeeper {
     for (const id of [...ids, ...changes.refs, ...below.reach]) for (const kept of this.byMatch.get(id) ?? []) this.name(kept, now)
     for (const id of now) later.delete(id)
     return named()
+  }
+
+  /**
+   * Local midnight: a query that reads the clock (`readsClock`) runs whole
+   * at its next ask, though nothing was written, and its nodes are named.
+   */
+  midnight(): string[] {
+    const nodes = new Set<string>()
+    for (const kept of this.kept.values()) {
+      if (!readsClock(kept.compiled.filter)) continue
+      if (!kept.stale) this.unindex(kept, true)
+      this.name(kept, nodes)
+    }
+    return [...nodes]
   }
 
   /** Nothing kept: the index was built again. A run out answers nothing. */
@@ -468,15 +483,17 @@ function reads(node: FilterNode, kind: 'property' | 'tag'): boolean {
 
 /**
  * The nodes `ids` relate to, by which a query that needs a node is reached:
- * their parents and their rows, what their texts link to, the nodes their
- * values hold, and those a value block of theirs mentions.
+ * each block itself (a query on its parents, or on what clones it, needs it
+ * when it moves, and a moved block is named), its parents, what its text
+ * links to, the nodes its values hold, and those a value block of its
+ * mentions. Never a list's rows: a block placed in the Library would reach
+ * every query needing a node filed there.
  */
 function relatedNodes(ctx: Ctx, ids: readonly string[]): Set<string> {
   const list = JSON.stringify(ids)
-  const out = new Set<string>()
+  const out = new Set<string>(ids)
   for (const sql of [
     `SELECT parent_id FROM placements WHERE block_id ${IN} AND parent_id IS NOT NULL`,
-    `SELECT block_id FROM placements WHERE parent_id ${IN}`,
     `SELECT target FROM block_links WHERE source_kind = 'block' AND kind = 'id' AND source_id ${IN}`,
     `SELECT v.ref_block_id FROM block_properties bp CROSS JOIN block_property_values v ON v.property_id = bp.id
       WHERE bp.block_id ${IN} AND v.ref_block_id IS NOT NULL`,

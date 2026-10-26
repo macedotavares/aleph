@@ -148,6 +148,49 @@ describe('a search node\'s kept results', () => {
     })
   }
 
+  it('reaches a query that needs a node through that node, never through a list the node sits in', async () => {
+    const writer = new OrgWriter(db)
+    writer.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const searches = new SearchKeeper()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, searches }
+    // Twenty queries, each needing a row of its own under Home, as a tag's
+    // Template copies each need their block.
+    for (let i = 0; i < 20; i++) {
+      const row = createBlock(ctx, `Row ${i}`, null, HOME, positionAfterLast(db, HOME)).block.id
+      const node = createBlock(ctx, `Under row ${i}`, null, HOME, positionAfterLast(db, HOME)).block.id
+      setBlockKind(ctx, node, 'search')
+      const query: SearchQuery = { filter: { kind: 'relation', relation: 'child-of', target: row } }
+      setSearchQuery(ctx, node, query)
+      await executeSearchQuery(ctx, node, query)
+    }
+    changes.drain()
+    // A row more under Home names Home's list: none of the twenty is re-tested.
+    const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as { all: (...args: unknown[]) => unknown }
+    const all = proto.all
+    let retests = 0
+    proto.all = function (this: { source: string }, ...args: unknown[]) {
+      if (this.source.startsWith('SELECT b.id, b.updated_at, b.rowid FROM (SELECT DISTINCT value AS id FROM json_each(?))')) retests++
+      return all.apply(this, args)
+    }
+    try {
+      createBlock(ctx, 'One more', null, HOME, positionAfterLast(db, HOME))
+      searches.take(ctx, changes.drain()!)
+    } finally {
+      proto.all = all
+    }
+    expect(retests).toBe(0)
+  })
+
+  it('names at midnight the nodes whose query reads the clock, and runs them again', async () => {
+    const { ctx, nodes } = session()
+    for (const [, id, query] of nodes) await executeSearchQuery(ctx, id, query)
+    const clock = nodes.filter(([name]) => name === 'edited this week').map(([, id]) => id)
+    expect(clock).toHaveLength(1)
+    expect(ctx.searches!.midnight()).toEqual(clock)
+  })
+
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follow a random walk of ${STEPS} steps`, async () => {
     const { ctx, nodes, check } = session()
