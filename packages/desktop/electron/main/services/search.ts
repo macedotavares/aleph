@@ -13,7 +13,7 @@ import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, ftsPhras
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
-import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
@@ -154,24 +154,24 @@ const VALUE_MENTIONS_SQL =
  * returned fragment — the caller splices that fragment into a larger
  * statement and must preserve the order.
  */
-export function translate(node: FilterNode, params: string[], meaning?: MeaningResolution): string {
+export function translate(node: FilterNode, params: string[], lineage: TagLineage, meaning?: MeaningResolution): string {
   switch (node.kind) {
     case 'all': {
       if (node.children.length === 0) {
         return '1=1'
       }
-      const parts = node.children.map((c) => translate(c, params, meaning))
+      const parts = node.children.map((c) => translate(c, params, lineage, meaning))
       return `(${parts.join(' AND ')})`
     }
     case 'any': {
       if (node.children.length === 0) {
         return '1=0'
       }
-      const parts = node.children.map((c) => translate(c, params, meaning))
+      const parts = node.children.map((c) => translate(c, params, lineage, meaning))
       return `(${parts.join(' OR ')})`
     }
     case 'not': {
-      const inner = translate(node.child, params, meaning)
+      const inner = translate(node.child, params, lineage, meaning)
       return `NOT (${inner})`
     }
     case 'tag': {
@@ -186,22 +186,20 @@ export function translate(node: FilterNode, params: string[], meaning?: MeaningR
           // on a property.
           if (tags.length === 0) return '1=0'
           // A block tagged with a tag that extends one of these counts as
-          // one of its blocks (T7, docs/plans/t7-tag-inheritance.md).
-          params.push(...tags, ...tags)
-          const holders = tags.map(() => '?').join(', ')
-          return (
-            'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id ' +
-            `AND (bt.tag IN (${holders}) OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor IN (${holders}))))`
-          )
+          // one of its blocks (T7, docs/plans/t7-tag-inheritance.md). The
+          // `+` reads the row's own tags and tests each against the list:
+          // a seek for each tag of a lineage of six cost a whole run of
+          // thousands of rows 10% more (P5).
+          const carriers = withExtensions(tags, lineage)
+          params.push(...carriers)
+          return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND +bt.tag IN (${marks(carriers)}))`
         }
         case 'has-all': {
           if (tags.length === 0) return '1=1'
           const parts = tags.map((t) => {
-            params.push(t, t)
-            return (
-              'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id ' +
-              'AND (bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?)))'
-            )
+            const carriers = withExtensions([t], lineage)
+            params.push(...carriers)
+            return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND +bt.tag IN (${marks(carriers)}))`
           })
           return `(${parts.join(' AND ')})`
         }
@@ -263,6 +261,52 @@ export function translate(node: FilterNode, params: string[], meaning?: MeaningR
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Tag lineage (T7, docs/plans/t7-tag-inheritance.md)
+// ---------------------------------------------------------------------------
+
+/** Each tag a query's tag clauses name, with every tag that extends it. */
+export type TagLineage = ReadonlyMap<string, readonly string[]>
+
+/** Membership in the JSON list bound here. Binds one `?`. */
+const IN_LIST = 'IN (SELECT value FROM json_each(?))'
+
+/**
+ * Each tag a query's clauses name, with the tags extending it, read once as
+ * the query compiles (P5, docs/plans/p5-every-search-node-kept.md, §1). The
+ * lineage view walks every tag's extensions, and each statement that asked
+ * it walked them again, a kept query's re-test of one row included. A change
+ * to a tag's name or extensions names `tag-settings`, which runs a kept query
+ * that reads tags whole (EA8), compiled again.
+ */
+function resolveTagLineage(db: Database, root: FilterNode): Map<string, string[]> {
+  const named = new Set<string>()
+  const collect = (node: FilterNode): void => {
+    if (node.kind === 'all' || node.kind === 'any') node.children.forEach(collect)
+    else if (node.kind === 'not') collect(node.child)
+    else if (node.kind === 'tag') for (const t of tagFilterParts(node).tags) named.add(t)
+  }
+  collect(root)
+  const lineage = new Map<string, string[]>([...named].map((t) => [t, [t]]))
+  if (named.size === 0) return lineage
+  const rows = statement(db, `SELECT ancestor, tag FROM tag_lineage WHERE ancestor ${IN_LIST}`, { raw: true }).all(
+    JSON.stringify([...named]),
+  ) as Array<[string, string]>
+  for (const [ancestor, tag] of rows) if (tag !== ancestor) lineage.get(ancestor)!.push(tag)
+  return lineage
+}
+
+/**
+ * `tags` and every tag extending one of them: the tags whose carriers carry
+ * one of `tags`, a handful, each bound as its own value.
+ */
+function withExtensions(tags: readonly string[], lineage: TagLineage): string[] {
+  return [...new Set(tags.flatMap((t) => lineage.get(t) ?? [t]))]
+}
+
+/** A placeholder for each of `values`. */
+const marks = (values: readonly unknown[]) => values.map(() => '?').join(', ')
 
 // ---------------------------------------------------------------------------
 // Meaning criterion (S4, docs/plans/s4-meaning-in-search-nodes.md)
@@ -516,25 +560,21 @@ interface CandidateSource {
  * no index serves (an exact text, a shape, Not a kind): the walk in update
  * order reads those.
  */
-function candidateSources(node: FilterNode, meaning?: MeaningResolution): CandidateSource[] {
-  if (node.kind === 'all') return node.children.flatMap((c) => candidateSources(c, meaning))
-  const source = candidateSource(node, meaning)
+function candidateSources(node: FilterNode, lineage: TagLineage, meaning?: MeaningResolution): CandidateSource[] {
+  if (node.kind === 'all') return node.children.flatMap((c) => candidateSources(c, lineage, meaning))
+  const source = candidateSource(node, lineage, meaning)
   return source === null ? [] : [source]
 }
 
-function candidateSource(node: FilterNode, meaning?: MeaningResolution): CandidateSource | null {
+function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: MeaningResolution): CandidateSource | null {
   switch (node.kind) {
     case 'tag': {
       const { op, tags } = tagFilterParts(node)
       if ((op !== 'has-any' && op !== 'has-all') || tags.length === 0) return null
       // Every block that has all of them carries the first.
       const named = op === 'has-any' ? tags : [tags[0]!]
-      const marks = named.map(() => '?').join(', ')
-      return {
-        sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks}) OR tag IN (SELECT tag FROM tag_lineage WHERE ancestor IN (${marks}))`,
-        params: [...named, ...named],
-        tags: named,
-      }
+      const carriers = withExtensions(named, lineage)
+      return { sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks(carriers)})`, params: carriers, tags: named }
     }
     case 'property': {
       // Every op but "is not set" needs the field filled.
@@ -683,6 +723,10 @@ function textSql(text: string, exact: boolean, params: string[]): string {
     params.push(like, like)
     return "(b.content LIKE ? ESCAPE '\\' OR b.note LIKE ? ESCAPE '\\')"
   }
+  // One list of the rows the words match, for each statement. Asked a row
+  // at a time, the index expands each word's prefix again for every row: a
+  // whole run of "de" took 6.7 s at 100k blocks, where the list takes 80 ms
+  // (P5, docs/plans/p5-every-search-node-kept.md).
   const words = ftsWords(trimmed)
   params.push(words, words)
   return (
@@ -1112,11 +1156,12 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
 // definition are the user's blocks and stay searchable. Decided 2026-09-25;
 // the calendar nodes may come back when a criterion needs them.
 //
-// Every value inlined here is a fixed constant, never input.
+// Every value inlined here is a fixed constant, never input. `calendar` is
+// how the years, months and days are left out (`LISTABLE_SQL`).
 const quote = (v: string) => `'${v}'`
-const SYSTEM_BLOCK_EXCLUSION_SQL = `
+const systemBlockExclusionSql = (calendar: string) => `
            AND b.id NOT IN (${[...ANCHOR_BLOCK_IDS].map(quote).join(', ')})
-           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
+           AND ${calendar}
            AND NOT EXISTS (
              SELECT 1 FROM placements tp WHERE tp.block_id = b.id AND tp.parent_id = ${quote(TAGS_BLOCK_ID)}
            )
@@ -1174,6 +1219,7 @@ export interface CompiledQuery {
   where: string
   params: string[]
   meaning: MeaningResolution | null
+  lineage: TagLineage
 }
 
 /**
@@ -1206,10 +1252,11 @@ export async function compileQuery(ctx: Ctx, filter: FilterNode | null | undefin
   // Stored queries name properties by key; the compiler works in ids.
   // Resolve once here so `translate` stays a pure AST → SQL function.
   resolvePropertyKeys(ctx.db, filter)
+  const lineage = resolveTagLineage(ctx.db, filter)
 
   const params: string[] = []
-  const where = translate(filter, params, meaning ?? undefined)
-  return { filter, where, params, meaning }
+  const where = translate(filter, params, lineage, meaning ?? undefined)
+  return { filter, where, params, meaning, lineage }
 }
 
 /** A block a query matches, with what orders it: last edited first. */
@@ -1225,8 +1272,19 @@ export function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
 }
 
 /** What a match is besides: out of the Trash, none of the workspace's own structure, placed. */
-const LISTABLE_SQL = `b.id NOT IN (SELECT block_id FROM trash)${SYSTEM_BLOCK_EXCLUSION_SQL}
+const listableSql = (calendar: string) => `b.id NOT IN (SELECT block_id FROM trash)${systemBlockExclusionSql(calendar)}
            AND EXISTS (SELECT 1 FROM placements pl WHERE pl.block_id = b.id)`
+
+/** For a run over many rows: the Calendar's years, months and days listed once for the statement. */
+const LISTABLE_SQL = listableSql(`b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})`)
+
+/**
+ * For a re-test of a write's few rows: each row's own places asked, three
+ * lookups, where the list is built again for each re-test, 1.8 ms at 100k
+ * (P5, docs/plans/p5-every-search-node-kept.md, §1). A whole run of
+ * thousands of rows takes the list.
+ */
+const LISTABLE_ROW_SQL = listableSql(`NOT ${calendarBlockSql('b.id')}`)
 
 const toMatch = ([id, updatedAt, rowid]: unknown[]): SearchMatch => ({ id: id as string, updatedAt: updatedAt as number, rowid: rowid as number })
 
@@ -1256,7 +1314,7 @@ export function matchBlocks(
   const cap = planning.lookupCap(ctx.db, limit)
   let start: CandidateSource | null = null
   let fewest = cap + 1
-  for (const source of candidateSources(compiled.filter, compiled.meaning ?? undefined)) {
+  for (const source of candidateSources(compiled.filter, compiled.lineage, compiled.meaning ?? undefined)) {
     const n =
       source.tags === undefined
         ? countUpTo(ctx.db, source.sql, source.params, cap)
@@ -1306,7 +1364,7 @@ export function retestBlocks(ctx: Ctx, compiled: CompiledQuery, ids: readonly st
   const rows = statement(
     ctx.db,
     `SELECT b.id, b.updated_at, b.rowid FROM (SELECT DISTINCT value AS id FROM json_each(?)) c CROSS JOIN blocks b ON b.id = c.id
-      WHERE ${LISTABLE_SQL} AND (${compiled.where})`,
+      WHERE ${LISTABLE_ROW_SQL} AND (${compiled.where})`,
     { raw: true },
   ).all(JSON.stringify(ids), ...compiled.params) as unknown[][]
   return rows.map(toMatch)

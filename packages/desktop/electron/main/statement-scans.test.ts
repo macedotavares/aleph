@@ -27,7 +27,7 @@ import {
   isClonePlacement,
   movePlacement,
 } from './services/placements.js'
-import { executeSearchQuery } from './services/search.js'
+import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
 import { restoreBlock } from './services/trash.js'
 import type { FilterNode } from '@aleph/shared'
 
@@ -122,6 +122,28 @@ function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<str
     out.push(`${table}: ${detail}`)
   }
   return out
+}
+
+/**
+ * The lists a statement's plan builds from the tables: a list subquery, a
+ * co-routine or a materialized view whose reads go past the JSON bound to
+ * it. Each is built again at every run of the statement: the Calendar's
+ * years, months and days, or the tag lineage's walk, at each kept query's
+ * re-test of a write's rows (P5, docs/plans/p5-every-search-node-kept.md, §1).
+ * A text clause's list of the rows its words match stands: the full-text
+ * index asked one row at a time expands each word's prefix again for every
+ * row, and a whole run of a common word took 6.7 s at 100k blocks.
+ */
+function builtLists(sql: string, db: Database, args: unknown[]): string[] {
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ id: number; parent: number; detail: string }>
+  const children = new Map<number, typeof plan>()
+  for (const row of plan) children.set(row.parent, [...(children.get(row.parent) ?? []), row])
+  const below = (id: number): typeof plan => (children.get(id) ?? []).flatMap((row) => [row, ...below(row.id)])
+  const fromTables = (detail: string) => /^(SCAN|SEARCH) /.test(detail) && !detail.includes('json_each') && !/_fts VIRTUAL TABLE/.test(detail)
+  return plan
+    .filter((row) => /^(LIST SUBQUERY|CO-ROUTINE|MATERIALIZE)/.test(row.detail))
+    .filter((row) => below(row.id).some((r) => fromTables(r.detail)))
+    .map((row) => `${row.detail}: ${below(row.id).map((r) => r.detail).join('; ')}`)
 }
 
 describe("the statements a gesture's services run", () => {
@@ -221,6 +243,34 @@ describe("the statements a gesture's services run", () => {
           .map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
       )
       expect(scans).toEqual([])
+    })
+  }
+
+  // A kept query's re-test runs at every write the query could see, once a
+  // query: it reads the rows it tests, and builds nothing from the tables.
+  const retests: Array<[string, FilterNode]> = [
+    ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],
+    ['two tags, all', { kind: 'tag', op: 'has-all', tags: ['task', 'task'] }],
+    ['open tasks', { kind: 'task', state: 'todo' }],
+    ['a field', { kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] }],
+    ['words', { kind: 'text', text: 'row' }],
+    ['child of', { kind: 'relation', relation: 'child-of', target: HOME }],
+  ]
+  for (const [name, filter] of retests) {
+    it(`a re-test of ${name} builds no list from the tables`, async () => {
+      const compiled = await compileQuery(ctx, filter)
+      ran.clear()
+      recording = true
+      try {
+        retestBlocks(ctx, compiled!, [id(1), id(4), id(8)])
+      } finally {
+        recording = false
+      }
+      expect(ran.size).toBeGreaterThan(0)
+      const lists = [...ran].flatMap(([sql, { db, args }]) =>
+        builtLists(sql, db, args).map((list) => `${list}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+      )
+      expect(lists).toEqual([])
     })
   }
 })

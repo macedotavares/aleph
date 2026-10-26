@@ -22,8 +22,9 @@ import { statement } from '../db/statements.js'
 
 /**
  * The ids of every year, month and day, which no search lists (search.ts, and
- * the @ menu's matches, docs/plans/datetree-names.md). Calendar's id is a
- * fixed constant, inlined.
+ * the @ menu's matches, docs/plans/datetree-names.md): built once for each
+ * statement, so a statement over many rows asks it. One over a few rows asks
+ * `calendarBlockSql`. Calendar's id is a fixed constant, inlined.
  */
 export const CALENDAR_BLOCK_IDS_SQL = `
              SELECT y.block_id FROM placements y WHERE y.parent_id = '${DAYS_BLOCK_ID}'
@@ -34,6 +35,22 @@ export const CALENDAR_BLOCK_IDS_SQL = `
                JOIN placements m ON d.parent_id = m.block_id
                JOIN placements y ON m.parent_id = y.block_id
                WHERE y.parent_id = '${DAYS_BLOCK_ID}'`
+
+/**
+ * SQL true for a year, a month or a day, the block `column` names: one of
+ * its places sits one, two or three levels under Calendar. Walked up from
+ * the block, as `isCalendarBlock` walks, three indexed lookups at most, for a
+ * statement over a few rows: a kept search's re-test of a write's rows, where
+ * the list of every year, month and day (`CALENDAR_BLOCK_IDS_SQL`) took
+ * 1.8 ms at 100,000 blocks, built again for each re-test (P5, E17). Over
+ * thousands of rows the list costs less.
+ */
+export function calendarBlockSql(column: string): string {
+  const days = `'${DAYS_BLOCK_ID}'`
+  return `EXISTS (SELECT 1 FROM placements cal1 WHERE cal1.block_id = ${column} AND (cal1.parent_id = ${days}
+             OR EXISTS (SELECT 1 FROM placements cal2 WHERE cal2.block_id = cal1.parent_id AND (cal2.parent_id = ${days}
+             OR EXISTS (SELECT 1 FROM placements cal3 WHERE cal3.block_id = cal2.parent_id AND cal3.parent_id = ${days})))))`
+}
 
 /** Years, months and days: the first three levels under Calendar. */
 const CALENDAR_BLOCKS_CTE =

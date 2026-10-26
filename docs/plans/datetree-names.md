@@ -148,7 +148,9 @@ every `:ID:`, every drawer and every row under a day stay as they are.
   @ menu's move of a found day to the top, which can't happen once the
   calendar is out of its matches.
 - **The calendar's ids for both searches** are one subquery,
-  `CALENDAR_BLOCK_IDS_SQL` in `calendar-blocks.ts`.
+  `CALENDAR_BLOCK_IDS_SQL` in `calendar-blocks.ts`. Since P5 a kept
+  search's re-test of a few rows asks each row's own places
+  (`calendarBlockSql`) instead of building that list.
 - **Dry run, 2026-10-14**, on copies: `showoff.org` 11 months and 224 days
   renamed (235 of 21,187 lines, every `:ID:` the same);
   `aleph-onboarding-2.org` 1 and 1; `Aleph-Notes.org` none. The new build,

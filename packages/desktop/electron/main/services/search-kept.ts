@@ -27,7 +27,7 @@
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
 import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest, meaningTexts, readsClock } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
+import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { liveAmong } from './library-filing.js'
 import {
@@ -530,7 +530,7 @@ function belowMoves(ctx: Ctx, changes: SearchChanges): { calendar: string[]; rea
   const reached = liveAmong(ctx.db, ends)
   const outOfReach = ends.some((id) => !reached.has(id))
   const calendar =
-    statement(ctx.db, `SELECT EXISTS (SELECT 1 FROM json_each(?) WHERE value = ? OR value IN (${CALENDAR_BLOCK_IDS_SQL}))`, {
+    statement(ctx.db, `SELECT EXISTS (SELECT 1 FROM json_each(?) j WHERE j.value = ? OR ${calendarBlockSql('j.value')})`, {
       pluck: true,
     }).get(JSON.stringify(parents), DAYS_BLOCK_ID) === 1
   if (!outOfReach && !calendar) return none
