@@ -1,6 +1,8 @@
 // The visual bell: a gesture that does nothing on purpose shakes its row
 // (`lib/row-bell.ts`), and changes nothing else.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
@@ -158,4 +160,50 @@ test.describe('the visual bell', () => {
       await ws.close()
     }
   })
+})
+
+/**
+ * Bravo holds Xnode, which stands under Alpha too. Alpha's rows are sorted,
+ * so a merge into it goes the main process's way.
+ */
+const HELD_TWICE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+:PROPERTIES:
+:ID: rb000000-0000-4000-a000-000000000011
+:CREATED: ${STAMP}
+:SORT: text
+:END:
+**** Xnode
+${drawer('rb000000-0000-4000-a000-000000000012')}*** Bravo
+${drawer('rb000000-0000-4000-a000-000000000013')}**** [[id:rb000000-0000-4000-a000-000000000012][Xnode]]
+*** Charlie
+`
+
+test('a merge whose row holds a node already under the row above rings, and changes nothing', async () => {
+  const ws = await launchWith(HELD_TWICE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await expect(row(page, 'Bravo')).toBeVisible()
+    const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    await page.locator('.block-editor-input', { hasText: /^Bravo$/ }).click()
+    await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      const range = document.createRange()
+      range.setStart(el, 0)
+      range.collapse(true)
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+    })
+    await page.waitForTimeout(300)
+    expect(await rang(page, 'Backspace')).toEqual(['Bravo'])
+    await expect(row(page, 'Alpha')).toBeVisible()
+    await expect(row(page, 'Bravo')).toBeVisible()
+    // Nothing was written: the file is as it was.
+    await page.waitForTimeout(1500)
+    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toBe(before)
+  } finally {
+    await ws.close()
+  }
 })

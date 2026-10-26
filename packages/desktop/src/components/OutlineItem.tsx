@@ -1433,6 +1433,14 @@ function OutlineItemRow({
         // The merge trashes this row's block: not one that is held or
         // pointed at anywhere else.
         if (!(await canMergeAway(item.block.id))) { ringRowBell(divRef.current); return }
+        // A closed row its list brought hasn't read its rows: they are read
+        // now, with the rows they go after. A node holds one place under each
+        // parent: a row of this one's that stands under the row above
+        // already rings the merge before anything is written, where its move
+        // refused halfway left the text joined and this row in the trash.
+        const moving = !hasChildren ? [] : readsChildren && !childrenLoading ? children : await localDataService.getChildren(item.block.id)
+        const prevExistingChildren = moving.length === 0 ? [] : (await localDataService.getChildren(prevInfo.blockId)).filter((c) => c.placement.id !== item.placement?.id)
+        if (moving.some((c) => prevExistingChildren.some((p) => p.block.id === c.block.id))) { ringRowBell(divRef.current); return }
         const prevContent = serializeEditorDOM(prevInfo.el)
         const mergedContent = joinContent(prevContent, currentContent)
         // Cursor lands at the join in visible-text space, where prev's
@@ -1460,15 +1468,12 @@ function OutlineItemRow({
               const prevNote = (await localDataService.getBlock(prevInfo.blockId)).note ?? ''
               await recordSetBlockNote(prevInfo.blockId, prevNote, joinNotes(prevNote, noteRef.current))
             }
-            // A closed row its list brought hasn't read its rows: they are read now.
-            const moving = !hasChildren ? [] : readsChildren && !childrenLoading ? children : await localDataService.getChildren(item.block.id)
             await localDataService.trashBlock(item.block.id)
             if (moving.length > 0) {
               // The row that takes the children opens, as Tab's does, so they
               // stay on screen where they were.
               const prevPlacementId = prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
               if (prevPlacementId) ensureExpanded(prevPlacementId)
-              const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
               let lastPos =
                 prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
               for (const child of moving) {
@@ -1555,6 +1560,11 @@ function OutlineItemRow({
       // pointed at anywhere else.
       if (!(await canMergeAway(nextInfo.blockId))) { ringRowBell(divRef.current); return }
       const nextChildren = await localDataService.getChildren(nextInfo.blockId)
+      // A row of the next one's that stands under this row already rings the
+      // merge before anything is written, as above.
+      const nextPlacement = nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
+      const currentExistingChildren = nextChildren.length === 0 ? [] : (await localDataService.getChildren(item.block.id)).filter((c) => c.placement.id !== nextPlacement)
+      if (nextChildren.some((c) => currentExistingChildren.some((p) => p.block.id === c.block.id))) { ringRowBell(divRef.current); return }
       const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
       const nextContent = serializeEditorDOM(nextInfo.el)
       const mergedContent = joinContent(currentContent, nextContent)
@@ -1581,7 +1591,6 @@ function OutlineItemRow({
           if (nextChildren.length > 0) {
             // This row takes the children, and opens to show them.
             if (item.placement) ensureExpanded(item.placement.id)
-            const currentExistingChildren = await localDataService.getChildren(item.block.id)
             let lastPos =
               currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
             for (const child of nextChildren) {
