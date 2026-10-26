@@ -79,9 +79,11 @@ const ran = new Map<string, { db: Database; args: unknown[] }>()
 let recording = false
 
 function record(): void {
-  const probe = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-scans-probe-')))
+  const probeDir = mkdtempSync(join(tmpdir(), 'aleph-scans-probe-'))
+  const probe = openDatabase(probeDir)
   const proto = Object.getPrototypeOf(probe.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
   probe.close()
+  rmSync(probeDir, { recursive: true, force: true })
   for (const method of ['run', 'get', 'all', 'iterate']) {
     const original = proto[method]!
     proto[method] = function (this: Statement, ...args: unknown[]) {

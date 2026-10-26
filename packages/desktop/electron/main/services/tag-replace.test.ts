@@ -112,10 +112,15 @@ describe('replaceTag', () => {
       expect(tagsOf(ctx, TWO)).toEqual(['disco', 'vinyl'])
       const text = serializeWorkspace(ctx.db)
       expect(text).not.toMatch(/:album:/)
-      const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-tag-replace-again-')))
-      loadWorkspace(again, text)
-      expect(serializeWorkspace(again)).toBe(text)
-      again.close()
+      const againDir = mkdtempSync(join(tmpdir(), 'aleph-tag-replace-again-'))
+      const again = openDatabase(againDir)
+      try {
+        loadWorkspace(again, text)
+        expect(serializeWorkspace(again)).toBe(text)
+      } finally {
+        again.close()
+        rmSync(againDir, { recursive: true, force: true })
+      }
     }))
 
   it('refuses a tag replacing itself, or one that doesn’t exist', () =>

@@ -22,8 +22,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { gzipSync, zstdCompressSync } from 'node:zlib'
 import { openDatabase } from '../../electron/main/db/index.js'
@@ -37,6 +36,7 @@ import type * as Loro from 'loro-crdt'
 import { AUTOMERGE, automerge, buildAutomerge, loadHandle, readAll as readAllAutomerge, writeOnce, type AutomergeName } from './automerge.js'
 import { bucketOf, buildBuckets, type BucketInfo, type BuiltBuckets, type Entry } from './buckets.js'
 import { buildCopy, buildDocument, loro, SHAPES, wasmBytes, type DocumentName } from './documents.js'
+import { tempFolder } from './temp.js'
 import { BucketStore, GESTURES, Gestures, Translator, type Gesture, type WriteCost } from './writes.js'
 
 const args = process.argv.slice(2)
@@ -296,7 +296,7 @@ function run(): void {
   const documents = (arg('documents') ?? 'rich,tree,lists,lean').split(',') as DocumentName[]
   const runs = Number(arg('runs') ?? 5)
   const copies = Number(arg('copies') ?? 1)
-  const keep = resolve(arg('keep') ?? mkdtempSync(join(tmpdir(), 'aleph-crdt-')))
+  const keep = resolve(arg('keep') ?? tempFolder('aleph-crdt-'))
   mkdirSync(keep, { recursive: true })
 
   if (!existsSync(join(keep, 'index.db'))) {
@@ -670,7 +670,7 @@ function bucketsRun(): void {
   const n = Number(need('n'))
   const copies = Number(arg('copies') ?? 1)
   const runs = Number(arg('runs') ?? 5)
-  const keep = resolve(arg('keep') ?? mkdtempSync(join(tmpdir(), 'aleph-buckets-')))
+  const keep = resolve(arg('keep') ?? tempFolder('aleph-buckets-'))
   const dir = join(keep, `buckets-${n}`)
   mkdirSync(results, { recursive: true })
   const built = args.includes('--reuse') && existsSync(join(dir, BUILT))
@@ -704,7 +704,7 @@ function bucketsRun(): void {
 
 /** A copy of the index in `dir`, in a folder of its own. */
 function copyIndex(dir: string): string {
-  const to = mkdtempSync(join(tmpdir(), 'aleph-writes-'))
+  const to = tempFolder('aleph-writes-')
   for (const f of ['index.db', 'index.db-wal', 'index.db-shm']) {
     if (existsSync(join(resolve(dir), f))) copyFileSync(join(resolve(dir), f), join(to, f), constants.COPYFILE_FICLONE)
   }

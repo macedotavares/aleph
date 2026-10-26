@@ -6,8 +6,7 @@
 // calls make them.
 
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
@@ -22,6 +21,7 @@ import { fileCapture } from '../../electron/main/services/quick-capture.js'
 import { isBlockTrashed, restoreBlock, trashBlock } from '../../electron/main/services/trash.js'
 import { bucketOf, ROOTS, SETTINGS, settingsRow, type Entry } from './buckets.js'
 import { IndexReader, loro, record, type BlockData } from './documents.js'
+import { tempFolder } from './temp.js'
 
 const now = () => performance.now()
 
@@ -39,7 +39,7 @@ export class BucketStore {
   readonly updates = new Map<number, Uint8Array[]>()
   /** The buckets whose snapshot is the device's own, in `own`. */
   private readonly compacted = new Set<number>()
-  private readonly own = mkdtempSync(join(tmpdir(), 'aleph-device-'))
+  private readonly own = tempFolder('aleph-device-')
   loads = 0
   loadMs = 0
   /** Where the loads' time went: the file, the snapshot, the updates replayed after it. */
