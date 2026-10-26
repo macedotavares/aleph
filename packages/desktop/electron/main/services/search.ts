@@ -9,10 +9,10 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, ftsPhrase, pathParentId } from './placements.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, ftsPhrase, pathParentId } from './placements.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
-import { attachViews, getBlockView, placeInView } from './views.js'
+import { getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
@@ -1384,7 +1384,12 @@ export async function executeSearchQuery(
   const kept = await ctx.searches?.ids(ctx, blockId, query)
   const results =
     kept === undefined || kept === null ? await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query)) : searchRows(ctx, kept)
-  attachViews(ctx.db, results.map(r => r.block))
+  // Each row whole, with what it draws (EA6's facts): the node reads its list
+  // again where a change set names it (EA8), so a row reads nothing as it
+  // mounts. A result is never edited as a reference, so the rule that
+  // reifies one never fires here.
+  completeRows(ctx, results)
+  for (const r of results) r.placement = { ...r.placement, isReference: false }
   const view = getBlockView(ctx.db, blockId)
   const viewed = placeInView(ctx.db, view, results)
   const ordered = viewed.some(r => r.view !== undefined)

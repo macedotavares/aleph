@@ -3,7 +3,7 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { holdsMeaningClause, keptByRetest } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useSemanticFillSettled } from './useSemanticSearch.js'
-import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { historyScope } from '../lib/history-scope.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
@@ -143,6 +143,11 @@ export function useSearchResults(
       cancelled = true
     }
   }, [blockId, queryKey, searchVersion, releases, fillTick, land])
+
+  // Its rows carry what they draw (EA6's facts), the tags of the nodes they
+  // link to among them: a change set naming one of their blocks, or retagging
+  // a node one links to, reads the list again, as it does References.
+  useShowBlocks(query === null ? null : `search:${blockId}`, [...new Set(items.map((r) => r.block.id))].sort(), [], linkTargetsOf(items))
 
   // The window's check reads the results again once a landing settles
   // (EA6): a change set that should have named the node shows here. Not

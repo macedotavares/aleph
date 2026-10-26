@@ -23,6 +23,7 @@ import { SearchKeeper } from './search-kept.js'
 import { setTagExtends } from './tag-extends.js'
 import { trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
+import { mergeChanges, relinkedBy } from '../../../src/lib/land-changes.js'
 
 let dir: string
 let db: Database
@@ -95,12 +96,23 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; che
     setSearchQuery(ctx, id, query)
     return [name, id, query]
   })
-  // What each node read last: a node whose read changes must be named.
-  const reads = new Map<string, string>()
+  // What each node read last: a node whose read changes must be read again
+  // by the window, where the change set names it (`results`), or names a
+  // block it shows or retags a node its rows link to, as a list of entries
+  // registers them (`useShowBlocks`, `landingFor`).
+  const reads = new Map<string, { json: string; blocks: string[]; links: string[] }>()
   const check = async (label: string) => {
     const body = changes.drain()
     const named = body === null ? { now: [], later: [] } : searches.take(ctx, body)
     const told = new Set([...named.now, ...named.later])
+    if (body !== null) {
+      const c = mergeChanges([{ ...body, seq: 0, from: [] }])
+      const rows = new Set([...c.blocks, ...c.tags, ...c.places, ...c.refs, ...c.fields, ...[...c.lists].filter(k => k !== 'null')])
+      const relinked = relinkedBy(c)
+      for (const [id, shown] of reads) {
+        if (shown.blocks.some(b => rows.has(b)) || shown.links.some(l => relinked.has(l))) told.add(id)
+      }
+    }
     const misses: string[] = []
     for (const [name, id, query] of nodes) {
       const rows = await executeSearchQuery(ctx, id, query)
@@ -109,8 +121,8 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; che
       if (JSON.stringify(kept) !== JSON.stringify(run)) misses.push(`${name}:\n  kept ${kept.join(' ')}\n  run  ${run.join(' ')}`)
       const read = JSON.stringify(rows)
       const was = reads.get(id)
-      if (was !== undefined && was !== read && !told.has(id)) misses.push(`${name}: its results changed, and the change set named it nowhere`)
-      reads.set(id, read)
+      if (was !== undefined && was.json !== read && !told.has(id)) misses.push(`${name}: its results changed, and the change set named it nowhere`)
+      reads.set(id, { json: read, blocks: rows.map(r => r.block.id), links: [...new Set(rows.flatMap(r => Object.keys(r.facts?.links ?? {})))] })
     }
     expect(misses.join('\n'), label).toBe('')
   }
