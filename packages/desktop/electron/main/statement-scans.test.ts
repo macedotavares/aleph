@@ -6,7 +6,7 @@
 // of the table, or of an index over all of it. A partial index holds only
 // its rows, so a scan of one reads what it needs.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +14,7 @@ import type { Database, Statement } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { listFileNodes } from './services/asset-links.js'
+import { planning } from './services/candidates.js'
 import { addTag, getBlocksByTag, getReferenceCount, removeTag, searchBlocks } from './services/blocks.js'
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
@@ -51,7 +52,10 @@ function source(): string {
   let rows = ''
   for (let n = 1; n <= ROWS; n++) {
     const tags = n % 4 === 0 ? '  :task:' : ''
-    const values = n % 4 === 0 ? `:status: ${n % 8 === 0 ? 'open' : 'done'}\n` : n % 10 === 3 ? `:partner: [[id:${id(1)}][Row 1]]\n` : ''
+    // Row 1 is the partner of 14 rows, Row 2 of 26: the field's 40 holders.
+    const partner = n % 30 === 3 ? 1 : 2
+    const values =
+      n % 4 === 0 ? `:status: ${n % 8 === 0 ? 'open' : 'done'}\n` : n % 10 === 3 ? `:partner: [[id:${id(partner)}][Row ${partner}]]\n` : ''
     const text =
       n % 7 === 0 ? `[[id:${id(n - 1)}][Row ${n - 1}]]` : n % 5 === 0 ? `Row ${n} with [[id:${id(1)}][Row 1]] and [[file:assets/r${n}.pdf][r${n}.pdf]]` : `Row ${n}`
     rows += `*** ${text}${tags}\n${drawer(id(n), values)}`
@@ -142,6 +146,16 @@ describe("the statements a gesture's services run", () => {
     ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
 
   const search = (filter: FilterNode) => () => executeSearchQuery(ctx, SEARCH, { filter })
+  // A query whose field most rows hold, as a large workspace's are: the cap
+  // between the node's 14 holders and the field's 40 (EA8, §1).
+  const searchCapped = (filter: FilterNode) => async () => {
+    const cap = vi.spyOn(planning, 'lookupCap').mockReturnValue(20)
+    try {
+      return await executeSearchQuery(ctx, SEARCH, { filter })
+    } finally {
+      cap.mockRestore()
+    }
+  }
 
   // A gesture marked `walks` may read blocks in the order they changed, and
   // nothing else whole: the walk stops when its page fills, and reads fewer
@@ -168,6 +182,10 @@ describe("the statements a gesture's services run", () => {
     ['clippings', () => listClippingIds(ctx)],
     ['search: a tag', search({ kind: 'tag', op: 'has-any', tags: ['task'] })],
     ['search: a field', search({ kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] })],
+    [
+      'search: a field is a node, the field held by more rows than the cap',
+      searchCapped({ kind: 'property', key: 'partner', op: 'eq', values: [{ type: 'search-result', raw: 'Row 1', refBlockId: id(1) }] }),
+    ],
     ['search: links to', search({ kind: 'relation', relation: 'links-to', target: id(1) })],
     ['search: linked from', search({ kind: 'relation', relation: 'linked-from', target: id(5) })],
     ['search: references', search({ kind: 'relation', relation: 'references', target: id(1) })],

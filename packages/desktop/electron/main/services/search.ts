@@ -533,10 +533,13 @@ function candidateSource(node: FilterNode, meaning?: MeaningResolution): Candida
         params: [...named, ...named],
       }
     }
-    case 'property':
+    case 'property': {
       // Every op but "is not set" needs the field filled.
       if (node.propertyId === undefined || node.propertyId === null || node.op === 'not-exists') return null
+      const nodes = namedNodes(node)
+      if (nodes !== null) return nodeValueCandidates(node.propertyId, nodes)
       return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id = ?', params: [node.propertyId] }
+    }
     case 'relation':
       return relationCandidates(node.relation, node.target, node.depth)
     case 'text': {
@@ -569,6 +572,43 @@ function candidateSource(node: FilterNode, meaning?: MeaningResolution): Candida
       return { sql: 'SELECT value AS id FROM json_each(?)', params: [JSON.stringify(meaning?.ids.get(node) ?? [])] }
     default:
       return null
+  }
+}
+
+/**
+ * The nodes every match of a Field clause holds one of, or null when a
+ * match may hold none of them (a text value, Is not, a comparison): Is and
+ * Is any of hold one of the nodes, Is all of the first it names.
+ */
+function namedNodes(node: Extract<FilterNode, { kind: 'property' }>): string[] | null {
+  const refs = node.values.map((v) => v.refBlockId ?? null)
+  if (node.op === 'has-all') {
+    const first = refs.find((r) => r !== null)
+    return first === undefined || first === null ? null : [first]
+  }
+  if (node.op !== 'eq' && node.op !== 'has-any') return null
+  if (refs.length === 0 || refs.some((r) => r === null)) return null
+  return refs as string[]
+}
+
+/**
+ * The holders of a value in the field naming one of `nodes`, or of a value
+ * block that mentions one (a pill beside text, `VALUE_MENTIONS_SQL`): the
+ * blocks the clause's own tests can match, looked up from the nodes (EA8,
+ * docs/plans/ea8-search-kept-current.md, §1). A field most rows hold, "the
+ * rows whose projecto is this node", walked every block for its few matches.
+ */
+function nodeValueCandidates(propertyId: string, nodes: string[]): CandidateSource {
+  const named = JSON.stringify(nodes)
+  return {
+    sql:
+      'SELECT bp.block_id AS id FROM block_property_values bpv CROSS JOIN block_properties bp ON bp.id = bpv.property_id ' +
+      'WHERE bpv.ref_block_id IN (SELECT value FROM json_each(?)) AND bp.property_id = ? ' +
+      'UNION SELECT bp.block_id FROM block_links l CROSS JOIN block_property_values bpv ON bpv.ref_block_id = l.source_id ' +
+      'CROSS JOIN block_properties bp ON bp.id = bpv.property_id ' +
+      "WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind = 'id' AND l.source_kind = 'block' " +
+      'AND NOT EXISTS (SELECT 1 FROM placements pv WHERE pv.block_id = l.source_id) AND bp.property_id = ?',
+    params: [named, propertyId, named, propertyId],
   }
 }
 

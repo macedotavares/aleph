@@ -20,6 +20,7 @@ const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: 
 const id = (n: number) => `ec000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const HOME = '00000000-0000-0000-0000-000000000008'
 const STATUS = id(900001)
+const PARTNER = id(900002)
 const SEARCH = id(900021)
 const ROWS = 300
 
@@ -28,7 +29,15 @@ function source(): string {
   for (let n = 1; n <= ROWS; n++) {
     const keyword = n % 6 === 0 ? 'TODO ' : n % 6 === 1 ? 'DONE ' : ''
     const tags = n % 3 === 0 ? '  :task:' : n % 5 === 0 ? '  :note:' : ''
-    const values = n % 4 === 0 ? `:status: ${n % 8 === 0 ? 'open' : 'done'}\n` : ''
+    // A node held as a value, and one mentioned beside text in a value block.
+    const values =
+      n % 4 === 0
+        ? `:status: ${n % 8 === 0 ? 'open' : 'done'}\n`
+        : n % 10 === 3
+          ? `:partner: [[id:${id(1)}][Row 1]]\n`
+          : n % 10 === 7
+            ? `:partner: Met with [[id:${id(2)}][Row 2]]\n`
+            : ''
     const closed = keyword === 'DONE ' ? 'CLOSED: [2026-10-21 Wed 10:00]\n' : ''
     const text = n % 7 === 0 ? `[[id:${id(n - 1)}][Row ${n - 1}]]` : n % 5 === 0 ? `Row ${n} links [[id:${id(1)}][Row 1]] apple` : `Row ${n} pear`
     rows += `*** ${keyword}${text}${tags}\n${closed}${drawer(id(n), values)}`
@@ -43,9 +52,12 @@ function source(): string {
     `**** Fields\n${drawer(id(900012), ':KIND: fields\n')}***** [[ref:${STATUS}][status]]\n` +
     `*** note\n${drawer(id(900013))}` +
     `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-    `*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+    `*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}` +
+    `*** partner\n${drawer(PARTNER, ':TYPE: node\n:MULTI: false\n')}`
   )
 }
+
+const node = (n: number) => ({ type: 'search-result' as const, raw: `Row ${n}`, refBlockId: id(n) })
 
 const clauses: Array<[string, FilterNode]> = [
   ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],
@@ -67,6 +79,9 @@ const clauses: Array<[string, FilterNode]> = [
   ['a kind', { kind: 'block-kind', is: 'link' }],
   ['made on a day', { kind: 'time', field: 'created', op: 'on', date: '2026-10-20' }],
   ['done after a day', { kind: 'time', field: 'done', op: 'after', date: '2026-10-20' }],
+  ['a field is a node', { kind: 'property', key: 'partner', op: 'eq', values: [node(1)] }],
+  ['a field holds a node beside text', { kind: 'property', key: 'partner', op: 'has-any', values: [node(2)] }],
+  ['a field holds a node and its text', { kind: 'property', key: 'partner', op: 'has-all', values: [{ type: 'text', raw: 'Row 1 pear' }, node(1)] }],
 ]
 
 const queries: Array<[string, FilterNode]> = [
