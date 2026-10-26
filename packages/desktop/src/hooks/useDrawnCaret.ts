@@ -23,6 +23,9 @@ const CARET_HOLD_MS = 350
 type CaretSource = 'editor' | 'field' | 'slot'
 
 function sourceOf(el: Element): CaretSource | null {
+  // A field that only takes what something else types into it (the emoji
+  // picker's) draws no caret.
+  if (el.closest('[data-drawn-caret="none"]') !== null) return null
   if (el instanceof HTMLElement && el.isContentEditable && el.contentEditable === 'true') return 'editor'
   if (isMeasuredField(el)) return 'field'
   // A pill widget or a typable + row: a focusable element that draws no

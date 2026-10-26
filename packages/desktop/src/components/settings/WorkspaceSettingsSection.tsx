@@ -59,6 +59,8 @@ export function WorkspaceSettingsSection() {
             ref={emojiInput}
             className="settings-workspace-emoji-input"
             aria-label="Workspace emoji"
+            // The picker's popover is all that shows: no caret beside it.
+            data-drawn-caret="none"
             tabIndex={-1}
             value=""
             onChange={(e) => {

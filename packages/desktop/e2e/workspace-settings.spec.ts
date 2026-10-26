@@ -65,6 +65,32 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
   }
 })
 
+test('the emoji button opens the picker with no caret beside it', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  try {
+    // The OS's picker is out of the test's reach: its call does nothing here.
+    await ws.app.evaluate(({ app }) => {
+      app.showEmojiPanel = () => {}
+    })
+    await openWorkspacePage(page)
+    await page.locator('.settings-workspace-emoji').click()
+    // The picker types into a field of the page's own, which has the focus
+    // and draws no caret: the picker's popover alone shows.
+    await expect(page.getByLabel('Workspace emoji')).toBeFocused()
+    await page.waitForTimeout(400)
+    const carets = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.drawn-caret')].filter((c) => {
+        const cs = getComputedStyle(c)
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && c.getBoundingClientRect().height > 0
+      }).length,
+    )
+    expect(carets).toBe(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a folder opened with no settings starts from the open workspace’s, and each keeps its own after', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
