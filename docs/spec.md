@@ -361,9 +361,10 @@ Its only reach into the app is `window.aleph`, from the preload script.
   comes back wrapped with its channel and a summary of its arguments.
 - **App-level channels** cover the workspace (status, create, open, recents,
   reveal in Finder), opening a URL in the browser, and the native theme.
-- **One push channel**, `aleph:graph-changed`, tells the renderer the index
-  changed. It is debounced into a quick topic and a settled topic, which is
-  how live search nodes re-run.
+- **One push channel**, `aleph:graph-changed`, tells the renderer what the
+  writes changed: each call's change set (EA6), naming the search nodes whose
+  results changed too (EA8). It is also debounced into a quick topic and a
+  settled topic, which References, Related and the Graph read again on.
 - **The local data service** (`src/services/local-data-service.ts`) is the
   renderer's typed interface over those channels. The undo layer wraps it
   (§11.6).
@@ -1598,9 +1599,14 @@ beside the results can't merge into them; Shift+Enter still makes a child
 of the node, and pasted lines land in the row as text. An empty query
 returns nothing.
 
-**Live results**: a search node on screen runs its query again after any
-write, wherever it was made. A collapsed one waits until the writes pause,
-and runs at once when opened. While the last click or focus landed inside
+**Live results**: the main process keeps every search node's results, and
+re-tests the blocks each write changes against the queries it could change
+(EA8, `docs/plans/ea8-search-kept-current.md`). A search node on screen,
+open or collapsed, reads its results again when the write's change set
+names it, wherever the write was made. A query that reads past a block (its
+descendants, its ancestors, another block's links, a chain of parts), the
+clock, or the vectors runs whole on a thread of its own, and its node reads
+again once the writes pause. While the last click or focus landed inside
 it, a result that stops matching stays where it was, and leaves at the next
 click or focus outside, so a row doesn't vanish under the hand working on
 it. A task ticked in a result list stays there, struck through, until then.

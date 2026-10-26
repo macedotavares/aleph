@@ -700,10 +700,14 @@ its 1 s. At 1,024 buckets Tab and Shift+Tab take 10 to 13 ms cold. 4,096
 recommended. On the iPhone 15 Pro a new device reads the million in 16.7 s
 at a peak of 12.5 MB, where its budget is about 650 MB.
 
-### EA8 — Search kept current (L)
+### EA8 — Search kept current (L) (✅ shipped 2026-10-26)
 
 Takes E6, and E1's queries. Planned 2026-10-26 in
-[`ea8-search-kept-current.md`](./ea8-search-kept-current.md).
+[`ea8-search-kept-current.md`](./ea8-search-kept-current.md), with your
+answer the same day (whole runs on a worker thread), and built the same
+day: its As built and Measured say where the build went past this sketch
+(the counts kept from a log the triggers write, the calendar's levels in
+the kept query, a window per query, a node's ancestry kept).
 
 - **A query re-tested against what changed.** The main process keeps the
   search nodes in play: each one shown in a window, and for the phone's

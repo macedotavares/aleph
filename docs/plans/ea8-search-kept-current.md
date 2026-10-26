@@ -290,3 +290,159 @@ One commit each, on main:
    the walk cut into turns of 10,000 rows**, which reverses the answer: no
    second connection, and a whole run shares the thread with every call.
    **Your answer, 2026-10-26: a worker thread.**
+
+## As built (2026-10-26)
+
+Built on main: b37c842a (§1), 78fca04f (§7), 81b94936 (§2 to §4),
+e97f246c (§5), a726759e (§6 and §8), 96b24b70 (a result's row with its
+facts), a6374197 (the reach through a node alone, which the probe found,
+and the clock's queries named at midnight), and the docs with the probe's
+numbers.
+
+**§1, a field's node values**, as planned (`nodeValueCandidates`). Every
+search node's query, timed on the probe's workspaces by a script: 0.18 /
+8.7 / 32.9 s at 6k / 25k / 50k before, 0.13 / 1.5 / 3.4 s after.
+
+**§7, the kept counts** (`services/kept-counts.ts`, migration v17), kept
+from a log the triggers write (`count_changes`), where the plan had triggers
+keep them. A tag's count reads its lineage, a recursive view that takes
+1.3 ms at any size, and a rename rewrites every carrier's row in one
+statement: a trigger reading the lineage for each row would take seconds
+for a tag of a few thousand carriers. The log outlives a close and holds
+what an open's own passes wrote; `settleCounts` applies it before anything
+reads a count and before each change set goes out, so the search thread's
+read-only connection finds them settled. A lineage changed where Extends
+reach counts every tag again (22 ms at 50k); otherwise each block's tags
+and liveness, before and after, give its change. `block_places` follows a
+placement, the trash, a sole link and a kind, with the rows under a block
+trashed or restored and every stand-in's target. A load fills both after
+its passes, 87 ms at 50k.
+
+**§2 to §4, the kept results** (`services/search-kept.ts`), as planned but
+for three things the walk (`search-kept.test.ts`) found:
+
+- **Where a block sits.** Whether the outline reaches a block (`liveAmong`)
+  is asked as a node reads its results: a move far above a block changes
+  it, and no change set names the block. The Calendar's levels stay in the
+  kept query: years, months and days match a broad query by their rows,
+  and the recent days filled its window. A move under or out of the
+  Calendar's first three levels re-tests the rows two below it; a move into
+  or out of the outline's reach names the lists holding a row below it.
+- **A window per kept query**, its limit and 32 rows past it, wider for a
+  node it runs short for (the node and the blocks above it are among the
+  matches), run again; a node runs its own query only past two widenings.
+- **A node's place.** The kept results hold each node's ancestors at its
+  last read, so a move above a node names it: its "this node" and the
+  blocks it never lists moved with it.
+
+**§5, whole runs on a thread**, as answered: `search-worker.ts`, a third
+build entry, started per workspace by `search-runs.ts`, opened again after
+a rebuild, stopped with the session. A run reads the index as it stood;
+what the change sets name meanwhile is re-tested when it comes back, and a
+field or a tag changed whole runs it again. A query no re-test keeps keeps
+the run's result for that ask and runs again at the next.
+
+**§6, the window.** `ChangeSet.results` names the nodes whose results
+changed, hold a block the writes touched (a block whose references changed
+included: a row counts them), or sit below a block that moved; a node
+whose query no re-test keeps (`keptByRetest`, in `@aleph/shared`), or one
+by meaning, is named once writing pauses, a second after the last change
+set, in a change set of its own (`sendSearchResults`). The window maps
+`results` to `search:<id>`, and `useSearchResults` listens to that alone:
+the re-run at every change set went, and so did the collapsed node's wait
+for the pause. A result's row comes with its facts (`completeRows`, which
+EA6 left to EA8), its reference mark off as before, so a row reads nothing
+as it mounts; the node registers the blocks it shows and the nodes its
+rows link to (`useShowBlocks`), so a retagged node it links to reads it
+again, as References. The window's check holds a search node's list to a
+fresh read, but for rows held under the hand and the queries named once
+writing pauses. `live-search.spec.ts`'s pinned node counts one read for each
+naming, shared by the pin and the row, with the change check off for its
+count (`launchWith`'s `checkChanges`): the check reads every list on screen
+again.
+
+**The clock.** A query that reads the clock (`readsClock`, in
+`@aleph/shared`) runs whole at its next ask after local midnight, and its
+nodes are named then (`midnight`, a timer in the session), with nothing
+written.
+
+**§8, the snapshot**: the change sets' names reach it
+(`searchesChanged`); a run asks again only the nodes named since the last
+one, and every node after a rebuild.
+
+**Tests**: `search-kept.test.ts` (31 queries, a clause of every kind,
+through the writer's cases and a 300-step walk, also failing when a node's
+results change and the window would not read it again, by the change set's
+`results` or the landing's own rule for a list of entries; twenty seeds of
+700 steps pass, and
+it fails with the re-tests or the reach through nodes taken out),
+`search-runs.test.ts` (the thread itself, through tsx by a shim, and runs
+that come back after writes landed), `kept-counts.test.ts` (both counts
+against a recount after every write of the writer's cases and a 400-step
+walk), `statement-scans.test.ts` (a field's node value under a cap, In
+more than one place with no walk), `search-candidates.test.ts`,
+`kept-index.test.ts` (the counts against a rebuild), and the snapshot's
+runs.
+
+**Found on the way**: the desktop unit suite peaks at about 2.65 GB of
+resident memory, with or without EA8's tests (measured both ways), above
+the 2.6 GB a watchdog line allowed; one run went to 2.87 GB.
+
+## Measured (2026-10-26)
+
+A probe of EA8's gestures, as the efficiency probe measures them
+(`audit/harness.ts`), on the probe's workspaces at the four sizes
+(`<size>-ea8`), against EA6's probe of 2026-10-24 (`<size>-ea6d`). A whole
+run on the search thread is no longer the main process's SQL: the
+snapshot's own log gives the searches' time, the thread's included.
+
+**The phone's snapshot (E1)**, its searches' time:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| After each pause, EA6 | 0.23–0.43 s | 7.6–12.6 s | 32–55 s | 162–265 s |
+| After each pause, now | 0.06 s | 0.37–0.44 s | 0.97–1.29 s | 2.35–3.05 s |
+| The first, at open, now | 0.53 s | 4.7 s | 9.5 s | 21.9 s |
+| After a live reload, now | 0.14 s | 0.87 s | 2.3 s | 5.9 s |
+
+The main process's SQL in a save's later work (`type a word, after`):
+0.22 / 7.7 / 31.7 / 158.6 s before, 0.05 / 0.23 / 0.61 / 1.5 s now; at
+open (`open, index built, after`), 238.6 s at 100k before, 3.2 s now.
+What a run after a pause still takes is the nodes named every time: those
+by meaning and those reading the clock or past a block, run whole.
+
+**Live search (E6).** Writing on the probe's day, with the six search
+nodes pinned in the sidebar, ran each again at every change set: `Enter, a new
+row` made 6 search calls of 34 / 68 / 93 / 147 ms in all, and `type a
+word` 6 of 38 / 81 / 113 / 224 ms. Both make none now, and their SQL went
+from 43 / 104 / 153 / 304 ms to 14 / 36 / 57 / 120 ms (Enter) and from 38 /
+83 / 116 / 241 ms to 11 / 31 / 32 / 83 ms (a word). Typing on Home, its
+nine search nodes on screen, makes no search call at any size.
+
+**The kept counts.** The Tags page's SQL: 8 / 38 / 55 / 82 ms before, 5 /
+6 / 8 / 9 ms now.
+
+**Home**, its nine search nodes shown at once, each its first ask: 9
+searches of 59 / 95 / 322 / 840 ms in all before, 27 / 119 / 382 / 710 ms
+now; felt 403 / 393 / 566 / 915 ms before, 412 / 512 / 510 / 800 ms now. A
+first ask runs whole on the thread and reads its rows with their facts:
+slower at 25k and 50k, faster at 100k.
+
+**Tagging a row**, which the probe found 2.8 s felt at 100k where EA6 took
+1.3 s: a row filed in the Library named the Library's list, and the reach
+to the queries that need a node took every row under each list named, so
+every Template copy of a "this node" search was re-tested, 210 / 360 / 660
+of them at 25k / 50k / 100k. Fixed (a6374197) and measured again at 50k
+and 100k (`<size>-ea8b`): 60 re-tests at both sizes, felt 1,375 / 1,412 ms
+and SQL 191 / 376 ms, where EA6 took 1,270 / 1,311 ms and 146 / 368 ms.
+
+**A live reload** at 100k: felt 21.6 s and SQL 13.0 s in the second run,
+as EA6's 21.2 s and 12.8 s; the first run's 27.8 s came with this
+session's own tests running beside it. At 50k, 12.9 s and 6.3 s where EA6
+took 11.1 s and 5.2 s: the searches the windows read again after it run
+whole and come with their facts.
+
+The second run's Home and first snapshots at 50k came while the semantic
+index's first build ran on, 31 minutes into the run where the first run
+had finished it: the snapshot's own build and write took three times their
+usual time with its searches, and the runs after were 1.1 to 2.4 s.

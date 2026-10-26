@@ -199,8 +199,16 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   rows bring what they draw (`RowFacts`: their counts, fields, own list and the tags
   of the nodes their links point at), so a row reads nothing as it mounts: a new read
   that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
-  holds each fact to the read it replaces; a row with no list, and a search's results
-  until EA8, read their own.
+  holds each fact to the read it replaces; a row with no list reads its own.
+  A search node's results are kept in the main process (EA8,
+  `docs/plans/ea8-search-kept-current.md`): `services/search-kept.ts` re-tests the
+  blocks each change set names against the queries it could change and names the
+  nodes whose results changed in the change set's `results`, and a query run whole
+  goes to the search thread (`search-worker.ts`). A new clause kind joins
+  `keptByRetest` in `@aleph/shared` and the queries of `search-kept.test.ts`, which
+  holds every node to a run of its query, and the window to reading it again, after
+  each write of a walk; a count a query reads is kept in `services/kept-counts.ts`,
+  held by `kept-counts.test.ts`.
   A row's gesture lands at its key first (P4, `docs/plans/p4-instant-row-move.md`):
   the window computes its edit from the lists it shows (the rules in
   `@aleph/shared`'s `outline-edits.ts`), lands it in the key's commit

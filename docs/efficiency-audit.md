@@ -64,15 +64,15 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 
 | | Finding | 6k | 25k | 50k | 100k | How often |
 |---|---|---|---|---|---|---|
-| E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22) | 0.6 s | 8.9 s | 38 s | 198 s | every pause in writing, every open, reload and capture |
+| E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22; the searches ✅ fixed 2026-10-26) | 0.6 s; 0.06 s since | 8.9 s; 0.4 s since | 38 s; 1.0 s since | 198 s; 2.5 s since | every pause in writing, every open, reload and capture |
 | E2 | Statements that read a whole table, per row or per write (✅ fixed 2026-10-23; the whole lists read by change since 2026-10-24) | 0.6 ms a reference count; 0.02 ms since | 3.1 ms; 0.02 ms since | 6.3 ms; 0.02 ms since | 17.7 ms; 0.02 ms since | every row on screen, every write |
 | E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
 | E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
-| E6 | Live search reruns every search node on screen at every write | 8 ms a query | 27 ms | 47 ms | 79 ms | every write, per search node in view |
+| E6 | Live search reruns every search node on screen at every write (✅ fixed 2026-10-26) | 8 ms a query; no query since | 27 ms; none since | 47 ms; none since | 79 ms; none since | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
 | E8 | A change from outside rebuilds the whole index | 5.3 s | 6.7 s | 11 s | 60 s | every outside edit |
-| E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results until EA8) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
+| E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
 | E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
 | E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's kept until EA11) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
 | E12 | The semantic index's first build | 5 min of CPU | 27 min | 58 min | 2 h | once per workspace and model |
@@ -136,6 +136,22 @@ the snapshot's queries: the rest of the 1.6 s at 50k and of the 5.4 s at
 100k. The snapshot itself,
 the rest of E1, is EA8's. `workspace-history.test.ts` commits 10 MB while
 the loop is held 50 ms at a time: under a second, where it took 5 s.
+
+**The snapshot's searches ✅ fixed 2026-10-26** (EA8: b37c842a, 81b94936,
+e97f246c, a726759e, a6374197; `plans/ea8-search-kept-current.md`):
+every search node's results are kept and re-tested by change, a query run
+whole goes to the search thread, and a snapshot asks again only the nodes
+a change set named. Its searches, timed by its own log in the probe's
+runs:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| After each pause, EA6 | 0.23–0.43 s | 7.6–12.6 s | 32–55 s | 162–265 s |
+| After each pause, EA8 | 0.06 s | 0.37–0.44 s | 0.97–1.29 s | 2.35–3.05 s |
+| The first, at open, EA8 | 0.53 s | 4.7 s | 9.5 s | 21.9 s |
+
+What a run after a pause still costs is the nodes named at every write,
+those by meaning and those reading the clock or past a block, run whole.
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -217,7 +233,8 @@ And the gestures, their SQL time:
   built`; `a live reload` with it). The load now fills the links in one
   statement after its rows: a load of the 100k workspace takes 13.7 s where
   it took 16.5 s, timed by a script on the same file.
-- **Left**: a search node's query still grows (EA8); a tag's page reads
+- **Left**: a search node's query still grows (EA8: ✅ 2026-10-26, kept and
+  re-tested by change, a whole run on the search thread); a tag's page reads
   every carrier of the tag, 65 ms at 100k (EA10's windows); the whole lists
   read after every write, the tagged blocks, file nodes, clippings and the
   calendar's days (EA6, read since only when a change set names them: a
@@ -360,6 +377,14 @@ and every search node on screen runs its whole query again: 8 / 27 / 47 /
 answered: a write re-tests only the blocks it touched against each query
 on screen; a query that can't be checked that way reruns when writing
 pauses. The same machinery keeps the phone's results current (E1).
+
+**✅ Fixed 2026-10-26** (EA8: 81b94936, a726759e, 96b24b70): a change set
+names the search nodes whose results changed, and a window reads only
+those. Writing on the probe's day, with six search nodes pinned in the
+sidebar, ran each again at every change set: `Enter, a new row` made 6
+search calls of 34 / 68 / 93 / 147 ms at 6k / 25k / 50k / 100k, and none
+now; its SQL went from 43 / 104 / 153 / 304 ms to 14 / 36 / 57 / 120 ms.
+Typing on Home, nine search nodes on screen, reads none of them.
 
 ### E7 — Every save rewrites the whole org file *(high, design)*
 
