@@ -41,7 +41,7 @@ const TASKS: FilterNode = { kind: 'tag', op: 'has-any', tags: ['task'] }
 /** The query run here, as the thread runs it: by its blocks' own rows. */
 async function here(filter: FilterNode, limit: number): Promise<SearchMatch[]> {
   const compiled = await compileQuery(ctx, structuredClone(filter))
-  return compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { ownRows: true })
+  return compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { kept: true })
 }
 
 describe('the search thread', () => {

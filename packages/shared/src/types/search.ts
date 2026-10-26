@@ -239,6 +239,34 @@ export function holdsMeaningClause(node: FilterNode): boolean {
   }
 }
 
+/**
+ * Whether a query's clauses read a block's own rows and lists alone, so the
+ * main process keeps its results current by re-testing the blocks each write
+ * changes (EA8, docs/plans/ea8-search-kept-current.md). One that reads past
+ * a block (its descendants, its ancestors, another block's links, a chain of
+ * parts), the clock or the vectors runs whole, and its search nodes are
+ * named once writing pauses.
+ */
+export function keptByRetest(node: FilterNode): boolean {
+  switch (node.kind) {
+    case 'all':
+    case 'any':
+      return node.children.every(keptByRetest)
+    case 'not':
+      return keptByRetest(node.child)
+    case 'meaning':
+      return false
+    case 'relation':
+      return node.relation === 'child-of' || node.relation === 'parent-of' || node.relation === 'links-to' || node.relation === 'references'
+    case 'time':
+      return node.op !== 'within' && node.date !== 'today'
+    case 'property':
+      return node.values.every((v) => v.dateConstant === undefined)
+    default:
+      return true
+  }
+}
+
 /** Whether a `not` anywhere in the tree holds a meaning clause, which no
  * query may: the save refuses it and the executor returns no rows. */
 export function meaningUnderNot(node: FilterNode): boolean {

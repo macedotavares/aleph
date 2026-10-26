@@ -2,8 +2,8 @@
 // (EA8, docs/plans/ea8-search-kept-current.md, §5): `services/search-runs.ts`
 // starts it, one per open workspace. It reads the workspace's index through
 // a read-only connection of its own, and answers each run with the blocks
-// the query matches by their own rows, in its order, as the main process
-// keeps them (`services/search-kept.ts`).
+// the query matches, in its order, as the main process keeps them
+// (`services/search-kept.ts`).
 
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
@@ -33,7 +33,7 @@ async function run(id: number, filter: FilterNode, limit: number): Promise<void>
   try {
     const ctx = { db, requestOrgSync: () => {} }
     const compiled = await compileQuery(ctx, filter)
-    reply({ id, matches: compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { ownRows: true }) })
+    reply({ id, matches: compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { kept: true }) })
   } catch (err) {
     reply({ id, error: err instanceof Error ? err.message : String(err) })
   }

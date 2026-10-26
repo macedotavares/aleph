@@ -27,7 +27,7 @@ import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { notifyGraphChanged, sendEverything, setChangeSource } from './ipc/graph-changed.js'
+import { notifyGraphChanged, sendEverything, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { SearchKeeper } from './services/search-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
@@ -88,6 +88,9 @@ export type StartSearchRuns = (indexPath: string) => SearchRuns | null
 
 /** After the last event for the file, how long the watcher waits for quiet (LR1). */
 const WATCH_SETTLE_MS = 300
+
+/** After the last change set, how long before the search nodes no re-test keeps are named (EA8). */
+const SEARCHES_SETTLE_MS = 1000
 
 /** How many quiet stretches a file that doesn't end its last line gets to finish. */
 const WATCH_WAITS = 3
@@ -293,10 +296,28 @@ export function createWorkspaceSession(
     // And kept in every search node's results, before any window hears of
     // them (EA8, docs/plans/ea8-search-kept-current.md).
     const searches = new SearchKeeper({ runs: searchRuns === null ? null : (filter, limit) => searchRuns.run(filter, limit) })
+    // Each change set names the search nodes whose results changed, and
+    // the phone's snapshot hears them; a node whose query no re-test keeps
+    // is named once writing pauses, in a change set of its own.
+    let later = new Set<string>()
+    let laterTimer: NodeJS.Timeout | null = null
     const keeping = (from: ChangeSets) => ({
       drain: () => {
         const body = from.drain()
-        if (body !== null && current !== null) searches.take(current.ctx, body)
+        if (body === null || current === null) return body
+        const named = searches.take(current.ctx, body)
+        body.results = named.now
+        snapshots.searchesChanged([...named.now, ...named.later])
+        for (const id of named.later) later.add(id)
+        if (later.size > 0) {
+          if (laterTimer !== null) clearTimeout(laterTimer)
+          laterTimer = setTimeout(() => {
+            laterTimer = null
+            const nodes = [...later]
+            later = new Set()
+            if (current !== null) sendSearchResults(nodes)
+          }, SEARCHES_SETTLE_MS)
+        }
         return body
       },
     })
@@ -573,6 +594,7 @@ export function createWorkspaceSession(
         changes.install()
         setChangeSource(keeping(changes))
         searches.clear()
+        snapshots.searchesChanged('all')
         copies = new WorkspaceCopies(db, dirname(orgPath))
         copies.install()
         trashFile = new TrashFile(db, dirname(orgPath))
@@ -591,6 +613,7 @@ export function createWorkspaceSession(
       changes.install()
       setChangeSource(keeping(changes))
       searches.clear()
+      snapshots.searchesChanged('all')
       copies = new WorkspaceCopies(db, dirname(orgPath))
       copies.install()
       trashFile = new TrashFile(db, dirname(orgPath))

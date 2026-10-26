@@ -1105,14 +1105,10 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
 // the calendar nodes may come back when a criterion needs them.
 //
 // Every value inlined here is a fixed constant, never input.
-//
-// A year, month or day is one by where it sits, the first three levels under
-// Calendar; the rest is read from the block's own rows. EA8 keeps a query's
-// matches by those (`OWN_ROWS_SQL`), and asks the calendar, and the outline's
-// reach (`liveAmong`), of the few it lists (`listableAmong`).
 const quote = (v: string) => `'${v}'`
-const OWN_EXCLUSION_SQL = `
+const SYSTEM_BLOCK_EXCLUSION_SQL = `
            AND b.id NOT IN (${[...ANCHOR_BLOCK_IDS].map(quote).join(', ')})
+           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
            AND NOT EXISTS (
              SELECT 1 FROM placements tp WHERE tp.block_id = b.id AND tp.parent_id = ${quote(TAGS_BLOCK_ID)}
            )
@@ -1220,13 +1216,9 @@ export function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
   return a.updatedAt !== b.updatedAt ? a.updatedAt > b.updatedAt : a.rowid > b.rowid
 }
 
-/** What a match is besides, by its own rows: out of the Trash, none of the schema or the anchors, placed. */
-const OWN_ROWS_SQL = `b.id NOT IN (SELECT block_id FROM trash)${OWN_EXCLUSION_SQL}
+/** What a match is besides: out of the Trash, none of the workspace's own structure, placed. */
+const LISTABLE_SQL = `b.id NOT IN (SELECT block_id FROM trash)${SYSTEM_BLOCK_EXCLUSION_SQL}
            AND EXISTS (SELECT 1 FROM placements pl WHERE pl.block_id = b.id)`
-
-/** And by where it sits: no year, month or day. */
-const LISTABLE_SQL = `${OWN_ROWS_SQL}
-           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})`
 
 const toMatch = ([id, updatedAt, rowid]: unknown[]): SearchMatch => ({ id: id as string, updatedAt: updatedAt as number, rowid: rowid as number })
 
@@ -1236,36 +1228,22 @@ function live(ctx: Ctx, rows: unknown[][]): SearchMatch[] {
   return rows.filter((row) => held.has(row[0] as string)).map(toMatch)
 }
 
-/**
- * Those of `ids` a search may list by where they sit: in the outline, which
- * a block in the Trash takes its rows out of (`liveAmong`), and none a year,
- * month or day.
- */
-export function listableAmong(ctx: Ctx, ids: readonly string[]): Set<string> {
-  const held = liveAmong(ctx.db, ids)
-  if (held.size === 0) return held
-  for (const id of statement(ctx.db, `SELECT value FROM json_each(?) WHERE value IN (${CALENDAR_BLOCK_IDS_SQL})`, { pluck: true }).all(
-    JSON.stringify([...held]),
-  ) as string[]) {
-    held.delete(id)
-  }
-  return held
-}
 
 /**
  * The blocks a compiled query matches, in its order, up to `limit`, but for
  * `excluded`. The clause that looks up the fewest blocks, when they are
  * fewer than the walk in update order would read, gives the candidates; the
  * whole filter then tests each, newest first (EA5). Each set is counted no
- * further than that. With `ownRows`, a match is one by its own rows alone,
- * where it sits asked later (`listableAmong`), as EA8 keeps them.
+ * further than that. With `kept`, whether the outline reaches a match is left
+ * for the reader to ask (`liveAmong`), as EA8 keeps them: a move far above a
+ * block changes it, and no change set names the block.
  */
 export function matchBlocks(
   ctx: Ctx,
   compiled: CompiledQuery,
   excluded: ReadonlySet<string>,
   limit: number,
-  { ownRows = false }: { ownRows?: boolean } = {},
+  { kept = false }: { kept?: boolean } = {},
 ): SearchMatch[] {
   const cap = planning.lookupCap(ctx.db, limit)
   let start: CandidateSource | null = null
@@ -1284,7 +1262,7 @@ export function matchBlocks(
   const select = statement(
     ctx.db,
     `SELECT b.id, b.updated_at, b.rowid FROM ${from}
-      WHERE b.id NOT IN (SELECT value FROM json_each(?)) AND ${ownRows ? OWN_ROWS_SQL : LISTABLE_SQL}
+      WHERE b.id NOT IN (SELECT value FROM json_each(?)) AND ${LISTABLE_SQL}
         AND (${compiled.where})
       ORDER BY b.updated_at DESC, b.rowid DESC
       LIMIT ?`,
@@ -1296,7 +1274,7 @@ export function matchBlocks(
   // A block in the Trash takes its rows with it, though the Trash names it
   // alone: asked of the rows fetched, and when that drops some from a full
   // fetch, the fetch asks for that many more.
-  if (ownRows) return (select.all(...bound, limit) as unknown[][]).map(toMatch)
+  if (kept) return (select.all(...bound, limit) as unknown[][]).map(toMatch)
   let matches: SearchMatch[] = []
   for (let fetched = limit; ; ) {
     const rows = select.all(...bound, fetched) as unknown[][]
@@ -1308,16 +1286,16 @@ export function matchBlocks(
 }
 
 /**
- * Which of `ids` a compiled query matches now by their own rows, with what
- * orders them: its own test over those blocks alone (EA8's re-test,
- * docs/plans/ea8-search-kept-current.md, §4).
+ * Which of `ids` a compiled query matches now, with what orders them, the
+ * outline's reach left to the reader: its own test over those blocks alone
+ * (EA8's re-test, docs/plans/ea8-search-kept-current.md, §4).
  */
 export function retestBlocks(ctx: Ctx, compiled: CompiledQuery, ids: readonly string[]): SearchMatch[] {
   if (ids.length === 0) return []
   const rows = statement(
     ctx.db,
     `SELECT b.id, b.updated_at, b.rowid FROM (SELECT DISTINCT value AS id FROM json_each(?)) c CROSS JOIN blocks b ON b.id = c.id
-      WHERE ${OWN_ROWS_SQL} AND (${compiled.where})`,
+      WHERE ${LISTABLE_SQL} AND (${compiled.where})`,
     { raw: true },
   ).all(JSON.stringify(ids), ...compiled.params) as unknown[][]
   return rows.map(toMatch)

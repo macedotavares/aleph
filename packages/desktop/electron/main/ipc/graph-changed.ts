@@ -94,7 +94,17 @@ export function sendChangeSet(): void {
 export function sendEverything(): void {
   pending = false
   writers.clear()
-  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], all: true })
+  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [], all: true })
+}
+
+/**
+ * Search nodes whose results may have changed with the writes just paused:
+ * their queries read past a block or the clock, so no re-test kept them
+ * (EA8, `../services/search-kept.ts`). A window showing one reads it again.
+ */
+export function sendSearchResults(nodes: readonly string[]): void {
+  if (nodes.length === 0) return
+  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [...nodes], globals: [] })
 }
 
 function send(changes: ChangeSet): void {

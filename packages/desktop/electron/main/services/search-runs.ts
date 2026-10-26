@@ -2,9 +2,8 @@
 // docs/plans/ea8-search-kept-current.md, §5; your answer of 2026-10-26: a
 // worker thread). The thread (`../search-worker.ts`) holds a read-only
 // connection to the workspace's index, which is in WAL mode, and runs a
-// query by its blocks' own rows, as the main process keeps them
-// (`search-kept.ts`); the kept results then re-test what the writes changed
-// while it ran. A thread that dies starts again a few times a session; past
+// query as the main process keeps it (`search-kept.ts`); the kept results
+// then re-test what the writes changed while it ran. A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import { Worker } from 'node:worker_threads'
@@ -26,7 +25,7 @@ export interface SearchRunReply {
 }
 
 export interface SearchRuns {
-  /** `filter` run whole by its blocks' own rows, its nodes already named; null when the thread can't. */
+  /** `filter` run whole as the kept results hold it, its nodes already named; null when the thread can't. */
   run(filter: FilterNode, limit: number): Promise<SearchMatch[] | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void

@@ -95,14 +95,22 @@ function session(): { ctx: Ctx; nodes: Array<[string, string, SearchQuery]>; che
     setSearchQuery(ctx, id, query)
     return [name, id, query]
   })
+  // What each node read last: a node whose read changes must be named.
+  const reads = new Map<string, string>()
   const check = async (label: string) => {
     const body = changes.drain()
-    if (body !== null) searches.take(ctx, body)
+    const named = body === null ? { now: [], later: [] } : searches.take(ctx, body)
+    const told = new Set([...named.now, ...named.later])
     const misses: string[] = []
     for (const [name, id, query] of nodes) {
-      const kept = (await executeSearchQuery(ctx, id, query)).map(r => r.block.id)
+      const rows = await executeSearchQuery(ctx, id, query)
+      const kept = rows.map(r => r.block.id)
       const run = (await executeSearchQuery(whole, id, query)).map(r => r.block.id)
       if (JSON.stringify(kept) !== JSON.stringify(run)) misses.push(`${name}:\n  kept ${kept.join(' ')}\n  run  ${run.join(' ')}`)
+      const read = JSON.stringify(rows)
+      const was = reads.get(id)
+      if (was !== undefined && was !== read && !told.has(id)) misses.push(`${name}: its results changed, and the change set named it nowhere`)
+      reads.set(id, read)
     }
     expect(misses.join('\n'), label).toBe('')
   }

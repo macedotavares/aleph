@@ -1,32 +1,37 @@
 // Every search node's results, kept current as the writes come (EA8,
-// docs/plans/ea8-search-kept-current.md, §2 to §4).
+// docs/plans/ea8-search-kept-current.md, §2 to §6).
 //
 // A search node's results are kept by its query as it resolves for the node
-// ("this node" named by where it sits): the blocks the query matches by
-// their own rows, in its order, up to its limit and a margin past it, and
-// whether more lie past them. What a block's ancestors decide is asked as a
-// node reads them (`listableAmong`): whether it is in the outline, and
-// whether it is a year, month or day, which a move above it changes and no
-// change set names. So is the node itself and the blocks above it, which it
-// never lists, so the copies of one query share what is kept.
+// ("this node" named by where it sits): the blocks the query matches, in its
+// order, up to its limit and a margin past it, and whether more lie past
+// them. Whether the outline reaches a block is asked as a node reads them
+// (`liveAmong`): a move far above a block changes it, and no change set
+// names the block. So is the node itself and the blocks above it, which it
+// never lists, so the copies of one query share what is kept; a query whose
+// window a node can't fill keeps a wider one.
 //
 // Each change set is re-tested against the queries it could change
 // (`take`): the blocks it names, by one statement a query over those blocks
 // alone. A query is reached by a node its changed blocks relate to, when it
 // needs one (§4's keys), by a changed block it holds, which reaches every
 // row that leaves, and otherwise always. A query whose clauses read past a
-// block or the clock, and one whose fields or tags changed whole, runs
-// whole at its next ask. `search-kept.test.ts` holds what is kept to a
-// whole run after every write of a random walk.
+// block or the clock runs whole at its next ask, on the search thread
+// (`search-runs.ts`), and so does one whose fields or tags changed whole.
+//
+// `take` also names the search nodes to read again: those whose results
+// changed or hold a block that did, now, and those whose query no re-test
+// keeps, or ranks by meaning, once writing pauses. `search-kept.test.ts`
+// holds what is kept to a whole run after every write of a random walk.
 
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
-import { holdsMeaningClause, isThisNode } from '@aleph/shared'
+import { DAYS_BLOCK_ID, holdsMeaningClause, isThisNode, keptByRetest } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
+import { liveAmong } from './library-filing.js'
 import {
   comesBefore,
   compileQuery,
-  listableAmong,
   matchBlocks,
   namedNodes,
   retestBlocks,
@@ -48,7 +53,7 @@ const MARGIN = 32
 const KEPT_QUERIES = 20_000
 
 /** What a change set names that a kept query reads. */
-export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'lists' | 'globals' | 'all'>
+export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'lists' | 'refs' | 'queries' | 'globals' | 'all'>
 
 /**
  * A query run whole by its blocks' own rows, its nodes named, off the main
@@ -56,10 +61,16 @@ export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'plac
  */
 export type WholeRuns = (filter: FilterNode, limit: number) => Promise<SearchMatch[] | null>
 
+/** The search nodes a change set's writes name: to read again now, and once writing pauses. */
+export interface NamedNodes {
+  now: string[]
+  later: string[]
+}
+
 /** A whole run out, and what the writes changed since it began. */
 interface Running {
   since: Set<string>
-  /** Fields or tags changed whole, or a query that no re-test keeps was written: it runs again. */
+  /** Fields or tags changed whole: it runs again. */
   again: boolean
   done: Promise<Kept | 'nothing' | null>
 }
@@ -68,11 +79,13 @@ interface Kept {
   key: string
   compiled: CompiledQuery
   limit: number
-  /** In the query's order: every match ordered at or before the last one, up to the limit and the margin. */
+  /** How many matches it holds at most: the limit and a margin, wider for a node that needs it. */
+  window: number
+  /** In the query's order: every match ordered at or before the last one, up to its window. */
   matches: SearchMatch[]
   /** More matches lie past the last one held. */
   full: boolean
-  /** Run whole at the next ask. */
+  /** Writes came that no re-test keeps it through: it runs whole at its next ask. */
   stale: boolean
   /** The nodes a block must relate to for the query to take it; null when any block can. */
   anchors: ReadonlySet<string> | null
@@ -96,6 +109,17 @@ export class SearchKeeper {
   private readonly byMatch = new Map<string, Set<Kept>>()
   /** The whole runs out, by query. */
   private readonly running = new Map<string, Running>()
+  /** The search nodes asked for each query, and each node's query, by key. */
+  private readonly nodesOf = new Map<string, Set<string>>()
+  private readonly keyOf = new Map<string, string>()
+  /** The search nodes whose query ranks by meaning, which runs whole at every ask. */
+  private readonly ranked = new Set<string>()
+  /**
+   * Each asking node and the blocks above it at its last ask, both ways: a
+   * move above a node changes what it never lists, and its "this node".
+   */
+  private readonly aboveOf = new Map<string, Set<string>>()
+  private readonly nodesBelow = new Map<string, Set<string>>()
   /** One more each time the index is built again, which drops the runs out. */
   private generation = 0
   private clock = 0
@@ -114,67 +138,112 @@ export class SearchKeeper {
   /**
    * The node's results, as its query lists them, kept current; null for a
    * query to run whole: one by meaning, which the vectors rank, or a node
-   * whose list the margin can no longer fill.
+   * whose list even a wider window can't fill.
    */
   async ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null> {
     const filter = thisNodesOf(ctx, nodeId, query).filter
-    if (filter === null || filter === undefined || holdsMeaningClause(filter)) return null
+    if (filter === null || filter === undefined || holdsMeaningClause(filter)) {
+      this.register(nodeId, null)
+      if (filter !== null && filter !== undefined) this.ranked.add(nodeId)
+      return null
+    }
     const limit = searchLimit(query)
     const key = `${limit} ${JSON.stringify(filter)}`
-    let kept = this.kept.get(key)
-    if (kept === undefined || kept.stale) {
-      const made = await this.run(ctx, key, filter, limit)
-      if (made === 'nothing') return []
-      if (made === null) return null
-      kept = made
-    }
-    kept.asked = ++this.clock
-    // What is kept matches by its own rows: the node and the blocks above
-    // it, and those where they sit takes out of a list, leave here.
+    this.register(nodeId, key)
     const above = searchNodeAndAbove(ctx, nodeId)
-    const candidates = kept.matches.filter((m) => !above.has(m.id)).map((m) => m.id)
-    const listable = listableAmong(ctx, candidates)
-    const ids = candidates.filter((id) => listable.has(id))
-    if (kept.full && ids.length < limit) return null
-    return ids.slice(0, limit)
+    this.placeNode(nodeId, above)
+    for (let widened = 0; ; widened++) {
+      let kept = this.kept.get(key)
+      if (kept === undefined || kept.stale) {
+        const made = await this.run(ctx, key, filter, limit, kept?.window ?? limit + this.margin)
+        if (made === 'nothing') return []
+        if (made === null) return null
+        kept = made
+      }
+      kept.asked = ++this.clock
+      // What is kept leaves the reader the blocks the outline doesn't reach,
+      // the node and the blocks above it, which it never lists.
+      const candidates = kept.matches.filter((m) => !above.has(m.id)).map((m) => m.id)
+      const reached = liveAmong(ctx.db, candidates)
+      const ids = candidates.filter((id) => reached.has(id))
+      if (!kept.full || ids.length >= limit) return ids.slice(0, limit)
+      // The window ran short for this node: a wider one, run again.
+      if (widened === 2) return null
+      kept.window += limit - ids.length + this.margin
+      this.unindex(kept, true)
+    }
   }
 
-  /** What a change set's writes changed, re-tested against every kept query they could change. */
-  take(ctx: Ctx, changes: SearchChanges): void {
-    if (this.kept.size === 0 && this.running.size === 0) return
-    if (changes.all === true) return this.clear()
+  /**
+   * What a change set's writes changed, re-tested against every kept query
+   * they could change; and the search nodes to read again.
+   */
+  take(ctx: Ctx, changes: SearchChanges): NamedNodes {
+    const now = new Set<string>()
+    const later = new Set<string>()
+    const named = (): NamedNodes => ({ now: [...now], later: [...later] })
+    // The index built again: every window reads everything.
+    if (changes.all === true) {
+      this.clear()
+      return named()
+    }
+    // A search node whose question or view changed, or whose rows did; and
+    // one below a block that moved, whose "this node" and what it never
+    // lists move with it.
+    for (const id of changes.queries) if (this.keyOf.has(id) || this.ranked.has(id)) now.add(id)
+    for (const id of changes.lists) if (id !== null && (this.keyOf.has(id) || this.ranked.has(id))) now.add(id)
+    for (const id of changes.places) for (const node of this.nodesBelow.get(id) ?? []) now.add(node)
     const definitions = changes.globals.includes('definitions')
     const tagSettings = changes.globals.includes('tag-settings')
     const touched = new Set<string>([...changes.blocks, ...changes.tags, ...changes.fields, ...changes.places])
     for (const id of changes.lists) if (id !== null) touched.add(id)
-    if (touched.size === 0 && !definitions && !tagSettings) return
+    if (touched.size === 0 && !definitions && !tagSettings) return named()
+
     for (const kept of this.kept.values()) {
       if (kept.stale) continue
-      if (!kept.retest || (definitions && kept.readsFields) || (tagSettings && kept.readsTags)) this.unkeep(kept, true)
+      if (!kept.retest) {
+        this.unindex(kept, true)
+        this.name(kept, later)
+      } else if ((definitions && kept.readsFields) || (tagSettings && kept.readsTags)) {
+        this.unindex(kept, true)
+        this.name(kept, now)
+      }
     }
+    for (const node of this.ranked) later.add(node)
     for (const running of this.running.values()) {
       if (definitions || tagSettings) running.again = true
       for (const id of touched) running.since.add(id)
     }
-    if (touched.size === 0) return
+    if (touched.size === 0) return named()
+
     // A value naming a changed block reads its text: its holder may match, or stop.
     const ids = [...touched]
-    const changed = JSON.stringify(changes.blocks)
     for (const holder of statement(
       ctx.db,
       `SELECT DISTINCT bp.block_id FROM block_property_values v CROSS JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id ${IN}`,
       { pluck: true },
-    ).all(changed) as string[]) {
+    ).all(JSON.stringify(changes.blocks)) as string[]) {
       if (touched.has(holder)) continue
       ids.push(holder)
       for (const running of this.running.values()) running.since.add(holder)
     }
+    // A move into or out of the Calendar's first levels makes the rows two
+    // below it a month or a day, or no longer one: they are tested too.
+    const below = belowMoves(ctx, changes)
+    for (const id of below.calendar) if (!touched.has(id)) ids.push(id)
     const reach = new Set<Kept>(this.loose)
     for (const id of ids) for (const kept of this.byMatch.get(id) ?? []) reach.add(kept)
     if (this.byAnchor.size > 0) {
       for (const node of relatedNodes(ctx, ids)) for (const kept of this.byAnchor.get(node) ?? []) reach.add(kept)
     }
-    for (const kept of reach) if (!kept.stale) this.retest(ctx, kept, ids)
+    for (const kept of reach) if (!kept.stale && this.retest(ctx, kept, ids)) this.name(kept, now)
+    // A list holding a block the writes touched shows its row afresh, its
+    // view's order and its counts with it (a block whose references changed
+    // counts them); so does one holding a row a move above it took into or
+    // out of the outline's reach.
+    for (const id of [...ids, ...changes.refs, ...below.reach]) for (const kept of this.byMatch.get(id) ?? []) this.name(kept, now)
+    for (const id of now) later.delete(id)
+    return named()
   }
 
   /** Nothing kept: the index was built again. A run out answers nothing. */
@@ -187,16 +256,43 @@ export class SearchKeeper {
     this.running.clear()
   }
 
+  /** The node asks for the query `key`, or for none it keeps. */
+  private register(nodeId: string, key: string | null): void {
+    this.ranked.delete(nodeId)
+    const was = this.keyOf.get(nodeId)
+    if (was === key) return
+    if (was !== undefined) dropFrom(this.nodesOf, was, nodeId)
+    if (key === null) {
+      this.keyOf.delete(nodeId)
+      return
+    }
+    this.keyOf.set(nodeId, key)
+    setOf(this.nodesOf, key).add(nodeId)
+  }
+
+  /** Where the node sits as it asks: itself and the blocks above it. */
+  private placeNode(nodeId: string, above: ReadonlySet<string>): void {
+    for (const id of this.aboveOf.get(nodeId) ?? []) if (!above.has(id)) dropFrom(this.nodesBelow, id, nodeId)
+    for (const id of above) setOf(this.nodesBelow, id).add(nodeId)
+    this.aboveOf.set(nodeId, new Set(above))
+  }
+
+  /** The nodes asking for a kept query, into `into`. */
+  private name(kept: Kept, into: Set<string>): void {
+    for (const node of this.nodesOf.get(kept.key) ?? []) into.add(node)
+  }
+
   /**
    * The query run whole and kept, off the main process when the search
    * thread runs it; a run already out for it is the one awaited. It reads
    * the index as the run found it, so what the writes changed meanwhile is
-   * re-tested once it is back; a query no re-test keeps, or one whose
-   * fields or tags changed whole, runs again. 'nothing' for a query that
-   * matches nothing; null when no run could be made (the thread stopped, the
-   * index was built again), for the caller's own run.
+   * re-tested once it is back. A query no re-test keeps is kept as the run
+   * found it and runs again at its next ask; one whose fields or tags
+   * changed whole runs again now. 'nothing' for a query that matches
+   * nothing; null when no run could be made (the thread stopped, the index
+   * was built again), for the caller's own run.
    */
-  private run(ctx: Ctx, key: string, filter: FilterNode, limit: number): Promise<Kept | 'nothing' | null> {
+  private run(ctx: Ctx, key: string, filter: FilterNode, limit: number, window: number): Promise<Kept | 'nothing' | null> {
     const out = this.running.get(key)
     if (out !== undefined) return out.done
     const generation = this.generation
@@ -210,12 +306,15 @@ export class SearchKeeper {
           if (compiled === null) return 'nothing'
           const matches =
             this.runs === null
-              ? matchBlocks(ctx, compiled, new Set(), limit + this.margin, { ownRows: true })
-              : await this.runs(filter, limit + this.margin)
+              ? matchBlocks(ctx, compiled, new Set(), window, { kept: true })
+              : await this.runs(filter, window)
           if (matches === null || generation !== this.generation) return null
-          if (running.again || (running.since.size > 0 && !retestable(compiled.filter))) continue
-          const kept = this.keep(key, compiled, limit, matches)
-          if (running.since.size > 0) this.retest(ctx, kept, [...running.since])
+          if (running.again) continue
+          const kept = this.keep(key, compiled, limit, window, matches)
+          if (running.since.size > 0) {
+            if (kept.retest) this.retest(ctx, kept, [...running.since])
+            else this.unindex(kept, true)
+          }
           return kept
         }
         return null
@@ -227,16 +326,17 @@ export class SearchKeeper {
     return running.done
   }
 
-  private keep(key: string, compiled: CompiledQuery, limit: number, matches: SearchMatch[]): Kept {
+  private keep(key: string, compiled: CompiledQuery, limit: number, window: number, matches: SearchMatch[]): Kept {
     const old = this.kept.get(key)
-    if (old !== undefined) this.unkeep(old, false)
-    const retest = retestable(compiled.filter)
+    if (old !== undefined) this.unkeep(old)
+    const retest = keptByRetest(compiled.filter)
     const kept: Kept = {
       key,
       compiled,
       limit,
+      window,
       matches,
-      full: matches.length >= limit + this.margin,
+      full: matches.length >= window,
       stale: false,
       anchors: retest ? anchorsOf(compiled.filter) : null,
       retest,
@@ -254,31 +354,31 @@ export class SearchKeeper {
     return kept
   }
 
-  /** Out of every index; left in the map as stale for its next ask, or gone. */
-  private unkeep(kept: Kept, stale: boolean): void {
+  /** Out of the indexes that reach it, and stale: its matches stand for the ask that made them. */
+  private unindex(kept: Kept, stale: boolean): void {
     if (kept.anchors !== null) for (const node of kept.anchors) dropFrom(this.byAnchor, node, kept)
     this.loose.delete(kept)
     for (const m of kept.matches) dropFrom(this.byMatch, m.id, kept)
-    if (stale) {
-      kept.stale = true
-      kept.matches = []
-    } else {
-      this.kept.delete(kept.key)
-    }
+    kept.stale = stale
+  }
+
+  private unkeep(kept: Kept): void {
+    this.unindex(kept, true)
+    this.kept.delete(kept.key)
   }
 
   private evict(): void {
     const byAge = [...this.kept.values()].sort((a, b) => a.asked - b.asked)
-    for (const kept of byAge.slice(0, Math.ceil(KEPT_QUERIES / 10))) this.unkeep(kept, false)
+    for (const kept of byAge.slice(0, Math.ceil(KEPT_QUERIES / 10))) this.unkeep(kept)
   }
 
   /**
    * The query over `ids` alone: a block that matches takes its place in the
    * query's order, and one that no longer does leaves. Past the last row of
    * a list with more beyond it, a match waits for the next whole run, since
-   * rows not held may come first.
+   * rows not held may come first. Whether the matches changed.
    */
-  private retest(ctx: Ctx, kept: Kept, ids: readonly string[]): void {
+  private retest(ctx: Ctx, kept: Kept, ids: readonly string[]): boolean {
     const now = new Map(retestBlocks(ctx, kept.compiled, ids).map((m) => [m.id, m]))
     const tested = new Set(ids)
     const last = kept.matches[kept.matches.length - 1]
@@ -293,13 +393,14 @@ export class SearchKeeper {
       matches.push(m)
     }
     matches.sort((a, b) => (comesBefore(a, b) ? -1 : comesBefore(b, a) ? 1 : 0))
-    const cap = kept.limit + this.margin
-    for (const m of kept.matches) dropFrom(this.byMatch, m.id, kept)
-    kept.full = kept.full || matches.length > cap
-    kept.matches = matches.slice(0, cap)
+    const before = kept.matches
+    for (const m of before) dropFrom(this.byMatch, m.id, kept)
+    kept.full = kept.full || matches.length > kept.window
+    kept.matches = matches.slice(0, kept.window)
     for (const m of kept.matches) setOf(this.byMatch, m.id).add(kept)
-    // Rows left a list with more past it, and the margin is thin: a whole run fills it again.
-    if (kept.full && left && kept.matches.length < kept.limit + this.margin / 2) this.unkeep(kept, true)
+    // Rows left a list with more past it, and its margin is half gone: a whole run fills it again.
+    if (kept.full && left && kept.matches.length < (kept.window + kept.limit) / 2) this.unindex(kept, true)
+    return before.length !== kept.matches.length || before.some((m, i) => m.id !== kept.matches[i]!.id)
   }
 }
 
@@ -314,32 +415,6 @@ function dropFrom<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
   if (set === undefined) return
   set.delete(value)
   if (set.size === 0) map.delete(key)
-}
-
-/**
- * Whether a re-test keeps the query current: its clauses read a block's own
- * rows and lists, and none reads past the block (its descendants, its
- * ancestors, another block's links, a chain of parts), the clock, or the
- * vectors.
- */
-function retestable(node: FilterNode): boolean {
-  switch (node.kind) {
-    case 'all':
-    case 'any':
-      return node.children.every(retestable)
-    case 'not':
-      return retestable(node.child)
-    case 'meaning':
-      return false
-    case 'relation':
-      return node.relation === 'child-of' || node.relation === 'parent-of' || node.relation === 'links-to' || node.relation === 'references'
-    case 'time':
-      return node.op !== 'within' && node.date !== 'today'
-    case 'property':
-      return node.values.every((v) => v.dateConstant === undefined)
-    default:
-      return true
-  }
 }
 
 /**
@@ -412,4 +487,34 @@ function relatedNodes(ctx: Ctx, ids: readonly string[]): Set<string> {
     for (const id of statement(ctx.db, sql, { pluck: true }).all(list) as string[]) out.add(id)
   }
   return out
+}
+
+/**
+ * The rows below the blocks that moved: two deep below a move under, or out
+ * of, the Calendar's first levels, whose being a month or a day it changed;
+ * and every one below a move into or out of the outline's reach. None, for
+ * the moves that do neither, nearly all.
+ */
+function belowMoves(ctx: Ctx, changes: SearchChanges): { calendar: string[]; reach: string[] } {
+  const none = { calendar: [], reach: [] }
+  if (changes.places.length === 0) return none
+  const parents = changes.lists.filter((id): id is string => id !== null)
+  const ends = [...changes.places, ...parents]
+  const reached = liveAmong(ctx.db, ends)
+  const outOfReach = ends.some((id) => !reached.has(id))
+  const calendar =
+    statement(ctx.db, `SELECT EXISTS (SELECT 1 FROM json_each(?) WHERE value = ? OR value IN (${CALENDAR_BLOCK_IDS_SQL}))`, {
+      pluck: true,
+    }).get(JSON.stringify(parents), DAYS_BLOCK_ID) === 1
+  if (!outOfReach && !calendar) return none
+  const below = (depth: number) =>
+    statement(
+      ctx.db,
+      `WITH RECURSIVE below(id, depth) AS (
+         SELECT value, 0 FROM json_each(?)
+         UNION SELECT p.block_id, b.depth + 1 FROM placements p JOIN below b ON p.parent_id = b.id WHERE b.depth < ?
+       ) SELECT DISTINCT id FROM below`,
+      { pluck: true },
+    ).all(JSON.stringify(changes.places), depth) as string[]
+  return { calendar: calendar ? below(2) : [], reach: outOfReach ? below(1_000_000) : [] }
 }

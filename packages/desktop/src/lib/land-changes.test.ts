@@ -9,7 +9,7 @@ import { CLIPPINGS_TOPIC, DAYS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, ty
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
 function changeSet(names: Partial<Omit<ChangeSet, 'seq' | 'from'>>): ChangeSet {
-  return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], ...names }
+  return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [], ...names }
 }
 
 /**

@@ -32,7 +32,7 @@ let content: Record<string, string>
 const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
 
 function changeSet(seq: number, names: Partial<Omit<ChangeSet, 'seq'>> = {}): ChangeSet {
-  return { seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [], ...names }
+  return { seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [], ...names }
 }
 
 beforeEach(() => {

@@ -1,19 +1,19 @@
-import { useContext, useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
-import { holdsMeaningClause } from '@aleph/shared'
+import { holdsMeaningClause, keptByRetest } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useSemanticFillSettled } from './useSemanticSearch.js'
-import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
-import { DataVersionContext, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { historyScope } from '../lib/history-scope.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 /**
- * A node's query run once for what the writes left it: a node on screen
- * twice (a sidebar pin that is also a row on Home) shares one run, where
- * each ran its own (TASKS.md, Search, your answer of 2026-10-13). A run is
- * shared while it is in flight and for a moment after, at the same writes,
- * query and version in view, so a query that reads the clock never answers
- * from long ago.
+ * A node's query read once for what the writes left it: a node on screen
+ * twice (a sidebar pin that is also a row on Home) shares one read, where
+ * each read its own (TASKS.md, Search, your answer of 2026-10-13). A read is
+ * shared while it is in flight and for a moment after, at the same naming
+ * of the node, query and version in view, so a query that reads the clock
+ * never answers from long ago.
  */
 const SHARE_MS = 2000
 const runs = new Map<string, { at: string; started: number; run: Promise<BlockWithPlacement[]> }>()
@@ -36,16 +36,15 @@ interface SearchResultsOptions {
    * the next click or focus outside.
    */
   holdWithin?: RefObject<HTMLElement | null>
-  /**
-   * Its results are out of sight. It runs again once the writes pause, and
-   * at once when it opens, unless no write came since its last run.
-   */
-  collapsed?: boolean
 }
 
 /**
- * A search node's results, live: the query runs again when it changes and
- * after any write, wherever it was made (docs/plans/live-search-results.md).
+ * A search node's results, live (docs/plans/live-search-results.md). The
+ * main process keeps them as the writes come (EA8,
+ * docs/plans/ea8-search-kept-current.md), and names the node in the change
+ * set that changed them, or changed a block they hold: the node reads them
+ * again then (`search:<id>`), and when its query changes. A query by
+ * meaning reads again too as the semantic index finishes a pass.
  *
  * A row held by `holdWithin` never goes from under the hand working on it,
  * and a tick by mistake is undone where it happened. A changed query drops
@@ -54,14 +53,9 @@ interface SearchResultsOptions {
 export function useSearchResults(
   blockId: string,
   query: SearchQuery | null,
-  { holdWithin, collapsed = false }: SearchResultsOptions = {},
+  { holdWithin }: SearchResultsOptions = {},
 ) {
   const searchVersion = useTopicVersion(`search:${blockId}`)
-  const { getVersion } = useContext(DataVersionContext)
-  // Every row calls this hook. Only one with a query listens for writes; the
-  // rest stay on their own topic, which only a search node's config bumps.
-  const writeTopic = collapsed ? GRAPH_SETTLED_TOPIC : GRAPH_CHANGED_TOPIC
-  const graphVersion = useTopicVersion(query ? writeTopic : `search:${blockId}`)
   const [items, setItems] = useState<BlockWithPlacement[]>([])
   const [loading, setLoading] = useState(query !== null)
   const [releases, setReleases] = useState(0)
@@ -75,9 +69,8 @@ export function useSearchResults(
 
   // A query that matches by meaning runs again when the index finishes a
   // pass, so its list completes as the vectors do (S4).
-  const fillTick = useSemanticFillSettled(
-    query?.filter !== null && query?.filter !== undefined && holdsMeaningClause(query.filter),
-  )
+  const ranked = query?.filter !== null && query?.filter !== undefined && holdsMeaningClause(query.filter)
+  const fillTick = useSemanticFillSettled(ranked)
 
   // Stable cache key so the effect doesn't fire when an equal query is
   // re-built each render.
@@ -128,8 +121,8 @@ export function useSearchResults(
     if (shown.current.key !== listKey) setLoading(true)
     const previous = shown.current.key === listKey ? shown.current.items : []
     const holding = holds && inside.current
-    // Every write moves this, whichever topic this node listens to.
-    const at = `${getVersion(GRAPH_CHANGED_TOPIC)}:${searchVersion}:${fillTick}:${historyScope() ?? ''}`
+    // Every naming of the node moves this.
+    const at = `${searchVersion}:${fillTick}:${historyScope() ?? ''}`
     void (async () => {
       try {
         const fresh = await sharedRun(blockId, query, listKey, at)
@@ -149,7 +142,19 @@ export function useSearchResults(
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed, fillTick, land, getVersion])
+  }, [blockId, queryKey, searchVersion, releases, fillTick, land])
+
+  // The window's check reads the results again once a landing settles
+  // (EA6): a change set that should have named the node shows here. Not
+  // while rows are held under the hand, nor for a query the main process
+  // names once writing pauses, or one by meaning, which the passes refresh.
+  useShownCheck(
+    query !== null && !loading && held.current.size === 0 && query.filter !== null && query.filter !== undefined && keptByRetest(query.filter)
+      ? `the results of the search node ${blockId}`
+      : null,
+    () => localDataService.executeSearchQuery(blockId, query ?? { filter: null }),
+    items,
+  )
 
   return { items, loading }
 }

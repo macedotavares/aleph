@@ -20,6 +20,8 @@
 //   Trash, the pinned rows, Recent, a field's options, a tag's task rows)
 //   say which blocks they show and which lists they read (`showBlocks`), and
 //   are read again when one is named.
+// - A search node's results are read again where the main process names the
+//   node (`results`, EA8): its results changed, or hold a block that did.
 // - Whether a row can be ticked depends on where it sits (a day can't be):
 //   the rows on screen under a block whose places changed ask again.
 // - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
@@ -40,6 +42,8 @@ export interface Changes {
   fields: Set<string>
   refs: Set<string>
   queries: Set<string>
+  /** Search nodes whose results changed, or hold a block that did (EA8). */
+  results: Set<string>
   globals: Set<ChangeSetGlobal>
   all: boolean
 }
@@ -60,6 +64,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     fields: new Set(),
     refs: new Set(),
     queries: new Set(),
+    results: new Set(),
     globals: new Set(),
     all: false,
   }
@@ -73,6 +78,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     for (const id of s.fields) c.fields.add(id)
     for (const id of s.refs) c.refs.add(id)
     for (const id of s.queries) c.queries.add(id)
+    for (const id of s.results) c.results.add(id)
     for (const g of s.globals) c.globals.add(g)
     if (s.all === true) c.all = true
   }
@@ -183,6 +189,9 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   for (const id of c.refs) topics.add(`inverse:${id}`)
   for (const name of c.tagNames) topics.add(`blocks-by-tag:${name}`)
   for (const id of c.queries) topics.add(`search:${id}`)
+  // A search node's results, kept as the writes come (EA8): read again where
+  // a change set names it, and nowhere else.
+  for (const id of c.results) topics.add(`search:${id}`)
   if (c.queries.size > 0) topics.add(TRAILS_TOPIC)
 
   // A row's place decides whether it can be ticked: the rows on screen

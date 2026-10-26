@@ -679,7 +679,7 @@ function OutlineItemRow({
   // The row and everything under it: while the user works in there, a
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
-  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, collapsed: stateCollapsed })
+  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef })
   // A surface that leaves `children` out of its slots shows none, and the
   // row has nothing to open: a date value links to its day
   // (docs/plans/clones-pills-links.md, decision 6).

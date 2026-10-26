@@ -104,7 +104,7 @@ describe('useChildren and the one-commit bump', () => {
     getChildren.mockClear()
 
     store = { a: ['y'], b: ['x'], lib: ['l1', 'l2'] }
-    act(() => bridgeHear({ seq: 1, from: [], blocks: [], lists: ['a', 'lib'], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [] }, true))
+    act(() => bridgeHear({ seq: 1, from: [], blocks: [], lists: ['a', 'lib'], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [] }, true))
     await act(async () => { result.current.bump() })
     await waitFor(() => expect(ids(result.current.a.items)).toBe('y'))
     // Only the list on screen was fetched (and its new rows followed, as ever).

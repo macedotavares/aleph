@@ -7,7 +7,7 @@ function spyBridge(): LandingBridge & { bump: ReturnType<typeof vi.fn>; hear: Re
 }
 
 const changeSet = (seq: number): ChangeSet => ({
-  seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [],
+  seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [],
 })
 
 // Reset the bridge between tests so leakage from one test doesn't

@@ -408,6 +408,8 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     fields: [...fields],
     refs: [...refs],
     queries: [...get('query')],
+    // The kept search results name theirs (`services/search-kept.ts`).
+    results: [],
     globals: [...globals],
   }
 }

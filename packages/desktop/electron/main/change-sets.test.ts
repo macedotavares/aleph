@@ -277,7 +277,7 @@ function trashShown(ctx: Ctx): Shown['trash'] {
  */
 function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): string[] {
   if (changes?.all === true) return []
-  const c = changes ?? { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], globals: [] }
+  const c = changes ?? { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], globals: [] }
   const has = (xs: ReadonlyArray<string | null>, id: string | null) => xs.includes(id)
   const global = (g: ChangeSet['globals'][number]) => c.globals.includes(g)
   // A row's counts and marks are read again for a block named in any of these.

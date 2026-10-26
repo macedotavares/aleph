@@ -373,17 +373,25 @@ const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve))
 
 /**
  * Every search node's results, as the node lists them (`executeSearchQuery`),
- * each query in a turn of its own. Null when `stop` says the run is over: the
- * session closed, or a reload replaced the index.
+ * each query in a turn of its own. With `kept`, a node no change set named
+ * since the last run (EA8, `../services/search-kept.ts`) keeps that run's
+ * results. Null when `stop` says the run is over: the session closed, or a
+ * reload replaced the index.
  */
 export async function searchResults(
   ctx: Ctx,
   snapshot: GraphSnapshot,
   stop: () => boolean = () => false,
+  kept: { last: ReadonlyMap<string, string[]>; changed: ReadonlySet<string> } | null = null,
 ): Promise<Map<string, string[]> | null> {
   const out = new Map<string, string[]>()
   for (const [id, node] of Object.entries(snapshot.nodes)) {
     if (node.kind !== 'search') continue
+    const held = kept !== null && !kept.changed.has(id) ? kept.last.get(id) : undefined
+    if (held !== undefined) {
+      out.set(id, held)
+      continue
+    }
     await nextTurn()
     if (stop() || !ctx.db.open) return null
     const query = getSearchQuery(ctx, id)
@@ -489,9 +497,28 @@ export class SnapshotWriter {
   /** The last run's results, and the file they were run on. */
   private results: Map<string, string[]> | null = null
   private resultsSha = ''
+  /** The search nodes the change sets named since the last run, or all of them (EA8). */
+  private changed: Set<string> | 'all' = 'all'
   private readonly texts = new TextReads()
 
   constructor(private readonly session: SnapshotSession) {}
+
+  /** Search nodes whose results the writes changed, or every node's (a reload): the next run asks them again. */
+  searchesChanged(nodes: Iterable<string> | 'all'): void {
+    if (this.changed === 'all') return
+    if (nodes === 'all') this.changed = 'all'
+    else for (const id of nodes) this.changed.add(id)
+  }
+
+  /** What the next run asks again, taken; `put back` if the run doesn't land. */
+  private takeChanged(): { kept: { last: ReadonlyMap<string, string[]>; changed: ReadonlySet<string> } | null; putBack: () => void } {
+    const changed = this.changed
+    this.changed = new Set()
+    return {
+      kept: changed === 'all' || this.results === null ? null : { last: this.results, changed },
+      putBack: () => this.searchesChanged(changed),
+    }
+  }
 
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
   saved(now: number = Date.now()): void {
@@ -567,7 +594,9 @@ export class SnapshotWriter {
       const snapshot = this.build(ctx)
       if (snapshot === null) return
       const stop = () => late || this.closed || this.session.ctx()?.db !== ctx.db
-      const results = await Promise.race([searchResults(ctx, snapshot, stop), waited])
+      const { kept, putBack } = this.takeChanged()
+      const results = await Promise.race([searchResults(ctx, snapshot, stop, kept), waited])
+      if (results === null) putBack()
       // Closed meanwhile, or a reload replaced the index: the close writes
       // the snapshot of the new one.
       if (this.closed || (results === null && !late)) return
@@ -623,8 +652,12 @@ export class SnapshotWriter {
       if (snapshot === null) return
       const built = performance.now() - start
       const searched = performance.now()
-      const results = await searchResults(ctx, snapshot, () => this.closed || this.session.ctx()?.db !== ctx.db)
-      if (results === null) return
+      const { kept, putBack } = this.takeChanged()
+      const results = await searchResults(ctx, snapshot, () => this.closed || this.session.ctx()?.db !== ctx.db, kept)
+      if (results === null) {
+        putBack()
+        return
+      }
       this.results = results
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()

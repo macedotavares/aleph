@@ -163,8 +163,10 @@ test('a collapsed search node catches up once typing stops, and is current when 
 
 // A node on screen twice, a sidebar pin that is also a row on Home, ran its
 // query twice after each write; it runs once (TASKS.md, Search, your answer
-// of 2026-10-13). Counted at the main process, where every renderer call
-// arrives on one channel.
+// of 2026-10-13). Since EA8 it reads again where a change set names it, open
+// or collapsed: once for each naming, however many places show it. Counted
+// at the main process, where every renderer call arrives on one channel and
+// every change set leaves on another.
 const PINNED = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PLUMBING}][Plumbing]]
@@ -173,8 +175,10 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Plumbing
 ${drawer(PLUMBING, query('{"kind":"text","text":"plumber"}'))}*** Call the plumber
 `
 
-test('a search node pinned and on Home runs its query once after a write', async () => {
-  const ws = await launchWith(PINNED)
+test('a search node pinned and on Home reads its results once for each change set naming it', async () => {
+  // The change sets' check reads every list on screen again: it stays off
+  // for a count of the reads the app makes.
+  const ws = await launchWith(PINNED, { checkChanges: false })
   const { page, app } = ws
   try {
     await gotoSection(page, 'Home')
@@ -196,14 +200,28 @@ test('a search node pinned and on Home runs its query once after a write', async
         return many(event, calls)
       })
     })
+    await app.evaluate(({ BrowserWindow }, node) => {
+      const g = globalThis as unknown as { named: number }
+      g.named = 0
+      for (const win of BrowserWindow.getAllWindows()) {
+        const send = win.webContents.send.bind(win.webContents)
+        win.webContents.send = (channel: string, ...args: unknown[]) => {
+          if (channel === 'aleph:graph-changed' && (args[0] as { results?: string[] }).results?.includes(node)) g.named++
+          send(channel, ...args)
+        }
+      }
+    }, PLUMBING)
     const runs = () => app.evaluate(() => (globalThis as unknown as { runs: string[] }).runs.length)
+    const named = () => app.evaluate(() => (globalThis as unknown as { named: number }).named)
     await homeEditor(page, 'Call the plumber').click()
     await page.keyboard.press('Meta+ArrowRight')
     await page.keyboard.type(' now', { delay: 30 })
-    // Both are collapsed: each waits for the writes to settle, a second.
+    // Both are collapsed, and read again as the change sets name the node:
+    // one read for each, shared by the two, where each read its own.
     await expect.poll(runs, { timeout: 5000 }).toBeGreaterThan(0)
     await page.waitForTimeout(2500)
-    expect(await runs()).toBe(1)
+    expect(await named()).toBeGreaterThan(0)
+    expect(await runs()).toBeLessThanOrEqual(await named())
   } finally {
     await ws.close()
   }

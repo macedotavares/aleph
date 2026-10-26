@@ -133,15 +133,17 @@ export const TRASH_TOPIC = 'trash'
 export const FILE_LINKS_TOPIC = 'file-links'
 
 /**
- * Any write the main process made, whoever made it. A search node on screen
- * listens to it and runs its query again (`useSearchResults`). The graph
+ * Any write the main process made, whoever made it. A field whose options
+ * come from a search reads them again on it (`useResolvedOptions`); a search
+ * node's own list reads again where a change set names it (EA8). The graph
  * view's own `graph` topic is a different one.
  */
 export const GRAPH_CHANGED_TOPIC = 'graph-changed'
 
 /**
- * The same writes, once they have paused for a second. A collapsed search
- * node listens to this one, so it runs nothing while the user types and is
- * current again when they stop.
+ * The same writes, once they have paused for a second: what reads a whole
+ * search of its own (References, Related, the Graph) listens to this one,
+ * so it runs nothing while the user types and is current again when they
+ * stop.
  */
 export const GRAPH_SETTLED_TOPIC = 'graph-settled'

@@ -488,8 +488,10 @@ describe('the snapshot’s cadence', () => {
     s.saved()
     await after(10_000)
     const first = written()!
-    // The task taken off its tag: the quit's run lists nothing.
+    // The task taken off its tag: the quit's run lists nothing. The
+    // session's change set names the search node (EA8).
     ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
+    s.searchesChanged([SEARCH])
     edit('After the run')
     s.saved()
     await after(3_000)
@@ -508,6 +510,28 @@ describe('the snapshot’s cadence', () => {
     s.close()
   })
 
+  it('runs again only the search nodes a change set named, the others keeping their last results (EA8)', async () => {
+    const s = snapshots()
+    edit('Before the run')
+    s.saved()
+    await after(10_000)
+    expect(written()!.nodes[SEARCH]!.results).toEqual([WRITE])
+    // The task taken off its tag, and the node not named: the next run keeps
+    // what the last one found.
+    ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
+    edit('Unnamed')
+    s.saved()
+    await after(10_000)
+    expect(written()!.nodes[SEARCH]!.results).toEqual([WRITE])
+    // Named, it runs again.
+    s.searchesChanged([SEARCH])
+    edit('Named')
+    s.saved()
+    await after(10_000)
+    expect(written()!.nodes[SEARCH]!.results).toBeUndefined()
+    s.close()
+  })
+
   it('at quit, past its wait, writes the last run’s results', async () => {
     const s = snapshots()
     edit('Before the run')
@@ -515,6 +539,7 @@ describe('the snapshot’s cadence', () => {
     await after(10_000)
     const first = written()!
     ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
+    s.searchesChanged([SEARCH])
     edit('After the run')
     s.saved()
     // The wait runs out before the searches' first turn.

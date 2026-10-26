@@ -41,6 +41,13 @@ export interface ChangeSet {
   refs: string[]
   /** Search nodes and trails whose question changed. */
   queries: string[]
+  /**
+   * Search nodes whose results changed, or hold a block that did: read again
+   * where shown (EA8, docs/plans/ea8-search-kept-current.md). A query that
+   * reads past a block or the clock is named once writing pauses, in a
+   * change set of its own.
+   */
+  results: string[]
   globals: ChangeSetGlobal[]
   /** The index was built again (a reload from the file): read everything. */
   all?: true

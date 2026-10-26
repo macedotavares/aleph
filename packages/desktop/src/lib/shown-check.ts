@@ -8,9 +8,10 @@
 // (`lib/land-changes.ts`): a narrowed landing shows what a refresh of
 // everything would.
 //
-// A read that runs its own search (a search node's results, unlinked
-// mentions, Related) is current at every change set or every pause until
-// EA8 and EA9, and registers nothing.
+// A read that runs its own search (unlinked mentions, Related) is current
+// at every pause until EA9, and registers nothing. A search node's results
+// register since EA8, which names the node in the change set that changed
+// them.
 
 import { useEffect, useRef } from 'react'
 import { callsInFlight, reportChangeMiss, verifiesChanges } from './ipc.js'
