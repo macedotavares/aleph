@@ -209,6 +209,13 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   holds every node to a run of its query, and the window to reading it again, after
   each write of a walk; a count a query reads is kept in `services/kept-counts.ts`,
   held by `kept-counts.test.ts`.
+  The semantic index takes what each change set names (EA9,
+  `docs/plans/ea9-semantic-index-by-change.md`): the session gathers it,
+  and once the saves settle the worker builds by id the documents it
+  reaches (`semantic/indexer.ts`, `reachOf`) and names the Related lists
+  and meaning clauses its vectors changed. A document that reads something
+  new joins `reachOf`, and `indexer.test.ts`'s walk and rule tests, which
+  hold every pass to a whole one; what it writes joins `DOCUMENTS_VERSION`.
   A row's gesture lands at its key first (P4, `docs/plans/p4-instant-row-move.md`):
   the window computes its edit from the lists it shows (the rules in
   `@aleph/shared`'s `outline-edits.ts`), lands it in the key's commit

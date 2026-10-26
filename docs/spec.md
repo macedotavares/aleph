@@ -3674,16 +3674,26 @@ off to bed" comes back for "tired", and for "cansado".
   pinned revision, checked by SHA-256. S1 chose it on a query set written
   blind against a test workspace
   ([`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md)).
-- **The index** (S2, built): a utility process per open workspace, at low
-  priority on half the cores, reads the index and keeps one vector per
-  block in `vectors.db`, a file beside the index that no rebuild touches.
-  A block's document is its heading and note, its parent's and
-  grandparent's headings, its tags and field values; anchors, calendar
-  nodes, containers, schema, rows with no letter and short untagged
-  containers are left out. After each save of the org file it embeds the
-  blocks whose document changed, found by a hash of the text, and drops
-  the ones that are gone. The model unloads after ten minutes with nothing
-  to do.
+- **The index** (S2, built; by change since EA9,
+  [`plans/ea9-semantic-index-by-change.md`](./plans/ea9-semantic-index-by-change.md)):
+  a utility process per open workspace reads the index and keeps one
+  vector per block in `vectors.db`, a file beside the index that no
+  rebuild touches, twice: as int8, which it holds and searches in a WASM
+  SIMD loop, and as float16, which ranks a search's best candidates as
+  the float vectors would. A block's document is its heading and note, its
+  parent's and grandparent's headings, its tags and field values; anchors,
+  calendar nodes, containers, schema, rows with no letter and short
+  untagged containers are left out. Once the saves settle (10 s after the
+  last, 60 s at most) it builds by id the documents the writes reached:
+  the blocks named, the rows under a block renamed or moved, the holders of
+  a value naming a renamed node; it embeds those whose text changed. A
+  whole pass, a slice at a time and resumed across launches, runs for a
+  new store or model, an index built again, or a crash. A block in the
+  Trash keeps its vector out of the search, for its restore. The worker
+  works in macOS's background band, as Spotlight indexes, and on half the
+  cores while the Mac is on power and has had no input for two minutes;
+  Settings › Workspace shows how far it has got. The model unloads after
+  ten minutes with nothing to do.
 - **Search** answers over what is indexed so far, with how far indexing has
   got (Cmd+F's `search_all`, and the `semantic_status` channel).
 - **Where it shows**: global search's one list (§13.5, S3, built),

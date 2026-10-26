@@ -346,7 +346,9 @@ Put with the measurements they need when their stage is planned:
   directory to a bounded number of entries, since git rewrites a directory's
   whole tree at each commit.
 - **Vectors shared between Macs** (EA9): a second Mac reading the first's
-  vectors through the folder skips its own first build.
+  vectors through the folder skips its own first build. Your answer,
+  2026-10-26: each Mac builds its own until EA13, which carries them with
+  device sync if a second Mac's first build matters then.
 - **The phone's search nodes and its clauses by meaning** (M6).
 
 ## The stages
@@ -739,9 +741,19 @@ the kept query, a window per query, a node's ancestry kept).
 change (the counters' statements per query), and a search node on screen
 takes its change in place.
 
-### EA9 — The semantic index by change (M–L)
+### EA9 — The semantic index by change (M–L) (✅ shipped 2026-10-26)
 
-Takes E13 and E12, by question 5's answer.
+Takes E13 and E12, by question 5's answer. Planned 2026-10-26 in
+[`ea9-semantic-index-by-change.md`](./ea9-semantic-index-by-change.md),
+with your answers the same day (the background band lifted while you're
+away; each Mac its own vectors until EA13; the pass once the saves
+settle), and built the same day: its As built and Measured say where the
+build went past this sketch (no approximate index, since a WASM SIMD
+kernel searches a million int8 vectors exactly in 8 to 20 ms, re-ranked
+from float16; the GPU measured and left aside, freeing the CPU at the same
+speed while it holds the GPU at 99%; Core ML out of reach through
+onnxruntime; Related and the clauses by meaning named by the pass that
+changed them; ONNX Runtime's spinning threads turned off).
 
 - **A pass takes what changed.** `runPass` takes the change set: the blocks
   that changed and the documents that read them, since a document holds the

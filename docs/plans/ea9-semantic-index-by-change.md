@@ -352,3 +352,109 @@ One commit each, on main:
    embedded again at each save while you type in it.
 
    **Your answer, 2026-10-26: once the saves settle.**
+
+## As built (2026-10-26)
+
+Built on main: 8f4b2e24 (the documents by id), 200dc356 (the store, the
+kernel, the re-rank), 6f23c16e (the pass by change), fc33b8fe (whole passes
+in slices, the kept vectors, the band), 438ef17a (what a pass changed,
+named; Settings), and three the probe led to: 4ae2aa44 (the embedder's
+threads), f475773b (a quit with no worker running) and 88e036ee (a clause's
+pool answered as kept); then the docs with the probe's numbers. As
+planned, but for these:
+
+- **The documents by id** (`semanticDocuments`) share their rules with the
+  whole read (`documentOf`, `pathLabel`), which S1's evaluation keeps, and
+  `canonicalParentsOf` shares the canonical order with `canonicalParents`.
+  A slice of 2,000 takes 62 ms at 6k and at 50k; one document 0.07 ms.
+- **The store** keeps a vector's int8 copy and its float16 one in one row,
+  with `live` (searched or kept out) and the session's state in `meta`:
+  the whole pass under way, the document rules' version, and whether the
+  last worker stopped. The kernel's two builds are WebAssembly text in the
+  repo, assembled by `pnpm kernel` (`scripts/assemble-kernel.ts`, with
+  `wabt` a dev dependency); `kernel.test.ts` holds the bytes to the text
+  and each build to the integer dot products. A search re-ranks `limit +
+  max(40, limit)` candidates; two blocks within float16's rounding of each
+  other can swap, which the test allows (gaps of 0.00001 on random
+  vectors).
+- **The `renamed` record** rides on the change set's body and is taken off
+  before the windows hear it; the session gathers each body
+  (`semantic/changes.ts`) and the index sends what gathered on the cue.
+- **The reach's walk test** passed on its first run but caught one of five
+  broken rules: the writer's workspace has no document whose path a rename
+  or a move changes (the step's detail is filed in the Library, whose home
+  is the Library). A test per rule on a recipe, a soup and a step of its
+  own catches every one; the holders' rule needs a rename whose labels
+  follow later, since labels that follow at once name the holders anyway.
+- **A whole pass is owed** (`wholeOwed`) for a store made or emptied now, an
+  index the open rebuilt (the session says so in the start), new document
+  rules (`DOCUMENTS_VERSION`, which a pinned digest of the fixture's
+  documents guards), or a last worker that never stopped. A kill and a
+  relaunch on a 6k copy checked every vector in 1.25 s of CPU with no model
+  call.
+- **The band**: the worker sets itself with `taskpolicy` (priority 4 in
+  `ps`), lifts it while a search embeds, and the main process watches for
+  you being away (every 15 s while a whole pass runs, and on going to
+  battery). A probe's first build ran lifted while you were away, back in
+  the band when it ended.
+- **What a pass names**: the worker keeps up to 64 Related answers and 64
+  pools (`semantic/answers.ts`); an answer asked before there was anything
+  to rank (an empty index, a page with no vector) is kept as one any new
+  vector changes, which two e2e specs found. A whole pass names every kept
+  answer when it ends, so none goes on saying it indexes. A change set that
+  only names a pass's end starts no pause in the writes in the window.
+- **Unlinked mentions**: `mentions_unlinked` and the window's `trackNamed`,
+  as planned; a list paged past what it shows reads again at every pause.
+- **Found by the probe**: ONNX Runtime's threads spin between runs, which
+  cost a typed word 0.3 s of the worker's CPU at 6k; off, a lone document
+  costs 21 ms where it cost 127, and a first build half its CPU (4ae2aa44).
+  And a typed word still cost the worker 1.6 s at 100k, where the pass read
+  one document: every search node by meaning runs whole after each pause
+  (EA8's rule), and each run asked the model to embed its clause's text
+  again, 40 nodes in the probe's 100k workspace (2 in showoff, the rest its
+  Library's copies). The worker answers a clause's pool as kept until a
+  pass names it, and searches a named one again with the vector it kept
+  (88e036ee). The nodes still run whole on the search thread at every
+  pause, which EA8's rule asks; keeping a node by meaning's results is
+  left to a later stage.
+- **A quit with no worker running**, inside the launch's first ten seconds
+  or after the worker died, dropped what changed that session; the main
+  process now writes it into `vectors.db`'s pending rows (f475773b).
+- **Each pass by change logs** what it read, embedded and took out, and its
+  CPU, as the org writer logs each save.
+
+## Measured (2026-10-26)
+
+A probe of its own (in the session's scratchpad, as EA8's was): each of
+the probe's workspaces opened by the packaged app in a fresh folder, the
+first build waited for, a word typed in a row twice, 25 s apart, with the
+worker's CPU and its pass's log line, then a relaunch. Run twice: before
+88e036ee (the clauses by meaning asked the model at every pause) and
+after. The builds ran lifted, you away from a Mac on power; the band's
+rate is the bench's (40 ms a document).
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| First build, lifted | 35 s | 2.9 min | 5.7 min | 12 min |
+| Its CPU | 1.7 min | 7.8 min | 16 min | 35 min |
+| A typed word's pass, documents read and embedded | 1 and 1 | 1 and 1 | 1 and 1 | 1 and 1 |
+| The pass's time, and its CPU | 32–52 ms, 80–96 ms | 25–45 ms, 49–85 ms | 23–31 ms, 53–56 ms | 45–51 ms, 100–112 ms |
+| The worker's CPU over the 25 s after the word | 0.11–0.15 s | 0.07–0.21 s | 0.08–0.21 s | 0.14–0.30 s |
+| The same, before 88e036ee | 0.12–0.15 s | 0.18–0.29 s | 0.42–1.38 s | 1.57–1.64 s |
+| EA2's, a whole pass after every save | 0.14 s | 0.81 s | 1.43 s | 3.07 s |
+| A relaunch: ready, the worker's CPU | 13 s, 0.13 s | 13 s, 0.16 s | 13 s, 0.17 s | 13 s, 0.27 s |
+
+- **A save costs the semantic index one document at every size**, where it
+  cost a read of every document: 0.10 s of CPU at 100k where 3.07 s, about
+  the same at a million where 30 s.
+- **The relaunch** waits the ten seconds the worker's start keeps for the
+  launch, and loads the vectors; it owes no pass.
+- **Memory**: the worker holds 450 to 530 MB at the end of a build, the
+  model loaded, and 107 to 182 MB after a relaunch, the vectors loaded and
+  the model not yet; the vectors themselves take 36 MB at 100k, where
+  float32 took 150 MB.
+- **What the probe doesn't measure**: a first build in the band, which the
+  bench measured apart (40 ms a document on the efficiency cores), and
+  Related and the clauses read only when named, which the e2e specs hold
+  (`related-blocks.spec.ts` and `search-meaning.spec.ts` fill as the index
+  does, in 3 to 5 s where they waited on polls).

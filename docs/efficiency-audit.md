@@ -20,7 +20,8 @@ each finding EA3 fixed gives its numbers then. Measured again 2026-10-23
 its numbers then. Measured again the same day (EA5), on the same
 workspaces: E2 gives its numbers then. Measured again 2026-10-24 (EA6), on
 the same workspaces: E9, E10 and E11 give their numbers then, and E2 its
-whole lists.
+whole lists. Measured again 2026-10-26 (EA9), the same workspaces, by a
+probe of its own: E12 and E13 give their numbers then.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -75,8 +76,8 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
 | E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
 | E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's kept until EA11) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
-| E12 | The semantic index's first build | 5 min of CPU | 27 min | 58 min | 2 h | once per workspace and model |
-| E13 | The semantic pass after every save reads every document | 0.14 s of CPU | 0.81 s | 1.43 s | 3.07 s | every save |
+| E12 | The semantic index's first build (✅ decided and built 2026-10-26: in the background band, lifted while you're away) | 5 min of CPU; 1.7 min since, 35 s lifted | 27 min; 7.8 min, 2.9 min lifted | 58 min; 16 min, 5.7 min lifted | 2 h; 35 min, 12 min lifted | once per workspace and model |
+| E13 | The semantic pass after every save reads every document (✅ fixed 2026-10-26) | 0.14 s of CPU; a pass of one document since, 0.08–0.10 s | 0.81 s; 0.05–0.09 s | 1.43 s; 0.05–0.06 s | 3.07 s; 0.10–0.11 s | every save |
 | E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
 | E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
 | E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
@@ -540,13 +541,41 @@ History, opened and closed, and the live reload until EA11 (your answer,
 - **Left**: the live reload's refresh (EA11); the search nodes on screen
   run again at every change set, six queries for a row's gesture on the
   probe's day, 147 to 224 ms of the main process at 100k (EA8); References
-  and Related read again once the writes pause (EA9).
+  and Related read again once the writes pause (EA9). (✅ 2026-10-26, EA9:
+  Related reads again where a semantic pass names its page, the status
+  where a pass ends, and unlinked mentions where a block the writes named
+  is listed or now says one of the page's names; a list paged past what it
+  shows still reads at every pause.)
 
 ### E12 — The semantic index's first build *(design)*
 
 Its worker's CPU over the first build: 5 min at 6k, 27 min at 25k, 58 min
 at 50k, 2 hours at 100k; about 20 hours at 1,000,000 blocks. A product
 decision for the refactor plan.
+
+**✅ Decided and built 2026-10-26** (EA9,
+[`plans/ea9-semantic-index-by-change.md`](./plans/ea9-semantic-index-by-change.md)):
+your answer, the background band, where macOS runs Spotlight's indexing,
+lifted to half the cores while the Mac is on power and has had no input
+for two minutes. The GPU was measured and left aside: WebGPU frees the CPU
+at the same speed, holding the GPU at 98 to 99% the whole time; Core ML
+can't run the model through onnxruntime. Measured with ONNX Runtime's
+spinning threads off (4ae2aa44), on the probe's workspaces, the builds
+lifted:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Vectors | 4,858 | 23,506 | 46,871 | 93,621 |
+| Wall time, lifted | 35 s | 2.9 min | 5.7 min | 12 min |
+| The worker's CPU | 1.7 min | 7.8 min | 16 min | 35 min |
+
+About 7.7 ms a document lifted and 40 ms in the band (measured apart): a
+million blocks in about 2 hours while you're away, 10 hours while you
+work. A build is resumed where a quit left it, and a launch owes one only
+for a new store or model, an index built again, or a crash; a relaunch
+loads the vectors in 0.13 to 0.27 s of CPU. The vectors take 388 bytes a
+block in memory, int8, where they took 1.5 KB: 36 MB at 100k. Settings ›
+Workspace shows how far a build has got.
 
 ### E13 — The semantic pass after every save reads every document *(high)*
 
@@ -565,6 +594,30 @@ changed and the documents that read them (a document holds the block's
 parent and grandparent, tags and fields); a whole pass only for a new model.
 **Test**: a one-word save embeds one document and reads a number of
 documents independent of the workspace.
+
+**✅ Fixed 2026-10-26** (EA9: 8f4b2e24, 6f23c16e, fc33b8fe, 4ae2aa44,
+88e036ee): the session gathers what each change set names, and once the
+saves settle (10 s after the last) the worker builds by id the documents
+it reaches: the blocks named, the rows under a block renamed or moved,
+the holders of a value naming a renamed node. A typed word's pass, from
+the worker's own log, at the four sizes:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Documents read, embedded | 1, 1 | 1, 1 | 1, 1 | 1, 1 |
+| The pass's time | 32–52 ms | 25–45 ms | 23–31 ms | 45–51 ms |
+| Its CPU | 80–96 ms | 49–85 ms | 53–56 ms | 100–112 ms |
+| The worker's CPU over the 25 s after the word | 0.11–0.15 s | 0.07–0.21 s | 0.08–0.21 s | 0.14–0.30 s |
+
+`indexer.test.ts` holds it: a word typed reads and embeds one document at
+two sizes, and every pass leaves the store as a whole pass would, through
+the writer's cases, a rule apiece and a walk. Two costs the probe found on
+the way: ONNX Runtime's threads spinning between runs (a lone document
+127 ms of CPU where it needs 21, 4ae2aa44), and every search node by
+meaning asking the model for its clause's text again after each pause, 40
+nodes 1.6 s at 100k (the worker answers a clause's pool as kept until a
+pass names it, 88e036ee). Those nodes still run whole on the search
+thread after each pause, by EA8's rule for a query by meaning.
 
 ### E14 — A new build rebuilds the whole index *(high at scale)*
 
