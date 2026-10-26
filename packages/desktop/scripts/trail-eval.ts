@@ -65,10 +65,12 @@ store.loadInto(index)
 
 const semantic: SemanticIndex = {
   search: async () => [],
+  pool: async () => [],
   related: async () => [],
   similarity: async (rows, cols, decay) => scorePairs((id) => index.get(id), rows, cols, decay),
   status: async () => ({ model: APP_MODEL.id, indexed: index.size, total: index.size, indexing: false, error: null }),
   changed: () => {},
+  saved: () => {},
   reopened: () => {},
   stop: () => {},
 }

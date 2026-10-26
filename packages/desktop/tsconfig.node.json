@@ -1,5 +1,5 @@
 {
-  "//": "Main + preload process code, and the electron-vite config. Node/Electron environment — no DOM.",
+  "//": "Main + preload process code, the electron-vite config, and the dev scripts that call the main process's services. Node/Electron environment — no DOM.",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "target": "ES2022",
@@ -10,5 +10,5 @@
     "strict": true,
     "noEmit": true
   },
-  "include": ["electron", "electron.vite.config.ts"]
+  "include": ["electron", "electron.vite.config.ts", "scripts/*.ts"]
 }
