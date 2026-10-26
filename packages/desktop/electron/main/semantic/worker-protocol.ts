@@ -3,9 +3,26 @@
 import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { RankInput } from './related-vector.js'
 
+/**
+ * What the writes since the last pass named that a document reads (EA9,
+ * docs/plans/ea9-semantic-index-by-change.md, §1), gathered from the change
+ * sets by the main process and sent once the saves settle.
+ */
+export interface SemanticChanges {
+  /** Blocks whose own document may have changed: their row, places, tags or fields, rows begun or emptied under them. */
+  blocks: string[]
+  /** Blocks whose text or kind changed: the rows one and two levels under them read their label, and a value naming them its text. */
+  renamed: string[]
+  /** Blocks whose places changed: the rows one level under them read their parent. */
+  moved: string[]
+  /** Parents whose child lists changed: a move's old parent and its new. */
+  lists: string[]
+}
+
 export type WorkerRequest =
   | { type: 'start'; indexPath: string; vectorsPath: string; modelDir: string; threads: number }
-  | { type: 'sync' }
+  /** What changed since the last; the worker keeps it in `vectors.db` before it reads anything. */
+  | { type: 'sync'; changes: SemanticChanges }
   /** The index file was built again (a reload, LR1): read the new one. */
   | { type: 'reopen' }
   /** A search by meaning; `within` keeps it to those blocks (Connect…'s picker). */

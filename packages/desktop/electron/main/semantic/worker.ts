@@ -1,13 +1,15 @@
 // The semantic index's worker (docs/plans/s2-semantic-index.md): an Electron
 // utility process, one per open workspace. It reads the workspace's index
-// read-only, keeps every block's vector in `vectors.db`, runs a pass when
-// told something changed, and answers searches over what it holds.
+// read-only, keeps every block's vector in `vectors.db`, runs a pass over
+// what the main process says changed (EA9,
+// docs/plans/ea9-semantic-index-by-change.md), and answers searches over
+// what it holds.
 
 import Database from 'better-sqlite3'
 import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
 import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
-import { runPass } from './indexer.js'
+import { runChanges, runPass } from './indexer.js'
 import { rankOf, scorePairs } from './related-vector.js'
 import { VectorIndex, nearest, openVectorStore } from './vector-store.js'
 import type { WorkerRequest, WorkerReply } from './worker-protocol.js'
@@ -37,7 +39,10 @@ let model: Promise<Embedder> | null = null
 let idle: NodeJS.Timeout | null = null
 let total = 0
 let running = false
-let pending = false
+/** A pass was asked for while one ran. */
+let again = false
+/** A whole pass is owed: at the start, and once the index was built again. */
+let whole = true
 let error: string | null = null
 
 /** The model, loaded on first need and let go after IDLE_MS of quiet. */
@@ -53,18 +58,33 @@ async function embedder(): Promise<Embedder> {
   return model
 }
 
-/** One pass at a time; a sync while one runs asks for another after it. */
+/**
+ * One pass at a time; a sync while one runs asks for another after it. A
+ * whole pass owed goes first, and takes what was sent before it began, which
+ * the index it reads holds; then what is kept, by change.
+ */
 async function pass(): Promise<void> {
   if (ctx === null || store === null) return
   if (running) {
-    pending = true
+    again = true
     return
   }
   running = true
   try {
-    const result = await runPass(ctx, store, index, async (texts) => (await embedder()).embed(texts, 'document'),
-      (_indexed, all) => { total = all })
-    total = result.total
+    const embed = async (texts: string[]) => (await embedder()).embed(texts, 'document')
+    if (whole) {
+      whole = false
+      const { upTo } = store.pending()
+      const result = await runPass(ctx, store, index, embed, (_indexed, all) => { total = all })
+      total = result.total
+      store.donePending(upTo)
+    }
+    const { upTo, changes } = store.pending()
+    if (upTo > 0) {
+      await runChanges(ctx, store, index, embed, changes)
+      store.donePending(upTo)
+      total = index.size
+    }
     error = null
   } catch (err) {
     error = err instanceof Error ? err.message : String(err)
@@ -72,8 +92,8 @@ async function pass(): Promise<void> {
   } finally {
     running = false
     for (const db of retired.splice(0)) db.close()
-    if (pending) {
-      pending = false
+    if (again) {
+      again = false
       void pass()
     }
   }
@@ -110,6 +130,8 @@ port.on('message', (event) => {
       return
     }
     case 'sync':
+      // Kept before anything is read, so a quit or a crash loses none of it.
+      store?.addPending(message.changes)
       void pass()
       return
     case 'reopen':
@@ -120,6 +142,8 @@ port.on('message', (event) => {
         ctx = { db: new Database(indexPath, { readonly: true, fileMustExist: true }), requestOrgSync: () => {} }
         if (!running) for (const db of retired.splice(0)) db.close()
       }
+      // Built whole from the file: what changed is unnamed until EA11 reloads by heading.
+      whole = true
       void pass()
       return
     case 'search':

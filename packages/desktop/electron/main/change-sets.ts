@@ -27,8 +27,16 @@ import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 import { settleCounts } from './services/kept-counts.js'
 
-/** A change set as the drain names it; the sender numbers it and names its windows. */
-export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'>
+/**
+ * A change set as the drain names it; the sender numbers it and names its
+ * windows. `renamed` is the semantic index's alone (EA9,
+ * docs/plans/ea9-semantic-index-by-change.md): the session takes it off
+ * before the windows hear the rest.
+ */
+export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
+  /** Blocks whose text or kind changed: the rows under them read their label in a document. */
+  renamed?: string[]
+}
 
 /**
  * What a trigger records, each with an id: what a written row names by its
@@ -39,6 +47,8 @@ export type RawKind =
   | 'block'
   /** A block's kind or its PDF: a code block's links make no mention and no stand-in, a quote is a clipping. */
   | 'kind'
+  /** A block whose text or kind changed: the semantic pass reads the rows under it again. */
+  | 'label'
   /** A block ticked, unticked or given a box: its parents count their tasks again (a row's "2/5"). */
   | 'task'
   /** A parent whose child list or view changed; '' for the roots. */
@@ -110,6 +120,7 @@ const WATCHED: readonly Watch[] = [
     names: r => [{ kind: 'block', id: `${r}.id` }],
     update: [
       { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
+      { kind: 'label', id: 'new.id', when: 'old.content IS NOT new.content OR old.kind IS NOT new.kind' },
       { kind: 'task', id: 'new.id', when: 'old.task_state IS NOT new.task_state' },
       // A tag's name is its carriers' link to it: their fields follow it.
       ...(['old', 'new'] as const).map(r => ({
@@ -411,6 +422,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     // The kept search results name theirs (`services/search-kept.ts`).
     results: [],
     globals: [...globals],
+    ...(get('label').size > 0 ? { renamed: [...get('label')] } : {}),
   }
 }
 

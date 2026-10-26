@@ -353,6 +353,7 @@ function fakeIndex(status: { indexing: boolean } = { indexing: false }): Semanti
     similarity: async (rows, cols, decay) => scorePairs((id) => VECTORS.get(id), rows, cols, decay),
     status: async () => ({ model: 'fake', indexed: VECTORS.size, total: VECTORS.size, indexing: status.indexing, error: null }),
     changed: () => {},
+    saved: () => {},
     reopened: () => {},
     stop: () => {},
   }

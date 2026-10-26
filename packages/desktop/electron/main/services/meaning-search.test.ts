@@ -42,6 +42,7 @@ const index = (hits: SemanticHit[], onSearch?: (query: string) => void): Semanti
   related: async () => [],
   similarity: async () => new Float32Array(),
   changed: () => {},
+  saved: () => {},
     reopened: () => {},
   stop: () => {},
 })
@@ -132,6 +133,7 @@ describe('a meaning clause', () => {
           related: async () => [],
           similarity: async () => new Float32Array(),
           changed: () => {},
+          saved: () => {},
     reopened: () => {},
           stop: () => {},
         },

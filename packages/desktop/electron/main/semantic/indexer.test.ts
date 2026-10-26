@@ -1,6 +1,8 @@
-// One pass of the semantic index (docs/plans/s2-semantic-index.md), with a
-// fake embedder: it embeds what changed since the last pass, and only that,
-// and drops what is gone.
+// The semantic index's passes (docs/plans/s2-semantic-index.md; EA9,
+// docs/plans/ea9-semantic-index-by-change.md), with a fake embedder: a pass
+// embeds what changed since the last, and only that, and drops what is gone.
+// A pass by change, taking the change sets of the writer's cases and its
+// random walk, leaves the store as a whole pass would.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
@@ -12,8 +14,30 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
+import { DAYS_BLOCK_ID } from '@aleph/shared'
+import {
+  HOME as HOME_W,
+  NOTE_TAG,
+  SCENARIOS,
+  SOURCE as WRITER_SOURCE,
+  STATUS,
+  TAGS as TAGS_W,
+  TODO as TODO_W,
+  placementOf,
+  seeded,
+  walkOps,
+} from '../../../test-support/writer-workspace.js'
+import { ChangeSets } from '../change-sets.js'
+import { OrgWriter } from '../org-sync/org-writer.js'
+import { createBlock, renameTag, updatePropertyDefinition } from '../services/blocks.js'
+import { movePlacement } from '../services/placements.js'
+import { positionAfterLast } from '../services/positions.js'
+import { documentText, listSemanticDocuments } from '../services/semantic-documents.js'
+import { setTagExtends } from '../services/tag-extends.js'
 import { trashBlock } from '../services/trash.js'
-import { runPass } from './indexer.js'
+import { TrashHeldWatch } from '../services/trash-held.js'
+import { GatheredChanges } from './changes.js'
+import { runChanges, runPass } from './indexer.js'
 import { VectorIndex, nearest, openVectorStore, type VectorStore } from './vector-store.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
@@ -69,7 +93,7 @@ describe('a pass of the semantic index', () => {
   it('embeds every block first, and nothing the second time', async () => {
     const first = fakeEmbedder()
     const r1 = await runPass(ctx, store, index, first.embed)
-    expect(r1).toEqual({ total: 3, embedded: 3, removed: 0 })
+    expect(r1).toEqual({ total: 3, read: 3, embedded: 3, removed: 0 })
     expect(index.size).toBe(3)
 
     const second = fakeEmbedder()
@@ -107,5 +131,203 @@ describe('a pass of the semantic index', () => {
     await runPass(ctx, store, index, embed)
     const [target] = await embed(['Receita de bacalhau com natas'])
     expect(nearest(index, store, target!, 1)[0]!.blockId).toBe(OTHER)
+  })
+})
+
+describe('a pass by change', () => {
+  /** The writer's workspace as a session holds it, with a store and an index after a whole pass. */
+  async function session(source = WRITER_SOURCE) {
+    const db = openDatabase(join(dir, `ws-${Math.random().toString(36).slice(2)}`))
+    loadWorkspace(db, source)
+    const writer = new OrgWriter(db)
+    writer.install()
+    writer.render()
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+    const store = openVectorStore(join(dir, `vectors-${Math.random().toString(36).slice(2)}.db`), { id: 'fake', dimensions: 8 })
+    const index = new VectorIndex(8)
+    await runPass(ctx, store, index, fakeEmbedder().embed)
+    const gathered = new GatheredChanges()
+    /** What the writes since the last drain named, gathered as the session gathers it. */
+    const drain = () => {
+      const body = changes.drain()
+      if (body !== null) gathered.add(body)
+    }
+    /** The store as a whole pass would leave it, and as it is. */
+    const differences = (label: string): string => {
+      const wanted = new Map(
+        listSemanticDocuments(ctx)
+          .filter((d) => d.excludedBy.length === 0)
+          .map((d) => [d.blockId, createHash('sha1').update(documentText(d, 'full')).digest('hex')]),
+      )
+      const stored = store.hashes()
+      const out: string[] = []
+      for (const [id, hash] of wanted) if (stored.get(id) !== hash) out.push(`${id}: ${stored.has(id) ? 'stale' : 'missing'}`)
+      for (const id of stored.keys()) if (!wanted.has(id)) out.push(`${id}: kept, no document`)
+      if (index.size !== wanted.size) out.push(`the index holds ${index.size}, the documents are ${wanted.size}`)
+      return out.length === 0 ? '' : `${label}:\n  ${out.join('\n  ')}`
+    }
+    const pass = (embed = fakeEmbedder().embed) => runChanges(ctx, store, index, embed, gathered.take())
+    const close = () => {
+      store.close()
+      db.close()
+    }
+    return { db, ctx, store, index, drain, differences, pass, close }
+  }
+
+  for (const [name, run] of SCENARIOS) {
+    it(`leaves the store as a whole pass would: ${name}`, async () => {
+      const s = await session()
+      try {
+        run(s.ctx, () => s.drain())
+        s.drain()
+        await s.pass()
+        expect(s.differences(name)).toBe('')
+      } finally {
+        s.close()
+      }
+    })
+  }
+
+  /**
+   * A recipe under Home, a soup under it and a step under that, each a
+   * document whose path reads the two above it.
+   */
+  function recipes(ctx: Ctx, db: Database) {
+    const recipe = createBlock(ctx, 'Receitas de inverno para a família', null, HOME_W, positionAfterLast(db, HOME_W)).block.id
+    const soup = createBlock(ctx, 'Sopa de legumes com feijão', null, recipe, positionAfterLast(db, recipe)).block.id
+    const step = createBlock(ctx, 'Cortar as cenouras em cubos', null, soup, positionAfterLast(db, soup)).block.id
+    return { recipe, soup, step }
+  }
+
+  /** Each rule of the reach (§1's table), on a write that needs it, and what it embeds or drops at least. */
+  const RULES: Array<[name: string, write: (ctx: Ctx, db: Database, at: ReturnType<typeof recipes>) => void, embedded: number, removed: number]> = [
+    ['a block renamed: the rows one and two levels under it', (ctx, _db, at) => updateBlock(ctx, at.recipe, 'Receitas de verão', null), 3, 0],
+    [
+      'a block moved: the rows one level under it',
+      (ctx, db, at) => movePlacement(ctx, placementOf(db, at.soup, at.recipe), HOME_W, positionAfterLast(db, HOME_W)),
+      2,
+      0,
+    ],
+    // The holder's document reads the node's text, before its labels follow.
+    ['a node a value names, renamed: the holders', (ctx) => updateBlock(ctx, TODO_W, 'To do', null, { labels: 'later' }), 1, 0],
+    // Under Tags every row is schema.
+    [
+      'a block moved under Tags: every row under it',
+      (ctx, db, at) => movePlacement(ctx, placementOf(db, at.recipe, HOME_W), TAGS_W, positionAfterLast(db, TAGS_W)),
+      0,
+      3,
+    ],
+    // A year, its rows a month and a day.
+    [
+      'a block moved under the Calendar: every row under it',
+      (ctx, db, at) => movePlacement(ctx, placementOf(db, at.recipe, HOME_W), DAYS_BLOCK_ID, positionAfterLast(db, DAYS_BLOCK_ID)),
+      0,
+      3,
+    ],
+  ]
+  for (const [name, write, embedded, removed] of RULES) {
+    it(`reaches what it changed: ${name}`, async () => {
+      const s = await session()
+      try {
+        const at = recipes(s.ctx, s.db)
+        s.drain()
+        await s.pass()
+        expect(s.differences('made')).toBe('')
+        write(s.ctx, s.db, at)
+        s.drain()
+        const result = await s.pass()
+        expect(s.differences(name)).toBe('')
+        expect(result.embedded).toBeGreaterThanOrEqual(embedded)
+        expect(result.removed).toBeGreaterThanOrEqual(removed)
+      } finally {
+        s.close()
+      }
+    })
+  }
+
+  it('reaches every row under a block moved back out of Tags', async () => {
+    const s = await session()
+    try {
+      const at = recipes(s.ctx, s.db)
+      const away = movePlacement(s.ctx, placementOf(s.db, at.recipe, HOME_W), TAGS_W, positionAfterLast(s.db, TAGS_W))
+      s.drain()
+      await s.pass()
+      expect(s.differences('under Tags')).toBe('')
+      movePlacement(s.ctx, away.id, HOME_W, positionAfterLast(s.db, HOME_W))
+      s.drain()
+      expect((await s.pass()).embedded).toBeGreaterThanOrEqual(3)
+      expect(s.differences('back')).toBe('')
+    } finally {
+      s.close()
+    }
+  })
+
+  const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
+  it(`leaves the store as a whole pass would along a random walk of ${STEPS} steps`, async () => {
+    const s = await session()
+    try {
+      const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0xea9))
+      const { ops, at, pick } = walkOps(s.ctx, random)
+      const live = () =>
+        s.db
+          .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND id NOT LIKE '00000000-%' ORDER BY rowid")
+          .pluck()
+          .all() as string[]
+      ops.push(
+        () => trashBlock(s.ctx, pick(live())),
+        () => setTagExtends(s.ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
+        () => renameTag(s.ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+        () => updatePropertyDefinition(s.ctx, STATUS, { name: pick(['status', 'state']) }),
+      )
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
+        s.drain()
+        // A pass takes the change sets of a few steps, as one follows a few saves.
+        if (random() < 0.4) {
+          await s.pass()
+          const diff = s.differences(`step ${at.n}`)
+          if (diff !== '') expect(diff).toBe('')
+        }
+      }
+      await s.pass()
+      expect(s.differences('at the end')).toBe('')
+    } finally {
+      s.close()
+    }
+  }, 300_000)
+
+  it('reads and embeds one document for a word typed in a row, however large the workspace', async () => {
+    const counts: Array<{ read: number; embedded: number }> = []
+    for (const extra of [0, 2000]) {
+      const s = await session()
+      try {
+        const home = '00000000-0000-0000-0000-000000000008'
+        for (let i = 0; i < extra; i++) createBlock(s.ctx, `Row ${i} of many`, null, home, positionAfterLast(s.db, home))
+        s.drain()
+        await s.pass()
+        const row = createBlock(s.ctx, 'A row', null, home, positionAfterLast(s.db, home)).block.id
+        s.drain()
+        await s.pass()
+        updateBlock(s.ctx, row, 'A row with a word', null)
+        s.drain()
+        const { read, embedded } = await s.pass()
+        counts.push({ read, embedded })
+        expect(s.differences('typed')).toBe('')
+      } finally {
+        s.close()
+      }
+    }
+    expect(counts).toEqual([
+      { read: 1, embedded: 1 },
+      { read: 1, embedded: 1 },
+    ])
   })
 })

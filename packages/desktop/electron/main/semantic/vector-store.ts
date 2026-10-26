@@ -13,6 +13,7 @@ import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import type { SemanticHit } from '@aleph/shared'
 import { loadKernel, type DotKernel } from './kernel.js'
+import type { SemanticChanges } from './worker-protocol.js'
 
 /** Bumped when the table's shape changes; a mismatch starts the cache over. */
 const FORMAT = '2'
@@ -45,14 +46,25 @@ export interface StoredVector {
 export interface VectorStore {
   /** The text hash each stored block's vector was made from. */
   hashes(): Map<string, string>
+  /** The same, for `blockIds` alone. */
+  hashesOf(blockIds: readonly string[]): Map<string, string>
   put(rows: readonly StoredVector[]): void
   remove(blockIds: readonly string[]): void
   /** Every stored vector a search reads, into the index a worker searches. */
   loadInto(index: VectorIndex): void
   /** The float16 vectors of `blockIds`, for a re-rank. */
   exactOf(blockIds: readonly string[]): Map<string, Float16Array>
+  /** Keep what the session sent until a pass takes it, across a quit or a crash. */
+  addPending(changes: SemanticChanges): void
+  /** What is kept, and the last row of it: a later `addPending` lands past `upTo`. */
+  pending(): { upTo: number; changes: SemanticChanges }
+  /** A pass took what was kept up to `upTo`. */
+  donePending(upTo: number): void
   close(): void
 }
+
+/** The kinds a pending row has, by the field of `SemanticChanges` it came in. */
+const PENDING_KINDS = ['blocks', 'renamed', 'moved', 'lists'] as const satisfies ReadonlyArray<keyof SemanticChanges>
 
 /** A typed array's bytes, for a BLOB. */
 const bytesOf = (a: Int8Array | Float16Array): Buffer => Buffer.from(a.buffer, a.byteOffset, a.byteLength)
@@ -71,7 +83,9 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
       for (const [k, v] of Object.entries(stamp)) set.run(k, v)
     })()
   }
-  // `live`: whether a search reads it.
+  // `live`: whether a search reads it. `pending`: what the session sent, a
+  // row each, numbered so a row written again lands past a pass that read
+  // the first.
   db.exec(`
     CREATE TABLE IF NOT EXISTS vectors (
       block_id  TEXT PRIMARY KEY,
@@ -81,6 +95,12 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
       q8        BLOB NOT NULL,
       f16       BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS pending (
+      seq      INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind     TEXT NOT NULL,
+      block_id TEXT NOT NULL,
+      UNIQUE (kind, block_id)
+    );
   `)
 
   const upsert = db.prepare(
@@ -88,9 +108,16 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
   )
   const del = db.prepare('DELETE FROM vectors WHERE block_id = ?')
   const exact = db.prepare('SELECT block_id, f16 FROM vectors WHERE block_id IN (SELECT value FROM json_each(?))')
+  const hashesOf = db.prepare('SELECT block_id, text_hash FROM vectors WHERE block_id IN (SELECT value FROM json_each(?))')
+  const addPending = db.prepare('INSERT OR REPLACE INTO pending (kind, block_id) VALUES (?, ?)')
   return {
     hashes() {
       const rows = db.prepare('SELECT block_id, text_hash FROM vectors').all() as Array<{ block_id: string; text_hash: string }>
+      return new Map(rows.map((r) => [r.block_id, r.text_hash]))
+    },
+    hashesOf(ids) {
+      if (ids.length === 0) return new Map()
+      const rows = hashesOf.all(JSON.stringify(ids)) as Array<{ block_id: string; text_hash: string }>
       return new Map(rows.map((r) => [r.block_id, r.text_hash]))
     },
     put: db.transaction((rows: readonly StoredVector[]) => {
@@ -111,6 +138,18 @@ export function openVectorStore(path: string, model: { id: string; dimensions: n
         out.set(r.block_id, new Float16Array(r.f16.buffer.slice(r.f16.byteOffset, r.f16.byteOffset + r.f16.byteLength)))
       }
       return out
+    },
+    addPending: db.transaction((changes: SemanticChanges) => {
+      for (const kind of PENDING_KINDS) for (const id of changes[kind]) addPending.run(kind, id)
+    }),
+    pending() {
+      const rows = db.prepare('SELECT seq, kind, block_id FROM pending ORDER BY seq').all() as Array<{ seq: number; kind: keyof SemanticChanges; block_id: string }>
+      const changes: SemanticChanges = { blocks: [], renamed: [], moved: [], lists: [] }
+      for (const r of rows) changes[r.kind].push(r.block_id)
+      return { upTo: rows.at(-1)?.seq ?? 0, changes }
+    },
+    donePending(upTo) {
+      db.prepare('DELETE FROM pending WHERE seq <= ?').run(upTo)
     },
     close() {
       db.close()

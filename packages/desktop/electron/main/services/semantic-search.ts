@@ -1,7 +1,8 @@
 // Search by meaning, from the main process's side
 // (docs/plans/s2-semantic-index.md). One worker per open workspace keeps the
-// vectors and runs the model; this starts it, tells it after each save, and
-// asks it to search.
+// vectors and runs the model; this starts it, gathers what each change set
+// names for it and sends that once the saves settle (EA9,
+// docs/plans/ea9-semantic-index-by-change.md), and asks it to search.
 
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { auditSend } from '../audit.js'
@@ -9,6 +10,8 @@ import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
 import type { SemanticHit, SemanticStatus } from '@aleph/shared'
 import type { Ctx } from './context.js'
+import type { ChangeSetBody } from '../change-sets.js'
+import { GatheredChanges } from '../semantic/changes.js'
 import type { RankInput } from '../semantic/related-vector.js'
 import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 
@@ -23,8 +26,10 @@ export interface SemanticIndex {
    */
   similarity(rows: RankInput[], cols: RankInput[], decay: number): Promise<Float32Array>
   status(): Promise<SemanticStatus>
-  /** The index changed (a save); the worker embeds what did. */
-  changed(): void
+  /** A change set went out: what it names that a document reads waits for the next pass. */
+  changed(body: ChangeSetBody): void
+  /** A save: the next pass follows once the saves settle. */
+  saved(): void
   /** The index file was built again (a reload, LR1): the worker reads the new one, and embeds what changed. */
   reopened(): void
   stop(): void
@@ -41,6 +46,14 @@ export interface SemanticIndexOptions {
 
 /** A worker that dies is started again this many times in a session, no more. */
 const RESTARTS = 3
+/**
+ * A pass follows the last save by this long, as the phone's snapshot does
+ * (`org-sync/snapshot.ts`): a heading renamed over several saves embeds its
+ * rows once (your answer, 2026-10-26).
+ */
+const PASS_QUIET_MS = 10_000
+/** And no later than this after the first save it hasn't taken, while you keep writing. */
+const PASS_MAX_WAIT_MS = 60_000
 /** Low priority (a nice value), so the first index shares the machine. */
 const NICE = 10
 
@@ -54,6 +67,11 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
   let failure: string | null = null
   let nextId = 1
   const waiting = new Map<number, { resolve: (reply: WorkerReply) => void; reject: (err: Error) => void }>()
+  const gathered = new GatheredChanges()
+  /** The first save the worker hasn't heard of, and the last. */
+  let firstSave: number | null = null
+  let lastSave = 0
+  let passTimer: NodeJS.Timeout | null = null
 
   const send = (message: WorkerRequest) => {
     auditSend(`semantic:${message.type}`, message)
@@ -95,7 +113,15 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       modelDir: options.modelDir,
       threads: Math.max(1, Math.floor(availableParallelism() / 2)),
     })
+    // What changed before it started.
+    flush()
     return child
+  }
+
+  /** Send what was gathered, if the worker runs; otherwise it waits for the start. */
+  function flush(): void {
+    if (worker === null || gathered.empty) return
+    send({ type: 'sync', changes: gathered.take() })
   }
 
   const delay = setTimeout(start, options.startDelayMs)
@@ -142,8 +168,20 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
         return idle(err instanceof Error ? err.message : String(err))
       }
     },
-    changed() {
-      if (worker !== null) send({ type: 'sync' })
+    changed(body) {
+      gathered.add(body)
+    },
+    saved() {
+      const now = Date.now()
+      firstSave ??= now
+      lastSave = now
+      if (passTimer !== null) clearTimeout(passTimer)
+      const at = Math.min(lastSave + PASS_QUIET_MS, firstSave + PASS_MAX_WAIT_MS)
+      passTimer = setTimeout(() => {
+        passTimer = null
+        firstSave = null
+        flush()
+      }, Math.max(0, at - now))
     },
     reopened() {
       if (worker !== null) send({ type: 'reopen' })
@@ -151,6 +189,9 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
     stop() {
       stopped = true
       clearTimeout(delay)
+      if (passTimer !== null) clearTimeout(passTimer)
+      // The worker keeps what changed for the next launch's pass.
+      flush()
       send({ type: 'stop' })
       worker = null
     },

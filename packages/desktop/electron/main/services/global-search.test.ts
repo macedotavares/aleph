@@ -139,6 +139,7 @@ describe('the one list', () => {
       related: async () => [],
       similarity: async () => new Float32Array(),
       changed: () => {},
+      saved: () => {},
     reopened: () => {},
       stop: () => {},
     },

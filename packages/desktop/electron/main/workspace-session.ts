@@ -321,7 +321,12 @@ export function createWorkspaceSession(
     const keeping = (from: ChangeSets) => ({
       drain: () => {
         const body = from.drain()
-        if (body === null || current === null) return body
+        if (body === null) return body
+        // What a document reads goes to the semantic index, `renamed` with
+        // it, which no window hears (EA9).
+        semantic?.changed(body)
+        delete body.renamed
+        if (current === null) return body
         const named = searches.take(current.ctx, body)
         body.results = named.now
         snapshots.searchesChanged([...named.now, ...named.later])
@@ -405,8 +410,8 @@ export function createWorkspaceSession(
       stamp = stampOf(orgPath)
       lastWritten = text
       dirty = false
-      // A save is the semantic index's cue: it embeds what changed.
-      semantic?.changed()
+      // A save is the semantic index's cue: it embeds what changed once the saves settle.
+      semantic?.saved()
       // And the phone's snapshot's, which follows once the saves settle (M2).
       snapshots.saved()
       if (history !== null) {

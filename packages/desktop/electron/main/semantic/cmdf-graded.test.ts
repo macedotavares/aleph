@@ -117,6 +117,7 @@ describe.skipIf(PAGE === undefined || WORKSPACE === undefined)('Cmd+F against yo
           related: async () => [],
           similarity: async () => new Float32Array(),
           changed: () => {},
+          saved: () => {},
     reopened: () => {},
           stop: () => {},
         },
