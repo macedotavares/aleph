@@ -82,6 +82,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
 | E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
+| E18 | A list past 32,764 rows can't be read | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit | every open of such a list, every delete of a tag on that many rows |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -744,6 +745,26 @@ Calendar or the tag lineage.
 Calendar's list, which over thousands of rows costs less than three
 lookups a row; a text clause keeps its list of the rows its words match.
 
+### E18 — A list past 32,764 rows can't be read *(critical at scale)*
+
+Found 2026-10-27 while planning EA10. Three statements that finish a list's
+rows (`batchUnlistedPlacements`, `batchTaggedCounts` and `batchPlaceCounts`,
+`services/placements.ts`) pass one SQL parameter per row, and SQLite takes
+32,766 (`MAX_VARIABLE_NUMBER` in better-sqlite3's build). A node's list
+past that throws "too many SQL variables", and its page doesn't open. A
+tag's delete passes its carriers the same way (`deleteTag`), so a tag on
+that many rows can't be deleted. Measured by a scratch script: a list of
+33,000 rows throws; one of 280,000 overflows the call stack first, the ids
+spread as arguments.
+
+The Library holds 1,447 rows in showoff and 27,423 in the grown 100k
+workspace, whose proportions reach the limit at about 125,000 blocks. Any
+node's own list reaches it at 32,765 rows. **Fix** (EA10's first step,
+[`plans/ea10-long-lists-by-window.md`](./plans/ea10-long-lists-by-window.md),
+§1): the ids as one JSON parameter (`json_each`), as most statements have
+since EA5, and a list read by window, which never holds that many. **Test**:
+a list of 33,000 rows opens, and a tag on 33,000 rows is deleted.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's
@@ -765,7 +786,11 @@ lookups a row; a text clause keeps its list of the rows its words match.
   Whether the page shows the other years' same day by design, and what it
   should cost. Its calls stopped growing with EA6 (34 at every size: its
   References' entries had read for themselves); its renders still grow,
-  643 / 839 / 1,084 / 1,574.
+  643 / 839 / 1,084 / 1,574. Traced 2026-10-27 (EA10's plan): its Unlinked
+  mentions, the rows whose text names the day, 874 at 100k (the backlog's
+  "Looked at 2026-09-27…" lines, copied into every grown year). Each open
+  and each pause reads every match with its counts, to show 20 in a section
+  that starts closed. EA10 reads them by window.
 - **Cmd+Opt+→ renders more since EA6's rest**: 17,487 components where it
   rendered 13,474, at every size, in the same felt time.
 - **A row's structural gestures move it once the main process answers**
@@ -873,7 +898,7 @@ with a counting test:
 | EA7 — The CRDT, measured | Loro at a million blocks, on the Mac and the iPhone |
 | EA8 — Search kept current | E6, E1's queries |
 | EA9 — The semantic index by change | E13, E12 |
-| EA10 — Long lists by window | the lists that grow without bound |
+| EA10 — Long lists by window | the lists that grow without bound, E18 |
 | EA11 — A reload that takes what changed | E8, E14 |
 | EA12 — The folder of org files | E7, the idle check |
 | EA13 — Devices in sync | the CRDT between your devices, a second Mac included |

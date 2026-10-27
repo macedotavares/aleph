@@ -775,7 +775,9 @@ documents independent of the workspace (the worker's counters).
 
 Takes "everything is paged" (your answer 1 of 2026-10-21) for the lists
 that grow without bound: the Library, a tag's page, References' sections,
-the Trash; and the ledger's "a day's page grows with the years".
+the Trash; and the ledger's "a day's page grows with the years". Planned
+2026-10-27 in [`ea10-long-lists-by-window.md`](./ea10-long-lists-by-window.md),
+with E18, found while planning (a list past 32,764 rows can't be read).
 
 - A list's read takes a window (a start and a count) and returns its rows,
   with their decorations (EA6), and the list's length. VZ1's visible-rows
