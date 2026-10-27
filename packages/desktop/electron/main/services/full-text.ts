@@ -1,13 +1,14 @@
 // Rows added to `blocks` in bulk, indexed in bulk.
 //
-// The full-text indexes (`blocks_fts`, V8, Cmd+F's `search_fts`, V31, and
-// the notes' `notes_fts`, V45) follow `blocks` through triggers, one index
-// entry per row written. FTS5
+// The full-text indexes (`blocks_fts`, V8, Cmd+F's `search_fts`, V31, the
+// notes' `notes_fts`, V45, and S5's one, `search_words`, v18) follow
+// `blocks` through triggers, one index entry per row written. FTS5
 // pays about 25 µs for each, against well under one for a row added by an
 // `INSERT … SELECT`: copying a Template row onto 7,000 blocks cost more in
 // indexing than in copying (docs/plans/p3-tag-changes-without-a-row-per-block.md).
 
 import type { Database } from 'better-sqlite3'
+import { SEARCH_COLUMNS_SQL } from '../db/search-words.js'
 import { statement } from '../db/statements.js'
 
 /**
@@ -34,5 +35,6 @@ export function insertBlocksIndexedInBulk<T>(db: Database, insert: () => T): T {
     'INSERT INTO search_fts (rowid, content, note) SELECT rowid, content, note FROM blocks WHERE rowid > ?',
   ).run(from)
   statement(db, 'INSERT INTO notes_fts (rowid, note) SELECT rowid, note FROM blocks WHERE rowid > ?').run(from)
+  statement(db, `INSERT INTO search_words (rowid, text, names, note) SELECT ${SEARCH_COLUMNS_SQL} FROM blocks b WHERE b.rowid > ?`).run(from)
   return out
 }

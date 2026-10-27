@@ -43,6 +43,7 @@ import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
+import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { readDrawerView, writeViewRow } from '../services/views.js'
@@ -111,12 +112,13 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   // tag_properties reference rows that are inserted later.
   db.pragma('foreign_keys = OFF')
 
-  const searchIndex = tableExists(db, 'search_fts')
+  const searchIndex = tableExists(db, 'search_fts_paused')
   const linksTable = tableExists(db, 'block_links')
   const countsTable = tableExists(db, 'count_changes')
   const run = db.transaction(() => {
-    // Cmd+F's index is rebuilt once, after the load (V31): its triggers rest
-    // until then. Inside the transaction, so a failed load leaves them on.
+    // The full-text indexes are filled once, after the load (V31, S5): their
+    // triggers rest until then. Inside the transaction, so a failed load
+    // leaves them on.
     if (searchIndex) db.prepare('INSERT OR IGNORE INTO search_fts_paused (id) VALUES (1)').run()
     // The links table is filled once the tree is in, its triggers gone till
     // then (`restLinkTriggers`, EA5); a failed load puts them back with the
@@ -281,8 +283,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   if (tableExists(db, 'blocks_fts')) {
     db.exec("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")
   }
-  if (searchIndex) db.exec("INSERT INTO search_fts(search_fts) VALUES('rebuild');")
+  if (tableExists(db, 'search_fts')) db.exec("INSERT INTO search_fts(search_fts) VALUES('rebuild');")
   if (tableExists(db, 'notes_fts')) db.exec("INSERT INTO notes_fts(notes_fts) VALUES('rebuild');")
+  if (tableExists(db, 'search_words')) fillSearchWords(db)
 
   db.pragma('foreign_keys = ON')
 }
