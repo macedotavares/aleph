@@ -19,7 +19,8 @@ import { addTag, getBlocksByTag, getReferenceCount, removeTag, searchBlocks } fr
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
-import { readChildrenWindow } from './services/list-window.js'
+import { ListKeeper } from './services/list-kept.js'
+import { readChildrenWindow, readListWindows } from './services/list-window.js'
 import {
   createPlacement,
   getBlockReferences,
@@ -30,7 +31,8 @@ import {
 } from './services/placements.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
 import { restoreBlock } from './services/trash.js'
-import type { FilterNode } from '@aleph/shared'
+import { setBlockView } from './services/views.js'
+import type { BlockView, FilterNode } from '@aleph/shared'
 
 const TABLES = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
 const STAMP = '[2026-10-23 Fri 09:00]'
@@ -123,6 +125,18 @@ function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<str
     out.push(`${table}: ${detail}`)
   }
   return out
+}
+
+/**
+ * The walks of `parentId`'s list a statement's plan makes: every row under
+ * it, by the index on (parent, position) with no bound on the position.
+ * What a window reads of a long list once its order is kept (EA10) seeks to
+ * its rows by their ids.
+ */
+function listWalks(sql: string, db: Database, args: unknown[], parentId: string): string[] {
+  if (!args.includes(parentId)) return []
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>
+  return plan.map((row) => row.detail).filter((detail) => /INDEX idx_placements_parent_position \(parent_id=\?\)$/.test(detail))
 }
 
 /**
@@ -303,6 +317,38 @@ describe("the statements a gesture's services run", () => {
         builtLists(sql, db, args).map((list) => `${list}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
       )
       expect(lists).toEqual([])
+    })
+  }
+
+  // A kept order runs at every write a long sorted list could see (EA10):
+  // it reads the rows the write changed, and their neighbours as a binary
+  // search asks for them; so do the kept orphans. A window then cut from it
+  // reads its own rows: neither walks the list.
+  const views: Array<[string, BlockView]> = [
+    ['by text', { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }],
+    ['by a field, grouped by one', { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: PARTNER, hideDone: true, showFields: [STATUS], showPath: false }],
+  ]
+  for (const [name, view] of views) {
+    it(`a kept order ${name}, moving the rows a write changed, reads no table whole`, async () => {
+      setBlockView(ctx, HOME, view)
+      const lists = new ListKeeper({ from: 0 })
+      const kept: Ctx = { ...ctx, lists }
+      await readListWindows(kept, [{ parentId: HOME, at: { index: 0 }, count: 50 }])
+      lists.orphans(kept)
+      ran.clear()
+      recording = true
+      try {
+        lists.take(kept, { blocks: [id(1), id(4)], tags: [id(8)], fields: [id(4), id(12)], places: [id(3)], lists: [HOME], refs: [id(1)], globals: [] })
+        await readListWindows(kept, [{ parentId: HOME, at: { index: 200 }, count: 50 }])
+      } finally {
+        recording = false
+        setBlockView(ctx, HOME, null)
+      }
+      expect(ran.size).toBeGreaterThan(0)
+      const scans = [...ran].flatMap(([sql, { db, args }]) =>
+        [...wholeScans(sql, db, args, partial), ...listWalks(sql, db, args, HOME)].map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+      )
+      expect(scans).toEqual([])
     })
   }
 })

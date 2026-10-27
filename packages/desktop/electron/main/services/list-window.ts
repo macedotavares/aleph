@@ -4,9 +4,11 @@
 // it shows them, where `getChildren` reads every row. A list in your order
 // reads its window from the index on (parent, position): a step past a row
 // the caller holds seeks to it, and a jump counts its way in. A list a view
-// sorts or groups orders every row first (`placeInView`). Each window's rows
-// are finished as a whole list's are: their counts and clone marks, their
-// facts, their own views, the Library's orphan mark.
+// sorts or groups is cut from its order, which the main process keeps for a
+// long one (`list-kept.ts`) and sorts for a short one at each read
+// (`placeInView`). Each window's rows are finished as a whole list's are:
+// their counts and clone marks, their facts, their own views, the Library's
+// orphan mark.
 //
 // `list-window.test.ts` holds every window to the same slice of the whole
 // read, over the writer's random walk.
@@ -15,11 +17,35 @@ import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type Childre
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
+import type { KeptOrder } from './list-kept.js'
 import { childRowsIn, countChildRows, finishRows, type ChildRowsWindow } from './placements.js'
 import { attachRowFacts } from './row-facts.js'
-import { attachViews, getBlockView, placeInView, placeWindowInView } from './views.js'
+import { attachViews, getBlockView, placeInView, placeWindowInView, viewDetails } from './views.js'
 
-/** Several lists' windows in one call, in the order asked: a landing reads every list it names together. */
+/**
+ * Several lists' windows in one call, in the order asked, as a window reads
+ * them (`read_children_windows`): every long sorted list they name sorted
+ * and kept first, off the main process; then every window cut at once, so
+ * a landing reads its lists as one state.
+ */
+export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[]): Promise<ListWindow[]> {
+  const keeper = ctx.lists
+  if (keeper !== undefined) {
+    for (let tries = 0; tries < 3; tries++) {
+      const sorted = reads.flatMap((read) => {
+        const ordered = orderedView(ctx, read.parentId)
+        return ordered === null ? [] : [{ read, view: ordered, kept: keeper.ready(ctx, read.parentId!, ordered, orphansOnly(read)) }]
+      })
+      if (sorted.length === 0) break
+      const kept = await Promise.all(sorted.map((s) => s.kept))
+      // A write between the sort and now that let an order go: it's sorted again.
+      if (sorted.every((s, i) => !kept[i] || keeper.kept(ctx, s.read.parentId!, s.view, orphansOnly(s.read)) !== null)) break
+    }
+  }
+  return readChildrenWindows(ctx, reads)
+}
+
+/** Several lists' windows, cut from the index as it is now: an order not kept is sorted here. */
 export function readChildrenWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[]): ListWindow[] {
   return reads.map((read) => readChildrenWindow(ctx, read))
 }
@@ -30,12 +56,29 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   const { parentId } = read
   const count = Math.max(0, Math.floor(read.count))
   const view = parentId === null ? null : getBlockView(db, parentId)
-  const base: ChildRowsWindow = {}
-  if (read.orphansOnly === true && parentId === LIBRARY_BLOCK_ID) base.only = [...libraryOrphans(db)]
   const ordered = view !== null && (view.sort !== null || view.groupPropertyId !== null)
+  const kept = ordered ? (ctx.lists?.kept(ctx, parentId!, view, orphansOnly(read)) ?? null) : null
+  if (kept !== null) {
+    const window = fromKept(ctx, parentId!, view!, kept, read.at, count)
+    finishWindow(ctx, parentId, window.rows)
+    return window
+  }
+  const base: ChildRowsWindow = {}
+  if (orphansOnly(read)) base.only = [...(ctx.lists?.orphans(ctx) ?? libraryOrphans(db))]
   const window = ordered ? inViewOrder(ctx, parentId!, view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
   finishWindow(ctx, parentId, window.rows)
   return window
+}
+
+/** The Library's filter: its orphans alone. */
+function orphansOnly(read: ChildrenWindowRead): boolean {
+  return read.orphansOnly === true && read.parentId === LIBRARY_BLOCK_ID
+}
+
+/** The list's view when it sorts or groups. */
+function orderedView(ctx: Ctx, parentId: string | null): BlockView | null {
+  const view = parentId === null ? null : getBlockView(ctx.db, parentId)
+  return view !== null && (view.sort !== null || view.groupPropertyId !== null) ? view : null
 }
 
 /** The row a window starts from, or null for a jump. */
@@ -98,17 +141,45 @@ function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, 
 function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, at: ListAt, count: number): ListWindow {
   const all = childRowsIn(ctx, parentId, w).rows
   const shown = placeInView(ctx.db, view, all).sort((a, b) => a.view!.rank - b.view!.rank)
-  const length = shown.length
-  let index = at.index
   const id = anchorOf(at)
-  if (id !== null) {
-    const byBlock = 'around' in at && at.block === true
-    const found = shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)
-    if (found !== -1) index = 'after' in at ? found + 1 : 'before' in at ? found - count : 'from' in at ? found : found - Math.floor(count / 2)
-  }
+  const byBlock = 'around' in at && at.block === true
+  const found = id === null ? -1 : shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)
+  const [start, end] = windowRange(at, count, shown.length, found)
+  return { length: shown.length, start, rows: shown.slice(start, end) }
+}
+
+/** Where a window starts in a list of `length`, from the index of its anchor when it has one (`found`). */
+function windowRange(at: ListAt, count: number, length: number, found: number): readonly [start: number, end: number] {
+  let index = at.index
+  if (found !== -1) index = 'after' in at ? found + 1 : 'before' in at ? found - count : 'from' in at ? found : found - Math.floor(count / 2)
   const start = Math.max(0, Math.min(index, length))
   const end = 'before' in at && index < 0 ? Math.max(0, index + count) : start + count
-  return { length, start, rows: shown.slice(start, Math.max(start, end)) }
+  return [start, Math.min(length, Math.max(start, end))]
+}
+
+/** The window of a list whose order the main process keeps: its rows read by their placements. */
+function fromKept(ctx: Ctx, parentId: string, view: BlockView, kept: KeptOrder, at: ListAt, count: number): ListWindow {
+  const id = anchorOf(at)
+  const found = id === null ? -1 : kept.indexOf(id, 'around' in at && at.block === true)
+  const [start, end] = windowRange(at, count, kept.length, found)
+  const shown = kept.window(start, end - start)
+  const read = new Map(childRowsIn(ctx, parentId, { placements: shown.map((s) => s.placement) }).rows.map((row) => [row.placement.id, row]))
+  const rows = shown.flatMap((s) => {
+    const row = read.get(s.placement)
+    return row === undefined ? [] : [{ row, s }]
+  })
+  const details = viewDetails(ctx.db, view, rows.map(({ row }) => row.block.id))
+  rows.forEach(({ row, s }, i) => {
+    const own = details?.get(row.block.id)
+    row.view = {
+      rank: start + i,
+      group: s.group,
+      sorted: view.sort !== null,
+      ...(s.headed ? { headed: true as const } : {}),
+      ...(own !== undefined ? { details: own } : {}),
+    }
+  })
+  return { length: kept.length, start, rows: rows.map(({ row }) => row) }
 }
 
 /** A window's rows finished as `getChildren` finishes a whole list's. */

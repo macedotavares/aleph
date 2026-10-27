@@ -6,6 +6,7 @@
 
 import type { SemanticIndex } from './semantic-search.js'
 import type { SearchKeeper } from './search-kept.js'
+import type { ListKeeper } from './list-kept.js'
 import type { ActivityLog } from './activity-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
@@ -34,6 +35,12 @@ export interface Ctx {
    * search runs its query whole.
    */
   searches?: SearchKeeper
+  /**
+   * The open workspace's long sorted lists and the Library's orphans, kept
+   * as the writes come (EA10, `list-kept.ts`); absent in tests and in a
+   * past version, where a read sorts its list whole.
+   */
+  lists?: ListKeeper
   /**
    * The org writer's input as of now, for a copy of rows
    * (docs/plans/rows-on-the-clipboard.md): the session's writer brought up

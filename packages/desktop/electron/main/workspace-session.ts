@@ -30,6 +30,7 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { SearchKeeper } from './services/search-kept.js'
+import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
@@ -316,6 +317,10 @@ export function createWorkspaceSession(
     // And kept in every search node's results, before any window hears of
     // them (EA8, docs/plans/ea8-search-kept-current.md).
     const searches = new SearchKeeper({ runs: searchRuns === null ? null : (filter, limit, meaning) => searchRuns.run(filter, limit, meaning) })
+    // And in the order of each long sorted list a window shows, sorted on
+    // the same thread, and in the Library's orphans (EA10,
+    // docs/plans/ea10-long-lists-by-window.md, §2).
+    const lists = new ListKeeper({ orders: searchRuns === null ? null : (parentId, view, only) => searchRuns.order(parentId, view, only) })
     // Each change set names the search nodes whose results changed, and
     // the phone's snapshot hears them; a node whose query no re-test keeps
     // is named once writing pauses, in a change set of its own.
@@ -347,6 +352,7 @@ export function createWorkspaceSession(
         semantic?.changed(body)
         delete body.renamed
         if (current === null) return body
+        lists.take(current.ctx, body)
         const named = searches.take(current.ctx, body)
         body.results = named.now
         snapshots.searchesChanged([...named.now, ...named.later])
@@ -636,6 +642,7 @@ export function createWorkspaceSession(
         changes.install()
         setChangeSource(keeping(changes))
         searches.clear()
+        lists.clear()
         snapshots.searchesChanged('all')
         copies = new WorkspaceCopies(db, dirname(orgPath))
         copies.install()
@@ -656,6 +663,7 @@ export function createWorkspaceSession(
       changes.install()
       setChangeSource(keeping(changes))
       searches.clear()
+      lists.clear()
       snapshots.searchesChanged('all')
       copies = new WorkspaceCopies(db, dirname(orgPath))
       copies.install()
@@ -904,6 +912,7 @@ export function createWorkspaceSession(
         settleVersion,
         ...(semantic === null ? {} : { semantic }),
         searches,
+        lists,
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
         indexDir: dir,

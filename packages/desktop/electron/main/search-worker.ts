@@ -3,11 +3,13 @@
 // starts it, one per open workspace. It reads the workspace's index through
 // a read-only connection of its own, and answers each run with the blocks
 // the query matches, in its order, as the main process keeps them
-// (`services/search-kept.ts`).
+// (`services/search-kept.ts`). It also sorts a long list in its view's
+// order whole, as the main process keeps it (EA10, `services/list-kept.ts`).
 
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
-import type { FilterNode } from '@aleph/shared'
+import type { BlockView, FilterNode } from '@aleph/shared'
+import { sortWhole } from './services/list-kept.js'
 import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
 import type { SearchRunReply, SearchRunsRequest } from './services/search-runs.js'
 
@@ -20,6 +22,9 @@ port.on('message', (message: SearchRunsRequest) => {
   switch (message.type) {
     case 'run':
       void run(message.id, message.filter, message.limit, message.meaning)
+      break
+    case 'order':
+      order(message.id, message.parentId, message.view, message.only)
       break
     case 'reopen':
       db.close()
@@ -37,5 +42,13 @@ async function run(id: number, filter: FilterNode, limit: number, meaning: Meani
     reply({ id, matches: compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { kept: true }) })
   } catch (err) {
     reply({ id, error: err instanceof Error ? err.message : String(err) })
+  }
+}
+
+function order(id: number, parentId: string, view: BlockView, only: readonly string[] | null): void {
+  try {
+    port.postMessage({ id, order: sortWhole({ db, requestOrgSync: () => {} }, parentId, view, only) } satisfies SearchRunReply)
+  } catch (err) {
+    port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
   }
 }

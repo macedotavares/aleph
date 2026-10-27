@@ -1,0 +1,281 @@
+// The order of each long sorted list, and the Library's orphans, kept as the
+// writes come (EA10, docs/plans/ea10-long-lists-by-window.md, Decide first
+// 1). Over the writer's walk, views set on lists as it goes, every window
+// cut from a kept order equals the same window of the list sorted whole at
+// that moment, row for row, and the kept orphans equal `libraryOrphans`; so
+// do they with each whole sort answered late, as the search thread answers,
+// the walk's writes made while it was out.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type ListAt } from '@aleph/shared'
+import { DIRECTOR, DONE, HOME, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { ChangeSets } from '../change-sets.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { addTag, createBlock, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
+import type { Ctx } from './context.js'
+import { deleteRendering } from './delete-rendering.js'
+import { libraryOrphans } from './library-filing.js'
+import { ListKeeper, sortWhole, type OrderColumns, type WholeOrders } from './list-kept.js'
+import { readChildrenWindows, readListWindows } from './list-window.js'
+import { movePlacement } from './placements.js'
+import { positionAfterLast } from './positions.js'
+import { trashBlock } from './trash.js'
+import { TrashHeldWatch } from './trash-held.js'
+import { getBlockView, setBlockView } from './views.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-list-kept-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** The views that order a list: by its text, its times, a field, grouped by one, done tasks hidden. */
+const VIEWS: BlockView[] = [
+  { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
+  { sort: { by: 'created', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
+  { sort: { by: 'edited', propertyId: null, desc: false }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+  { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: [STATUS], showPath: false },
+  { sort: { by: 'field', propertyId: STATUS, desc: true }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+  { sort: null, groupPropertyId: STATUS, hideDone: false, showFields: null, showPath: false },
+]
+
+/**
+ * The walk's index with a keeper beside it, each change set given to it
+ * (`step`), as the session drains them. With `late`, a whole sort reads the
+ * list when it is asked and answers once the writes made right after have
+ * gone, as the search thread answers.
+ */
+function session(late = false) {
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  const changes = new ChangeSets(db)
+  changes.install()
+  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+  let sorts = 0
+  const orders: WholeOrders | null = late
+    ? (parentId, view, only) => {
+        sorts++
+        const read = sortWhole(whole, parentId, view, only)
+        return new Promise<OrderColumns | null>((resolve) => setImmediate(() => resolve(read)))
+      }
+    : null
+  const lists = new ListKeeper({ from: 0, orders })
+  const ctx: Ctx = { ...whole, lists }
+  const step = () => {
+    const body = changes.drain()
+    if (body !== null) lists.take(ctx, body)
+  }
+  return { ctx, whole, lists, step, sorts: () => sorts }
+}
+
+/** Every list a view orders, and the Library's orphans when its view orders it. */
+function orderedLists(): Array<[parentId: string, orphansOnly: boolean]> {
+  const ids = db.prepare('SELECT block_id FROM block_views WHERE sort_by IS NOT NULL OR group_property_id IS NOT NULL ORDER BY block_id').pluck().all() as string[]
+  return ids.flatMap((id): Array<[string, boolean]> => (id === LIBRARY_BLOCK_ID ? [[id, false], [id, true]] : [[id, false]]))
+}
+
+/** The windows `random` picks of one list, read through its kept order, against the list sorted whole now; what differs. */
+async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly: boolean, random: () => number): Promise<string[]> {
+  const read = (at: ListAt, count: number): ChildrenWindowRead => ({ parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}) })
+  const all = readChildrenWindows(whole, [read({ index: 0 }, Number.MAX_SAFE_INTEGER)])[0]!
+  const n = all.length
+  const reads: Array<[string, ChildrenWindowRead]> = [['whole', read({ index: 0 }, n + 1)]]
+  const count = 1 + Math.floor(random() * 4)
+  const k = Math.floor(random() * (n + 1))
+  reads.push([`index ${k}`, read({ index: k }, count)])
+  if (n > 0) {
+    const i = Math.floor(random() * n)
+    const row = all.rows[i]!
+    reads.push([`after ${i}`, read({ after: row.placement.id, index: i }, count)])
+    reads.push([`before ${i}`, read({ before: row.placement.id, index: i }, count)])
+    reads.push([`from ${i}`, read({ from: row.placement.id, index: i }, count)])
+    reads.push([`around ${i}`, read({ around: row.placement.id, index: i }, count)])
+    reads.push([`around block ${i}`, read({ around: row.block.id, index: i, block: true }, count)])
+  }
+  const got = await readListWindows(ctx, reads.map(([, r]) => r))
+  const want = readChildrenWindows(whole, reads.map(([, r]) => r))
+  const out: string[] = []
+  reads.forEach(([label], i) => {
+    try {
+      expect(got[i]).toEqual(want[i])
+    } catch (e) {
+      out.push(`${parentId}${orphansOnly ? ' (orphans)' : ''}, ${label}: ${(e as Error).message.split('\n').slice(0, 8).join(' ')}`)
+    }
+  })
+  return out
+}
+
+/** A list of `n` rows under Home, its texts out of your order, every fifth a done task. */
+function longList(ctx: Ctx, n: number): string {
+  const list = createBlock(ctx, 'A long list', null, HOME, 'zz').block.id
+  let key: string | null = null
+  for (let i = 0; i < n; i++) {
+    key = generateKeyBetween(key, null)
+    createBlock(ctx, `row ${String((i * 7919) % n).padStart(4, '0')}`, null, list, key)
+  }
+  return list
+}
+
+/** Each kept order's rows, by its list, as the keeper holds them now. */
+function keptNow(ctx: Ctx, lists: ListKeeper): Map<string, { parentId: string; orphansOnly: boolean; view: BlockView; rows: string }> {
+  const out = new Map<string, { parentId: string; orphansOnly: boolean; view: BlockView; rows: string }>()
+  for (const [parentId, orphansOnly] of orderedLists()) {
+    const view = getBlockView(db, parentId)
+    const order = view === null ? null : lists.kept(ctx, parentId, view, orphansOnly)
+    if (order === null) continue
+    const rows = order.window(0, order.length).map((r) => r.placement).join(' ')
+    out.set(`${parentId}${orphansOnly ? ' orphans' : ''}`, { parentId, orphansOnly, view: view!, rows })
+  }
+  return out
+}
+
+/** The option rows of STATUS, in their order. */
+function statusOptions(): string[] {
+  return db
+    .prepare('SELECT p.block_id FROM placements p WHERE p.parent_id = (SELECT c.id FROM placements cp JOIN blocks c ON c.id = cp.block_id WHERE cp.parent_id = ? AND c.kind = ?) ORDER BY p.position')
+    .pluck()
+    .all(STATUS, OPTIONS_KIND) as string[]
+}
+
+describe("a long list's kept order", () => {
+  it('moves a row whose text changed, and a row that joined, with no sort of the whole list', async () => {
+    const { ctx, whole, step, sorts } = session(true)
+    const list = longList(ctx, 300)
+    setBlockView(ctx, list, VIEWS[0]!)
+    step()
+    const read: ChildrenWindowRead = { parentId: list, at: { index: 0 }, count: 400 }
+    const first = readListWindows(ctx, [read])
+    expect(await first).toEqual(readChildrenWindows(whole, [read]))
+    expect(sorts()).toBe(1)
+    const rows = (await first)[0]!.rows
+    updateBlock(ctx, rows[0]!.block.id, 'zzz last now', null)
+    step()
+    createBlock(ctx, 'aaa first now', null, list, positionAfterLast(db, list))
+    step()
+    trashBlock(ctx, rows[10]!.block.id)
+    step()
+    const after = await readListWindows(ctx, [read])
+    expect(after).toEqual(readChildrenWindows(whole, [read]))
+    expect(after[0]!.rows[0]!.block.content).toBe('aaa first now')
+    expect(after[0]!.rows.at(-1)!.block.content).toBe('zzz last now')
+    expect(sorts()).toBe(1)
+  })
+
+  it('sorts again once the view changes, or the options its field sorts by', async () => {
+    const { ctx, whole, lists, step } = session()
+    const list = longList(ctx, 40)
+    setBlockView(ctx, list, VIEWS[3]!)
+    step()
+    const read: ChildrenWindowRead = { parentId: list, at: { index: 0 }, count: 100 }
+    await readListWindows(ctx, [read])
+    const view = getBlockView(db, list)!
+    expect(lists.kept(ctx, list, view, false)).not.toBeNull()
+    // The options swapped: every row with a status compares another way.
+    const [todo] = statusOptions()
+    movePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(todo) as string, statusOptions().length > 0 ? (db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(todo) as string) : HOME, 'zzzz')
+    step()
+    expect(lists.kept(ctx, list, view, false)).toBeNull()
+    expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
+    expect(lists.kept(ctx, list, view, false)).not.toBeNull()
+    setBlockView(ctx, list, VIEWS[0]!)
+    step()
+    expect(lists.kept(ctx, list, view, false)).toBeNull()
+    expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
+  })
+
+  const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
+  for (const late of [false, true]) {
+    it(`equals the list sorted whole after every write of a ${STEPS}-step walk${late ? ', each sort answered late' : ''}`, async () => {
+      const { ctx, whole, lists, step } = session(late)
+      const random = seeded(late ? 0x1a7e : 0x0bde4)
+      const { ops, at, pick } = walkOps(ctx, random)
+      // A few orphans in the Library: tagged, filed there, their place on
+      // Home gone, then untagged; and the Library sorted.
+      for (const name of ['Orphan A', 'Orphan B', 'Orphan C']) {
+        const row = createBlock(ctx, name, null, HOME, `o-${name}`)
+        addTag(ctx, row.block.id, 'note')
+        deleteRendering(ctx, row.placement.id)
+        removeTag(ctx, row.block.id, 'note')
+      }
+      setBlockView(ctx, LIBRARY_BLOCK_ID, VIEWS[0]!)
+      step()
+      const live = () =>
+        db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-%' ORDER BY rowid").pluck().all() as string[]
+      ops.push(
+        () => trashBlock(ctx, pick(live())),
+        // An option moved, renamed: the rows its field orders move with it.
+        () => {
+          const options = statusOptions()
+          if (options.length < 2) return
+          const moved = pick(options)
+          const placement = db.prepare('SELECT id, parent_id FROM placements WHERE block_id = ?').get(moved) as { id: string; parent_id: string }
+          movePlacement(ctx, placement.id, placement.parent_id, positionAfterLast(db, placement.parent_id))
+        },
+        () => updateBlock(ctx, pick([TODO, DONE]), pick(['Todo', 'To do', 'Done', 'Finished']), null),
+        () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
+      )
+      let moved = 0
+      let dropped = 0
+      let before = keptNow(ctx, lists)
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        if (at.n % 50 === 0) await new Promise((resolve) => setImmediate(resolve))
+        // A read sent before this step's write, answered after it.
+        const lists0 = orderedLists()
+        const reading = late && lists0.length > 0 ? readListWindows(ctx, [{ parentId: pick(lists0)[0], at: { index: 0 }, count: 5 }]) : null
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
+        // Every tenth step, the next view on a list of two rows or more.
+        if (at.n % 10 === 7) {
+          const ids = db
+            .prepare('SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY parent_id')
+            .pluck()
+            .all('00000000-%') as string[]
+          try {
+            if (ids.length > 0) setBlockView(ctx, pick(ids), VIEWS[Math.floor(at.n / 10) % VIEWS.length]!)
+          } catch {
+            // A block that takes no view: the walk goes on.
+          }
+        }
+        step()
+        // What the step did to the orders kept before it: moved rows, or let the order go.
+        const after = keptNow(ctx, lists)
+        for (const [key, was] of before) {
+          const now = after.get(key)
+          if (now === undefined) dropped++
+          else if (now.rows !== was.rows) moved++
+        }
+        if (reading !== null) await reading
+        const all = orderedLists()
+        const checked = at.n % 25 === 24 ? all : Array.from({ length: Math.min(3, all.length) }, () => pick(all))
+        const wrong: string[] = []
+        for (const [parentId, orphansOnly] of checked) {
+          wrong.push(...(await wrongWindows(ctx, whole, parentId, orphansOnly, random)))
+        }
+        const orphans = [...lists.orphans(ctx)].sort()
+        const fresh = [...libraryOrphans(db)].sort()
+        if (JSON.stringify(orphans) !== JSON.stringify(fresh)) wrong.push(`orphans: kept ${orphans.join(' ')}, now ${fresh.join(' ')}`)
+        if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+        before = keptNow(ctx, lists)
+      }
+      // The walk moved rows in kept orders, and let some go.
+      expect(moved).toBeGreaterThan(20)
+      expect(dropped).toBeGreaterThan(0)
+    }, 240_000)
+  }
+})

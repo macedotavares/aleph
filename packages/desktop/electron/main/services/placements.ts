@@ -650,10 +650,6 @@ function childRowsFilter(parentId: string | null, w: ChildRowsWindow): { sql: st
     parts.push('p.block_id = ?')
     params.push(w.blockId)
   }
-  if (w.placements !== undefined) {
-    parts.push('p.id IN (SELECT value FROM json_each(?))')
-    params.push(JSON.stringify(w.placements))
-  }
   if (w.only !== undefined) {
     parts.push('p.block_id IN (SELECT value FROM json_each(?))')
     params.push(JSON.stringify(w.only))
@@ -679,10 +675,39 @@ function childRowsFilter(parentId: string | null, w: ChildRowsWindow): { sql: st
 }
 
 /** How many rows `childRowsIn` would read for `w`, its limit and offset aside. */
-export function countChildRows(ctx: Ctx, parentId: string | null, w: Omit<ChildRowsWindow, 'limit' | 'offset'>): number {
+export function countChildRows(ctx: Ctx, parentId: string | null, w: Omit<ChildRowsWindow, 'limit' | 'offset' | 'placements'>): number {
   const { sql, params } = childRowsFilter(parentId, w)
   const join = w.hideDone === true ? ' JOIN blocks b ON b.id = p.block_id' : ''
   return statement(ctx.db, `SELECT COUNT(*) FROM placements p${join} WHERE ${sql}`, { pluck: true }).get(...params) as number
+}
+
+/** A row as a kept order holds it (EA10, `list-kept.ts`): its placement, its place in your order, and what a view sorts by. */
+export interface OrderRow {
+  placement: string
+  tie: readonly [position: string, rowid: number]
+  block: { id: string; content: string; createdAt: number; updatedAt: number }
+}
+
+/** The rows `childRowsIn` reads for `w`, in your order, each with what a view orders it by alone. */
+export function childOrderRows(ctx: Ctx, parentId: string | null, w: Pick<ChildRowsWindow, 'only' | 'hideDone'>): OrderRow[] {
+  const { sql, params } = childRowsFilter(parentId, w.hideDone === true ? { hideDone: true } : {})
+  // Rows named by their blocks are found by them, on (block, parent): the
+  // list's own index would walk every row of a long one to find a few.
+  const from = w.only === undefined ? 'placements p' : 'json_each(?) j CROSS JOIN placements p ON p.block_id = j.value'
+  return (
+    rawAll(
+      ctx,
+      `SELECT p.id, p.position, p.rowid, b.id, b.content, b.created_at, b.updated_at
+         FROM ${from} JOIN blocks b ON b.id = p.block_id
+        WHERE ${sql} ORDER BY p.position ASC, p.rowid ASC`,
+      ...(w.only === undefined ? [] : [JSON.stringify(w.only)]),
+      ...params,
+    ) as Array<[string, string, number, string, string, number, number]>
+  ).map(([placement, position, rowid, id, content, createdAt, updatedAt]) => ({
+    placement,
+    tie: [position, rowid] as const,
+    block: { id, content, createdAt, updatedAt },
+  }))
 }
 
 /**
@@ -700,6 +725,10 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
   // mount and the row reflows once tags arrive — the layout animations
   // then visibly auto-animate the width change.
   const { sql, params } = childRowsFilter(parentId, w)
+  // Rows named by their placements are found by them: the list's own index
+  // would walk every row of a long one to find a window's.
+  const from = w.placements === undefined ? 'placements p' : 'json_each(?) j CROSS JOIN placements p ON p.id = j.value'
+  const named = w.placements === undefined ? [] : [JSON.stringify(w.placements)]
   // The index on (parent, position) holds each placement's rowid after its
   // position, so this order is the index's: a window past a row seeks to it.
   const order = w.before !== undefined ? 'p.position DESC, p.rowid DESC' : 'p.position ASC, p.rowid ASC'
@@ -722,10 +751,11 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
                 b.clip_document,
                 b.aliases,
                 p.rowid
-         FROM placements p
+         FROM ${from}
          JOIN blocks b ON b.id = p.block_id
          WHERE ${sql}
          ORDER BY ${order}${limit}`,
+    ...named,
     ...params,
   ) as Array<[...ChildRow, number]>
   // Read nearest first, before a place: the list's order is the other way.

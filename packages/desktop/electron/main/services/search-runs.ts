@@ -3,12 +3,15 @@
 // worker thread). The thread (`../search-worker.ts`) holds a read-only
 // connection to the workspace's index, which is in WAL mode, and runs a
 // query as the main process keeps it (`search-kept.ts`); the kept results
-// then re-test what the writes changed while it ran. A thread that dies starts again a few times a session; past
+// then re-test what the writes changed while it ran. It also sorts a long
+// list in its view's order whole, which the main process then keeps
+// (EA10, `list-kept.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import { Worker } from 'node:worker_threads'
-import type { FilterNode } from '@aleph/shared'
+import type { BlockView, FilterNode } from '@aleph/shared'
 import { auditSend } from '../audit.js'
+import type { OrderColumns } from './list-kept.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
 
 /**
@@ -18,19 +21,24 @@ import type { MeaningResolution, SearchMatch } from './search.js'
  */
 export type SearchRunsRequest =
   | { type: 'run'; id: number; filter: FilterNode; limit: number; meaning: MeaningResolution | null }
+  /** A list's rows in its view's order: its parent's, the Library's orphans alone when `only` names them. */
+  | { type: 'order'; id: number; parentId: string; view: BlockView; only: readonly string[] | null }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
-/** A run's answer: its matches in the query's order, or why there are none. */
+/** A run's answer: its matches in the query's order, or a sort's rows, or why there are none. */
 export interface SearchRunReply {
   id: number
   matches?: SearchMatch[]
+  order?: OrderColumns
   error?: string
 }
 
 export interface SearchRuns {
   /** `filter` run whole as the kept results hold it, its nodes already named; null when the thread can't. */
   run(filter: FilterNode, limit: number, meaning: MeaningResolution | null): Promise<SearchMatch[] | null>
+  /** The list's rows sorted whole in `view`'s order; null when the thread can't. */
+  order(parentId: string, view: BlockView, only: readonly string[] | null): Promise<OrderColumns | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void
   stop(): void
@@ -70,20 +78,27 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
     return thread
   }
 
-  return {
-    run(filter, limit, meaning) {
-      const thread = start()
-      if (thread === null) return Promise.resolve(null)
-      const id = nextId++
-      const message: SearchRunsRequest = { type: 'run', id, filter, limit, meaning }
-      auditSend('search:run', message)
-      return new Promise((resolve) => {
-        waiting.set(id, (reply) => {
-          if (reply?.error !== undefined) console.error('[search] a run failed in the search thread:', reply.error)
-          resolve(reply?.matches ?? null)
-        })
-        thread.postMessage(message)
+  /** `message` sent with the next id, its reply answered. */
+  function ask(make: (id: number) => Exclude<SearchRunsRequest, { type: 'reopen' }>, channel: string): Promise<SearchRunReply | null> {
+    const thread = start()
+    if (thread === null) return Promise.resolve(null)
+    const message = make(nextId++)
+    auditSend(channel, message)
+    return new Promise((resolve) => {
+      waiting.set(message.id, (reply) => {
+        if (reply?.error !== undefined) console.error(`[search] a ${message.type} failed in the search thread:`, reply.error)
+        resolve(reply)
       })
+      thread.postMessage(message)
+    })
+  }
+
+  return {
+    async run(filter, limit, meaning) {
+      return (await ask((id) => ({ type: 'run', id, filter, limit, meaning }), 'search:run'))?.matches ?? null
+    },
+    async order(parentId, view, only) {
+      return (await ask((id) => ({ type: 'order', id, parentId, view, only }), 'search:order'))?.order ?? null
     },
     reopened() {
       worker?.postMessage({ type: 'reopen' } satisfies SearchRunsRequest)

@@ -254,43 +254,40 @@ interface FieldFacts {
   first: Map<string, FieldValue>
 }
 
-function fieldFacts(db: Database, propertyId: string, rowIds: string[]): FieldFacts | null {
-  const def = db
-    .prepare('SELECT b.content AS name, pd.type AS type FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id = ?')
-    .get(propertyId) as { name: string; type: string } | undefined
+function fieldFacts(db: Database, propertyId: string, rowIds: readonly string[]): FieldFacts | null {
+  const def = statement(db, 'SELECT b.content AS name, pd.type AS type FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id = ?').get(
+    propertyId,
+  ) as { name: string; type: string } | undefined
   if (def === undefined) return null
-  const options = db
-    .prepare(
-      'SELECT p.block_id AS id FROM placements p WHERE p.parent_id = (' +
-        '  SELECT c.id FROM placements cp JOIN blocks c ON c.id = cp.block_id ' +
-        '  WHERE cp.parent_id = ? AND c.kind = ? AND c.id NOT IN (SELECT block_id FROM trash) ' +
-        '  ORDER BY cp.position LIMIT 1) ' +
-        'AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
-    )
-    .pluck()
-    .all(propertyId, OPTIONS_KIND) as string[]
+  const options = statement(
+    db,
+    'SELECT p.block_id AS id FROM placements p WHERE p.parent_id = (' +
+      '  SELECT c.id FROM placements cp JOIN blocks c ON c.id = cp.block_id ' +
+      '  WHERE cp.parent_id = ? AND c.kind = ? AND c.id NOT IN (SELECT block_id FROM trash) ' +
+      '  ORDER BY cp.position LIMIT 1) ' +
+      'AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+    { pluck: true },
+  ).all(propertyId, OPTIONS_KIND) as string[]
   const first = new Map<string, FieldValue>()
-  for (const r of db
-    .prepare(
-      'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref FROM block_properties bp ' +
-        'JOIN block_property_values v ON v.property_id = bp.id ' +
-        'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
-        'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
-    )
-    .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null }>) {
+  for (const r of statement(
+    db,
+    'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref FROM block_properties bp ' +
+      'JOIN block_property_values v ON v.property_id = bp.id ' +
+      'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
+      'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
+  ).all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null }>) {
     if (!first.has(r.block_id)) first.set(r.block_id, { value: r.value, refId: r.ref, nodeId: null })
   }
   // A value is a node when its block has a place, or another value holds it
   // too; a value block of the row's own has neither.
   const refs = [...new Set([...first.values()].flatMap(v => (v.refId === null ? [] : [v.refId])))]
   const nodes = new Set(
-    db
-      .prepare(
-        'SELECT r.value FROM json_each(?) r WHERE EXISTS (SELECT 1 FROM placements p WHERE p.block_id = r.value) ' +
-          'OR (SELECT COUNT(*) FROM block_property_values w WHERE w.ref_block_id = r.value) > 1',
-      )
-      .pluck()
-      .all(JSON.stringify(refs)) as string[],
+    statement(
+      db,
+      'SELECT r.value FROM json_each(?) r WHERE EXISTS (SELECT 1 FROM placements p WHERE p.block_id = r.value) ' +
+        'OR (SELECT COUNT(*) FROM block_property_values w WHERE w.ref_block_id = r.value) > 1',
+      { pluck: true },
+    ).all(JSON.stringify(refs)) as string[],
   )
   for (const v of first.values()) if (v.refId !== null && nodes.has(v.refId)) v.nodeId = v.refId
   return { name: rowText(def.name), type: def.type, optionRank: new Map(options.map((id, i) => [id, i])), first }
@@ -324,6 +321,47 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
 
   const ids = listed.map(r => r.block.id)
   const details = shown.length === 0 ? null : shownDetails(db, shown, ids)
+  const order = viewOrder(db, view, listed)
+  // Your order breaks a tie: the rows come in it, so their index is it.
+  const entries = listed.map((row, index) => order.keyOf(row, [row.placement.position, index]))
+  entries.sort(order.compare)
+  entries.forEach((e, rank) => {
+    const own = details?.get(e.row.block.id)
+    // The first row of a group: its head comes before it, wherever a window starts.
+    const headed = e.group !== null && (rank === 0 || entries[rank - 1]!.group?.key !== e.group.key)
+    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(headed ? { headed: true as const } : {}), ...(own !== undefined ? { details: own } : {}) }
+  })
+  return listed
+}
+
+/** What a view orders a row by: its block's text and times. */
+export interface Orderable {
+  block: Pick<Block, 'id' | 'content' | 'createdAt' | 'updatedAt'>
+}
+
+/** A row as a view orders it: its group and the group's value, its sort key, and its place in your order. */
+export interface ViewKey<T> {
+  row: T
+  /** Your order: the row's position, and what breaks a tie of positions (an index, a rowid). */
+  tie: readonly [position: string, then: number]
+  group: ViewGroup | null
+  groupValue: FieldValue | undefined
+  key: number | string | FieldValue | null
+}
+
+/**
+ * A view's order (`placeInView`) as a key for each row and one comparison,
+ * so a list kept in its view places a changed row where a sort would (EA10,
+ * docs/plans/ea10-long-lists-by-window.md, Decide first 1). The fields'
+ * values are read for `rows`; the comparison reads only the fields' kinds
+ * and options, so keys read for other rows compare with these.
+ */
+export function viewOrder<T extends Orderable>(
+  db: Database,
+  view: BlockView,
+  rows: readonly T[],
+): { keyOf: (row: T, tie: readonly [string, number]) => ViewKey<T>; compare: (a: ViewKey<T>, b: ViewKey<T>) => number } {
+  const ids = rows.map(r => r.block.id)
   const sortField = view.sort?.by === 'field' && view.sort.propertyId !== null ? fieldFacts(db, view.sort.propertyId, ids) : null
   const groupField = view.groupPropertyId !== null ? fieldFacts(db, view.groupPropertyId, ids) : null
 
@@ -352,13 +390,19 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
     }
   }
 
-  const entries = listed.map((row, index) => ({ row, index, group: groupOf(row), key: sortValue(row) }))
+  const keyOf = (row: T, tie: readonly [string, number]): ViewKey<T> => ({
+    row,
+    tie,
+    group: groupOf(row),
+    groupValue: groupField?.first.get(row.block.id),
+    key: sortValue(row),
+  })
   const dir = view.sort?.desc === true ? -1 : 1
-  entries.sort((a, b) => {
+  const compare = (a: ViewKey<T>, b: ViewKey<T>): number => {
     if (groupField !== null) {
       // Groups in their value's order; the rows with none last.
-      const ga = groupField.first.get(a.row.block.id)
-      const gb = groupField.first.get(b.row.block.id)
+      const ga = a.groupValue
+      const gb = b.groupValue
       if (ga === undefined || gb === undefined) {
         if (ga !== gb) return ga === undefined ? 1 : -1
       } else {
@@ -386,15 +430,10 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
         if (c !== 0) return c * dir
       }
     }
-    return a.index - b.index
-  })
-  entries.forEach((e, rank) => {
-    const own = details?.get(e.row.block.id)
-    // The first row of a group: its head comes before it, wherever a window starts.
-    const headed = e.group !== null && (rank === 0 || entries[rank - 1]!.group?.key !== e.group.key)
-    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(headed ? { headed: true as const } : {}), ...(own !== undefined ? { details: own } : {}) }
-  })
-  return listed
+    if (a.tie[0] !== b.tie[0]) return a.tie[0] < b.tie[0] ? -1 : 1
+    return a.tie[1] - b.tie[1]
+  }
+  return { keyOf, compare }
 }
 
 /**
@@ -415,6 +454,12 @@ export function placeWindowInView<T extends BlockWithPlacement>(db: Database, vi
     row.view = { rank: start + i, group: null, sorted: false, ...(own !== undefined ? { details: own } : {}) }
   })
   return rows
+}
+
+/** The values each of `rowIds` shows in the fields `view` shows; null when it shows none. */
+export function viewDetails(db: Database, view: BlockView, rowIds: string[]): Map<string, ViewDetail[]> | null {
+  const shown = shownFieldIds(view)
+  return shown.length === 0 ? null : shownDetails(db, shown, rowIds)
 }
 
 /**
