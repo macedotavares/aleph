@@ -145,8 +145,13 @@ describe('time', () => {
   it('on a day: from its start to the next', async () => {
     const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     expect(await run({ kind: 'time', field: 'edited', op: 'on', date: 'today' })).toEqual(['Film'])
-    expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(new Date(Date.now() - 2 * DAY)) })).toEqual(['Dune'])
-    expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(new Date(Date.now() - 3 * DAY)) })).toEqual([])
+    const made = new Date(Date.now() - 2 * DAY)
+    expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(made) })).toEqual(['Dune'])
+    // The day before Dune's, by the calendar: 72 hours back lands on Dune's
+    // own day late in the evening of the days after the clocks go back.
+    const dayBefore = new Date(made)
+    dayBefore.setDate(made.getDate() - 1)
+    expect(await run({ kind: 'time', field: 'created', op: 'on', date: isoOf(dayBefore) })).toEqual([])
   })
 
   it('before or after a moment: to the minute', async () => {
