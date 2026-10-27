@@ -78,6 +78,8 @@ import {
   completeRows,
   pathParentId,
   countBlockMentions,
+  ftsPhrase,
+  ftsWords,
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
@@ -957,17 +959,24 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   // (docs/plans/datetree-names.md). So are the Date and Number fields'
   // values (`<2026-09-21 Mon>`, `12`), for the same words and digits.
 
-  // Escape FTS5 special characters and add prefix matching
-  const ftsQuery = `"${query.replace(/"/g, '""')}"*`
+  // Every word typed, each a prefix, in any order, as a search node's
+  // "contains" matches (Miguel's answer of 2026-10-27). Matched as one
+  // phrase, "pedido da marta" missed "pedido da [[id:…][Marta Miranda]]":
+  // the index holds the link's address between "da" and "Marta".
+  const ftsQuery = ftsWords(query)
   const tagPattern = `%${query}%`
+  // The blocks whose text starts with what was typed.
+  const startQuery = `^ ${ftsPhrase(query)} *`
 
   // The candidates first, each by its index (EA5): the blocks whose text
   // matches, and the carriers of each tag whose name holds what was typed,
   // the names read off the index on block_tags(tag) one at a time (a tag
-  // needs no block under Tags to be carried). Then the 40 changed last:
-  // twice the rows listed, as the block named what was typed goes first
-  // (below), and the date's cut must not drop it. Asked of every block in
-  // the order they changed, the match read the workspace at each keystroke.
+  // needs no block under Tags to be carried). Then 40 of them: twice the
+  // rows listed, as the block named what was typed goes first (below).
+  // Those whose text starts with what was typed come into the 40 first, so
+  // the block named it stays however many newer rows hold its words apart;
+  // then the ones changed last. Asked of every block in the order they
+  // changed, the match read the workspace at each keystroke.
   const hitIds = db
     .prepare(
       `WITH RECURSIVE names(tag) AS (
@@ -982,11 +991,11 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
         WHERE b.id NOT IN (SELECT block_id FROM trash)
           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
           AND ${notDateOrNumberValue('b')}
-        ORDER BY b.updated_at DESC, b.rowid DESC
+        ORDER BY b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) DESC, b.updated_at DESC, b.rowid DESC
         LIMIT 40`,
     )
     .pluck()
-    .all(ftsQuery, tagPattern) as string[]
+    .all(ftsQuery, tagPattern, startQuery) as string[]
   const rank = new Map(hitIds.map((hit, i) => [hit, i]))
   const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [
     LIBRARY_BLOCK_ID,

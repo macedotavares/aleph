@@ -9,7 +9,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, ftsPhrase, pathParentId } from './placements.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, ftsWords, pathParentId } from './placements.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
@@ -780,15 +780,6 @@ function relationCandidates(relation: SearchRelation, target: string, depth?: nu
 
 /** The blocks whose text links to the bound one. Binds one `?`. */
 const LINKING_SQL = "SELECT source_id AS id FROM block_links WHERE target = ? AND kind = 'id' AND source_kind = 'block'"
-
-/** Every word, each a prefix, in the global search's FTS form. */
-function ftsWords(text: string): string {
-  return text
-    .split(/\s+/)
-    .filter((w) => w !== '')
-    .map((w) => `${ftsPhrase(w)}*`)
-    .join(' ')
-}
 
 /**
  * The Text clause: the text, or the note under it (Miguel's answer of

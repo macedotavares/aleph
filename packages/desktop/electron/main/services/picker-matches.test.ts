@@ -44,12 +44,28 @@ const ORG =
   h(3, 'summary', 'pm000000-0000-4000-a000-000000000022', ':TYPE: text\n:MULTI: false\n') +
   h(3, 'idade', 'pm000000-0000-4000-a000-000000000023', ':TYPE: text\n:MULTI: false\n')
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+// A row naming a node through a link, and a node whose two words 41 newer
+// rows hold apart (Miguel's Move to… of 2026-10-27).
+const MARTA = 'pm000000-0000-4000-a000-000000000030'
+const PEDIDO = 'pm000000-0000-4000-a000-000000000031'
+const ANA = 'pm000000-0000-4000-a000-000000000032'
+const updated = (stamp: string) => `:UPDATED: ${stamp}\n`
+const WORDS_ORG =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  h(3, 'Marta Miranda', MARTA) +
+  h(3, `pedido da [[id:${MARTA}][Marta Miranda]]`, PEDIDO) +
+  h(3, 'Ana Lima', ANA, updated(STAMP)) +
+  Array.from({ length: 41 }, (_, i) =>
+    h(3, 'Lima chegou com a Ana', `pm000000-0000-4000-a000-0000000001${String(i).padStart(2, '0')}`, updated('[2026-10-20 Tue 09:00]')),
+  ).join('')
+
+function withCtx<T>(fn: (ctx: Ctx) => T, org = ORG): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-picker-matches-'))
   try {
     const db = openDatabase(dir)
     try {
-      loadWorkspace(db, ORG)
+      loadWorkspace(db, org)
       return fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
@@ -100,4 +116,22 @@ describe('the pickers\' matches', () => {
       const standup = searchBlocks(ctx, 'Monday standup').find((r) => r.block.id === STANDUP)
       expect(standup?.heldIn).toBeUndefined()
     }))
+
+  const ids = (ctx: Ctx, query: string) => searchBlocks(ctx, query).map((r) => r.block.id)
+
+  it('find a row by every word it shows, a link\'s label among them, in any order', () =>
+    withCtx((ctx) => {
+      expect(ids(ctx, 'pedido da')).toContain(PEDIDO)
+      expect(ids(ctx, 'pedido da marta')).toContain(PEDIDO)
+      expect(ids(ctx, 'pedido da marta mir')).toContain(PEDIDO)
+      expect(ids(ctx, 'marta pedido')).toContain(PEDIDO)
+      expect(ids(ctx, 'pedido da marta')).not.toContain(MARTA)
+    }, WORDS_ORG))
+
+  it('keep the block named what was typed first, however many newer rows hold its words apart', () =>
+    withCtx((ctx) => {
+      const found = ids(ctx, 'ana lima')
+      expect(found[0]).toBe(ANA)
+      expect(found).toHaveLength(20)
+    }, WORDS_ORG))
 })

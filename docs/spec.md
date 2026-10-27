@@ -2922,8 +2922,11 @@ Rows make room under the pointer only in U3's live drag (phase 1).
 **The @ menu** opens when the text before the caret has an `@`. Its query is
 the text after that `@`.
 
-- **Search**: a prefix match on block text, or on a word of one of a node's
-  other names (case and accents aside), or a substring of a tag name; newest
+- **Search**: every word typed, each a prefix, anywhere in a block's text
+  and in any order (2026-10-27: as one phrase, "pedido da marta" missed a
+  row whose "Marta Miranda" is a link), or a word of one of a node's other
+  names (case and accents aside), or a substring of a tag name; the block
+  named what was typed first, then newest
   edit first, 20 results, clones folded into their node, the trashed left
   out, and so are the calendar's years, months and days and the Date and
   Number fields' values (2026-10-14 and 15: a weekday or a digit matched

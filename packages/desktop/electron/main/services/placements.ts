@@ -157,6 +157,18 @@ export function ftsPhrase(value: string): string {
   return `"${value.replaceAll('"', '""')}"`
 }
 
+/**
+ * Every word typed, each a prefix, in any order: how a search node's
+ * "contains" and the pickers match the word indexes.
+ */
+export function ftsWords(text: string): string {
+  return text
+    .split(/\s+/)
+    .filter((w) => w !== '')
+    .map((w) => `${ftsPhrase(w)}*`)
+    .join(' ')
+}
+
 // --- mention counting ------------------------------------------------------
 
 /**
