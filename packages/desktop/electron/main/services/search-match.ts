@@ -8,8 +8,8 @@ import type { Database } from 'better-sqlite3'
 import { TYPO_MIN_LETTERS, editsOf, type Typed } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 
-/** The columns a place reads (The rule, 3): the pickers the text and other names, Cmd+F and search nodes the note too. */
-export type SearchScope = 'text' | 'text names' | 'text names note'
+/** The columns a place reads (The rule, 3): the pickers the text and other names, Cmd+F and search nodes the note too; `names` alone, a node's other names. */
+export type SearchScope = 'text' | 'names' | 'text names' | 'text names note'
 
 /** FTS5 quotes a word so it matches as written. */
 export function ftsQuote(word: string): string {
@@ -45,6 +45,7 @@ export function inOrderQuery(words: readonly string[], scope: SearchScope): stri
 
 const COLUMNS: Record<SearchScope, readonly string[]> = {
   text: ['text'],
+  names: ['names'],
   'text names': ['text', 'names'],
   'text names note': ['text', 'names', 'note'],
 }

@@ -229,6 +229,12 @@ export interface BlockWithPlacement {
   // didn't (docs/plans/other-names.md), set by `searchBlocks`. The @ menu
   // lists a row for each, whose link takes that name as its label.
   matchedNames?: string[]
+  // A search hit found only as what was typed may have meant (S5,
+  // docs/plans/s5-one-search.md, The rule 5): by a typo's neighbours,
+  // which `near` names and its marks draw whole, or by a word holding a
+  // typed one inside it (`near` empty). A picker lists such rows under a
+  // label, and Enter alone never picks one.
+  near?: string[]
   // This placement is a clone: a pill with a diamond bullet, and children
   // typed under it stay local (docs/plans/library-home-clones.md, D4). Set
   // by the outline's listing queries; absent on rows built elsewhere, which

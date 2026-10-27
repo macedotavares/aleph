@@ -96,7 +96,7 @@ describe('Matches', () => {
     expect(ids('lusomar').slice(0, 2)).toEqual(expect.arrayContaining([NAMED, COD]))
   })
 
-  it('finds a typo by the trigrams it keeps', () => {
+  it('finds a typo by its neighbours in the dictionary of words', () => {
     expect(ids('lusomra')).toEqual(expect.arrayContaining([SHOP, MEETING]))
     expect(ids('bacalahu')).toContain(COD)
   })
@@ -123,7 +123,7 @@ describe('Matches', () => {
     expect(ids('zanzibar')).toEqual([UNDER])
   })
 
-  it('answers two letters with the prefix search', () => {
+  it('answers two letters by the beginnings of words', () => {
     expect(ids('lu')).toEqual(expect.arrayContaining([SHOP, MEETING]))
   })
 })
