@@ -353,6 +353,14 @@
      1.17). A highlight grows from it to its line, as the selection band and
      the caret do (D47, D86). */
   --font-text-box: 1.178;
+  /* How far a face's glyph box reaches below its baseline, in ems, measured
+     in the packaged app at 14, 15 and 17px (SF 0.2, New York 0.33, Plex Mono
+     0.27): the text face's, and the face an element shows (`--font-descent`),
+     the UI's until what you write takes the text face (outliner.css). What
+     sits on the baseline, drawn from the box's bottom, reads it: a web
+     link's mark (D100). */
+  --font-text-descent: 0.2;
+  --font-descent: 0.2;
   /* The page's width (E2): Standard, Wide or Full. */
   --page-width: 720px;
 
@@ -642,10 +650,12 @@
 :root[data-text-face='serif'] {
   --font-text: var(--font-serif);
   --font-text-box: 1.358;
+  --font-text-descent: 0.33;
 }
 :root[data-text-face='mono'] {
   --font-text: var(--font-code);
   --font-text-box: 1.17;
+  --font-text-descent: 0.27;
 }
 :root[data-text-size='small'] {
   --type-scale: calc(14 / 15);

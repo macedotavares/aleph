@@ -2739,7 +2739,30 @@ span.file-chip-thumb {
    2026-10-16): Fluent's `open`, drawn by CSS (D100), so it stays out of the
    text the row saves, and a caret after the link stands after it. In the
    link's ink, a step lighter, at the size of a lowercase letter, sitting
-   on the baseline. */
+   on the baseline.
+   It is drawn in the link's own end padding, by its background through its
+   mask, since the end of an inline box goes wherever its last letter goes.
+   A box after the text, as the mark was until 2026-10-27, is one a line can
+   break before, and the mark wrapped alone onto the next line (your Inbox).
+   The mask's first layer keeps the text and what is drawn with it, the
+   underline and a selection's band, which spans the line and so reaches
+   past the box: four times its height, centred, and not clipped to it. The
+   second is the mark, its foot on the baseline by the face's descent. */
+.auto-link,
+.web-link {
+  padding-right: 0.85em;
+  background: linear-gradient(color-mix(in oklab, currentColor 70%, transparent) 0 0)
+    right 0 bottom calc(1em * var(--font-descent)) / 0.7em 0.7em no-repeat;
+  -webkit-mask:
+    linear-gradient(#000 0 0) left center / calc(100% - 0.85em) 400% no-repeat,
+    var(--glyph-open) right 0 bottom calc(1em * var(--font-descent)) / 0.7em 0.7em no-repeat;
+  mask:
+    linear-gradient(#000 0 0) left center / calc(100% - 0.85em) 400% no-repeat,
+    var(--glyph-open) right 0 bottom calc(1em * var(--font-descent)) / 0.7em 0.7em no-repeat;
+  -webkit-mask-clip: no-clip;
+  mask-clip: no-clip;
+}
+
 /* A link to a clipping ends in a quote mark (TASKS.md, 2026-10-18), Fluent's
    `text_quote`, the PDF viewer's Clip glyph, drawn as a web link's mark is
    (D100): the same size, gap and ink, outside the link's line. The line is
@@ -2761,19 +2784,6 @@ span.file-chip-thumb {
   opacity: 0.7;
   -webkit-mask: var(--glyph-text_quote) center / contain no-repeat;
   mask: var(--glyph-text_quote) center / contain no-repeat;
-}
-
-.auto-link::after,
-.web-link::after {
-  content: '';
-  display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  margin-left: 0.15em;
-  background-color: currentColor;
-  opacity: 0.7;
-  -webkit-mask: var(--glyph-open) center / contain no-repeat;
-  mask: var(--glyph-open) center / contain no-repeat;
 }
 
 /* Workspace setup — first-launch + missing-workspace screen */
@@ -6332,6 +6342,7 @@ button.day-heading-label:hover {
 .section-title,
 .block-note {
   font-family: var(--font-text);
+  --font-descent: var(--font-text-descent);
 }
 
 /* The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar's

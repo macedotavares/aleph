@@ -232,11 +232,12 @@ test('a web link, labelled or bare, shows its mark after it, and a caret at a la
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    // Fluent's `open`, drawn by CSS after the link: no text in the row.
+    // Fluent's `open`, drawn by CSS in the link's end padding: no text in
+    // the row.
     const mark = (sel: string) =>
       page.locator(sel).first().evaluate((el) => {
-        const after = getComputedStyle(el, '::after')
-        return { mask: after.maskImage.startsWith('url("data:image/svg+xml'), width: parseFloat(after.width) }
+        const style = getComputedStyle(el)
+        return { mask: style.maskImage.includes('url("data:image/svg+xml'), room: parseFloat(style.paddingRight) }
       })
     expect((await mark('a.web-link')).mask).toBe(true)
     await expect(row(page, /^see/)).toHaveText('see the site now')
@@ -264,6 +265,49 @@ test('a web link, labelled or bare, shows its mark after it, and a caret at a la
     await page.keyboard.press('ArrowRight')
     await page.keyboard.type('!')
     await saved(ws, '*** see [[https://example.com/a][the site]]! now')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the mark stays beside the link’s last letter, wherever the row wraps', async () => {
+  // Your Inbox, 2026-10-27: the mark wrapped onto the next line alone. It
+  // was a box after the text, which a line can break before (34 of these
+  // widths for the address, 13 for the label); in the link's end padding it
+  // goes where the last letter goes.
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Read more at https://example.com/some/path/to/a/page now
+${drawer('wl000000-0000-4000-a000-000000000011')}*** See [[https://example.com/x][the full article here]] after
+${drawer('wl000000-0000-4000-a000-000000000012')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    for (const sel of ['.auto-link', 'a.web-link']) {
+      await expect(page.locator(sel)).toHaveCount(1)
+      // Each width the row can take, from narrow to wide: the widths where
+      // the link's last box (its end, mark and all) is on a later line than
+      // its last letter, or reaches past the row.
+      const astray = await page.locator(sel).evaluate((link) => {
+        const editor = link.closest<HTMLElement>('.block-editor-input')!
+        const text = [...link.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE).pop()!
+        const end = (text.textContent ?? '').replace(/​/g, '').length
+        const out: number[] = []
+        editor.style.flex = '0 0 auto'
+        for (let w = 120; w <= 640; w++) {
+          editor.style.width = `${w}px`
+          const letter = document.createRange()
+          letter.setStart(text, end - 1)
+          letter.setEnd(text, end)
+          const l = letter.getBoundingClientRect()
+          const rects = link.getClientRects()
+          const last = rects[rects.length - 1]!
+          if (last.top > l.top + l.height / 2 || last.right > editor.getBoundingClientRect().right + 0.5) out.push(w)
+        }
+        return out
+      })
+      expect(astray, sel).toEqual([])
+    }
   } finally {
     await ws.close()
   }

@@ -1,9 +1,10 @@
 import { FLUENT_ICONS } from '../assets/icons/fluent-icons.js'
 
 // The icons CSS draws itself (design-system D100), the second way an icon is
-// drawn, beside `<Icon>`: a glyph in a pseudo-element, where an element
-// can't go, as the mark after a web link inside a row's editor, whose every
-// element is text the row saves, and the quote mark after a link to a
+// drawn, beside `<Icon>`: a glyph in a pseudo-element or an element's own
+// background, where an element can't go, as the mark after a web link inside
+// a row's editor, whose every element is text the row saves (the link's
+// background, in its end padding), and the quote mark after a link to a
 // clipping. Each is Fluent's drawing from the same set
 // `Icon` draws, set on the root as an image, `--glyph-<name>`, for a mask
 // painted in the text's colour.
