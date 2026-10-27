@@ -152,7 +152,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
 → TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
-→ EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → EA11 → EA12 → EA13 → EA14 → EA15
+→ EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → S5 → EA11 → EA12 → EA13 → EA14 → EA15
 → (phase 2's M6 and M7) → VZ3
 ```
 
@@ -223,6 +223,14 @@ Rationale:
   visible-rows model VZ3 stands on.
 - **P4 between EA7 and EA8** (✅ shipped 2026-10-26; its rationale is archived).
 - **P5 between EA9 and EA10** (✅ shipped 2026-10-26; its rationale is archived).
+- **S5 between EA10 and EA11** (added 2026-10-27, at the author's word):
+  one full-text index and one way of matching, wherever a search is typed
+  ([S5](#s--semantic-search)), so search behaves the same everywhere and
+  each write keeps one index. Three indexes had grown, each kept on every
+  write, with four ways of matching: on 2026-10-27, "pedido da marta"
+  found nothing in Move to…, and Cmd+F and a search node's "contains"
+  found it. A quick fix for the pickers shipped first, the same day; S5
+  replaces it.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -610,6 +618,18 @@ way.
 4. **S4** (✅ shipped 2026-10-04; its write-up is archived). The Meaning
    criterion in search nodes
    ([`plans/s4-meaning-in-search-nodes.md`](./plans/s4-meaning-in-search-nodes.md)).
+5. **S5 — One search** (M–L, added 2026-10-27, at the author's word). One
+   full-text index, which replaces the three kept today (`blocks_fts`,
+   `notes_fts`, `search_fts`), over each block's text as it shows (a link
+   by its label, its address left out) and its note. One way of matching,
+   which every place a search is typed calls, each keeping its scope: the
+   pickers and unlinked mentions read the text; Cmd+F and search nodes read
+   the note too; Cmd+F alone adds meaning (the pickers stay keyword only,
+   2026-09-30). The phone's search (M6) takes the same rule. Decide first,
+   with the four sizes measured: the index's kind (trigrams, words, or
+   words with a dictionary of them for a typo); whether a picker finds a
+   row by its note; whether the pickers forgive a typo. Its first case is
+   the Move to… bug of 2026-10-27 (Search), whose quick fix it replaces.
 
 ### TR — Trails (removed 2026-10-19)
 
