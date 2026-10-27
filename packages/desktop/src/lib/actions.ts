@@ -2,6 +2,7 @@
 // and the `/` menu in a row. Each part of the app that owns an action fills
 // the list (`contexts/Actions.tsx`); the palette reads it when it opens.
 
+import { isNearMatch, rankByWords } from '@aleph/shared'
 import { IS_MAC } from './keys.js'
 
 export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App'
@@ -17,6 +18,8 @@ export interface PaletteAction {
   /** Its key, as `Mod+Shift+ArrowUp`, when it has one. */
   keys?: string | undefined
   run: () => void
+  /** Found by what was typed may have meant (`matchActions`): under a label, never run by Enter alone. */
+  near?: boolean
 }
 
 const GLYPHS: Record<string, string> = IS_MAC
@@ -33,31 +36,17 @@ export function formatKeys(keys: string): string {
   return mods + (GLYPHS[key] ?? key.toUpperCase())
 }
 
-const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-
 /**
- * How well `name` answers `query`, or null when it doesn't: a name that
- * starts with the query, then one where every word of the query starts a
- * word of it, then one that holds the query.
+ * `actions` that answer `query` by the search rule (S5,
+ * docs/plans/s5-one-search.md): named exactly, named from it, the words in
+ * order, every word, the list's order kept between equals. With `room`, a
+ * typo's or an inside word's matches after, marked `near`: the palette lists
+ * them under a label and Enter never runs one alone.
  */
-export function matchScore(name: string, query: string): number | null {
-  const q = query.trim().toLowerCase()
-  if (q === '') return 0
-  const n = name.toLowerCase()
-  if (n.startsWith(q)) return 3
-  const nameWords = words(name)
-  if (words(q).every((w) => nameWords.some((x) => x.startsWith(w)))) return 2
-  if (n.includes(q)) return 1
-  return null
-}
-
-/** `actions` that answer `query`, best first, the list's order kept between equals. */
-export function matchActions(actions: readonly PaletteAction[], query: string): PaletteAction[] {
-  return actions
-    .map((a, i) => ({ a, i, score: matchScore(a.name, query) }))
-    .filter((x): x is { a: PaletteAction; i: number; score: number } => x.score !== null)
-    .sort((x, y) => y.score - x.score || x.i - y.i)
-    .map((x) => x.a)
+export function matchActions(actions: readonly PaletteAction[], query: string, room = Infinity): PaletteAction[] {
+  return rankByWords(actions, query, (a) => a.name, room).map(({ item, match }) =>
+    match !== null && isNearMatch(match) ? { ...item, near: true } : item,
+  )
 }
 
 const CODES: Record<string, string> = {

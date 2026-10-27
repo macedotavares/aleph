@@ -117,7 +117,9 @@ export function useMentionTagPopups({
   }, [slashOpen, blockId])
   const membership = useGraphMembershipVersion(slashOpen)
   const slashResults = useMemo(
-    () => (slashQuery === null ? [] : matchActions(readActions(['Row', 'Text']), slashQuery).slice(0, 12)),
+    // By the search rule's match alone (S5): with none, the menu stays shut
+    // and Enter is the row's.
+    () => (slashQuery === null ? [] : matchActions(readActions(['Row', 'Text']), slashQuery, 0).slice(0, 12)),
     // `membership` changes what the row's entries offer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [slashQuery, membership],

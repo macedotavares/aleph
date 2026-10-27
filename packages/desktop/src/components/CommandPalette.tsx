@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ACTION_GROUPS, formatKeys, matchActions, type PaletteAction } from '../lib/actions.js'
+import { NEAR_LABEL, firstActive } from '../lib/near-rows.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { Icon } from './Icon.js'
 
@@ -80,7 +81,9 @@ export function CommandPalette({
             // (e2e/collapse-all.spec.ts, 1 run in 6).
             onChange={(e) => {
               setQuery(e.target.value)
-              setSelected(0)
+              // The first action found as typed; none while only what a typo
+              // may have meant shows (S5): Enter runs nothing then, ↓ reaches it.
+              setSelected(firstActive(matchActions(actions, e.target.value)))
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
@@ -115,7 +118,12 @@ export function CommandPalette({
               )
             })
           ) : (
-            shown.map((a, i) => item(a, i))
+            shown.map((a, i) => (
+              <Fragment key={a.id}>
+                {a.near === true && shown[i - 1]?.near !== true && <div className="global-search-group-label">{NEAR_LABEL}</div>}
+                {item(a, i)}
+              </Fragment>
+            ))
           )}
         </div>
       </div>

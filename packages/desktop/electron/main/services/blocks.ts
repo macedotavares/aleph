@@ -3477,18 +3477,24 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
   )
   const exactMatch = q !== '' && defs.some(d => d.name.trim().toLowerCase() === q)
 
-  const rank = (d: PropertyDefinition): [number, number, number, string] => {
+  // A name by the search rule (S5): every typed word a beginning of one of
+  // its words, accents and case aside; a name named from what was typed
+  // first among equals. By the match alone: the picker makes what was typed.
+  const typed = typedWords(query)
+  const matchOf = (name: string) => (typed.words.length === 0 ? WordMatch.Exactly : wordMatchOf(searchWords(name), typed))
+  const rank = (d: PropertyDefinition, match: WordMatch): [number, number, number, string] => {
     const name = d.name.toLowerCase()
     return [
       bound.has(d.id) ? 2 : (usage.get(d.id) ?? 0) > 0 ? 0 : 1,
       -(usage.get(d.id) ?? 0),
-      q !== '' && name.startsWith(q) ? 0 : 1,
+      match <= WordMatch.NamedFrom ? 0 : 1,
       name,
     ]
   }
   const candidates = defs
-    .filter(d => q === '' || d.name.toLowerCase().includes(q))
-    .map(d => ({ d, key: rank(d) }))
+    .map(d => ({ d, match: matchOf(d.name) }))
+    .filter((m): m is { d: PropertyDefinition; match: WordMatch } => m.match !== null)
+    .map(({ d, match }) => ({ d, key: rank(d, match) }))
     .sort((a, b) => {
       for (let i = 0; i < 4; i++) {
         const x = a.key[i]!
@@ -3517,7 +3523,7 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
   )
     .map(r => ({ key: r[0] as string, usageCount: r[1] as number }))
     .filter(k => !defNames.has(k.key.trim().toLowerCase()))
-    .filter(k => q === '' || k.key.toLowerCase().includes(q))
+    .filter(k => matchOf(k.key) !== null)
     .slice(0, ADHOC_CANDIDATE_LIMIT)
   return { candidates, adhocKeys, exactMatch: exactMatch || adhocKeys.some(k => k.key.trim().toLowerCase() === q) }
 }

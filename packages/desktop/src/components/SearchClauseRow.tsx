@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, displayTagName, formatDateValue, isThisNode, parseDateValue } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -390,10 +390,11 @@ function TagClauseEditor({
  * finds its own.
  */
 function thisNodeItems(query: string): PickerItem[] {
-  const q = query.trim().toLowerCase()
-  return ([THIS_NODE, THIS_PARENT] as const)
-    .filter((id) => q === '' || THIS_NODE_LABELS[id].toLowerCase().includes(q))
-    .map((id) => ({ id, label: THIS_NODE_LABELS[id] }))
+  // By the search rule's match alone (S5): they lead the picker's rows.
+  return rankByWords([THIS_NODE, THIS_PARENT] as const, query, (id) => THIS_NODE_LABELS[id], 0).map(({ item: id }) => ({
+    id,
+    label: THIS_NODE_LABELS[id],
+  }))
 }
 
 const RELATIONS: Array<{ value: SearchRelation; label: string }> = [
@@ -976,11 +977,11 @@ function ValuePicker({
   const load = async (query: string): Promise<PickerItem[]> => {
     if (!propertyId) return []
     const q = query.trim()
-    const needle = q.toLowerCase()
     const entries = await loadPropertyValueEntries(propertyId, propType)
-    const items: PickerItem[] = entries
-      .filter((e) => needle === '' || contentToPlainText(e.text).toLowerCase().includes(needle))
-      .map((e) => {
+    // By the search rule (S5): a value whose words what was typed starts
+    // first, then, with room, what a typo may have meant, under a label.
+    const items: PickerItem[] = rankByWords(entries, q, (e) => contentToPlainText(e.text))
+      .map(({ item: e, match }) => {
         const label = contentToPlainText(e.text)
         return {
           id: valueId(e.text),
@@ -992,6 +993,7 @@ function ValuePicker({
             </span>
           ),
           ...(e.count === 0 ? { muted: true, title: 'An option no block uses yet' } : {}),
+          ...(match !== null && isNearMatch(match) ? { near: true } : {}),
         }
       })
     if (mode === 'free' && q !== '' && !items.some((i) => i.label === q)) {

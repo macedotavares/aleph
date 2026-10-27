@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { formatKeys, matchActions, matchScore, type PaletteAction } from './actions.js'
+import { formatKeys, matchActions, type PaletteAction } from './actions.js'
 import { IS_MAC } from './keys.js'
 
 const A = (name: string): PaletteAction => ({ id: name, name, group: 'Row', run: () => {} })
 
 describe('the palette’s matching (K1)', () => {
   it('ranks a start, then words that start, then a name that holds the text', () => {
-    expect(matchScore('Turn into code block', 'turn')).toBe(3)
-    expect(matchScore('Turn into code block', 'code bl')).toBe(2)
-    expect(matchScore('Turn into code block', 'o co')).toBe(1)
-    expect(matchScore('Bold', 'x')).toBeNull()
+    // By the search rule (S5): the beginnings of words, in any order.
+    const found = (name: string, query: string) => matchActions([A(name)], query, 0).length === 1
+    expect(found('Turn into code block', 'turn')).toBe(true)
+    expect(found('Turn into code block', 'code bl')).toBe(true)
+    expect(found('Turn into code block', 'o co')).toBe(false)
+    expect(found('Bold', 'x')).toBe(false)
+    // With room, what a typo may have meant, marked near.
+    expect(matchActions([A('Collapse all')], 'colapse')).toEqual([expect.objectContaining({ name: 'Collapse all', near: true })])
     const names = matchActions([A('Turn into code block'), A('Inline code'), A('Code')], 'code').map((a) => a.name)
     expect(names).toEqual(['Code', 'Turn into code block', 'Inline code'])
   })

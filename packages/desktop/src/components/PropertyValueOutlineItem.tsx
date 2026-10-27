@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { parseDateValue, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
+import { parseDateValue, rankByWords, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
 import {
   ANCHOR_BLOCK_IDS,
   PROPERTIES_BLOCK_ID,
@@ -514,12 +514,12 @@ function PropertyValueRow({
     wantSuggestions && suggestSaved && propertyDefId !== null,
   )
   const suggestResults = useMemo(() => {
-    const q = typedName.toLowerCase()
-    const matches = (b: Block): boolean =>
-      b.id !== blockId && (q.length === 0 || (b.content ?? '').toLowerCase().includes(q))
     if (!optionsConstrained) return ambientSuggestResults
-    // The search has matched them on what was typed already.
-    const options = anyNode ? choices.filter(b => b.id !== blockId) : choices.filter(matches)
+    // The search has matched them on what was typed already. The options by
+    // the search rule's match alone (S5): Enter can pick the first unasked.
+    const options = anyNode
+      ? choices.filter(b => b.id !== blockId)
+      : rankByWords(choices.filter(b => b.id !== blockId), typedName, b => contentToPlainText(b.content ?? ''), 0).map(r => r.item)
     if (!suggestSaved) return options
     // Options first, then saved values not already among them. Picking one of
     // those does NOT append it to Options: a "fixed" property that grows its

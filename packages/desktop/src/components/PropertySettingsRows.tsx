@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, defaultVariablesFor, liveVariablesFor, type SystemVariableId } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -80,11 +80,6 @@ export function SettingsBullet() {
   )
 }
 
-/** Lower case, accents dropped: "reuniao" finds "reunião". */
-function folded(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
 /**
  * A setting's value: the word, and the popover it opens. `searchable` opens the searchable picker in its place, for a list that
  * grows with the workspace (a field's options, a tag's fields): one that
@@ -116,15 +111,15 @@ export function ChoiceButton<T>({
   }
 
   // A choice's place in the list is its id in the picker: values can be
-  // null, booleans or links.
-  const load = async (query: string): Promise<PickerItem[]> => {
-    const q = folded(query.trim())
-    return choices.flatMap((choice, i) =>
-      q === '' || folded(choiceText(choice)).includes(q)
-        ? [{ id: String(i), label: choiceText(choice), content: choice.label }]
-        : [],
-    )
-  }
+  // null, booleans or links. By the search rule (S5): "reuniao" finds
+  // "reunião", and what a typo may have meant comes under a label.
+  const load = async (query: string): Promise<PickerItem[]> =>
+    rankByWords(choices.map((choice, i) => ({ choice, i })), query, ({ choice }) => choiceText(choice)).map(({ item: { choice, i }, match }) => ({
+      id: String(i),
+      label: choiceText(choice),
+      content: choice.label,
+      ...(match !== null && isNearMatch(match) ? { near: true } : {}),
+    }))
 
   return (
     <>

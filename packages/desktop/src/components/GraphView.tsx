@@ -1,4 +1,4 @@
-import { displayTagName } from '@aleph/shared'
+import { displayTagName, rankByWords } from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   forceCollide,
@@ -479,28 +479,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
   // In-graph search runs locally over the already-loaded sim nodes. Doing
   // it client-side avoids the global FTS endpoint's LIMIT 20 cap (which
-  // intentionally exists for the Cmd+F palette) and matches every node
-  // whose label contains the query — including tag nodes by tag name. It
+  // intentionally exists for the Cmd+F palette) and matches every node the
+  // search rule finds by its label, a tag node by its tag's name too (S5,
+  // docs/plans/s5-one-search.md); with none, what a typo may have meant. It
   // skips what the switches hide: a hidden node would take the camera to
   // nothing.
   const searchMatches = useMemo<Set<string>>(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (q.length === 0) return new Set()
-    const hidden = (n: SimNode): boolean =>
-      (!showTags && n.kind === 'tag') ||
-      (!showUntagged && n.kind === 'block' && !n.tag)
-    const out = new Set<string>()
-    for (const n of simNodes) {
-      if (hidden(n)) continue
-      if (n.label.toLowerCase().includes(q)) {
-        out.add(n.id)
-        continue
-      }
-      if (n.kind === 'tag' && n.tag && n.tag.toLowerCase().includes(q)) {
-        out.add(n.id)
-      }
-    }
-    return out
+    if (searchQuery.trim().length === 0) return new Set()
+    const shown = simNodes.filter((n) => !((!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag)))
+    const name = (n: SimNode) => (n.kind === 'tag' && n.tag ? `${n.label} ${n.tag.replace(/_/g, ' ')}` : n.label)
+    return new Set(rankByWords(shown, searchQuery, name, 1).filter((r) => r.match !== null).map((r) => r.item.id))
   }, [searchQuery, simNodes, showTags, showUntagged])
 
   // Build / rebuild the simulation and the scene when data changes. The
