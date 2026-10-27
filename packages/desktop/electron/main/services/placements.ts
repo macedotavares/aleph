@@ -216,14 +216,15 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
 export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<string, number> {
   const out = new Map<string, number>()
   if (blockIds.length === 0) return out
-  const marks = blockIds.map(() => '?').join(',')
+  // The ids as one parameter: SQLite takes 32,766, and a list can hold
+  // more rows (E18, docs/efficiency-audit.md).
   for (const [id, n] of rawAll(
     ctx,
     `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
-       WHERE parent_id IN (?, ?) AND block_id IN (${marks}) GROUP BY block_id`,
+       WHERE parent_id IN (?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
-    ...blockIds,
+    JSON.stringify(blockIds),
   ) as unknown[][]) {
     out.set(id as string, Number(n))
   }
@@ -245,10 +246,10 @@ export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, num
   const tags = rawAll(
     ctx,
     `SELECT DISTINCT b.id, b.content FROM placements p CROSS JOIN blocks b ON b.id = p.block_id
-      WHERE p.parent_id = ? AND p.block_id IN (${blockIds.map(() => '?').join(',')})
+      WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?))
         AND b.id NOT IN (SELECT block_id FROM trash)`,
     TAGS_BLOCK_ID,
-    ...blockIds,
+    JSON.stringify(blockIds),
   ) as Array<[string, string]>
   if (tags.length === 0) return out
   const counts = tagCarrierCounts(ctx.db, tags.map(([, name]) => name))
@@ -290,21 +291,19 @@ export function cloneRule(parentId: string | null, isReference: boolean, places:
 export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
   const out = new Map<string, { places: number; filed: boolean }>()
   if (blockIds.length === 0) return out
-  // A block listed twice (a mention with two placements) is counted once:
-  // one mark per id bound, or the statement is short of values.
+  // A block listed twice (a mention with two placements) is counted once.
   const ids = [...new Set(blockIds)]
-  const marks = ids.map(() => '?').join(',')
   const rows = rawAll(
     ctx,
     `SELECT block_id,
             SUM(CASE WHEN parent_id IS NOT ? AND parent_id IS NOT ?
                       AND parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END),
             MAX(CASE WHEN parent_id = ? THEN 1 ELSE 0 END)
-       FROM placements WHERE block_id IN (${marks}) GROUP BY block_id`,
+       FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
     LIBRARY_BLOCK_ID,
-    ...ids,
+    JSON.stringify(ids),
   ) as unknown[][]
   for (const [id, places, filed] of rows) {
     out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })

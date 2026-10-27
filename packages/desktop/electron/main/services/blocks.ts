@@ -82,7 +82,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
-import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
@@ -613,7 +613,7 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
   db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
   db.prepare('DELETE FROM block_tags WHERE tag = ?').run(tag)
   // Every former carrier is filed on the rule's other terms now.
-  reconcileLibraryFiling(ctx, ...carriers)
+  reconcileLibraryFilingOf(ctx, carriers)
 
   // The tag block to the trash, and with it what hangs only under it, its
   // `Fields` and `Template` (`settleTrashHeld`, EA4). A field its `Fields`
@@ -628,10 +628,11 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
   // The boxes the tag gave go, unless another tag makes the block a task (T9).
   const tasks = { before: null, after: null, ...reconcileBoxes(db, wasTask, now) }
 
-  // Every former carrier is rewritten without its `:tag:` marker.
+  // Every former carrier is rewritten without its `:tag:` marker. The ids
+  // as one parameter: a tag can be on more rows than a statement takes
+  // parameters (E18, docs/efficiency-audit.md).
   if (carriers.length > 0) {
-    const holders = carriers.map(() => '?').join(',')
-    db.prepare(`UPDATE blocks SET updated_at = ? WHERE id IN (${holders})`).run(now, ...carriers)
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id IN (SELECT value FROM json_each(?))').run(now, JSON.stringify(carriers))
   }
 
   ctx.requestOrgSync()

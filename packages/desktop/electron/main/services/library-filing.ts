@@ -373,6 +373,14 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
  * (docs/plans/p3-tag-changes-without-a-row-per-block.md).
  */
 export function reconcileLibraryFiling(ctx: Ctx, ...blockIds: string[]): void {
+  reconcileLibraryFilingOf(ctx, blockIds)
+}
+
+/**
+ * `reconcileLibraryFiling` for ids as one array: a tag's carriers can be
+ * more than a call's arguments hold (E18, docs/efficiency-audit.md).
+ */
+export function reconcileLibraryFilingOf(ctx: Ctx, blockIds: readonly string[]): void {
   const { db } = ctx
   const live = livenessOf(db)
   const seen = new Set<string>()
