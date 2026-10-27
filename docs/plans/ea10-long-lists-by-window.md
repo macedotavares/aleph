@@ -10,9 +10,11 @@ the measure below traces to Unlinked mentions, and the cap EA6 put on a long
 list's facts (its Question 4: "EA10's windows take the cap out"). VZ3, the
 rows inside a day, is planned on its model. Size L. No migration.
 
-**Status: planned 2026-10-27, from the measures below. Decide first open**
-(at the end): the order of a long list a view sorts, and a long list open
-inside a row until VZ3.
+**Status: planned 2026-10-27, from the measures below. Decide first
+answered the same day, as recommended** (at the end): a long list a view
+sorts keeps its order and moves the rows a write changed; a long list open
+inside a row shows its first 500 rows and a "Show 500 more" button until
+VZ3.
 
 ## The problem
 
@@ -136,8 +138,9 @@ Each kind of list:
 - **A node's rows in a view's order** (sorted, grouped, done tasks hidden):
   their order comes from a sort of every row, which no index gives. A long
   list's first sort is a whole run, and goes to the search thread (EA8's),
-  so typing never waits for it. What keeps the order after it: Decide
-  first 1.
+  so typing never waits for it. The main process keeps the order while the
+  list shows, and each change set moves the rows it changed (Decide first
+  1, answered).
 - **A tag's rows**: every carrier, newest edit first, by window, its ids
   ordered first and its rows built for the window. 200 stops being the end.
 - **References' sections and the named sections**: by window in SQL, in
@@ -221,9 +224,11 @@ What a search node lists stays whole: its limit bounds it (200 by default,
   "Show more…" goes there: their entries scroll.
 - **Inside an open row** (a row's own long list, References and named
   sections under a row, a day's References in the continuous calendar):
-  Decide first 2. VZ3 windows these lists. A window there is VZ3's nested
-  window, whose attempt stopped on a scroll that jumps to the top
-  ([`virtualization.md`](./virtualization.md), VZ3's attempt).
+  its first 500 rows, then "Show 500 more" (Decide first 2, answered);
+  References keep their "Show more…" of 20. VZ3 windows these lists later.
+  A window there is VZ3's nested window, whose attempt stopped on a scroll
+  that jumps to the top ([`virtualization.md`](./virtualization.md), VZ3's
+  attempt).
 
 ## What you see
 
@@ -245,9 +250,9 @@ Every state, with its motion (`design-system.md`, Motion):
 - **The Trash** scrolls through every entry.
 - **A selection** on rows that mount shows at once (D32), as on a windowed
   page now.
-- **A long list open inside a row**: by Decide first 2. With its
-  recommendation, lists of up to 500 rows open as today. Past 500, the
-  list's first 500 rows, then "Show 500 more" at its end: References'
+- **A long list open inside a row** (Decide first 2): lists of up to 500
+  rows open as today. Past 500, the list's first 500 rows, then "Show 500
+  more" at its end: References'
   "Show more…" button (`.references-load-more`), at the rows' indent, its
   hover's tint at once (rule 6). Pressed, the next rows appear under the
   last in place with no motion (rule 2) and the button sits at the new
@@ -360,7 +365,11 @@ EA15's budgets give that wait a loading state if it stays.
 
 **Recommended: move just the rows that changed.** With the other, each row
 filed into a sorted Library at a million blocks takes over a second to
-show, and sorts 280,000 rows again to get there.
+show, and sorts 280,000 rows again to get there. It also makes a sortable
+table view cheap later (T8, parked), where sorting again would carry the
+same wait into it.
+
+**Your answer, 2026-10-27: move just the rows that changed.**
 
 ### 2. A long list open inside a row, until VZ3
 
@@ -390,6 +399,17 @@ under ✅ Tasks, it draws them all.
 now and keeps the queue's order. The button shows only on lists longer than
 any in showoff today, and VZ3 later gives them a window. It is the paging
 you called acceptable on 2026-10-22 where nothing else can be had yet.
+
+How each can break, and what each leaves for later: the button, where a
+selection or a drag reaches past the rows shown (Select All covers the
+rest, as on a long page; the e2e spec holds both), and VZ3 later removes
+only the button, building on its reads by window. VZ3 first, by the scroll
+jump that stopped it (a list scrolling inside a page that scrolls), which
+the continuous calendar's probes catch, and the phone's stages start later.
+Drawing them all adds no new fault, and leaves a list of 5,000 rows inside
+a row at 2.1 s and 1 GB until VZ3.
+
+**Your answer, 2026-10-27: its first 500, then "Show 500 more".**
 
 ## What it changes elsewhere
 
