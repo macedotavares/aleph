@@ -341,18 +341,16 @@ describe('a Template row reaches every tagged block', () => {
     })
   })
 
-  it('the new rows are in both full-text indexes', () => {
+  it('the new rows are in the full-text index', () => {
     withCtx((ctx) => {
       createBlock(ctx, 'Quarterly agenda', null, TEMPLATE, 'a0')
       const found = (table: string) =>
         ctx.db.prepare(`SELECT COUNT(*) FROM ${table} WHERE ${table} MATCH 'quarterly'`).pluck().get()
       // The Template row and its two copies.
-      expect(found('blocks_fts')).toBe(3)
-      expect(found('search_fts')).toBe(3)
-      // And the indexes keep step after: an edit to a copy is found.
+      expect(found('search_words')).toBe(3)
+      // And the index keeps step after: an edit to a copy is found.
       updateBlock(ctx, copyOf(ctx, EMMA, ctx.db.prepare("SELECT id FROM blocks WHERE content = 'Quarterly agenda' AND template_source_id IS NULL").pluck().get() as string), 'Yearly agenda', null)
-      expect(found('blocks_fts')).toBe(2)
-      expect(found('search_fts')).toBe(2)
+      expect(found('search_words')).toBe(2)
     })
   })
 })

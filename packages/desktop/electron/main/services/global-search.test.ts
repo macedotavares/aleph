@@ -196,7 +196,6 @@ describe('the blocks named from what is typed', () => {
     expect(namedFrom(ctx, 'noe')).toEqual([NOELIA, NOEMI, NOEMI_BARE, NOEMI_SAYS])
     expect(namedFrom(ctx, 'noemia')).toEqual([NOEMI_BARE])
     db.prepare("UPDATE blocks SET content = 'Noemi' WHERE id = ?").run(NOEMI_BARE)
-    db.prepare("INSERT INTO blocks_fts(blocks_fts) VALUES ('rebuild')").run()
     expect(namedFrom(ctx, 'noemi')[0]).toBe(NOEMI_BARE)
   })
 

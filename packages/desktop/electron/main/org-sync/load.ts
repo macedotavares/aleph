@@ -278,13 +278,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
 
   run()
 
-  // The FTS triggers do not fire reliably through the transactional
-  // delete-and-reinsert cycle with foreign keys off, so rebuild explicitly.
-  if (tableExists(db, 'blocks_fts')) {
-    db.exec("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")
-  }
-  if (tableExists(db, 'search_fts')) db.exec("INSERT INTO search_fts(search_fts) VALUES('rebuild');")
-  if (tableExists(db, 'notes_fts')) db.exec("INSERT INTO notes_fts(notes_fts) VALUES('rebuild');")
+  // The full-text index's triggers rest through the load, so it is filled
+  // once, here, from every row (S5).
   if (tableExists(db, 'search_words')) fillSearchWords(db)
 
   db.pragma('foreign_keys = ON')
