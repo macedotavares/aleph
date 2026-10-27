@@ -7,6 +7,7 @@ import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
+import { registerSearchFunctions } from '../db/search-words.js'
 import {
   propertyValueSuggestions,
   reorderPropertyValues,
@@ -183,6 +184,14 @@ describe('propertyValueSuggestions', () => {
                 created_at INTEGER NOT NULL DEFAULT 0
              );`,
     )
+    // The one full-text index (S5), kept as the index's triggers keep it.
+    registerSearchFunctions(conn)
+    conn.exec(`
+      CREATE VIRTUAL TABLE search_words USING fts5(text, names, note, content = '', contentless_delete = 1,
+        tokenize = 'unicode61 remove_diacritics 0', prefix = '1 2');
+      CREATE TRIGGER search_words_insert AFTER INSERT ON blocks BEGIN
+        INSERT INTO search_words (rowid, text, names, note) VALUES (new.rowid, aleph_search_text(new.content, new.kind), '', '');
+      END;`)
     return conn
   }
 
@@ -271,7 +280,7 @@ describe('propertyValueSuggestions', () => {
     expect(results).toHaveLength(0)
   })
 
-  it('applies a case-insensitive substring filter', () => {
+  it('filters by the search rule: the beginnings of words, case aside', () => {
     db = seedDb()
     addBlock(db, 'holder-a', 'Book A', 0)
     addBlock(db, 'calvino', 'Italo Calvino', 100)
@@ -283,6 +292,8 @@ describe('propertyValueSuggestions', () => {
     const results = propertyValueSuggestions(ctxFor(db), 'prop-author', 'ITA', null)
     expect(results).toHaveLength(1)
     expect(results[0]?.id).toBe('calvino')
+    expect(propertyValueSuggestions(ctxFor(db), 'prop-author', 'calv ital', null).map((b) => b.id)).toEqual(['calvino'])
+    expect(propertyValueSuggestions(ctxFor(db), 'prop-author', 'alvino', null)).toEqual([])
   })
 
   it('excludes empty orphans', () => {

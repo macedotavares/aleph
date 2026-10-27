@@ -58,14 +58,15 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, canonicalTagName, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, rankByWords, searchWords, typedWords, wordMatchOf, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
-import { foldName, nameWordStarts, nodeNames, nodesNamed } from './node-names.js'
+import { nodeNames } from './node-names.js'
+import { matchQuery, startsQuery } from './search-match.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
@@ -78,8 +79,6 @@ import {
   completeRows,
   pathParentId,
   countBlockMentions,
-  ftsPhrase,
-  ftsWords,
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
@@ -959,86 +958,92 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   // (docs/plans/datetree-names.md). So are the Date and Number fields'
   // values (`<2026-09-21 Mon>`, `12`), for the same words and digits.
 
-  // Every word typed, each a prefix, in any order, as a search node's
-  // "contains" matches (Miguel's answer of 2026-10-27). Matched as one
-  // phrase, "pedido da marta" missed "pedido da [[id:…][Marta Miranda]]":
-  // the index holds the link's address between "da" and "Marta".
-  const ftsQuery = ftsWords(query)
-  const tagPattern = `%${query}%`
+  // The search rule (S5, docs/plans/s5-one-search.md): every word typed
+  // starts one of the row's words, or is one of its forms, in any order,
+  // read from its text as it shows and its other names. The index holds a
+  // link by its label, so "pedido da marta" finds "pedido da [[id:…][Marta
+  // Miranda]]" (your Move to… of 2026-10-27).
+  const typed = typedWords(query)
+  const match = matchQuery(typed, PICKER_SCOPE)
+  if (match === null) return []
   // The blocks whose text starts with what was typed.
-  const startQuery = `^ ${ftsPhrase(query)} *`
+  const starts = startsQuery(typed.words)!
 
-  // The candidates first, each by its index (EA5): the blocks whose text
-  // matches, and the carriers of each tag whose name holds what was typed,
-  // the names read off the index on block_tags(tag) one at a time (a tag
-  // needs no block under Tags to be carried). Then 40 of them: twice the
-  // rows listed, as the block named what was typed goes first (below).
-  // Those whose text starts with what was typed come into the 40 first, so
-  // the block named it stays however many newer rows hold its words apart;
-  // then the ones changed last. Asked of every block in the order they
-  // changed, the match read the workspace at each keystroke.
+  // The candidates first, each by its index (EA5): the blocks the words
+  // find, and the carriers of each tag whose name they find. Then 40 of
+  // them: twice the rows listed, as the block named what was typed goes
+  // first (below). Those whose text starts with what was typed come into
+  // the 40 first, so the block named it stays however many newer rows hold
+  // its words apart; then the ones changed last. Asked of every block in
+  // the order they changed, the match read the workspace at each keystroke.
   const hitIds = db
     .prepare(
-      `WITH RECURSIVE names(tag) AS (
-         SELECT MIN(tag) FROM block_tags
-         UNION ALL SELECT (SELECT MIN(tag) FROM block_tags WHERE tag > names.tag) FROM names WHERE names.tag IS NOT NULL
-       ),
-       candidates(id) AS (
-         SELECT b.id FROM blocks_fts JOIN blocks b ON b.rowid = blocks_fts.rowid WHERE blocks_fts MATCH ?
-         UNION SELECT bt.block_id FROM block_tags bt WHERE bt.tag IN (SELECT tag FROM names WHERE tag LIKE ?)
+      `WITH candidates(id) AS (
+         SELECT b.id FROM search_words f JOIN blocks b ON b.rowid = f.rowid WHERE search_words MATCH ?
+         UNION SELECT bt.block_id FROM block_tags bt WHERE bt.tag IN (SELECT value FROM json_each(?))
        )
        SELECT b.id FROM candidates c CROSS JOIN blocks b ON b.id = c.id
         WHERE b.id NOT IN (SELECT block_id FROM trash)
           AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
           AND ${notDateOrNumberValue('b')}
-        ORDER BY b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) DESC, b.updated_at DESC, b.rowid DESC
+        ORDER BY b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?) DESC, b.updated_at DESC, b.rowid DESC
         LIMIT 40`,
     )
     .pluck()
-    .all(ftsQuery, tagPattern, startQuery) as string[]
+    .all(match, JSON.stringify(tagsNamed(db, query)), starts) as string[]
   const rank = new Map(hitIds.map((hit, i) => [hit, i]))
   const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [
     LIBRARY_BLOCK_ID,
     JSON.stringify(hitIds),
   ]).sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
-  const hits = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
+  const merged = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
 
-  // A node one of its other names matches (docs/plans/other-names.md): one
-  // result per node, carrying the names that matched, in its place by date.
-  const q = foldName(query).trim()
-  const named = q === '' ? new Map<string, string[]>() : nodesNamed(db, (name) => nameWordStarts(name, q))
-  const listed = new Set(hits.map((h) => h.block.id))
-  const missing = [...named.keys()].filter((id) => !listed.has(id))
-  const extra =
-    missing.length === 0
-      ? []
-      : rawRows(
-          db,
-          `${SEARCH_ROW_SELECT} WHERE b.id IN (${missing.map(() => '?').join(',')}) ` +
-            'AND b.id NOT IN (SELECT block_id FROM trash)',
-          [LIBRARY_BLOCK_ID, ...missing],
-        ).map(toSearchItem)
-  const all = [...hits]
-  for (const item of extra) {
-    const at = all.findIndex((h) => h.block.updatedAt < item.block.updatedAt)
-    all.splice(at === -1 ? all.length : at, 0, item)
-  }
-  const merged = inOutline(ctx, all)
+  // A node one of whose other names holds what was typed, where its own
+  // name doesn't (docs/plans/other-names.md): the @ menu lists a row for
+  // each such name. A node whose own name matches is one row (Miguel's
+  // answer of 2026-10-22).
+  const aliases = new Map(
+    (db
+      .prepare('SELECT id, aliases FROM blocks WHERE aliases IS NOT NULL AND id IN (SELECT value FROM json_each(?))')
+      .all(JSON.stringify(merged.map((h) => h.block.id))) as Array<{ id: string; aliases: string }>)
+      .map((r) => [r.id, readNames(r.aliases)]),
+  )
+  const ownWords = (h: BlockWithPlacement) => searchWords(blockLabel(h.block.content, h.block.kind))
   // The block named what was typed, whole, or one of whose other names is,
   // leads; the rest keep their order by date (Miguel's look of 2026-10-10:
   // "Marta Pereira" sat under two tasks edited later that mention her).
   const exact = (h: BlockWithPlacement) =>
-    foldName(blockLabel(h.block.content, h.block.kind)).trim() === q ||
-    (named.get(h.block.id)?.some((name) => foldName(name).trim() === q) ?? false)
-  const ordered = q === '' ? merged : [...merged.filter(exact), ...merged.filter((h) => !exact(h))]
+    wordMatchOf(ownWords(h), typed) === WordMatch.Exactly ||
+    (aliases.get(h.block.id)?.some((name) => wordMatchOf(searchWords(name), typed) === WordMatch.Exactly) ?? false)
+  const ordered = [...merged.filter(exact), ...merged.filter((h) => !exact(h))]
   const items = decorateSearchItems(ctx, ordered.slice(0, 20))
   for (const item of items) {
-    const names = named.get(item.block.id)
-    // A node whose own name matches is one row: its other names' rows are
-    // for a name only they hold (Miguel's answer of 2026-10-22).
-    if (names !== undefined && !nameWordStarts(foldName(blockLabel(item.block.content, item.block.kind)), q)) item.matchedNames = names
+    const names = (aliases.get(item.block.id) ?? []).filter((name) => wordMatchOf(searchWords(name), typed) !== null)
+    if (names.length > 0 && wordMatchOf(ownWords(item), typed) === null) item.matchedNames = names
   }
   return items
+}
+
+/** What a picker reads (S5, The rule 3): a row's text and its other names. */
+const PICKER_SCOPE = 'text names' as const
+
+/**
+ * The tags whose name the rule finds what was typed in, by the match
+ * alone: a tag picker creates what was typed on Enter, so it lists no tag
+ * a typo would find. Their names read off the index on `block_tags(tag)`
+ * one at a time, as a tag needs no block under Tags to be carried.
+ */
+export function tagsNamed(db: Database, query: string): string[] {
+  const names = statement(
+    db,
+    `WITH RECURSIVE names(tag) AS (
+       SELECT MIN(tag) FROM block_tags
+       UNION ALL SELECT (SELECT MIN(tag) FROM block_tags WHERE tag > names.tag) FROM names WHERE names.tag IS NOT NULL
+     )
+     SELECT tag FROM names WHERE tag IS NOT NULL`,
+    { pluck: true },
+  ).all() as string[]
+  return rankByWords(names, query, (t) => t.replace(/_/g, ' '), 0).map((r) => r.item)
 }
 
 /**
@@ -2353,9 +2358,9 @@ export function getMissingRequiredProps(
 }
 
 export function searchTags(ctx: Ctx, query: string): string[] {
-  // A space typed in a tag's name is an `_` in its stored form (`displayTagName`
-  // shows it back as a space), so "nova e" finds nova_etiqueta.
-  const pattern = query === '' ? '%' : `%${query.toLowerCase().trim().replace(/\s+/g, '_')}%`
+  // A tag's name by the search rule (S5): an `_` in its stored form is a
+  // space (`displayTagName` shows it so), so "nova e" finds nova_etiqueta.
+  // By the match alone: a tag picker creates what was typed on Enter.
   // Tags are first-class blocks under the Tags anchor (their schema
   // and template content live there). The canonical roster is that
   // set of children, not `block_tags` — which only records *usage*
@@ -2370,11 +2375,11 @@ export function searchTags(ctx: Ctx, query: string): string[] {
       'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
       'UNION ' +
       'SELECT tag FROM block_tags ' +
-      ') WHERE LOWER(tag) LIKE ? ' +
-      'ORDER BY tag',
-    [TAGS_BLOCK_ID, pattern],
+      ') ORDER BY tag',
+    [TAGS_BLOCK_ID],
   )
-  return rows.map((row) => row[0] as string)
+  const names = rows.map((row) => row[0] as string)
+  return rankByWords(names, query, (t) => t.replace(/_/g, ' '), 0).map((r) => r.item)
 }
 
 /**
@@ -2857,7 +2862,7 @@ const PROPERTY_VALUE_SUGGESTIONS_SQL = `SELECT DISTINCT b.id, b.content, b.type,
        AND TRIM(b.content) != ''
        AND NOT (instr(b.content, '[[id:') > 0
                 AND NOT EXISTS (SELECT 1 FROM placements pb WHERE pb.block_id = b.id))
-       AND (? = '' OR b.content LIKE '%' || ? || '%' COLLATE NOCASE)
+       AND (? IS NULL OR b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?))
      ORDER BY b.updated_at DESC
      LIMIT 8`
 
@@ -2867,14 +2872,16 @@ export function propertyValueSuggestions(
   query: string,
   excludeBlockId: string | null,
 ): Block[] {
-  // The Rust reused ?2 and ?3 for the exclude id and the query substring;
-  // better-sqlite3 binds positionally, so each repeat is supplied again.
+  // What was typed, by the search rule (S5): a value's words, each typed
+  // word a beginning or one of its forms. better-sqlite3 binds positionally,
+  // so each repeat is supplied again.
+  const match = matchQuery(typedWords(query), PICKER_SCOPE)
   const rows = rawRows(ctx.db, PROPERTY_VALUE_SUGGESTIONS_SQL, [
     propertyDefId,
     excludeBlockId,
     excludeBlockId,
-    query,
-    query,
+    match,
+    match ?? '',
   ])
   return rows.map((row) => ({
     id: row[0] as string,
