@@ -20,6 +20,10 @@ const SHOP = 'cc000000-0000-4000-a000-000000000002'
 const MEETING = 'cc000000-0000-4000-a000-000000000003'
 const COD = 'cc000000-0000-4000-a000-000000000004'
 const DRAFT = 'cc000000-0000-4000-a000-000000000005'
+const LONG = 'cc000000-0000-4000-a000-000000000007'
+/** A long row whose match lies past its line's cut: your Inbox's screenshot, 2026-10-27. */
+const LONG_TEXT =
+  'Your answers, 2026-10-21, the evening: Aleph stays fast at 1,000,000 blocks, every gesture a quarter second or less; the workspace becomes a folder of .org files, a save writing only the files that changed.'
 
 const ORG = `* Root
 :PROPERTIES:
@@ -31,7 +35,7 @@ const ORG = `* Root
 :ID: 00000000-0000-0000-0000-000000000002
 :CREATED: ${STAMP}
 :END:
-${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Lusomar')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}** Home
+${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Lusomar')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}${block(LONG, LONG_TEXT)}** Home
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000008
 :CREATED: ${STAMP}
@@ -122,6 +126,22 @@ test('a result marks the words it shares with the query, and a result by meaning
   await ws.page.locator('.global-search-input').fill('tired')
   await expect.poll(async () => (await titles(ws.page))[0]).not.toBe('Reunião de equipa')
   expect(await marks(ws.page)).toEqual([])
+})
+
+// Your Inbox, 2026-10-27: a long row's match lay past its line's cut, and the
+// result showed none of it.
+test('a long row’s result starts its line a few words before its match, which shows', async () => {
+  await openSearch(ws.page, 'a folder of .org files')
+  const item = ws.page.locator('.global-search-item').filter({ hasText: 'folder of .org files' }).first()
+  await expect(item).toBeVisible()
+  const title = item.locator('.suggestion-row-title')
+  await expect(title).toHaveText(/^…\S/u)
+  const hit = item.locator('.suggestion-row-hit').first()
+  await expect(hit).toHaveText('a folder of .org files')
+  // Inside the line, left of its cut.
+  const line = (await title.boundingBox())!
+  const mark = (await hit.boundingBox())!
+  expect(mark.x + mark.width).toBeLessThanOrEqual(line.x + line.width)
 })
 
 // Your answer, 2026-10-20: a result listed for its name marks as much of it

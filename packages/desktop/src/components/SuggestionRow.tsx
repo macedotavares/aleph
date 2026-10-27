@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AncestorEntry, ValueHolder } from '@aleph/shared'
 import { nameStartRange, sharedWordRanges } from '@aleph/shared'
+import { matchLineStart } from '../lib/match-line.js'
 import { pathCrumbs } from '../lib/paths.js'
 import { TagChip } from './TagChip.js'
 
@@ -41,17 +42,24 @@ interface SuggestionRowProps {
   highlight?: string | undefined
 }
 
-/** `title` with what was typed of its name, and the words it shares with `query`, marked. */
+/**
+ * `title` with what was typed of its name, and the words it shares with
+ * `query`, marked; a long title whose match lies past the line's cut starts
+ * a few words before it, after "…" (`matchLineStart`).
+ */
 function marked(title: string, query: string): ReactNode {
   const name = nameStartRange(title, query)
   const words = sharedWordRanges(title, query).filter(([a, b]) => name === null || b <= name[0] || a >= name[1])
   const ranges = name === null ? words : [name, ...words].sort((x, y) => x[0] - y[0])
   if (ranges.length === 0) return title
-  const out: ReactNode[] = []
-  let at = 0
+  const from = matchLineStart(title, query, ranges)
+  const out: ReactNode[] = from > 0 ? ['…'] : []
+  let at = from
   for (const [start, end] of ranges) {
-    if (start > at) out.push(title.slice(at, start))
-    out.push(<mark key={start} className="suggestion-row-hit">{title.slice(start, end)}</mark>)
+    if (end <= from) continue
+    const begin = Math.max(start, from)
+    if (begin > at) out.push(title.slice(at, begin))
+    out.push(<mark key={begin} className="suggestion-row-hit">{title.slice(begin, end)}</mark>)
     at = end
   }
   if (at < title.length) out.push(title.slice(at))
