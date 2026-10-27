@@ -630,6 +630,12 @@ way.
    words with a dictionary of them for a typo); whether a picker finds a
    row by its note; whether the pickers forgive a typo. Its first case is
    the Move to… bug of 2026-10-27 (Search), whose quick fix it replaces.
+   Planned and measured in
+   [`plans/s5-one-search.md`](./plans/s5-one-search.md); **your answers,
+   2026-10-27**, each as recommended: one index of words with their
+   dictionary, which finds typos and words inside words when a list has
+   room; the pickers read the text and other names; a picker lists rows
+   found by a typo under a label, and Enter alone never picks one.
 
 ### TR — Trails (removed 2026-10-19)
 
