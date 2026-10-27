@@ -786,7 +786,10 @@ export interface DeletedTag {
 export interface InverseRelation {
   name: string
   propertyIds: string[]
+  /** Its first entries, `LIST_FIRST_WINDOW` at most; a window reads the rest (EA10). */
   entries: ReferenceEntry[]
+  /** How many entries it lists. */
+  total: number
 }
 
 /**

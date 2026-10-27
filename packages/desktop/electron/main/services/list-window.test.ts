@@ -4,22 +4,25 @@
 // finished (counts, clone marks, facts, views, the Library's orphan mark),
 // and the list's length. Held over the writer's random walk, views set on
 // random rows as it goes, at every kind of window: a jump, a step past a
-// row, the rows before one, and a reveal.
+// row, the rows before one, and a reveal. So is every list of entries: a
+// tag's rows, each References section, each named section, the Trash.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ListAt } from '@aleph/shared'
-import { HOME, SOURCE, STATUS, DIRECTOR, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type EntriesList, type ListAt, type ReferenceEntry } from '@aleph/shared'
+import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, createBlock, getBlocksByTag, readTaggedWindow, removeTag, setTaskState } from './blocks.js'
+import { addTag, createBlock, getBlocksByTag, readTaggedWindow, removeTag, setTaskState, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
+import { readEntriesWindows } from './entries-window.js'
 import { readChildrenWindow } from './list-window.js'
-import { getChildren } from './placements.js'
+import { getBlockReferences, getChildren, getInverseRelations, getUnlinkedMentions } from './placements.js'
+import { listTrashEntries, readTrashWindow } from './trash-view.js'
 import { setBlockView } from './views.js'
 
 let dir: string
@@ -134,11 +137,72 @@ function wrongTagWindows(ctx: Ctx, tag: string, random: () => number): string[] 
   return out
 }
 
+/** Each list of entries of `blockId`, by window, against its slice of the whole read, and its length the section's total; what differs. */
+function wrongEntryWindows(ctx: Ctx, blockId: string, random: () => number): string[] {
+  const all = Number.MAX_SAFE_INTEGER
+  const refs = getBlockReferences(ctx, blockId, all, 0, all, 0, all, 0, null)
+  const named = getInverseRelations(ctx, blockId, all)
+  const lists: Array<[string, EntriesList, ReferenceEntry[], number]> = [
+    ['Mentioned in', { kind: 'mentions', blockId }, refs.mentionedIn, refs.mentionedInTotal],
+    ...refs.appearsAsProperty.map((g): [string, EntriesList, ReferenceEntry[], number] => [`Appears as ${g.propertyName}`, { kind: 'field', blockId, name: g.propertyName }, g.entries, g.total]),
+    ...named.map((section): [string, EntriesList, ReferenceEntry[], number] => [section.name, { kind: 'named', blockId, name: section.name }, section.entries, section.total]),
+    ['Unlinked mentions', { kind: 'unlinked', blockId }, ...((u) => [u.entries, u.total] as const)(getUnlinkedMentions(ctx, blockId, all, 0))],
+  ]
+  const out: string[] = []
+  for (const [label, list, whole, total] of lists) {
+    if (whole.length > 0) seen.add(list.kind)
+    const n = whole.length
+    const k = Math.floor(random() * (n + 1))
+    for (const [start, count] of [[0, n + 1], [k, 1 + Math.floor(random() * 4)]] as const) {
+      const [got] = readEntriesWindows(ctx, [{ list, start, count }])
+      try {
+        expect(total).toBe(n)
+        expect(got!.length).toBe(n)
+        expect(got!.start).toBe(Math.min(start, n))
+        expect(got!.rows).toEqual(whole.slice(start, start + count))
+      } catch (e) {
+        out.push(`${blockId}, ${label} from ${start}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
+      }
+    }
+  }
+  return out
+}
+
+/** The Trash by window, against its slices; what differs. */
+function wrongTrashWindows(ctx: Ctx, random: () => number): string[] {
+  const whole = listTrashEntries(ctx)
+  if (whole.length > 0) seen.add('trash')
+  const out: string[] = []
+  for (let i = 0; i < 2; i++) {
+    const start = Math.floor(random() * (whole.length + 1))
+    const count = 1 + Math.floor(random() * 4)
+    const got = readTrashWindow(ctx, start, count)
+    try {
+      expect(got.length).toBe(whole.length)
+      expect(got.rows).toEqual(whole.slice(start, start + count))
+    } catch (e) {
+      out.push(`the Trash from ${start}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
+    }
+  }
+  return out
+}
+
 describe('a list read by window', () => {
   it("gives every window as the same slice of the whole read, over the writer's walk", async () => {
     const ctx = ctxOf()
     const random = seeded(0x11575)
     const { ops, at, pick } = walkOps(ctx, random)
+    // A node named by rows that don't link to it, and by rows that do; and
+    // the director field named the other way at times, so Ana's holders
+    // move between References and a named section.
+    const city = createBlock(ctx, 'Lisboa', null, HOME, 'lx').block.id
+    const live = () => db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-%' ORDER BY rowid").pluck().all() as string[]
+    ops.push(
+      () => createBlock(ctx, `Back in Lisboa ${at.n}`, null, pick([HOME, ...live()]), `lx${String(at.n).padStart(5, '0')}`),
+      () => updateBlock(ctx, pick(live()), `Lisboa, again ${at.n}`, null),
+      () => updateBlock(ctx, pick(live()), `Seen [[id:${city}][Lisboa]] ${at.n}`, null),
+      () => updatePropertyDefinition(ctx, DIRECTOR, { inverseName: random() < 0.5 ? null : 'Directed' }),
+    )
     // A few orphans in the Library: tagged, filed there, their place on
     // Home gone, then untagged.
     for (const name of ['Orphan A', 'Orphan B', 'Orphan C']) {
@@ -176,9 +240,12 @@ describe('a list read by window', () => {
       // A tag's rows by window too (§2).
       const tags = db.prepare('SELECT DISTINCT tag FROM block_tags ORDER BY tag').pluck().all() as string[]
       for (const tag of tags) wrong.push(...wrongTagWindows(ctx, tag, random))
+      // Every list of entries of a few nodes, and the Trash.
+      for (const id of [PERSON, TODO, DONE, city, pick(live())]) wrong.push(...wrongEntryWindows(ctx, id, random))
+      wrong.push(...wrongTrashWindows(ctx, random))
       if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
     }
-    expect([...seen].sort()).toEqual(['done hidden', 'fields shown', 'grouped', 'orphans', 'sorted'])
+    expect([...seen].sort()).toEqual(['done hidden', 'field', 'fields shown', 'grouped', 'mentions', 'named', 'orphans', 'sorted', 'trash', 'unlinked'])
   }, 180_000)
 
   it('reads a long list by window in your order and in its view', () => {

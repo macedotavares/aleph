@@ -14,6 +14,7 @@ import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
 import * as listWindow from '../services/list-window.js'
+import * as entriesWindow from '../services/entries-window.js'
 import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
 import * as tagReplace from '../services/tag-replace.js'
@@ -132,7 +133,7 @@ export const HANDLERS: Record<string, Handler> = {
   recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
   get_blocks_by_tag: (c, x) => blocks.getBlocksByTag(c, a(x, 'tag')),
-  read_tagged_window: (c, x) => blocks.readTaggedWindow(c, a(x, 'tag'), a(x, 'start'), a(x, 'count')),
+  read_entries_windows: (c, x) => entriesWindow.readEntriesWindows(c, a(x, 'reads')),
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
   get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
   get_tag_field_ids: (c, x) => blocks.getTagFieldIds(c, a(x, 'tag')),
@@ -264,6 +265,7 @@ export const HANDLERS: Record<string, Handler> = {
   restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
   // The Trash view (TV1): what the trash holds, from the index (EA4).
   list_trash_entries: c => trashView.listTrashEntries(c),
+  read_trash_window: (c, x) => trashView.readTrashWindow(c, a(x, 'start'), a(x, 'count')),
   delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
   empty_trash: c => trashView.emptyTrash(c),
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),

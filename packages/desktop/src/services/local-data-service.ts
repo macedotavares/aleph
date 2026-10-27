@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -274,6 +274,8 @@ export interface LocalDataService {
   restoreBlock(blockId: string): Promise<void>
   /** The Trash view (TV1). Delete for good and Empty are not undoable. */
   listTrashEntries(): Promise<TrashEntry[]>
+  /** The Trash's entries from `start`, `count` of them, newest first, with how many it lists (EA10). */
+  readTrashWindow(start: number, count: number): Promise<ListWindow<TrashEntry>>
   /**
    * Hear the index reloaded from a file changed outside Aleph (LR1), once
    * this window has read again what it shows. Returns the unsubscribe.
@@ -295,8 +297,8 @@ export interface LocalDataService {
   setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult>
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void>
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
-  /** A window of a tag's rows, newest edit first, with how many carry it (EA10). */
-  readTaggedWindow(tag: string, start: number, count: number): Promise<ListWindow<ReferenceEntry>>
+  /** Windows of lists of entries (a tag's rows, a References section, a named section), each with its length (EA10). */
+  readEntriesWindows(reads: EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>>
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
   /** The fields a block with `tag` has, its inherited ones with them (T7). */
@@ -547,6 +549,7 @@ class ElectronLocalDataService implements LocalDataService {
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
   restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
   listTrashEntries() { return ipc.listTrashEntries() }
+  readTrashWindow(start: number, count: number) { return ipc.readTrashWindow(start, count) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) {
     reloadListeners.add(callback)
     return () => { reloadListeners.delete(callback) }
@@ -563,7 +566,7 @@ class ElectronLocalDataService implements LocalDataService {
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return ipc.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return ipc.undoTagTask(tagId, receipt) }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
-  readTaggedWindow(tag: string, start: number, count: number) { return ipc.readTaggedWindow(tag, start, count) }
+  readEntriesWindows(reads: EntriesWindowRead[]) { return ipc.readEntriesWindows(reads) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }
   getTagFieldIds(tag: string) { return ipc.getTagFieldIds(tag) }

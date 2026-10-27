@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, ListWindow, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, EntriesWindowRead, ListWindow, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -954,6 +954,11 @@ export async function listTrashEntries(): Promise<TrashEntry[]> {
   return invoke<TrashEntry[]>('list_trash_entries')
 }
 
+/** The Trash's entries from `start`, `count` of them, newest first, with how many it lists (EA10). */
+export async function readTrashWindow(start: number, count: number): Promise<ListWindow<TrashEntry>> {
+  return invoke<ListWindow<TrashEntry>>('read_trash_window', { start, count })
+}
+
 /** Trashed blocks gone for good: not undoable. */
 export async function deleteForGood(ids: string[]): Promise<void> {
   return invoke<void>('delete_for_good', { ids })
@@ -1205,9 +1210,9 @@ export async function getBlocksByTag(tag: string): Promise<ReferenceEntry[]> {
   return invoke<ReferenceEntry[]>('get_blocks_by_tag', { tag })
 }
 
-/** A window of a tag's rows, newest edit first, with how many carry it (EA10). */
-export async function readTaggedWindow(tag: string, start: number, count: number): Promise<ListWindow<ReferenceEntry>> {
-  return invoke<ListWindow<ReferenceEntry>>('read_tagged_window', { tag, start, count })
+/** Windows of lists of entries (a tag's rows, a References section, a named section), each with its length (EA10). */
+export async function readEntriesWindows(reads: EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>> {
+  return invoke<Array<ListWindow<ReferenceEntry>>>('read_entries_windows', { reads })
 }
 
 export async function searchTags(query: string): Promise<string[]> {

@@ -19,6 +19,7 @@ import { addTag, getBlocksByTag, getReferenceCount, removeTag, searchBlocks } fr
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
+import { readEntriesWindows } from './services/entries-window.js'
 import { ListKeeper } from './services/list-kept.js'
 import { readChildrenWindow, readListWindows } from './services/list-window.js'
 import {
@@ -31,6 +32,7 @@ import {
 } from './services/placements.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
 import { restoreBlock } from './services/trash.js'
+import { readTrashWindow } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
 import type { BlockView, FilterNode } from '@aleph/shared'
 
@@ -233,6 +235,17 @@ describe("the statements a gesture's services run", () => {
     ["a row's count", () => getReferenceCount(ctx, id(1))],
     ["a tag's count", () => getReferenceCount(ctx, TAG_TASK)],
     ['references', () => getBlockReferences(ctx, id(1), 50, 0, 50, 0, 50, 0, HOME)],
+    // Lists of entries by window (EA10): a section's page, a field's, the Trash's.
+    [
+      'References by window',
+      () =>
+        readEntriesWindows(ctx, [
+          { list: { kind: 'mentions', blockId: id(1) }, start: 10, count: 20 },
+          { list: { kind: 'field', blockId: id(1), name: 'partner' }, start: 5, count: 5 },
+          { list: { kind: 'tagged', tag: 'task' }, start: 20, count: 20 },
+        ]),
+    ],
+    ['the Trash by window', () => readTrashWindow(ctx, 0, 20)],
     ['inverse relations', () => getInverseRelations(ctx, id(1))],
     ['a clone', () => isClonePlacement(ctx, placementOf(id(6)))],
     ['tag a row', () => addTag(ctx, id(2), 'task')],

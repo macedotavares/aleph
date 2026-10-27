@@ -11,10 +11,11 @@
 // to decide.
 
 import type { Database } from 'better-sqlite3'
-import type { ReferenceEntry, TrashEntry } from '@aleph/shared'
+import type { ListWindow, ReferenceEntry, TrashEntry } from '@aleph/shared'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
+import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths } from './placements.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -32,49 +33,72 @@ function subtree(db: Database, rootId: string): string[] {
     .all(rootId) as string[]
 }
 
-/** What the trash holds, newest first, for the view: read from the index, a few statements an entry. */
+/** What the trash holds, newest first, for the view: every entry. */
 export function listTrashEntries(ctx: Ctx): TrashEntry[] {
+  return readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
+}
+
+/**
+ * The Trash's entries from `start`, `count` of them, newest first, with how
+ * many it lists (EA10, docs/plans/ea10-long-lists-by-window.md, §2). Which
+ * trashed blocks are entries, and which go together, is read of every one,
+ * lightly; the window's entries alone are built with their paths.
+ */
+export function readTrashWindow(ctx: Ctx, start: number, count: number): ListWindow<TrashEntry> {
   const { db } = ctx
-  const entries = trashEntries(db, trashShown(db), ids => liveAmong(db, ids))
-  const blockOf = db.prepare(`SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)
-  const placementOf = db.prepare(`SELECT ${PLACEMENT_COLUMNS} FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1`)
-  const childCount = db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck()
-
-  type Row = { id: string; at: number; block: BlockRow; placement: PlacementRow; children: number }
-  const rows: Row[] = []
-  for (const t of entries) {
-    const block = blockOf.get(t.id) as BlockRow | undefined
-    const placement = placementOf.get(t.id) as PlacementRow | undefined
-    if (block === undefined || placement === undefined) continue
-    rows.push({ id: t.id, at: t.at, block, placement, children: (childCount.get(t.id) as number) ?? 0 })
-  }
-
-  // Exact duplicates from the same place, with nothing under them, as one.
-  const groups = new Map<string, Row[]>()
-  const order: string[] = []
-  for (const r of rows) {
-    const key = r.children === 0 ? `${r.placement.parent_id}\u0000${r.block.content}` : `own\u0000${r.id}`
-    const g = groups.get(key)
-    if (g === undefined) {
-      groups.set(key, [r])
-      order.push(key)
-    } else g.push(r)
-  }
-
-  const heads = order.map(k => groups.get(k)![0]!)
-  const paths = buildAncestorPaths(ctx, heads.map(r => r.placement.parent_id))
-  return order.map(k => {
-    const group = groups.get(k)!
-    const head = group[0]!
+  const groups = trashGroups(ctx)
+  const from = Math.max(0, Math.min(Math.floor(start), groups.length))
+  const shown = groups.slice(from, from + Math.max(0, Math.floor(count)))
+  const blockOf = statement(db, `SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)
+  const placementOf = statement(db, `SELECT ${PLACEMENT_COLUMNS} FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1`)
+  const heads = shown.map(g => ({ block: blockOf.get(g.ids[0]) as BlockRow, placement: placementOf.get(g.ids[0]) as PlacementRow }))
+  const paths = buildAncestorPaths(ctx, heads.map(h => h.placement.parent_id))
+  const rows = shown.map((g, i): TrashEntry => {
+    const { block, placement } = heads[i]!
     const entry: ReferenceEntry = {
-      block: toBlock(head.block),
-      placement: toPlacement(head.placement),
+      block: toBlock(block),
+      placement: toPlacement(placement),
       placementCount: 1,
       referenceCount: 0,
-      ancestors: (head.placement.parent_id !== null ? paths.get(head.placement.parent_id) : undefined) ?? [],
+      ancestors: (placement.parent_id !== null ? paths.get(placement.parent_id) : undefined) ?? [],
     }
-    return { ids: group.map(r => r.id), trashedAt: head.at, entry }
+    return { ids: g.ids, trashedAt: g.at, entry }
   })
+  return { length: groups.length, start: from, rows }
+}
+
+/**
+ * The Trash's entries, newest first, each the trashed blocks it stands for:
+ * exact duplicates from the same place with nothing under them go as one.
+ */
+function trashGroups(ctx: Ctx): Array<{ ids: string[]; at: number }> {
+  const { db } = ctx
+  const entries = trashEntries(db, trashShown(db), ids => liveAmong(db, ids))
+  if (entries.length === 0) return []
+  // Each entry's text, first place and rows, in one read.
+  const facts = new Map(
+    (
+      statement(
+        db,
+        `SELECT j.value, b.content,
+                (SELECT parent_id FROM placements WHERE block_id = j.value ORDER BY created_at ASC LIMIT 1),
+                (SELECT COUNT(*) FROM placements WHERE parent_id = j.value)
+           FROM json_each(?) j JOIN blocks b ON b.id = j.value
+          WHERE EXISTS (SELECT 1 FROM placements WHERE block_id = j.value)`,
+        { raw: true },
+      ).all(JSON.stringify(entries.map(t => t.id))) as Array<[string, string, string | null, number]>
+    ).map(([id, content, parent, children]) => [id, { content, parent, children }]),
+  )
+  const groups = new Map<string, { ids: string[]; at: number }>()
+  for (const t of entries) {
+    const f = facts.get(t.id)
+    if (f === undefined) continue
+    const key = f.children === 0 ? `${f.parent}\u0000${f.content}` : `own\u0000${t.id}`
+    const group = groups.get(key)
+    if (group === undefined) groups.set(key, { ids: [t.id], at: t.at })
+    else group.ids.push(t.id)
+  }
+  return [...groups.values()]
 }
 
 /**

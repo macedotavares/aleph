@@ -11,6 +11,7 @@ import {
   ANCHOR_BLOCK_IDS,
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
+  LIST_FIRST_WINDOW,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   codeTitle,
@@ -27,6 +28,7 @@ import type {
   ChildPlace,
   ClonedInEntry,
   InverseRelation,
+  ListWindow,
   Placement,
   PropertyReferenceGroup,
   ReferenceEntry,
@@ -1786,36 +1788,25 @@ interface ParentRow {
   grandparentId: string | null
 }
 
-interface PropRow {
-  propertyName: string
-  propertyId: string
-  block: Block
-  placement: Placement
-  placementCount: number
-  referenceCount: number
-}
-
 /**
- * The blocks holding a field whose value is `blockId`, one row per holder
- * and field, each at its canonical placement: References' "Appears as"
- * groups, and the named sections of inverse relations
- * (docs/plans/part-of-and-inverse.md).
+ * The blocks holding a field whose value is `blockId`, one per holder and
+ * value, light: the field's name and id, the holder, and its canonical
+ * placement, in References' order (the field's name, then the newest
+ * edit): References' "Appears as" groups and the named sections of inverse
+ * relations (docs/plans/part-of-and-inverse.md). A window builds its own
+ * entries' rows (`entryRows`, EA10).
  */
-function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
+function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
   const dayDate = calendarDayDate(ctx.db, blockId)
   // The values first, by what they point at (EA5): the block, a value's
   // block holding a pill of it, and on a day's page the Date values whose
   // span covers it. In one OR the day's branch made every value a candidate,
   // a page's or a day's alike.
   const days = dayDate === null ? '' : `UNION SELECT bpv.id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id WHERE ${DATE_COVERS_DAY_SQL}`
-  const propRows = rawAll(
-    ctx,
-    `SELECT bp.key, bp.property_id,
-                b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
+  return (
+    rawAll(
+      ctx,
+      `SELECT bp.key, bp.property_id, b.id, p.id
          FROM (SELECT id FROM block_property_values WHERE ref_block_id = ?
                UNION SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
                ${days}) held
@@ -1829,58 +1820,106 @@ function fieldHolders(ctx: Ctx, blockId: string): PropRow[] {
              LIMIT 1
          )
          WHERE b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY bp.key, b.updated_at DESC`,
-    blockId,
-    blockId,
-    blockId,
-    ...(dayDate === null ? [] : [dayDate, dayDate]),
-    LIBRARY_BLOCK_ID,
-  ) as [
-    string,
-    string,
-    string,
-    string,
-    string | null,
-    number,
-    number,
-    string,
-    string,
-    string | null,
-    string,
-    number,
-    number,
-    number,
-    string | null,
-  ][]
+         ORDER BY bp.key, b.updated_at DESC, b.id, bpv.id`,
+      blockId,
+      blockId,
+      blockId,
+      ...(dayDate === null ? [] : [dayDate, dayDate]),
+      LIBRARY_BLOCK_ID,
+    ) as Array<[string, string, string, string]>
+  ).map(([key, propertyId, holder, placement]) => ({ key, propertyId, blockId: holder, placementId: placement }))
+}
 
-  return propRows.map((row) => {
-    const placementCount = row[12]
-    const propValueRefs = row[13]
-    return {
-      propertyName: row[0],
-      propertyId: row[1],
-      block: toBlock({
-        id: row[2],
-        content: row[3],
-        type: row[4],
-        kind: row[14],
-        created_at: row[5],
-        updated_at: row[6],
-        template_tag: null,
-      }),
-      placement: toPlacement({
-        id: row[7],
-        block_id: row[8],
-        parent_id: row[9],
-        position: row[10],
-        created_at: row[11],
-        // Property-value references panel — reify rule doesn't fire here.
-        is_reference: 0,
-      }),
-      placementCount,
-      referenceCount: placementCount + propValueRefs,
-    }
+/** A holder of a field naming a block, as `holderRefs` lists it. */
+interface HolderRef {
+  key: string
+  propertyId: string
+  blockId: string
+  placementId: string
+}
+
+/**
+ * The rows at `placementIds`, in that order, as a References list reads its
+ * entries: each block at that place, with its counts. A place gone since is
+ * left out.
+ */
+function entryRows(ctx: Ctx, placementIds: readonly string[]): MentionRow[] {
+  if (placementIds.length === 0) return []
+  const read = new Map<string, JoinedRow>()
+  for (const row of rawAll(
+    ctx,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+            p.id, p.block_id, p.parent_id, p.position, p.created_at,
+            (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+            b.kind
+       FROM json_each(?) j CROSS JOIN placements p ON p.id = j.value
+       JOIN blocks b ON b.id = p.block_id`,
+    JSON.stringify([...new Set(placementIds)]),
+  ) as JoinedRow[]) {
+    read.set(row[5], row)
+  }
+  return placementIds.flatMap((id) => {
+    const row = read.get(id)
+    return row === undefined ? [] : [mentionRow(row)]
   })
+}
+
+/** A joined row as a References entry's block and place, before its path. */
+function mentionRow(row: JoinedRow): MentionRow {
+  const placementCount = row[10]
+  const propValueRefs = row[11]
+  return {
+    block: toBlock({ id: row[0], content: row[1], type: row[2], kind: row[12], created_at: row[3], updated_at: row[4], template_tag: null }),
+    // A References listing: the reify rule doesn't fire here.
+    placement: toPlacement({ id: row[5], block_id: row[6], parent_id: row[7], position: row[8], created_at: row[9], is_reference: 0 }),
+    placementCount,
+    referenceCount: placementCount + propValueRefs,
+  }
+}
+
+/** `rows` as References entries, each with the path to where it is listed, each a row its list brought (EA6). */
+function referenceEntries(ctx: Ctx, rows: readonly MentionRow[]): ReferenceEntry[] {
+  const paths = buildAncestorPaths(ctx, rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)))
+  const entries = rows.map((r) => {
+    const pid = pathParentId(ctx, r.block.id, r.placement.parentId)
+    return { ...r, ancestors: (pid !== null ? paths.get(pid) : undefined) ?? [] }
+  })
+  completeRows(ctx, entries)
+  return entries
+}
+
+/** A window of a list held as its entries' places, in order: their rows built for the window alone. */
+function placesWindow(ctx: Ctx, places: readonly string[], start: number, count: number): ListWindow<ReferenceEntry> {
+  const from = Math.max(0, Math.min(Math.floor(start), places.length))
+  return { length: places.length, start: from, rows: referenceEntries(ctx, entryRows(ctx, places.slice(from, from + Math.max(0, Math.floor(count))))) }
+}
+
+/** "Appears as" a field named `name`: its holders' places, one per holder and value. */
+function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
+  const named = inverseNamesOf(ctx)
+  return holderRefs(ctx, blockId)
+    .filter((r) => r.key === name && !named.has(r.propertyId))
+    .map((r) => r.placementId)
+}
+
+/** The named sections of `blockId`, each with its fields and its holders' places, one per holder, in References' order. */
+function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propertyIds: string[]; places: string[] }> {
+  const named = inverseNamesOf(ctx)
+  if (named.size === 0) return []
+  const sections: Array<{ name: string; propertyIds: string[]; places: string[]; holders: Set<string> }> = []
+  for (const r of holderRefs(ctx, blockId)) {
+    const name = named.get(r.propertyId)
+    if (name === undefined) continue
+    let section = sections.find((x) => x.name === name)
+    if (section === undefined) sections.push((section = { name, propertyIds: [], places: [], holders: new Set() }))
+    if (!section.propertyIds.includes(r.propertyId)) section.propertyIds.push(r.propertyId)
+    // One row per holder: a block holding two fields of one name is listed once.
+    if (section.holders.has(r.blockId)) continue
+    section.holders.add(r.blockId)
+    section.places.push(r.placementId)
+  }
+  return sections.map(({ name, propertyIds, places }) => ({ name, propertyIds, places }))
 }
 
 /** Each definition with an inverse name, by its id: its own, or "Parts" for a part-of field. */
@@ -1895,41 +1934,51 @@ function inverseNamesOf(ctx: Ctx): Map<string, string> {
  * The named sections under a block's Properties: the blocks whose fields
  * point at it, grouped by the inverse name their definitions give, two
  * fields of one name in one section (Miguel's answers of 2026-10-18), in
- * the order References lists them. Unfiltered.
+ * the order References lists them. Unfiltered. Each with its first `limit`
+ * entries and its total; a window reads the rest (`readEntriesWindows`,
+ * EA10).
  */
-export function getInverseRelations(ctx: Ctx, blockId: string): InverseRelation[] {
-  const named = inverseNamesOf(ctx)
-  if (named.size === 0) return []
-  const rows = fieldHolders(ctx, blockId).filter((r) => named.has(r.propertyId))
-  if (rows.length === 0) return []
-  const ancestorMap = buildAncestorPaths(ctx, rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)))
-  const sections: InverseRelation[] = []
-  const seen = new Map<string, Set<string>>()
-  for (const r of rows) {
-    const name = named.get(r.propertyId)!
-    let section = sections.find((x) => x.name === name)
-    if (section === undefined) {
-      section = { name, propertyIds: [], entries: [] }
-      sections.push(section)
-      seen.set(name, new Set())
-    }
-    if (!section.propertyIds.includes(r.propertyId)) section.propertyIds.push(r.propertyId)
-    // One row per holder: a block holding two fields of one name is listed once.
-    const holders = seen.get(name)!
-    if (holders.has(r.block.id)) continue
-    holders.add(r.block.id)
-    const pid = pathParentId(ctx, r.block.id, r.placement.parentId)
-    section.entries.push({
-      block: r.block,
-      placement: r.placement,
-      placementCount: r.placementCount,
-      referenceCount: r.referenceCount,
-      ancestors: (pid !== null ? ancestorMap.get(pid) : undefined) ?? [],
-    })
-  }
-  // Each entry as a row its list brought (EA6).
-  completeRows(ctx, sections.flatMap((section) => section.entries))
-  return sections
+export function getInverseRelations(ctx: Ctx, blockId: string, limit: number = LIST_FIRST_WINDOW): InverseRelation[] {
+  return namedSections(ctx, blockId).map(({ name, propertyIds, places }) => ({
+    name,
+    propertyIds,
+    entries: referenceEntries(ctx, entryRows(ctx, places.slice(0, limit))),
+    total: places.length,
+  }))
+}
+
+/** "Mentioned in": each place of a block whose text links to the block, as its count reads them (EA5). */
+function mentionsSql(): string {
+  // The links come first (CROSS JOIN keeps that order): ordered by when each
+  // changed, SQLite would rather walk every block in that order and look
+  // each up. Different blocks only: clones (which share block_id and
+  // resolve through the placements table) are "Cloned in". A pin in
+  // Favorites is a sidebar affordance, no reference, and a mentioning
+  // block's Library entry counts only when the block lives nowhere else
+  // (docs/plans/library-home-clones.md, D3).
+  return `FROM block_links l
+         CROSS JOIN blocks b ON b.id = l.source_id
+         JOIN placements p ON p.block_id = b.id
+         WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
+         AND b.id != ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         AND ${notCode('b')}
+         AND ${LISTED_MENTION_SQL}`
+}
+
+/** "Mentioned in" from `offset`, newest edit first, `limit` of them, and how many it lists: a window in SQL (EA10). */
+function mentionsPage(ctx: Ctx, blockId: string, offset: number, limit: number): { rows: MentionRow[]; total: number } {
+  const total = pluckGet<number>(ctx, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
+  const from = Math.max(0, Math.min(Math.floor(offset), total))
+  const places = pluckAll<string>(
+    ctx,
+    `SELECT p.id ${mentionsSql()} ORDER BY b.updated_at DESC, p.id LIMIT ? OFFSET ?`,
+    blockId,
+    blockId,
+    Math.max(0, Math.floor(limit)),
+    from,
+  )
+  return { rows: entryRows(ctx, places), total }
 }
 
 export function getBlockReferences(
@@ -1943,63 +1992,9 @@ export function getBlockReferences(
   propertyOffset: number,
   currentParentId: string | null,
 ): BlockReferences {
-  // --- 1. Mentions: every block whose text links to it, by the links
-  // table (EA5), as its count reads them. The links come first (CROSS JOIN
-  // keeps that order): ordered by when each changed, SQLite would rather walk
-  // every block in that order and look each up. Different blocks only —
-  // clones (which share block_id and resolve through the placements table)
-  // are handled below. ---
-  // Exclude placements under Favorites: pinning a block adds a clone-link
-  // placement there, but the pin is a sidebar affordance, not a semantic
-  // reference — it shouldn't pad the references panel. A mentioning block's
-  // Library entry likewise, unless the block lives nowhere else
-  // (docs/plans/library-home-clones.md, D3).
-  const mentionsRows = rawAll(
-    ctx,
-    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
-         FROM block_links l
-         CROSS JOIN blocks b ON b.id = l.source_id
-         JOIN placements p ON p.block_id = b.id
-         WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
-         AND b.id != ?
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         AND ${notCode('b')}
-         AND ${LISTED_MENTION_SQL}
-         ORDER BY b.updated_at DESC`,
-    blockId,
-    blockId,
-  ) as JoinedRow[]
-
-  const mentions: MentionRow[] = mentionsRows.map((row) => {
-    const placementCount = row[10]
-    const propValueRefs = row[11]
-    return {
-      block: toBlock({
-        id: row[0],
-        content: row[1],
-        type: row[2],
-        kind: row[12],
-        created_at: row[3],
-        updated_at: row[4],
-        template_tag: null,
-      }),
-      placement: toPlacement({
-        id: row[5],
-        block_id: row[6],
-        parent_id: row[7],
-        position: row[8],
-        created_at: row[9],
-        // Mentions/references panel — reify rule doesn't fire here.
-        is_reference: 0,
-      }),
-      placementCount,
-      referenceCount: placementCount + propValueRefs,
-    }
-  })
+  // --- 1. Mentions: every place of a block whose text links to it, the
+  // page asked for read in SQL (EA10). ---
+  const mentions = mentionsPage(ctx, blockId, mentionsOffset, mentionsLimit)
 
   // --- 2. Clones: every other placement of this same block, surfaced
   // as the *parent* it lives under (not the clone itself, which the
@@ -2079,11 +2074,10 @@ export function getBlockReferences(
     })
   }
 
-  const mentionedInTotal = mentions.length
+  const mentionedInTotal = mentions.total
   const clonedInTotal = parents.length
 
   // --- 3. Apply pagination ---
-  const mentionsPage = paginate(mentions, mentionsOffset, mentionsLimit)
   const parentsPage = paginate(parents, clonesOffset, clonesLimit)
 
   // --- 4. Property references. Anchor each property-holding block to
@@ -2101,18 +2095,16 @@ export function getBlockReferences(
   // The holders of a field with an inverse name are listed in its section
   // under the block's Properties (`getInverseRelations`), not here.
   const named = inverseNamesOf(ctx)
-  const allProps = fieldHolders(ctx, blockId).filter((r) => !named.has(r.propertyId))
+  const allProps = holderRefs(ctx, blockId).filter((r) => !named.has(r.propertyId))
 
-  // Group by property name
-  const propGroups: [string, string, PropRow[]][] = []
+  // Group by property name, each group's page built for it alone.
+  const propGroups: Array<[name: string, propertyId: string, places: string[]]> = []
   for (const row of allProps) {
-    const group = propGroups.find((g) => g[0] === row.propertyName)
-    if (group !== undefined) {
-      group[2].push(row)
-    } else {
-      propGroups.push([row.propertyName, row.propertyId, [row]])
-    }
+    const group = propGroups.find((g) => g[0] === row.key)
+    if (group !== undefined) group[2].push(row.placementId)
+    else propGroups.push([row.key, row.propertyId, [row.placementId]])
   }
+  const propPages = propGroups.map(([, , places]) => entryRows(ctx, paginate(places, propertyOffset, propertyLimit)))
 
   // --- 5. Build ancestor paths for all paginated results.
   // Mentions and property entries breadcrumb to their placement.parentId.
@@ -2121,11 +2113,9 @@ export function getBlockReferences(
   // an OutlineItem below the breadcrumb. A Library entry or a pin there
   // starts the path where the node lives instead (`pathParentId`).
   const allParentIds: (string | null)[] = [
-    ...mentionsPage.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
+    ...mentions.rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
     ...parentsPage.map((p) => pathParentId(ctx, p.parent.block.id, p.grandparentId)),
-    ...propGroups.flatMap(([, , rows]) =>
-      paginate(rows, propertyOffset, propertyLimit).map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
-    ),
+    ...propPages.flatMap((rows) => rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))),
   ]
 
   const ancestorMap = buildAncestorPaths(ctx, allParentIds)
@@ -2143,7 +2133,7 @@ export function getBlockReferences(
     }
   }
 
-  const mentionedIn: ReferenceEntry[] = mentionsPage.map((r) => toRefEntry(r, ancestorMap))
+  const mentionedIn: ReferenceEntry[] = mentions.rows.map((r) => toRefEntry(r, ancestorMap))
 
   const clonedIn: ClonedInEntry[] = parentsPage.map((p) => {
     const gid = pathParentId(ctx, p.parent.block.id, p.grandparentId)
@@ -2155,9 +2145,9 @@ export function getBlockReferences(
     }
   })
 
-  const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(([name, pid, rows]) => {
-    const total = rows.length
-    const entries: ReferenceEntry[] = paginate(rows, propertyOffset, propertyLimit).map((pr) => {
+  const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(([name, pid, places], g) => {
+    const total = places.length
+    const entries: ReferenceEntry[] = propPages[g]!.map((pr) => {
       const parentId = pathParentId(ctx, pr.block.id, pr.placement.parentId)
       const anc = (parentId !== null ? ancestorMap.get(parentId) : undefined) ?? []
       return {
@@ -2358,14 +2348,24 @@ export function getUnlinkedMentions(
   limit: number,
   offset: number,
 ): UnlinkedMentions {
+  const places = unlinkedPlaces(ctx, blockId)
+  const from = Math.max(0, Math.min(Math.floor(offset), places.length))
+  return { entries: referenceEntries(ctx, entryRows(ctx, places.slice(from, from + Math.max(0, Math.floor(limit))))), total: places.length }
+}
+
+/**
+ * "Unlinked mentions": the places of the blocks whose text names the block
+ * as a whole word, with no link to it yet, newest edit first. Light (EA10):
+ * the matches' ids and texts, which the total needs; a page builds its own
+ * rows (`entryRows`).
+ */
+function unlinkedPlaces(ctx: Ctx, blockId: string): string[] {
   // A tag's or a field's name is schema, so its page lists no unlinked
   // mentions (TASKS.md, 2026-09-30): the #task page listed every row that
   // says "task", and a field's page every row that says "status". A tag
   // page has "Tagged with this" for what carries it, and a field's page
   // "Used by tags" for the tags that bind it.
-  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) {
-    return { entries: [], total: 0 }
-  }
+  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return []
 
   // 1. The names to look for: the block's text with its links as their
   // labels, and its other names (docs/plans/other-names.md).
@@ -2373,21 +2373,17 @@ export function getUnlinkedMentions(
   // Each must be >= 4 bytes. Measured in UTF-8 bytes, not characters, so a
   // two-character CJK title clears the bar exactly as it did before.
   const names = nodeNames(ctx.db, blockId).filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
-  if (names.length === 0) {
-    return { entries: [], total: 0 }
-  }
+  if (names.length === 0) return []
 
-  // 2. FTS5 search for any of them
+  // 2. FTS5 search for any of them. A field's name is schema, never a
+  // mention of a node: a definition named "pessoas" came in once per place
+  // it has (under Properties, and its binding in each tag's Fields) as an
+  // unlinked mention of "Pessoas".
   const ftsQuery = names.map(ftsPhrase).join(' OR ')
   const linkedMarker = `[[id:${blockId}]`
-
   const rows = rawAll(
     ctx,
-    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
+    `SELECT p.id, b.content
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
@@ -2396,80 +2392,43 @@ export function getUnlinkedMentions(
          AND b.id NOT IN (SELECT id FROM property_definitions)
          AND ${notCode('b')}
          AND ${LISTED_MENTION_SQL}
-         ORDER BY b.updated_at DESC`,
+         ORDER BY b.updated_at DESC, p.id`,
     ftsQuery,
     blockId,
-  ) as JoinedRow[]
-  // A field's name is schema, never a mention of a node: a definition
-  // named "pessoas" came in once per place it has (under Properties, and
-  // its binding in each tag's Fields) as an unlinked mention of "Pessoas".
+  ) as Array<[string, string]>
 
-  // 3. Post-filter: exclude already-linked blocks, verify whole-word match
-  const filtered: MentionRow[] = []
-  for (const row of rows) {
-    const placementCount = row[10]
-    const propValueRefs = row[11]
-    const rowContent = row[1]
-    // Skip blocks that already have a formal link to this block
-    if (rowContent.includes(linkedMarker)) {
-      continue
-    }
-    // Verify a whole-word match of one name against the block's plain text
-    const rowPlain = stripOrgLinks(rowContent)
-    if (!names.some((name) => isWholeWordMatch(rowPlain, name))) {
-      continue
-    }
-    filtered.push({
-      block: toBlock({
-        id: row[0],
-        content: rowContent,
-        type: row[2],
-        kind: row[12],
-        created_at: row[3],
-        updated_at: row[4],
-        template_tag: null,
-      }),
-      placement: toPlacement({
-        id: row[5],
-        block_id: row[6],
-        parent_id: row[7],
-        position: row[8],
-        created_at: row[9],
-        // Unlinked-mentions search — reify rule doesn't fire here.
-        is_reference: 0,
-      }),
-      placementCount,
-      referenceCount: placementCount + propValueRefs,
+  // 3. Those with no formal link to the block yet, that name it as a whole
+  // word in their plain text.
+  return rows
+    .filter(([, content]) => {
+      if (content.includes(linkedMarker)) return false
+      const plain = stripOrgLinks(content)
+      return names.some((name) => isWholeWordMatch(plain, name))
     })
-  }
+    .map(([place]) => place)
+}
 
-  const total = filtered.length
+// --- a list of entries by window (EA10, docs/plans/ea10-long-lists-by-window.md, §2) ---
 
-  // 4. Paginate
-  const page = paginate(filtered, offset, limit)
+/** "Mentioned in"'s entries from `start`, `count` of them, with its length. */
+export function readMentionsWindow(ctx: Ctx, blockId: string, start: number, count: number): ListWindow<ReferenceEntry> {
+  const { rows, total } = mentionsPage(ctx, blockId, start, count)
+  return { length: total, start: Math.max(0, Math.min(Math.floor(start), total)), rows: referenceEntries(ctx, rows) }
+}
 
-  // 5. Build ancestor paths
-  const ancestorMap = buildAncestorPaths(
-    ctx,
-    page.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
-  )
+/** "Appears as" the field named `name`, by window. */
+export function readFieldWindow(ctx: Ctx, blockId: string, name: string, start: number, count: number): ListWindow<ReferenceEntry> {
+  return placesWindow(ctx, fieldPlaces(ctx, blockId, name), start, count)
+}
 
-  const entries: ReferenceEntry[] = page.map((candidate) => {
-    const pid = pathParentId(ctx, candidate.block.id, candidate.placement.parentId)
-    const anc = (pid !== null ? ancestorMap.get(pid) : undefined) ?? []
-    return {
-      block: candidate.block,
-      placement: candidate.placement,
-      placementCount: candidate.placementCount,
-      referenceCount: candidate.referenceCount,
-      ancestors: anc,
-    }
-  })
-  // Each entry as a row its list brought (EA6), counted as "Mentioned in"
-  // counts its rows, in one batch for the page.
-  completeRows(ctx, entries)
+/** A named section of `blockId`, by window: none when it has no such section. */
+export function readNamedWindow(ctx: Ctx, blockId: string, name: string, start: number, count: number): ListWindow<ReferenceEntry> {
+  return placesWindow(ctx, namedSections(ctx, blockId).find((section) => section.name === name)?.places ?? [], start, count)
+}
 
-  return { entries, total }
+/** "Unlinked mentions", by window. */
+export function readUnlinkedWindow(ctx: Ctx, blockId: string, start: number, count: number): ListWindow<ReferenceEntry> {
+  return placesWindow(ctx, unlinkedPlaces(ctx, blockId), start, count)
 }
 
 // --- ancestor path for a single block --------------------------------------

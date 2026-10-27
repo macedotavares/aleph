@@ -49,3 +49,23 @@ export interface ChildrenWindowRead {
   count: number
   orphansOnly?: boolean
 }
+
+/**
+ * A list of entries a page shows, as a window read names it (§2): a tag's
+ * rows, a References section (Mentioned in, Appears as a field by its name,
+ * Unlinked mentions), a named section pointing at a block. Each in the
+ * order its section lists it.
+ */
+export type EntriesList =
+  | { kind: 'tagged'; tag: string }
+  | { kind: 'mentions'; blockId: string }
+  | { kind: 'field'; blockId: string; name: string }
+  | { kind: 'named'; blockId: string; name: string }
+  | { kind: 'unlinked'; blockId: string }
+
+/** `count` entries of a list from `start`, with its length. */
+export interface EntriesWindowRead {
+  list: EntriesList
+  start: number
+  count: number
+}

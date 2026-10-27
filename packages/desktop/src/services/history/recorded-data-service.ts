@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, Clipping, KeepTrailRequest, OutlineEdit, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, OutlineEdit, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -123,6 +123,7 @@ export class RecordedLocalDataService implements LocalDataService {
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
   listTrashEntries() { return this.raw.listTrashEntries() }
+  readTrashWindow(start: number, count: number) { return this.raw.readTrashWindow(start, count) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   /** Restore from the Trash view (TV1): one undo step. */
   async restoreFromTrash(blockId: string) {
@@ -144,7 +145,7 @@ export class RecordedLocalDataService implements LocalDataService {
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return this.raw.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return this.raw.undoTagTask(tagId, receipt) }
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
-  readTaggedWindow(tag: string, start: number, count: number) { return this.raw.readTaggedWindow(tag, start, count) }
+  readEntriesWindows(reads: EntriesWindowRead[]) { return this.raw.readEntriesWindows(reads) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }
   getTagFieldIds(tag: string) { return this.raw.getTagFieldIds(tag) }
