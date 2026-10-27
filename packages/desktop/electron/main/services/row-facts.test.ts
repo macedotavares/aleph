@@ -16,7 +16,7 @@ import { HOME, SCENARIOS, SOURCE, seeded, walkOps, type Check } from '../../../t
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { createBlock, getBlock, getBlockProperties, getBlocksByTag, getPlaceCount, getReferenceCount, getRenderingCount } from './blocks.js'
+import { createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getUnlinkedMentions, isClonePlacement } from './placements.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
@@ -119,7 +119,7 @@ function wrongEntries(ctx: Ctx): string[] {
     lists.push([`unlinked mentions of ${id}`, getUnlinkedMentions(ctx, id, 1000, 0).entries])
   }
   for (const tag of db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]) {
-    lists.push([`the page of #${tag}`, getBlocksByTag(ctx, tag)])
+    lists.push([`the page of #${tag}`, readTaggedWindow(ctx, tag, 0, 200).rows])
   }
   const out: string[] = []
   for (const [label, entries] of lists) {

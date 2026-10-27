@@ -48,7 +48,7 @@ import {
   addTagProperty,
   createBlock,
   getBlockProperties,
-  getBlocksByTag,
+  readTaggedWindow,
   getOrCreateDate,
   getPropertyDefinitions,
   removePropertyValue,
@@ -59,7 +59,7 @@ import {
   updateTagPropertyRequired,
 } from './services/blocks.js'
 import { getBlockReferences, getChildrenOf, getInverseRelations, movePlacement } from './services/placements.js'
-import { listTrashEntries } from './services/trash-view.js'
+import { readTrashWindow } from './services/trash-view.js'
 import { listTagColors } from './services/tag-colors.js'
 import { getTagExtends, setTagExtends } from './services/tag-extends.js'
 import { canTick, getTagTask, setTagTask } from './services/tag-tasks.js'
@@ -221,7 +221,7 @@ function shown(ctx: Ctx): Shown {
   const names = new Set([...(db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]), ...tagBlocks.map(t => t.content)])
   const tagged = new Map(
     [...names].map(name => {
-      const page = getBlocksByTag(ctx, name)
+      const page = readTaggedWindow(ctx, name, 0, 200).rows
       return [name, { shown: JSON.stringify(ids(page)), blocks: blocksOf(page), rows: entryRows(page) }]
     }),
   )
@@ -260,7 +260,7 @@ function shown(ctx: Ctx): Shown {
 }
 
 function trashShown(ctx: Ctx): Shown['trash'] {
-  const entries = listTrashEntries(ctx)
+  const entries = readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
   return {
     shown: JSON.stringify(entries.map(e => [e.ids, e.trashedAt, e.entry.placement.id])),
     rows: new Map(

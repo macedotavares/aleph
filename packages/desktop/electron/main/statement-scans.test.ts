@@ -15,7 +15,7 @@ import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { listFileNodes } from './services/asset-links.js'
 import { planning } from './services/candidates.js'
-import { addTag, getBlocksByTag, getReferenceCount, removeTag, searchBlocks } from './services/blocks.js'
+import { addTag, getReferenceCount, readTaggedWindow, removeTag, searchBlocks } from './services/blocks.js'
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
@@ -231,7 +231,7 @@ describe("the statements a gesture's services run", () => {
     ['a window around a row', () => readChildrenWindow(ctx, { parentId: HOME, at: { around: id(300), index: 0, block: true }, count: 50 })],
     ["the Library's window", () => readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50 })],
     ["the Library's orphans", () => readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, orphansOnly: true })],
-    ["a tag's page", () => getBlocksByTag(ctx, 'task')],
+    ["a tag's page", () => readTaggedWindow(ctx, 'task', 0, 200)],
     ["a row's count", () => getReferenceCount(ctx, id(1))],
     ["a tag's count", () => getReferenceCount(ctx, TAG_TASK)],
     ['references', () => getBlockReferences(ctx, id(1), 50, 0, 50, 0, 50, 0, HOME)],

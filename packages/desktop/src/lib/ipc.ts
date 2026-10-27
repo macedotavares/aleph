@@ -949,11 +949,6 @@ export async function restoreBlock(blockId: string): Promise<void> {
   return invoke<void>('restore_block', { blockId })
 }
 
-/** The Trash view's rows (TV1), listed from the index (EA4). */
-export async function listTrashEntries(): Promise<TrashEntry[]> {
-  return invoke<TrashEntry[]>('list_trash_entries')
-}
-
 /** The Trash's entries from `start`, `count` of them, newest first, with how many it lists (EA10). */
 export async function readTrashWindow(start: number, count: number): Promise<ListWindow<TrashEntry>> {
   return invoke<ListWindow<TrashEntry>>('read_trash_window', { start, count })
@@ -1124,8 +1119,9 @@ export async function deleteTag(tag: string): Promise<DeletedTag> {
 }
 
 /** The named sections under a block's Properties (inverse relations). */
-export async function getInverseRelations(blockId: string): Promise<InverseRelation[]> {
-  return invoke<InverseRelation[]>('get_inverse_relations', { blockId })
+/** The named sections pointing at a block, each with its first `limit` entries and its total (EA10). */
+export async function getInverseRelations(blockId: string, limit: number): Promise<InverseRelation[]> {
+  return invoke<InverseRelation[]>('get_inverse_relations', { blockId, limit })
 }
 
 /** The blocks closest to a page in meaning that nothing ties to it (RB1). */
@@ -1204,10 +1200,6 @@ export async function recentBlocks(): Promise<BlockWithPlacement[]> {
 
 export async function findPropertyOwner(blockId: string): Promise<string | null> {
   return invoke<string | null>('find_property_owner', { blockId })
-}
-
-export async function getBlocksByTag(tag: string): Promise<ReferenceEntry[]> {
-  return invoke<ReferenceEntry[]>('get_blocks_by_tag', { tag })
 }
 
 /** Windows of lists of entries (a tag's rows, a References section, a named section), each with its length (EA10). */

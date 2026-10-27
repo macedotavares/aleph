@@ -16,13 +16,13 @@ import { generateKeyBetween, LIBRARY_BLOCK_ID, type BlockView, type BlockWithPla
 import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, createBlock, getBlocksByTag, readTaggedWindow, removeTag, setTaskState, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { addTag, createBlock, readTaggedWindow, removeTag, setTaskState, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { readEntriesWindows } from './entries-window.js'
 import { readChildrenWindow } from './list-window.js'
 import { getBlockReferences, getChildren, getInverseRelations, getUnlinkedMentions } from './placements.js'
-import { listTrashEntries, readTrashWindow } from './trash-view.js'
+import { readTrashWindow } from './trash-view.js'
 import { setBlockView } from './views.js'
 
 let dir: string
@@ -123,7 +123,6 @@ function wrongTagWindows(ctx: Ctx, tag: string, random: () => number): string[] 
   const out: string[] = []
   try {
     expect(whole.length).toBe(whole.rows.length)
-    expect(getBlocksByTag(ctx, tag)).toEqual(whole.rows.slice(0, 200))
     for (let i = 0; i < 3; i++) {
       const start = Math.floor(random() * (whole.length + 1))
       const count = 1 + Math.floor(random() * 4)
@@ -170,7 +169,7 @@ function wrongEntryWindows(ctx: Ctx, blockId: string, random: () => number): str
 
 /** The Trash by window, against its slices; what differs. */
 function wrongTrashWindows(ctx: Ctx, random: () => number): string[] {
-  const whole = listTrashEntries(ctx)
+  const whole = readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
   if (whole.length > 0) seen.add('trash')
   const out: string[] = []
   for (let i = 0; i < 2; i++) {
@@ -190,7 +189,7 @@ function wrongTrashWindows(ctx: Ctx, random: () => number): string[] {
 describe('a list read by window', () => {
   it("gives every window as the same slice of the whole read, over the writer's walk", async () => {
     const ctx = ctxOf()
-    const random = seeded(0x11575)
+    const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x11575))
     const { ops, at, pick } = walkOps(ctx, random)
     // A node named by rows that don't link to it, and by rows that do; and
     // the director field named the other way at times, so Ana's holders

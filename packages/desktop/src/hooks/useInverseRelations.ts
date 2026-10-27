@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { inverseSectionName, type InverseRelation } from '@aleph/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { LIST_FIRST_WINDOW, inverseSectionName, type InverseRelation } from '@aleph/shared'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions } from '../contexts/DataVersion.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -28,14 +28,17 @@ const NONE: InverseRelation[] = []
 /**
  * The named sections under a block's Properties (inverse relations,
  * docs/plans/part-of-and-inverse.md): who points at it, by the name their
- * field's definition gives. Read again when what points at it changes, an
- * entry's block changes or moves, or a definition changes
+ * field's definition gives, each with its first 500 entries and its total;
+ * `more` reads 500 more of each (EA10). Read again when what points at it
+ * changes, an entry's block changes or moves, or a definition changes
  * (`inverse:<id>`, EA6), and when its References are bumped.
  */
-export function useInverseRelations(blockId: string, enabled = true): InverseRelation[] {
+export function useInverseRelations(blockId: string, enabled = true): { sections: InverseRelation[]; more: () => void } {
   const definitions = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
   const own = useTopicVersions([`inverse:${blockId}`, `references:${blockId}`])
   const [sections, setSections] = useState<InverseRelation[]>(NONE)
+  const [limit, setLimit] = useState({ blockId, count: LIST_FIRST_WINDOW })
+  const count = limit.blockId === blockId ? limit.count : LIST_FIRST_WINDOW
   // The block the last read was for: every open row reads, and one with no
   // sections sets nothing, so it renders nothing more.
   const readFor = useRef<string | null>(null)
@@ -43,7 +46,7 @@ export function useInverseRelations(blockId: string, enabled = true): InverseRel
     if (!enabled || blockId === '') return
     let current = true
     void anyNamed(definitions).then(async (any) => {
-      const next = any ? await localDataService.getInverseRelations(blockId) : NONE
+      const next = any ? await localDataService.getInverseRelations(blockId, count) : NONE
       if (!current) return
       readFor.current = blockId
       // A section and an entry as they were keep their objects, so only
@@ -51,15 +54,16 @@ export function useInverseRelations(blockId: string, enabled = true): InverseRel
       setSections((prev) => keepSections(prev, next))
     }).catch(() => {})
     return () => { current = false }
-  }, [blockId, enabled, definitions, own])
+  }, [blockId, enabled, definitions, own, count])
   const entries = sections.flatMap((rel) => rel.entries)
   useShowBlocks(enabled && sections.length > 0 ? `inverse:${blockId}` : null, entries.map((e) => e.block.id), [], linkTargetsOf(entries))
   useShownCheck(
     () => (enabled && readFor.current === blockId ? `the inverse relations of ${blockId}` : null),
-    () => anyNamed(definitions).then((any) => (any ? localDataService.getInverseRelations(blockId) : NONE)),
+    () => anyNamed(definitions).then((any) => (any ? localDataService.getInverseRelations(blockId, count) : NONE)),
     sections,
   )
-  return enabled ? sections : NONE
+  const more = useCallback(() => setLimit({ blockId, count: count + LIST_FIRST_WINDOW }), [blockId, count])
+  return { sections: enabled ? sections : NONE, more }
 }
 
 function keepSections(prev: InverseRelation[], next: InverseRelation[]): InverseRelation[] {

@@ -33,11 +33,6 @@ function subtree(db: Database, rootId: string): string[] {
     .all(rootId) as string[]
 }
 
-/** What the trash holds, newest first, for the view: every entry. */
-export function listTrashEntries(ctx: Ctx): TrashEntry[] {
-  return readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
-}
-
 /**
  * The Trash's entries from `start`, `count` of them, newest first, with how
  * many it lists (EA10, docs/plans/ea10-long-lists-by-window.md, §2). Which

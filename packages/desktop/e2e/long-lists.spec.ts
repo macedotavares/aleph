@@ -1,0 +1,166 @@
+// Long lists past their first read (EA10, docs/plans/ea10-long-lists-by-window.md,
+// §4 and §5): a tag on 1,000 rows lists every one at its page's foot, its count
+// the whole count; the Trash scrolls through 600 entries; a row far down a long
+// page, wanted on screen, is read around and scrolled to; a long list open
+// inside a row shows its first 500 rows, then "Show 500 more" until it is whole.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-10-27 Tue 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const rowId = (i: number) => `ea100000-0000-4000-a000-${String(i).padStart(12, '0')}`
+const childId = (i: number) => `ea10c000-0000-4000-a000-${String(i).padStart(12, '0')}`
+const ROOT = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}`
+const HOME = `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}`
+const TAGS = `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}`
+
+const main = (page: Page) => page.locator('.app-main')
+const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
+const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+/** Every distinct text `texts` reads, the view scrolled down from the top a screen at a time to the end. */
+async function textsScrolledThrough(page: Page, texts: () => Promise<string[]>): Promise<Set<string>> {
+  const seen = new Set<string>()
+  await main(page).evaluate((el) => el.scrollTo({ top: 0 }))
+  for (let at = 0; ; ) {
+    // The entries in view land, then the next screen.
+    await page.waitForTimeout(120)
+    for (const text of await texts()) seen.add(text)
+    const next = await main(page).evaluate((el) => {
+      el.scrollBy({ top: el.clientHeight * 0.8 })
+      return el.scrollTop
+    })
+    if (next === at) break
+    at = next
+  }
+  await page.waitForTimeout(200)
+  for (const text of await texts()) seen.add(text)
+  return seen
+}
+
+const innerTexts = (locator: Locator) => locator.allInnerTexts().then((all) => all.map((t) => t.trim()))
+
+/** A menu item's click, as the OS sends it for the item's key: Playwright's Meta+A goes straight to the page. */
+async function clickMenu(ws: Workspace, label: string): Promise<void> {
+  await ws.app.evaluate(({ Menu }, l) => {
+    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+      for (const item of items) {
+        if (item.label === l) return item
+        const inner = item.submenu ? find(item.submenu.items) : undefined
+        if (inner) return inner
+      }
+      return undefined
+    }
+    const item = find(Menu.getApplicationMenu()?.items ?? [])
+    if (!item) throw new Error(`no menu item ${l}`)
+    item.click()
+  }, label)
+}
+
+test('a tag on 1,000 rows lists every one at its page’s foot, its count the whole count', async () => {
+  const N = 1_000
+  let org = ROOT + HOME
+  for (let i = 1; i <= N; i++) org += `*** Row ${i}  :task:\n${drawer(rowId(i))}`
+  org += `${TAGS}*** task\n${drawer('ea10ee00-0000-4000-a000-000000000001')}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Tags')
+    const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
+    if ((await crumb.count()) > 0) await crumb.click()
+    await page.locator('.outline-item-row').filter({ has: editor(page, 'task') }).first().locator('.outline-item-bullet').first().dblclick()
+    const tagged = page.locator('.references-subsection', { hasText: 'Tagged with this' })
+    await expect(tagged.locator('.disclosure-toggle-count')).toHaveText(`(${N})`)
+    // The rows around the view mount, and the scroll reaches every one.
+    const entries = tagged.locator('.block-editor-input')
+    await expect(entries.first()).toBeVisible()
+    expect(await entries.count()).toBeLessThan(N / 2)
+    const seen = await textsScrolledThrough(page, () => innerTexts(entries))
+    expect(seen.size).toBe(N)
+    expect(seen.has('Row 1')).toBe(true)
+    expect(seen.has(`Row ${N}`)).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the Trash scrolls through 600 entries', async () => {
+  const N = 600
+  let org = ROOT + HOME
+  for (let i = 1; i <= N; i++) org += `*** Gone ${i}\n${drawer(rowId(i))}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(editor(page, 'Gone 1')).toBeVisible()
+    const el = editor(page, 'Gone 1')
+    const box = (await el.boundingBox())!
+    await el.click({ position: { x: box.width - 2, y: box.height / 2 } })
+    // The row's text, then its siblings: the page's every row, then gone.
+    await clickMenu(ws, 'Select All')
+    await clickMenu(ws, 'Select All')
+    await expect(page.locator(`.outline-item-row[data-row-block-id="${rowId(1)}"]`).first()).toHaveClass(/is-selected/)
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => readOrg(ws).includes('*** Gone 1\n')).toBe(false)
+    await gotoSection(page, 'Trash')
+    const entries = page.locator('.trash-entry .block-editor-input')
+    await expect(entries.first()).toBeVisible()
+    expect(await page.locator('.trash-entry').count()).toBeLessThan(N / 2)
+    const seen = await textsScrolledThrough(page, () => innerTexts(entries))
+    expect(seen.size).toBe(N)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a row far down a long page, wanted on screen, is read around and scrolled to', async () => {
+  const N = 1_200
+  let org = ROOT + HOME
+  for (let i = 1; i <= N; i++) org += `*** Row ${i}\n${drawer(rowId(i))}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(editor(page, 'Row 1')).toBeVisible()
+    await expect(editor(page, 'Row 1100')).toHaveCount(0)
+    // What a focus asks for a row its window doesn't hold (`requestFocus`).
+    await page
+      .locator('.outliner[data-page-id]')
+      .first()
+      .evaluate((el, blockId) => el.dispatchEvent(new CustomEvent('aleph:row-wanted', { detail: { blockId } })), rowId(1100))
+    await expect(editor(page, 'Row 1100')).toBeInViewport()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a long list open inside a row shows its first 500 rows, then 500 more at each press until it is whole', async () => {
+  const N = 1_200
+  let org = ROOT + HOME + `*** A long list\n${drawer(rowId(1))}`
+  for (let i = 1; i <= N; i++) org += `**** Item ${i}\n${drawer(childId(i))}`
+  org += `*** After it\n${drawer(rowId(2))}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const parent = page.locator('.outline-item-row').filter({ has: editor(page, 'A long list') }).first()
+    await expect(parent).toBeVisible()
+    if ((await editor(page, 'Item 1').count()) === 0) await parent.locator('.outline-item-bullet').first().click()
+    await expect(editor(page, 'Item 500')).toHaveCount(1)
+    await expect(editor(page, 'Item 501')).toHaveCount(0)
+    const more = page.locator('.outline-show-more')
+    await expect(more).toHaveCount(1)
+    await more.click()
+    await expect(editor(page, 'Item 1000')).toHaveCount(1)
+    await expect(editor(page, 'Item 1001')).toHaveCount(0)
+    await more.click()
+    await expect(editor(page, `Item ${N}`)).toHaveCount(1)
+    await expect(more).toHaveCount(0)
+    await expect(editor(page, 'After it')).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})

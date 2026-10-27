@@ -2007,13 +2007,6 @@ function findFirstWholeWord(content: string, label: string): { start: number; en
   return null
 }
 
-export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
-  return taggedRows(ctx, tag, 0, TAGGED_FIRST)
-}
-
-/** How many of a tag's rows `getBlocksByTag` lists: its first window. */
-const TAGGED_FIRST = 200
-
 /**
  * A window of a tag's rows (EA10, docs/plans/ea10-long-lists-by-window.md,
  * §2): the blocks carrying it or a tag extending it, newest edit first,
@@ -2084,7 +2077,7 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number): Refer
       parentId: row[7] as string | null,
       position: row[8] as string,
       createdAt: row[9] as number,
-      // getBlocksByTag listing — reify rule isn't reachable here.
+      // A tag's listing: the reify rule isn't reachable here.
       isReference: false,
     }
     return {

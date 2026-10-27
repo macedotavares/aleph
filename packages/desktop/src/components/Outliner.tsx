@@ -59,7 +59,7 @@ import { indexed, indexOf, isWhole, rowAt, runAt } from '../lib/held-list.js'
 import { entryRowFacts } from '../lib/row-facts.js'
 import type { RowFacts } from '../lib/visible-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
-import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { ReadOnlyRows, ROW_WANTED_EVENT, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { isDrawnTemplate, withTagSlots } from '../lib/tag-slots.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { RowWindow } from './outliner/RowWindow.js'
@@ -968,6 +968,9 @@ interface OutlinerInnerProps {
   listsCalendar: boolean
 }
 
+/** How long a read around a wanted row waits for a list that changed under it to land, before it asks again (EA10, §4). */
+const WANTED_AGAIN_MS = 300
+
 function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar }: OutlinerInnerProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const isSearchKind = hoistedBlock?.kind === 'search'
@@ -975,7 +978,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // rest out, as a long list reads by window (EA10).
   const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
   const orphansOnly = useOrphansOnly(hoistedBlockId)
-  const { items: storedItems, loading: storedLoading, held, want } = useChildren(hoistedBlockId, true, orphansOnly ? { orphansOnly } : undefined)
+  const { items: storedItems, loading: storedLoading, held, want, readAround } = useChildren(hoistedBlockId, true, orphansOnly ? { orphansOnly } : undefined)
   // For search-kind hoisted blocks, swap stored children for the dynamic
   // search results. The hooks always run (stable hook order); we just pick
   // which list to render. `useSearchQuery` is fed the empty string for
@@ -1151,6 +1154,29 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       : [[first - HOLD_PAST_VIEW, last + HOLD_PAST_VIEW], ...pinned.map((i): [number, number] => [i - READ_PAST_VIEW, i + READ_PAST_VIEW])]
     void want(first - READ_PAST_VIEW, last + READ_PAST_VIEW, keep)
   }, [partial, pins, want])
+
+  // A row of a long list no window holds, wanted on screen (a focus after
+  // a move, a reveal): the rows around it are read, and the window, which
+  // waits for it, scrolls to it once they land (EA10, §4).
+  useEffect(() => {
+    const container = ctx.containerRef.current
+    if (container === null || !partial) return
+    const onWanted = (e: Event) => {
+      const blockId = (e as CustomEvent<{ blockId?: unknown }>).detail?.blockId
+      if (typeof blockId !== 'string') return
+      // A list that changed while it was read lands on its own; a row still
+      // missing after it is read around again, inside the window's wait.
+      let tries = 0
+      const ask = () => {
+        void readAround(blockId).then((found) => {
+          if (found === 'moving' && ++tries < 3) setTimeout(ask, WANTED_AGAIN_MS)
+        })
+      }
+      ask()
+    }
+    container.addEventListener(ROW_WANTED_EVENT, onWanted)
+    return () => container.removeEventListener(ROW_WANTED_EVENT, onWanted)
+  }, [ctx.containerRef, partial, readAround])
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
@@ -1825,7 +1851,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         )}
         {hoistedBlockId !== rootId && (
           // What points at the page's node, by name, under its Properties.
-          <InverseRelationsSection blockId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
+          <InverseRelationsSection blockId={hoistedBlockId} atPage onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
         )}
         {hoistedBlockId !== rootId && isSearchKindHoisted && (
           // A search node's setup, under its Properties (its tags bind fields

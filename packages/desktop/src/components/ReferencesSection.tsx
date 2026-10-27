@@ -3,12 +3,16 @@ import { RANK } from '../lib/visible-rows.js'
 import { createContext, useCallback, useContext, useMemo } from 'react'
 import { useRememberedState } from '../hooks/useRememberedState.js'
 import { motion } from 'motion/react'
-import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
+import type { ClonedInEntry, EntriesList, ReferenceEntry } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
-import { useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
+import { useListWindow } from '../hooks/useListWindow.js'
+import { linkTargetsOf, useDataVersion, useRowTravel, useShowBlocks } from '../contexts/DataVersion.js'
+import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import { READ_PAST_VIEW } from '../lib/row-window.js'
+import { RowWindow } from './outliner/RowWindow.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { ListedBlockEntry, type EntryAction } from './ListedBlockEntry.js'
@@ -50,7 +54,11 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const isTagBlock = currentParentId === TAGS_BLOCK_ID
   const { block: tagBlock } = useBlock(isTagBlock ? blockId : '')
   const tagName = isTagBlock ? (tagBlock?.content ?? '') : ''
-  const { blocks: taggedBlocks } = useBlocksByTag(tagName)
+  const { blocks: taggedBlocks, total: taggedTotal, loadMore: loadMoreTagged } = useBlocksByTag(tagName)
+  // At a page's foot each long list scrolls through all its entries (EA10,
+  // §5); under a row, "Show more…" reads the next page.
+  const atPage = rank === RANK.referencesAtRoot
+  const refsTopic = `references:${blockId}`
   const travel = useRowTravel()
   const {
     references,
@@ -127,8 +135,10 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             index={0}
             title="Tagged with this"
             entries={taggedBlocks}
-            total={taggedBlocks.length}
+            total={taggedTotal}
             defaultExpanded
+            onLoadMore={loadMoreTagged}
+            windowed={atPage ? { list: { kind: 'tagged', tag: tagName }, topics: [`blocks-by-tag:${tagName}`] } : undefined}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
           />
@@ -143,6 +153,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             total={references.mentionedInTotal}
             defaultExpanded
             onLoadMore={loadMoreMentions}
+            windowed={atPage ? { list: { kind: 'mentions', blockId }, topics: [refsTopic] } : undefined}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
           />
@@ -173,6 +184,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
               total={page.total}
               defaultExpanded
               onLoadMore={() => loadMoreProperty(group.propertyId)}
+              windowed={atPage ? { list: { kind: 'field', blockId, name: group.propertyName }, topics: [refsTopic] } : undefined}
               onHoist={onHoist}
               onNavigateAbsolute={onNavigateAbsolute}
             />
@@ -230,6 +242,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             total={unlinkedMentions.total}
             defaultExpanded={false}
             onLoadMore={loadMoreUnlinked}
+            windowed={atPage ? { list: { kind: 'unlinked', blockId }, topics: [refsTopic, GRAPH_SETTLED_TOPIC] } : undefined}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
             action={linkMention}
@@ -261,6 +274,12 @@ interface ReferenceSubsectionProps {
   onToggle?: (expanded: boolean) => void
   /** A button after each entry's row: Unlinked mentions' "Link this", Related's "Link". */
   action?: EntryAction | undefined
+  /**
+   * The list the subsection shows, and the topics that change it: given at
+   * a page's level, where a list longer than its first page scrolls
+   * through every entry by window (EA10, §5) and "Show more…" goes.
+   */
+  windowed?: { list: EntriesList; topics: readonly string[] } | undefined
 }
 
 export function ReferenceSubsection({
@@ -275,11 +294,14 @@ export function ReferenceSubsection({
   onNavigateAbsolute,
   onToggle,
   action,
+  windowed,
 }: ReferenceSubsectionProps) {
   const under = useContext(RememberUnder)
   const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:${title}`, defaultExpanded)
-  // The entries' rows while open, for the visible-rows model.
-  useRowList([rank, index], expanded ? entries.map((e) => e.placement.id) : [])
+  const scrolls = windowed !== undefined && total > entries.length
+  // The entries' rows while open, for the visible-rows model; a window
+  // registers the rows it holds.
+  useRowList([rank, index], expanded && !scrolls ? entries.map((e) => e.placement.id) : [])
 
   const handleToggle = useCallback(() => {
     const next = !expanded
@@ -287,7 +309,7 @@ export function ReferenceSubsection({
     onToggle?.(next)
   }, [expanded, onToggle])
 
-  const showLoadMore = expanded && total > 0 && entries.length < total
+  const showLoadMore = expanded && total > 0 && entries.length < total && !scrolls
 
   return (
     <div className="references-subsection">
@@ -299,7 +321,19 @@ export function ReferenceSubsection({
       />
 
       <CollapsibleBody open={expanded} className="references-subsection-body">
-          {entries.map((entry, index) => (
+          {scrolls ? (
+            <EntriesWindow
+              rank={rank}
+              index={index}
+              list={windowed.list}
+              topics={windowed.topics}
+              first={entries}
+              total={total}
+              onHoist={onHoist}
+              onNavigateAbsolute={onNavigateAbsolute}
+              action={action}
+            />
+          ) : entries.map((entry, index) => (
             <ListedBlockEntry
               key={`${entry.block.id}-${entry.placement.id}`}
               entry={entry}
@@ -317,6 +351,85 @@ export function ReferenceSubsection({
           )}
       </CollapsibleBody>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// EntriesWindow — a long list of entries at a page's level, by window
+// ---------------------------------------------------------------------------
+
+/** The key a list's entry goes by in the window and the rows model: its place. */
+const entryKey = (entry: ReferenceEntry) => entry.placement.id
+
+/** The list's windows read in one call. */
+function readWindows(list: EntriesList) {
+  return (windows: ReadonlyArray<readonly [number, number]>) => localDataService.readEntriesWindows(windows.map(([start, count]) => ({ list, start, count })))
+}
+
+/**
+ * A list of entries longer than its section's first page, at a page's level
+ * (EA10, docs/plans/ea10-long-lists-by-window.md, §5): its length the
+ * window's, the entries around the view read as it reaches them, each the
+ * row its section draws (`ListedBlockEntry`, rule §10). An entry not yet
+ * read stands at a row's height, empty, until it lands, in place with no
+ * motion (D45, rule 2).
+ */
+function EntriesWindow({
+  rank,
+  index,
+  list,
+  topics,
+  first,
+  total,
+  onHoist,
+  onNavigateAbsolute,
+  action,
+}: {
+  rank: number
+  index: number
+  list: EntriesList
+  topics: readonly string[]
+  first: ReferenceEntry[]
+  total: number
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
+  onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
+  action?: EntryAction | undefined
+}) {
+  const key = JSON.stringify(list)
+  const read = useMemo(() => readWindows(list), [key])
+  const held = useListWindow(key, read, topics, { entries: first, total }, `the window of ${key}`)
+  const entries = useMemo(() => held.held.map(([, entry]) => entry), [held.held])
+  useRowList([rank, index], entries.map(entryKey))
+  // What it holds lands its topic as a section's entries do (EA6).
+  useShowBlocks(topics[0]!, entries.map((e) => e.block.id), [], linkTargetsOf(entries))
+  const indexOf = useCallback((match: (entry: ReferenceEntry) => boolean) => held.held.find(([, entry]) => match(entry))?.[0] ?? -1, [held.held])
+  return (
+    <RowWindow
+      count={held.length}
+      keyAt={(i) => {
+        const entry = held.at(i)
+        return entry === undefined ? `gap:${i}` : entryKey(entry)
+      }}
+      indexOfKey={(k) => indexOf((entry) => entryKey(entry) === k)}
+      indexOfBlock={(blockId) => indexOf((entry) => entry.block.id === blockId)}
+      render={(i) => {
+        const chunk = held.chunkOf(i)
+        const entry = chunk?.entries[i - chunk.start]
+        if (chunk === undefined || entry === undefined) return <div className="outline-window-gap" />
+        return (
+          <ListedBlockEntry
+            key={`${entry.block.id}-${entry.placement.id}`}
+            entry={entry}
+            siblings={chunk.entries as ReferenceEntry[]}
+            selfIndex={i - chunk.start}
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+            action={action}
+          />
+        )
+      }}
+      onShown={(lo, hi) => held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW)}
+    />
   )
 }
 

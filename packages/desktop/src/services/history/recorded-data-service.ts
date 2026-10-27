@@ -122,7 +122,6 @@ export class RecordedLocalDataService implements LocalDataService {
   semanticStatus() { return this.raw.semanticStatus() }
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
-  listTrashEntries() { return this.raw.listTrashEntries() }
   readTrashWindow(start: number, count: number) { return this.raw.readTrashWindow(start, count) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   /** Restore from the Trash view (TV1): one undo step. */
@@ -144,7 +143,6 @@ export class RecordedLocalDataService implements LocalDataService {
   // Recorded by `recordSetTagTask`, which has the receipt.
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return this.raw.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return this.raw.undoTagTask(tagId, receipt) }
-  getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
   readEntriesWindows(reads: EntriesWindowRead[]) { return this.raw.readEntriesWindows(reads) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }
@@ -539,7 +537,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
-  getInverseRelations(blockId: string) { return this.raw.getInverseRelations(blockId) }
+  getInverseRelations(blockId: string, limit: number) { return this.raw.getInverseRelations(blockId, limit) }
   getRelated(blockId: string) { return this.raw.getRelated(blockId) }
   connectCandidates(from: string, query: string, limit: number) { return this.raw.connectCandidates(from, query, limit) }
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return this.raw.connectTrail(from, to, dismissed) }

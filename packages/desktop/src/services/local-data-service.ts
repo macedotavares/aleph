@@ -222,7 +222,8 @@ export interface LocalDataService {
   /** Replace a tag with another: the merge, one write; `recordReplaceTag` records it. */
   replaceTag(old: string, next: string): Promise<ReplacedTag>
   /** The named sections under a block's Properties: who points at it, by the field's name. */
-  getInverseRelations(blockId: string): Promise<InverseRelation[]>
+  /** The named sections pointing at a block, each with its first `limit` entries and its total (EA10). */
+  getInverseRelations(blockId: string, limit: number): Promise<InverseRelation[]>
   /** The blocks closest to a page in meaning that nothing ties to it (RB1). */
   getRelated(blockId: string): Promise<RelatedBlocks>
   /** Connect…'s picker: the blocks a question from `from` reaches by what you wrote, for what is typed. */
@@ -273,7 +274,6 @@ export interface LocalDataService {
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
   restoreBlock(blockId: string): Promise<void>
   /** The Trash view (TV1). Delete for good and Empty are not undoable. */
-  listTrashEntries(): Promise<TrashEntry[]>
   /** The Trash's entries from `start`, `count` of them, newest first, with how many it lists (EA10). */
   readTrashWindow(start: number, count: number): Promise<ListWindow<TrashEntry>>
   /**
@@ -296,7 +296,6 @@ export interface LocalDataService {
   getTagTask(tagId: string): Promise<TagTaskInfo>
   setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult>
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void>
-  getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   /** Windows of lists of entries (a tag's rows, a References section, a named section), each with its length (EA10). */
   readEntriesWindows(reads: EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>>
   searchTags(query: string): Promise<string[]>
@@ -515,7 +514,7 @@ class ElectronLocalDataService implements LocalDataService {
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
   replaceTag(old: string, next: string) { return ipc.replaceTag(old, next) }
-  getInverseRelations(blockId: string) { return ipc.getInverseRelations(blockId) }
+  getInverseRelations(blockId: string, limit: number) { return ipc.getInverseRelations(blockId, limit) }
   getRelated(blockId: string) { return ipc.getRelated(blockId) }
   connectCandidates(from: string, query: string, limit: number) { return ipc.connectCandidates(from, query, limit) }
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return ipc.connectTrail(from, to, dismissed) }
@@ -548,7 +547,6 @@ class ElectronLocalDataService implements LocalDataService {
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
   restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
-  listTrashEntries() { return ipc.listTrashEntries() }
   readTrashWindow(start: number, count: number) { return ipc.readTrashWindow(start, count) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) {
     reloadListeners.add(callback)
@@ -565,7 +563,6 @@ class ElectronLocalDataService implements LocalDataService {
   getTagTask(tagId: string) { return ipc.getTagTask(tagId) }
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return ipc.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return ipc.undoTagTask(tagId, receipt) }
-  getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
   readEntriesWindows(reads: EntriesWindowRead[]) { return ipc.readEntriesWindows(reads) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }

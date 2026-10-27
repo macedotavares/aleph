@@ -15,7 +15,7 @@ import {
   addTag,
   deleteTag,
   getBlockProperties,
-  getBlocksByTag,
+  readTaggedWindow,
   getMissingRequiredProps,
   getTagFieldIds,
   getTagUsage,
@@ -356,7 +356,7 @@ describe('a child\'s blocks are the parent\'s', () => {
 
   it('in "Tagged with this", once each, and in the tag\'s count', async () => {
     await withCtx(async (ctx) => {
-      expect(getBlocksByTag(ctx, 'task').map(e => e.block.content).sort()).toEqual([
+      expect(readTaggedWindow(ctx, 'task', 0, 200).rows.map(e => e.block.content).sort()).toEqual([
         'Area work',
         'Both',
         'Fix login',

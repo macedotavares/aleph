@@ -13,14 +13,17 @@ import { ReferenceSubsection, RememberUnder } from './ReferencesSection.js'
  */
 export function InverseRelationsSection({
   blockId,
+  atPage = false,
   onHoist,
   onNavigateAbsolute,
 }: {
   blockId: string
+  /** On the block's own page, where a long section scrolls through every entry (EA10); under a row, "Show more…" reads 500 more. */
+  atPage?: boolean
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }) {
-  const sections = useInverseRelations(blockId)
+  const { sections, more } = useInverseRelations(blockId)
   if (sections.length === 0) return null
   return (
     <RememberUnder.Provider value={`inverse:${blockId}`}>
@@ -34,8 +37,10 @@ export function InverseRelationsSection({
                 index={i}
                 title={section.name}
                 entries={section.entries}
-                total={section.entries.length}
+                total={section.total}
                 defaultExpanded
+                onLoadMore={more}
+                windowed={atPage ? { list: { kind: 'named', blockId, name: section.name }, topics: [`inverse:${blockId}`, `references:${blockId}`] } : undefined}
                 onHoist={onHoist}
                 onNavigateAbsolute={onNavigateAbsolute}
               />

@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock, getBlockProperties } from './blocks.js'
 import { countBlockMentions, createPlacement, getBlockReferences, getChildren } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
-import { deleteForGood, emptyTrash, listTrashEntries } from './trash-view.js'
+import { deleteForGood, emptyTrash, readTrashWindow } from './trash-view.js'
 import { setAssetWidth } from './asset-widths.js'
 import { pruneWorkspaceIndexes } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
@@ -80,7 +80,7 @@ describe('the Trash view', () => {
     expect(held(s, NOTE)).toBe(true)
     expect(held(s, CHILD)).toBe(true)
 
-    const entries = listTrashEntries(ctx)
+    const entries = readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
     expect(entries).toHaveLength(1)
     expect(entries[0]!.ids).toEqual([NOTE])
     expect(entries[0]!.entry.block.content).toBe('A note worth keeping')
@@ -105,13 +105,13 @@ describe('the Trash view', () => {
     s.flush()
     s = relaunch()
     const ctx = s.getCtx()!
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([OTHER, NOTE])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([OTHER, NOTE])
     deleteForGood(ctx, [NOTE])
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([OTHER])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([OTHER])
     expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id IN (?, ?)').get(NOTE, CHILD)).toBeUndefined()
     expect(ctx.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([OTHER])
     emptyTrash(ctx)
-    expect(listTrashEntries(ctx)).toEqual([])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows).toEqual([])
     s.flush()
     expect(readFileSync(trashFile(), 'utf8')).toBe('')
   })
@@ -134,7 +134,7 @@ describe('the Trash view', () => {
     insert.run('ae000000-0000-4000-a000-000000000077', Date.now())
     insert.run('ae000000-0000-4000-a000-000000000099', Date.now())
     trashBlock(ctx, OTHER)
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([OTHER])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([OTHER])
     s = relaunch()
     ctx = s.getCtx()!
     expect(ctx.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([OTHER])
@@ -169,10 +169,10 @@ describe('the Trash view', () => {
     expect(readFileSync(trashFile(), 'utf8')).toContain(`[[ref:${NOTE}]`)
     s = relaunch()
     ctx = s.getCtx()!
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([holder.block.id])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([holder.block.id])
     expect(getChildren(ctx, holder.block.id).map(c => c.block.id)).toEqual([NOTE])
     emptyTrash(ctx)
-    expect(listTrashEntries(ctx)).toEqual([])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows).toEqual([])
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
     s.flush()
     const text = readFileSync(org, 'utf8')
@@ -192,12 +192,12 @@ describe('the Trash view', () => {
     pruneWorkspaceIndexes(join(root, 'app'), [])
     s = start()
     const ctx = s.getCtx()!
-    expect(listTrashEntries(ctx).map(e => e.ids[0]).sort()).toEqual([NOTE, OTHER])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0]).sort()).toEqual([NOTE, OTHER])
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
     restoreBlock(ctx, NOTE)
     emptyTrash(ctx)
     s.flush()
-    expect(listTrashEntries(ctx)).toEqual([])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows).toEqual([])
     const text = readFileSync(org, 'utf8')
     expect(text).toContain(`:ID: ${NOTE}`)
     expect(text).toContain(`:ID: ${CHILD}`)
@@ -234,7 +234,7 @@ describe('the Trash view', () => {
     trashBlock(ctx, empty.block.id)
     trashBlock(ctx, a.block.id)
     trashBlock(ctx, b.block.id)
-    const entries = listTrashEntries(ctx)
+    const entries = readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
     expect(entries).toHaveLength(1)
     expect(entries[0]!.ids.sort()).toEqual([a.block.id, b.block.id].sort())
   })
@@ -245,11 +245,11 @@ describe('the Trash view', () => {
     // CHILD goes first, then NOTE above it: CHILD is NOTE's, listed under it.
     trashBlock(ctx, CHILD)
     trashBlock(ctx, NOTE)
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([NOTE])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([NOTE])
     // A row under OTHER, which lives on: an entry of its own.
     const under = createBlock(ctx, 'under another', null, OTHER, 'a0')
     trashBlock(ctx, under.block.id)
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([under.block.id, NOTE])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([under.block.id, NOTE])
   })
 
   // 2026-10-22: deleting a tag put two fields it bound in the trash, listed
@@ -263,7 +263,7 @@ describe('the Trash view', () => {
     createPlacement(ctx, field.block.id, tags.block.id, 'a0', true)
     trashBlock(ctx, field.block.id)
     trashBlock(ctx, tags.block.id)
-    expect(listTrashEntries(ctx).map(e => e.ids[0])).toEqual([tags.block.id, field.block.id])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([tags.block.id, field.block.id])
   })
 
   // 2026-10-22: deleting a tag put the fields its Fields bound in the trash.
@@ -289,7 +289,7 @@ describe('the Trash view', () => {
     expect(kept()).toEqual(['Ana'])
     s = relaunch()
     ctx = s.getCtx()!
-    expect(listTrashEntries(ctx).map(e => e.entry.block.content)).toEqual(['gone'])
+    expect(readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.entry.block.content)).toEqual(['gone'])
     expect(bound()).toEqual(['kept'])
     expect(kept()).toEqual(['Ana'])
     expect(readFileSync(org, 'utf8')).toContain(`:ID: ${field.id}`)

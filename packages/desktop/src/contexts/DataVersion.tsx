@@ -68,6 +68,12 @@ export interface ListOptions {
   whole?: boolean
 }
 
+/** Rows read around a row wanted on screen in a long list (`readAround`): a screen and margins. */
+const READ_AROUND = 200
+
+/** What a read around a wanted row found (`readAround`). */
+export type RowAround = 'held' | 'landed' | 'absent' | 'moving'
+
 /** Rows asked of a list read whole: past any list's length. */
 const WHOLE_LIST = Number.MAX_SAFE_INTEGER
 
@@ -160,6 +166,15 @@ interface DataVersionContextValue {
    * they land, with no row travelling.
    */
   extendList: (parentKey: string, lo: number, hi: number, keep: ReadonlyArray<readonly [number, number]>) => Promise<void>
+  /**
+   * A row of a long list no window holds, wanted on screen (a focus, a
+   * reveal): the rows around it are read, by its block, and held with the
+   * rest (EA10, §4). `held` when a window holds it already, `landed` once
+   * read, `absent` when the list has no row of it, `moving` when the list
+   * changed while it was read: its own landing is on its way, and a row
+   * still missing after it is asked for again.
+   */
+  readAround: (parentKey: string, blockId: string) => Promise<RowAround>
   /**
    * A list of entries on screen says which blocks it shows, which lists it
    * read and which nodes its entries link to (References, a tag's page, the
@@ -385,6 +400,7 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   registerChildrenList: () => () => {},
   showChildren: () => {},
   extendList: () => Promise.resolve(),
+  readAround: () => Promise.resolve('absent'),
   showBlocks: () => () => {},
   isArriving: () => false,
   isLeaving: () => false,
@@ -1409,6 +1425,26 @@ export function DataVersionProvider({
     [],
   )
 
+  const readAround = useCallback(async (parentKey: string, blockId: string): Promise<RowAround> => {
+    const held = shownRows.current.get(parentKey)
+    if (held === undefined || !mountedLists.current.has(parentKey)) return 'absent'
+    if (held.rows.some((row) => row.block.id === blockId)) return 'held'
+    const version = getVersion(CHILDREN_PREFIX + parentKey)
+    const opts = optsOf(parentKey)
+    const [window] = await fetchRef.current([
+      { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}) },
+    ])
+    if (window === undefined || !window.rows.some((row) => row.block.id === blockId)) return 'absent'
+    // The list changed meanwhile, or since the window read it (a row an
+    // Enter made, before its change set lands): landed now, the window would
+    // stand for the whole list, and the rows the view holds would go. Its own
+    // landing reads it where it stands.
+    const now = shownRows.current.get(parentKey)
+    if (now !== held || getVersion(CHILDREN_PREFIX + parentKey) !== version || window.length !== held.length) return 'moving'
+    landLists([parentKey], [withWindows(held, [window])], [CHILDREN_PREFIX + parentKey], undefined, { global: false, travel: false, still: [], swapped: [] }, historyScope())
+    return 'landed'
+  }, [getVersion, landLists, optsOf])
+
   // The reads a long list's view asks for, one in flight a list (EA10),
   // and the promise each ask waits on: settled once the list holds what the
   // last ask wanted.
@@ -1482,6 +1518,7 @@ export function DataVersionProvider({
       registerChildrenList,
       showChildren,
       extendList,
+      readAround,
       showBlocks,
       isArriving,
       isLeaving,

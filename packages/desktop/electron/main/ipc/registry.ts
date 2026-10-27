@@ -132,7 +132,6 @@ export const HANDLERS: Record<string, Handler> = {
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
-  get_blocks_by_tag: (c, x) => blocks.getBlocksByTag(c, a(x, 'tag')),
   read_entries_windows: (c, x) => entriesWindow.readEntriesWindows(c, a(x, 'reads')),
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
   get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
@@ -149,7 +148,7 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
   // The named sections under a block's Properties (inverse relations).
-  get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId')),
+  get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId'), a(x, 'limit')),
   get_related: (c, x) => related.getRelated(c, a(x, 'blockId')),
   connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to'), TRAIL_CONFIG.meaning, a<string[][]>(x, 'dismissed')),
   connect_candidates: (c, x) => trailCandidates.connectCandidates(c, a(x, 'from'), a(x, 'query'), a(x, 'limit')),
@@ -264,7 +263,6 @@ export const HANDLERS: Record<string, Handler> = {
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
   restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
   // The Trash view (TV1): what the trash holds, from the index (EA4).
-  list_trash_entries: c => trashView.listTrashEntries(c),
   read_trash_window: (c, x) => trashView.readTrashWindow(c, a(x, 'start'), a(x, 'count')),
   delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
   empty_trash: c => trashView.emptyTrash(c),

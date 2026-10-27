@@ -42,7 +42,7 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
   const how = `${orphansOnly ? 'orphans' : ''}${whole ? 'whole' : ''}`
   const readOptions = useMemo(() => (orphansOnly || whole ? { ...(orphansOnly ? { orphansOnly } : {}), ...(whole ? { whole } : {}) } : undefined), [orphansOnly, whole])
   const version = useTopicVersion(enabled ? `children:${key}` : IDLE_TOPIC)
-  const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing, readList, extendList } = useContext(DataVersionContext)
+  const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing, readList, extendList, readAround } = useContext(DataVersionContext)
   // Items are tagged with the parentId they belong to so a render where
   // `parentId` has just changed doesn't leak the previous parent's
   // children for one frame. That stale frame caused the hoist morph to
@@ -108,7 +108,9 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
     (lo: number, hi: number, keep: ReadonlyArray<readonly [number, number]>) => extendList(key, lo, hi, keep),
     [key, extendList],
   )
-  return { items, loading: enabled && !isCurrent, held, want }
+  // A row of it no window holds, wanted on screen: the rows around it read.
+  const readRowAround = useCallback((blockId: string) => readAround(key, blockId), [key, readAround])
+  return { items, loading: enabled && !isCurrent, held, want, readAround: readRowAround }
 }
 
 /**

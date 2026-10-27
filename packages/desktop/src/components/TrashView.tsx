@@ -1,11 +1,13 @@
 import { RowList } from "../contexts/RowsModelContext.js";
 import { RANK } from "../lib/visible-rows.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { DAY_NAMES, MONTH_NAMES, type TrashEntry } from "@aleph/shared";
 import { localDataService } from "../services/local-data-service.js";
-import { useDataVersion, useShowBlocks, useTopicVersion } from "../contexts/DataVersion.js";
+import { useDataVersion, useShowBlocks } from "../contexts/DataVersion.js";
 import { TRASH_TOPIC } from "../services/data-version-bridge.js";
-import { useShownCheck } from "../lib/shown-check.js";
+import { useListWindow } from "../hooks/useListWindow.js";
+import { READ_PAST_VIEW } from "../lib/row-window.js";
+import { RowWindow } from "./outliner/RowWindow.js";
 import {
   seenPathFrom,
   useNavigationContext,
@@ -25,7 +27,9 @@ import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 // when it went on the line above it; its rows open under it, read-only as
 // it is (the shell's `readOnly`), to see what you are deleting. Restore
 // puts it back where it was, one undo step; Delete for good, and Empty
-// trash, ask first. The empty words wait for the list.
+// trash, ask first. The empty words wait for the list. It scrolls through
+// every entry by window (EA10, docs/plans/ea10-long-lists-by-window.md, §5):
+// the entries around the view are read as it reaches them.
 
 /** "today at 14:32", "yesterday at 9:05", "Friday, 2 October". */
 function whenTrashed(at: number): string {
@@ -42,28 +46,23 @@ function whenTrashed(at: number): string {
   return `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}${year}`;
 }
 
+/** The Trash's windows, read together. */
+const readTrash = (windows: ReadonlyArray<readonly [number, number]>) =>
+  Promise.all(windows.map(([start, count]) => localDataService.readTrashWindow(start, count)));
+
+const TRASH_TOPICS = [TRASH_TOPIC];
+
 export function TrashView() {
-  const [entries, setEntries] = useState<TrashEntry[] | null>(null);
   const [asking, setAsking] = useState<{ ids: string[]; all: boolean } | null>(
     null,
   );
   const { bump } = useDataVersion();
   // What goes in or out of the trash lands its list, and an entry's block
   // changed or moved its row (EA6).
-  const version = useTopicVersion(TRASH_TOPIC);
+  const held = useListWindow<TrashEntry>("trash", readTrash, TRASH_TOPICS, null, "the trash");
+  const entries = useMemo(() => held.held.map(([, t]) => t), [held.held]);
   const { navigateToBlock } = useNavigationContext();
-
-  useEffect(() => {
-    let cancelled = false;
-    void localDataService.listTrashEntries().then((e) => {
-      if (!cancelled) setEntries(e);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [version]);
-  useShowBlocks(TRASH_TOPIC, entries?.map((e) => e.entry.block.id) ?? []);
-  useShownCheck(entries === null ? null : "the trash", () => localDataService.listTrashEntries(), entries);
+  useShowBlocks(TRASH_TOPIC, entries.map((e) => e.entry.block.id));
 
   const restore = useCallback(
     async (id: string) => {
@@ -81,11 +80,89 @@ export function TrashView() {
     bump();
   }, [asking, bump]);
 
+  /** An entry: where it was and when it went, its actions, and its row. */
+  const renderEntry = (t: TrashEntry) => (
+  <div key={t.ids[0]} className="references-entry trash-entry">
+    {/* Where it was, folding before it reaches when it went; the
+        two actions after, shown while the entry is pointed at or
+        holds focus. The row below keeps an outline row's width. */}
+    <div className="trash-entry-line">
+      <EntryPath
+        ancestors={t.entry.ancestors}
+        onNavigate={(index) => {
+          const target = t.entry.ancestors[index];
+          if (!target) return;
+          const path = t.entry.ancestors
+            .slice(0, index)
+            .map((a) => a.blockId);
+          navigateToBlock(
+            target.blockId,
+            path,
+            seenPathFrom(path),
+            "reference",
+          );
+        }}
+      />
+      <span className="trash-entry-when">
+        {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
+        {whenTrashed(t.trashedAt)}
+      </span>
+      <button
+        type="button"
+        className="btn btn--ghost btn--icon trash-entry-action"
+        aria-label="Restore"
+        title="Restore"
+        onClick={() => void restore(t.ids[0]!)}
+      >
+        <Icon name="arrow_undo" size={16} />
+      </button>
+      <button
+        type="button"
+        className="btn btn--ghost btn--icon trash-entry-action"
+        aria-label="Delete for good"
+        title="Delete for good…"
+        onClick={() => setAsking({ ids: t.ids, all: false })}
+      >
+        <Icon name="delete" size={16} />
+      </button>
+    </div>
+    <div className="references-entry-row">
+      <OutlineItem
+        item={t.entry}
+        parentBlockId={t.entry.placement.parentId ?? ""}
+        grandparentBlockId={null}
+        siblings={[]}
+        selfIndex={0}
+        ancestorIds={t.entry.ancestors.map((a) => a.blockId)}
+        onHoist={() => {}}
+        disableMorph
+        decorationOverrides={{
+          ...listingRow({ editors: false }),
+          hoistable: false,
+          // Its rows, and nothing else under it: what you are
+          // deleting, read-only as the entry is.
+          belowSlots: ["children"],
+        }}
+        menuExtras={[
+          {
+            label: "Restore",
+            onSelect: () => void restore(t.ids[0]!),
+          },
+          {
+            label: "Delete for good…",
+            onSelect: () => setAsking({ ids: t.ids, all: false }),
+          },
+        ]}
+      />
+    </div>
+  </div>
+  );
+
   return (
     <div className="trash-view">
       <div className="trash-header">
         <div className="section-title">Trash</div>
-        {entries !== null && entries.length > 0 && (
+        {held.length > 0 && (
           <button
             type="button"
             className="btn"
@@ -95,7 +172,7 @@ export function TrashView() {
           </button>
         )}
       </div>
-      {entries !== null && entries.length === 0 && (
+      {held.loaded && held.length === 0 && (
         <div className="trash-empty">The trash is empty.</div>
       )}
       {/* The rows need an outline's providers; children start folded. */}
@@ -106,84 +183,19 @@ export function TrashView() {
         className="outliner trash-outline"
       >
         <ExpansionDepthBoundary>
-          {/* The entries' rows, in order, for the shell's visible-rows model. */}
-          <RowList rank={[RANK.children]} keys={(entries ?? []).map((t) => t.entry.placement.id)} />
-          {entries?.map((t) => (
-            <div key={t.ids[0]} className="references-entry trash-entry">
-              {/* Where it was, folding before it reaches when it went; the
-                  two actions after, shown while the entry is pointed at or
-                  holds focus. The row below keeps an outline row's width. */}
-              <div className="trash-entry-line">
-                <EntryPath
-                  ancestors={t.entry.ancestors}
-                  onNavigate={(index) => {
-                    const target = t.entry.ancestors[index];
-                    if (!target) return;
-                    const path = t.entry.ancestors
-                      .slice(0, index)
-                      .map((a) => a.blockId);
-                    navigateToBlock(
-                      target.blockId,
-                      path,
-                      seenPathFrom(path),
-                      "reference",
-                    );
-                  }}
-                />
-                <span className="trash-entry-when">
-                  {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
-                  {whenTrashed(t.trashedAt)}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--icon trash-entry-action"
-                  aria-label="Restore"
-                  title="Restore"
-                  onClick={() => void restore(t.ids[0]!)}
-                >
-                  <Icon name="arrow_undo" size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--icon trash-entry-action"
-                  aria-label="Delete for good"
-                  title="Delete for good…"
-                  onClick={() => setAsking({ ids: t.ids, all: false })}
-                >
-                  <Icon name="delete" size={16} />
-                </button>
-              </div>
-              <div className="references-entry-row">
-                <OutlineItem
-                  item={t.entry}
-                  parentBlockId={t.entry.placement.parentId ?? ""}
-                  grandparentBlockId={null}
-                  siblings={[]}
-                  selfIndex={0}
-                  ancestorIds={t.entry.ancestors.map((a) => a.blockId)}
-                  onHoist={() => {}}
-                  disableMorph
-                  decorationOverrides={{
-                    ...listingRow({ editors: false }),
-                    hoistable: false,
-                    // Its rows, and nothing else under it: what you are
-                    // deleting, read-only as the entry is.
-                    belowSlots: ["children"],
-                  }}
-                  menuExtras={[
-                    {
-                      label: "Restore",
-                      onSelect: () => void restore(t.ids[0]!),
-                    },
-                    {
-                      label: "Delete for good…",
-                      onSelect: () => setAsking({ ids: t.ids, all: false }),
-                    },
-                  ]}
-                />
-              </div>
-            </div>
-          ))}
+          {/* The entries held, in order, for the shell's visible-rows model. */}
+          <RowList rank={[RANK.children]} keys={entries.map((t) => t.entry.placement.id)} />
+          <RowWindow
+            count={held.length}
+            keyAt={(i) => held.at(i)?.entry.placement.id ?? `gap:${i}`}
+            indexOfKey={(key) => held.held.find(([, t]) => t.entry.placement.id === key)?.[0] ?? -1}
+            indexOfBlock={(blockId) => held.held.find(([, t]) => t.entry.block.id === blockId)?.[0] ?? -1}
+            onShown={(lo, hi) => held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW)}
+            render={(i) => {
+              const t = held.at(i);
+              return t === undefined ? <div className="outline-window-gap" /> : renderEntry(t);
+            }}
+          />
         </ExpansionDepthBoundary>
       </OutlinerShell>
       {asking !== null && (

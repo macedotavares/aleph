@@ -17,7 +17,7 @@ import { loadWorkspace } from './org-sync/load.js'
 import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import { trashBlock } from './services/trash.js'
-import { listTrashEntries } from './services/trash-view.js'
+import { readTrashWindow } from './services/trash-view.js'
 import { readRecords } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE, TrashFile, joinTrash, trashToLoad, writeTrashFile } from './workspace-trash.js'
@@ -206,7 +206,7 @@ describe('in a session', () => {
     writeFileSync(tmp, without)
     renameSync(tmp, org())
     await until(() => s.getCtx()!.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(B) !== undefined)
-    expect(listTrashEntries(s.getCtx()!).map(e => e.ids[0])).toEqual([B])
+    expect(readTrashWindow(s.getCtx()!, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([B])
     expect(readFileSync(trashIn(), 'utf8')).toContain(`:ID: ${B}`)
   })
 
@@ -219,7 +219,7 @@ describe('in a session', () => {
     writeFileSync(org(), readFileSync(org(), 'utf8').replace('*** B\n', '*** B, edited in Emacs\n'))
     await until(() => s.getCtx()!.db.prepare("SELECT 1 FROM blocks WHERE content = 'B, edited in Emacs'").get() !== undefined)
     await until(() => existsSync(trashIn()) && readFileSync(trashIn(), 'utf8').includes(`:ID: ${A}`))
-    expect(listTrashEntries(s.getCtx()!).map(e => e.ids[0])).toEqual([A])
+    expect(readTrashWindow(s.getCtx()!, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids[0])).toEqual([A])
     expect(readFileSync(org(), 'utf8')).not.toContain(`:ID: ${A}`)
   })
 

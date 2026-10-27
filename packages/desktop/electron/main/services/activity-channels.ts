@@ -181,7 +181,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   search_blocks: READ,
   recent_blocks: READ,
   find_property_owner: READ,
-  get_blocks_by_tag: READ,
   read_trash_window: READ,
   read_entries_windows: READ,
   search_tags: READ,
@@ -295,7 +294,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- trash ----------------------------------------------------------------
   trash_block: on('blockId'),
   restore_block: on('blockId'),
-  list_trash_entries: UPKEEP,
   delete_for_good: about(x => ({ ids: x['ids'] })),
   empty_trash: about(() => ({})),
   is_block_trashed: READ,

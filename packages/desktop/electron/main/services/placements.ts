@@ -236,7 +236,7 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
 /**
  * For each tag block among `blockIds` (placed directly under Tags), how many
  * live blocks carry the tag or a tag that extends it (T7): the "Tagged with
- * this" section of its References (`getBlocksByTag`), which a reference
+ * this" section of its References (`readTaggedWindow`), which a reference
  * count takes in so the tag's row shows it. Other blocks are absent. The
  * counts are kept as they change (EA8, `kept-counts.ts`), where each read
  * counted every carrier: 42 ms for the Tags page's list at 100,000 blocks.
