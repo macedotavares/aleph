@@ -117,34 +117,70 @@ ${drawer('cr000000-0000-4000-a000-000000000004')}`)
     const read = () => editor.evaluate((el) => {
       const links = [...el.querySelectorAll<HTMLElement>('.inline-link')]
       return links.map((a) => {
-        const after = getComputedStyle(a, '::after')
-        const range = document.createRange()
-        range.selectNodeContents(a)
+        const style = getComputedStyle(a)
         return {
           text: a.textContent,
-          content: after.content,
-          mask: after.maskImage.includes('svg'),
-          // The line is the link's border: it spans the text alone.
+          mask: style.maskImage.includes('svg'),
+          // The line is the link's border, and its mask shows it up to the
+          // mark's room, its end border: over the text alone.
           lineWidth: a.getBoundingClientRect().width,
           textWidth: [...a.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).reduce((w, n) => {
             const r = document.createRange()
             r.selectNodeContents(n)
             return w + r.getBoundingClientRect().width
           }, 0),
-          room: parseFloat(getComputedStyle(a).marginRight),
+          room: parseFloat(style.borderRightWidth),
         }
       })
     })
     const [clip, plain] = await read()
     expect(clip!.text).toBe('a passage worth keeping')
-    expect(clip!.content).toBe('""')
     expect(clip!.mask).toBe(true)
-    expect(Math.abs(clip!.lineWidth - clip!.textWidth)).toBeLessThanOrEqual(1)
+    expect(Math.abs(clip!.lineWidth - clip!.room - clip!.textWidth)).toBeLessThanOrEqual(1)
     expect(clip!.room).toBeGreaterThan(8)
-    expect(plain!.content).toBe('none')
+    expect(plain!.mask).toBe(false)
     expect(plain!.room).toBe(0)
     // The row saves the link alone: no mark in its text.
     await expect(editor).toHaveText('see a passage worth keeping beside plain node')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a link to a clipping keeps its quote mark beside its last letter, wherever the row wraps', async () => {
+  // Filed 2026-10-27 with the web link's mark: the quote mark was a box
+  // after the text, which a line can break before (13 of these widths).
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Quote [[id:cr000000-0000-4000-a000-000000000011][a passage worth keeping]] after
+${drawer('cr000000-0000-4000-a000-000000000012')}*** a passage worth keeping
+${drawer('cr000000-0000-4000-a000-000000000011', ':KIND: quote\n:NOTER_PAGE: 3\n')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const link = page.locator('.inline-link[data-clipping]')
+    await expect(link).toHaveCount(1)
+    // Each width the row can take: the widths where the link's last box
+    // (its end, mark and all) is on a later line than its last letter, or
+    // reaches past the row.
+    const astray = await link.evaluate((a) => {
+      const editor = a.closest<HTMLElement>('.block-editor-input')!
+      const text = [...a.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE).pop()!
+      const out: number[] = []
+      editor.style.flex = '0 0 auto'
+      for (let w = 120; w <= 640; w++) {
+        editor.style.width = `${w}px`
+        const letter = document.createRange()
+        letter.setStart(text, text.length - 1)
+        letter.setEnd(text, text.length)
+        const l = letter.getBoundingClientRect()
+        const rects = a.getClientRects()
+        const last = rects[rects.length - 1]!
+        if (last.top > l.top + l.height / 2 || last.right > editor.getBoundingClientRect().right + 0.5) out.push(w)
+      }
+      return out
+    })
+    expect(astray).toEqual([])
   } finally {
     await ws.close()
   }
