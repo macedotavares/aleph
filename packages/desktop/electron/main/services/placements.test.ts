@@ -1,13 +1,10 @@
-// The placements module carries no Rust tests. These two cover the paths
-// where a wrong answer is silent rather than loud:
+// The placements module carries no Rust tests. These cover the paths
+// where a wrong answer makes no sound:
 //
 //  - `pickCanonicalPlacement` decides which copy of a multi-placed block
 //    receives the full body when the org file is written. Get the ordering
 //    wrong and every save rewrites the file structure with no user-visible
 //    cause.
-//  - `isWholeWordMatch` gates the unlinked-mentions scan. Its boundary rule
-//    is byte/code-unit level, so non-ASCII content is exactly where a
-//    plausible-looking rewrite would start reporting the wrong answer.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -22,7 +19,6 @@ import {
   convertToClone,
   getChildren,
   getChildUnder,
-  isWholeWordMatch,
   movePlacement,
   pickCanonicalPlacement,
   stripOrgLinks,
@@ -130,52 +126,6 @@ describe('canonicalParents', () => {
     expect(bulk.get('lib')).toBe(LIBRARY_BLOCK_ID)
     expect(bulk.get('old')).toBe('h1')
     expect(bulk.get('tie')).toBe('h1')
-  })
-})
-
-describe('isWholeWordMatch', () => {
-  it('matches a standalone word and rejects a substring', () => {
-    expect(isWholeWordMatch('the cat sat', 'cat')).toBe(true)
-    expect(isWholeWordMatch('concatenate', 'cat')).toBe(false)
-  })
-
-  it('is case-insensitive', () => {
-    expect(isWholeWordMatch('The CAT sat', 'cat')).toBe(true)
-  })
-
-  it('treats string edges as boundaries', () => {
-    expect(isWholeWordMatch('cat', 'cat')).toBe(true)
-    expect(isWholeWordMatch('cat sat', 'cat')).toBe(true)
-    expect(isWholeWordMatch('sat cat', 'cat')).toBe(true)
-  })
-
-  it('never matches an empty needle', () => {
-    expect(isWholeWordMatch('anything', '')).toBe(false)
-  })
-
-  it('keeps scanning past a rejected occurrence', () => {
-    // First hit is inside "concatenated"; the second is a real word.
-    expect(isWholeWordMatch('concatenated cat', 'cat')).toBe(true)
-  })
-
-  it('counts punctuation and whitespace as boundaries', () => {
-    expect(isWholeWordMatch('a "cat", really', 'cat')).toBe(true)
-    expect(isWholeWordMatch('cat-like', 'cat')).toBe(true)
-    expect(isWholeWordMatch('cat9', 'cat')).toBe(false)
-    expect(isWholeWordMatch('9cat', 'cat')).toBe(false)
-  })
-
-  it('counts non-ASCII characters as boundaries', () => {
-    // Only ASCII alphanumerics block a match, so an accented neighbour or
-    // an adjacent CJK character reads as a word edge.
-    expect(isWholeWordMatch('un café noir', 'café')).toBe(true)
-    expect(isWholeWordMatch('прогулка кот дом', 'кот')).toBe(true)
-    expect(isWholeWordMatch('設計は本日締切', '本日')).toBe(true)
-  })
-
-  it('matches a multi-word needle', () => {
-    expect(isWholeWordMatch('read the Design Review notes', 'design review')).toBe(true)
-    expect(isWholeWordMatch('predesign reviewer', 'design review')).toBe(false)
   })
 })
 

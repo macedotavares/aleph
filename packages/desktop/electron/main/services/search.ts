@@ -4,12 +4,13 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts, typedWords } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, ftsWords, pathParentId } from './placements.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, pathParentId } from './placements.js'
+import { inOrderQuery, matchQuery } from './search-match.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
@@ -667,15 +668,9 @@ function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: Meanin
     case 'relation':
       return relationCandidates(node.relation, node.target, node.depth)
     case 'text': {
-      const trimmed = node.text.trim()
-      if (node.exact === true || trimmed === '') return null
-      const words = ftsWords(trimmed)
-      return {
-        sql:
-          'SELECT b.id AS id FROM blocks b WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) ' +
-          'UNION SELECT b.id FROM blocks b WHERE b.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)',
-        params: [words, words],
-      }
+      const match = textMatch(node.text, node.exact === true)
+      if (match === null) return null
+      return { sql: 'SELECT b.id AS id FROM blocks b WHERE b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?)', params: [match] }
     }
     case 'task':
       return {
@@ -781,30 +776,33 @@ function relationCandidates(relation: SearchRelation, target: string, depth?: nu
 /** The blocks whose text links to the bound one. Binds one `?`. */
 const LINKING_SQL = "SELECT source_id AS id FROM block_links WHERE target = ? AND kind = 'id' AND source_kind = 'block'"
 
+/** What a search node reads (S5, The rule 3): a row's text, its other names and its note. */
+const TEXT_CLAUSE_SCOPE = 'text names note' as const
+
 /**
- * The Text clause: the text, or the note under it (Miguel's answer of
- * 2026-10-08: as Cmd+F's Matches reads notes, spec §6.7). "contains"
- * matches every word as a prefix in either, through the pickers' word
- * index and the notes' own (V45); "contains exactly" the phrase.
+ * The Text clause's match by the search rule (S5,
+ * docs/plans/s5-one-search.md): "contains" holds every word typed, each a
+ * beginning or one of its forms, in any order; "contains exactly" the words
+ * in that order, each whole. Both read the text, its other names and the
+ * note under it (Miguel's answer of 2026-10-08: as Cmd+F reads notes, spec
+ * §6.7), accents and case aside, and neither takes a typo, so a saved
+ * search lists the same rows tomorrow. Null for a text with no word.
  */
+function textMatch(text: string, exact: boolean): string | null {
+  const typed = typedWords(text)
+  return exact ? inOrderQuery(typed.words, TEXT_CLAUSE_SCOPE) : matchQuery(typed, TEXT_CLAUSE_SCOPE)
+}
+
+/** The Text clause, by the one full-text index (`textMatch`). */
 function textSql(text: string, exact: boolean, params: string[]): string {
-  const trimmed = text.trim()
-  if (trimmed === '') return '1=0'
-  if (exact) {
-    const like = `%${trimmed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-    params.push(like, like)
-    return "(b.content LIKE ? ESCAPE '\\' OR b.note LIKE ? ESCAPE '\\')"
-  }
+  const match = textMatch(text, exact)
+  if (match === null) return '1=0'
   // One list of the rows the words match, for each statement. Asked a row
   // at a time, the index expands each word's prefix again for every row: a
   // whole run of "de" took 6.7 s at 100k blocks, where the list takes 80 ms
   // (P5, docs/plans/p5-every-search-node-kept.md).
-  const words = ftsWords(trimmed)
-  params.push(words, words)
-  return (
-    '(b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)' +
-    ' OR b.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?))'
-  )
+  params.push(match)
+  return 'b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?)'
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

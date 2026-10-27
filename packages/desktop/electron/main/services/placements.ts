@@ -19,6 +19,8 @@ import {
   QUOTE_KIND,
   noterPage,
   inverseSectionName,
+  holdsInOrder,
+  searchWords,
 } from '@aleph/shared'
 import type {
   AncestorEntry,
@@ -38,6 +40,8 @@ import type {
 import { DAYS_BLOCK_ID, FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { searchText } from '../db/search-words.js'
+import { ftsQuote } from './search-match.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { isCodeBlock, notCode } from './code-blocks.js'
 import { tagCarrierCounts } from './kept-counts.js'
@@ -150,23 +154,6 @@ const TAG_SEPARATOR = '\u001f'
 
 function splitTags(csv: string | null): string[] {
   return csv === null ? [] : csv.split(TAG_SEPARATOR)
-}
-
-/** FTS5 phrase-quotes a value so it matches literally rather than as a query. */
-export function ftsPhrase(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`
-}
-
-/**
- * Every word typed, each a prefix, in any order: how a search node's
- * "contains" and the pickers match the word indexes.
- */
-export function ftsWords(text: string): string {
-  return text
-    .split(/\s+/)
-    .filter((w) => w !== '')
-    .map((w) => `${ftsPhrase(w)}*`)
-    .join(' ')
 }
 
 // --- mention counting ------------------------------------------------------
@@ -1650,44 +1637,6 @@ export function pickCanonicalPlacement(ctx: Ctx, blockId: string): Placement | n
   })
 }
 
-function isAsciiAlphanumeric(code: number): boolean {
-  return (
-    (code >= 0x30 && code <= 0x39) ||
-    (code >= 0x41 && code <= 0x5a) ||
-    (code >= 0x61 && code <= 0x7a)
-  )
-}
-
-/**
- * Case-insensitive whole-word match. Returns true if `needle` appears in
- * `haystack` bounded by non-alphanumeric characters (or string edges).
- *
- * The boundary test asks only whether the adjacent code unit is ASCII
- * alphanumeric. Every character outside ASCII fails that test and therefore
- * counts as a boundary, which is what makes "café" match inside "un café."
- * and what keeps CJK text — where there are no spaces to rely on — matching
- * at all.
- */
-export function isWholeWordMatch(haystack: string, needle: string): boolean {
-  const h = haystack.toLowerCase()
-  const n = needle.toLowerCase()
-  if (n.length === 0) {
-    return false
-  }
-  let start = 0
-  for (;;) {
-    const abs = h.indexOf(n, start)
-    if (abs === -1) return false
-    const end = abs + n.length
-    const beforeOk = abs === 0 || !isAsciiAlphanumeric(h.charCodeAt(abs - 1))
-    const afterOk = end >= h.length || !isAsciiAlphanumeric(h.charCodeAt(end))
-    if (beforeOk && afterOk) {
-      return true
-    }
-    start = abs + 1
-  }
-}
-
 /**
  * Where the path above a listed node starts: its placement's parent, unless
  * that is the node's Library entry or its pin, which are no place
@@ -2344,18 +2293,19 @@ export function mentionsUnlinked(ctx: Ctx, blockId: string, ids: readonly string
   if (ids.length === 0) return false
   if (ids.includes(blockId)) return true
   if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return false
-  const names = nodeNames(ctx.db, blockId).filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
-  if (names.length === 0) return false
+  const match = mentionMatch(ctx, blockId)
+  if (match === null) return false
   const linkedMarker = `[[id:${blockId}]`
   const rows = statement(
     ctx.db,
     `SELECT b.content FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND ${notCode('b')}`,
     { pluck: true },
   ).all(JSON.stringify(ids)) as string[]
+  // The rule the list's query asks of the index, asked of each row's text.
   return rows.some((content) => {
     if (content.includes(linkedMarker)) return false
-    const plain = stripOrgLinks(content)
-    return names.some((name) => isWholeWordMatch(plain, name))
+    const words = searchText(content, null).split(' ')
+    return match.names.some((name) => holdsInOrder(words, name))
   })
 }
 
@@ -2389,40 +2339,49 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): string[] {
   requireRow(pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId))
   // Each must be >= 4 bytes. Measured in UTF-8 bytes, not characters, so a
   // two-character CJK title clears the bar exactly as it did before.
-  const names = nodeNames(ctx.db, blockId).filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
-  if (names.length === 0) return []
+  const match = mentionMatch(ctx, blockId)
+  if (match === null) return []
 
-  // 2. FTS5 search for any of them. A field's name is schema, never a
-  // mention of a node: a definition named "pessoas" came in once per place
-  // it has (under Properties, and its binding in each tag's Fields) as an
-  // unlinked mention of "Pessoas".
-  const ftsQuery = names.map(ftsPhrase).join(' OR ')
+  // 2. The rows whose text holds one of them, its words whole and in order,
+  // by the one full-text index (S5): a link there reads as its label. A
+  // field's name is schema, never a mention of a node: a definition named
+  // "pessoas" came in once per place it has (under Properties, and its
+  // binding in each tag's Fields) as an unlinked mention of "Pessoas".
   const linkedMarker = `[[id:${blockId}]`
   const rows = rawAll(
     ctx,
     `SELECT p.id, b.content
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         WHERE b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?)
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND b.id NOT IN (SELECT id FROM property_definitions)
          AND ${notCode('b')}
          AND ${LISTED_MENTION_SQL}
          ORDER BY b.updated_at DESC, p.id`,
-    ftsQuery,
+    match.query,
     blockId,
   ) as Array<[string, string]>
 
-  // 3. Those with no formal link to the block yet, that name it as a whole
-  // word in their plain text.
-  return rows
-    .filter(([, content]) => {
-      if (content.includes(linkedMarker)) return false
-      const plain = stripOrgLinks(content)
-      return names.some((name) => isWholeWordMatch(plain, name))
-    })
-    .map(([place]) => place)
+  // 3. Those with no formal link to the block yet.
+  return rows.filter(([, content]) => !content.includes(linkedMarker)).map(([place]) => place)
+}
+
+/**
+ * The names an unlinked mention looks for (docs/plans/other-names.md): the
+ * block's text as a label reads it and its other names, each of 4 bytes or
+ * more, measured in UTF-8 bytes, so a two-character CJK title clears the bar;
+ * as their words, and the full-text query for any of them in a row's text,
+ * whole and in order. Null when the block has none.
+ */
+function mentionMatch(ctx: Ctx, blockId: string): { names: string[][]; query: string } | null {
+  const names = nodeNames(ctx.db, blockId)
+    .filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
+    .map(searchWords)
+    .filter((words) => words.length > 0)
+  if (names.length === 0) return null
+  return { names, query: `{text} : (${names.map((words) => ftsQuote(words.join(' '))).join(' OR ')})` }
 }
 
 // --- a list of entries by window (EA10, docs/plans/ea10-long-lists-by-window.md, §2) ---

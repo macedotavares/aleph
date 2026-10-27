@@ -164,7 +164,7 @@ function builtLists(sql: string, db: Database, args: unknown[]): string[] {
   const fromTables = (detail: string) => {
     const read = /^(?:SCAN|SEARCH) (\w+)/.exec(detail)
     if (read === null || walks.has(read[1]!)) return false
-    return !detail.includes('json_each') && !/_fts VIRTUAL TABLE/.test(detail) && !walksUp(detail)
+    return !detail.includes('json_each') && !/search_words VIRTUAL TABLE/.test(detail) && !walksUp(detail)
   }
   // A list inside a correlated subquery is one row's: the walk up from it.
   const parentOf = new Map(plan.map((row) => [row.id, row.parent]))
