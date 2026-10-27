@@ -420,3 +420,93 @@ a row at 2.1 s and 1 GB until VZ3.
   scroll; a long list inside a row, by the answer.
 - `CLAUDE.md`: the write path's paragraph on a list's rows ("A list's rows
   bring what they draw") gains windows.
+
+## As built (2026-10-27)
+
+- **The ids as one parameter** (418c5ae8, §1). `batchUnlistedPlacements`,
+  `batchTaggedCounts` and `batchPlaceCounts` take a list's ids as one JSON
+  parameter (`json_each`), and `deleteTag` files its carriers as one array
+  (`reconcileLibraryFilingOf`). `long-lists.test.ts` opens a list of 33,000
+  rows and deletes a tag on 33,000; both failed before.
+- **A node's rows by window** (d6715687, §2). `read_children_windows`
+  (`services/list-window.ts`) answers a list's length and a window of its
+  rows, each finished as a whole read's rows are, every one with its facts.
+  In your order a step past a row seeks to it on (parent, position, rowid),
+  a reveal seeks both ways, and a jump counts its way in. The Library's
+  orphan mark is asked of the window's rows.
+- **The window holds a long list as its length and its runs** (b8cd94e1,
+  §3 and §4). A list reads its first 500 rows (`LIST_FIRST_WINDOW`), and one
+  that fits comes whole. A longer one is held as runs of rows
+  (`lib/held-list.ts`): `RowWindow` counts its length, a row not yet read a
+  24 px gap; the scroll reads 100 rows past the view (`READ_PAST_VIEW`) and
+  lets go of rows 600 past it and the pinned rows (`HOLD_PAST_VIEW`). A
+  landing reads each run again from its first row. An edit at the key lands
+  in a run where its rows place it (`fitEdit`), and anywhere else goes the
+  main process's way. Select All reads the rest first
+  (`RowsModel.unfilled`). A long list open inside a row shows its first 500
+  rows, then "Show 500 more" (`ShowMoreRows`, Decide first 2). A title's
+  task count and the Library's orphan count are reads of their own. The
+  window keeps its list's whole height, which stopped a jump to a long
+  list's end landing a screen short, as VZ1's window did before its rows
+  were measured.
+- **A long sorted list's order kept** (f1f1ba13, Decide first 1).
+  `services/list-kept.ts` sorts a list past its first window once, on the
+  search thread (`sortWhole`, `search-runs.ts`), and keeps each row's
+  placement, block and place in your order, its sort key read the first
+  time a comparison needs it. Each change set moves the rows it changed: a
+  row whose text, times, task, tags, fields or places changed, or that holds
+  a value naming a node whose place or holders changed, leaves its place and
+  goes back by a binary search; past 2,000 rows the change set lets the
+  order go. A change to the view, to its fields' definitions or to their
+  options lets it go too, and the next read sorts again. A call waits for
+  the sorts it needs, then cuts all its windows at once
+  (`readListWindows`). The Library's orphans are kept the same way. A
+  window's rows are read by their placements' ids, and the rows a write
+  changed by their blocks, on (block, parent): neither walks the list.
+- **Lists of entries by window** (741158ea, §2). `read_entries_windows`
+  answers a tag's rows, Mentioned in, Appears as a field, a named section
+  and Unlinked mentions, and `read_trash_windows` the Trash, each list read
+  once for all the windows a call asks of it. Mentioned in pages in SQL. Appears as, the named sections and Unlinked mentions read
+  their entries' places lightly and build rows for the window alone
+  (`entryRows`). The Trash decides its entries lightly from every trashed
+  block, since whether one is an entry reads the others, and builds the
+  window's. The whole reads are built on the same reads, and a named
+  section gives its first 500 entries with its total.
+- **At a page's level, every entry** (89dea7ca, §5). A list of entries
+  longer than its section's first page scrolls through a window
+  (`useListWindow`, `EntriesWindow`): a tag's rows, with the whole count,
+  Mentioned in, Appears as, Unlinked mentions, the named sections and the
+  Trash. Under a row "Show more…" stays, and a tag's rows and the named
+  sections gain it. The whole reads of a tag's rows and of the Trash went,
+  their channels with them.
+- **What reaches past the windows** (89dea7ca, 766f817b, §4). A row wanted
+  on screen that no window holds is read around and scrolled to
+  (`readAround`); when the list changed while it was read, the list's own
+  landing brings it, and the row is asked for again, three times at most. A
+  closed row's list past 500 rows is read ahead as its first rows, its last,
+  and whether the caret's row is in it already (`readLongAhead`): a Tab
+  under it lands at the key in the first frame, the row last, and the list
+  opens on its first rows, "Show more" for the rows between, and its end.
+- **Found on the way** (b6ad7d00). `addTag` and the trash's writes replace a
+  row (`INSERT OR REPLACE`), and SQLite fires the replaced row's delete
+  triggers only with recursive triggers on: the kept counts (EA8) counted a
+  row tagged again twice, and a tag's list showed an empty row past its
+  last. Every connection that writes the index turns them on. The window
+  walk found it under other seeds; `kept-counts.test.ts` holds both writes.
+- **The tests**. `list-window.test.ts` holds every window of every kind of
+  list to its slice of the whole read over the writer's walk, views set as
+  it goes. `list-kept.test.ts` holds every kept order to the list sorted
+  whole after each write of the walk, each sort answered late as the thread
+  answers. `statement-scans.test.ts` holds the window reads and the
+  keeper's to the rows they need, none walking the list. `held-list.test.ts`
+  holds the runs' arithmetic, and `DataVersion.test.tsx` the landing and
+  the long read ahead. `e2e/windowed-outline.spec.ts` runs at 400 and 1,200
+  rows; `e2e/long-lists.spec.ts` lists a tag on 1,000 rows, scrolls the
+  Trash's 600 entries, reveals a row far down a long page, shows a list of
+  1,200 inside a row 500 at a time, and holds a Tab under a closed row of
+  600 to its first frame.
+- **Left for later**: VZ3 gives a list inside a row its own window, and
+  takes the button. A sorted list's first sort, 1.4 s at 280,000 rows by
+  text (Measured while planning), runs on the search thread, and the list
+  shows once it lands; EA15's budgets decide whether that wait gets a
+  loading state.

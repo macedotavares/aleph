@@ -771,13 +771,19 @@ changed them; ONNX Runtime's spinning threads turned off).
 **Test**: a one-word save embeds one document and reads a number of
 documents independent of the workspace (the worker's counters).
 
-### EA10 — Long lists by window (M–L)
+### EA10 — Long lists by window (M–L) (✅ shipped 2026-10-27)
 
 Takes "everything is paged" (your answer 1 of 2026-10-21) for the lists
 that grow without bound: the Library, a tag's page, References' sections,
 the Trash; and the ledger's "a day's page grows with the years". Planned
 2026-10-27 in [`ea10-long-lists-by-window.md`](./ea10-long-lists-by-window.md),
-with E18, found while planning (a list past 32,764 rows can't be read).
+with E18, found while planning (a list past 32,764 rows can't be read),
+with your answers the same day (a sorted list's order kept, each write
+moving the rows it changed; a long list inside a row by 500 until VZ3), and
+built the same day: its As built and Measured say where the build went past
+this sketch (the window's lists held as runs in `DataVersion`; a kept order
+sorted first on the search thread; a closed row's long list read ahead for
+its Tab; the kept counts' replaced rows, found on the way).
 
 - A list's read takes a window (a start and a count) and returns its rows,
   with their decorations (EA6), and the list's length. VZ1's visible-rows

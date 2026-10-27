@@ -200,6 +200,17 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   of the nodes their links point at), so a row reads nothing as it mounts: a new read
   that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
   holds each fact to the read it replaces; a row with no list reads its own.
+  A list past 500 rows is read by window (EA10, `docs/plans/ea10-long-lists-by-window.md`):
+  `read_children_windows` (`services/list-window.ts`) and `read_entries_windows`
+  answer its length and the rows of a window, and the window holds it as runs
+  (`src/lib/held-list.ts`, `DataVersion`'s `shownRows`; `useListWindow` for a list of
+  entries). A new kind of list reads by window, and `list-window.test.ts` holds each
+  window to its slice of the whole read; an edit at the key lands in a run only where
+  its rows place it (`fitEdit`). A long list a view sorts or groups keeps its order in
+  the main process (`services/list-kept.ts`), each change set moving the rows it
+  changed: a new sort key, or a write that changes one without naming its row, joins
+  its re-test, which `list-kept.test.ts` holds to a sort of the whole list after each
+  write of a walk.
   A search node's results are kept in the main process (EA8,
   `docs/plans/ea8-search-kept-current.md`): `services/search-kept.ts` re-tests the
   blocks each change set names against the queries it could change and names the

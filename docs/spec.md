@@ -2034,6 +2034,7 @@ ink and goes nowhere.
 
 **The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section
 folded at the sidebar's bottom. It lists every trashed block, newest first,
+read by window as the view scrolls (EA10),
 each a read-only row as wide as an outline row, with its children folded
 under it, and a line above it with where it was, folded to fit, and at its
 right when it went, then Restore and Delete for good as two icons shown
@@ -2499,6 +2500,17 @@ Delete, Move to…, Copy and Cut, Duplicate and the task cycle act on every
 selected row, mounted or not, and a selected row shows selected as the
 view reaches it (2026-10-18, `docs/plans/select-all-windowed.md`). Rows
 under an unmounted top-level row join once VZ3 windows every depth.
+Since EA10 (2026-10-27, `docs/plans/ea10-long-lists-by-window.md`) a list
+longer than 500 rows is read by window: the first 500, then the rows the
+scroll reaches, its scrollbar the whole list's from the first frame, a
+row not yet read standing at a row's height until it lands, in place. A
+list a view sorts or groups keeps its order in the main process, each
+write moving the rows it changed. Select All reads the rest of the list
+first. A focus asked for a row no window holds reads the rows around it.
+A long list opened inside a row shows its first 500 rows, then "Show 500
+more", a stop for the arrows, until it is whole (until VZ3); a Tab under
+a closed row with such a list lands at once, the row last, the list open
+on its first rows, the press for the rows between, and its end.
 
 ### 11.4 Keyboard Model
 
@@ -3083,7 +3095,8 @@ of other references) opens the same section inline under that row.
 Groups, each a disclosure with a count, in order:
 
 1. **Tagged with this**, on a tag: the blocks carrying it or a tag that
-   extends it.
+   extends it, newest edit first, every one of them, its count the whole
+   count.
 2. **Mentioned in**: blocks whose text links to the node, newest edit first.
 3. **Cloned in**: each other place, drawn as its parent's row, under a
    breadcrumb to the grandparent. It leaves out the place you came from, the
@@ -3104,8 +3117,10 @@ Each entry is a clickable breadcrumb above the full row, editable. The
 breadcrumb says where the entry lives: a node filed in the Library reads its
 place outside it, and a path in a list never names the Library or Pinned
 (§11.12). Entries start collapsed, can't be dragged or indented, and don't show as pills. A
-double-click on an entry's bullet hoists along its path. Each group shows 20
-entries at a time, with "Show more…".
+double-click on an entry's bullet hoists along its path. Under a row each
+group shows 20 entries at a time (Tagged with this 200, a named section
+500), with "Show more…". At a page's foot a longer group scrolls through
+every entry, read by window as the view reaches it (EA10, 2026-10-27).
 
 The search criterion "references" (§6.7) matches the same links, clones and
 values from the other side. Under References sits Related (§11.17).
