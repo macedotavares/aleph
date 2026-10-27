@@ -1,5 +1,6 @@
 import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
+import { firstActive } from '../lib/near-rows.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { useHeldLinkTags } from '../lib/link-tags.js'
 import { samePlaces } from '../lib/keep-rows.js'
@@ -2105,7 +2106,9 @@ function OutlineItemRow({
       : (selectionSearchQuery.trim() || selectionMention.label)
   const selectionMentionResults = useSearchBlocks(selectionEffectiveQuery, item.block.id)
   useEffect(() => {
-    setSelectedSelectionMentionIndex(selectionMentionResults.length > 0 ? 0 : -1)
+    // The first row found as typed; none when every row was found by what was
+    // typed may have meant (S5): Enter then makes the node, as with no row.
+    setSelectedSelectionMentionIndex(firstActive(selectionMentionResults.map((r) => ({ near: r.near !== undefined }))))
   }, [selectionMentionResults])
 
   const createAndSelectionMention = useCallback(async () => {

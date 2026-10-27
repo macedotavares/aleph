@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { PortaledAutocomplete } from '../AutocompletePopups.js'
 import { useDismiss } from '../../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 import { Icon } from '../Icon.js'
+import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
 
 export interface PickerItem {
   id: string
@@ -15,6 +16,13 @@ export interface PickerItem {
   muted?: boolean
   /** Hover text, saying why an entry is muted. */
   title?: string
+  /**
+   * Found only as what was typed may have meant: a typo's neighbour, or a
+   * word holding a typed one inside it (S5, docs/plans/s5-one-search.md,
+   * The rule 5). Listed under a label after the rest, and never picked by
+   * Enter alone: ↓ reaches it.
+   */
+  near?: boolean
 }
 
 // The one searchable picker (O2, rule §10): a search box over a list, in a
@@ -69,7 +77,7 @@ export function PickerPopover({
           if (cancelled) return
           setItems(next)
           setAnswered(query)
-          setActive(0)
+          setActive(firstActive(next))
         })
       },
       items === null ? 0 : 100,
@@ -99,7 +107,7 @@ export function PickerPopover({
       setActive((i) => (list.length === 0 ? 0 : (i + 1) % list.length))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActive((i) => (list.length === 0 ? 0 : (i - 1 + list.length) % list.length))
+      setActive((i) => (list.length === 0 ? 0 : i <= 0 ? list.length - 1 : i - 1))
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const item = list[active]
@@ -124,29 +132,32 @@ export function PickerPopover({
         )}
         {list.map((item, index) => {
           const selected = isSelected?.(item) ?? false
+          const label = item.near === true && list[index - 1]?.near !== true
           return (
-            <button
-              key={item.id}
-              type="button"
-              data-picker-index={index}
-              className={`picker-item${index === active ? ' is-active' : ''}${
-                selected ? ' is-selected' : ''
-              }${item.muted ? ' is-muted' : ''}`}
-              title={item.title}
-              aria-selected={selected}
-              onMouseEnter={() => setActive(index)}
-              onMouseDown={(e) => {
-                // Keep focus in the search box, so a toggling picker can
-                // take several picks in a row.
-                e.preventDefault()
-                onPick(item)
-              }}
-            >
-              <span className="picker-item-content">{item.content ?? item.label}</span>
-              {selected && (
-                <Icon name="checkmark" size={16} className="picker-item-check" />
-              )}
-            </button>
+            <Fragment key={item.id}>
+              {label && <div className="global-search-group-label picker-near-label">{NEAR_LABEL}</div>}
+              <button
+                type="button"
+                data-picker-index={index}
+                className={`picker-item${index === active ? ' is-active' : ''}${
+                  selected ? ' is-selected' : ''
+                }${item.muted ? ' is-muted' : ''}`}
+                title={item.title}
+                aria-selected={selected}
+                onMouseEnter={() => setActive(index)}
+                onMouseDown={(e) => {
+                  // Keep focus in the search box, so a toggling picker can
+                  // take several picks in a row.
+                  e.preventDefault()
+                  onPick(item)
+                }}
+              >
+                <span className="picker-item-content">{item.content ?? item.label}</span>
+                {selected && (
+                  <Icon name="checkmark" size={16} className="picker-item-check" />
+                )}
+              </button>
+            </Fragment>
           )
         })}
       </div>

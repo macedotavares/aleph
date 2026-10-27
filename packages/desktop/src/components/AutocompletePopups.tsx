@@ -1,5 +1,5 @@
 import { canonicalTagName, displayTagName } from '@aleph/shared'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
@@ -13,6 +13,7 @@ import { isModKey } from '../lib/keys.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import type { MentionRow } from '../lib/mention-rows.js'
+import { NEAR_LABEL } from '../lib/near-rows.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
 
@@ -366,15 +367,19 @@ export function SelectionMentionAutocomplete({
       )}
       {address === null && results.map((r, i) => {
         const text = formatBlockLabel(r.block.content, r.ancestors)
+        // Found by what was typed may have meant (S5): under a label, after the rest.
+        const nearStart = r.near !== undefined && results[i - 1]?.near === undefined
         return (
-          <button
-            key={r.block.id}
-            ref={el => { itemRefs.current[i] = el }}
-            className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-            onMouseDown={(e) => { e.preventDefault(); onSelect(r.block.id) }}
-          >
-            <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
-          </button>
+          <Fragment key={r.block.id}>
+            {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
+            <button
+              ref={el => { itemRefs.current[i] = el }}
+              className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+              onMouseDown={(e) => { e.preventDefault(); onSelect(r.block.id) }}
+            >
+              <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
+            </button>
+          </Fragment>
         )
       })}
     </PortaledAutocomplete>
@@ -442,18 +447,23 @@ export function MentionAutocomplete({
         // A date typed in words with no day yet (DT2) has no result: its
         // day is made when it is picked.
         const r = row.result
+        // The rows found by what was typed may have meant (a typo, a word
+        // inside another) sit under a label after the rest (S5).
+        const nearStart = r?.near !== undefined && results[i - 1]?.result?.near === undefined
         return (
-          <button
-            key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}
-            ref={el => { itemRefs.current[i] = el }}
-            className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-            onMouseDown={(e) => {
-              e.preventDefault()
-              onPick(row)
-            }}
-          >
-            <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
-          </button>
+          <Fragment key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}>
+            {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
+            <button
+              ref={el => { itemRefs.current[i] = el }}
+              className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                onPick(row)
+              }}
+            >
+              <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
+            </button>
+          </Fragment>
         )
       })}
       </div>

@@ -499,7 +499,10 @@ function PropertyValueRow({
   // there out of habit is no part of the name.
   const typedName = contentToPlainText(currentText).trim().replace(/^@+\s*/, '')
   // Any node: the search an @-mention runs, on what has been typed.
-  const anyNodeResults = useSearchBlocks(wantSuggestions && anyNode ? typedName : null)
+  // A field's suggestions take what the words find alone: Enter can pick the
+  // first one unasked, so no row a typo found comes in (S5).
+  const anyNodeFound = useSearchBlocks(wantSuggestions && anyNode ? typedName : null)
+  const anyNodeResults = useMemo(() => anyNodeFound.filter((r) => r.near === undefined), [anyNodeFound])
   const choices = useMemo(
     () => (anyNode ? anyNodeResults.map(r => r.block) : resolvedOptions.map(ro => ro.block.block)),
     [anyNode, anyNodeResults, resolvedOptions],
@@ -537,6 +540,8 @@ function PropertyValueRow({
     const listed = new Set([...choices, ...suggestResults].map(b => b.id))
     return outsideFound
       .filter(r =>
+        // What the words find alone, as the field's own suggestions (S5).
+        r.near === undefined &&
         r.block.id !== blockId &&
         // The block whose field this is: "1:1 Joana" finds itself by name,
         // and is updated last, so it came first, where Enter picks.

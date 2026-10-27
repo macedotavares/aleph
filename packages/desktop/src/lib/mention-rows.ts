@@ -1,6 +1,7 @@
 import { MONTH_NAMES, formatDayLabel, type BlockWithPlacement } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
 import { parseNaturalDate } from './natural-dates.js'
+import { firstActive } from './near-rows.js'
 
 /**
  * A row of the @ menu: a result, and the label its link takes. A date typed
@@ -14,6 +15,16 @@ export interface MentionRow {
   mainName?: string
   /** The day a date row links, made when picked. */
   day?: { y: number; m: number; d: number }
+}
+
+/**
+ * The row the @ menu starts on: the first found as typed. When every row
+ * was found by what was typed may have meant (a typo, a word inside
+ * another, S5), none: Enter then creates what was typed, as with no row,
+ * and ↓ reaches them (your answer of 2026-10-27).
+ */
+export function firstMentionRow(rows: readonly MentionRow[]): number {
+  return firstActive(rows.map((row) => ({ near: row.result?.near !== undefined })))
 }
 
 /**

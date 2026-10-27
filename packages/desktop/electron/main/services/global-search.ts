@@ -121,7 +121,9 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
   if (ids.length < limit) {
     const typo = nearQuery(ctx.db, typed, SCOPE)
     const inside = typo === null ? insideQuery(ctx.db, typed, SCOPE) : null
-    for (const c of find(typo?.query ?? inside)) {
+    const query = typo?.query ?? inside
+    // A word that common inside others names nothing: its rows stay out.
+    for (const c of query === null || denser(ctx.db, query, cap) ? [] : ranked(query)) {
       if (seen.has(c.id)) continue
       near.set(c.id, typo === null ? [] : [...typo.near])
     }

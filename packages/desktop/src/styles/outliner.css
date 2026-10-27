@@ -3131,6 +3131,14 @@ span.file-chip-thumb {
   padding-top: 4px;
 }
 
+/* The label above a picker's rows found by what was typed may have meant
+   (S5, docs/plans/s5-one-search.md): the group label, its left edge on the
+   rows'. */
+.picker-near-label,
+.mention-near-label {
+  padding: 8px 8px 2px;
+}
+
 .global-search-group-note {
   padding: 0 10px 6px;
   font-size: var(--type-caption-size);

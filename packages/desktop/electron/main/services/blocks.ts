@@ -66,7 +66,7 @@ import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
 import { nodeNames } from './node-names.js'
-import { matchQuery, startsQuery } from './search-match.js'
+import { insideQuery, matchQuery, nearQuery, startsQuery } from './search-match.js'
 import { denser, walkNewest } from './newest-walk.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
@@ -1000,12 +1000,47 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     wordMatchOf(ownWords(h), typed) === WordMatch.Exactly ||
     (aliases.get(h.block.id)?.some((name) => wordMatchOf(searchWords(name), typed) === WordMatch.Exactly) ?? false)
   const ordered = [...merged.filter(exact), ...merged.filter((h) => !exact(h))]
-  const items = decorateSearchItems(ctx, ordered.slice(0, 20))
+  const items = decorateSearchItems(ctx, ordered.slice(0, PICKER_ROWS))
   for (const item of items) {
     const names = (aliases.get(item.block.id) ?? []).filter((name) => wordMatchOf(searchWords(name), typed) !== null)
     if (names.length > 0 && wordMatchOf(ownWords(item), typed) === null) item.matchedNames = names
   }
-  return items
+  return items.length < PICKER_ROWS ? [...items, ...nearPickerRows(ctx, typed, items, PICKER_ROWS - items.length)] : items
+}
+
+/** How many rows a picker lists. */
+const PICKER_ROWS = 20
+
+/**
+ * A picker with room left takes the rows what was typed may have meant
+ * (S5, docs/plans/s5-one-search.md, The rule 5; your answer of 2026-10-27):
+ * a typed word no row holds finds its typo's neighbours, or else the words
+ * holding it inside them, and a typed word every row holds finds those
+ * holding it inside a longer word too. Newest first, after the rest, each
+ * marked `near`: the picker lists them under a label, and Enter alone never
+ * picks one. None when the index lists more such rows than a walk would
+ * read: a word that common inside others names nothing.
+ */
+function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacement[], room: number): BlockWithPlacement[] {
+  const { db } = ctx
+  const typo = nearQuery(db, typed, PICKER_SCOPE)
+  const query = typo?.query ?? insideQuery(db, typed, PICKER_SCOPE)
+  if (query === null || denser(db, query, planning.lookupCap(db, PICKER_HITS))) return []
+  const ids = db
+    .prepare(
+      `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
+        WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
+        ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${room * 2}`,
+    )
+    .pluck()
+    .all(query, JSON.stringify(listed.map((h) => h.block.id))) as string[]
+  if (ids.length === 0) return []
+  const rank = new Map(ids.map((id, i) => [id, i]))
+  const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [LIBRARY_BLOCK_ID, JSON.stringify(ids)])
+    .sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
+  const shown = new Set(listed.map((h) => h.block.id))
+  const near = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem))).filter((h) => !shown.has(h.block.id))
+  return decorateSearchItems(ctx, near.slice(0, room)).map((h) => ({ ...h, near: [...(typo?.near ?? [])] }))
 }
 
 /** What a picker reads (S5, The rule 3): a row's text and its other names. */

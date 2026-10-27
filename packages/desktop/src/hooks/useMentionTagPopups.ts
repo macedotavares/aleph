@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchBlocks } from './useSearchBlocks.js'
 import { useSearchTags } from './useSearchTags.js'
 import { isModKey } from '../lib/keys.js'
-import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
+import { firstMentionRow, mentionRows, type MentionRow } from '../lib/mention-rows.js'
 import { localDataService } from '../services/local-data-service.js'
 import { noteLinkTags } from '../lib/link-tags.js'
 import { matchActions, type PaletteAction } from '../lib/actions.js'
@@ -104,7 +104,7 @@ export function useMentionTagPopups({
   )
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => {
-    setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1)
+    setSelectedMentionIndex(firstMentionRow(mentionResults))
   }, [mentionResults])
 
   // The palette's actions on the row (K1, docs/plans/command-palette.md),

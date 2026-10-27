@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { searchBlocks } from './blocks.js'
+import { searchBlocks, setBlockNote } from './blocks.js'
 
 const STAMP = '[2026-10-14 Wed 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -133,5 +133,33 @@ describe('the pickers\' matches', () => {
       const found = ids(ctx, 'ana lima')
       expect(found[0]).toBe(ANA)
       expect(found).toHaveLength(20)
+    }, WORDS_ORG))
+})
+
+describe("the pickers and the search rule (S5)", () => {
+  const found = (ctx: Ctx, query: string) => searchBlocks(ctx, query).map((r) => ({ id: r.block.id, near: r.near }))
+
+  it('match no link by its address', () =>
+    withCtx((ctx) => {
+      expect(searchBlocks(ctx, 'pm000000')).toEqual([])
+      expect(searchBlocks(ctx, 'id')).toEqual([])
+    }, WORDS_ORG))
+
+  it('read no note (your answer of 2026-10-27)', () =>
+    withCtx((ctx) => {
+      setBlockNote(ctx, ANA, 'a Marta diz que sim')
+      expect(found(ctx, 'marta diz')).toEqual([])
+      expect(found(ctx, 'marta').map((r) => r.id)).not.toContain(ANA)
+    }, WORDS_ORG))
+
+  it('list what a typo may have meant after the rest, marked near', () =>
+    withCtx((ctx) => {
+      // No word starts with "sofie", and "marta" is one edit away: the node
+      // is listed, marked so the picker keeps Enter from picking it.
+      const sofie = found(ctx, 'sofie')
+      expect(sofie.map((r) => r.id)).toEqual(expect.arrayContaining([MARTA, PEDIDO]))
+      expect(sofie.every((r) => r.near !== undefined && r.near.includes('marta'))).toBe(true)
+      // Words every row holds bring no row a typo found.
+      expect(found(ctx, 'marta').every((r) => r.near === undefined)).toBe(true)
     }, WORDS_ORG))
 })
