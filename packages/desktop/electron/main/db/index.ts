@@ -48,6 +48,10 @@ export function openDatabase(dir: string, name: string = DB_FILENAME): Db {
 
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
+  // A write that replaces a row (INSERT OR REPLACE) deletes the old one
+  // first, and every trigger hears that delete: the kept counts (EA8) heard
+  // only the insert, so a tag given again counted its row twice.
+  db.pragma('recursive_triggers = ON')
 
   runMigrations(db)
   seedIfNeeded(db)

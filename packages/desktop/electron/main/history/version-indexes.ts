@@ -81,6 +81,8 @@ export class VersionIndexes {
   private scratch(text: string): Ctx {
     const db = new Database(':memory:')
     db.pragma('foreign_keys = ON')
+    // As `openDatabase` sets it: a replaced row's delete reaches the triggers.
+    db.pragma('recursive_triggers = ON')
     runMigrations(db)
     seedIfNeeded(db)
     this.load(db, text)

@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { NOTE_TAG, SCENARIOS, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { NOTE_TAG, PROJECT, SCENARIOS, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -129,6 +129,23 @@ describe('the kept counts', () => {
     setTagExtends(ctx, NOTE_TAG, [])
     deleteTag(ctx, 'thought')
     expect(differences('deleted')).toBe('')
+  })
+
+  // A write that replaces a row (INSERT OR REPLACE) deletes the old one
+  // first: the counts hear that delete too (recursive triggers, EA10).
+  it('follow a tag given again to a row that carries it, and a row trashed again where the trash holds it', () => {
+    const ctx = session()
+    addTag(ctx, STEP, 'task')
+    expect(differences('tagged')).toBe('')
+    addTag(ctx, STEP, 'task')
+    expect(differences('tagged again')).toBe('')
+    trashBlock(ctx, PROJECT)
+    expect(differences('its parent trashed')).toBe('')
+    trashBlock(ctx, STEP)
+    expect(differences('trashed again, where the trash holds it')).toBe('')
+    restoreBlock(ctx, STEP)
+    restoreBlock(ctx, PROJECT)
+    expect(differences('restored')).toBe('')
   })
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 400)
