@@ -9,8 +9,9 @@ relations past a block and for meaning, takes what EA9 left
 As built), and makes each write's re-tests cost what they test, which the
 measure found growing with the Calendar. Size M. No migration.
 
-**Status: planned 2026-10-26**, from the measures below. Decide first
-answered the same day in three rounds (at the end).
+**Status: shipped 2026-10-26** (5ed2cbe0, 73a812c0, 943285a0, d7a16f0c;
+As built and Measured at the end). Planned the same day from the measures
+below, Decide first answered in three rounds.
 
 ## The problem
 
@@ -272,3 +273,84 @@ in your Calendar to leave them out of the results: 0.06 ms at your size,
 
 **Recommended and answered: P5's first step.** Every query P5 keeps adds
 checks to each write, so the checks get cheap first.
+
+## As built (2026-10-26)
+
+- **A time clause's window, read by its index** (5ed2cbe0). A candidate
+  source whose ids come from `blocks` itself, each once (a time clause, a
+  task state, a kind), skips the DISTINCT around it
+  (`CandidateSource.unique`). With one, SQLite read a range's distinct ids
+  by scanning every block in id order.
+- **A re-test reads its rows alone** (73a812c0). `retestBlocks` leaves the
+  Calendar out by each row's own places (`calendarBlockSql`,
+  `LISTABLE_ROW_SQL`). A whole run, Cmd+F and the @ menu keep the list
+  (`CALENDAR_BLOCK_IDS_SQL`): over thousands of rows, three lookups a row
+  cost more than one list. A query reads its tags' lineage once as it
+  compiles (`resolveTagLineage`, `CompiledQuery.lineage`), and a row's own
+  tags are tested against it (`+bt.tag`). A text clause keeps its list of
+  the rows its words match: asked one row at a time, the full-text index
+  expands each word's prefix again for every row, and a whole run of "de"
+  took 6.7 s at 100k.
+- **Past a block** (943285a0). `keptByRetest` keeps every relation. A query
+  compiles a second form for its re-tests (`CompiledQuery.rows`,
+  `Resolved.rows`), in which Descendant of and Part of walk up from the row
+  (`ABOVE_ROW_SQL`, `partOfRowSql`). Any write reaches these queries, since
+  they need no node of their own. `pastReadsOf` names what each reads past
+  its blocks, and `pastChanged` runs it whole at its next ask when a write
+  changes that: a move of Ancestor of's block or of one above it, a write to
+  Linked from's block, any part-of value, more than 2,000 rows moved under
+  a Descendant of (`MOVED_ROWS`). The rows under a smaller move are
+  re-tested with the write's own.
+- **By meaning** (d7a16f0c). A query by meaning is kept like the others,
+  its pool held in its compiled form. Its whole run reads every match of
+  its pool, orders them closest first (`orderOf`) and keeps its window;
+  `meaningCut` reads its root clause's count from the query. `byMeaning`
+  runs it whole at its next ask when a pass names its text, names its
+  nodes, and sends a run that is out again. The search thread, which has no
+  semantic index, is given the pool with the query in one message, so the
+  pool stays keyed by the query's own clauses (`SearchRunsRequest.meaning`,
+  `compileQuery`'s `given`). A run without the keeper (tests, a past
+  version) reads its rows after the cut too.
+- **Found on the way**: EA9 broke the two eval scripts, which no typecheck
+  covered (38bfc54a); `pnpm typecheck` covers `scripts/` since.
+- **The tests**. `statement-scans.test.ts` holds each clause's re-test to
+  build no list from the tables, but a text clause's match list and the
+  chain above one block, and two time clauses to their indexes.
+  `search-kept.test.ts`'s walk takes the four relations, a chain of parts,
+  and four queries by meaning against a stand-in index whose pools change
+  at a pass alone, with steps that pass and that set and clear part-of
+  values; a scenario moves subtrees of two rows and of five under a block
+  and out, past the three rows the walk's keeper re-tests.
+  `search-runs.test.ts` sends a query by meaning to the thread with its
+  pool. Four faults made on purpose (a missed staleness, a move's rows not
+  re-tested, a pass that names and keeps, a re-test in the wrong order)
+  each failed the tests.
+
+## Measured (2026-10-26)
+
+On copies of the EA9 probe's indexes, by the planning's scratch scripts,
+on the MacBook Air M4.
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| A typed word's re-tests on the main process, before | 14 ms | 32 ms | 51 ms | 101 ms |
+| after | 0.5 ms | 1.4 ms | 2.6 ms | 5.4 ms |
+| A re-test of one row by a tag, before | 1.06 ms | 1.64 ms | 2.14 ms | 3.09 ms |
+| after | 0.01 ms | 0.01 ms | 0.01 ms | 0.01 ms |
+| Done within 7 days run whole, before | 3.3 ms | 8.3 ms | 21 ms | 68 ms |
+| after, its window empty | 0.2 ms | 0.2 ms | 0.2 ms | 0.2 ms |
+| after, the probe's windows of 34 to 660 rows | 1.3 ms | 2.3 ms | 3.2 ms | 5.3 ms |
+| A node by meaning at each pause, main process, before | 26 ms | 15 ms | 17 ms | 20 ms |
+| after | none | none | none | none |
+| its whole run, at a pass that names its text, search thread | 3.2 ms | 3.8 ms | 4.6 ms | 5.5 ms |
+| the rows it lists, main process | 0.03 ms | 0.03 ms | 0.03 ms | 0.04 ms |
+| its re-test of three rows at a write | 0.30 ms | 0.31 ms | 0.32 ms | 0.32 ms |
+| Descendant of the largest page at each pause, before | 12 ms | 65 ms | 143 ms | 323 ms |
+| after, its re-test of one row at a write | 0.01 ms | 0.01 ms | 0.01 ms | 0.01 ms |
+
+Whole runs keep their times: a common word at 100k ran in 80 ms before and
+83 ms after, a tag and a word in 23 and 21. A pause still runs the clock's
+queries whole, one in showoff, each bounded by its window.
+
+The unit suites pass (2,054 in the desktop package, 203 in shared), and
+the full e2e suite on the packaged build, 731 of 731.

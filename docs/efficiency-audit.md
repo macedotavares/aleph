@@ -81,6 +81,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
 | E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
 | E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
+| E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -155,12 +156,15 @@ What a run after a pause still costs is the nodes named at every write,
 those by meaning and those reading the clock or past a block, run whole.
 Measured by node on 2026-10-26 and planned as P5
 ([`plans/p5-every-search-node-kept.md`](./plans/p5-every-search-node-kept.md)):
-a node by meaning takes 15 to 26 ms of the main process at every size,
+a node by meaning took 15 to 26 ms of the main process at every size,
 and Descendant of X about 2.5 ms for each 1,000 rows under X. Done within
 7 days took 3.3 / 8.3 / 21 / 68 ms of the search thread because its run
 read every block, the time clause's window wrapped in a DISTINCT SQLite
 served by scanning `blocks` (fixed in 5ed2cbe0: 0.2 ms with an empty
-window at every size). The measure also found E17.
+window at every size). The measure also found E17. **Since P5 (shipped
+2026-10-26)** the relations past a block and the queries by meaning are
+kept by change, and a pause runs only the clock's queries whole, each
+bounded by its window.
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -733,6 +737,12 @@ re-test of open tasks 0.005 ms at every size, the same rows at all four),
 and a tag's lineage read once as its query compiles. **Test**:
 `statement-scans.test.ts` holds a re-test's plan to list nothing from the
 Calendar or the tag lineage.
+
+**✅ Fixed 2026-10-26** (73a812c0, P5): a typed word's re-tests take 0.5 /
+1.4 / 2.6 / 5.4 ms at the four sizes, and a re-test of one row by a tag
+0.01 ms at every size. A whole run, Cmd+F and the @ menu keep the
+Calendar's list, which over thousands of rows costs less than three
+lookups a row; a text clause keeps its list of the rows its words match.
 
 ## Measured and fine
 

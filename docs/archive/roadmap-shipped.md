@@ -2222,3 +2222,27 @@ and paints before its answer; the time from the key to its first commit is
 and 14 to 52 ms at 100k, where the probe's day page renders more rows (the
 other years' same day) on every travel. EA6's probe had those commits 12
 to 81 ms after its counters' reset, after one to four round trips.
+
+## Phase 1, P5 — search nodes kept by change (✅ shipped 2026-10-26)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **P5 between EA9 and EA10** (added 2026-10-26, at the author's word):
+  the search nodes a pause still runs whole, by meaning and past a block,
+  kept by change, and each write's re-tests made to cost what they test
+  ([`plans/p5-every-search-node-kept.md`](../plans/p5-every-search-node-kept.md)).
+  Measured first: Descendant's cost grows with the rows under its page at
+  every pause, a node by meaning runs on the main process, and a typed
+  word's re-tests grow with the Calendar, 101 ms at 100k (E17). The clock's
+  run read every block, fixed in its first commit, and stays at pauses at
+  the author's word. It finishes what EA8 and EA9 built while they are
+  fresh, before EA10 turns to the view layer.
+
+What shipped (`docs/plans/p5-every-search-node-kept.md`, As built and
+Measured): a time clause's window read by its index; a kept query's
+re-test reads its rows alone, the Calendar left out by each row's own
+places and a tag's lineage read once as its query compiles (E17); the
+relations past a block and the queries by meaning kept by change, run
+whole when a write changes what they read of their block, or a pass the
+pool of their text. A typed word's re-tests take 5.4 ms at 100k, and a
+pause runs only the clock's queries whole.

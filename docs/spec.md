@@ -1604,9 +1604,12 @@ re-tests the blocks each write changes against the queries it could change
 (EA8, `docs/plans/ea8-search-kept-current.md`). A search node on screen,
 open or collapsed, reads its results again when the write's change set
 names it, wherever the write was made. A query that reads past a block (its
-descendants, its ancestors, another block's links, a chain of parts), the
-clock, or the vectors runs whole on a thread of its own, and its node reads
-again once the writes pause. While the last click or focus landed inside
+descendants, its ancestors, another block's links, a chain of parts) is
+kept too, and runs whole on a thread of its own when a write changes what
+it reads of that block; one by meaning, when a pass of the semantic index
+changes its text's pool (P5, `docs/plans/p5-every-search-node-kept.md`). A
+query that reads the clock runs whole once the writes pause, and at
+midnight. While the last click or focus landed inside
 it, a result that stops matching stays where it was, and leaves at the next
 click or focus outside, so a row doesn't vanish under the hand working on
 it. A task ticked in a result list stays there, struck through, until then.
