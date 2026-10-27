@@ -1,0 +1,107 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import {
+  WordMatch,
+  editsOf,
+  holdsInOrder,
+  matchRanges,
+  matchesWords,
+  rankByWords,
+  searchWords,
+  typedWords,
+  wordVariants,
+  wordsAt,
+} from './search-words.js'
+
+const fixture = JSON.parse(readFileSync(new URL('../fixtures/search-words.json', import.meta.url), 'utf8')) as {
+  words: Array<{ text: string; words: string[] }>
+  matches: Array<{ text: string; query: string; match: boolean }>
+}
+
+describe('the search rule (S5)', () => {
+  it("cuts a text into its words as the fixture says", () => {
+    for (const c of fixture.words) expect(searchWords(c.text), c.text).toEqual(c.words)
+  })
+
+  it('finds what the fixture says it finds', () => {
+    for (const c of fixture.matches) {
+      expect(matchesWords(searchWords(c.text), typedWords(c.query)), `"${c.query}" in "${c.text}"`).toBe(c.match)
+    }
+  })
+
+  it('keeps where each word stands, so a mark lands on the text as written', () => {
+    const text = 'Zé, a Reunião'
+    expect(wordsAt(text).map((w) => text.slice(w.start, w.end))).toEqual(['Zé', 'a', 'Reunião'])
+  })
+
+  it('cuts a script written without spaces into its words', () => {
+    expect(searchWords('東京タワーに行く').length).toBeGreaterThan(1)
+  })
+
+  it('reads a word under three letters by its beginning alone', () => {
+    expect(wordVariants('da')).toEqual([])
+    expect(wordVariants('reuniao')).toContain('reunioes')
+    expect(wordVariants('reunioes')).toContain('reuniao')
+    expect(wordVariants('projeto')).toEqual(expect.arrayContaining(['projecto', 'projectos']))
+  })
+
+  it('finds a typed word one edit from another', () => {
+    const near = editsOf('lusomra')
+    expect(near).toContain('lusomar')
+    expect(near).not.toContain('lusomra')
+    expect(editsOf('東京')).toEqual([])
+  })
+
+  it('holds the words of a name in order, each whole, for "contains exactly"', () => {
+    expect(holdsInOrder(searchWords('o pedido da Marta'), searchWords('pedido da marta'))).toBe(true)
+    expect(holdsInOrder(searchWords('o pedido da Marta'), searchWords('pedido marta'))).toBe(false)
+    expect(holdsInOrder(searchWords('Mariana'), searchWords('ana'))).toBe(false)
+  })
+})
+
+describe('a list held in memory, ranked by the rule', () => {
+  const names = ['Lusomar', 'Marta Miranda', 'Marina', 'Projecto novo', 'Multibanco', 'Mariana Lopes']
+  const ranked = (query: string, room?: number) => rankByWords(names, query, (n) => n, room).map((r) => [r.item, r.match])
+
+  it('puts a name named exactly first, then those named from it, then the rest', () => {
+    expect(ranked('marina')).toEqual([['Marina', WordMatch.Exactly]])
+    expect(ranked('mari')).toEqual([['Marina', WordMatch.NamedFrom], ['Mariana Lopes', WordMatch.NamedFrom]])
+    expect(ranked('miranda')).toEqual([['Marta Miranda', WordMatch.EveryWord]])
+    expect(ranked('marta mir')).toEqual([['Marta Miranda', WordMatch.NamedFrom]])
+  })
+
+  it('takes a typo and a word inside another when the list has room', () => {
+    expect(ranked('lusomra')).toEqual([['Lusomar', WordMatch.Typo]])
+    expect(ranked('sofie')).toEqual([['Marta Miranda', WordMatch.Typo]])
+    expect(ranked('banco')).toEqual([['Multibanco', WordMatch.Inside]])
+    // A respelling finds the name; named from what's typed reads the words as written.
+    expect(ranked('projeto')).toEqual([['Projecto novo', WordMatch.EveryWord]])
+    expect(ranked('banco', 0)).toEqual([])
+  })
+
+  it('keeps every item, in its order, when nothing is typed', () => {
+    expect(rankByWords(names, '  ', (n) => n).map((r) => r.item)).toEqual(names)
+  })
+})
+
+describe('where a text shows what was typed', () => {
+  const marks = (text: string, query: string, near?: string[]) => matchRanges(text, query, near).map(([a, b]) => text.slice(a, b))
+
+  it('marks as much of each word as was typed', () => {
+    expect(marks('Noemi Sandoval', 'noe')).toEqual(['Noe'])
+    expect(marks('Ação rápida', 'acao rap')).toEqual(['Ação ráp'])
+    expect(marks('Lusomar e o porto', 'porto lusom')).toEqual(['Lusom', 'porto'])
+  })
+
+  it('marks the typed words found in order as one run, short words with them', () => {
+    expect(marks('o pedido da Marta', 'pedido da sof')).toEqual(['pedido da Sof'])
+    expect(marks('o pedido da Marta', 'da')).toEqual(['da'])
+  })
+
+  it('marks a plural, a respelling and a typo whole, and a word inside another', () => {
+    expect(marks('Reuniões de equipa', 'reunião')).toEqual(['Reuniões'])
+    expect(marks('O projecto', 'projeto')).toEqual(['projecto'])
+    expect(marks('Lusomar', 'lusomra', ['lusomar'])).toEqual(['Lusomar'])
+    expect(marks('referências Multibanco', 'banco')).toEqual(['banco'])
+  })
+})

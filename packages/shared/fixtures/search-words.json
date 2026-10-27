@@ -1,0 +1,40 @@
+{
+  "about": "The search rule's cases (docs/plans/s5-one-search.md, The rule): a text's words as the rule cuts them, and whether a text holds what was typed. The desktop's tests run them (packages/shared/src/search-words.test.ts); the phone's search (M6) runs them too. A text here is what a row shows: a link already read as its label.",
+  "words": [
+    { "text": "pedido da Marta Miranda", "words": ["pedido", "da", "marta", "miranda"] },
+    { "text": "Reunião de equipa", "words": ["reuniao", "de", "equipa"] },
+    { "text": "Zé Carlos, 1:1 (24 Ago)", "words": ["ze", "carlos", "1", "1", "24", "ago"] },
+    { "text": "A conta do dentista: 320 €", "words": ["a", "conta", "do", "dentista", "320"] },
+    { "text": "createPlacement and block_tags", "words": ["createplacement", "and", "block", "tags"] },
+    { "text": "e-mail à Ação Social", "words": ["e", "mail", "a", "acao", "social"] },
+    { "text": "naïve café", "words": ["naive", "cafe"] },
+    { "text": "PROJECTO Lusomar", "words": ["projecto", "lusomar"] }
+  ],
+  "matches": [
+    { "text": "pedido da Marta Miranda", "query": "pedido da marta", "match": true },
+    { "text": "pedido da Marta Miranda", "query": "marta pedido", "match": true },
+    { "text": "pedido da Marta Miranda", "query": "ped da sof mir", "match": true },
+    { "text": "pedido da Marta Miranda", "query": "pedido da sofie", "match": false },
+    { "text": "pedido da Marta Miranda", "query": "edido", "match": false },
+    { "text": "Reuniões de equipa", "query": "reunião", "match": true },
+    { "text": "reunião de equipa", "query": "reuniões", "match": true },
+    { "text": "Reuniões de equipa", "query": "REUNIAO", "match": true },
+    { "text": "Projecto Lusomar", "query": "projeto", "match": true },
+    { "text": "projetos novos", "query": "projecto", "match": true },
+    { "text": "A factura da luz", "query": "fatura", "match": true },
+    { "text": "os papéis do carro", "query": "papel", "match": true },
+    { "text": "dois animais", "query": "animal", "match": true },
+    { "text": "as nuvens", "query": "nuvem", "match": true },
+    { "text": "cities of Europe", "query": "city", "match": true },
+    { "text": "notes to self", "query": "not", "match": true },
+    { "text": "mais nada", "query": "mal", "match": false },
+    { "text": "Configurar as referências Multibanco", "query": "banco", "match": false },
+    { "text": "Configurar as referências Multibanco", "query": "multib config", "match": true },
+    { "text": "Ana Costa", "query": "costa ana", "match": true },
+    { "text": "Ana Costa", "query": "ana costas", "match": true },
+    { "text": "Ana Costa", "query": "ana costar", "match": false },
+    { "text": "createPlacement and block_tags", "query": "createpl", "match": true },
+    { "text": "createPlacement and block_tags", "query": "tags block", "match": true },
+    { "text": "", "query": "a", "match": false }
+  ]
+}

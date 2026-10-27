@@ -134,9 +134,12 @@ and 5 hold your answers of 2026-10-27.
 
 1. **A row's words.** What the row shows, cut into words of letters and
    digits: a link by its label, its address left out; emphasis and code
-   marks gone; a code block's whole code; the row's other names. A name
-   written as code splits at its capitals and underscores:
-   `createPlacement` reads "create placement". Chinese, Japanese and Thai
+   marks gone; a code block's whole code; the row's other names. An
+   underscore splits words (`block_tags` reads "block tags"). A name
+   written as code with capitals stays one word: "createpl" finds
+   `createPlacement` by its start, and "placement" finds it inside, when a
+   list has room (as built: split at its capitals, it lost "createpl").
+   Chinese, Japanese and Thai
    split by the system's word breaker (`Intl.Segmenter`). Each word folds:
    accents off, lower case, and the spellings before and after the 1990
    agreement are one word ("projecto" and "projeto": S1's fold, answered
@@ -188,8 +191,8 @@ and 5 hold your answers of 2026-10-27.
   load and through `insertBlocksIndexedInBulk` (`search_fts_paused`, kept
   under its name), and each fills the table in one statement after.
 - **The dictionary**, `search_dictionary`: `fts5vocab` over the table, its
-  words with how many rows hold each. It stores nothing and needs no
-  upkeep.
+  words with how many rows hold each, column by column, so a picker reads
+  the words of its own columns. It stores nothing and needs no upkeep.
 - **Two migrations**, forward only (rule §6). v18 makes the table, its
   triggers and its dictionary, and fills the table. Once every reader has
   moved, v19 drops `blocks_fts`, `notes_fts`, `search_fts` and their nine
@@ -265,10 +268,11 @@ alone, no row selected.
 
 - `search-words.test.ts` (`@aleph/shared`): the words and the matches, the
   fixture's cases, the bug's row.
-- `search-index.test.ts`: a walk of random writes (texts with links,
-  emphasis, code names, notes, other names, accents), and after each
-  write, the table's rows for a set of queries equal the rule applied to
-  every row. It holds the index and the rule to each other.
+- `db/search-words.test.ts`: a walk of random writes through the services
+  and the bulk path (texts with links, emphasis, code names, notes, other
+  names, accents), and after each write, the table's rows for a set of
+  queries equal the rule applied to every row. It holds the index and the
+  rule to each other.
 - `picker-matches.test.ts`: your case, starts-first, notes left out, rows
   found by a typo after the rest.
 - `global-search.test.ts`, `search-candidates.test.ts` and search's tests:

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { nameStartRange, phraseRanges, sameWord, sharedWordRanges, sharedWordShare } from './word-match.js'
+import { sameWord } from './search-words.js'
+import { nameStartRange, phraseRanges, sharedWordRanges, sharedWordShare } from './word-match.js'
 
 describe('the words a result shares with a query', () => {
   it('match with accents and case ignored', () => {
