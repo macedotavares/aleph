@@ -1,21 +1,14 @@
-// The words a text shares with a query (TASKS.md, Search, your answer of
-// 2026-10-13): Cmd+F marks them in each result. A word matches a query word
-// with accents and case ignored, and by its stem: a plural reads as its
-// singular, in Portuguese and in English ("reuniões" is "reunião", "cities"
-// is "city"). The stem is a light one of Aleph's own, plurals only, so a
-// word never matches another it merely starts like. The words and their
-// forms are the search rule's (`search-words.ts`, S5).
+// What Cmd+F ranks a result by, beside its meaning (docs/plans/s3-search-box.md,
+// one list): the query found whole, its words in order (TASKS.md, Search,
+// 2026-10-15), and the share of its words a text holds, a plural aside
+// (2026-10-13). A word matches a query word with accents and case ignored,
+// and by its stem: a plural reads as its singular, in Portuguese and in
+// English ("reuniões" is "reunião", "cities" is "city"). The marks and the
+// match are the search rule's (`search-words.ts`, S5).
 
-import { foldWord, sameWord } from './search-words.js'
+import { sameWord } from './search-words.js'
 
 const WORD = /[\p{L}\p{N}]+/gu
-
-/** A query's words that say what it's about: three letters or more, unless it has none that long. */
-function meaningfulWords(query: string): string[] {
-  const words = [...query.matchAll(WORD)].map(m => m[0])
-  const long = words.filter(w => w.length >= 3)
-  return long.length > 0 ? long : words
-}
 
 /**
  * Where `text` holds the whole of a query of two words or more, its words
@@ -37,50 +30,6 @@ export function phraseRanges(text: string, query: string): Array<[number, number
     i += wanted.length - 1
   }
   return out
-}
-
-/**
- * Where `text` holds one of `query`'s words: [start, end) offsets, in order.
- * Short words ("a", "no") count only in a query with nothing longer, or
- * inside the query found whole, which is marked whole, its short words too.
- */
-export function sharedWordRanges(text: string, query: string): Array<[number, number]> {
-  const phrases = phraseRanges(text, query)
-  const wanted = meaningfulWords(query)
-  if (wanted.length === 0) return phrases
-  const out: Array<[number, number]> = [...phrases]
-  for (const m of text.matchAll(WORD)) {
-    const start = m.index
-    if (phrases.some(([a, b]) => start >= a && start < b)) continue
-    if (wanted.some(w => sameWord(m[0], w))) out.push([start, start + m[0].length])
-  }
-  return out.sort((x, y) => x[0] - y[0])
-}
-
-/**
- * Where `text` starts with `query`, word by word, its last word as a prefix,
- * accents and case aside: [start, end) of the run, or null. "Noe" in "Noemi
- * Sandoval" for "noe", "Noemi San" for "noemi san". Cmd+F lists such a block
- * for its name, ahead of the rest, and marks what was typed of it (TASKS.md,
- * Search, your answer of 2026-10-20); everything else keeps whole words.
- */
-export function nameStartRange(text: string, query: string): [number, number] | null {
-  const wanted = [...query.matchAll(WORD)].map(m => foldWord(m[0]))
-  const words = [...text.matchAll(WORD)]
-  if (wanted.length === 0 || words.length < wanted.length) return null
-  for (let i = 0; i < wanted.length - 1; i++) if (foldWord(words[i]![0]) !== wanted[i]) return null
-  const last = words[wanted.length - 1]!
-  const prefix = wanted[wanted.length - 1]!
-  if (!foldWord(last[0]).startsWith(prefix)) return null
-  // The prefix's end in the word as written, whose letters may fold to fewer.
-  let end = last.index
-  let folded = 0
-  for (const ch of last[0]) {
-    if (folded >= prefix.length) break
-    folded += foldWord(ch).length
-    end += ch.length
-  }
-  return [words[0]!.index, end]
 }
 
 /**

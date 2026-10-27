@@ -1,10 +1,10 @@
 // A result's line starts where its match shows (Cmd+F; your Inbox, 2026-10-27).
 
 import { describe, expect, it } from 'vitest'
-import { sharedWordRanges } from '@aleph/shared'
+import { matchRanges } from '@aleph/shared'
 import { matchLineStart } from './match-line.js'
 
-const start = (text: string, query: string) => matchLineStart(text, query, sharedWordRanges(text, query))
+const start = (text: string, query: string) => matchLineStart(text, query, matchRanges(text, query))
 
 describe("a result's line", () => {
   it('starts a few words before the query found whole, deep in a long row', () => {

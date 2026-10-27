@@ -98,6 +98,26 @@ describe('where a text shows what was typed', () => {
     expect(marks('o pedido da Marta', 'da')).toEqual(['da'])
   })
 
+  it('marks what the marks marked before the rule (2026-10-13, 15 and 20)', () => {
+    const text = 'Reuniões de equipa: a reunião de 16 de outubro'
+    expect(marks(text, 'reunião outubro')).toEqual(['Reuniões', 'reunião', 'outubro'])
+    expect(marks(text, '')).toEqual([])
+    // "a" and "de" say nothing beside "reunião"; alone, they are the query.
+    expect(marks('a reunião de equipa', 'reunião de')).toEqual(['reunião de'])
+    expect(marks('a equipa da reunião', 'a reunião')).toEqual(['reunião'])
+    expect(marks('a reunião de equipa', 'de')).toEqual(['de'])
+    expect(marks('Plan the trip', 'planned trips')).toEqual(['trip'])
+    // Your words of 2026-10-15: the "é" was left out of the highlight.
+    expect(marks('Porque é que deixei de organizar notas em pastas', 'porque é que deixei')).toEqual(['Porque é que deixei'])
+    expect(marks('escrevo mais, porque deixei de ter dúvidas', 'porque é que deixei')).toEqual(['porque', 'deixei'])
+    // As much of a name as was typed (2026-10-20), accents and case aside.
+    expect(marks('Noemi Sandoval', 'noemi san')).toEqual(['Noemi San'])
+    expect(marks('Noemi Sandoval', 'n')).toEqual(['N'])
+    expect(marks('Reunião de equipa', 'REUNIAO')).toEqual(['Reunião'])
+    expect(marks('Noémia', 'noem')).toEqual(['Noém'])
+    expect(marks('📔 Diário', 'dia')).toEqual(['Diá'])
+  })
+
   it('marks a plural, a respelling and a typo whole, and a word inside another', () => {
     expect(marks('Reuniões de equipa', 'reunião')).toEqual(['Reuniões'])
     expect(marks('O projecto', 'projeto')).toEqual(['projecto'])

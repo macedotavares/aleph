@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AncestorEntry, ValueHolder } from '@aleph/shared'
-import { nameStartRange, sharedWordRanges } from '@aleph/shared'
+import { matchRanges } from '@aleph/shared'
 import { matchLineStart } from '../lib/match-line.js'
 import { pathCrumbs } from '../lib/paths.js'
 import { TagChip } from './TagChip.js'
@@ -33,24 +33,24 @@ interface SuggestionRowProps {
   /** A field's value with no place of its own: the node and the field that hold it, its path. */
   heldIn?: ValueHolder | undefined
   /**
-   * What was searched for: the title's words it shares, accents, case and a
-   * plural aside, are marked (Cmd+F; TASKS.md, Search, your answer of
-   * 2026-10-13), and as much of a name as was typed of it when the title
-   * starts with the query ("Noe" in Noemi Sandoval, your answer of
-   * 2026-10-20). A result found by meaning alone holds none.
+   * What was searched for, marked by the search rule (S5,
+   * docs/plans/s5-one-search.md): as much of each word as was typed, accents
+   * and case aside ("Noe" in Noemi Sandoval, your answer of 2026-10-20), the
+   * words typed found in order as one run (2026-10-15), a plural or a
+   * respelling whole. A result found by meaning alone holds none.
    */
   highlight?: string | undefined
+  /** The words a result found by a typo holds for the typed ones, marked whole. */
+  near?: readonly string[] | undefined
 }
 
 /**
- * `title` with what was typed of its name, and the words it shares with
- * `query`, marked; a long title whose match lies past the line's cut starts
- * a few words before it, after "…" (`matchLineStart`).
+ * `title` with what `query` finds in it marked (`matchRanges`); a long title
+ * whose match lies past the line's cut starts a few words before it, after
+ * "…" (`matchLineStart`).
  */
-function marked(title: string, query: string): ReactNode {
-  const name = nameStartRange(title, query)
-  const words = sharedWordRanges(title, query).filter(([a, b]) => name === null || b <= name[0] || a >= name[1])
-  const ranges = name === null ? words : [name, ...words].sort((x, y) => x[0] - y[0])
+function marked(title: string, query: string, near: readonly string[]): ReactNode {
+  const ranges = matchRanges(title, query, near)
   if (ranges.length === 0) return title
   const from = matchLineStart(title, query, ranges)
   const out: ReactNode[] = from > 0 ? ['…'] : []
@@ -66,14 +66,14 @@ function marked(title: string, query: string): ReactNode {
   return out
 }
 
-export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight }: SuggestionRowProps) {
+export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight, near = [] }: SuggestionRowProps) {
   const breadcrumb = buildBreadcrumb(ancestors, heldIn)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
 
   return (
     <span className="suggestion-row">
       <span className="suggestion-row-title">
-        {title ? (highlight ? marked(title, highlight) : title) : <em>(empty)</em>}
+        {title ? (highlight ? marked(title, highlight, near) : title) : <em>(empty)</em>}
         {aside !== undefined && <span className="suggestion-row-aside">{aside}</span>}
       </span>
       {hasMeta && (
