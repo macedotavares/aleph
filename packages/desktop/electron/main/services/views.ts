@@ -390,7 +390,9 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
   })
   entries.forEach((e, rank) => {
     const own = details?.get(e.row.block.id)
-    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(own !== undefined ? { details: own } : {}) }
+    // The first row of a group: its head comes before it, wherever a window starts.
+    const headed = e.group !== null && (rank === 0 || entries[rank - 1]!.group?.key !== e.group.key)
+    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(headed ? { headed: true as const } : {}), ...(own !== undefined ? { details: own } : {}) }
   })
   return listed
 }

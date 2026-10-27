@@ -7,7 +7,7 @@ import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { Switch } from './buttons/Switch.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useBlock } from '../hooks/useBlock.js'
-import { useChildren } from '../hooks/useChildren.js'
+import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -65,7 +65,7 @@ export function ViewPanel({
   const { bump } = useDataVersion()
   const [view, setView] = useState<BlockView | null>(null)
   const [applicable, setApplicable] = useState<ReadonlySet<string> | null>(null)
-  const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
+  const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
   const blockVersion = useTopicVersion(`block:${blockId}`)
   const childrenVersion = useTopicVersion(`children:${blockId}`)
   const searchVersion = useTopicVersion(`search:${blockId}`)

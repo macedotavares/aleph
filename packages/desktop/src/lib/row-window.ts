@@ -12,6 +12,16 @@ export const ROW_ESTIMATE_PX = 24
 export const OVERSCAN_ROWS = 8
 
 /**
+ * Rows of a long list held in part read past each edge of the view (EA10,
+ * docs/plans/ea10-long-lists-by-window.md, §3): the arrows and a scroll find
+ * them held, and a gesture's rows beside it are always read.
+ */
+export const READ_PAST_VIEW = 100
+
+/** Rows of a long list held past each edge of the view before they are let go. */
+export const HOLD_PAST_VIEW = 600
+
+/**
  * The indexes the window renders: the contiguous range the scroll gives,
  * and the pinned entries outside it (the focused row's, the dragged rows'),
  * in order, each once. A pinned index past the list is dropped.

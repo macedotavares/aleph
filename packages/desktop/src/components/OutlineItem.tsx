@@ -7,7 +7,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
+import { hasFigure, isImageFileName, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -36,6 +36,7 @@ import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js
 import { isDrawnTemplate, tagSlotKind, withTagSlots } from '../lib/tag-slots.js'
 import { useAddTagSlotRow } from '../hooks/useAddTagSlotRow.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { ShowMoreRows } from './ShowMoreRows.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext, useCollapsedKeys } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -666,7 +667,11 @@ function OutlineItemRow({
     isSearchKind ||
     (tagContext != null && parentKind == null && tagSlotKind(item.block.kind) !== null) ||
     isDrawnTemplate(item.block.id)
-  const { items: storedChildren, loading: childrenLoading } = useChildren(item.block.id, readsChildren)
+  const { items: storedChildren, loading: childrenLoading, held: childrenHeld, want: wantChildren } = useChildren(item.block.id, readsChildren)
+  // A long list open here shows its first rows, and a press for the next
+  // (EA10, docs/plans/ea10-long-lists-by-window.md, §5): the rows it holds
+  // are the list's first, and these many more follow.
+  const moreChildren = !isSearchKind && readsChildren && !childrenLoading ? childrenHeld.length - storedChildren.length : 0
   // Track whether this row has ever had children — gate for the reactive
   // wrapper-collapse effect below. Without it, the effect would fire on
   // initial mount (when children are briefly [] during the first fetch)
@@ -3248,14 +3253,29 @@ function OutlineItemRow({
   // How many of the tasks directly under this row are done (O8), on any row
   // that has some, open or collapsed: "2/5", right after the text.
   // A closed row its list brought counts its tasks from its facts.
-  const taskCount = isSearchKind || (readsChildren && !childrenLoading) ? countTasks(children) : (rowFacts?.tasks ?? countTasks(children))
+  // A long list held in part counts from its facts too: its rows aren't all here.
+  const taskCount = isSearchKind || (readsChildren && !childrenLoading && moreChildren === 0) ? countTasks(children) : (rowFacts?.tasks ?? countTasks(children))
   const taskCountLabel = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
 
   // The children as the view lays them out (V1), and their keys in that
   // order for the visible-rows model (`lib/visible-rows.ts`): registered
   // from inside the row's body by `<RowList>`, so they sit under this row.
   const entries = viewEntries(children)
-  const childKeys = hasChildren && !collapsed ? entryRowKeys(entries, item.block.id) : []
+  const moreKey = `stop:more:${item.block.id}`
+  const childKeys = hasChildren && !collapsed ? [...entryRowKeys(entries, item.block.id), ...(moreChildren > 0 ? [moreKey] : [])] : []
+  // Select All reads the rest first (EA10, §4): its rows all show then.
+  const childrenLength = childrenHeld.length
+  const fillChildren = useMemo(
+    () => (moreChildren > 0 ? () => wantChildren(0, childrenLength - 1, [[0, Number.MAX_SAFE_INTEGER]]) : null),
+    [moreChildren, childrenLength, wantChildren],
+  )
+  const showMore = moreChildren > 0 ? (
+    <ShowMoreRows
+      stopKey={moreKey}
+      count={Math.min(moreChildren, LIST_FIRST_WINDOW)}
+      onShow={() => wantChildren(storedChildren.length, storedChildren.length + LIST_FIRST_WINDOW - 1, [[0, Number.MAX_SAFE_INTEGER]])}
+    />
+  ) : null
   // A tag's Fields and Template each end in their + row, open, on its page
   // and on the Tags page alike (docs/plans/tag-page-config-only.md). A
   // drawn Template's reads read-only and keeps it; a read-only outline's
@@ -3313,7 +3333,7 @@ function OutlineItemRow({
           note={noteSlot}
           collapsed={collapsed}
           below={hasChildren ? (<>
-            <RowList rank={[RANK.children]} keys={childKeys} />
+            <RowList rank={[RANK.children]} keys={childKeys} fill={fillChildren} />
             {children.map((child, index) => (
             <OutlineItem
               key={child.block.id}
@@ -3331,6 +3351,7 @@ function OutlineItemRow({
               disableMorph={!decoration.motion}
             />
             ))}
+            {showMore}
           </>) : null}
         />
         <BlockMenu
@@ -3721,7 +3742,7 @@ function OutlineItemRow({
             />
           )}
           {viewSlot}
-          <RowList rank={[RANK.children]} keys={childKeys} />
+          <RowList rank={[RANK.children]} keys={childKeys} fill={fillChildren} />
           {hasChildren && !collapsed && entries.map((entry) => {
             // A list with a view shows in its order, a group's head before
             // its first row (V1, docs/plans/views.md).
@@ -3790,6 +3811,7 @@ function OutlineItemRow({
               </ReadOnlyRows>
             ) : childRow
           })}
+          {hasChildren && !collapsed && showMore}
           {tagSlotAddRow}
           {belowSlotAppend}
         </>

@@ -43,9 +43,14 @@ export function viewEntries(items: readonly BlockWithPlacement[]): ViewEntry[] {
   const out: ViewEntry[] = []
   let group: string | null = null
   let prev: BlockWithPlacement | null = null
+  // A group's head before its first row: marked by the main process, so a
+  // window of a long list that starts inside a group draws none (EA10);
+  // rows read without the marks head a group the row before isn't in.
+  const marked = placed.some((p) => p.item.view?.headed === true)
   for (const { item, index } of placed) {
     const g = item.view?.group ?? null
-    if (g !== null && g.key !== group) {
+    const heads = marked ? item.view?.headed === true : g !== null && g.key !== group
+    if (g !== null && heads) {
       out.push({ kind: 'group', group: g })
       group = g.key
       prev = null

@@ -148,6 +148,11 @@ interface List {
   keys: readonly string[]
   /** What its rows would register, for the keys the window leaves out. */
   facts: ReadonlyMap<string, RowFacts> | null
+  /**
+   * A long list held in part (EA10): reads the rows it doesn't hold, so a
+   * selection reaches every row of it (`unfilled`).
+   */
+  fill: (() => Promise<void>) | null
 }
 
 function byRank(a: List, b: List): number {
@@ -199,10 +204,11 @@ export class RowsModel {
     rank: Rank,
     keys: readonly string[],
     facts: ReadonlyMap<string, RowFacts> | null = null,
+    fill: (() => Promise<void>) | null = null,
   ): void {
     const prev = this.lists.get(id)
     if (prev !== undefined) this.unlist(prev)
-    const list: List = { id, parent, rank, keys, facts }
+    const list: List = { id, parent, rank, keys, facts, fill }
     this.lists.set(id, list)
     let under = this.listsByParent.get(parent)
     if (under === undefined) {
@@ -221,6 +227,17 @@ export class RowsModel {
     this.unlist(prev)
     this.cache = null
     this.knownCache = null
+  }
+
+  /**
+   * The reads that bring every list held in part whole (EA10,
+   * docs/plans/ea10-long-lists-by-window.md, §4): what a selection of every
+   * row asks for before it knows them.
+   */
+  unfilled(): Array<() => Promise<void>> {
+    const out: Array<() => Promise<void>> = []
+    for (const list of this.lists.values()) if (list.fill !== null) out.push(list.fill)
+    return out
   }
 
   /** Every entry on screen, in order: rows, hidden rows and stops. */

@@ -242,6 +242,7 @@ const BATCHED = new Set([
   'get_child_under',
   'get_children_of',
   'read_children_windows',
+  'get_list_counts',
   'get_block_breadcrumbs',
   'get_pinned_blocks',
   'get_block_tags',
@@ -745,6 +746,11 @@ export async function getChildrenOf(
   return invoke<BlockWithPlacement[][]>('get_children_of', { parentIds })
 }
 
+/** Each list's count of its rows and its tasks, by its block (EA10). */
+export async function getListCounts(ids: string[]): Promise<Record<string, { children: number; tasks: { done: number; total: number } }>> {
+  return invoke<Record<string, { children: number; tasks: { done: number; total: number } }>>('get_list_counts', { ids })
+}
+
 /** Windows of several nodes' rows, each with its list's length (EA10). */
 export async function readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]> {
   return invoke<ListWindow[]>('read_children_windows', { reads })
@@ -1197,6 +1203,11 @@ export async function findPropertyOwner(blockId: string): Promise<string | null>
 
 export async function getBlocksByTag(tag: string): Promise<ReferenceEntry[]> {
   return invoke<ReferenceEntry[]>('get_blocks_by_tag', { tag })
+}
+
+/** A window of a tag's rows, newest edit first, with how many carry it (EA10). */
+export async function readTaggedWindow(tag: string, start: number, count: number): Promise<ListWindow<ReferenceEntry>> {
+  return invoke<ListWindow<ReferenceEntry>>('read_tagged_window', { tag, start, count })
 }
 
 export async function searchTags(query: string): Promise<string[]> {

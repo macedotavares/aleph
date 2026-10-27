@@ -34,11 +34,29 @@ export interface RowWindowHandle {
   snapshot: () => VirtualItem[]
 }
 
-interface RowWindowProps {
-  /** The entries' keys, in order: a row's placement id, a group head's key. */
-  keys: readonly string[]
-  /** The block each entry shows, or null for a group head: a focus request names one. */
-  blockIds: readonly (string | null)[]
+/**
+ * The entries a window lays out: every key and block in arrays, or, for a
+ * long list held in part (EA10, docs/plans/ea10-long-lists-by-window.md, §3),
+ * the list's length and lookups that answer for the rows held. An entry no
+ * window holds keys by its index and shows no block.
+ */
+export type WindowEntries =
+  | {
+      /** The entries' keys, in order: a row's placement id, a group head's key. */
+      keys: readonly string[]
+      /** The block each entry shows, or null for a group head: a focus request names one. */
+      blockIds: readonly (string | null)[]
+    }
+  | {
+      count: number
+      keyAt: (index: number) => string
+      /** An entry's index by its key, or -1. */
+      indexOfKey: (key: string) => number
+      /** The index of the entry showing a block, or -1. */
+      indexOfBlock: (blockId: string) => number
+    }
+
+type RowWindowProps = WindowEntries & {
   /** The entry at `index`, the element the page renders without the window. */
   render: (index: number) => ReactNode
   /** An entry's height before it is measured; a row's by default. */
@@ -77,25 +95,35 @@ interface RowWindowProps {
 /** How long a focus request for a block not yet listed waits for the list. */
 const WANTED_FOR_MS = 2000
 
-export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, overscanPx, keepPx = 0, initialMeasurements, skipOffscreen = false, onShown, handle }: RowWindowProps) {
+export function RowWindow(props: RowWindowProps) {
+  const { render, estimate = ROW_ESTIMATE_PX, overscan = OVERSCAN_ROWS, keep = 0, overscanPx, keepPx = 0, initialMeasurements, skipOffscreen = false, onShown, handle } = props
   const { containerRef, rows, pins } = useOutlinerContext()
   const listRef = useRef<HTMLDivElement>(null)
   // The list's offset from the scroller's top: the virtualizer's origin.
   const [scrollMargin, setScrollMargin] = useState(0)
   const pinned = useSyncExternalStore(pins.subscribe, pins.keys)
+  // The entries as one shape, arrays or lookups.
+  const arrays = 'keys' in props ? props : null
   const indexByKey = useMemo(() => {
+    if (arrays === null) return null
     const map = new Map<string, number>()
-    keys.forEach((key, index) => map.set(key, index))
+    arrays.keys.forEach((key, index) => map.set(key, index))
     return map
-  }, [keys])
+  }, [arrays?.keys])
+  const count = 'keys' in props ? props.keys.length : props.count
+  const keyAt = 'keys' in props ? (index: number) => props.keys[index] ?? String(index) : props.keyAt
+  const indexOfKey = 'keys' in props ? (key: string) => indexByKey?.get(key) ?? -1 : props.indexOfKey
+  const indexOfBlock = 'keys' in props ? (blockId: string) => props.blockIds.indexOf(blockId) : props.indexOfBlock
   const pinnedIndexes = useMemo(() => {
     const out: number[] = []
     for (const key of pinned) {
-      const index = indexByKey.get(key)
-      if (index !== undefined) out.push(index)
+      const index = indexOfKey(key)
+      if (index !== -1) out.push(index)
     }
     return out
-  }, [pinned, indexByKey])
+    // `indexOfKey` follows the entries, which the count and the keys' map name.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinned, indexByKey, count, 'keys' in props ? null : props.indexOfKey])
 
   // The contiguous range the scroll gives, before the pins: what is in flow.
   const flowRef = useRef({ first: 0, last: -1 })
@@ -132,12 +160,12 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
     [containerRef],
   )
   const virtualizer = useVirtualizer({
-    count: keys.length,
+    count,
     getScrollElement,
     estimateSize: () => estimate,
     overscan: overscanPx === undefined ? overscan : 0,
     scrollMargin,
-    getItemKey: (index) => keys[index] ?? index,
+    getItemKey: (index) => keyAt(index),
     rangeExtractor,
     ...(initialMeasurements === undefined ? {} : { initialMeasurementsCache: initialMeasurements }),
   })
@@ -193,13 +221,17 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
   const wanted = useRef<{ blockId: string; at: number } | null>(null)
   const virtualizerRef = useRef(virtualizer)
   virtualizerRef.current = virtualizer
+  const indexOfBlockRef = useRef(indexOfBlock)
+  indexOfBlockRef.current = indexOfBlock
   const reveal = useCallback((blockId: string): boolean => {
-    const index = blockIds.indexOf(blockId)
+    const index = indexOfBlockRef.current(blockId)
     if (index < 0) return false
     const v = virtualizerRef.current
     if (!v.getVirtualItems().some((item) => item.index === index)) v.scrollToIndex(index, { align: 'auto' })
     return true
-  }, [blockIds])
+    // A list's entries change its lookups: a wait for a block reads them again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, 'keys' in props ? props.blockIds : props.indexOfBlock])
   const revealRef = useRef(reveal)
   revealRef.current = reveal
   useLayoutEffect(() => {
@@ -258,8 +290,14 @@ export function RowWindow({ keys, blockIds, render, estimate = ROW_ESTIMATE_PX, 
   // An item's offsets count from the scroller's top; the paddings from the list's.
   const paddingTop = flowStart === null ? total : flowStart - scrollMargin
   const paddingBottom = flowEnd === null ? 0 : Math.max(0, total - (flowEnd - scrollMargin))
+  // At least the whole list tall, whatever is mounted: as a range changes,
+  // the rows leaving go before the ones coming are in, and a layout read
+  // between them (a leaving row measured for its motion) found the page
+  // short and pulled the scroll back by a screen, at the end of a jump to a
+  // list's end (EA10's probe, 2026-10-27; VZ1's window did it too, and
+  // recovered as measured rows grew).
   return (
-    <div ref={listRef} className="outline-window" style={{ paddingTop, paddingBottom }}>
+    <div ref={listRef} className="outline-window" style={{ paddingTop, paddingBottom, minHeight: total }}>
       {items.map((item) => {
         const inFlow = item.index >= first && item.index <= last
         return (

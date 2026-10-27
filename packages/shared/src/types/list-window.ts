@@ -23,6 +23,8 @@ export const LIST_FIRST_WINDOW = 500
  * - `after` / `before`: a step past a row the caller holds, by its place
  *   in the list's index, so a jump's cost to walk the rows before it is
  *   never paid twice.
+ * - `from`: the rows from a row on, that row first: a window read again
+ *   where it stood, so rows written above it shift nothing in it.
  * - `around`: the rows around a row, centred on it, for a reveal; the row
  *   may be named by its block (`block`), the list's row of that block.
  */
@@ -30,6 +32,7 @@ export type ListAt =
   | { index: number }
   | { after: string; index: number }
   | { before: string; index: number }
+  | { from: string; index: number }
   | { around: string; index: number; block?: boolean }
 
 /** A window of a list: its length, where the window starts, and its rows, in the order shown. */

@@ -393,3 +393,60 @@ function useEditApi() {
   const ctx = useContext(DataVersionContext)
   return { landEdit: ctx.landEdit, settleEdit: ctx.settleEdit, bump: ctx.bump }
 }
+
+describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window.md, §3)', () => {
+  const N = 1_200
+  const pos = (i: number) => `a${String(i).padStart(5, '0')}`
+  const placedRow = (id: string, i: number) =>
+    ({ block: { id, content: id, kind: null }, placement: { id: `p-${id}`, blockId: id, parentId: 'a', position: pos(i) } }) as unknown as BlockWithPlacement
+  let whole: BlockWithPlacement[]
+
+  function mountLong() {
+    whole = Array.from({ length: N }, (_, i) => placedRow(`r${i}`, i))
+    getChildren.mockImplementation(async (id) => (id === 'a' ? whole : []))
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => (p === 'a' ? whole : [])))
+    const api: { a: ReturnType<typeof useChildren> | null; ctx: ReturnType<typeof useEditApi> | null } = { a: null, ctx: null }
+    function Probe() {
+      api.a = useChildren('a')
+      api.ctx = useEditApi()
+      return null
+    }
+    render(<DataVersionProvider fetchLists={fetchLists} answered={() => 0}><Probe /></DataVersionProvider>)
+    return { api, fetchLists }
+  }
+
+  it('comes as its first window and its length', async () => {
+    const { api } = mountLong()
+    await waitFor(() => expect(api.a!.held.length).toBe(N))
+    expect(api.a!.items).toHaveLength(500)
+    expect(api.a!.held.runs).toEqual([[0, 500]])
+  })
+
+  it('reads the rows asked for, and lets go of those outside what it keeps', async () => {
+    const { api } = mountLong()
+    await waitFor(() => expect(api.a!.held.length).toBe(N))
+    await act(async () => { await api.a!.want(1_000, 1_099, [[900, 1_199]]) })
+    await waitFor(() => expect(api.a!.held.runs).toEqual([[1_000, 100]]))
+    expect(api.a!.items[0]!.block.id).toBe('r1000')
+  })
+
+  it('takes an edit at the key between two rows it holds, and leaves one past its run to the main process', async () => {
+    const { api } = mountLong()
+    await waitFor(() => expect(api.a!.held.length).toBe(N))
+    const made = (id: string, position: string) => ({
+      op: { kind: 'create' as const, blockId: id, placementId: `p-${id}`, parentId: 'a', position, content: '', at: 1, task: null },
+      row: { block: { id, content: '', kind: null }, placement: { id: `p-${id}`, blockId: id, parentId: 'a', position } } as unknown as BlockWithPlacement,
+    })
+    const inside = made('in', `${pos(10)}V`)
+    let seq: number | null = null
+    act(() => { seq = api.ctx!.landEdit([inside.op], undefined, { made: new Map([[inside.op.placementId, inside.row]]) }) })
+    expect(seq).not.toBeNull()
+    await waitFor(() => expect(api.a!.held.length).toBe(N + 1))
+    expect(api.a!.items[11]!.block.id).toBe('in')
+    // Past the run's last row, where rows no window holds follow it.
+    const past = made('past', `${pos(499)}V`)
+    let refused: number | null = 0
+    act(() => { refused = api.ctx!.landEdit([past.op], undefined, { made: new Map([[past.op.placementId, past.row]]) }) })
+    expect(refused).toBeNull()
+  })
+})

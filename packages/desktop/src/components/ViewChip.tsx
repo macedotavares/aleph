@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, type BlockView } from '@aleph/shared'
-import { useChildren } from '../hooks/useChildren.js'
+import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -89,7 +89,7 @@ export function ViewChip({ blockId, view }: { blockId: string; view: BlockView }
 
 /** The fields the view lists for its rows to show, by name, with their own tooltip. */
 function ShownNames({ ids, lead }: { ids: readonly string[]; lead: boolean }) {
-  const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID)
+  const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
   const names = ids.map((id) => {
     const def = definitions.find((d) => d.block.id === id)
     return (def === undefined ? '' : contentToPlainText(def.block.content).trim()) || 'a field'

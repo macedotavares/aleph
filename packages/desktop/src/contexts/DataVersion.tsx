@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyOutlineOps, generateKeyBetween, isNoView, LIBRARY_BLOCK_ID, listKey, movesDoneOutOfSight, movesInsideItself, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp } from '@aleph/shared'
+import { applyOutlineOps, generateKeyBetween, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -14,6 +14,7 @@ import { forgetChildTags } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
+import { fitEdit, heldOf, heldWhole, indexOf, isWhole, keepWithin, NO_HELD, readsFor, readsOf, runAt, windowOfWhole, withWindows, type HeldList, type WindowRead } from '../lib/held-list.js'
 import { historyStore } from '../services/history/history-store.js'
 
 /**
@@ -52,8 +53,50 @@ export interface PrimeOptions {
   readAt?: number
 }
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
+/** Windows of lists, each with its list's length (EA10, `read_children_windows`). */
+type FetchWindows = (reads: ChildrenWindowRead[]) => Promise<ListWindow[]>
 /** Each block's row under each parent, alone; null for one no longer there. */
 type FetchRows = (pairs: Array<[parentId: string, blockId: string]>) => Promise<Array<BlockWithPlacement | null>>
+
+/**
+ * How a list is read: the Library's orphans alone (its filter,
+ * `LibraryFilter`), or every row of it, for a reader that draws from the
+ * whole list (the field definitions' pickers).
+ */
+export interface ListOptions {
+  orphansOnly?: boolean
+  whole?: boolean
+}
+
+/** Rows asked of a list read whole: past any list's length. */
+const WHOLE_LIST = Number.MAX_SAFE_INTEGER
+
+/** The reads that bring a list up to date, as its options read it. */
+function readsOfList(key: string, held: HeldList | undefined, opts: ListOptions): ChildrenWindowRead[] {
+  const reads: WindowRead[] = opts.whole === true ? [{ at: { index: 0 }, count: WHOLE_LIST }] : readsOf(held ?? NO_HELD, LIST_FIRST_WINDOW)
+  return reads.map((r) => ({ parentId: parentOfKey(key), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}) }))
+}
+
+/** A list read back as it is held: the same rows, as they were, in the same runs, at the same length. */
+function sameHeld(was: HeldList, now: HeldList): boolean {
+  return (
+    was.length === now.length &&
+    was.runs.length === now.runs.length &&
+    was.runs.every(([start, count], i) => now.runs[i]![0] === start && now.runs[i]![1] === count) &&
+    keepUnchangedRows(was.rows, now.rows) === was.rows
+  )
+}
+
+/** A list read whole by `fetchLists`, cut into the windows asked: how a test's fetcher answers. */
+function windowsOfWhole(fetchLists: FetchLists): FetchWindows {
+  return async (reads) => {
+    const lists = await fetchLists(reads.map((r) => r.parentId))
+    return reads.map((r, i) => {
+      const whole = r.orphansOnly === true ? lists[i]!.filter((row) => row.orphan === true) : lists[i]!
+      return windowOfWhole(whole, { at: r.at, count: r.count })
+    })
+  }
+}
 
 interface DataVersionContextValue {
   /** Subscribe to a specific topic. Returns the current version for that topic. */
@@ -89,23 +132,34 @@ interface DataVersionContextValue {
    * they mount, as an edit's new rows do (the hoist's, under the title's
    * morph).
    */
-  primeChildren: (parentKey: string, items: BlockWithPlacement[], options?: PrimeOptions) => void
+  primeChildren: (parentKey: string, items: readonly BlockWithPlacement[] | HeldList, options?: PrimeOptions) => void
   /**
    * The list a bump or a prime left for this parent at this version, if any.
    * Read during render, so every `useChildren` a bump notifies shows its rows
    * in the render the notification causes: one commit, and every copy of a
    * list (a node shown in two places) in it.
    */
-  readChildren: (parentKey: string, version: number) => BlockWithPlacement[] | undefined
+  readChildren: (parentKey: string, version: number) => HeldList | undefined
   /** A `useChildren` has kept the list it read; a prime is spent. */
   keptChildren: (parentKey: string) => void
-  /** A `useChildren` says its list is on screen, so a landing that names it reads it. */
-  registerChildrenList: (parentKey: string) => () => void
+  /**
+   * A `useChildren` says its list is on screen, so a landing that names it
+   * reads it, with how it is read (the Library's orphans alone).
+   */
+  registerChildrenList: (parentKey: string, options?: ListOptions) => () => void
   /**
    * A `useChildren` says which rows its list shows: for the next edit to
-   * compare, and for a change set naming one of their blocks to read it.
+   * compare, and for a change set naming one of their blocks to read it. A
+   * long list shows the windows it holds (EA10).
    */
-  showChildren: (parentKey: string, rows: readonly BlockWithPlacement[]) => void
+  showChildren: (parentKey: string, held: HeldList) => void
+  /**
+   * A long list on screen wants the rows `lo` to `hi` (EA10,
+   * docs/plans/ea10-long-lists-by-window.md, §3): the windows it lacks are
+   * read, and the rows outside `keep` let go; its hook hears the list when
+   * they land, with no row travelling.
+   */
+  extendList: (parentKey: string, lo: number, hi: number, keep: ReadonlyArray<readonly [number, number]>) => Promise<void>
   /**
    * A list of entries on screen says which blocks it shows, which lists it
    * read and which nodes its entries link to (References, a tag's page, the
@@ -144,15 +198,16 @@ interface DataVersionContextValue {
   settleEdit: (seq: number, ok: boolean) => void
   /**
    * A list read for a hook that mounts with none stashed, brought up to the
-   * edits made while it read.
+   * edits made while it read: its first window, which a short list fills.
    */
-  readList: (parentId: string | null) => Promise<BlockWithPlacement[]>
-  /** The rows a list on screen shows, by its key. */
+  readList: (parentId: string | null, options?: ListOptions) => Promise<HeldList>
+  /** The rows a list on screen shows, by its key: a long list's, the windows it holds. */
   shownList: (parentKey: string) => readonly BlockWithPlacement[] | undefined
   /**
    * The rows a list shows, or the window read ahead for it and nothing has
    * changed since (`readAheadAround`): what a gesture at the key may stand
-   * on.
+   * on. A list held in part is none: a gesture into it goes the main
+   * process's way (EA10).
    */
   heldList: (parentKey: string) => readonly BlockWithPlacement[] | undefined
   /**
@@ -170,7 +225,7 @@ interface DataVersionContextValue {
    * move, and that list as the main process lists it with the row in it.
    */
   viewAhead: (placementId: string, toParentId: string | null) => ViewAhead | undefined
-  /** A row on screen by its placement: it, and the list that shows it. */
+  /** A row on screen by its placement: it, and the list that shows it (a long list's run around it). */
   rowWhere: (placementId: string) => { row: BlockWithPlacement; list: readonly BlockWithPlacement[] } | undefined
 }
 
@@ -221,7 +276,7 @@ function parentOfKey(key: string): string | null {
 }
 
 interface Stash {
-  items: BlockWithPlacement[]
+  held: HeldList
   /** The topic version the list is for; read at any other, it's stale. */
   version: number
   /** A bump's stash lives until its commit is over; a prime until kept, or briefly. */
@@ -329,13 +384,14 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   keptChildren: () => {},
   registerChildrenList: () => () => {},
   showChildren: () => {},
+  extendList: () => Promise.resolve(),
   showBlocks: () => () => {},
   isArriving: () => false,
   isLeaving: () => false,
   isRefreshing: () => false,
   landEdit: () => null,
   settleEdit: () => {},
-  readList: (parentId) => localDataService.getChildren(parentId),
+  readList: (parentId) => localDataService.getChildren(parentId).then(heldWhole),
   shownList: () => undefined,
   heldList: () => undefined,
   readAheadAround: () => {},
@@ -383,14 +439,17 @@ interface MadeEdit {
 
 export function DataVersionProvider({
   children,
-  fetchLists = (ids) => localDataService.getChildrenOf(ids),
+  fetchLists,
+  fetchWindows = (reads) => localDataService.readChildrenWindows(reads),
   fetchRows = (pairs) => Promise.all(pairs.map(([parentId, blockId]) => localDataService.getChildUnder(parentId, blockId))),
   answered = answeredUpTo,
   steps = HISTORY_STEPS,
 }: {
   children: React.ReactNode
-  /** How lists are fetched; tests pass their own. */
+  /** Lists read whole, cut into the windows asked: a test's fetcher, in place of `fetchWindows`. */
   fetchLists?: FetchLists
+  /** How lists are read, by window (EA10). */
+  fetchWindows?: FetchWindows
   /** How rows are fetched alone; tests pass their own. */
   fetchRows?: FetchRows
   /** The last change set an answer named (`lib/ipc.ts`); tests pass their own. */
@@ -414,10 +473,10 @@ export function DataVersionProvider({
   const shownBlocks = useRef(new Map<string, ReadonlySet<string>>())
   // The nodes each list's rows link to, whose tags their links draw.
   const shownLinks = useRef(new Map<string, ReadonlySet<string>>())
-  // Each list's rows as shown, and the lists whose rows can be read alone
-  // (`OnScreen.byRow`): a change to a row's block reads that row, and puts
-  // it in the list.
-  const shownRows = useRef(new Map<string, readonly BlockWithPlacement[]>())
+  // Each list's rows as shown, a long list's windows, and the lists whose
+  // rows can be read alone (`OnScreen.byRow`): a change to a row's block
+  // reads that row, and puts it in the list.
+  const shownRows = useRef(new Map<string, HeldList>())
   const byRowLists = useRef(new Set<string>())
   // The lists of entries on screen, each registration apart.
   const entries = useRef(new Map<string, Set<ShownEntries>>())
@@ -425,8 +484,27 @@ export function DataVersionProvider({
   // Rows a prime brings, fading in when the primed list mounts them.
   const primedArrivals = useRef(new Set<string>())
   const bumpCount = useRef(0)
-  const fetchRef = useRef(fetchLists)
-  fetchRef.current = fetchLists
+  // How each list on screen is read: the options its registrations ask,
+  // each counted, a whole read winning over a window, which it holds.
+  const optRegs = useRef(new Map<string, Map<number, ListOptions>>())
+  const optsOf = useCallback((key: string): ListOptions => {
+    const regs = optRegs.current.get(key)
+    if (regs === undefined) return {}
+    let whole = false
+    let orphansOnly = false
+    for (const o of regs.values()) {
+      if (o.whole === true) whole = true
+      if (o.orphansOnly === true) orphansOnly = true
+    }
+    return { ...(whole ? { whole } : {}), ...(orphansOnly ? { orphansOnly } : {}) }
+  }, [])
+  const regCount = useRef(0)
+  const fetchRef = useRef<FetchWindows>(fetchLists !== undefined ? windowsOfWhole(fetchLists) : fetchWindows)
+  fetchRef.current = fetchLists !== undefined ? windowsOfWhole(fetchLists) : fetchWindows
+  // A hook's own read of a list it mounts with none stashed; with a test's
+  // fetcher, a list read alone, as the hooks read it before windows.
+  const ownRef = useRef<FetchWindows>(fetchWindows)
+  ownRef.current = fetchLists !== undefined ? windowsOfWhole((ids) => Promise.all(ids.map((id) => localDataService.getChildren(id)))) : fetchWindows
   const fetchRowsRef = useRef(fetchRows)
   fetchRowsRef.current = fetchRows
   const answeredRef = useRef(answered)
@@ -452,7 +530,9 @@ export function DataVersionProvider({
   const listReads = useRef(new Map<number, number>())
   const readCount = useRef(0)
   // Lists read ahead for the caret's row (P4, §7), each with the version of
-  // its list when it was read: a list that moved since is read again.
+  // its list when it was read: a list that moved since is read again. A list
+  // read ahead past its first window is none: its Tab goes the main
+  // process's way.
   const aheads = useRef(new Map<string, { rows: readonly BlockWithPlacement[]; version: number }>())
   // The node's row each wrapper becomes, read ahead by the wrapper's placement.
   const unwraps = useRef(new Map<string, UnwrapAhead & { parentKey: string }>())
@@ -503,21 +583,28 @@ export function DataVersionProvider({
    * the order made (`lib/ipc.ts`), so a read holds every edit sent before it
    * and none sent after.
    */
-  const reapply = useCallback((keys: readonly string[], lists: BlockWithPlacement[][], sentAt: number): BlockWithPlacement[][] => {
+  const reapply = useCallback((keys: readonly string[], lists: HeldList[], sentAt: number): HeldList[] => {
     const later = edits.current.filter((e) => e.seq > sentAt)
     if (later.length === 0) return lists
-    const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, lists[i]!]))
+    const held = new Map<string, HeldList>(keys.map((key, i) => [key, lists[i]!]))
+    const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, lists[i]!.rows]))
     for (const e of later) {
       for (const [key, rows] of applyOutlineOps(current, e.ops, e.rows)) current.set(key, rows)
       // A list read ahead with the edit made is that list then: nothing
       // changed it since, or the read ahead would have gone.
       for (const [key, rows] of e.overrides) if (current.has(key)) current.set(key, rows)
     }
-    return keys.map((key) => [...current.get(key)!])
+    // A long list takes the edit where its windows can place it, and is
+    // left as read where they can't: the edit's own landing reads it again.
+    return keys.map((key) => {
+      const was = held.get(key)!
+      const rows = current.get(key)!
+      return rows === was.rows ? was : (fitEdit(was, [...rows]) ?? was)
+    })
   }, [])
 
   /** Lists `read` reads, with every edit made while it read applied (`reapply`). */
-  const guardedRead = useCallback(async (keys: readonly string[], read: () => Promise<BlockWithPlacement[][]>): Promise<BlockWithPlacement[][]> => {
+  const guardedRead = useCallback(async (keys: readonly string[], read: () => Promise<HeldList[]>): Promise<HeldList[]> => {
     const sentAt = editSeq.current
     const id = ++readCount.current
     listReads.current.set(id, sentAt)
@@ -529,11 +616,27 @@ export function DataVersionProvider({
     }
   }, [reapply, sweepEdits])
 
-  /** Lists read in one call, with every edit made while they were read applied. */
-  const fetchGuarded = useCallback(
-    (parentIds: (string | null)[]) => guardedRead(parentIds.map((p) => p ?? 'null'), () => fetchRef.current(parentIds)),
-    [guardedRead],
-  )
+  /**
+   * Lists read in one call by window (EA10), each brought up to date where
+   * it is held (`readsOf`: each run again from its first row) or read from
+   * its start, with every edit made while they were read applied.
+   */
+  const fetchGuarded = useCallback((keys: readonly string[]) => {
+    return guardedRead(keys, async () => {
+      const plan = keys.map((key) => {
+        const held = mountedLists.current.has(key) ? shownRows.current.get(key) : undefined
+        return { key, reads: readsOfList(key, held, optsOf(key)) }
+      })
+      const reads: ChildrenWindowRead[] = plan.flatMap(({ reads }) => reads)
+      const windows = await fetchRef.current(reads)
+      let at = 0
+      return plan.map(({ reads }) => {
+        const own = windows.slice(at, at + reads.length)
+        at += reads.length
+        return own.length === 1 ? heldOf(own[0]!) : withWindows({ rows: [], runs: [], length: own[0]?.length ?? 0 }, own)
+      })
+    })
+  }, [guardedRead, optsOf])
 
   /**
    * The lists asked for, and the lists of rows that appear in them for the
@@ -542,11 +645,11 @@ export function DataVersionProvider({
    */
   const fetchWithNewRows = useCallback(async (first: string[]) => {
     const keys = [...first]
-    const lists = await fetchGuarded(first.map(parentOfKey))
+    const lists = await fetchGuarded(first)
     const known = new Set([...first, ...mountedLists.current.keys()])
     let batch = lists
     for (let depth = 0; depth < NEW_ROW_DEPTH; depth++) {
-      const fresh = [...new Set(batch.flat().map((row) => row.block.id))].filter((id) => !known.has(id))
+      const fresh = [...new Set(batch.flatMap((held) => held.rows).map((row) => row.block.id))].filter((id) => !known.has(id))
       if (fresh.length === 0) break
       fresh.forEach((id) => known.add(id))
       batch = await fetchGuarded(fresh)
@@ -565,7 +668,7 @@ export function DataVersionProvider({
    */
   const readRows = useCallback(async (reads: Array<[string, string[]]>) => {
     const keys: string[] = []
-    const lists: BlockWithPlacement[][] = []
+    const lists: HeldList[] = []
     if (reads.length === 0) return { keys, lists }
     const pairs = reads.flatMap(([key, ids]) => ids.map((id): [string, string] => [key, id]))
     const sentAt = editSeq.current
@@ -582,17 +685,21 @@ export function DataVersionProvider({
         continue
       }
       keys.push(key)
-      lists.push((shownRows.current.get(key) ?? []).map((row) => {
-        const next = read.get(`${key} ${row.block.id}`)
-        if (next === undefined || next === null) return row
-        if (row.facts !== undefined) return next
-        const { facts: _facts, ...rest } = next
-        return rest
-      }))
+      const held = shownRows.current.get(key) ?? NO_HELD
+      lists.push({
+        ...held,
+        rows: held.rows.map((row) => {
+          const next = read.get(`${key} ${row.block.id}`)
+          if (next === undefined || next === null) return row
+          if (row.facts !== undefined) return next
+          const { facts: _facts, ...rest } = next
+          return rest
+        }),
+      })
     }
     if (whole.length > 0) {
       keys.push(...whole)
-      lists.push(...(await fetchGuarded(whole.map(parentOfKey))))
+      lists.push(...(await fetchGuarded(whole)))
     }
     return { keys, lists }
   }, [fetchGuarded])
@@ -611,7 +718,7 @@ export function DataVersionProvider({
    */
   const landLists = useCallback((
     fetched: readonly string[],
-    lists: readonly BlockWithPlacement[][],
+    lists: readonly HeldList[],
     toNotify: readonly string[],
     afterNotify: (() => void) | undefined,
     landing: { global: boolean; travel: boolean; still: readonly string[]; swapped: readonly SwappedPlacement[] },
@@ -621,7 +728,7 @@ export function DataVersionProvider({
     const at = ++bumpCount.current
     // Rows come and go only where they travel.
     if (landing.global || landing.travel) {
-      presence.current = { ...rowPresence(shown.current, fetched, lists as BlockWithPlacement[][], new Set(landing.still), landing.swapped), at }
+      presence.current = { ...rowPresence(shown.current, fetched, lists.map((held) => [...held.rows]), new Set(landing.still), landing.swapped), at }
       // Every row's layout snapshot, taken now, while the DOM still shows
       // the lists as they were: a row that moves morphs from this box
       // (lib/row-layout-group.ts).
@@ -630,7 +737,7 @@ export function DataVersionProvider({
     fetched.forEach((key, i) => {
       awaiting.current.delete(key)
       stashes.current.set(key, {
-        items: lists[i]!,
+        held: lists[i]!,
         version: getVersion(CHILDREN_PREFIX + key) + (landing.global || notified.has(CHILDREN_PREFIX + key) ? 1 : 0),
         kind: 'bump',
         at,
@@ -691,11 +798,11 @@ export function DataVersionProvider({
         // its writes left as it was. Its hooks hear nothing, and with no
         // list changed, no row travels.
         const landKeys: string[] = []
-        const landRows: BlockWithPlacement[][] = []
+        const landRows: HeldList[] = []
         const quiet = new Set<string>()
         fetched.forEach((key, i) => {
           const was = shownRows.current.get(key)
-          if (!landing.global && was !== undefined && mountedLists.current.has(key) && keepUnchangedRows(was, lists[i]!) === was) {
+          if (!landing.global && was !== undefined && mountedLists.current.has(key) && sameHeld(was, lists[i]!)) {
             awaiting.current.delete(key)
             quiet.add(CHILDREN_PREFIX + key)
             return
@@ -806,7 +913,7 @@ export function DataVersionProvider({
     const relinked = relinkedBy(changes)
     if (relinked.size > 0) {
       for (const [key, s] of stashes.current) {
-        if (s.kind === 'prime' && s.items.some((row) => Object.keys(row.facts?.links ?? {}).some((id) => relinked.has(id)))) {
+        if (s.kind === 'prime' && s.held.rows.some((row) => Object.keys(row.facts?.links ?? {}).some((id) => relinked.has(id)))) {
           stashes.current.delete(key)
         }
       }
@@ -904,18 +1011,19 @@ export function DataVersionProvider({
     pause.current = setTimeout(fire, ms)
   }, [land])
 
-  const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[], options?: PrimeOptions) => {
+  const primeChildren = useCallback((parentKey: string, items: readonly BlockWithPlacement[] | HeldList, options?: PrimeOptions) => {
     const version = getVersion(CHILDREN_PREFIX + parentKey)
     if (options?.readAt !== undefined && options.readAt !== version) return
+    const held = 'runs' in items ? items : heldWhole(items)
     if (options?.arrive === true) {
-      const ids = items.map((row) => row.placement.id)
+      const ids = held.rows.map((row) => row.placement.id)
       for (const id of ids) primedArrivals.current.add(id)
       // Read by the rows as they mount; gone with the prime if never read.
       setTimeout(() => { for (const id of ids) primedArrivals.current.delete(id) }, PRIME_TTL_MS)
     }
     const now = performance.now()
     stashes.current.set(parentKey, {
-      items,
+      held,
       version,
       kind: 'prime',
       at: now,
@@ -933,7 +1041,7 @@ export function DataVersionProvider({
     const s = stashes.current.get(parentKey)
     if (s === undefined || s.version !== version || s.scope !== historyScope()) return undefined
     if (s.kind === 'prime' && performance.now() - s.at > primeLasts(s)) return undefined
-    return s.items
+    return s.held
   }, [])
 
   const keptChildren = useCallback((parentKey: string) => {
@@ -941,12 +1049,16 @@ export function DataVersionProvider({
     if (s?.kind !== 'prime' || s.shared === true) return
     stashes.current.delete(parentKey)
     // Its rows have mounted, and read whether they arrive.
-    for (const row of s.items) primedArrivals.current.delete(row.placement.id)
+    for (const row of s.held.rows) primedArrivals.current.delete(row.placement.id)
   }, [])
 
-  const registerChildrenList = useCallback((parentKey: string) => {
+  const registerChildrenList = useCallback((parentKey: string, options?: ListOptions) => {
     const counts = mountedLists.current
     counts.set(parentKey, (counts.get(parentKey) ?? 0) + 1)
+    const reg = ++regCount.current
+    let regs = optRegs.current.get(parentKey)
+    if (regs === undefined) optRegs.current.set(parentKey, (regs = new Map()))
+    regs.set(reg, options ?? {})
     // A row an edit opens inside its step: its rows come with the edit's
     // landing, in its commit, where a read of its own landed them a commit
     // ahead (a closed row reads no list until it opens, EA6).
@@ -956,6 +1068,9 @@ export function DataVersionProvider({
       refreshing.current.set(parentKey, (refreshing.current.get(parentKey) ?? 0) + 1)
     }
     return () => {
+      const own = optRegs.current.get(parentKey)
+      own?.delete(reg)
+      if (own?.size === 0) optRegs.current.delete(parentKey)
       const n = (counts.get(parentKey) ?? 1) - 1
       if (n <= 0) {
         counts.delete(parentKey)
@@ -974,12 +1089,13 @@ export function DataVersionProvider({
     }
   }, [])
 
-  const showChildren = useCallback((parentKey: string, rows: readonly BlockWithPlacement[]) => {
+  const showChildren = useCallback((parentKey: string, held: HeldList) => {
+    const rows = held.rows
     shown.current.set(parentKey, rows.map((row) => row.placement.id))
     const blocks = new Set(rows.map((row) => row.block.id))
     shownBlocks.current.set(parentKey, blocks)
     shownLinks.current.set(parentKey, new Set(linkTargetsOf(rows)))
-    shownRows.current.set(parentKey, rows)
+    shownRows.current.set(parentKey, held)
     // A list read alone row by row: no view orders it, no block shows twice
     // in it, and it is neither the roots nor the Library, whose rows carry
     // the orphan mark its whole read gives.
@@ -1009,15 +1125,28 @@ export function DataVersionProvider({
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
   const heldList = useCallback((parentKey: string) => {
-    if (mountedLists.current.has(parentKey)) return shownRows.current.get(parentKey)
+    if (mountedLists.current.has(parentKey)) {
+      const held = shownRows.current.get(parentKey)
+      // A list held in part is none to stand on (EA10).
+      return held !== undefined && isWhole(held) ? held.rows : undefined
+    }
     const ahead = aheads.current.get(parentKey)
     return ahead !== undefined && ahead.version === getVersion(CHILDREN_PREFIX + parentKey) ? ahead.rows : undefined
   }, [getVersion])
 
+  /** The rows of `parentKey`'s run around `placementId`, and the row's place in them (EA10). */
+  const runAround = useCallback((parentKey: string, placementId: string): { list: readonly BlockWithPlacement[]; at: number } | undefined => {
+    const held = shownRows.current.get(parentKey)
+    if (held === undefined) return undefined
+    const index = indexOf(held, placementId)
+    const run = index === -1 ? undefined : runAt(held, index)
+    return run === undefined ? undefined : { list: run.rows, at: index - run.start }
+  }, [])
+
   const readAheadAround = useCallback((parentKey: string, placementId: string) => {
-    const list = shownRows.current.get(parentKey)
-    const at = list?.findIndex((row) => row.placement.id === placementId) ?? -1
-    if (list === undefined || at === -1) return
+    const around = runAround(parentKey, placementId)
+    if (around === undefined) return
+    const { list, at } = around
     const keys = [list[at - 1], list[at]]
       .filter((row): row is BlockWithPlacement => {
         const n = row?.facts?.children ?? 0
@@ -1031,14 +1160,16 @@ export function DataVersionProvider({
     fetchGuarded(keys).then(
       (lists) => {
         keys.forEach((key, i) => {
-          if (getVersion(CHILDREN_PREFIX + key) === versions[i]) aheads.current.set(key, { rows: lists[i]!, version: versions[i]! })
+          // A list past its first window is no read ahead: its Tab goes the
+          // main process's way.
+          if (getVersion(CHILDREN_PREFIX + key) === versions[i] && isWhole(lists[i]!)) aheads.current.set(key, { rows: lists[i]!.rows, version: versions[i]! })
         })
         // A closed row above whose rows a view orders: its Tab now reads.
         readViewAhead(parentKey, list, at)
       },
       () => {},
     )
-  }, [getVersion, heldList, fetchGuarded])
+  }, [getVersion, heldList, fetchGuarded, runAround])
 
   /**
    * In a wrapper's only row: the node's row the wrapper becomes when the row
@@ -1046,11 +1177,11 @@ export function DataVersionProvider({
    * and a time made here, which the edit then sends.
    */
   const readUnwrapAhead = useCallback((parentKey: string, list: readonly BlockWithPlacement[]) => {
-    if (list.length !== 1) return
+    if (list.length !== 1 || shownRows.current.get(parentKey)?.length !== 1) return
     let wrapper: BlockWithPlacement | undefined
-    for (const [key, rows] of shownRows.current) {
+    for (const [key, held] of shownRows.current) {
       if (!mountedLists.current.has(key)) continue
-      wrapper = rows.find((r) => r.block.id === parentKey)
+      wrapper = held.rows.find((r) => r.block.id === parentKey)
       if (wrapper !== undefined) break
     }
     // A wrapper in a list a view orders: the clone takes its own place there.
@@ -1102,9 +1233,10 @@ export function DataVersionProvider({
       moves.push({ op: { kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: above.block.id, position: keyAfter(last) } }, into: above.block.id })
     }
     // Shift+Tab: the parent's row is in a list a view orders when it shows
-    // with a place in that view.
-    for (const [key, rows] of shownRows.current) {
-      if (!mountedLists.current.has(key)) continue
+    // with a place in that view, a list held whole (EA10).
+    for (const [key, held] of shownRows.current) {
+      if (!mountedLists.current.has(key) || !isWhole(held)) continue
+      const rows = held.rows
       const parent = rows.find((r) => r.block.id === parentKey && r.view !== undefined)
       if (parent === undefined) continue
       const by = [...rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : 1))
@@ -1136,12 +1268,11 @@ export function DataVersionProvider({
 
   const rowWhere = useCallback((placementId: string) => {
     for (const key of mountedLists.current.keys()) {
-      const list = shownRows.current.get(key)
-      const row = list?.find((r) => r.placement.id === placementId)
-      if (list !== undefined && row !== undefined) return { row, list }
+      const around = runAround(key, placementId)
+      if (around !== undefined) return { row: around.list[around.at]!, list: around.list }
     }
     return undefined
-  }, [])
+  }, [runAround])
 
   const unwrapAhead = useCallback((wrapperPlacementId: string) => {
     const ahead = unwraps.current.get(wrapperPlacementId)
@@ -1156,7 +1287,14 @@ export function DataVersionProvider({
     // A version of History in view reads from the version: nothing is edited there.
     if (historyScope() !== null) return null
     const held = new Map<string, readonly BlockWithPlacement[]>()
-    for (const [key, rows] of shownRows.current) if (mountedLists.current.has(key)) held.set(key, rows)
+    // The long lists the window holds in part (EA10): an edit lands in them
+    // only where their windows place it (`fitEdit`).
+    const partial = new Map<string, HeldList>()
+    for (const [key, list] of shownRows.current) {
+      if (!mountedLists.current.has(key)) continue
+      held.set(key, list.rows)
+      if (!isWhole(list)) partial.set(key, list)
+    }
     for (const [key, rows] of extra) if (!held.has(key)) held.set(key, rows)
     for (const key of aheads.current.keys()) {
       const rows = heldList(key)
@@ -1196,6 +1334,20 @@ export function DataVersionProvider({
       const rows = held.get(key)
       if (!changed.has(key) && rows !== undefined) changed.set(key, [...rows])
     }
+    // Each list as the window holds it after the edit. A long list held in
+    // part takes the edit only where its windows place it; anywhere else the
+    // edit is the main process's to make.
+    const landed = new Map<string, HeldList>()
+    for (const [key, rows] of changed) {
+      const was = partial.get(key)
+      if (was === undefined) {
+        landed.set(key, heldWhole(rows))
+        continue
+      }
+      const fit = fitEdit(was, rows)
+      if (fit === null) return null
+      landed.set(key, fit)
+    }
     const seq = ++editSeq.current
     const keys = [...changed.keys()]
     edits.current.push({ seq, ops, keys, rows, overrides: options.overrides ?? new Map(), settled: false })
@@ -1214,7 +1366,7 @@ export function DataVersionProvider({
     }
     landLists(
       keys,
-      keys.map((key) => changed.get(key)!),
+      keys.map((key) => landed.get(key)!),
       [...keys.map((key) => CHILDREN_PREFIX + key), ROW_TRAVEL_TOPIC],
       undefined,
       // A wrapper turned back into a clone of its node is one row to you:
@@ -1244,15 +1396,66 @@ export function DataVersionProvider({
   }, [bump, sweepEdits])
 
   const readList = useCallback(
-    (parentId: string | null) =>
-      guardedRead([parentId ?? 'null'], () => localDataService.getChildren(parentId).then((rows) => [rows])).then((lists) => lists[0] ?? []),
+    (parentId: string | null, options?: ListOptions) => {
+      const key = parentId ?? 'null'
+      const read = readsOfList(key, undefined, options ?? {})[0]!
+      return guardedRead([key], () => ownRef.current([read]).then((windows) => [heldOf(windows[0]!)])).then((lists) => lists[0] ?? NO_HELD)
+    },
     [guardedRead],
   )
 
   const shownList = useCallback(
-    (parentKey: string) => (mountedLists.current.has(parentKey) ? shownRows.current.get(parentKey) : undefined),
+    (parentKey: string) => (mountedLists.current.has(parentKey) ? shownRows.current.get(parentKey)?.rows : undefined),
     [],
   )
+
+  // The reads a long list's view asks for, one in flight a list (EA10),
+  // and the promise each ask waits on: settled once the list holds what the
+  // last ask wanted.
+  const extending = useRef(new Map<string, { lo: number; hi: number; keep: ReadonlyArray<readonly [number, number]> }>())
+  const extended = useRef(new Map<string, Promise<void>>())
+  const extendList = useCallback((parentKey: string, lo: number, hi: number, keep: ReadonlyArray<readonly [number, number]>): Promise<void> => {
+    const pending = extending.current
+    const busy = pending.has(parentKey)
+    pending.set(parentKey, { lo, hi, keep })
+    if (busy) return extended.current.get(parentKey) ?? Promise.resolve()
+    const run = async () => {
+      for (;;) {
+        const want = pending.get(parentKey)
+        const held = shownRows.current.get(parentKey)
+        if (want === undefined || held === undefined || !mountedLists.current.has(parentKey)) break
+        const version = getVersion(CHILDREN_PREFIX + parentKey)
+        const reads: WindowRead[] = readsFor(held, want.lo, want.hi)
+        let next = held
+        if (reads.length > 0) {
+          const opts = optsOf(parentKey)
+          const windows = await fetchRef.current(
+            reads.map((r) => ({ parentId: parentOfKey(parentKey), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}) })),
+          )
+          // The list moved while it read, or an edit made at the key
+          // touched it: the landing that follows reads it where it stands.
+          const edited = edits.current.some((e) => !e.settled && e.keys.includes(parentKey))
+          if (getVersion(CHILDREN_PREFIX + parentKey) !== version || edited || shownRows.current.get(parentKey) !== held) {
+            if (pending.get(parentKey) === want) pending.delete(parentKey)
+            continue
+          }
+          next = withWindows(held, windows)
+        }
+        next = keepWithin(next, want.keep)
+        if (pending.get(parentKey) === want) pending.delete(parentKey)
+        if (next !== held) {
+          // Rows read for the view snap into place (motion rule 2).
+          landLists([parentKey], [next], [CHILDREN_PREFIX + parentKey], undefined, { global: false, travel: false, still: [], swapped: [] }, historyScope())
+        }
+      }
+    }
+    const done = run().catch((err: unknown) => console.error('a long list’s window failed', err)).finally(() => {
+      pending.delete(parentKey)
+      extended.current.delete(parentKey)
+    })
+    extended.current.set(parentKey, done)
+    return done
+  }, [getVersion, landLists, optsOf])
 
   const editRows = useCallback((seq: number) => edits.current.find((e) => e.seq === seq)?.rows, [])
 
@@ -1278,6 +1481,7 @@ export function DataVersionProvider({
       keptChildren,
       registerChildrenList,
       showChildren,
+      extendList,
       showBlocks,
       isArriving,
       isLeaving,

@@ -39,7 +39,12 @@ export function useRowInstance(): number {
  * A site that windows its rows gives their `facts` too, so a row the window
  * leaves out is known to a selection (docs/plans/select-all-windowed.md).
  */
-export function useRowList(rank: Rank, keys: readonly string[], facts: ReadonlyMap<string, RowFacts> | null = null): void {
+export function useRowList(
+  rank: Rank,
+  keys: readonly string[],
+  facts: ReadonlyMap<string, RowFacts> | null = null,
+  fill: (() => Promise<void>) | null = null,
+): void {
   const { rows } = useOutlinerContext()
   const parent = useContext(RowParentContext)
   const id = useRowInstance()
@@ -47,14 +52,14 @@ export function useRowList(rank: Rank, keys: readonly string[], facts: ReadonlyM
   // Keys hold no newline, so one string tells a change.
   const joined = keys.join('\n')
   useLayoutEffect(() => {
-    rows.setList(id, parent, index === undefined ? [section] : [section, index], joined === '' ? [] : joined.split('\n'), facts)
-  }, [rows, id, parent, section, index, joined, facts])
+    rows.setList(id, parent, index === undefined ? [section] : [section, index], joined === '' ? [] : joined.split('\n'), facts, fill)
+  }, [rows, id, parent, section, index, joined, facts, fill])
   useLayoutEffect(() => () => rows.removeList(id), [rows, id])
 }
 
 /** `useRowList` as an element, for a site that renders its list inside a row's body. */
-export function RowList({ rank, keys }: { rank: Rank; keys: readonly string[] }) {
-  useRowList(rank, keys)
+export function RowList({ rank, keys, fill = null }: { rank: Rank; keys: readonly string[]; fill?: (() => Promise<void>) | null }) {
+  useRowList(rank, keys, null, fill)
   return null
 }
 

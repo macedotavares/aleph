@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { tagCarrierCounts } from './kept-counts.js'
 import type {
   AddedTag,
   HiddenBlockField,
@@ -33,6 +34,7 @@ import type {
   PropertyValue,
   ValuesMode,
   ReferenceEntry,
+  ListWindow,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -2006,6 +2008,26 @@ function findFirstWholeWord(content: string, label: string): { start: number; en
 }
 
 export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
+  return taggedRows(ctx, tag, 0, TAGGED_FIRST)
+}
+
+/** How many of a tag's rows `getBlocksByTag` lists: its first window. */
+const TAGGED_FIRST = 200
+
+/**
+ * A window of a tag's rows (EA10, docs/plans/ea10-long-lists-by-window.md,
+ * §2): the blocks carrying it or a tag extending it, newest edit first,
+ * `count` of them from `start`, and how many carry it, from the count kept as
+ * they change (EA8, `tag_carriers`), which counts the rows this lists.
+ */
+export function readTaggedWindow(ctx: Ctx, tag: string, start: number, count: number): ListWindow<ReferenceEntry> {
+  const length = tagCarrierCounts(ctx.db, [tag]).get(tag) ?? 0
+  const from = Math.max(0, Math.min(Math.floor(start), length))
+  return { length, start: from, rows: taggedRows(ctx, tag, from, Math.max(0, Math.floor(count))) }
+}
+
+/** A tag's rows, newest edit first, `limit` of them past `offset`. */
+function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number): ReferenceEntry[] {
   const { db } = ctx
   // One row per tagged block, at its canonical placement (Library wins;
   // otherwise oldest), so the Tagged blocks listing isn't multiplied by
@@ -2039,7 +2061,7 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
          )
          WHERE ${tagged}b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY b.updated_at DESC, b.rowid DESC
-         LIMIT 200`,
+         LIMIT ${limit} OFFSET ${offset}`,
     // The placeholders in the statement's order: the candidates' tag, the
     // ordering clause's Library, then the walk's tag.
     tagged === '' ? [tag, tag, LIBRARY_BLOCK_ID] : [LIBRARY_BLOCK_ID, tag, tag],

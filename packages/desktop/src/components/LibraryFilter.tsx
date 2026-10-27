@@ -4,9 +4,11 @@
 // held by the Library's outline while it is open and never written to the
 // file: the View button's dot and the chip under the title say it is on.
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
-import { useChildren } from '../hooks/useChildren.js'
+import { childrenTopic, useTopicVersions } from '../contexts/DataVersion.js'
+import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import { localDataService } from '../services/local-data-service.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 
 export type LibraryFilterValue = 'all' | 'orphans'
@@ -29,17 +31,38 @@ export function useOrphansOnly(blockId: string): boolean {
   return useLibraryFilter(blockId)?.value === 'orphans'
 }
 
+/**
+ * How many orphans the Library holds: its orphans' list read for its length
+ * alone (EA10, docs/plans/ea10-long-lists-by-window.md), where the panel
+ * read the Library whole to count them. Read again when the Library's list
+ * changes, and once the writes pause, since a node can become one by a link
+ * to it going.
+ */
+function useOrphanCount(): number | null {
+  const version = useTopicVersions([childrenTopic(LIBRARY_BLOCK_ID), GRAPH_SETTLED_TOPIC])
+  const [count, setCount] = useState<number | null>(null)
+  useEffect(() => {
+    let current = true
+    void localDataService
+      .readChildrenWindows([{ parentId: LIBRARY_BLOCK_ID, at: { index: 0 }, count: 0, orphansOnly: true }])
+      .then(([window]) => {
+        if (current) setCount(window?.length ?? 0)
+      })
+    return () => { current = false }
+  }, [version])
+  return count
+}
+
 /** The View… panel's row for it. */
 export function LibraryFilterRow({ filter }: { filter: LibraryFilterState }) {
-  const { items } = useChildren(LIBRARY_BLOCK_ID)
-  const orphanCount = items.filter((i) => i.orphan === true).length
+  const orphanCount = useOrphanCount()
   return (
     <div className="view-panel-row">
       <span className="view-panel-label">Show</span>
       <SegmentedControl
         segments={[
           { id: 'all', label: 'All' },
-          { id: 'orphans', label: `Orphans (${orphanCount})` },
+          { id: 'orphans', label: orphanCount === null ? 'Orphans' : `Orphans (${orphanCount})` },
         ]}
         value={filter.value}
         onChange={filter.set}

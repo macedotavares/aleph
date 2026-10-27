@@ -15,7 +15,7 @@ import { generateKeyBetween, LIBRARY_BLOCK_ID, type BlockView, type BlockWithPla
 import { HOME, SOURCE, STATUS, DIRECTOR, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, createBlock, removeTag, setTaskState } from './blocks.js'
+import { addTag, createBlock, getBlocksByTag, readTaggedWindow, removeTag, setTaskState } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { readChildrenWindow } from './list-window.js'
@@ -104,12 +104,33 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
     const row = whole[i]!
     expectWindow(`after ${i}`, { after: row.placement.id, index: i }, count, i + 1)
     expectWindow(`before ${i}`, { before: row.placement.id, index: i }, count, Math.max(0, i - count), i)
+    expectWindow(`from ${i}`, { from: row.placement.id, index: i }, count, i)
     const around = Math.max(0, i - Math.floor(count / 2))
     expectWindow(`around ${i}`, { around: row.placement.id, index: i }, count, around)
     expectWindow(`around block ${i}`, { around: row.block.id, index: i, block: true }, count, around)
   }
   // A row no longer in the list: read at the index the caller had.
   expectWindow('after a row gone', { after: 'gone', index: Math.min(2, n) }, count, Math.min(2, n))
+  return out
+}
+
+/** A tag's windows, each against its slice of the whole read, its length the rows' count; what differs. */
+function wrongTagWindows(ctx: Ctx, tag: string, random: () => number): string[] {
+  const whole = readTaggedWindow(ctx, tag, 0, Number.MAX_SAFE_INTEGER)
+  const out: string[] = []
+  try {
+    expect(whole.length).toBe(whole.rows.length)
+    expect(getBlocksByTag(ctx, tag)).toEqual(whole.rows.slice(0, 200))
+    for (let i = 0; i < 3; i++) {
+      const start = Math.floor(random() * (whole.length + 1))
+      const count = 1 + Math.floor(random() * 4)
+      const got = readTaggedWindow(ctx, tag, start, count)
+      expect(got.length).toBe(whole.length)
+      expect(got.rows).toEqual(whole.rows.slice(start, start + count))
+    }
+  } catch (e) {
+    out.push(`#${tag}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
+  }
   return out
 }
 
@@ -152,6 +173,9 @@ describe('a list read by window', () => {
       const lists = at.n % 50 === 49 ? all : Array.from({ length: 6 }, () => pick(all))
       const wrong = lists.flatMap((parentId) => wrongWindows(ctx, parentId, false, random))
       wrong.push(...wrongWindows(ctx, LIBRARY_BLOCK_ID, true, random))
+      // A tag's rows by window too (§2).
+      const tags = db.prepare('SELECT DISTINCT tag FROM block_tags ORDER BY tag').pluck().all() as string[]
+      for (const tag of tags) wrong.push(...wrongTagWindows(ctx, tag, random))
       if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
     }
     expect([...seen].sort()).toEqual(['done hidden', 'fields shown', 'grouped', 'orphans', 'sorted'])

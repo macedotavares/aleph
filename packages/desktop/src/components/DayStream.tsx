@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay } from '@aleph/shared'
-import { useChildren } from '../hooks/useChildren.js'
+import { listEnd, useChildren } from '../hooks/useChildren.js'
 import { useCalendarDays } from '../hooks/useCalendarDays.js'
 import { useDayPreload } from '../hooks/useDayPreload.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -671,15 +671,16 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
 
 /** After a day's rows: its + row and its References, as on its page. */
 function DayFoot({ day, onHoist, onNavigateAbsolute }: Omit<StreamDayProps, 'today' | 'onOpen'>) {
-  const { items } = useChildren(day.blockId)
+  const { items, held } = useChildren(day.blockId)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
   const append = useCallback(async () => {
-    const last = items[items.length - 1]?.placement.position ?? null
+    // A long day's last row may lie past the rows it shows (EA10).
+    const last = await listEnd(day.blockId, held)
     const added = await localDataService.createBlock('', null, day.blockId, generateKeyBetween(last, null))
     bump()
     ctx.requestFocus(added.block.id)
-  }, [items, day.blockId, bump, ctx])
+  }, [held, day.blockId, bump, ctx])
   const type = useCallback((char: string) => {
     void typeHeldKeysInto((editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined, append, char)
   }, [append])

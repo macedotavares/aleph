@@ -1,4 +1,5 @@
 import { HiddenRows, useRowList, useRowStop } from '../contexts/RowsModelContext.js'
+import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
@@ -7,7 +8,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
-import { useChildren } from '../hooks/useChildren.js'
+import { listEnd, useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
@@ -40,7 +41,8 @@ import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
-import { countTasks, typedTaskPrefix } from '../lib/task.js'
+import { typedTaskPrefix } from '../lib/task.js'
+import { useListTasks } from '../hooks/useListTasks.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
@@ -52,7 +54,8 @@ import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { PageViewButton } from './PageViewButton.js'
 import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
-import { WINDOW_FROM } from '../lib/row-window.js'
+import { HOLD_PAST_VIEW, READ_PAST_VIEW, WINDOW_FROM } from '../lib/row-window.js'
+import { indexed, indexOf, isWhole, rowAt, runAt } from '../lib/held-list.js'
 import { entryRowFacts } from '../lib/row-facts.js'
 import type { RowFacts } from '../lib/visible-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
@@ -636,9 +639,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const taskActions = useTaskActions(blockId, taskState, taskable)
   taskCmdEnterRef.current = taskActions.cmdEnter
   taskPrefixRef.current = taskable && taskState === null ? taskActions.typedPrefix : null
-  // The count of finished tasks under it, as its row shows it.
-  const { items: titleChildren } = useChildren(blockId)
-  const taskCount = countTasks(titleChildren)
+  // The count of finished tasks under it, as its row shows it: counted by
+  // the main process, so a long list held in part counts every row (EA10).
+  const taskCount = useListTasks(blockId)
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!hasMenu) return
@@ -968,7 +971,11 @@ interface OutlinerInnerProps {
 function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar }: OutlinerInnerProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const isSearchKind = hoistedBlock?.kind === 'search'
-  const { items: storedItems, loading: storedLoading } = useChildren(hoistedBlockId)
+  // The Library root (O7) can list only its orphans: its read leaves the
+  // rest out, as a long list reads by window (EA10).
+  const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
+  const orphansOnly = useOrphansOnly(hoistedBlockId)
+  const { items: storedItems, loading: storedLoading, held, want } = useChildren(hoistedBlockId, true, orphansOnly ? { orphansOnly } : undefined)
   // For search-kind hoisted blocks, swap stored children for the dynamic
   // search results. The hooks always run (stable hook order); we just pick
   // which list to render. `useSearchQuery` is fed the empty string for
@@ -979,9 +986,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // A hoisted search node is the whole page: its results hold while the
   // user works anywhere on it.
   const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
-  // The Library root (O7) can list only its orphans.
-  const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
-  const orphansOnly = useOrphansOnly(hoistedBlockId)
   // A tag's page ends its rows in its Template, drawn while it has none
   // (docs/plans/tag-page-config-only.md), once its rows have loaded.
   const onTagPage = hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID
@@ -989,16 +993,24 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     () => (onTagPage && !storedLoading ? withTagSlots(hoistedBlockId, storedItems) : storedItems),
     [onTagPage, storedLoading, hoistedBlockId, storedItems],
   )
-  const items = isSearchKind
-    ? searchItems
-    : orphansOnly
-      ? storedItems.filter((i) => i.orphan === true)
-      : tagItems
+  const items = isSearchKind ? searchItems : tagItems
   const loading = isSearchKind ? false : storedLoading
+  // A long list held in part (EA10): the page's rows go through the window
+  // by the list's length, and the scroll reads the rows it reaches.
+  const partial = !isSearchKind && !onTagPage && !isWhole(held)
   const { bump } = useDataVersion()
 
+  // The list's last row's position: a long list's read from its end when no
+  // window holds it (EA10).
+  const lastPosition = useCallback(async (): Promise<string | null> => {
+    if (!partial) return items[items.length - 1]?.placement.position ?? null
+    return listEnd(hoistedBlockId, heldRef.current)
+  }, [partial, items, hoistedBlockId])
+  const heldRef = useRef(held)
+  heldRef.current = held
+
   const handleAppendChild = useCallback(async () => {
-    const lastPos = items[items.length - 1]?.placement.position ?? null
+    const lastPos = await lastPosition()
     const newItem = await localDataService.createBlock(
       '',
       null,
@@ -1007,20 +1019,20 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     )
     bump()
     ctx.requestFocus(newItem.block.id)
-  }, [hoistedBlockId, items, bump, ctx])
+  }, [hoistedBlockId, lastPosition, bump, ctx])
 
   // Files attached on the outline's + row — right-click's "Attach file…",
   // or a drop — land as one row per file at the end, the shape a drop on
   // empty space makes (A2, docs/plans/attachments.md).
   const handleAttachFiles = useCallback(async (saved: SavedAsset[]) => {
-    let last = items[items.length - 1]?.placement.position ?? null
+    let last = await lastPosition()
     for (const f of saved) {
       const key = generateKeyBetween(last, null)
       await localDataService.createBlock(formatOrgFileLink(f.relPath, f.fileName), null, hoistedBlockId, key)
       last = key
     }
     bump()
-  }, [hoistedBlockId, items, bump])
+  }, [hoistedBlockId, lastPosition, bump])
 
   // A key typed on the + of an empty outline starts its first row with it.
   // The keys are held until that row's editor has focus.
@@ -1083,7 +1095,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // A long page renders its top level through a window (VZ1, stage 3,
   // `RowWindow`): the same entries, the rows around the view mounted. A
   // tag page interleaves its add rows with its entries, and holds a few.
-  const windowed = !isTagPage && entries.length >= WINDOW_FROM
+  const windowed = !isTagPage && (partial || entries.length >= WINDOW_FROM)
   // On a windowed page, what each entry's row would register, so a
   // selection reaches the rows the window leaves out
   // (docs/plans/select-all-windowed.md).
@@ -1098,7 +1110,13 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     }
     return facts
   }, [windowed, entries, hoistedBlockId, ancestorKey, hoistedBlock?.kind])
-  useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts)
+  // A long list held in part reads the rest when a selection of every row
+  // asks (EA10, §4), so Select All, and what it does next, reaches them all.
+  const fillAll = useMemo(
+    () => (partial ? () => want(0, held.length - 1, [[0, Number.MAX_SAFE_INTEGER]]) : null),
+    [partial, held.length, want],
+  )
+  useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts, fillAll)
   const addStopKey = `stop:add:${hoistedBlockId}`
   useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
   const windowKeys = useMemo(
@@ -1106,23 +1124,68 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     [entries],
   )
   const windowBlockIds = useMemo(() => entries.map((e) => (e.kind === 'row' ? e.item.block.id : null)), [entries])
+  // A long list held in part (EA10): the window's entries are the list's
+  // indexes, each the row held there or a gap at a row's height until its
+  // window lands; a group's head rides on its first row.
+  const lookups = useMemo(() => ({
+    count: held.length,
+    keyAt: (index: number) => rowAt(held, index)?.placement.id ?? `#${index}`,
+    indexOfKey: (key: string) => indexOf(held, key),
+    indexOfBlock: (blockId: string) => {
+      for (const [index, row] of indexed(held)) if (row.block.id === blockId) return index
+      return -1
+    },
+  }), [held])
+  // The rows the scroll reaches are read, a margin past the view, and those
+  // far from it and from a pinned row (the caret's, the dragged) let go.
+  const pins = ctx.pins
+  // While rows are selected, none is let go: the selection acts on them all.
+  const { selectedIds } = useSelectionContext()
+  const selectingRef = useRef(false)
+  selectingRef.current = selectedIds.size > 0
+  const onShown = useCallback((first: number, last: number) => {
+    if (!partial) return
+    const pinned = [...pins.keys()].map((key) => indexOf(heldRef.current, key)).filter((i) => i >= 0)
+    const keep: Array<[number, number]> = selectingRef.current
+      ? [[0, Number.MAX_SAFE_INTEGER]]
+      : [[first - HOLD_PAST_VIEW, last + HOLD_PAST_VIEW], ...pinned.map((i): [number, number] => [i - READ_PAST_VIEW, i + READ_PAST_VIEW])]
+    void want(first - READ_PAST_VIEW, last + READ_PAST_VIEW, keep)
+  }, [partial, pins, want])
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
-  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined) => (
+  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined, siblings: readonly BlockWithPlacement[] = items) => (
     <OutlineItem
       item={row}
       parentBlockId={hoistedBlockId}
       parentKind={hoistedBlock?.kind ?? null}
       tagContext={tagContext}
       grandparentBlockId={null}
-      siblings={items}
+      siblings={siblings as BlockWithPlacement[]}
       selfIndex={index}
       viewPrev={prev}
       ancestorIds={[...hoistStack, hoistedBlockId]}
       onHoist={onHoist}
     />
   )
+  // A held row of a long list, by its index: its run as its siblings, in your
+  // order, where its gestures find the rows beside it; the run's rows held
+  // in a view's order give the row shown above it.
+  const renderHeld = (index: number) => {
+    const run = runAt(held, index)
+    const row = run?.rows[index - run.start]
+    if (run === undefined || row === undefined) return <div className="outline-window-gap" />
+    const yours = row.view === undefined ? run.rows : [...run.rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : a.placement.position > b.placement.position ? 1 : 0))
+    const shownAbove = row.view === undefined || row.view.headed === true ? (row.view === undefined ? undefined : null) : (run.rows[index - run.start - 1] ?? undefined)
+    return (
+      <Fragment key={row.block.id}>
+        {row.view?.headed === true && row.view.group !== null && (
+          <GroupHead group={row.view.group} parentBlockId={hoistedBlockId} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
+        )}
+        {renderRow(row, yours.indexOf(row), shownAbove, yours)}
+      </Fragment>
+    )
+  }
   // One rendering of an entry, windowed or not (rule §10).
   const renderEntry = (entry: ViewEntry) => entry.kind === 'group' ? (
     // A list with a view shows in its order, a group's head before its
@@ -1154,7 +1217,9 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         // here too (T7).
         <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
       )}
-      {windowed ? (
+      {partial ? (
+        <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
+      ) : windowed ? (
         <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(entries[i]!)} />
       ) : (
         entries.map(renderEntry)

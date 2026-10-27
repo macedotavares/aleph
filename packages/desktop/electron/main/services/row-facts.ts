@@ -97,6 +97,18 @@ export function batchChildFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
 }
 
 /**
+ * Each list's count of its rows and of its tasks, as a row's facts give its
+ * own list's (`batchChildFacts`): what a hoisted title counts for its "2/5"
+ * without reading its list, which a long one holds in part (EA10).
+ */
+export function listCounts(ctx: Ctx, blockIds: readonly string[]): Record<string, Pick<RowFacts, 'children' | 'tasks'>> {
+  const counts = batchChildFacts(ctx, blockIds)
+  const out: Record<string, Pick<RowFacts, 'children' | 'tasks'>> = {}
+  for (const id of blockIds) out[id] = counts.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }
+  return out
+}
+
+/**
  * Each block's links to nodes, with the tags of each node they link to, in
  * the order it carries them: what a link's tint is drawn from (EA6, Question
  * 3). A node in the trash, or one no block is, maps to null: a link to it

@@ -38,10 +38,15 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   return window
 }
 
+/** The row a window starts from, or null for a jump. */
+function anchorOf(at: ListAt): string | null {
+  return 'after' in at ? at.after : 'before' in at ? at.before : 'from' in at ? at.from : 'around' in at ? at.around : null
+}
+
 /** A place in a list's index: a placement's position and rowid, under `parentId`. */
 function placeOf(ctx: Ctx, parentId: string | null, at: ListAt): readonly [string, number] | null {
-  if ('after' in at || 'before' in at || 'around' in at) {
-    const id = 'after' in at ? at.after : 'before' in at ? at.before : at.around
+  const id = anchorOf(at)
+  if (id !== null) {
     const byBlock = 'around' in at && at.block === true
     const row = statement(
       ctx.db,
@@ -64,6 +69,9 @@ function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, 
     // The rows before and at the anchor: where the window after it starts.
     start = countChildRows(ctx, parentId, { ...base, before: [place[0], place[1] + 1] })
     rows = childRowsIn(ctx, parentId, { ...base, after: place, limit: count }).rows
+  } else if (place !== null && 'from' in at) {
+    start = countChildRows(ctx, parentId, { ...base, before: place })
+    rows = childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count }).rows
   } else if (place !== null && 'before' in at) {
     rows = childRowsIn(ctx, parentId, { ...base, before: place, limit: count }).rows
     start = countChildRows(ctx, parentId, { ...base, before: place }) - rows.length
@@ -92,11 +100,11 @@ function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWi
   const shown = placeInView(ctx.db, view, all).sort((a, b) => a.view!.rank - b.view!.rank)
   const length = shown.length
   let index = at.index
-  if ('after' in at || 'before' in at || 'around' in at) {
-    const id = 'after' in at ? at.after : 'before' in at ? at.before : at.around
+  const id = anchorOf(at)
+  if (id !== null) {
     const byBlock = 'around' in at && at.block === true
     const found = shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)
-    if (found !== -1) index = 'after' in at ? found + 1 : 'before' in at ? found - count : found - Math.floor(count / 2)
+    if (found !== -1) index = 'after' in at ? found + 1 : 'before' in at ? found - count : 'from' in at ? found : found - Math.floor(count / 2)
   }
   const start = Math.max(0, Math.min(index, length))
   const end = 'before' in at && index < 0 ? Math.max(0, index + count) : start + count

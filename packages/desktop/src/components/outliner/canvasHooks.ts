@@ -1092,9 +1092,11 @@ export function useSelectionActions(
      * 2026-10-18).
      */
     function selectEveryRow(): void {
-      const rows = model.known()
-      if (rows.some((r) => r.stayOpen)) return
-      selectRows(rows, new Set(pageRows(rows).map((r) => r.key)))
+      withEveryRow(() => {
+        const rows = model.known()
+        if (rows.some((r) => r.stayOpen)) return
+        selectRows(rows, new Set(pageRows(rows).map((r) => r.key)))
+      })
     }
 
     /**
@@ -1103,11 +1105,30 @@ export function useSelectionActions(
      * from the selected rows.
      */
     function selectWidened(from: KnownRow | null): void {
-      const rows = model.known()
-      const keys = widenedSelection(rows, selectedIdsRef.current, from)
-      // Nothing to start from (a pill in no row): every row at once.
-      if (keys.size === 0) selectEveryRow()
-      else selectRows(rows, keys)
+      withEveryRow(() => {
+        const rows = model.known()
+        // The row as the model knows it now, its list's keys with it.
+        const start = from === null ? null : (rows.find((r) => r.key === from.key) ?? null)
+        const keys = widenedSelection(rows, selectedIdsRef.current, start)
+        // Nothing to start from (a pill in no row): every row at once.
+        if (keys.size === 0) selectEveryRow()
+        else selectRows(rows, keys)
+      })
+    }
+
+    /**
+     * `then` once the model knows every row (EA10,
+     * docs/plans/ea10-long-lists-by-window.md, §4): a long list held in part
+     * reads the rows it doesn't hold, and the selection is made once they
+     * land and their list has said so, two frames on.
+     */
+    function withEveryRow(then: () => void): void {
+      const fills = model.unfilled()
+      if (fills.length === 0) {
+        then()
+        return
+      }
+      void Promise.all(fills.map((fill) => fill())).then(() => requestAnimationFrame(() => requestAnimationFrame(then)))
     }
 
     /** Whether an editor's whole text is selected already, or it has none. */

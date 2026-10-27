@@ -4938,6 +4938,12 @@ span.file-chip-thumb {
   background: var(--color-accent-bg-faint);
 }
 
+/* The same press at the end of a long list open inside a row (EA10,
+   `ShowMoreRows`): a line of its own, under the last row shown. */
+.outline-show-more {
+  display: block;
+}
+
 /* "Link this" affordance for unlinked mentions. Threaded through
    OutlineItem's rowExtrasAppend so it flows inline at the end of the row,
    after the reference badge and tags — keeping the badge-first ordering
@@ -6699,6 +6705,14 @@ button.day-heading-label:hover {
   top: 0;
   left: 0;
   right: 0;
+}
+
+/* A row of a long list no window holds yet (EA10,
+   docs/plans/ea10-long-lists-by-window.md): blank at a row's estimated
+   height (ROW_ESTIMATE_PX) until its window lands, then the row in its
+   place with no motion (motion rule 2). */
+.outline-window-gap {
+  height: 24px;
 }
 
 /* Related while the semantic index builds (RB1): a muted line, never a

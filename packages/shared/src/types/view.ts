@@ -78,6 +78,12 @@ export interface ViewGroup {
 export interface ViewPlace {
   rank: number
   group: ViewGroup | null
+  /**
+   * The first row of its group, which the group's head comes before: a
+   * window of a long list that starts inside a group draws no head there
+   * (EA10, docs/plans/ea10-long-lists-by-window.md).
+   */
+  headed?: true
   /** The list is sorted: a row moved by hand can't show where it went. */
   sorted: boolean
   /** The values of the fields the list shows, drawn at the row's end. */

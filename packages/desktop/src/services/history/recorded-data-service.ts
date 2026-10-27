@@ -95,6 +95,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getChildUnder(parentId: string, blockId: string) { return this.raw.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
   readChildrenWindows(reads: ChildrenWindowRead[]) { return this.raw.readChildrenWindows(reads) }
+  getListCounts(ids: string[]) { return this.raw.getListCounts(ids) }
   placementsUnder(rootId: string, placementIds: string[]) { return this.raw.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return this.raw.countRowsUnder(blockIds) }
   getBlockReferences(
@@ -143,6 +144,7 @@ export class RecordedLocalDataService implements LocalDataService {
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return this.raw.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return this.raw.undoTagTask(tagId, receipt) }
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
+  readTaggedWindow(tag: string, start: number, count: number) { return this.raw.readTaggedWindow(tag, start, count) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }
   getTagFieldIds(tag: string) { return this.raw.getTagFieldIds(tag) }

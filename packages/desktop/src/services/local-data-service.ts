@@ -125,6 +125,8 @@ export interface LocalDataService {
   getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
   /** Windows of several nodes' rows, each with its list's length (EA10, docs/plans/ea10-long-lists-by-window.md). */
   readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]>
+  /** Each list's count of its rows and its tasks, by its block (EA10). */
+  getListCounts(ids: string[]): Promise<Record<string, { children: number; tasks: { done: number; total: number } }>>
   /** Which of `placementIds` sit in the page of `rootId`, rows on screen or not. */
   placementsUnder(rootId: string, placementIds: string[]): Promise<string[]>
   /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */
@@ -293,6 +295,8 @@ export interface LocalDataService {
   setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult>
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void>
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
+  /** A window of a tag's rows, newest edit first, with how many carry it (EA10). */
+  readTaggedWindow(tag: string, start: number, count: number): Promise<ListWindow<ReferenceEntry>>
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
   /** The fields a block with `tag` has, its inherited ones with them (T7). */
@@ -437,6 +441,7 @@ class ElectronLocalDataService implements LocalDataService {
   getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
   readChildrenWindows(reads: ChildrenWindowRead[]) { return ipc.readChildrenWindows(reads) }
+  getListCounts(ids: string[]) { return ipc.getListCounts(ids) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
@@ -558,6 +563,7 @@ class ElectronLocalDataService implements LocalDataService {
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return ipc.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return ipc.undoTagTask(tagId, receipt) }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
+  readTaggedWindow(tag: string, start: number, count: number) { return ipc.readTaggedWindow(tag, start, count) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }
   getTagFieldIds(tag: string) { return ipc.getTagFieldIds(tag) }

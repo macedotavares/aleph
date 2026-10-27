@@ -6,7 +6,7 @@ import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
-import { useChildren } from '../hooks/useChildren.js'
+import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
@@ -44,7 +44,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   // cell that points at the def. Falls back to a plain label if the
   // def block can't be resolved (e.g. trashed-but-not-yet-filtered
   // orphan).
-  const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
+  const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
   const defBlocksById = useMemo(
     () => new Map(propertyDefBlocks.map(b => [b.block.id, b])),
     [propertyDefBlocks],
