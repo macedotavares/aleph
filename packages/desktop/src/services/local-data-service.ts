@@ -1,4 +1,4 @@
-import type { ChildPlace, ClearedTemplateMark, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -123,6 +123,8 @@ export interface LocalDataService {
   getChildUnder(parentId: string, blockId: string): Promise<BlockWithPlacement | null>
   /** Several parents' children in one round trip, in the order asked. */
   getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
+  /** Windows of several nodes' rows, each with its list's length (EA10, docs/plans/ea10-long-lists-by-window.md). */
+  readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]>
   /** Which of `placementIds` sit in the page of `rootId`, rows on screen or not. */
   placementsUnder(rootId: string, placementIds: string[]): Promise<string[]>
   /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */
@@ -434,6 +436,7 @@ class ElectronLocalDataService implements LocalDataService {
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
+  readChildrenWindows(reads: ChildrenWindowRead[]) { return ipc.readChildrenWindows(reads) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {

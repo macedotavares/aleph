@@ -443,7 +443,6 @@ export function reconcileAllLibraryFiling(db: Database): void {
  * Library, nothing referencing them.
  */
 export function libraryOrphans(db: Database): Set<string> {
-  const live = livenessOf(db)
   const filed = db
     .prepare(
       'SELECT block_id FROM placements WHERE parent_id = ? ' +
@@ -452,6 +451,30 @@ export function libraryOrphans(db: Database): Set<string> {
     )
     .pluck()
     .all(LIBRARY_BLOCK_ID) as string[]
+  return orphansOf(db, filed)
+}
+
+/**
+ * The orphans among `ids`, the Library rows of a window (EA10,
+ * docs/plans/ea10-long-lists-by-window.md, §2): `libraryOrphans` asked of
+ * them alone.
+ */
+export function libraryOrphansAmong(db: Database, ids: readonly string[]): Set<string> {
+  if (ids.length === 0) return new Set()
+  const filed = db
+    .prepare(
+      'SELECT block_id FROM placements WHERE parent_id = ? AND block_id IN (SELECT value FROM json_each(?)) ' +
+        'AND block_id NOT IN (SELECT block_id FROM trash) ' +
+        'AND block_id NOT IN (SELECT block_id FROM block_tags)',
+    )
+    .pluck()
+    .all(LIBRARY_BLOCK_ID, JSON.stringify(ids)) as string[]
+  return orphansOf(db, filed)
+}
+
+/** Of `filed` Library rows, those with no place outside the Library that nothing reaches. */
+function orphansOf(db: Database, filed: readonly string[]): Set<string> {
+  const live = livenessOf(db)
   const orphans = new Set<string>()
   for (const id of filed) {
     if (placesOutsideLibrary(db, id, live) === 0 && !isReferenced(db, id, live)) orphans.add(id)

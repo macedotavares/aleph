@@ -1,0 +1,176 @@
+// Every window of a list is the same slice of its whole read (EA10,
+// docs/plans/ea10-long-lists-by-window.md, §2): a list read by window gives
+// the rows `getChildren` gives, in the order the list shows them, each as
+// finished (counts, clone marks, facts, views, the Library's orphan mark),
+// and the list's length. Held over the writer's random walk, views set on
+// random rows as it goes, at every kind of window: a jump, a step past a
+// row, the rows before one, and a reveal.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ListAt } from '@aleph/shared'
+import { HOME, SOURCE, STATUS, DIRECTOR, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { addTag, createBlock, removeTag, setTaskState } from './blocks.js'
+import type { Ctx } from './context.js'
+import { deleteRendering } from './delete-rendering.js'
+import { readChildrenWindow } from './list-window.js'
+import { getChildren } from './placements.js'
+import { setBlockView } from './views.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-list-window-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const ctxOf = (): Ctx => ({ db, requestOrgSync: () => {} })
+
+/** The views the walk sets: sorted, grouped, done tasks hidden, fields shown, none. */
+const VIEWS: Array<BlockView | null> = [
+  null,
+  { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
+  { sort: { by: 'created', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
+  { sort: { by: 'edited', propertyId: null, desc: false }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+  { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+  { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: null, showPath: false },
+  { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS], showPath: false },
+]
+
+/** A whole list as `getChildren` reads it, in the order it shows it. */
+function wholeShown(ctx: Ctx, parentId: string | null, orphansOnly: boolean): BlockWithPlacement[] {
+  const rows = getChildren(ctx, parentId).filter((row) => !orphansOnly || row.orphan === true)
+  return rows.some((row) => row.view !== undefined) ? [...rows].sort((a, b) => a.view!.rank - b.view!.rank) : rows
+}
+
+/** Every parent with a row, the roots among them. */
+function parents(): Array<string | null> {
+  const ids = db.prepare('SELECT DISTINCT parent_id FROM placements WHERE parent_id IS NOT NULL ORDER BY parent_id').pluck().all() as string[]
+  return [null, ...ids]
+}
+
+/** The kinds of list the windows met, so a walk that met none of one fails. */
+const seen = new Set<string>()
+
+/** The windows of one list `random` picks, each against its slice of the whole read; what differs. */
+function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, random: () => number): string[] {
+  const whole = wholeShown(ctx, parentId, orphansOnly)
+  const n = whole.length
+  if (orphansOnly && n > 0) seen.add('orphans')
+  if (n > 1) {
+    if (whole.some((row) => row.view?.sorted === true)) seen.add('sorted')
+    if (whole.some((row) => row.view?.group != null)) seen.add('grouped')
+    // A view that shows fields and keeps your order ranks its rows.
+    if (whole.some((row) => row.view !== undefined && !row.view.sorted && row.view.group === null)) seen.add('fields shown')
+    const view = parentId === null ? null : (db.prepare('SELECT hide_done FROM block_views WHERE block_id = ?').pluck().get(parentId) as number | undefined)
+    if (view === 1) seen.add('done hidden')
+  }
+  const out: string[] = []
+  const expectWindow = (label: string, at: ListAt, count: number, start: number, end = start + count) => {
+    const got = readChildrenWindow(ctx, { parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}) })
+    const from = Math.max(0, Math.min(start, n))
+    const want = whole.slice(from, Math.max(from, Math.min(n, end)))
+    try {
+      expect(got.length).toBe(n)
+      expect(got.start).toBe(from)
+      // Every row of a window carries its facts; the whole read gives them
+      // to its first 500 alone (`ROW_FACTS_CAP`), so past them they are held
+      // to a window read at the top, where the whole read has them too.
+      expect(got.rows.every((row) => row.facts !== undefined)).toBe(true)
+      expect(got.rows.map((row, i) => (want[i]?.facts === undefined ? { ...row, facts: undefined } : row))).toEqual(want)
+    } catch (e) {
+      out.push(`${parentId ?? 'roots'}${orphansOnly ? ' (orphans)' : ''}, ${label}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
+    }
+  }
+  const pickIndex = () => Math.floor(random() * (n + 1))
+  const count = 1 + Math.floor(random() * 4)
+  expectWindow('whole', { index: 0 }, n + 1, 0)
+  const k = pickIndex()
+  expectWindow(`index ${k}`, { index: k }, count, k)
+  if (n > 0) {
+    const i = Math.floor(random() * n)
+    const row = whole[i]!
+    expectWindow(`after ${i}`, { after: row.placement.id, index: i }, count, i + 1)
+    expectWindow(`before ${i}`, { before: row.placement.id, index: i }, count, Math.max(0, i - count), i)
+    const around = Math.max(0, i - Math.floor(count / 2))
+    expectWindow(`around ${i}`, { around: row.placement.id, index: i }, count, around)
+    expectWindow(`around block ${i}`, { around: row.block.id, index: i, block: true }, count, around)
+  }
+  // A row no longer in the list: read at the index the caller had.
+  expectWindow('after a row gone', { after: 'gone', index: Math.min(2, n) }, count, Math.min(2, n))
+  return out
+}
+
+describe('a list read by window', () => {
+  it("gives every window as the same slice of the whole read, over the writer's walk", async () => {
+    const ctx = ctxOf()
+    const random = seeded(0x11575)
+    const { ops, at, pick } = walkOps(ctx, random)
+    // A few orphans in the Library: tagged, filed there, their place on
+    // Home gone, then untagged.
+    for (const name of ['Orphan A', 'Orphan B', 'Orphan C']) {
+      const row = createBlock(ctx, name, null, HOME, `o-${name}`)
+      addTag(ctx, row.block.id, 'note')
+      deleteRendering(ctx, row.placement.id)
+      removeTag(ctx, row.block.id, 'note')
+    }
+    for (at.n = 0; at.n < 300; at.n++) {
+      if (at.n % 50 === 0) await new Promise((resolve) => setImmediate(resolve))
+      try {
+        pick(ops)()
+      } catch {
+        // A refused operation changes nothing, or rolls back what it began.
+      }
+      // Every tenth step, the next view on a list of two rows or more.
+      if (at.n % 10 === 7) {
+        const ids = db
+          .prepare(
+            'SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY parent_id',
+          )
+          .pluck()
+          .all('00000000-%') as string[]
+        try {
+          if (ids.length > 0) setBlockView(ctx, pick(ids), VIEWS[Math.floor(at.n / 10) % VIEWS.length]!)
+        } catch {
+          // A block that takes no view: the walk goes on.
+        }
+      }
+      // Each step a few lists, and every list every fiftieth.
+      const all = parents()
+      const lists = at.n % 50 === 49 ? all : Array.from({ length: 6 }, () => pick(all))
+      const wrong = lists.flatMap((parentId) => wrongWindows(ctx, parentId, false, random))
+      wrong.push(...wrongWindows(ctx, LIBRARY_BLOCK_ID, true, random))
+      if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+    }
+    expect([...seen].sort()).toEqual(['done hidden', 'fields shown', 'grouped', 'orphans', 'sorted'])
+  }, 180_000)
+
+  it('reads a long list by window in your order and in its view', () => {
+    const ctx = ctxOf()
+    const list = createBlock(ctx, 'A long list', null, HOME, 'zz').block.id
+    let key: string | null = null
+    for (let i = 0; i < 1_200; i++) {
+      key = generateKeyBetween(key, null)
+      const id = createBlock(ctx, `row ${String((i * 7919) % 1_200).padStart(4, '0')}`, null, list, key).block.id
+      if (i % 5 === 0) setTaskState(ctx, id, 'done')
+    }
+    const random = seeded(0x10ad)
+    for (const view of VIEWS) {
+      if (view !== null) setBlockView(ctx, list, view)
+      const wrong = Array.from({ length: 5 }, () => wrongWindows(ctx, list, false, random)).flat()
+      if (wrong.length > 0) expect.fail(`${JSON.stringify(view)}:\n  ${wrong.join('\n  ')}`)
+    }
+  }, 60_000)
+})

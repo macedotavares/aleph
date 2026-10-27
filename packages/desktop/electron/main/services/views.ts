@@ -396,6 +396,26 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
 }
 
 /**
+ * A window of a list whose view keeps your order (no sort, no group), as
+ * `placeInView` gives it the window's rows (EA10,
+ * docs/plans/ea10-long-lists-by-window.md, §2): each rank from `start`,
+ * with the fields the view shows. Done tasks a view hides are left out by
+ * the window's read.
+ */
+export function placeWindowInView<T extends BlockWithPlacement>(db: Database, view: BlockView | null, rows: T[], start: number): T[] {
+  if (view === null || isNoView(view)) return rows
+  const shown = shownFieldIds(view)
+  if (view.sort !== null || view.groupPropertyId !== null) throw new Error('placeWindowInView: a view that sorts or groups orders the whole list')
+  if (shown.length === 0) return rows
+  const details = shownDetails(db, shown, rows.map(r => r.block.id))
+  rows.forEach((row, i) => {
+    const own = details.get(row.block.id)
+    row.view = { rank: start + i, group: null, sorted: false, ...(own !== undefined ? { details: own } : {}) }
+  })
+  return rows
+}
+
+/**
  * Each row's values in the fields its list shows, in the list's order, a
  * field the row holds no value in left out. A date as its value string, a
  * value that is a block as that block's text, so a renamed option reads as

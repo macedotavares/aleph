@@ -187,17 +187,19 @@ export function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats
 }
 
 /**
- * Give each row its facts, the first `ROW_FACTS_CAP` of `rows` in their
- * order. `unlisted` is each block's Library entry and pin, which
- * `finishRows` counted for its reference count; a row that doesn't carry
- * its value renderings (a References entry) has them counted here.
+ * Give each row its facts, the first `cap` of `rows` in their order: a
+ * window's every row (EA10), a whole list's first `ROW_FACTS_CAP`.
+ * `unlisted` is each block's Library entry and pin, which `finishRows`
+ * counted for its reference count; a row that doesn't carry its value
+ * renderings (a References entry) has them counted here.
  */
 export function attachRowFacts(
   ctx: Ctx,
   all: Array<{ block: { id: string }; placementCount: number; propValueRefCount?: number; facts?: RowFacts }>,
   unlisted: ReadonlyMap<string, number>,
+  cap = ROW_FACTS_CAP,
 ): void {
-  const rows = all.length > ROW_FACTS_CAP ? all.slice(0, ROW_FACTS_CAP) : all
+  const rows = all.length > cap ? all.slice(0, cap) : all
   if (rows.length === 0) return
   const ids = rows.map(r => r.block.id)
   const fields = batchFieldFacts(ctx, ids)

@@ -19,6 +19,7 @@ import { addTag, getBlocksByTag, getReferenceCount, removeTag, searchBlocks } fr
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
+import { readChildrenWindow } from './services/list-window.js'
 import {
   createPlacement,
   getBlockReferences,
@@ -206,6 +207,14 @@ describe("the statements a gesture's services run", () => {
   const gestures: Array<[string, () => unknown, { walks?: true }?]> = [
     ['a page', () => getChildren(ctx, HOME)],
     ['the Library', () => getChildren(ctx, LIBRARY)],
+    // A list read by window (EA10): a jump, a step past a row, the rows
+    // before one, a reveal, the Library and its orphans.
+    ['a window of a page', () => readChildrenWindow(ctx, { parentId: HOME, at: { index: 200 }, count: 50 })],
+    ['a window past a row', () => readChildrenWindow(ctx, { parentId: HOME, at: { after: placementOf(id(100)), index: 99 }, count: 50 })],
+    ['a window before a row', () => readChildrenWindow(ctx, { parentId: HOME, at: { before: placementOf(id(100)), index: 99 }, count: 50 })],
+    ['a window around a row', () => readChildrenWindow(ctx, { parentId: HOME, at: { around: id(300), index: 0, block: true }, count: 50 })],
+    ["the Library's window", () => readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50 })],
+    ["the Library's orphans", () => readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, orphansOnly: true })],
     ["a tag's page", () => getBlocksByTag(ctx, 'task')],
     ["a row's count", () => getReferenceCount(ctx, id(1))],
     ["a tag's count", () => getReferenceCount(ctx, TAG_TASK)],

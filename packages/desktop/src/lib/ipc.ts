@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, ListWindow, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -241,6 +241,7 @@ const BATCHED = new Set([
   'get_children',
   'get_child_under',
   'get_children_of',
+  'read_children_windows',
   'get_block_breadcrumbs',
   'get_pinned_blocks',
   'get_block_tags',
@@ -742,6 +743,11 @@ export async function getChildrenOf(
   parentIds: (string | null)[],
 ): Promise<BlockWithPlacement[][]> {
   return invoke<BlockWithPlacement[][]>('get_children_of', { parentIds })
+}
+
+/** Windows of several nodes' rows, each with its list's length (EA10). */
+export async function readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]> {
+  return invoke<ListWindow[]>('read_children_windows', { reads })
 }
 
 /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */

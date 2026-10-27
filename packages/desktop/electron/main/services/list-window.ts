@@ -1,0 +1,118 @@
+// A node's rows read by window (EA10, docs/plans/ea10-long-lists-by-window.md, §2).
+//
+// A long list is read as its length and a window of its rows, in the order
+// it shows them, where `getChildren` reads every row. A list in your order
+// reads its window from the index on (parent, position): a step past a row
+// the caller holds seeks to it, and a jump counts its way in. A list a view
+// sorts or groups orders every row first (`placeInView`). Each window's rows
+// are finished as a whole list's are: their counts and clone marks, their
+// facts, their own views, the Library's orphan mark.
+//
+// `list-window.test.ts` holds every window to the same slice of the whole
+// read, over the writer's random walk.
+
+import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type ListAt, type ListWindow } from '@aleph/shared'
+import type { Ctx } from './context.js'
+import { statement } from '../db/statements.js'
+import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
+import { childRowsIn, countChildRows, finishRows, type ChildRowsWindow } from './placements.js'
+import { attachRowFacts } from './row-facts.js'
+import { attachViews, getBlockView, placeInView, placeWindowInView } from './views.js'
+
+/** Several lists' windows in one call, in the order asked: a landing reads every list it names together. */
+export function readChildrenWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[]): ListWindow[] {
+  return reads.map((read) => readChildrenWindow(ctx, read))
+}
+
+/** A window of a node's rows, in the order its list shows them, with the list's length. */
+export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWindow {
+  const { db } = ctx
+  const { parentId } = read
+  const count = Math.max(0, Math.floor(read.count))
+  const view = parentId === null ? null : getBlockView(db, parentId)
+  const base: ChildRowsWindow = {}
+  if (read.orphansOnly === true && parentId === LIBRARY_BLOCK_ID) base.only = [...libraryOrphans(db)]
+  const ordered = view !== null && (view.sort !== null || view.groupPropertyId !== null)
+  const window = ordered ? inViewOrder(ctx, parentId!, view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
+  finishWindow(ctx, parentId, window.rows)
+  return window
+}
+
+/** A place in a list's index: a placement's position and rowid, under `parentId`. */
+function placeOf(ctx: Ctx, parentId: string | null, at: ListAt): readonly [string, number] | null {
+  if ('after' in at || 'before' in at || 'around' in at) {
+    const id = 'after' in at ? at.after : 'before' in at ? at.before : at.around
+    const byBlock = 'around' in at && at.block === true
+    const row = statement(
+      ctx.db,
+      `SELECT position, rowid FROM placements WHERE parent_id IS ? AND ${byBlock ? 'block_id' : 'id'} = ? ORDER BY position, rowid LIMIT 1`,
+      { raw: true },
+    ).get(parentId, id) as [string, number] | undefined
+    return row ?? null
+  }
+  return null
+}
+
+/** The window in your order, read by the list's index. */
+function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, w: ChildRowsWindow, at: ListAt, count: number): ListWindow {
+  const base: ChildRowsWindow = view?.hideDone === true ? { ...w, hideDone: true } : w
+  const length = countChildRows(ctx, parentId, base)
+  const place = placeOf(ctx, parentId, at)
+  let start: number
+  let rows: BlockWithPlacement[]
+  if (place !== null && 'after' in at) {
+    // The rows before and at the anchor: where the window after it starts.
+    start = countChildRows(ctx, parentId, { ...base, before: [place[0], place[1] + 1] })
+    rows = childRowsIn(ctx, parentId, { ...base, after: place, limit: count }).rows
+  } else if (place !== null && 'before' in at) {
+    rows = childRowsIn(ctx, parentId, { ...base, before: place, limit: count }).rows
+    start = countChildRows(ctx, parentId, { ...base, before: place }) - rows.length
+  } else if (place !== null && 'around' in at) {
+    // A reveal seeks both ways from its row, where a jump to its index
+    // would walk every row before it.
+    const ahead = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, before: place, limit: Math.floor(count / 2) }).rows
+    const from = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count - ahead.length }).rows
+    rows = [...ahead, ...from]
+    start = countChildRows(ctx, parentId, { ...base, before: place }) - ahead.length
+  } else {
+    // A jump, or an anchor no longer in the list: by index.
+    start = Math.max(0, Math.min(at.index, length))
+    rows = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, limit: count, offset: start }).rows
+  }
+  placeWindowInView(ctx.db, view, rows, start)
+  return { length, start, rows }
+}
+
+/**
+ * The window of a list a view sorts or groups: every row placed in the
+ * view's order, the window cut from it.
+ */
+function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, at: ListAt, count: number): ListWindow {
+  const all = childRowsIn(ctx, parentId, w).rows
+  const shown = placeInView(ctx.db, view, all).sort((a, b) => a.view!.rank - b.view!.rank)
+  const length = shown.length
+  let index = at.index
+  if ('after' in at || 'before' in at || 'around' in at) {
+    const id = 'after' in at ? at.after : 'before' in at ? at.before : at.around
+    const byBlock = 'around' in at && at.block === true
+    const found = shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)
+    if (found !== -1) index = 'after' in at ? found + 1 : 'before' in at ? found - count : found - Math.floor(count / 2)
+  }
+  const start = Math.max(0, Math.min(index, length))
+  const end = 'before' in at && index < 0 ? Math.max(0, index + count) : start + count
+  return { length, start, rows: shown.slice(start, Math.max(start, end)) }
+}
+
+/** A window's rows finished as `getChildren` finishes a whole list's. */
+function finishWindow(ctx: Ctx, parentId: string | null, rows: BlockWithPlacement[]): void {
+  if (rows.length === 0) return
+  // The Library's own rows say which are orphans (./library-filing.ts).
+  if (parentId === LIBRARY_BLOCK_ID) {
+    const orphans = libraryOrphansAmong(ctx.db, rows.map((row) => row.block.id))
+    for (const row of rows) if (orphans.has(row.block.id)) row.orphan = true
+  }
+  const unlisted = finishRows(ctx, rows, 'later')
+  attachViews(ctx.db, rows.map((row) => row.block))
+  // Every row of a window carries its facts: the window is what is drawn.
+  attachRowFacts(ctx, rows, unlisted, rows.length)
+}

@@ -617,11 +617,80 @@ export function getChildUnder(ctx: Ctx, parentId: string, blockId: string): Bloc
 
 /** The rows under `parentId` in your order, every one or `blockId`'s alone, before `finishRows`. */
 function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): BlockWithPlacement[] {
+  return childRowsIn(ctx, parentId, blockId === null ? {} : { blockId }).rows
+}
+
+/**
+ * Which of a parent's rows `childRowsIn` reads (EA10,
+ * docs/plans/ea10-long-lists-by-window.md, §2): all of them in your order,
+ * or a window of them.
+ */
+export interface ChildRowsWindow {
+  /** That block's row alone. */
+  blockId?: string
+  /** These placements alone, in your order: a kept order's window. */
+  placements?: readonly string[]
+  /** These blocks' rows alone: the Library's orphans. */
+  only?: readonly string[]
+  /** Done tasks left out, as a view hiding them leaves them. */
+  hideDone?: boolean
+  /** The rows after this place in your order, `[position, rowid]`. */
+  after?: readonly [string, number]
+  /** The rows before it, nearest last. */
+  before?: readonly [string, number]
+  limit?: number
+  offset?: number
+}
+
+/** The condition `childRowsIn` and `countChildRows` share, with its parameters. */
+function childRowsFilter(parentId: string | null, w: ChildRowsWindow): { sql: string; params: unknown[] } {
+  const parts = ['p.parent_id IS ?']
+  const params: unknown[] = [parentId]
+  if (w.blockId !== undefined) {
+    parts.push('p.block_id = ?')
+    params.push(w.blockId)
+  }
+  if (w.placements !== undefined) {
+    parts.push('p.id IN (SELECT value FROM json_each(?))')
+    params.push(JSON.stringify(w.placements))
+  }
+  if (w.only !== undefined) {
+    parts.push('p.block_id IN (SELECT value FROM json_each(?))')
+    params.push(JSON.stringify(w.only))
+  }
   // A trashed block's rows go with it, so they are left out everywhere a
   // page lists; under a trashed parent they are that block's, listed for the
-  // Trash to open (TV1, docs/plans/trash-view.md). Nothing else lists a
-  // trashed parent's rows: its page can't be opened.
-  //
+  // Trash to open (TV1, docs/plans/trash-view.md).
+  parts.push('(p.block_id NOT IN (SELECT block_id FROM trash) OR ? IN (SELECT block_id FROM trash))')
+  params.push(parentId)
+  if (w.hideDone === true) parts.push("(b.task_state IS NULL OR b.task_state != 'done')")
+  // A range on the position the index seeks to, and the ties on it after
+  // (or before) the row by rowid: as one OR, SQLite walked the index from
+  // the list's start.
+  if (w.after !== undefined) {
+    parts.push('p.position >= ? AND NOT (p.position = ? AND p.rowid <= ?)')
+    params.push(w.after[0], w.after[0], w.after[1])
+  }
+  if (w.before !== undefined) {
+    parts.push('p.position <= ? AND NOT (p.position = ? AND p.rowid >= ?)')
+    params.push(w.before[0], w.before[0], w.before[1])
+  }
+  return { sql: parts.join(' AND '), params }
+}
+
+/** How many rows `childRowsIn` would read for `w`, its limit and offset aside. */
+export function countChildRows(ctx: Ctx, parentId: string | null, w: Omit<ChildRowsWindow, 'limit' | 'offset'>): number {
+  const { sql, params } = childRowsFilter(parentId, w)
+  const join = w.hideDone === true ? ' JOIN blocks b ON b.id = p.block_id' : ''
+  return statement(ctx.db, `SELECT COUNT(*) FROM placements p${join} WHERE ${sql}`, { pluck: true }).get(...params) as number
+}
+
+/**
+ * The rows under `parentId` that `w` names, in your order, before
+ * `finishRows`; with each its placement's rowid, which breaks a tie of
+ * positions as the index does.
+ */
+export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindow): { rows: BlockWithPlacement[]; rowids: number[] } {
   // Property-value blocks (those used as values in property pills) live
   // under Library and are first-class browseable nodes — show them in
   // the listing alongside everything else.
@@ -630,7 +699,12 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
   // tags already populated. Without this, useTags fetches async after
   // mount and the row reflows once tags arrive — the layout animations
   // then visibly auto-animate the width change.
-  const rows = rawAll(
+  const { sql, params } = childRowsFilter(parentId, w)
+  // The index on (parent, position) holds each placement's rowid after its
+  // position, so this order is the index's: a window past a row seeks to it.
+  const order = w.before !== undefined ? 'p.position DESC, p.rowid DESC' : 'p.position ASC, p.rowid ASC'
+  const limit = w.limit === undefined ? '' : ` LIMIT ${Math.max(0, Math.floor(w.limit))}${w.offset === undefined ? '' : ` OFFSET ${Math.max(0, Math.floor(w.offset))}`}`
+  const raw = rawAll(
     ctx,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
@@ -646,56 +720,57 @@ function childRows(ctx: Ctx, parentId: string | null, blockId: string | null): B
                 b.closed_at,
                 b.clip_place,
                 b.clip_document,
-                b.aliases
+                b.aliases,
+                p.rowid
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
-         WHERE p.parent_id IS ?${blockId === null ? '' : ' AND p.block_id = ?'}
-         AND (b.id NOT IN (SELECT block_id FROM trash) OR ? IN (SELECT block_id FROM trash))
-         ORDER BY p.position ASC`,
-    parentId,
-    ...(blockId === null ? [] : [blockId]),
-    parentId,
-  ) as ChildRow[]
+         WHERE ${sql}
+         ORDER BY ${order}${limit}`,
+    ...params,
+  ) as Array<[...ChildRow, number]>
+  // Read nearest first, before a place: the list's order is the other way.
+  const rows = w.before !== undefined ? raw.reverse() : raw
+  return { rows: rows.map((row) => toChildRow(row.slice(0, 23) as ChildRow)), rowids: rows.map((row) => row[23]) }
+}
 
-  return rows.map((row) => {
-    const placementCount = row[10]
-    const propValueRefs = row[11]
-    // The whole block, as `getBlock` reads it: a row its list brought reads
-    // no block of its own (EA6).
-    const block = toBlock({
-      id: row[0],
-      content: row[1],
-      type: row[2],
-      kind: row[12],
-      created_at: row[3],
-      updated_at: row[4],
-      template_tag: row[15],
-      note: row[16],
-      task_state: row[17],
-      code_header: row[18],
-      closed_at: row[19],
-      clip_place: row[20],
-      clip_document: row[21],
-    })
-    const aliases = readNames(row[22])
-    if (aliases.length > 0) block.aliases = aliases
-    return {
-      block,
-      placement: toPlacement({
-        id: row[5],
-        block_id: row[6],
-        parent_id: row[7],
-        position: row[8],
-        created_at: row[9],
-        is_reference: row[14],
-      }),
-      placementCount,
-      propValueRefCount: propValueRefs,
-      referenceCount: placementCount + propValueRefs,
-      tags: splitTags(row[13]),
-      ancestors: [],
-    }
+function toChildRow(row: ChildRow): BlockWithPlacement {
+  const placementCount = row[10]
+  const propValueRefs = row[11]
+  // The whole block, as `getBlock` reads it: a row its list brought reads
+  // no block of its own (EA6).
+  const block = toBlock({
+    id: row[0],
+    content: row[1],
+    type: row[2],
+    kind: row[12],
+    created_at: row[3],
+    updated_at: row[4],
+    template_tag: row[15],
+    note: row[16],
+    task_state: row[17],
+    code_header: row[18],
+    closed_at: row[19],
+    clip_place: row[20],
+    clip_document: row[21],
   })
+  const aliases = readNames(row[22])
+  if (aliases.length > 0) block.aliases = aliases
+  return {
+    block,
+    placement: toPlacement({
+      id: row[5],
+      block_id: row[6],
+      parent_id: row[7],
+      position: row[8],
+      created_at: row[9],
+      is_reference: row[14],
+    }),
+    placementCount,
+    propValueRefCount: propValueRefs,
+    referenceCount: placementCount + propValueRefs,
+    tags: splitTags(row[13]),
+    ancestors: [],
+  }
 }
 
 /**

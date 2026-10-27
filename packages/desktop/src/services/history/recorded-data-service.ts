@@ -1,4 +1,4 @@
-import type { ClearedTemplateMark, Clipping, KeepTrailRequest, OutlineEdit, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, Clipping, KeepTrailRequest, OutlineEdit, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -94,6 +94,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return this.raw.getChildUnder(parentId, blockId) }
   getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
+  readChildrenWindows(reads: ChildrenWindowRead[]) { return this.raw.readChildrenWindows(reads) }
   placementsUnder(rootId: string, placementIds: string[]) { return this.raw.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return this.raw.countRowsUnder(blockIds) }
   getBlockReferences(

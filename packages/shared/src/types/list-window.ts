@@ -1,0 +1,48 @@
+// A list read by window (EA10, docs/plans/ea10-long-lists-by-window.md, §2).
+//
+// A long list (the Library, a page of thousands of rows) is read as its
+// length and the rows of a window, in the order it shows them: your order,
+// or its view's. A list whose length fits the first window comes whole in
+// one read, as every list did before.
+
+import type { BlockWithPlacement } from './block.js'
+
+/**
+ * How many rows a list's first read brings: more than a window draws, and
+ * the facts of that many cost 1.7 ms at 100,000 blocks (EA6, Question 4).
+ * A list up to it comes whole.
+ */
+export const LIST_FIRST_WINDOW = 500
+
+/**
+ * Where a window starts. A row is named by its placement id; `index` is
+ * where the caller last saw it, which the read takes when the row has left
+ * the list.
+ *
+ * - `index`: a jump, `count` rows from there.
+ * - `after` / `before`: a step past a row the caller holds, by its place
+ *   in the list's index, so a jump's cost to walk the rows before it is
+ *   never paid twice.
+ * - `around`: the rows around a row, centred on it, for a reveal; the row
+ *   may be named by its block (`block`), the list's row of that block.
+ */
+export type ListAt =
+  | { index: number }
+  | { after: string; index: number }
+  | { before: string; index: number }
+  | { around: string; index: number; block?: boolean }
+
+/** A window of a list: its length, where the window starts, and its rows, in the order shown. */
+export interface ListWindow<T = BlockWithPlacement> {
+  length: number
+  start: number
+  rows: T[]
+}
+
+/** A node's rows, read by window: the roots for `parentId` null; the Library's orphans alone with `orphansOnly`. */
+export interface ChildrenWindowRead {
+  parentId: string | null
+  at: ListAt
+  count: number
+  orphansOnly?: boolean
+}

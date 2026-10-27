@@ -13,6 +13,7 @@ import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
+import * as listWindow from '../services/list-window.js'
 import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
 import * as tagReplace from '../services/tag-replace.js'
@@ -199,6 +200,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_children: (c, x) => placements.getChildren(c, a(x, 'parentId')),
   get_child_under: (c, x) => placements.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => placements.getChildrenOf(c, a(x, 'parentIds')),
+  read_children_windows: (c, x) => listWindow.readChildrenWindows(c, a(x, 'reads')),
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
