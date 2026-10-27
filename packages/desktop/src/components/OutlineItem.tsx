@@ -4,7 +4,7 @@ import { useShownCheck } from '../lib/shown-check.js'
 import { useHeldLinkTags } from '../lib/link-tags.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { RANK } from '../lib/visible-rows.js'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { hasFigure, isImageFileName, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
@@ -1657,7 +1657,7 @@ function OutlineItemRow({
     // with the row in it (`viewAhead`).
     const made = !atKeyRow
       ? null
-      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id) ?? null, wrapper) ?? viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
+      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id, item.block.id) ?? null, wrapper) ?? viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
     if (made !== null && editAtKey({ label: 'tab-indent', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
       ensureExpanded(prevSibling.placement.id)
       // forcePendingFocus, not requestFocus: the block unmounts from this
@@ -3262,7 +3262,16 @@ function OutlineItemRow({
   // from inside the row's body by `<RowList>`, so they sit under this row.
   const entries = viewEntries(children)
   const moreKey = `stop:more:${item.block.id}`
-  const childKeys = hasChildren && !collapsed ? [...entryRowKeys(entries, item.block.id), ...(moreChildren > 0 ? [moreKey] : [])] : []
+  // A list held as its first rows and a run at its end (a Tab into it,
+  // EA10, §4): the press for the rows between stands between them.
+  const firstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && childrenHeld.runs[0]![0] === 0 ? childrenHeld.runs[0]![1] : null
+  const rowKeys = entryRowKeys(entries, item.block.id)
+  const childKeys =
+    hasChildren && !collapsed
+      ? firstRun === null
+        ? [...rowKeys, ...(moreChildren > 0 ? [moreKey] : [])]
+        : [...rowKeys.slice(0, firstRun), moreKey, ...rowKeys.slice(firstRun)]
+      : []
   // Select All reads the rest first (EA10, §4): its rows all show then.
   const childrenLength = childrenHeld.length
   const fillChildren = useMemo(
@@ -3273,7 +3282,10 @@ function OutlineItemRow({
     <ShowMoreRows
       stopKey={moreKey}
       count={Math.min(moreChildren, LIST_FIRST_WINDOW)}
-      onShow={() => wantChildren(storedChildren.length, storedChildren.length + LIST_FIRST_WINDOW - 1, [[0, Number.MAX_SAFE_INTEGER]])}
+      onShow={() => {
+        const from = firstRun ?? storedChildren.length
+        void wantChildren(from, from + LIST_FIRST_WINDOW - 1, [[0, Number.MAX_SAFE_INTEGER]])
+      }}
     />
   ) : null
   // A tag's Fields and Template each end in their + row, open, on its page
@@ -3805,13 +3817,19 @@ function OutlineItemRow({
             )
             // A tag's Template drawn from no block reads read-only, and is
             // no row to select: only its + row acts.
-            return isDrawnTemplate(child.block.id) ? (
+            const shown = isDrawnTemplate(child.block.id) ? (
               <ReadOnlyRows key={child.block.id}>
                 <HiddenRows>{childRow}</HiddenRows>
               </ReadOnlyRows>
             ) : childRow
+            return firstRun !== null && index === firstRun - 1 ? (
+              <Fragment key={child.block.id}>
+                {shown}
+                {showMore}
+              </Fragment>
+            ) : shown
           })}
-          {hasChildren && !collapsed && showMore}
+          {hasChildren && !collapsed && firstRun === null && showMore}
           {tagSlotAddRow}
           {belowSlotAppend}
         </>

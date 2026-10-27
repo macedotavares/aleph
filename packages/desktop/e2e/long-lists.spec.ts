@@ -164,3 +164,70 @@ test('a long list open inside a row shows its first 500 rows, then 500 more at e
     await ws.close()
   }
 })
+
+/** Runs in the page: the open outline as indented lines (as `at-key.spec.ts` reads it). */
+function readOutline(): string[] {
+  const lines: string[] = []
+  for (const row of document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]')) {
+    if (getComputedStyle(row).visibility === 'hidden') continue
+    let depth = 0
+    for (let el = row.parentElement; el; el = el.parentElement) if (el.classList.contains('outline-item-children')) depth++
+    const editor = row.querySelector('.block-editor-input, .pill-widget')
+    lines.push('  '.repeat(depth) + (editor?.textContent ?? '').replace(/​/g, ''))
+  }
+  return lines
+}
+
+/** The outline in the first frame after `key`, then once the answer has landed. */
+async function firstFrameAndAfter(page: Page, key: string): Promise<{ first: string[]; after: string[] }> {
+  await page.evaluate(`window.__readOutline = ${readOutline.toString()}`)
+  await page.evaluate((key) => {
+    const w = window as unknown as { __first: string[] | null; __readOutline: () => string[] }
+    w.__first = null
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== key) return
+      document.removeEventListener('keydown', onKey, true)
+      requestAnimationFrame(() => {
+        w.__first = w.__readOutline()
+      })
+    }
+    document.addEventListener('keydown', onKey, true)
+  }, key)
+  await page.keyboard.press(key)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __first: string[] | null }).__first)).not.toBeNull()
+  const first = await page.evaluate(() => (window as unknown as { __first: string[] }).__first)
+  await page.waitForTimeout(600)
+  return { first, after: await page.evaluate(readOutline) }
+}
+
+test('Tab under a closed row with a long list lands the row last at the key, the list open on its first rows and its end', async () => {
+  const N = 600
+  let org = ROOT + HOME + `*** Above\n${drawer(rowId(1))}`
+  for (let i = 1; i <= N; i++) org += `**** Item ${i}\n${drawer(childId(i))}`
+  org += `*** Mover\n${drawer(rowId(2))}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    // Above closed, the caret at Mover's end, settled: the list is read ahead.
+    await editor(page, 'Above').click()
+    if ((await editor(page, 'Item 1').count()) > 0) await page.keyboard.press('Meta+ArrowUp')
+    await expect(editor(page, 'Item 1')).toHaveCount(0)
+    await editor(page, 'Mover').click()
+    await page.keyboard.press('End')
+    await page.waitForTimeout(400)
+    const { first, after } = await firstFrameAndAfter(page, 'Tab')
+    const at = first.indexOf('  Mover')
+    expect(at).toBeGreaterThan(0)
+    expect(first.slice(at - 2, at + 1)).toEqual(['  Item 500', `  Item ${N}`, '  Mover'])
+    expect(first).not.toContain('  Item 501')
+    expect(after).toEqual(first)
+    // Between the first rows and the end, the press for the rest.
+    await expect(page.locator('.outline-show-more')).toHaveCount(1)
+    // The caret stays in the row, which the file holds last under Above.
+    await page.keyboard.type(' moved')
+    await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`\\*\\*\\*\\* Item ${N}\\n[^*]*\\*\\*\\*\\* Mover moved\\n`))
+  } finally {
+    await ws.close()
+  }
+})

@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import { DataVersionContext, DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -391,7 +391,7 @@ describe('an edit made at the key', () => {
 /** The edit side of the provider, for the tests above. */
 function useEditApi() {
   const ctx = useContext(DataVersionContext)
-  return { landEdit: ctx.landEdit, settleEdit: ctx.settleEdit, bump: ctx.bump }
+  return { landEdit: ctx.landEdit, settleEdit: ctx.settleEdit, bump: ctx.bump, readAheadAround: ctx.readAheadAround, heldList: ctx.heldList }
 }
 
 describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window.md, §3)', () => {
@@ -448,5 +448,38 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
     let refused: number | null = 0
     act(() => { refused = api.ctx!.landEdit([past.op], undefined, { made: new Map([[past.op.placementId, past.row]]) }) })
     expect(refused).toBeNull()
+  })
+
+  it('reads a closed row’s long list ahead as its first rows and its last, and a Tab into it lands at the key, the row last (§4)', async () => {
+    const rows = Array.from({ length: N }, (_, i) => ({ ...placedRow(`c${i}`, i), placement: { id: `p-c${i}`, blockId: `c${i}`, parentId: 'x', position: pos(i) } }) as unknown as BlockWithPlacement)
+    const x = { block: { id: 'x', content: 'x', kind: null }, placement: { id: 'p-x', blockId: 'x', parentId: 'top', position: 'a0' }, facts: { children: N } } as unknown as BlockWithPlacement
+    const y = { block: { id: 'y', content: 'y', kind: null }, placement: { id: 'p-y', blockId: 'y', parentId: 'top', position: 'a1' } } as unknown as BlockWithPlacement
+    getChildren.mockImplementation(async (id) => (id === 'top' ? [x, y] : id === 'x' ? rows : []))
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => (p === 'top' ? [x, y] : p === 'x' ? rows : [])))
+    const api: { top: ReturnType<typeof useChildren> | null; x: ReturnType<typeof useChildren> | null; ctx: ReturnType<typeof useEditApi> | null } = { top: null, x: null, ctx: null }
+    let openX: (open: boolean) => void = () => {}
+    function Probe() {
+      api.top = useChildren('top')
+      const [open, setOpen] = useState(false)
+      openX = setOpen
+      api.x = useChildren('x', open)
+      api.ctx = useEditApi()
+      return null
+    }
+    render(<DataVersionProvider fetchLists={fetchLists} answered={() => 0}><Probe /></DataVersionProvider>)
+    await waitFor(() => expect(api.top!.items).toHaveLength(2))
+    act(() => api.ctx!.readAheadAround('top', 'p-y'))
+    await waitFor(() => expect(api.ctx!.heldList('x', 'y')).toHaveLength(501))
+    // Not for a move of another block, which the read didn't look for.
+    expect(api.ctx!.heldList('x', 'z')).toBeUndefined()
+    const move = { kind: 'move' as const, placementId: 'p-y', blockId: 'y', from: { parentId: 'top', position: 'a1' }, to: { parentId: 'x', position: `${pos(N - 1)}V` } }
+    let seq: number | null = null
+    act(() => { seq = api.ctx!.landEdit([move] as never) })
+    expect(seq).not.toBeNull()
+    act(() => openX(true))
+    await waitFor(() => expect(api.x!.held.length).toBe(N + 1))
+    expect(api.x!.held.runs).toEqual([[0, 500], [N - 1, 2]])
+    expect(api.x!.items.at(-1)!.block.id).toBe('y')
+    expect(api.top!.items.map((r) => r.block.id)).toEqual(['x'])
   })
 })

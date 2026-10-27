@@ -222,9 +222,11 @@ interface DataVersionContextValue {
    * The rows a list shows, or the window read ahead for it and nothing has
    * changed since (`readAheadAround`): what a gesture at the key may stand
    * on. A list held in part is none: a gesture into it goes the main
-   * process's way (EA10).
+   * process's way (EA10). One read ahead as its first rows and its last
+   * stands for a move into it of `moving`, the block its read found no row
+   * of: a Tab under a closed row with a long list (§4).
    */
-  heldList: (parentKey: string) => readonly BlockWithPlacement[] | undefined
+  heldList: (parentKey: string, moving?: string) => readonly BlockWithPlacement[] | undefined
   /**
    * The caret settled in a row (P4, docs/plans/p4-instant-row-move.md, §7):
    * read the rows of the row above it and of its own, where either is
@@ -432,10 +434,10 @@ function keyBetweenOrNull(a: string | null, b: string | null): string | null {
 }
 
 /**
- * A closed row's rows are read ahead up to this many: a longer list waits
- * for EA10's windows, and its Tab goes the main process's way.
+ * A closed row's rows are read ahead whole up to this many; a longer list
+ * is read ahead as its first rows and its last (EA10, §4).
  */
-const READ_AHEAD_CAP = 500
+const READ_AHEAD_CAP = LIST_FIRST_WINDOW
 
 /**
  * An edit made at the key, kept while a read sent before it may land: the
@@ -549,7 +551,9 @@ export function DataVersionProvider({
   // its list when it was read: a list that moved since is read again. A list
   // read ahead past its first window is none: its Tab goes the main
   // process's way.
-  const aheads = useRef(new Map<string, { rows: readonly BlockWithPlacement[]; version: number }>())
+  // A list read ahead: its rows, as a list held in part when it is long, and
+  // the block a move into it may bring, which its read found no row of.
+  const aheads = useRef(new Map<string, { rows: readonly BlockWithPlacement[]; held: HeldList; free?: string; version: number }>())
   // The node's row each wrapper becomes, read ahead by the wrapper's placement.
   const unwraps = useRef(new Map<string, UnwrapAhead & { parentKey: string }>())
   // A row's moves into lists views order, read ahead, by the row's placement.
@@ -1140,14 +1144,15 @@ export function DataVersionProvider({
 
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
-  const heldList = useCallback((parentKey: string) => {
+  const heldList = useCallback((parentKey: string, moving?: string) => {
     if (mountedLists.current.has(parentKey)) {
       const held = shownRows.current.get(parentKey)
       // A list held in part is none to stand on (EA10).
       return held !== undefined && isWhole(held) ? held.rows : undefined
     }
     const ahead = aheads.current.get(parentKey)
-    return ahead !== undefined && ahead.version === getVersion(CHILDREN_PREFIX + parentKey) ? ahead.rows : undefined
+    if (ahead === undefined || ahead.version !== getVersion(CHILDREN_PREFIX + parentKey)) return undefined
+    return isWhole(ahead.held) || (moving !== undefined && ahead.free === moving) ? ahead.rows : undefined
   }, [getVersion])
 
   /** The rows of `parentKey`'s run around `placementId`, and the row's place in them (EA10). */
@@ -1158,6 +1163,38 @@ export function DataVersionProvider({
     const run = index === -1 ? undefined : runAt(held, index)
     return run === undefined ? undefined : { list: run.rows, at: index - run.start }
   }, [])
+
+  /**
+   * The row above the caret's, closed, with a list longer than a read ahead
+   * takes whole, in your order: its first rows and its last, and whether the
+   * caret's row is in it already (EA10, §4). A Tab under it then lands at
+   * the key, the row last, and the list opens on its first rows and its end.
+   */
+  const readLongAhead = useCallback((above: BlockWithPlacement | undefined, row: BlockWithPlacement | undefined) => {
+    const n = above?.facts?.children ?? 0
+    if (above === undefined || row === undefined || n <= READ_AHEAD_CAP) return
+    const key = above.block.id
+    if (mountedLists.current.has(key) || above.block.view != null || heldList(key, row.block.id) !== undefined) return
+    const version = getVersion(CHILDREN_PREFIX + key)
+    let free: string | undefined
+    void guardedRead([key], async () => {
+      const [first, last, here] = await fetchRef.current([
+        { parentId: key, at: { index: 0 }, count: LIST_FIRST_WINDOW },
+        { parentId: key, at: { index: n - 1 }, count: 1 },
+        { parentId: key, at: { around: row.block.id, index: 0, block: true }, count: 1 },
+      ])
+      // Its last row read where the list ends, and the three at one length.
+      if (last!.start + last!.rows.length !== last!.length || first!.length !== last!.length || here!.length !== last!.length) return [NO_HELD]
+      free = here!.rows.some((r) => r.block.id === row.block.id) ? undefined : row.block.id
+      return [withWindows(heldOf(first!), [last!])]
+    }).then(
+      ([held]) => {
+        if (held === undefined || held === NO_HELD || getVersion(CHILDREN_PREFIX + key) !== version) return
+        aheads.current.set(key, { rows: held.rows, held, ...(free === undefined ? {} : { free }), version })
+      },
+      () => {},
+    )
+  }, [getVersion, heldList, guardedRead])
 
   const readAheadAround = useCallback((parentKey: string, placementId: string) => {
     const around = runAround(parentKey, placementId)
@@ -1171,21 +1208,22 @@ export function DataVersionProvider({
       .map((row) => row.block.id)
     readUnwrapAhead(parentKey, list)
     readViewAhead(parentKey, list, at)
+    readLongAhead(list[at - 1], list[at])
     if (keys.length === 0) return
     const versions = keys.map((key) => getVersion(CHILDREN_PREFIX + key))
     fetchGuarded(keys).then(
       (lists) => {
         keys.forEach((key, i) => {
-          // A list past its first window is no read ahead: its Tab goes the
-          // main process's way.
-          if (getVersion(CHILDREN_PREFIX + key) === versions[i] && isWhole(lists[i]!)) aheads.current.set(key, { rows: lists[i]!.rows, version: versions[i]! })
+          // A list grown past its first window meanwhile: its read ahead is
+          // a long one's, at the next settle.
+          if (getVersion(CHILDREN_PREFIX + key) === versions[i] && isWhole(lists[i]!)) aheads.current.set(key, { rows: lists[i]!.rows, held: lists[i]!, version: versions[i]! })
         })
         // A closed row above whose rows a view orders: its Tab now reads.
         readViewAhead(parentKey, list, at)
       },
       () => {},
     )
-  }, [getVersion, heldList, fetchGuarded, runAround])
+  }, [getVersion, heldList, fetchGuarded, runAround, readLongAhead])
 
   /**
    * In a wrapper's only row: the node's row the wrapper becomes when the row
@@ -1312,9 +1350,12 @@ export function DataVersionProvider({
       if (!isWhole(list)) partial.set(key, list)
     }
     for (const [key, rows] of extra) if (!held.has(key)) held.set(key, rows)
-    for (const key of aheads.current.keys()) {
-      const rows = heldList(key)
-      if (rows !== undefined && !held.has(key)) held.set(key, rows)
+    for (const [key, ahead] of aheads.current) {
+      if (ahead.version !== getVersion(CHILDREN_PREFIX + key)) continue
+      if (!held.has(key)) held.set(key, ahead.rows)
+      // A long list read ahead in part takes the edit where its windows
+      // place it, as one shown in part does (EA10, §4).
+      if (!isWhole(ahead.held) && !partial.has(key)) partial.set(key, ahead.held)
     }
     // A row under its own subtree is the main process's to refuse.
     if (movesInsideItself(held, ops)) return null
@@ -1396,7 +1437,7 @@ export function DataVersionProvider({
       null,
     )
     return seq
-  }, [landLists, heldList])
+  }, [landLists, heldList, getVersion])
 
   const settleEdit = useCallback((seq: number, ok: boolean) => {
     const made = edits.current.find((e) => e.seq === seq)
