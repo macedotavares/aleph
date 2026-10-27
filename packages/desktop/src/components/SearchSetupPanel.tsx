@@ -7,6 +7,7 @@ import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 import { localDataService } from '../services/local-data-service.js'
 import { SPRING } from '../lib/motion.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
@@ -323,6 +324,11 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
 
   const [draft, setDraft] = useState<PanelDraft>({ combinator: 'all', clauses: [] })
   const [hydrated, setHydrated] = useState(false)
+  // A row opening around the panel grows once its query is here, as it does
+  // once the row's children and fields are: it measured the panel with no
+  // clauses, and the rest landed when its tween ended, the rows below moving
+  // twice (your recording, 2026-10-26).
+  useHoldReveal(!hydrated)
   // The exact draft object hydration produced. Compared by identity, so any
   // user edit — which always builds a new object — is distinguishable from
   // the state change that merely loaded the query. See the save effect.
