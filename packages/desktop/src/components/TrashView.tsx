@@ -46,9 +46,8 @@ function whenTrashed(at: number): string {
   return `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}${year}`;
 }
 
-/** The Trash's windows, read together. */
-const readTrash = (windows: ReadonlyArray<readonly [number, number]>) =>
-  Promise.all(windows.map(([start, count]) => localDataService.readTrashWindow(start, count)));
+/** The Trash's windows, read in one call. */
+const readTrash = (windows: ReadonlyArray<readonly [number, number]>) => localDataService.readTrashWindows(windows);
 
 const TRASH_TOPICS = [TRASH_TOPIC];
 

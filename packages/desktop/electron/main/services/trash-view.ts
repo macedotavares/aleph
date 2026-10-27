@@ -34,32 +34,34 @@ function subtree(db: Database, rootId: string): string[] {
 }
 
 /**
- * The Trash's entries from `start`, `count` of them, newest first, with how
- * many it lists (EA10, docs/plans/ea10-long-lists-by-window.md, §2). Which
- * trashed blocks are entries, and which go together, is read of every one,
- * lightly; the window's entries alone are built with their paths.
+ * The Trash's windows, each its entries from its start, newest first, with
+ * how many it lists (EA10, docs/plans/ea10-long-lists-by-window.md, §2).
+ * Which trashed blocks are entries, and which go together, is read once of
+ * every one, lightly; the windows' entries alone are built with their paths.
  */
-export function readTrashWindow(ctx: Ctx, start: number, count: number): ListWindow<TrashEntry> {
+export function readTrashWindows(ctx: Ctx, windows: ReadonlyArray<readonly [start: number, count: number]>): Array<ListWindow<TrashEntry>> {
   const { db } = ctx
   const groups = trashGroups(ctx)
-  const from = Math.max(0, Math.min(Math.floor(start), groups.length))
-  const shown = groups.slice(from, from + Math.max(0, Math.floor(count)))
   const blockOf = statement(db, `SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)
   const placementOf = statement(db, `SELECT ${PLACEMENT_COLUMNS} FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1`)
-  const heads = shown.map(g => ({ block: blockOf.get(g.ids[0]) as BlockRow, placement: placementOf.get(g.ids[0]) as PlacementRow }))
-  const paths = buildAncestorPaths(ctx, heads.map(h => h.placement.parent_id))
-  const rows = shown.map((g, i): TrashEntry => {
-    const { block, placement } = heads[i]!
-    const entry: ReferenceEntry = {
-      block: toBlock(block),
-      placement: toPlacement(placement),
-      placementCount: 1,
-      referenceCount: 0,
-      ancestors: (placement.parent_id !== null ? paths.get(placement.parent_id) : undefined) ?? [],
-    }
-    return { ids: g.ids, trashedAt: g.at, entry }
+  return windows.map(([start, count]) => {
+    const from = Math.max(0, Math.min(Math.floor(start), groups.length))
+    const shown = groups.slice(from, from + Math.max(0, Math.floor(count)))
+    const heads = shown.map(g => ({ block: blockOf.get(g.ids[0]) as BlockRow, placement: placementOf.get(g.ids[0]) as PlacementRow }))
+    const paths = buildAncestorPaths(ctx, heads.map(h => h.placement.parent_id))
+    const rows = shown.map((g, i): TrashEntry => {
+      const { block, placement } = heads[i]!
+      const entry: ReferenceEntry = {
+        block: toBlock(block),
+        placement: toPlacement(placement),
+        placementCount: 1,
+        referenceCount: 0,
+        ancestors: (placement.parent_id !== null ? paths.get(placement.parent_id) : undefined) ?? [],
+      }
+      return { ids: g.ids, trashedAt: g.at, entry }
+    })
+    return { length: groups.length, start: from, rows }
   })
-  return { length: groups.length, start: from, rows }
 }
 
 /**

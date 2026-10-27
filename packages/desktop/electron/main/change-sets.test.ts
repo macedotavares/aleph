@@ -59,7 +59,7 @@ import {
   updateTagPropertyRequired,
 } from './services/blocks.js'
 import { getBlockReferences, getChildrenOf, getInverseRelations, movePlacement } from './services/placements.js'
-import { readTrashWindow } from './services/trash-view.js'
+import { readTrashWindows } from './services/trash-view.js'
 import { listTagColors } from './services/tag-colors.js'
 import { getTagExtends, setTagExtends } from './services/tag-extends.js'
 import { canTick, getTagTask, setTagTask } from './services/tag-tasks.js'
@@ -260,7 +260,7 @@ function shown(ctx: Ctx): Shown {
 }
 
 function trashShown(ctx: Ctx): Shown['trash'] {
-  const entries = readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
+  const entries = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows
   return {
     shown: JSON.stringify(entries.map(e => [e.ids, e.trashedAt, e.entry.placement.id])),
     rows: new Map(

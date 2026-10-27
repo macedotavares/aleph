@@ -32,7 +32,7 @@ import {
 } from './services/placements.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
 import { restoreBlock } from './services/trash.js'
-import { readTrashWindow } from './services/trash-view.js'
+import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
 import type { BlockView, FilterNode } from '@aleph/shared'
 
@@ -245,7 +245,7 @@ describe("the statements a gesture's services run", () => {
           { list: { kind: 'tagged', tag: 'task' }, start: 20, count: 20 },
         ]),
     ],
-    ['the Trash by window', () => readTrashWindow(ctx, 0, 20)],
+    ['the Trash by window', () => readTrashWindows(ctx, [[0, 20], [20, 20]])],
     ['inverse relations', () => getInverseRelations(ctx, id(1))],
     ['a clone', () => isClonePlacement(ctx, placementOf(id(6)))],
     ['tag a row', () => addTag(ctx, id(2), 'task')],

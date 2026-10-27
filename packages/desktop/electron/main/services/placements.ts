@@ -1889,10 +1889,15 @@ function referenceEntries(ctx: Ctx, rows: readonly MentionRow[]): ReferenceEntry
   return entries
 }
 
-/** A window of a list held as its entries' places, in order: their rows built for the window alone. */
-function placesWindow(ctx: Ctx, places: readonly string[], start: number, count: number): ListWindow<ReferenceEntry> {
-  const from = Math.max(0, Math.min(Math.floor(start), places.length))
-  return { length: places.length, start: from, rows: referenceEntries(ctx, entryRows(ctx, places.slice(from, from + Math.max(0, Math.floor(count))))) }
+/** A start and a count: a window a caller asks of a list. */
+export type WindowAsked = readonly [start: number, count: number]
+
+/** Windows of a list held as its entries' places, in order: their rows built for the windows alone. */
+function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  return windows.map(([start, count]) => {
+    const from = Math.max(0, Math.min(Math.floor(start), places.length))
+    return { length: places.length, start: from, rows: referenceEntries(ctx, entryRows(ctx, places.slice(from, from + Math.max(0, Math.floor(count))))) }
+  })
 }
 
 /** "Appears as" a field named `name`: its holders' places, one per holder and value. */
@@ -1967,8 +1972,8 @@ function mentionsSql(): string {
 }
 
 /** "Mentioned in" from `offset`, newest edit first, `limit` of them, and how many it lists: a window in SQL (EA10). */
-function mentionsPage(ctx: Ctx, blockId: string, offset: number, limit: number): { rows: MentionRow[]; total: number } {
-  const total = pluckGet<number>(ctx, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
+function mentionsPage(ctx: Ctx, blockId: string, offset: number, limit: number, counted?: number): { rows: MentionRow[]; total: number } {
+  const total = counted ?? pluckGet<number>(ctx, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
   const from = Math.max(0, Math.min(Math.floor(offset), total))
   const places = pluckAll<string>(
     ctx,
@@ -2410,25 +2415,31 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): string[] {
 
 // --- a list of entries by window (EA10, docs/plans/ea10-long-lists-by-window.md, §2) ---
 
-/** "Mentioned in"'s entries from `start`, `count` of them, with its length. */
-export function readMentionsWindow(ctx: Ctx, blockId: string, start: number, count: number): ListWindow<ReferenceEntry> {
-  const { rows, total } = mentionsPage(ctx, blockId, start, count)
-  return { length: total, start: Math.max(0, Math.min(Math.floor(start), total)), rows: referenceEntries(ctx, rows) }
+// Each takes a call's windows of one list together, so the list's length,
+// or its entries' places, are read once however many windows it holds.
+
+/** "Mentioned in"'s windows, each its entries from its start, with the list's length. */
+export function readMentionsWindows(ctx: Ctx, blockId: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  const total = pluckGet<number>(ctx, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
+  return windows.map(([start, count]) => {
+    const { rows } = mentionsPage(ctx, blockId, start, count, total)
+    return { length: total, start: Math.max(0, Math.min(Math.floor(start), total)), rows: referenceEntries(ctx, rows) }
+  })
 }
 
 /** "Appears as" the field named `name`, by window. */
-export function readFieldWindow(ctx: Ctx, blockId: string, name: string, start: number, count: number): ListWindow<ReferenceEntry> {
-  return placesWindow(ctx, fieldPlaces(ctx, blockId, name), start, count)
+export function readFieldWindows(ctx: Ctx, blockId: string, name: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  return placesWindows(ctx, fieldPlaces(ctx, blockId, name), windows)
 }
 
 /** A named section of `blockId`, by window: none when it has no such section. */
-export function readNamedWindow(ctx: Ctx, blockId: string, name: string, start: number, count: number): ListWindow<ReferenceEntry> {
-  return placesWindow(ctx, namedSections(ctx, blockId).find((section) => section.name === name)?.places ?? [], start, count)
+export function readNamedWindows(ctx: Ctx, blockId: string, name: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  return placesWindows(ctx, namedSections(ctx, blockId).find((section) => section.name === name)?.places ?? [], windows)
 }
 
 /** "Unlinked mentions", by window. */
-export function readUnlinkedWindow(ctx: Ctx, blockId: string, start: number, count: number): ListWindow<ReferenceEntry> {
-  return placesWindow(ctx, unlinkedPlaces(ctx, blockId), start, count)
+export function readUnlinkedWindows(ctx: Ctx, blockId: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  return placesWindows(ctx, unlinkedPlaces(ctx, blockId), windows)
 }
 
 // --- ancestor path for a single block --------------------------------------

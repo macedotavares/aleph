@@ -263,7 +263,7 @@ export const HANDLERS: Record<string, Handler> = {
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
   restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
   // The Trash view (TV1): what the trash holds, from the index (EA4).
-  read_trash_window: (c, x) => trashView.readTrashWindow(c, a(x, 'start'), a(x, 'count')),
+  read_trash_windows: (c, x) => trashView.readTrashWindows(c, a(x, 'windows')),
   delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
   empty_trash: c => trashView.emptyTrash(c),
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),

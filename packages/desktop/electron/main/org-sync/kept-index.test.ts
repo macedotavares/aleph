@@ -48,7 +48,7 @@ import { saveGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
 import { readCalendarBlocks } from '../services/calendar-blocks.js'
 import { settleCounts } from '../services/kept-counts.js'
-import { deleteForGood, readTrashWindow } from '../services/trash-view.js'
+import { deleteForGood, readTrashWindows } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { loadWorkspace } from './load.js'
@@ -198,7 +198,7 @@ function snapshot(db: Database) {
     places,
     file: files.text,
     trashFile: renderTrash(db, files.written).text,
-    listed: readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows.map(e => e.ids.join(' ')),
+    listed: readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids.join(' ')),
     blocks,
     children,
     tags,

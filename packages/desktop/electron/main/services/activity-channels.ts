@@ -181,7 +181,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   search_blocks: READ,
   recent_blocks: READ,
   find_property_owner: READ,
-  read_trash_window: READ,
+  read_trash_windows: READ,
   read_entries_windows: READ,
   search_tags: READ,
   get_tags_with_properties: READ,

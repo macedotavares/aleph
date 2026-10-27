@@ -22,7 +22,7 @@ import { deleteRendering } from './delete-rendering.js'
 import { readEntriesWindows } from './entries-window.js'
 import { readChildrenWindow } from './list-window.js'
 import { getBlockReferences, getChildren, getInverseRelations, getUnlinkedMentions } from './placements.js'
-import { readTrashWindow } from './trash-view.js'
+import { readTrashWindows } from './trash-view.js'
 import { setBlockView } from './views.js'
 
 let dir: string
@@ -169,13 +169,13 @@ function wrongEntryWindows(ctx: Ctx, blockId: string, random: () => number): str
 
 /** The Trash by window, against its slices; what differs. */
 function wrongTrashWindows(ctx: Ctx, random: () => number): string[] {
-  const whole = readTrashWindow(ctx, 0, Number.MAX_SAFE_INTEGER).rows
+  const whole = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows
   if (whole.length > 0) seen.add('trash')
   const out: string[] = []
   for (let i = 0; i < 2; i++) {
     const start = Math.floor(random() * (whole.length + 1))
     const count = 1 + Math.floor(random() * 4)
-    const got = readTrashWindow(ctx, start, count)
+    const got = readTrashWindows(ctx, [[start, count]])[0]!
     try {
       expect(got.length).toBe(whole.length)
       expect(got.rows).toEqual(whole.slice(start, start + count))

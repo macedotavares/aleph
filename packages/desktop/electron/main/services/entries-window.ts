@@ -5,25 +5,45 @@
 // place in its order, with the list's length: a page scrolls through every
 // entry, and builds rows for those on screen alone.
 
-import type { EntriesWindowRead, ListWindow, ReferenceEntry } from '@aleph/shared'
+import type { EntriesList, EntriesWindowRead, ListWindow, ReferenceEntry } from '@aleph/shared'
 import { readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
-import { readFieldWindow, readMentionsWindow, readNamedWindow, readUnlinkedWindow } from './placements.js'
+import { readFieldWindows, readMentionsWindows, readNamedWindows, readUnlinkedWindows, type WindowAsked } from './placements.js'
 
-/** Several lists' windows in one call, in the order asked. */
+/**
+ * Several lists' windows in one call, in the order asked: each list read
+ * once for all its windows, its length or its entries' places with them.
+ */
 export function readEntriesWindows(ctx: Ctx, reads: readonly EntriesWindowRead[]): Array<ListWindow<ReferenceEntry>> {
-  return reads.map(({ list, start, count }) => {
-    switch (list.kind) {
-      case 'tagged':
-        return readTaggedWindow(ctx, list.tag, start, count)
-      case 'mentions':
-        return readMentionsWindow(ctx, list.blockId, start, count)
-      case 'field':
-        return readFieldWindow(ctx, list.blockId, list.name, start, count)
-      case 'named':
-        return readNamedWindow(ctx, list.blockId, list.name, start, count)
-      case 'unlinked':
-        return readUnlinkedWindow(ctx, list.blockId, start, count)
-    }
+  const out: Array<ListWindow<ReferenceEntry>> = new Array(reads.length)
+  const byList = new Map<string, { list: EntriesList; at: number[] }>()
+  reads.forEach((read, i) => {
+    const key = JSON.stringify(read.list)
+    const own = byList.get(key)
+    if (own === undefined) byList.set(key, { list: read.list, at: [i] })
+    else own.at.push(i)
   })
+  for (const { list, at } of byList.values()) {
+    const windows: WindowAsked[] = at.map((i) => [reads[i]!.start, reads[i]!.count])
+    const read = windowsOf(ctx, list, windows)
+    at.forEach((i, w) => {
+      out[i] = read[w]!
+    })
+  }
+  return out
+}
+
+function windowsOf(ctx: Ctx, list: EntriesList, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  switch (list.kind) {
+    case 'tagged':
+      return windows.map(([start, count]) => readTaggedWindow(ctx, list.tag, start, count))
+    case 'mentions':
+      return readMentionsWindows(ctx, list.blockId, windows)
+    case 'field':
+      return readFieldWindows(ctx, list.blockId, list.name, windows)
+    case 'named':
+      return readNamedWindows(ctx, list.blockId, list.name, windows)
+    case 'unlinked':
+      return readUnlinkedWindows(ctx, list.blockId, windows)
+  }
 }

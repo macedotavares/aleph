@@ -274,8 +274,8 @@ export interface LocalDataService {
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
   restoreBlock(blockId: string): Promise<void>
   /** The Trash view (TV1). Delete for good and Empty are not undoable. */
-  /** The Trash's entries from `start`, `count` of them, newest first, with how many it lists (EA10). */
-  readTrashWindow(start: number, count: number): Promise<ListWindow<TrashEntry>>
+  /** The Trash's windows, each its entries from its start, newest first, with how many it lists (EA10). */
+  readTrashWindows(windows: ReadonlyArray<readonly [number, number]>): Promise<Array<ListWindow<TrashEntry>>>
   /**
    * Hear the index reloaded from a file changed outside Aleph (LR1), once
    * this window has read again what it shows. Returns the unsubscribe.
@@ -547,7 +547,7 @@ class ElectronLocalDataService implements LocalDataService {
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
   restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
-  readTrashWindow(start: number, count: number) { return ipc.readTrashWindow(start, count) }
+  readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return ipc.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) {
     reloadListeners.add(callback)
     return () => { reloadListeners.delete(callback) }

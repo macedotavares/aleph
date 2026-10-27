@@ -949,9 +949,9 @@ export async function restoreBlock(blockId: string): Promise<void> {
   return invoke<void>('restore_block', { blockId })
 }
 
-/** The Trash's entries from `start`, `count` of them, newest first, with how many it lists (EA10). */
-export async function readTrashWindow(start: number, count: number): Promise<ListWindow<TrashEntry>> {
-  return invoke<ListWindow<TrashEntry>>('read_trash_window', { start, count })
+/** The Trash's windows, each its entries from its start, newest first, with how many it lists (EA10). */
+export async function readTrashWindows(windows: ReadonlyArray<readonly [number, number]>): Promise<Array<ListWindow<TrashEntry>>> {
+  return invoke<Array<ListWindow<TrashEntry>>>('read_trash_windows', { windows })
 }
 
 /** Trashed blocks gone for good: not undoable. */

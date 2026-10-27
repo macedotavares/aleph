@@ -122,7 +122,7 @@ export class RecordedLocalDataService implements LocalDataService {
   semanticStatus() { return this.raw.semanticStatus() }
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
-  readTrashWindow(start: number, count: number) { return this.raw.readTrashWindow(start, count) }
+  readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return this.raw.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   /** Restore from the Trash view (TV1): one undo step. */
   async restoreFromTrash(blockId: string) {
