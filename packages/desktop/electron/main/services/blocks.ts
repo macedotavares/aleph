@@ -58,7 +58,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, rankByWords, searchWords, typedWords, wordMatchOf, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -67,6 +67,7 @@ import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
 import { nodeNames } from './node-names.js'
 import { matchQuery, startsQuery } from './search-match.js'
+import { denser, walkNewest } from './newest-walk.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
@@ -82,7 +83,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { CALENDAR_BLOCK_IDS_SQL, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf } from './library-filing.js'
@@ -969,28 +970,11 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   // The blocks whose text starts with what was typed.
   const starts = startsQuery(typed.words)!
 
-  // The candidates first, each by its index (EA5): the blocks the words
-  // find, and the carriers of each tag whose name they find. Then 40 of
-  // them: twice the rows listed, as the block named what was typed goes
-  // first (below). Those whose text starts with what was typed come into
-  // the 40 first, so the block named it stays however many newer rows hold
-  // its words apart; then the ones changed last. Asked of every block in
-  // the order they changed, the match read the workspace at each keystroke.
-  const hitIds = db
-    .prepare(
-      `WITH candidates(id) AS (
-         SELECT b.id FROM search_words f JOIN blocks b ON b.rowid = f.rowid WHERE search_words MATCH ?
-         UNION SELECT bt.block_id FROM block_tags bt WHERE bt.tag IN (SELECT value FROM json_each(?))
-       )
-       SELECT b.id FROM candidates c CROSS JOIN blocks b ON b.id = c.id
-        WHERE b.id NOT IN (SELECT block_id FROM trash)
-          AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL})
-          AND ${notDateOrNumberValue('b')}
-        ORDER BY b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?) DESC, b.updated_at DESC, b.rowid DESC
-        LIMIT 40`,
-    )
-    .pluck()
-    .all(match, JSON.stringify(tagsNamed(db, query)), starts) as string[]
+  // The 40 the list draws from: twice the rows listed, as the block named
+  // what was typed goes first (below). Those whose text starts with what was
+  // typed come first, so the block named it stays however many newer rows
+  // hold its words apart; then the ones changed last.
+  const hitIds = pickerHits(ctx, typed, match, starts, tagsNamed(db, query))
   const rank = new Map(hitIds.map((hit, i) => [hit, i]))
   const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [
     LIBRARY_BLOCK_ID,
@@ -1044,6 +1028,97 @@ export function tagsNamed(db: Database, query: string): string[] {
     { pluck: true },
   ).all() as string[]
   return rankByWords(names, query, (t) => t.replace(/_/g, ' '), 0).map((r) => r.item)
+}
+
+/** How many rows a picker draws its list from. */
+const PICKER_HITS = 40
+
+/** What a picker leaves out: the trash, the calendar's years, months and days, the Date and Number values. */
+const PICKER_LISTS_SQL = (b: string) =>
+  `${b}.id NOT IN (SELECT block_id FROM trash) AND ${b}.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND ${notDateOrNumberValue(b)}`
+
+/**
+ * A picker's 40: the rows whose text starts with what was typed, newest
+ * first, then the rest the words find, or that carry a tag `tags` names,
+ * newest first. Each kind is read from the index's list while it holds
+ * fewer rows than a walk would read (EA5's `lookupCap`), and else by
+ * walking the rows newest first, each tested by the rule, until the 40 are
+ * found: one letter matched half the workspace, which the list read and
+ * sorted at each keystroke (E19, docs/plans/s5-one-search.md).
+ */
+function pickerHits(ctx: Ctx, typed: Typed, match: string, starts: string, tags: readonly string[]): string[] {
+  const { db } = ctx
+  const cap = planning.lookupCap(db, PICKER_HITS)
+  const listed = (query: string, skip: readonly string[]) =>
+    db
+      .prepare(
+        `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
+          WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
+          ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
+      )
+      .pluck()
+      .all(query, JSON.stringify(skip)) as string[]
+  // Of the rows a walk's page takes, those a picker lists: no calendar year,
+  // month or day, no Date or Number value, asked of those rows alone.
+  const listable = (ids: string[]) =>
+    new Set(
+      statement(
+        db,
+        `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND NOT ${calendarBlockSql('b.id')} AND ${notDateOrNumberValue('b')}`,
+        { pluck: true },
+      ).all(JSON.stringify(ids)) as string[],
+    )
+
+  const first = denser(db, starts, cap)
+    ? walkNewest(db, (r) => startsWithWords(r.text, typed.words), PICKER_HITS, cap, { listable })
+    : null
+  const startsFirst = first?.map((r) => r.id) ?? listed(starts, [])
+  if (startsFirst.length >= PICKER_HITS) return startsFirst
+  const held = new Set(startsFirst)
+  const want = PICKER_HITS - held.size
+
+  if (denser(db, match, cap)) {
+    const carried = new Set(carriersOf(db, tags))
+    const rest = walkNewest(db, (r) => carried.has(r.id) || matchesWords([...r.text, ...r.names], typed), want, cap, {
+      skip: held,
+      listable,
+    })
+    if (rest !== null) return [...startsFirst, ...rest.map((r) => r.id)]
+  }
+  // The words' rows and the tags' carriers, newest first, as one list.
+  const byWords = listed(match, [...held])
+  const byTags = tags.length === 0
+    ? []
+    : (db
+        .prepare(
+          `SELECT b.id FROM (SELECT DISTINCT block_id AS id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))) c
+            CROSS JOIN blocks b ON b.id = c.id
+            WHERE ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
+            ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
+        )
+        .pluck()
+        .all(JSON.stringify(tags), JSON.stringify([...held])) as string[])
+  const order = new Map(
+    (db
+      .prepare('SELECT id, updated_at AS at, rowid FROM blocks WHERE id IN (SELECT value FROM json_each(?))')
+      .all(JSON.stringify([...byWords, ...byTags])) as Array<{ id: string; at: number; rowid: number }>)
+      .map((r) => [r.id, r]),
+  )
+  const rest = [...new Set([...byWords, ...byTags])].sort((a, b) => {
+    const x = order.get(a)!
+    const y = order.get(b)!
+    return y.at - x.at || y.rowid - x.rowid
+  })
+  return [...startsFirst, ...rest.slice(0, want)]
+}
+
+/** The blocks carrying one of `tags`, for the walk's test. */
+function carriersOf(db: Database, tags: readonly string[]): string[] {
+  if (tags.length === 0) return []
+  return db
+    .prepare('SELECT DISTINCT block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))')
+    .pluck()
+    .all(JSON.stringify(tags)) as string[]
 }
 
 /**

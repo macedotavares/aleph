@@ -14,6 +14,8 @@ import {
   ANCHOR_BLOCK_IDS,
   CODE_KIND,
   CONTAINER_KINDS,
+  holdsRun,
+  matchesWords,
   phraseRanges,
   rankByWords,
   searchWords,
@@ -30,9 +32,13 @@ import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { readNames } from './names.js'
 import { insideQuery, matchQuery, nearQuery, runQuery, startsQuery, type SearchScope } from './search-match.js'
 import { rankOneList } from './search-rank.js'
+import { planning } from './candidates.js'
+import { denser, walkNewest, type WalkedRow } from './newest-walk.js'
 
 /** How many candidates the index hands over for each tier. */
 const CANDIDATES = 400
+/** How many a walk reads newest first for a tier the index lists in too many rows: the one list ranks its first 24. */
+const WALKED = 48
 
 /** What Cmd+F reads (S5, The rule 3): a row's text, its other names and its note. */
 const SCOPE: SearchScope = 'text names note'
@@ -69,40 +75,50 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
   const typed = typedWords(query)
   if (typed.words.length === 0) return null
   const { clause, args } = scoped(scope, 'b.id')
-  const find = (match: string | null): Array<{ id: string; content: string; kind: string | null; aliases: string | null }> =>
-    match === null
-      ? []
-      : (ctx.db
-          .prepare(
-            `SELECT b.id, b.content, b.kind, b.aliases FROM search_words f JOIN blocks b ON b.rowid = f.rowid
-              WHERE search_words MATCH ? AND b.id NOT IN (SELECT block_id FROM trash) ${clause}
-              ORDER BY bm25(search_words) LIMIT ${CANDIDATES}`,
-          )
-          .all(match, ...args) as Array<{ id: string; content: string; kind: string | null; aliases: string | null }>)
+  type Found = { id: string; content: string; kind: string | null; aliases?: string | null }
+  const ranked = (match: string): Found[] =>
+    ctx.db
+      .prepare(
+        `SELECT b.id, b.content, b.kind, b.aliases FROM search_words f JOIN blocks b ON b.rowid = f.rowid
+          WHERE search_words MATCH ? AND b.id NOT IN (SELECT block_id FROM trash) ${clause}
+          ORDER BY bm25(search_words) LIMIT ${CANDIDATES}`,
+      )
+      .all(match, ...args) as Found[]
+  // A tier whose match the index lists in more rows than a walk reads
+  // (one letter, "de") takes its rows newest first by the walk, each tested
+  // by the rule as `test` asks it: ranking them all read them all (E19).
+  const cap = planning.lookupCap(ctx.db, CANDIDATES)
+  const find = (match: string | null, test?: (r: WalkedRow) => boolean): Found[] => {
+    if (match === null) return []
+    if (test === undefined || !denser(ctx.db, match, cap)) return ranked(match)
+    return walkNewest(ctx.db, (r) => (scope === undefined || scope.has(r.id)) && test(r), WALKED, cap) ?? ranked(match)
+  }
+  const inRun = (r: WalkedRow) => holdsRun(r.text, typed.words) || holdsRun(r.names, typed.words) || holdsRun(r.note, typed.words)
+  const everyWord = (r: WalkedRow) => matchesWords([...r.text, ...r.names, ...r.note], typed)
 
   // Each tier asks the index only when the ones above it came up short.
-  const ranked: string[] = []
+  const ids: string[] = []
   const seen = new Set<string>()
-  const take = (ids: Iterable<string>) => {
-    for (const id of ids) if (!seen.has(id) && (scope === undefined || scope.has(id))) { seen.add(id); ranked.push(id) }
+  const take = (found: Iterable<string>) => {
+    for (const id of found) if (!seen.has(id) && (scope === undefined || scope.has(id))) { seen.add(id); ids.push(id) }
   }
   const same = (words: readonly string[]) => words.length === typed.words.length && words.every((w, i) => w === typed.words[i])
   // What was typed, whole, as a block's text or one of its other names,
   // comes first: bm25 scores a name held twice, or in a text and its note,
   // above the name alone.
-  const run = find(runQuery(typed.words, SCOPE))
+  const run = find(runQuery(typed.words, SCOPE), inRun)
   take(run.filter((c) => same(searchWords(shownText(c.content, c.kind)))).map((c) => c.id))
   const otherNamed = find(matchQuery(typed, 'names'))
-  take(otherNamed.filter((c) => readNames(c.aliases).some((n) => same(searchWords(n)))).map((c) => c.id))
-  const named = new Set(ranked)
+  take(otherNamed.filter((c) => readNames(c.aliases ?? null).some((n) => same(searchWords(n)))).map((c) => c.id))
+  const named = new Set(ids)
   take(run.map((c) => c.id))
   // A node one of whose other names holds it (docs/plans/other-names.md).
   take(otherNamed.map((c) => c.id))
   // A tag whose name matches lists what carries it.
   take(tagCarriers(ctx, query, scope))
-  if (ranked.length < limit) take(find(matchQuery(typed, SCOPE)).map((c) => c.id))
+  if (ids.length < limit) take(find(matchQuery(typed, SCOPE), everyWord).map((c) => c.id))
   const near = new Map<string, string[]>()
-  if (ranked.length < limit) {
+  if (ids.length < limit) {
     const typo = nearQuery(ctx.db, typed, SCOPE)
     const inside = typo === null ? insideQuery(ctx.db, typed, SCOPE) : null
     for (const c of find(typo?.query ?? inside)) {
@@ -111,7 +127,7 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
     }
     take(near.keys())
   }
-  return { ids: ranked, named, near }
+  return { ids, named, near }
 }
 
 /** The carriers of each tag whose name the rule finds what was typed in, live ones, up to the candidates' count. */
