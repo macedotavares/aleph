@@ -192,10 +192,21 @@ export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: stri
     const sorted = [...dated].sort(
       (a, b) => calendarOrder(depth, a.content)! - calendarOrder(depth, b.content)!,
     )
-    sorted.forEach((row, k) => {
-      const slot = rows[slots[k]!]!
-      if (row.id !== slot.id) setPosition.run(slot.position, row.id)
-    })
+    // Under the Calendar and a year, the rows that are no year or month go
+    // after the dated ones: each year and month is a file of its own, which
+    // the folder lists before what its parent's file holds (EA12). In a
+    // month, the days sort among the slots they hold.
+    const order = depth <= 2 ? [...sorted, ...rows.filter(r => calendarOrder(depth, r.content) === null)] : null
+    if (order !== null) {
+      order.forEach((row, k) => {
+        if (row.id !== rows[k]!.id) setPosition.run(rows[k]!.position, row.id)
+      })
+    } else {
+      sorted.forEach((row, k) => {
+        const slot = rows[slots[k]!]!
+        if (row.id !== slot.id) setPosition.run(slot.position, row.id)
+      })
+    }
     if (deep && depth < 3) {
       for (const row of sorted) sortLevel(blockOf.get(row.id) as string, depth + 1, true)
     }

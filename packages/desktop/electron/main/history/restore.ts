@@ -32,7 +32,7 @@ import {
 } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { readShowFields, writeViewRow } from '../services/views.js'
-import { reconcileSubtree } from '../services/library-filing.js'
+import { reconcileSubtree, sortLibrary } from '../services/library-filing.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 
 /** Live blocks under `rootId`, itself included, through every placement. */
@@ -345,6 +345,8 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
           .run(existing.get(c.id) ?? randomUUID(), c.id, parent, indexToKey(i), now, c.isReference ? 1 : 0)
       })
     }
+    // The Library keeps its pages in the order they were made (EA12).
+    if (finalLists.has(LIBRARY_BLOCK_ID)) sortLibrary(live)
   })()
 
   const after = snapshot(live, blocks, parents)

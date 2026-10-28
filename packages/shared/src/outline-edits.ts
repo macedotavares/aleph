@@ -403,10 +403,11 @@ function keysBetween(a: string | null, b: string | null, n: number): string[] | 
 /**
  * Cmd+Shift+↑/↓, at the key: the row swaps with the one above or below it,
  * in its list, in your order. Null at the list's end, in a list a view
- * orders, or with no key between its new neighbours.
+ * orders, in the Library, which keeps its pages in the order they were made
+ * (EA12), or with no key between its new neighbours.
  */
 export function swapEdit(row: BlockWithPlacement, list: readonly BlockWithPlacement[], dir: 'up' | 'down'): KeyEdit | null {
-  if (row.view !== undefined) return null
+  if (row.view !== undefined || row.placement.parentId === LIBRARY_BLOCK_ID) return null
   const at = list.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
   const [low, high] = dir === 'up' ? [list[at - 2], list[at - 1]] : [list[at + 1], list[at + 2]]
@@ -619,8 +620,9 @@ export function outdentRunsEdit(
  * `movePlacements` places them. Dropped under a clone, `parentRow`, the rows
  * stay local: the clone becomes `wrapper` first, and they go under it.
  * `targetRows` is the parent's list (null when unread). Null when the drop
- * can't go at the key: a list a view orders, a parent of another kind, rows
- * unread, or a node placed twice under one parent.
+ * can't go at the key: a list a view orders, a parent of another kind, the
+ * Library, which orders its own pages (EA12), rows unread, or a node placed
+ * twice under one parent.
  */
 export function dropEdit(
   rows: readonly BlockWithPlacement[],
@@ -630,6 +632,7 @@ export function dropEdit(
   insertBefore: string | null,
   wrapper?: WrapperMade | 'as-is',
 ): KeyEdit | null {
+  if (parentId === LIBRARY_BLOCK_ID) return null
   if (rows.some((r) => r.view !== undefined) || (parentRow !== null && !editableList(parentRow))) return null
   const ops: OutlineOp[] = []
   let into = parentId

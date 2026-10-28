@@ -41,7 +41,7 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
-import { reconcileAllLibraryFiling } from '../services/library-filing.js'
+import { reconcileAllLibraryFiling, sortLibrary } from '../services/library-filing.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
@@ -1286,6 +1286,10 @@ export function runRepairPasses(
   //     nodes, clones in two or more places, link targets with no place, and
   //     orphans. Last, so it sees every placement the passes above settled.
   reconcileAllLibraryFiling(db)
+
+  // 15b. The Library in the order its pages were made (EA12, question 1),
+  //      however the files list them.
+  sortLibrary(db)
 
   // 16. What the trash holds, after the places the passes changed (EA4).
   settleTrashHeld(db)

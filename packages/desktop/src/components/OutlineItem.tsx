@@ -1817,6 +1817,8 @@ function OutlineItemRow({
     if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return }
     if (isProcessing.current) return
     if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to move at this level
+    // The Library keeps its pages in the order they were made (EA12).
+    if (parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
     // At the key, from what the window shows (P4): above the row above.
     const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up') : null
     if (up !== null && editAtKey({ label: 'move-up', ...up, primaryBlockId: item.block.id })) {
@@ -1859,6 +1861,7 @@ function OutlineItemRow({
     if (placement === null || !decoration.structural) { ringRowBell(divRef.current); return } // see handleMoveUp
     if (isProcessing.current) return
     if (selfIndex >= siblings.length - 1) { ringRowBell(divRef.current); return } // last sibling — nowhere to move at this level
+    if (parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return } // see handleMoveUp
     // At the key, from what the window shows (P4): below the row below.
     const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down') : null
     if (down !== null && editAtKey({ label: 'move-down', ...down, primaryBlockId: item.block.id })) {

@@ -1,6 +1,20 @@
 export { parse, parsePreamble } from './parse.js'
 export { formatAliases, parseAliases } from './aliases.js'
-export { serialize, serializeSubtree, serializeTrash, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export { serialize, serializeFolder, serializeSubtree, serializeTrash, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export {
+  ANCHOR_FILE,
+  ANCHOR_FILES,
+  CALENDAR_DIR,
+  HOME_FILE,
+  LIBRARY_DIR,
+  joinFolder,
+  libraryFile,
+  monthFile,
+  namedByLayout,
+  ownLinesAsTop,
+  yearFile,
+  type JoinedFolder,
+} from './folder.js'
 export { formatTrashPlace, graftTrash, parseTrashPlace, type GraftedTrash, type TrashPlace } from './trash.js'
 export { parseFragment, plainOrgBlock, type Fragment, type FragmentNode } from './fragment.js'
 export {

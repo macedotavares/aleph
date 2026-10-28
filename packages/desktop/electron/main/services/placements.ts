@@ -58,7 +58,7 @@ import { DATE_COVERS_DAY_SQL } from './date-values.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
-import { assertNotIntoLibrary, libraryOrphans, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, libraryOrphans, libraryPositionAt, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
 import {
   assertCanEnterProperties,
   assertCanPlaceUnderProperties,
@@ -988,8 +988,18 @@ export function movePlacement(
     throw AppError.invalidInput('A block cannot move inside itself.')
   }
   if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
+  // The Library keeps its pages in the order they were made (EA12): a page
+  // goes back where it was when that keeps the order, else to its
+  // creation's place, and none is moved within it.
+  if (before.parent_id === LIBRARY_BLOCK_ID && newParentId === LIBRARY_BLOCK_ID && !restoringLibrary) {
+    throw AppError.invalidInput('The Library keeps its pages in the order they were made.')
+  }
   const newPosition =
-    newParentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, newParentId as string)
+    newParentId === LIBRARY_BLOCK_ID
+      ? libraryPositionAt(ctx.db, before.block_id, requestedPosition)
+      : newParentId === requestedParentId
+        ? requestedPosition
+        : positionAfterLast(ctx.db, newParentId as string)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)

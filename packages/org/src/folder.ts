@@ -1,0 +1,286 @@
+// The workspace as a folder of org files (EA12,
+// docs/plans/ea12-the-folder-of-org-files.md, The folder).
+//
+//   home.org  library.org  calendar.org  tags.org  properties.org  favorites.org
+//   calendar/2026.org      a year's own lines
+//   calendar/2026-10.org   a month: its own lines, its days
+//   library/2026-10.org    the Library's pages made that month
+//
+// Each of Root's anchors starts a file named for it, and so does each year
+// and each month of the Calendar. A file named for a node holds the node's
+// own lines at its top, as Org's file-level property drawer with the
+// heading's text as `#+title:`, and the node's children as level-1 headings.
+// A Library month is no node: it holds the pages whose `:CREATED:` falls in
+// it, at level 1. The folder is Root, which no file holds: the join makes it
+// with its fixed id and Home's creation time.
+//
+// `serializeFolder` (./serialize.ts) writes the index's tree cut into these
+// files; `joinFolder` puts them back into the one text a load reads, each
+// heading at its depth under Root, so the load and its passes read the folder
+// as they read one file. A join of what the writer wrote is `serialize`'s
+// text, Root's own lines aside. For that, a parent whose children are files
+// lists them first, in their files' order, then the children its file holds:
+// the Calendar and each year their dated children in date order, and the
+// Library its pages in the order they were made.
+
+import { ANCHOR_LABELS, monthHeading } from '@aleph/shared'
+import {
+  DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+  HOME_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  TAGS_BLOCK_ID,
+} from './types.js'
+
+/** The file a workspace folder is known by: an open needs it. */
+export const HOME_FILE = 'home.org'
+
+/** Root's anchors, each with its file, in the order a load reads them. */
+export const ANCHOR_FILES: ReadonlyArray<readonly [id: string, path: string]> = [
+  [HOME_BLOCK_ID, HOME_FILE],
+  [LIBRARY_BLOCK_ID, 'library.org'],
+  [DAYS_BLOCK_ID, 'calendar.org'],
+  [TAGS_BLOCK_ID, 'tags.org'],
+  [PROPERTIES_BLOCK_ID, 'properties.org'],
+  [FAVORITES_BLOCK_ID, 'favorites.org'],
+]
+
+export const ANCHOR_FILE: ReadonlyMap<string, string> = new Map(ANCHOR_FILES)
+
+/** The folders the layout writes in, beside the workspace's own. */
+export const CALENDAR_DIR = 'calendar'
+export const LIBRARY_DIR = 'library'
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+/** A year's file. */
+export function yearFile(y: number): string {
+  return `${CALENDAR_DIR}/${y}.org`
+}
+
+/** A month's file; `m` is 1–12. */
+export function monthFile(y: number, m: number): string {
+  return `${CALENDAR_DIR}/${y}-${pad(m)}.org`
+}
+
+/** The Library month a page made at `createdAt` lives in, in local time, as its drawer writes it. */
+export function libraryFile(createdAt: number): string {
+  const d = new Date(Number.isFinite(createdAt) ? createdAt : 0)
+  const at = Number.isNaN(d.getTime()) ? new Date(0) : d
+  return `${LIBRARY_DIR}/${at.getFullYear()}-${pad(at.getMonth() + 1)}.org`
+}
+
+const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
+const MONTH_FILE = /^calendar\/(\d{4})-(\d{2})\.org$/u
+const LIBRARY_FILE = /^library\/(-?\d+)-(\d{2})\.org$/u
+
+/** A month read off a path, when it names one: `m` is 1–12. */
+function readMonth(match: RegExpExecArray | null): { y: number; m: number } | null {
+  if (match === null) return null
+  const m = Number(match[2])
+  return m >= 1 && m <= 12 ? { y: Number(match[1]), m } : null
+}
+
+/**
+ * Whether a path inside the workspace folder is one the layout names: the
+ * files a load reads, and the ones a listing of the folder offers it.
+ */
+export function namedByLayout(path: string): boolean {
+  return (
+    ANCHOR_FILES.some(([, p]) => p === path) ||
+    YEAR_FILE.test(path) ||
+    readMonth(MONTH_FILE.exec(path)) !== null ||
+    readMonth(LIBRARY_FILE.exec(path)) !== null
+  )
+}
+
+// --- a node's own lines at the top of its file ------------------------------------
+
+/**
+ * A node's own lines as its file's top: the property drawer first, which Org
+ * reads as the file's own (org-roam's file nodes use it), then its heading's
+ * text as `#+title:`, then its planning line and its note. `own` is what the
+ * walk renders after a heading's stars: the heading's text, the planning
+ * line, the drawer and the note, each ending its line.
+ */
+export function ownLinesAsTop(own: string): string {
+  const eol = own.indexOf('\n')
+  const headline = own.slice(0, eol)
+  let rest = own.slice(eol + 1)
+  let planning = ''
+  if (!rest.startsWith(':PROPERTIES:\n')) {
+    const end = rest.indexOf('\n')
+    planning = rest.slice(0, end + 1)
+    rest = rest.slice(end + 1)
+  }
+  const close = rest.indexOf('\n:END:\n')
+  if (!rest.startsWith(':PROPERTIES:\n') || close === -1) return `#+title:${headline}\n${planning}${rest}`
+  const drawer = rest.slice(0, close + ':END:\n'.length + 1)
+  return `${drawer}#+title:${headline}\n${planning}${rest.slice(drawer.length)}`
+}
+
+const PLANNING = /^(CLOSED|SCHEDULED|DEADLINE): /u
+const TITLE = /^#\+title:/iu
+
+interface Top {
+  /** Lines before the drawer: home.org's are the workspace's preamble. */
+  preamble: string
+  /** The node's own lines, as a heading after its stars holds them. */
+  own: string
+  /** The drawer's `:CREATED:` value, as written; null with none. */
+  created: string | null
+}
+
+/**
+ * A file's top read back into its node's own lines: `ownLinesAsTop`'s
+ * inverse. A top an edit outside Aleph left otherwise still reads: with no
+ * `#+title:`, the heading takes `title`; with no drawer, an anchor's file
+ * gives it the anchor's id, which the path says, and a year's or a month's
+ * gets one from the load.
+ */
+function readTop(top: string, title: string, anchorId: string | null): Top {
+  const lines = top === '' ? [] : top.replace(/\n$/u, '').split('\n')
+  const open = lines.findIndex(l => l.trim() === ':PROPERTIES:')
+  const close = open === -1 ? -1 : lines.findIndex((l, i) => i > open && l.trim() === ':END:')
+  const line = (l: string) => `${l}\n`
+  if (open === -1 || close === -1) {
+    const at = lines.findIndex(l => TITLE.test(l))
+    const headline = at === -1 ? ` ${title}` : titleOf(lines[at]!)
+    const drawer = anchorId === null ? '' : `:PROPERTIES:\n:ID: ${anchorId}\n:END:\n`
+    const body = lines.filter((_, i) => i !== at).map(line).join('')
+    return { preamble: '', own: `${headline}\n${drawer}${body}`, created: null }
+  }
+  const preamble = lines.slice(0, open).map(line).join('')
+  const drawer = lines.slice(open, close + 1).map(line).join('')
+  const created = lines.slice(open + 1, close).map(l => /^\s*:CREATED:\s*(.*?)\s*$/iu.exec(l)?.[1]).find(v => v !== undefined) ?? null
+  let next = close + 1
+  let headline = ` ${title}`
+  if (next < lines.length && TITLE.test(lines[next]!)) headline = titleOf(lines[next++]!)
+  let planning = ''
+  if (next < lines.length && PLANNING.test(lines[next]!)) planning = line(lines[next++]!)
+  const body = lines.slice(next).map(line).join('')
+  return { preamble, own: `${headline}\n${planning}${drawer}${body}`, created }
+}
+
+/** A `#+title:` line's text as a heading's, after its stars: it starts with a space. */
+function titleOf(line: string): string {
+  const text = line.slice('#+title:'.length)
+  return text.startsWith(' ') ? text : ` ${text}`
+}
+
+// --- the join -----------------------------------------------------------------------
+
+/** A heading line, as the parser reads one: stars, then a space, or nothing but space. */
+const HEADING = /^\*+(?: |[^\S\n]*$)/mu
+const HEADINGS = /^(?=\*+(?: |[^\S\n]*$))/gmu
+
+/** A file's text cut at its first heading: its top, and its headings. */
+function cut(text: string): { top: string; body: string } {
+  const at = text.search(HEADING)
+  return at === -1 ? { top: text, body: '' } : { top: text.slice(0, at), body: text.slice(at) }
+}
+
+/** Every heading of `body` moved `depth` levels down. */
+function deeper(body: string, depth: number): string {
+  return body.replace(HEADINGS, '*'.repeat(depth))
+}
+
+/** A file's text ending its last line, as the one text holds it. */
+function ended(text: string): string {
+  return text === '' || text.endsWith('\n') ? text : `${text}\n`
+}
+
+export interface JoinedFolder {
+  /** The one text a load reads. */
+  text: string
+  /**
+   * What the text leaves out, a line each: a file the layout doesn't name
+   * (`home 2.org`, iCloud's conflict copy), or a Library month's lines
+   * before its first heading, which belong to no node.
+   */
+  leftOut: string[]
+}
+
+/**
+ * The folder's files, by their paths inside it, as the one text a load
+ * reads: Root, then each anchor's file with the files under it, every
+ * heading at its depth under Root.
+ */
+export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
+  const out: string[] = []
+  const leftOut: string[] = []
+  const used = new Set<string>()
+  const take = (path: string): string | undefined => {
+    const text = files.get(path)
+    if (text !== undefined) used.add(path)
+    return text === undefined ? undefined : ended(text)
+  }
+
+  // The files under the Calendar and the Library, by their paths.
+  const years = new Map<number, { path: string | null; months: Array<{ m: number; path: string }> }>()
+  const yearOf = (y: number) => {
+    let year = years.get(y)
+    if (year === undefined) years.set(y, (year = { path: null, months: [] }))
+    return year
+  }
+  const library: Array<{ y: number; m: number; path: string }> = []
+  for (const path of files.keys()) {
+    const year = YEAR_FILE.exec(path)
+    if (year !== null) yearOf(Number(year[1])).path = path
+    const month = readMonth(MONTH_FILE.exec(path))
+    if (month !== null) yearOf(month.y).months.push({ m: month.m, path })
+    const page = readMonth(LIBRARY_FILE.exec(path))
+    if (page !== null) library.push({ ...page, path })
+  }
+  library.sort((a, b) => a.y - b.y || a.m - b.m)
+
+  /** A node's file at `level`: its own lines, the files under it, then the headings it holds. */
+  const node = (text: string | undefined, level: number, title: string, anchorId: string | null, under?: () => void): Top | null => {
+    const { top, body } = cut(text ?? '')
+    const read = readTop(text === undefined ? '' : top, title, anchorId)
+    out.push('*'.repeat(level), read.own)
+    under?.()
+    out.push(deeper(body, level))
+    return read
+  }
+
+  const homeText = take(ANCHOR_FILES[0]![1])
+  const home = homeText === undefined ? null : readTop(cut(homeText).top, 'Home', HOME_BLOCK_ID)
+  if (home !== null) out.push(home.preamble)
+  const created = home?.created ?? null
+  const times = created === null ? '' : `:CREATED: ${created}\n:UPDATED: ${created}\n`
+  out.push(`* Root\n:PROPERTIES:\n:ID: ${ROOT_BLOCK_ID}\n${times}:END:\n`)
+
+  for (const [id, path] of ANCHOR_FILES) {
+    const text = id === HOME_BLOCK_ID ? homeText : take(path)
+    if (text === undefined) continue
+    const title = ANCHOR_LABELS[id] ?? ''
+    if (id === HOME_BLOCK_ID) {
+      // Its preamble went before Root, as the one text holds it.
+      out.push('**', home!.own, deeper(cut(text).body, 2))
+    } else if (id === LIBRARY_BLOCK_ID) {
+      node(text, 2, title, id, () => {
+        for (const month of library) {
+          const { top, body } = cut(take(month.path)!)
+          if (top.trim() !== '') leftOut.push(`${month.path}: the lines before its first heading`)
+          out.push(deeper(body, 2))
+        }
+      })
+    } else if (id === DAYS_BLOCK_ID) {
+      node(text, 2, title, id, () => {
+        for (const [y, year] of [...years].sort(([a], [b]) => a - b)) {
+          node(year.path === null ? undefined : take(year.path), 3, String(y), null, () => {
+            for (const month of year.months.sort((a, b) => a.m - b.m)) node(take(month.path), 4, monthHeading(y, month.m), null)
+          })
+        }
+      })
+    } else {
+      node(text, 2, title, id)
+    }
+  }
+
+  for (const path of [...files.keys()].sort()) if (!used.has(path)) leftOut.push(path)
+  return { text: out.join(''), leftOut }
+}

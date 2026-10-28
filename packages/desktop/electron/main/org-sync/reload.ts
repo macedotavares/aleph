@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto'
 import {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
@@ -36,7 +37,7 @@ import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
-import { reconcileFilingInOrder } from '../services/library-filing.js'
+import { reconcileFilingInOrder, refileInLibrary } from '../services/library-filing.js'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -668,6 +669,10 @@ function settle(db: Database, now: number, opts: Pick<LoadOptions, 'syncTagTempl
   const hasRow = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
   const filing = inOrder([...written, ...t.named, ...linksIn(db, written), ...stubs, ...madeTags, ...[...t.trashMoved].flatMap(id => subtree(db, id))])
   reconcileFilingInOrder(db, filing.filter(id => hasRow.get(id) !== undefined))
+  // 15b: the Library in the order its pages were made: a page the text placed
+  // in it goes to its creation's place, as the filing places one, and the
+  // rest stay where the list had them.
+  if (t.lists.has(LIBRARY_BLOCK_ID)) refileInLibrary(db, [...t.placed])
 
   // 16: what the trash holds, after the places the passes changed.
   if (nearTrash) settleTrashHeld(db)

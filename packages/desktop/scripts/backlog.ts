@@ -77,6 +77,7 @@ import { movePlacement } from '../electron/main/services/placements.js'
 import { setBlockKind, setSearchQuery } from '../electron/main/services/search.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { trashBlock } from '../electron/main/services/trash.js'
+import { refileByCreation } from '../electron/main/services/library-filing.js'
 import { positionAfterLast, positionBeforeFirst } from '../electron/main/services/positions.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
@@ -281,6 +282,8 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       if (op.created !== undefined) {
         const t = localTime(op.created)
         db.prepare('UPDATE blocks SET created_at = ?, updated_at = ? WHERE id = ?').run(t, t, id)
+        // The Library keeps its pages in the order they were made (EA12).
+        refileByCreation(db, id)
       }
       if (op.as !== undefined) named.set(op.as, id)
       return `added ${id} under ${parent}: ${op.text.slice(0, 60)}`

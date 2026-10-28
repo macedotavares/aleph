@@ -21,11 +21,17 @@
 // Everything that writes a Library placement lives here and writes SQL
 // directly; the user-facing services refuse a write into the Library
 // (`assertNotIntoLibrary`).
+//
+// The Library keeps its pages in the order they were made (EA12, question 1,
+// docs/plans/ea12-the-folder-of-org-files.md): its pages are written in a
+// file per month of their making, and a load reads them back in that order.
+// A page is filed at its creation's place (`libraryPosition`), a load sorts
+// the list (`sortLibrary`), and no gesture reorders it.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, QUOTE_KIND, type Placement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, QUOTE_KIND, generateKeyBetween, type Placement } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
@@ -301,13 +307,141 @@ function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   return trails.some(id => live.has(id))
 }
 
-/** A Library placement for `blockId`, at the end: the rule's own write. */
+/**
+ * The Library's order is when each page was made, then where it stands: the
+ * file writes a page's time to the minute, so pages made in one minute keep
+ * the order they were filed in, which the files hold, and a load's sort
+ * keeps (`sortLibrary`).
+ *
+ * The key `blockId` takes in it: after every page made at or before its time,
+ * before the first made after. A page made now goes last, which one read of
+ * the list's end says; any other reads its neighbours.
+ */
+export function libraryPosition(db: Database, blockId: string): string {
+  const created = createdAt(db, blockId)
+  const last = statement(
+    db,
+    'SELECT p.position AS position, b.created_at AS created FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND p.block_id != ? ORDER BY p.position DESC LIMIT 1',
+  ).get(LIBRARY_BLOCK_ID, blockId) as { position: string; created: number } | undefined
+  if (last === undefined) return generateKeyBetween(null, null)
+  if (last.created <= created) return generateKeyBetween(last.position, null)
+  return creationKey(db, created, null, [blockId], null)
+}
+
+/**
+ * `key` when a page there stands in the Library's order (an undo putting a
+ * page back where it was), else the key that does.
+ */
+export function libraryPositionAt(db: Database, blockId: string, key: string): string {
+  return creationKey(db, createdAt(db, blockId), key, [blockId], null)
+}
+
+function createdAt(db: Database, blockId: string): number {
+  return (statement(db, 'SELECT created_at FROM blocks WHERE id = ?', PLUCK).get(blockId) as number | undefined) ?? 0
+}
+
+/**
+ * The key of a page made at `created` and standing at `at` (null: after the
+ * pages made with it): `at` itself when it falls between its neighbours in
+ * the Library's order, else one that does. `moving` is left out of the
+ * neighbours: pages still to be placed, whose keys say nothing yet. `placed`
+ * is the key the page before this one took in the same run. Each neighbour
+ * is read by the time index: the pages made at its time, then the nearest
+ * time before or after.
+ */
+function creationKey(db: Database, created: number, at: string | null, moving: readonly string[], placed: string | null): string {
+  const near = { library: LIBRARY_BLOCK_ID, created, at, moving: JSON.stringify(moving) }
+  const notMoving = 'b.id NOT IN (SELECT value FROM json_each(@moving))'
+  const keyAt = (sql: string, extra: string, time: number | undefined) =>
+    time === undefined
+      ? null
+      : ((statement(
+          db,
+          `SELECT ${sql}(p.position) FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = @library ` +
+            `WHERE b.created_at = @time AND ${notMoving}${extra}`,
+          PLUCK,
+        ).get({ ...near, time }) as string | null) ?? null)
+  const nearestTime = (side: '<' | '>') =>
+    statement(
+      db,
+      `SELECT b.created_at FROM blocks b WHERE b.created_at ${side} @created AND ${notMoving} ` +
+        `AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id = @library) ` +
+        `ORDER BY b.created_at ${side === '<' ? 'DESC' : 'ASC'} LIMIT 1`,
+      PLUCK,
+    ).get(near) as number | undefined
+  try {
+    // Among the pages made at its time, by where they stand; else the nearest time's.
+    let low = keyAt('MAX', at === null ? '' : ' AND p.position < @at', created) ?? keyAt('MAX', '', nearestTime('<'))
+    const high = (at === null ? null : keyAt('MIN', ' AND p.position > @at', created)) ?? keyAt('MIN', '', nearestTime('>'))
+    if (placed !== null && (low === null || placed > low)) low = placed
+    if (at !== null && (low === null || low < at) && (high === null || at < high)) return at
+    return generateKeyBetween(low, high)
+  } catch {
+    // Keys out of order, which only a list `sortLibrary` hasn't settled has.
+    return positionAfterLast(db, LIBRARY_BLOCK_ID)
+  }
+}
+
+/**
+ * Pages a reload placed in the Library anew, each where the text put it when
+ * that stands in the Library's order, else at its creation's place, the rest
+ * of the list where it was: as a load's sort would place them.
+ */
+export function refileInLibrary(db: Database, blockIds: readonly string[]): void {
+  if (blockIds.length === 0) return
+  const pages = db
+    .prepare(
+      'SELECT p.id AS placement, p.position AS position, b.created_at AS created, b.id AS id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?)) ORDER BY b.created_at, p.position, p.rowid',
+    )
+    .all(LIBRARY_BLOCK_ID, JSON.stringify(blockIds)) as Array<{ placement: string; position: string; created: number; id: string }>
+  const moving = pages.map(p => p.id)
+  const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
+  let placed: string | null = null
+  for (const page of pages) {
+    placed = creationKey(db, page.created, page.position, moving, placed)
+    if (placed !== page.position) setPosition.run(placed, page.placement)
+  }
+}
+
+/**
+ * The Library in the order its pages were made, those made in one minute in
+ * the order the files list them: a load's pass. Each page takes the key at
+ * its place in the list as it stands, so a list already in order writes
+ * nothing.
+ */
+export function sortLibrary(db: Database): void {
+  const rows = db
+    .prepare(
+      'SELECT p.id AS placement, p.position AS position, b.created_at AS created FROM placements p ' +
+        'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position, p.rowid',
+    )
+    .all(LIBRARY_BLOCK_ID) as Array<{ placement: string; position: string; created: number }>
+  // Stable: pages made at one time keep their order.
+  const sorted = [...rows].sort((a, b) => a.created - b.created)
+  const setPosition = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
+  sorted.forEach((row, i) => {
+    if (row.placement !== rows[i]!.placement) setPosition.run(rows[i]!.position, row.placement)
+  })
+}
+
+/** A page whose making changed (the backlog's `created`) goes to its new place. */
+export function refileByCreation(db: Database, blockId: string): void {
+  statement(db, 'UPDATE placements SET position = ? WHERE block_id = ? AND parent_id = ?').run(
+    libraryPosition(db, blockId),
+    blockId,
+    LIBRARY_BLOCK_ID,
+  )
+}
+
+/** A Library placement for `blockId`, at its creation's place: the rule's own write. */
 export function fileInLibrary(db: Database, blockId: string): Placement {
   const placement: Placement = {
     id: randomUUID(),
     blockId,
     parentId: LIBRARY_BLOCK_ID,
-    position: positionAfterLast(db, LIBRARY_BLOCK_ID),
+    position: libraryPosition(db, blockId),
     createdAt: nowMs(),
     isReference: false,
   }
