@@ -72,13 +72,13 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write (✅ fixed 2026-10-26) | 8 ms a query; no query since | 27 ms; none since | 47 ms; none since | 79 ms; none since | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
-| E8 | A change from outside rebuilds the whole index | 5.3 s | 6.7 s | 11 s | 60 s | every outside edit |
+| E8 | A change from outside rebuilds the whole index (✅ fixed 2026-10-28) | 5.3 s; shown in 0.74 s since | 6.7 s; 2.27 s since | 11 s; 2.24 s since | 60 s; not measured since | every outside edit |
 | E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
 | E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
-| E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's kept until EA11) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
+| E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's 2026-10-28) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
 | E12 | The semantic index's first build (✅ decided and built 2026-10-26: in the background band, lifted while you're away) | 5 min of CPU; 1.7 min since, 35 s lifted | 27 min; 7.8 min, 2.9 min lifted | 58 min; 16 min, 5.7 min lifted | 2 h; 35 min, 12 min lifted | once per workspace and model |
 | E13 | The semantic pass after every save reads every document (✅ fixed 2026-10-26) | 0.14 s of CPU; a pass of one document since, 0.08–0.10 s | 0.81 s; 0.05–0.09 s | 1.43 s; 0.05–0.06 s | 3.07 s; 0.10–0.11 s | every save |
-| E14 | A new build rebuilds the whole index | 3.6 s | 4.6 s | 7.7 s | 17.4 s | every update of the app |
+| E14 | A new build rebuilds the whole index (✅ fixed 2026-10-28: a new load's, behind the window) | 3.6 s; none since | 4.6 s; none | 7.7 s; none | 17.4 s; none | every update of the app |
 | E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
 | E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
@@ -419,6 +419,19 @@ builds the index again from the whole text (LR1). **Fix**: a reload that
 takes only the changed files and headings, and refreshes only the lists
 they show; built for two writers, the phone included.
 
+**✅ Fixed 2026-10-28** (EA11, `plans/ea11-a-reload-that-takes-what-changed.md`):
+the reload reads the text the index holds and the file with the load's
+walks, compares them heading by heading, and writes what reads
+differently, with the repair passes over what it touched, through the
+session's triggers; the windows read what its change set names. Measured
+on a one-word edit: the window shows it 0.74 / 2.27 / 2.24 s after the
+write at 6k / 25k / 50k (1.15 / 4.89 / 17.9 s before), in 964 / 1,695 /
+2,407 statements (94,000 / 328,000 / 632,000), 2 calls (187) and 5
+renders; a row added runs 194 statements at every size. Left: the two
+texts are read in JavaScript, about 80 ms a megabyte of Org (0.23 / 0.83 /
+1.59 s), which EA12's files bound; 100k was not measured (the Mac short of
+memory).
+
 ### E9 — Each row reads for itself as it mounts *(medium-high)*
 
 A row asks six to eight questions as it mounts: its reference count, its
@@ -552,7 +565,8 @@ History, opened and closed, and the live reload until EA11 (your answer,
   the first build of these: References landed an entry the edit changed
   with a second row travel, every row springing again after the edit's
   own (bd833ac7 lands it still).
-- **Left**: the live reload's refresh (EA11); the search nodes on screen
+- **Left**: the live reload's refresh (EA11; ✅ 2026-10-28, its change set
+  names what the reload by heading wrote); the search nodes on screen
   run again at every change set, six queries for a row's gesture on the
   probe's day, 147 to 224 ms of the main process at 100k (EA8); References
   and Related read again once the writes pause (EA9). (✅ 2026-10-26, EA9:
@@ -646,6 +660,15 @@ Minutes at 1,000,000 blocks.
 names the build that wrote it. **Fix**: a rebuild when the load's rules
 change, or one in the background with the kept index serving; it reverses
 P1's rule, so it is put to the user in its stage.
+
+**✅ Fixed 2026-10-28** (EA11, your answer the same day: both). The record
+names the load's version (`org-sync/load-version.ts`), raised by a change
+to what a load builds and held to it by `load-version.test.ts`: a build
+with the same load opens the kept index. One with another opens it too,
+and a worker builds a fresh index behind the window, which catches up by
+heading and swaps in: 0.6 / 3.0 / 5.8 s on the worker at 6k / 25k / 50k,
+0.2 / 0.8 / 1.3 s on the main process for the catch-up and swap, and the
+open costs what a kept open does (1.5 s busy at 50k, 8.5 s before).
 
 ### E15 — At rest, the caret's breath keeps the window drawing *(accepted)*
 

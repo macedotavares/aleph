@@ -802,9 +802,16 @@ its Tab; the kept counts' replaced rows, found on the way).
 **Test**: opening the Library at 100k reads a number of rows independent of
 its length; scrolling to its end reads the windows it shows.
 
-### EA11 — A reload that takes what changed (L)
+### EA11 — A reload that takes what changed (L) (✅ shipped 2026-10-28)
 
-Takes E8 and E14.
+Takes E8 and E14. Planned, built and measured in
+[`ea11-a-reload-that-takes-what-changed.md`](./ea11-a-reload-that-takes-what-changed.md),
+with your answer of 2026-10-28: a load version decides whether a new build
+rebuilds, and the rebuild it calls for runs behind the window. Its As built
+says where the build went past this sketch (the walks read whole, then
+write; a list writes its middle; the passes over what the writes touched;
+a trashed row's template copies made again at every load, found and
+fixed).
 
 - **The reload by heading.** An outside edit (`reloadFromFile`,
   `workspace-session.ts:438`) applies the headings LR1 already finds changed

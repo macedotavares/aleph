@@ -332,3 +332,153 @@ workspace: the first keeps a wait of minutes for a loader change at a
 million blocks, the second minutes of a core after every build.
 
 **Your answer, 2026-10-28: both.**
+
+## As built (2026-10-28)
+
+**Status: built 2026-10-28**, in five commits after the plan (5e13d051,
+97a6bc59, 06c2920b, 575eb1e4, d6030c21), from the answer above. Where the build went past the plan, it says so.
+
+- **The load version** (`org-sync/load-version.ts`): the record's `build`
+  column holds `load:<n>`, and History's commits keep naming the build.
+  The guard's corpus (`org-sync/corpus/`) was made through the services,
+  then given by hand the shapes an edit in Emacs leaves: headings with no
+  id, a copied id, a wrapper with rows under it, a row that is one link, a
+  day typed out of order and one filed in the Library, a loose drawer key,
+  a template mark with no source and an empty copy, a task its field
+  disagrees with, a tag typed under Tags with no colour or Fields, a field
+  bound through a tag another extends, and a trashed tagged row with its
+  template copy. Turning off any one repair pass changes its digest but
+  the colours' pass, whose work the template broadcast does as well. The
+  version is 2 at the end of the stage (below).
+- **One load** (`org-sync/load-files.ts`) for the session, the backlog
+  script, the guard, the reload and the worker.
+- **The walks read whole, then write** (`load.ts`): `readDefinitions`,
+  `readBindings` and `readTree` touch no table; `writeDefinitions`,
+  `writeBindings` and `writeTree` write in the order the walks did, through
+  a `TreeScope`: a heading's own rows, the key of the `slot`th place under
+  a parent, and each place's id.
+- **The reload compares what the walks read.** The texts' lines decide
+  nothing: a heading's own rows read differently when its fields do, or its context
+  (a value's heading, under Tags, the calendar's dates above it); a list
+  when its entries do. Past the plan:
+  - **A list writes its middle.** The places at its start and end that
+    read alike stay, each found by its block; the ones between are written
+    at keys between their neighbours. A list the index holds otherwise is
+    written whole. So a row added to the Library writes one place, at any
+    length.
+  - **A block in several places keeps them in the file's order.** The
+    writer writes such a block in full where it was placed first
+    (`setCanonical`), which after a load is the first place in the file:
+    a reload that wrote one of its places, or moved the order, writes them
+    again in that order.
+  - **What a rename reaches.** A field renamed, come or gone reads anew
+    every heading whose drawer keys, hidden fields or view name another
+    field now; a tag renamed or gone, every tag whose `:EXTENDS:` or
+    `:CHILDREN:` names it.
+  - **The passes take `among`.** Each repair pass has its whole form, the
+    load's, and runs in the reload over what the writes touched, in the
+    order a load makes its rows: its blocks, the lists' blocks before and
+    after, what they linked to before, the carriers of a tag whose
+    bindings or Template changed. The trash's held rows are settled before
+    the passes and after, as a load does, when the reload wrote where the
+    trash is.
+  - **A heading gone keeps the places a list still names.** A load leaves
+    such a place with no row, and the writer writes it as an empty
+    heading; the reload does the same.
+  - **It refuses** a text the index holds with a heading that has no id,
+    and an anchor's heading gone; the session builds the index again then.
+- **In the session**: the reload runs in the live index with every
+  trigger on, saves at once, and the windows hear its change set;
+  `aleph:workspace-reloaded` stays for the editors, the undo steps and the
+  toast. The e2e harness loads the files afresh after every reload
+  (`ALEPH_VERIFY_RELOAD`, `reload-divergence.log`).
+- **At an open**, a file changed while Aleph was closed is taken by
+  heading from a render of the kept index, when the index holds no edit
+  the file lacks: the open's path is `reloaded`, and the semantic index
+  checks each vector, as after a rebuild.
+- **The rebuild behind the window** (`rebuild-behind.ts`,
+  `rebuild-worker.ts`): an index another load built opens and serves, and
+  its saves record that load's version until the swap, so a quit before it
+  leaves the next open to start again. The catch-up takes each place's id
+  from the live index, and `carryLocalState` brings positions, widths, the
+  folder files' record and the calendar's own days.
+- **Found on the way, in the load**, so its version went to 2:
+  - **A trashed tagged row's template copies were made again at every
+    load**, and at every change to the template in a session: the
+    broadcast reads a block's children leaving the trash out, and the
+    trash holds them. Each full load added one copy per row of the
+    template, kept in `.aleph/trash.org`; every live reload was a full
+    load until this stage. The broadcast now leaves a trashed row alone.
+    Showoff's trash held none.
+  - **The Library filed new rows in id order**; it files them in the
+    file's order, which a reload can follow.
+- **Tests**: `reload.test.ts` (each of 20 edits on six seeds, the corpus
+  as typed, and 60 random seeds of up to four edits; 2,000 seeds of up to
+  eight edits pass by hand, `RELOAD_SEEDS`, `RELOAD_EDITS`);
+  `statement-scans.test.ts` (four reloads read no table whole, and run as
+  many statements at 4,000 rows as at 400); `open-workspace.test.ts` (the
+  launch); `rebuild-behind.test.ts` (an edit in Aleph and one outside it
+  during the build survive the swap; a quit before it leaves the old
+  version); `kept-index.test.ts` (one template copy across three loads).
+- **Not built**: the reload refuses nothing else today, so the plan's
+  rebuild in front after an edit from outside is the fallback for a broken
+  text alone.
+
+## Measured (2026-10-28)
+
+A scratch probe of this stage's gestures (`<size>-ea11` in
+`audit/results/`), from a build kept apart at 575eb1e4, on a copy of
+showoff (5,927 blocks) and on workspaces grown from it to 28,015 and
+50,103 blocks; against EA10's run of 2026-10-27 (`<size>-ea10`: 5,909,
+25,848 and 51,358 blocks). The build predates two later savings: the
+session no longer scans both texts again for the toast (1f775888, about a
+fifth of a reload's time), and a rebuild behind the window that nothing
+wrote to while it built catches up without reading the files (3eac7aec).
+
+**100,000 blocks was not measured.** The run's window closed during the
+semantic index's first build, before any reload, with the Mac short of
+memory (76 MB free, the machine in use); a 100k run wants the machine
+quiet. From the three sizes, a reload grows with the file at about 80 ms
+a megabyte of Org: about 3 s at 100k's 39 MB, a fifth less since
+1f775888.
+
+**An edit from outside**, one word in a page's heading:
+
+| | 6k | 25k | 50k |
+|---|---|---|---|
+| The window shows it, from the write | 1.15 → 0.74 s | 4.89 → 2.27 s | 17.9 → 2.24 s |
+| The reload itself (the log's line) | 0.23 s | 0.83 s | 1.59 s |
+| Its statements | 94,122 → 964 | 328,307 → 1,695 | 632,177 → 2,407 |
+| The window's calls | 187 → 2 | 187 → 2 | 187 → 2 |
+| The main process's CPU | 1.4 → 0.73 s | 5.1 → 1.76 s | 10.6 → 2.43 s |
+
+The probe's "felt" time is the toast's last frame, 3.3 s after it shows,
+at every size, and says nothing of the reload. The first reload's
+statements grow with the workspace because it carries the session's first
+save, a full render that checks every block the file leaves out (2,004 at
+50k), as any session's first save does. A row added afterwards: 194
+statements at every size; a tag added, 617 or 618, with 17 calls and 93
+renders, its tag block, colour and Fields made. The SQL is 5 to 96 ms of
+each; the rest is the two texts read in JavaScript, which EA12's files
+bound.
+
+**The open after another version of the load built the index**:
+
+| | 6k | 25k | 50k |
+|---|---|---|---|
+| E14's rebuild in front, busy (EA10's open, index built) | 5.1 s | 4.7 s | 8.5 s |
+| The open, the kept index serving, busy | 2.1 s | 5.4 s | 1.5 s |
+| The build behind, on the worker | 0.6 s | 3.0 s | 5.8 s |
+| The catch-up and swap, on the main process | 0.2 s | 0.8 s | 1.3 s |
+
+At 6k and 25k the swap landed inside the open's measure, so its busy
+time holds the swap and the windows reading everything after it; at 50k
+it came after, and the open cost what a kept open does. The worker's CPU
+is the main process's in the probe's count, as it runs in a thread of it.
+Since 3eac7aec, a swap with nothing written during the build reads no
+text; what is left of its 0.2 to 1.3 s is the session's first save,
+which renders the whole file.
+
+**A file changed while Aleph was closed** opened by heading in the e2e
+spec (`reloaded`); the probe didn't measure it. It renders the kept index
+(1.3 s at 100k, E1) and reads both texts, where it built the index again.

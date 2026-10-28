@@ -248,10 +248,13 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   rule to the main process's read over a random walk: a gesture or a write path a
   rule reaches joins it.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
-  opens the kept index with no load, unless another version of the load built it
-  (`org-sync/load-version.ts`, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`):
-  a commit that changes what a load builds from a given file raises `LOAD_VERSION`, and
-  `load-version.test.ts` fails until it does, for what its corpus holds. A
+  opens the kept index with no load; one another version of the load built
+  (`org-sync/load-version.ts`, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`)
+  serves while a worker builds a fresh one behind the window (`rebuild-behind.ts`), which
+  takes what the session wrote meanwhile by heading and swaps in. A commit that changes
+  what a load builds from a given file raises `LOAD_VERSION`, and `load-version.test.ts`
+  fails until it does, for what its corpus (`org-sync/corpus/`) holds: a heading shape a
+  load gains joins the corpus. A file changed while Aleph was closed opens by heading. A
   file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):
   a watch on the folder reloads it in place, by heading (EA11, `org-sync/reload.ts`: the
   load's walks read both texts, and only what reads differently is written, through the

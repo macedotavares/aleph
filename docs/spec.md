@@ -292,16 +292,22 @@ At launch Aleph hashes the file:
   it or an empty calendar day, is dropped the way a load would drop it, and
   each field takes the source a load would give it. When the index had
   changed after its last write (a crash), the open writes it to the file.
-- **Changed outside Aleph** while Aleph was closed: the index is rebuilt
-  from the file, with no question, and History records the file as an edit
-  made outside (LR1, since 2026-10-19; an alert asked from 2026-10-05). An
-  index that also held an edit the file lacks has its version recorded in
-  History first.
-- **Built by another version of the load, or with no record**: the index is
-  rebuilt from the file into a fresh one, which then takes the old one's
-  place, and the file is written back. The load's version is raised by a
-  change to what a load builds (EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`);
-  until 2026-10-28 every new build rebuilt.
+- **Changed outside Aleph** while Aleph was closed: the index takes the
+  file by heading, from a render of what it holds (since 2026-10-28, EA11),
+  with no question, and History records the file as an edit made outside
+  (LR1, since 2026-10-19; an alert asked from 2026-10-05). An index that
+  also held an edit the file lacks has its version recorded in History
+  first, and is rebuilt from the file.
+- **Built by another version of the load**: the index opens as it is and
+  serves, and a worker thread builds a fresh one from the files behind the
+  window; once it is done, the fresh one takes what the session wrote
+  meanwhile by heading and takes the old one's place, every window reading
+  everything once, and what the new load changed is written back. The
+  load's version is raised by a change to what a load builds (EA11,
+  `docs/plans/ea11-a-reload-that-takes-what-changed.md`); until 2026-10-28
+  every new build rebuilt, with the window waiting.
+- **With no record**: the index is rebuilt from the file into a fresh one,
+  which then takes the old one's place, and the file is written back.
 - **File → Rebuild Index** rebuilds it on request.
 
 Since the load's repair passes run on a rebuild alone, a new version of the
