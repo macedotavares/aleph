@@ -13,7 +13,64 @@ the measurements: **by month** (The choice). The build is planned in four
 parts (The build); its two questions were answered the same day, as
 recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
-EA12a next.
+EA12a in progress since 2026-10-28, on the branch `ea12a` (Built so far,
+below).
+
+## Built so far (EA12a, 2026-10-28)
+
+On the branch `ea12a`. Main keeps writing showoff as one file until the
+conversion, which merges the branch.
+
+- **The layout** (`@aleph/org`'s `folder.ts`): `serializeFolder` cuts the
+  writer's walk into the files, `joinFolder` puts them back into the one
+  text a load reads, and `splitText` cuts one text into the files (the e2e
+  harness, the tests, the conversion). A copy of showoff loads back into
+  what writes the same 28 files.
+- **The writer, the open, the reload and History by file.** A save writes
+  only the files whose text changed, through app data and a rename, several
+  behind a list an open finishes. Each file's record holds its git blob id,
+  size and time (`org_files`); an unchanged folder opens with no file read.
+  History commits HEAD's tree with the changed files' blobs and reads
+  `Blocks:` and `Pages:` per file. The workspace is a folder holding
+  `home.org`; the lock and the index are keyed by the folder.
+- **The backlog script** reads and writes the folder; `--org <file>` is
+  `--workspace <folder>`.
+- **The conversion** (`pnpm convert-to-folder`, a dry run unless `--apply`).
+  Its dry run on showoff: 28 files, and History's 1,379 versions each keep
+  every line.
+- **Tests**: every unit test on the folder (desktop 2,168, shared 212, org
+  224); the writer's 2,000-step walk holds each save's files joined into
+  the text the index renders whole.
+
+**Settled in the build**, each to check:
+
+1. **Rows go in a day.** `createBlock` already refused a row straight under
+   the Calendar, a year or a month. A move and a new placement there are
+   refused too, and a date's heading can't be retyped: each year and month
+   is a file of its own, and nothing else may stand between them.
+2. **The Library's ties.** The file writes `:CREATED:` to the minute, so
+   pages made in one minute keep the order they were filed in, which the
+   files hold. "Ties by id" (question 1's wording) would have reordered them
+   at each load.
+3. **Root's anchors** sit at their fixed keys after every load: the folder
+   reads them in one order.
+4. **A row Root holds beside its anchors** has no file: the writer puts it
+   at the end of `home.org`. Showoff has none now. In History, the 211
+   versions from before 2026-10-14 held Schema there, with Tags and
+   Properties in it: the conversion puts it under Home, every line kept, a
+   level deeper.
+5. **What Aleph last wrote to each file** is kept beside the index
+   (`workspaces/<key>/written/`), brought forward from EA12b: the base a file
+   changed outside Aleph is read against, so no open reads the folder.
+6. **A node's file top** is its drawer, then its heading's text as
+   `#+title:`, then its planning line and note.
+
+**Left in EA12a**: the reload taking the changed files alone (it reads
+every file's last-written copy, as EA11 read the whole text); the idle
+check rendering only the files saved since; the toast naming a file the
+layout leaves out; `pnpm efficiency`; the spec's file chapters and
+`workspace-vault.md`; the full e2e suite; then the conversion of showoff,
+at your word, with the merge.
 
 ## The problem
 

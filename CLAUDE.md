@@ -150,11 +150,17 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 
 ---
 
-## The Org File Is the Source of Truth
+## The Org Files Are the Source of Truth
 
-The workspace is a single `.org` file. This is the canonical store for the private graph.
+The workspace is a folder of `.org` files (EA12a, `docs/plans/ea12-the-folder-of-org-files.md`):
+`home.org`, `library.org`, `calendar.org`, `tags.org`, `properties.org` and `favorites.org`
+at its root, a file per year and per month in `calendar/`, and the Library's pages in a
+file per month of their making in `library/`. Together they are the canonical store for
+the private graph; a folder holding `home.org` is a workspace. A load reads them joined
+into one text (`@aleph/org`'s `joinFolder`), so the load and its passes read the folder as
+they read one file; the writer cuts the same walk into the files (`serializeFolder`).
 SQLite is a derived index, one per workspace, kept between launches: it must always be
-what a load of the org file would build. Anything the user makes must reach the file.
+what a load of the org files would build. Anything the user makes must reach the files.
 Graph positions and image widths, which a load can't rebuild, live in the index with a
 copy of each in the folder's hidden `.aleph/`, reconciled at every open, beside the
 workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`). The trash keeps
@@ -172,21 +178,27 @@ is something they make: it is a block in the file. Transient view state (collaps
 scroll, window) stays out of it.
 
 Version history is git, kept out of sight: one repo per workspace in app data
-(`workspaces/<key>/history.git`), with the workspace folder as its work tree, and every
-version carried in the folder as one file, `.aleph/history.bundle`, from which an open
-with no repo rebuilds it (V2). Never
+(`workspaces/<key>/history.git`), each version a tree of the folder's org files, a commit
+hashing the files that changed since HEAD alone, and every version carried in the folder
+as one file, `.aleph/history.bundle`, from which an open with no repo rebuilds it (V2).
+What Aleph last wrote to each file has a copy beside the index (`workspaces/<key>/written/`,
+`LastWritten`), the base a file changed outside Aleph is read against. Never
 put a `.git`, a lock file or a live database in the workspace folder, which syncs
 (`docs/plans/workspace-vault.md`; the design is `docs/roadmap.md`, Versioning and
 history).
 
 The write path is (`docs/plans/org-sync-refactor.md`):
   User edits in the UI → local data service → a main-process service writes SQLite →
-  a debounced writer saves the org file (1 s after the last write, and on quit). It
+  a debounced writer saves the folder's files (1 s after the last write, and on quit). It
   renders only the headings the writes touched, which temporary triggers record, and
   takes every other heading's text from the last save
-  (`docs/plans/p2-saves-write-what-changed.md`); `org-sync/org-writer.test.ts` holds
-  each save equal to a full render: extend it, and the triggers in `org-writer.ts`,
-  when the writer reads a new table. Each write records the file's hash in the index.
+  (`docs/plans/p2-saves-write-what-changed.md`), and writes only the files whose text
+  changed, each through app data and a rename, several behind a list an open finishes
+  (`workspace-folder.ts`, EA12a); `org-sync/org-writer.test.ts` holds each save's files
+  equal to a full render, and joined into the text the index renders whole: extend it,
+  and the triggers in `org-writer.ts`,
+  when the writer reads a new table. Each write records each file it wrote in the index
+  (`org_files`): its git blob id, size and time.
   Each call's writes reach every window as one change set, what they changed by kind
   (EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
   triggers beside the writer's (`change-sets.ts`): a table a window shows joins
@@ -247,16 +259,19 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
   rule to the main process's read over a random walk: a gesture or a write path a
   rule reaches joins it.
-  At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
-  opens the kept index with no load; one another version of the load built
+  At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
+  recorded size and time opens the kept index with no load and no file read (a file whose
+  size or time moved is read, and is no change while its blob is the recorded one); one
+  another version of the load built
   (`org-sync/load-version.ts`, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`)
   serves while a worker builds a fresh one behind the window (`rebuild-behind.ts`), which
   takes what the session wrote meanwhile by heading and swaps in. A commit that changes
   what a load builds from a given file raises `LOAD_VERSION`, and `load-version.test.ts`
-  fails until it does, for what its corpus (`org-sync/corpus/`) holds: a heading shape a
-  load gains joins the corpus. A file changed while Aleph was closed opens by heading. A
-  file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):
-  a watch on the folder reloads it in place, by heading (EA11, `org-sync/reload.ts`: the
+  fails until it does, for what its corpus (`org-sync/corpus/`, a workspace folder) holds:
+  a heading shape a load gains joins the corpus. Files changed while Aleph was closed open
+  by heading. A file changed outside Aleph is never written over (LR1,
+  `docs/plans/live-reload.md`): a watch on the folder reloads it in place, by heading,
+  from what Aleph last wrote to it (EA11, `org-sync/reload.ts`: the
   load's walks read both texts, and only what reads differently is written, through the
   session's triggers; `reload.test.ts` holds it to a full load over random edits, so a
   heading shape or pass the load gains joins its edits), merged by heading with an edit Aleph holds
@@ -272,14 +287,15 @@ The write path is (`docs/plans/org-sync-refactor.md`):
 **Writing the workspace from outside** (since 2026-10-19,
 `docs/plans/backlog-in-aleph.md`). A script can change the workspace through
 Aleph's own services, beside a running Aleph or with none.
-`packages/desktop/scripts/backlog.ts` is the one that does: it loads the file
-and the trash file into a throwaway index, makes its ops with the main-process
+`packages/desktop/scripts/backlog.ts` is the one that does: it loads the folder's
+files and the trash file into a throwaway index, makes its ops with the main-process
 services (`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
 `removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`, and for a
 new field or search node `createPropertyDefinition`, `addTagProperty`,
 `setSearchQuery`, `setBlockView`), renders
-both with the serializer, checks that a save of the result writes them back
-unchanged, and writes each by a rename, the trash file first. It refuses files
+them with the serializer, checks that a save of the result writes them back
+unchanged, and writes the trash file, then each org file it changed, by a rename,
+several behind a list. It refuses files
 that changed while it ran, or ones a full render would rewrite elsewhere. A running Aleph reloads the
 result (LR1), and History keeps the version before. Its ops take any block;
 only its named refs are the backlog's. It is the base of an API. Its limits:
@@ -291,19 +307,28 @@ writes the workspace from outside (the API and MCP server Parked in the
 backlog, import) starts from this path and from rule §11, and moves the ops out
 of the backlog's script once a second caller needs them.
 
-The org file structure encodes the block hierarchy:
+The org files' structure encodes the block hierarchy:
   - Org heading nesting = parent/child relationships
   - Org heading sequence = sibling order
   - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses; every block
     heading carries one (below)
+  - The folder's layout (`@aleph/org`'s `folder.ts`, EA12a): each of Root's anchors, each
+    year and each month starts a file named for it, which holds the node's own lines at
+    its top (the drawer, Org's file-level one, then its heading as `#+title:`) and its
+    children as level-1 headings; a heading's level is its depth under its file's node.
+    The Library's pages are written in a file per month of their making, and the Library
+    keeps them in the order they were made; rows go in a day, never straight under the
+    Calendar, a year or a month. The folder is Root, which no file holds: a load makes it
+    from Home's creation. Files the layout doesn't name are left out of the load.
 
 The SQLite index exists for fast querying. It is never the source of truth.
 
 ### Org File Serialization Rules
 
-These rules govern how the SQLite state is written back to the `.org` file.
-They exist to keep the org file valid Org, readable, and stable across a
-load and a save. See `packages/org/src/serialize.ts` for the format contract.
+These rules govern how the SQLite state is written back to the `.org` files.
+They exist to keep the org files valid Org, readable, and stable across a
+load and a save. See `packages/org/src/serialize.ts` and `folder.ts` for the
+format contract.
 
 1. **Every block heading carries a property drawer**, with `:ID:`,
    `:CREATED:` and `:UPDATED:`, the last two in local time as Emacs writes
@@ -341,10 +366,11 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    (`[[ref:…]]`), a pin. Never give one a drawer: it would load back as a
    block of its own holding the link, and the placement would be lost.
 
-3. **One heading per `:ID:`.** Aleph writes each block once, in full, at its
-   home placement, and link lines everywhere else. A second heading with an
-   `:ID:` already loaded, which only an edit outside Aleph makes, loads as a
-   copy with a fresh ID. A property value that keeps children has no place
+3. **One heading per `:ID:`, across the folder.** Aleph writes each block
+   once, in full, at its home placement, in the file that holds it, and link
+   lines everywhere else. A second heading with an `:ID:` already loaded,
+   which only an edit outside Aleph makes, loads as a copy with a fresh ID,
+   in the file read second (the files are read in the layout's order). A property value that keeps children has no place
    of its own: its heading, `:KIND: value`, is written under its first
    holder (`docs/plans/fields.md`, FD5).
 
