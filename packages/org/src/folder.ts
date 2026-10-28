@@ -23,7 +23,8 @@
 // the Calendar and each year their dated children in date order, and the
 // Library its pages in the order they were made.
 
-import { ANCHOR_LABELS, monthHeading } from '@aleph/shared'
+import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { parseCreatedValue } from './timestamp.js'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -283,4 +284,138 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
 
   for (const path of [...files.keys()].sort()) if (!used.has(path)) leftOut.push(path)
   return { text: out.join(''), leftOut }
+}
+
+// --- the cut of one text ------------------------------------------------------------
+
+interface Heading {
+  /** Its line's index. */
+  at: number
+  level: number
+  /** Its text after the stars, trimmed. */
+  text: string
+  /** The `:ID:` of the drawer that opens its body; null for a placement line or a heading with none. */
+  id: string | null
+  /** The `:CREATED:` of that drawer, read as a time; null with none. */
+  created: number | null
+  /** The index past its subtree's last line. */
+  end: number
+  children: Heading[]
+}
+
+const DRAWER_ID = /^\s*:ID:\s+(\S+)\s*$/iu
+const DRAWER_CREATED = /^\s*:CREATED:\s*(.*?)\s*$/iu
+
+/** A heading line's level, or 0 for a line that isn't one. */
+function levelOf(line: string): number {
+  if (line.charCodeAt(0) !== 42 /* * */) return 0
+  let n = 0
+  while (line.charCodeAt(n) === 42) n++
+  return n === line.length || line[n] === ' ' || line.slice(n).trim() === '' ? n : 0
+}
+
+/** The headings of `lines`, as a tree: each with its drawer's id and time. */
+function headingsOf(lines: readonly string[]): Heading[] {
+  const top: Heading[] = []
+  const open: Heading[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const level = levelOf(lines[i]!)
+    if (level === 0) continue
+    while (open.length > 0 && open[open.length - 1]!.level >= level) open.pop()!.end = i
+    let id: string | null = null
+    let created: number | null = null
+    let j = i + 1
+    if (j < lines.length && PLANNING.test(lines[j]!.trimStart())) j++
+    if (j < lines.length && lines[j]!.trim() === ':PROPERTIES:') {
+      for (j++; j < lines.length && lines[j]!.trim() !== ':END:' && levelOf(lines[j]!) === 0; j++) {
+        id ??= DRAWER_ID.exec(lines[j]!)?.[1] ?? null
+        const stamp = DRAWER_CREATED.exec(lines[j]!)?.[1]
+        if (stamp !== undefined && created === null) created = parseCreatedValue(stamp)
+      }
+    }
+    const heading: Heading = { at: i, level, text: lines[i]!.slice(level).trim(), id, created, end: lines.length, children: [] }
+    ;(open.length === 0 ? top : open[open.length - 1]!.children).push(heading)
+    open.push(heading)
+  }
+  for (const h of open) h.end = lines.length
+  return top
+}
+
+/**
+ * The one text cut into the folder's files: `joinFolder`'s inverse for a
+ * text in the shape the writer writes whole, Root at level 1 and its
+ * anchors under it, known by their ids. Tests and the e2e harness write a
+ * workspace so, and the folder's conversion cuts every version History
+ * keeps. A Library page with no `:CREATED:` goes in `now`'s month, as the
+ * load dates it.
+ */
+export function splitText(text: string, now: number = Date.now()): Map<string, string> {
+  const lines = text.split('\n')
+  if (lines[lines.length - 1] === '') lines.pop()
+  const line = (i: number) => `${lines[i]}\n`
+  const files = new Map<string, string[]>()
+  const file = (path: string) => {
+    let parts = files.get(path)
+    if (parts === undefined) files.set(path, (parts = []))
+    return parts
+  }
+  /** A heading's lines and its subtree's, `by` levels up. */
+  const subtree = (h: Heading, by: number, into: string[]) => {
+    for (let i = h.at; i < h.end; i++) {
+      const level = levelOf(lines[i]!)
+      into.push(level === 0 ? line(i) : `${lines[i]!.slice(by)}\n`)
+    }
+  }
+  /** A node's own lines at its file's top, as `ownLinesAsTop` writes them. */
+  const own = (h: Heading) => {
+    const end = h.children[0]?.at ?? h.end
+    let text = `${lines[h.at]!.slice(h.level)}\n`
+    for (let i = h.at + 1; i < end; i++) text += line(i)
+    return ownLinesAsTop(text)
+  }
+  /** A node in a file of its own: its own lines, then its children, each `place`d or at level 1. */
+  const node = (h: Heading, path: string, place: (child: Heading) => boolean = () => false) => {
+    const parts = file(path)
+    parts.push(own(h))
+    for (const child of h.children) if (!place(child)) subtree(child, h.level, parts)
+  }
+
+  const roots = headingsOf(lines)
+  const root = roots[0]
+  if (root === undefined) return new Map([[HOME_FILE, lines.map((_, i) => line(i)).join('')]])
+  const preamble: string[] = []
+  for (let i = 0; i < root.at; i++) preamble.push(line(i))
+  const strays: Heading[] = [...roots.slice(1)]
+  for (const anchor of root.children) {
+    const path = anchor.id === null ? undefined : ANCHOR_FILE.get(anchor.id)
+    if (path === undefined || files.has(path)) {
+      strays.push(anchor)
+      continue
+    }
+    if (anchor.id === LIBRARY_BLOCK_ID) {
+      node(anchor, path, page => {
+        subtree(page, anchor.level, file(libraryFile(page.created ?? now)))
+        return true
+      })
+    } else if (anchor.id === DAYS_BLOCK_ID) {
+      node(anchor, path, year => {
+        const y = readYearHeading(year.text)
+        if (y === null || files.has(yearFile(y))) return false
+        node(year, yearFile(y), month => {
+          const m = readMonthHeading(month.text)
+          if (m === null || m.y !== y || files.has(monthFile(y, m.m))) return false
+          node(month, monthFile(y, m.m))
+          return true
+        })
+        return true
+      })
+    } else {
+      node(anchor, path)
+    }
+  }
+  // Home's preamble before its drawer; what no anchor holds at Home's end.
+  const homeParts = file(HOME_FILE)
+  homeParts.unshift(...preamble)
+  for (const stray of strays) subtree(stray, stray.level - 1, homeParts)
+  return new Map([...files].map(([path, parts]) => [path, parts.join('')]))
 }

@@ -2,7 +2,7 @@
 // the writer's cut into files, and the join a load reads.
 
 import { describe, expect, it } from 'vitest'
-import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop } from './folder.js'
+import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, splitText } from './folder.js'
 import { serialize, serializeFolder } from './serialize.js'
 import { emptySerializeData, type SerializeData } from './serialize-types.js'
 import {
@@ -177,6 +177,49 @@ describe('the folder', () => {
     const files = new Map(serializeFolder(workspace()))
     files.delete('calendar/2026.org')
     expect(joinFolder(files).text).toContain('*** 2026\n**** 2026-10 October\n')
+  })
+
+  it('cuts the one text into the files the writer writes', () => {
+    const data = workspace()
+    data.preamble = '# -*- mode: org -*-\n'
+    expect(splitText(serialize(data))).toEqual(serializeFolder(data))
+  })
+
+  it('cuts a text written by hand, its pages with no time in today’s month', () => {
+    const now = at(2026, 10, 28)
+    const files = splitText(
+      [
+        '* Root',
+        '** Home',
+        ':PROPERTIES:',
+        `:ID: ${HOME_BLOCK_ID}`,
+        ':END:',
+        '*** a row',
+        '** Library',
+        ':PROPERTIES:',
+        `:ID: ${LIBRARY_BLOCK_ID}`,
+        ':END:',
+        '*** a page',
+        '** Calendar',
+        ':PROPERTIES:',
+        `:ID: ${DAYS_BLOCK_ID}`,
+        ':END:',
+        '*** 2026',
+        '**** 2026-10 October',
+        '***** 2026-10-28 Wednesday',
+        '** Something else',
+        '',
+      ].join('\n'),
+      now,
+    )
+    expect(Object.fromEntries(files)).toEqual({
+      'home.org': `:PROPERTIES:\n:ID: ${HOME_BLOCK_ID}\n:END:\n#+title: Home\n* a row\n* Something else\n`,
+      'library.org': `:PROPERTIES:\n:ID: ${LIBRARY_BLOCK_ID}\n:END:\n#+title: Library\n`,
+      'library/2026-10.org': '* a page\n',
+      'calendar.org': `:PROPERTIES:\n:ID: ${DAYS_BLOCK_ID}\n:END:\n#+title: Calendar\n`,
+      'calendar/2026.org': '#+title: 2026\n',
+      'calendar/2026-10.org': '#+title: 2026-10 October\n* 2026-10-28 Wednesday\n',
+    })
   })
 
   it('names the layout’s files', () => {

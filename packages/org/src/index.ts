@@ -12,6 +12,7 @@ export {
   monthFile,
   namedByLayout,
   ownLinesAsTop,
+  splitText,
   yearFile,
   type JoinedFolder,
 } from './folder.js'

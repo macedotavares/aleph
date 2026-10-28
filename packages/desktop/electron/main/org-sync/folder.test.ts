@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeFolder, type SerializeData } from '@aleph/org'
+import { HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeFolder, splitText, type SerializeData } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { firstRunOrg } from '../first-run.js'
 import { loadFiles } from './load-files.js'
@@ -67,6 +67,10 @@ describe('the folder', () => {
       expect([...filesAgain.keys()].sort()).toEqual([...files.keys()].sort())
       for (const [path, written] of files) sameText(filesAgain.get(path)!, written, path)
       sameText(joinFolder(filesAgain).text, whole(again), 'the joined text')
+      // And the one text cuts into the same files.
+      const cut = splitText(whole(again))
+      expect([...cut.keys()].sort()).toEqual([...files.keys()].sort())
+      for (const [path, written] of files) sameText(cut.get(path)!, written, `${path}, cut from the one text`)
     })
   }
 })
