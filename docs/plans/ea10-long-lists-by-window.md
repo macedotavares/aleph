@@ -510,3 +510,92 @@ a row at 2.1 s and 1 GB until VZ3.
   text (Measured while planning), runs on the search thread, and the list
   shows once it lands; EA15's budgets decide whether that wait gets a
   loading state.
+
+## Measured (2026-10-27)
+
+The probe at the four sizes (`<size>-ea10` in `audit/results/`), run from
+18:04 on a build kept apart from main as it stood after EA10, before S5: a
+fresh copy of showoff (5,909 blocks), and P4's grown workspaces (25,848,
+51,358 and 102,418 blocks), with no History and no trash this time. It is
+compared with P4's run of 2026-10-26 (`<size>-p4`), the last at every
+gesture. EA8, EA9 and P5 shipped between the two runs, so a gesture this
+stage didn't touch moved by theirs, and their plans give those numbers.
+Counts are exact. Times move with the machine, and this run's reads are
+cold, after a launch.
+
+**The Library**:
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Felt | 404 → 415 ms | 527 → 448 ms | 743 → 442 ms | 851 → 594 ms |
+| Rows read | 6,386 → 3,818 | 24,936 → 3,808 | 48,229 → 3,968 | 94,573 → 4,047 |
+| Sent to the window | 980 → 432 KB | 4.7 MB → 446 KB | 9.4 MB → 451 KB | 18.8 MB → 466 KB |
+| The main process's CPU | 57 → 56 ms | 225 → 74 ms | 442 → 102 ms | 844 → 162 ms |
+
+- It reads its first 500 rows and its length at every size, each row with
+  its facts. EA6's cap on a long list's facts is gone.
+- **What still grows is its view's order.** The grown Library is sorted by
+  date made, and its first read waits for a sort of every row on the search
+  thread. The call takes 29 / 63 / 60 / 210 ms. At 100k its statements are
+  47 ms of it, and the rest is mostly that sort, cold: the same sort of
+  27,820 rows takes 43 ms in a script on a grown 100k workspace, warm. In
+  proportion it takes about 0.4 s at a million blocks' 280,000 rows by a
+  time, and 1.4 s by text (Measured while planning), off the main process.
+- Its length, counted with the trash left out, takes 3 ms warm at 100k
+  (31 ms in the probe, cold).
+
+**A tag's page** (the grown workspaces' busiest tag):
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Felt | 346 → 276 ms | 312 → 270 ms | 455 → 268 ms | 386 → 311 ms |
+| Components rendered | 12,472 → 2,581 | 11,813 → 2,493 | 11,743 → 2,697 | 11,739 → 2,685 |
+| The window's CPU | 606 → 151 ms | 555 → 126 ms | 559 → 171 ms | 457 → 197 ms |
+| Long tasks | 195 → 0 ms | 133 → 0 ms | 152 → 0 ms | 126 → 0 ms |
+| Its rows' reads, in the main process | 12 → 31 ms | 38 → 78 ms | 146 → 101 ms | 105 → 238 ms |
+
+- The page drew its first 200 rows and stopped there. It draws the rows on
+  screen now, and every carrier can be reached.
+- **Found: each window built every carrier.** A window's statement read
+  every carrier's placement and two counts, then sorted them all to keep
+  100 or 200: 8 µs a carrier, 35 ms a window of #bug's 4,522 rows at 100k
+  in a script, and the page's open reads four windows. Fixed after the run
+  (b0a0ab51), as §2 had it: the window's ids are ordered first and its rows
+  alone are built, 18 to 23 ms a window there. The rest is the window's own
+  rows, and no longer grows with the tag. The planner takes the carriers'
+  kept count where it counted them again.
+- **Left**: one open reads the first rows three times. The section reads
+  its first 200 (`useBlocksByTag`), then its window reads the first 100
+  twice and the next 100 once. Each read is about 20 ms at 100k since the
+  fix, at any size of tag.
+
+**A day** (the probe's day, the one holding the most rows): 33 calls at
+every size, where 34. Its statements take 4 / 6 / 10 / 24 ms, and its
+Unlinked mentions 1 ms at 100k. Its renders are as before: 642 / 833 /
+1,078 / 1,584 components. What still grows:
+
+- **Its rows.** The rows whose fields name the day are copied into every
+  grown year, so its Appears as a field section lists 1, 5, 10 and 20 of
+  them at the four sizes, each with its path. What the page draws grows
+  with them. A real workspace has no such copies.
+- **Its date values.** Appears as a field finds the date ranges that cover
+  the day by testing every date value in the workspace: 3,287 at 100k, 2 to
+  6 ms warm in a script. In the probe it took 16 ms on the day's open, and
+  114 to 123 ms after a Tab or a paste on the day, cold, the statement run
+  twice. It grows with the dates a workspace holds. Filed under
+  Performance.
+
+**The Trash**, at 6k alone: the grown workspaces had no trash in this run.
+
+| 6k | Felt | Calls | Statements | Sent to the window | Components rendered |
+|---|---|---|---|---|---|
+| P4 → EA10 | 336 → 360 ms | 108 → 108 | 771 → 482 | 129 → 28 KB | 712 → 1,485 |
+
+- Its 13 entries still read for themselves as they mount, eight calls
+  each, as before EA10 (E9's Left).
+- **What grew**: each entry renders about twice what it did (14 commits
+  where 10, each entry's path three times where once), in the same felt
+  time. The cause is to find (the ledger's To check).
+
+**A list past 32,764 rows** (E18) is held by `long-lists.test.ts`. The
+probe's lists stay far below it.

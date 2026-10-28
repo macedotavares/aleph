@@ -418,6 +418,20 @@ was measured and left aside (the same speed, the GPU held at 99%), Core ML
 out of reach through onnxruntime, vectors between Macs left to EA13. EA9
 shipped 2026-10-26.
 
+**Built 2026-10-27** (EA10, `plans/ea10-long-lists-by-window.md`, its two
+questions answered as recommended: a long sorted list keeps its order, each
+write moving the rows it changed; a long list inside a row 500 rows at a
+time until VZ3): a list past 500 rows is read by window, every row of a
+window with its facts, the scroll reading the rows it reaches; a tag's
+rows, References, the named sections and the Trash scroll through every
+entry at a page's foot; a list past 32,764 rows opens. At 100k the Library
+reads 4,047 rows where 94,573 and sends the window 466 KB where 18.8 MB,
+and shows in 0.59 s where 0.85 s; a tag's page draws the rows on screen,
+2,685 components where 11,739. Its probe found each window of a tag's rows
+building every carrier, fixed after it. What still grows: a long sorted
+list's first sort, on the search thread, about 0.4 s at a million blocks
+by a time and 1.4 s by text. EA10 shipped 2026-10-27.
+
 **Built 2026-10-28** (EA11, `plans/ea11-a-reload-that-takes-what-changed.md`,
 its question answered as recommended: a load version, and the rebuild it
 calls for behind the window): an edit from outside is taken by heading,

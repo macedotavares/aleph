@@ -21,7 +21,9 @@ its numbers then. Measured again the same day (EA5), on the same
 workspaces: E2 gives its numbers then. Measured again 2026-10-24 (EA6), on
 the same workspaces: E9, E10 and E11 give their numbers then, and E2 its
 whole lists. Measured again 2026-10-26 (EA9), the same workspaces, by a
-probe of its own: E12 and E13 give their numbers then.
+probe of its own: E12 and E13 give their numbers then. Measured again
+2026-10-27 (EA10) at every gesture, on the same grown workspaces without
+History or trash: E9, E18 and To check give the long lists' numbers then.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -73,7 +75,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E6 | Live search reruns every search node on screen at every write (✅ fixed 2026-10-26) | 8 ms a query; no query since | 27 ms; none since | 47 ms; none since | 79 ms; none since | every write, per search node in view |
 | E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
 | E8 | A change from outside rebuilds the whole index (✅ fixed 2026-10-28) | 5.3 s; shown in 0.74 s since | 6.7 s; 2.27 s since | 11 s; 2.24 s since | 60 s; not measured since | every outside edit |
-| E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
+| E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26; a long list's rows 2026-10-27) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
 | E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
 | E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's 2026-10-28) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
 | E12 | The semantic index's first build (✅ decided and built 2026-10-26: in the background band, lifted while you're away) | 5 min of CPU; 1.7 min since, 35 s lifted | 27 min; 7.8 min, 2.9 min lifted | 58 min; 16 min, 5.7 min lifted | 2 h; 35 min, 12 min lifted | once per workspace and model |
@@ -82,7 +84,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E15 | At rest, the caret's breath keeps the window drawing (accepted) | 3.5 s of CPU a minute | | | | every minute the caret sits in a row, Aleph in front |
 | E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
-| E18 | A list past 32,764 rows can't be read | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit | every open of such a list, every delete of a tag on that many rows |
+| E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
 
 Each finding below gives its numbers, its cause in the code, the
@@ -250,7 +252,8 @@ And the gestures, their SQL time:
   it took 16.5 s, timed by a script on the same file.
 - **Left**: a search node's query still grows (EA8: ✅ 2026-10-26, kept and
   re-tested by change, a whole run on the search thread); a tag's page reads
-  every carrier of the tag, 65 ms at 100k (EA10's windows); the whole lists
+  every carrier of the tag, 65 ms at 100k (EA10: ✅ 2026-10-27, by window,
+  its ids ordered first since b0a0ab51); the whole lists
   read after every write, the tagged blocks, file nodes, clippings and the
   calendar's days (EA6, read since only when a change set names them: a
   typed word reads none of them, where it read 2.9 MB of them at 100k; the
@@ -485,10 +488,19 @@ sizes, the calls:
 - **What grew**: Cmd+Opt+→ renders 17,487 components where it rendered
   13,474, alike at every size, its felt time the same (0.93 s at 100k).
   The cause is to find (To check).
+- **What EA10 took, measured 2026-10-27** (`<size>-ea10`; EA10's plan,
+  Measured): a long list is read by window, every row of a window with its
+  facts, and the cap went. The Library reads 3,818 / 3,808 / 3,968 / 4,047
+  rows where it read 6,386 / 24,936 / 48,229 / 94,573, sends 466 KB to the
+  window at 100k where 18.8 MB, and shows in 0.59 s at 100k where 0.85 s.
+  What still grows there is its view's first sort, on the search thread.
 - **Left**: a search's results read their own facts as they mount, once,
   until EA8 lands a search's change in place: completed with the rest, they
   ran again with every search node on screen at every change set (EA6's
-  plan, As built §8). A row past its list's first 500 reads its own (EA10).
+  plan, As built §8). A row past its list's first 500 reads its own (✅
+  2026-10-27, EA10: a window's rows bring theirs). The Trash's entries read
+  for themselves, eight calls each (EA10's probe: 108 calls for showoff's
+  13 entries).
 
 ### E10 — One row's change renders the whole page *(medium)*
 
@@ -789,6 +801,12 @@ node's own list reaches it at 32,765 rows. **Fix** (EA10's first step,
 since EA5, and a list read by window, which never holds that many. **Test**:
 a list of 33,000 rows opens, and a tag on 33,000 rows is deleted.
 
+**✅ Fixed 2026-10-27** (418c5ae8, EA10 §1): the three statements take a
+list's ids as one JSON parameter, and a tag's delete files its carriers as
+one array. `long-lists.test.ts` opens a list of 33,000 rows and deletes a
+tag on 33,000; both failed before. A list past 500 rows is read by window
+since (d6715687), 500 rows at a time.
+
 ### E19 — A short search lists every match before keeping 40 *(high)*
 
 Found 2026-10-27 while planning S5
@@ -850,7 +868,22 @@ same 40, in the same order, for 17 queries.
   mentions, the rows whose text names the day, 874 at 100k (the backlog's
   "Looked at 2026-09-27…" lines, copied into every grown year). Each open
   and each pause reads every match with its counts, to show 20 in a section
-  that starts closed. EA10 reads them by window.
+  that starts closed. EA10 reads them by window. **✅ Answered 2026-10-27**
+  (EA10's probe, [`plans/ea10-long-lists-by-window.md`](./plans/ea10-long-lists-by-window.md),
+  Measured): 33 calls at every size, its statements 4 / 6 / 10 / 24 ms,
+  its Unlinked mentions 1 ms at 100k. The page shows the rows that name the
+  day, by design, and its renders follow the grown years' copies of them
+  (Appears as a field lists 1 / 5 / 10 / 20), which a real workspace
+  doesn't make. One read still grows, below.
+- **A day's Appears as a field tests every date value** (found 2026-10-28 in
+  EA10's probe): the date ranges that cover a day are found by reading
+  every date value in the workspace, 3,287 at 100k, 2 to 6 ms warm. In the
+  probe it took 16 ms on the day's open, and 114 to 123 ms cold after a Tab
+  or a paste on the day. It grows with the dates a workspace holds. Filed
+  under Performance.
+- **The Trash's entries render about twice since EA10**: 1,485 components
+  where 712 for showoff's 13 entries, in 14 commits where 10, each entry's
+  path three times where once; its felt time the same (0.36 s).
 - **Cmd+Opt+→ renders more since EA6's rest**: 17,487 components where it
   rendered 13,474, at every size, in the same felt time.
 - **A row's structural gestures move it once the main process answers**
