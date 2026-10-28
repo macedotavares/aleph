@@ -158,9 +158,11 @@ test.describe('a field left empty', () => {
       await page.keyboard.type('do', { delay: 40 })
       const cell = valuesOf(page, 'stage').first().locator('.block-editor-input')
       await expect(cell).toHaveText('do')
+      // The options by the search rule (S5): a word typed starts a word of
+      // the option, so "do" finds Doing, and neither Todo nor Backlog.
       const popup = page.locator('.mention-autocomplete').first()
-      await expect(popup).toContainText('Todo')
       await expect(popup).toContainText('Doing')
+      await expect(popup).not.toContainText('Todo')
       await expect(popup).not.toContainText('Backlog')
     })
   })
