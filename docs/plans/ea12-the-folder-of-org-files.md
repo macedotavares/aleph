@@ -10,8 +10,10 @@ History, then what reads the folder.
 
 **Status: begun 2026-10-28.** Decide first answered the same day, after
 the measurements: **by month** (The choice). The build is planned in four
-parts (The build), and two questions on it wait for you (Decide first, the
-build, at the end).
+parts (The build); its two questions were answered the same day, as
+recommended (Decide first, the build, at the end): the Library keeps its
+pages in creation order, and a file per node holds each node's own lines.
+EA12a next.
 
 ## The problem
 
@@ -239,8 +241,8 @@ showoff/
   level-1 headings. Home, the Library, the Calendar, Tags, Properties,
   Favorites, each year and each month have one. Root has none: the folder
   is Root, and the load makes it with its fixed id and Home's times.
-  Question 2 asks whether the three files you didn't name (`library.org`,
-  `calendar.org`, a year's) are the right home for those lines.
+  `library.org`, `calendar.org` and a year's file hold their drawer alone
+  (your answer to question 2).
 - **A Library month** (`library/2026-10.org`) is no node and has no drawer.
   It holds each page whose home is the Library and whose `:CREATED:` falls
   in that month, local time, as the drawer writes it, each at level 1 with
@@ -250,7 +252,7 @@ showoff/
   its rows under it, as today one level deeper. Every heading's level is its
   depth under its file's node.
 - **The Library's order** is its pages' creation order: the months in
-  order, each file oldest first, ties by id (question 1). In showoff the
+  order, each file oldest first, ties by id (your answer to question 1). In showoff the
   Library's stored order is the order pages were filed: 40 of its 1,493
   neighbouring pairs fall out of month order today.
 - **A file with nothing left in it goes**: a month whose days all emptied,
@@ -420,7 +422,8 @@ the same time.
 ## What you see
 
 - **In the app**, nothing changes, apart from two things: the Library's
-  order with its sort turned off (question 1), and a toast naming a file the
+  order with its sort turned off, oldest first, with Cmd+Shift+↑/↓ doing
+  nothing at its top level (question 1), and a toast naming a file the
   open left out, with the motion of LR1's toast.
 - **In Finder and Emacs**, the folder above. A word typed in today's page
   writes `calendar/2026-10.org`, 34 KB in showoff, where each save writes
@@ -462,6 +465,10 @@ Mike comes first.
   drawer, which Emacs shows, and the load reads it. A new drawer key, and
   every Library move rewrites the moved page's month file.
 
+**Your answer, 2026-10-28: creation order.** With the sort off, the
+Library lists its pages oldest first, and Cmd+Shift+↑/↓ does nothing at its
+top level; the filing puts a page at its creation's place.
+
 ### 2. Where a node's own lines go
 
 Recorded: your answer named `home.org`, `tags.org`, `properties.org`,
@@ -477,3 +484,7 @@ outside those: the Library (its sort), the Calendar, each year, and Root
   years as headings with their drawers, and no rows; every content file
   starts with its rows. One small file for the folder's own lines, whose
   headings show no children, since their rows live in other files.
+
+**Your answer, 2026-10-28: a file per node.** `library.org`, `calendar.org`
+and a file per year hold their node's drawer; every file starts with its
+node's drawer, then its rows.
