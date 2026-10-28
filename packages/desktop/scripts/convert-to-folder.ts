@@ -2,10 +2,11 @@
 // A workspace of one org file made a folder of org files, once (EA12a,
 // docs/plans/ea12-the-folder-of-org-files.md, The conversion).
 //
-//   pnpm convert-to-folder [--workspace <folder>] [--apply] [--backup <dir>] [--app-data <dir>]
+//   pnpm convert-to-folder [--workspace <folder>] [--apply] [--backup <dir>] [--app-data <dir>] [--preview <dir>]
 //
 // Without --apply it reads, converts in a scratch folder and checks, and
-// writes nothing. With it, Aleph quit first:
+// leaves the workspace as it is; `--preview` writes the files it would
+// write to another folder, to look at. With --apply, Aleph quit first:
 //
 //   1. The workspace folder is copied whole to the backup (default
 //      ~/Documents/Aleph backups/<name> <time>), outside the synced folder.
@@ -208,7 +209,16 @@ if (existsSync(join(repo, 'HEAD'))) {
 }
 
 if (!apply) {
-  console.log('dry run: nothing written (--apply converts)')
+  // The files as the conversion would write them, to look at first.
+  const preview = arg('preview')
+  if (preview !== undefined) {
+    for (const [path, t] of files) {
+      mkdirSync(dirname(join(home(preview), path)), { recursive: true })
+      writeFileSync(join(home(preview), path), t, 'utf8')
+    }
+    console.log(`the files written to ${home(preview)}, to look at`)
+  }
+  console.log('dry run: the workspace left as it is (--apply converts)')
   process.exit(0)
 }
 if (history !== null && history.apart.length > 0) fail('a version lost a line in the cut: nothing written')
