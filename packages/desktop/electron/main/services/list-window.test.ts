@@ -7,7 +7,7 @@
 // row, the rows before one, and a reveal. So is every list of entries: a
 // tag's rows, each References section, each named section, the Trash.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +17,7 @@ import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } f
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { addTag, createBlock, readTaggedWindow, removeTag, setTaskState, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { planning } from './candidates.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { readEntriesWindows } from './entries-window.js'
@@ -117,7 +118,17 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
   return out
 }
 
-/** A tag's windows, each against its slice of the whole read, its length the rows' count; what differs. */
+/** `read` with its carriers walked in update order, never looked up first (`planning.lookupCap`, EA5). */
+function walked<T>(read: () => T): T {
+  const cap = vi.spyOn(planning, 'lookupCap').mockReturnValue(0)
+  try {
+    return read()
+  } finally {
+    cap.mockRestore()
+  }
+}
+
+/** A tag's windows, each against its slice of the whole read, its length the rows' count, walked or looked up; what differs. */
 function wrongTagWindows(ctx: Ctx, tag: string, random: () => number): string[] {
   const whole = readTaggedWindow(ctx, tag, 0, Number.MAX_SAFE_INTEGER)
   const out: string[] = []
@@ -129,6 +140,7 @@ function wrongTagWindows(ctx: Ctx, tag: string, random: () => number): string[] 
       const got = readTaggedWindow(ctx, tag, start, count)
       expect(got.length).toBe(whole.length)
       expect(got.rows).toEqual(whole.rows.slice(start, start + count))
+      expect(walked(() => readTaggedWindow(ctx, tag, start, count))).toEqual(got)
     }
   } catch (e) {
     out.push(`#${tag}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)

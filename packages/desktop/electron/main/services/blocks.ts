@@ -84,7 +84,7 @@ import {
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
-import { countUpTo, planning } from './candidates.js'
+import { planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -2141,11 +2141,11 @@ function findFirstWholeWord(content: string, label: string): { start: number; en
 export function readTaggedWindow(ctx: Ctx, tag: string, start: number, count: number): ListWindow<ReferenceEntry> {
   const length = tagCarrierCounts(ctx.db, [tag]).get(tag) ?? 0
   const from = Math.max(0, Math.min(Math.floor(start), length))
-  return { length, start: from, rows: taggedRows(ctx, tag, from, Math.max(0, Math.floor(count))) }
+  return { length, start: from, rows: taggedRows(ctx, tag, from, Math.max(0, Math.floor(count)), length) }
 }
 
-/** A tag's rows, newest edit first, `limit` of them past `offset`. */
-function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number): ReferenceEntry[] {
+/** A tag's rows, newest edit first, `limit` of them past `offset`; `carriers` is how many carry it. */
+function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carriers: number): ReferenceEntry[] {
   const { db } = ctx
   // One row per tagged block, at its canonical placement (Library wins;
   // otherwise oldest), so the Tagged blocks listing isn't multiplied by
@@ -2157,12 +2157,13 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number): Refer
   // are few, and the walk in update order finds them when most rows carry
   // it (`planning.lookupCap`, EA5).
   const TAGS = '(bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?))'
-  const carriersSql = `SELECT DISTINCT bt.block_id AS id FROM block_tags bt WHERE ${TAGS}`
-  const cap = planning.lookupCap(db, 200)
-  const from = countUpTo(db, carriersSql, [tag, tag], cap) <= cap
-    ? `FROM (${carriersSql}) c CROSS JOIN blocks b ON b.id = c.id`
+  const from = carriers <= planning.lookupCap(db, 200)
+    ? `FROM (SELECT DISTINCT bt.block_id AS id FROM block_tags bt WHERE ${TAGS}) c CROSS JOIN blocks b ON b.id = c.id`
     : 'FROM blocks b'
   const tagged = from === 'FROM blocks b' ? `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND ${TAGS}) AND ` : ''
+  // The window's ids are ordered first, and its rows alone are built: a
+  // placement and two counts for every carrier cost 8 µs each, 35 ms a window
+  // of a tag on 4,500 rows (EA10's probe).
   const rawResults = rawRows(
     db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -2170,19 +2171,25 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number): Refer
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind
-         ${from}
+         FROM (
+             SELECT b.id, b.updated_at AS at, b.rowid AS r
+             ${from}
+             WHERE ${tagged}b.id NOT IN (SELECT block_id FROM trash)
+               AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)
+             ORDER BY b.updated_at DESC, b.rowid DESC
+             LIMIT ${limit} OFFSET ${offset}
+         ) w
+         CROSS JOIN blocks b ON b.id = w.id
          JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
              ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
-         WHERE ${tagged}b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY b.updated_at DESC, b.rowid DESC
-         LIMIT ${limit} OFFSET ${offset}`,
-    // The placeholders in the statement's order: the candidates' tag, the
-    // ordering clause's Library, then the walk's tag.
-    tagged === '' ? [tag, tag, LIBRARY_BLOCK_ID] : [LIBRARY_BLOCK_ID, tag, tag],
+         ORDER BY w.at DESC, w.r DESC`,
+    // The placeholders in the statement's order: the window's tag, then the
+    // ordering clause's Library.
+    [tag, tag, LIBRARY_BLOCK_ID],
   )
 
   const rows = rawResults.map((row) => {
