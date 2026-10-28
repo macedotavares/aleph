@@ -8,6 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { centreBelow, elementInk } from './ink.js'
 import type { Page } from 'playwright'
 
 function row(page: Page, text: string) {
@@ -157,6 +158,30 @@ ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
     expect(org()).toMatch(/\*\*\* Album two {2}:album:disco:\n/)
     expect(org()).toContain('"tags":["album"]')
     expect(org()).toMatch(/\n\*\*\* album\n/)
+  } finally {
+    await ws.close()
+  }
+})
+
+// A field no tag gives any more keeps its value, its name marked with the
+// trash icon, which stands centred on the row's line with the field's bullet
+// (your note of 2026-10-28: it sat 4.75px above it). Read from the pixels.
+test("a deleted tag's field is marked by the trash icon, centred with its bullet", async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Tags')
+    await askToDelete(page, 'task')
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete tag' }).click()
+    await page.waitForTimeout(900)
+    await gotoSection(page, 'Library')
+    await row(page, 'Write the thing').locator('.outline-item-bullet').first().dblclick()
+    const icon = page.locator('.property-table-key-trashed').first()
+    await expect(icon).toBeVisible()
+    await page.waitForTimeout(400)
+    const bullet = page.locator('.property-table-key .outline-item-bullet').first()
+    const off = centreBelow(await elementInk(page, icon, 1), await elementInk(page, bullet, 1))
+    expect(Math.abs(off), `the icon ${off.toFixed(2)}px below the bullet's middle`).toBeLessThanOrEqual(0.75)
   } finally {
     await ws.close()
   }

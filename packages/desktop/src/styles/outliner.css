@@ -4216,15 +4216,23 @@ span.file-chip-thumb {
 }
 
 /* Today's page: its title, and the marker beside it on the title's line
-   (D109). The View button stays where it stands, at the line's right. */
+   (D109). The View button stays where it stands, at the line's right. The
+   marker is centred on the title's line, as the View button is: centring
+   it on the title's box took in the 8px under the title and set it 3.65px
+   low (measured from the pixels, 2026-10-28; `e2e/ink.ts`). */
 .section-title-wrapper.is-today {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-4);
 }
 
 .today-marker {
   flex: none;
+}
+
+/* 19px: the chip's height (primitives.css). */
+.section-title-wrapper.is-today > .today-marker {
+  margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 19px) / 2);
 }
 
 /* The buttons are the shared button (`primitives.css`), its states with it. */
@@ -4684,11 +4692,14 @@ span.file-chip-thumb {
   align-items: baseline;
 }
 
+/* Centred on the row's first line, as its bullet is: the row's text pad and
+   half its line, less half the 16px icon. A 1px nudge set it 4.75px above
+   the bullet (measured from the pixels, 2026-10-28; `e2e/ink.ts`). */
 .property-table-key-trashed {
   font-size: var(--type-body-size);
   line-height: var(--leading-none);
   color: var(--color-error-text);
-  margin-top: 1px;
+  margin-top: calc(var(--space-1) + var(--type-body-size) * var(--type-body-leading) / 2 - 8px);
 }
 
 .property-table {
