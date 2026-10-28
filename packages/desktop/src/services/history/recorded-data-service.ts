@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, OutlineEdit, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, OutlineEdit, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -258,6 +258,8 @@ export class RecordedLocalDataService implements LocalDataService {
   // Recorded by `recordDeleteRendering` and `recordDissolveLibraryNode`,
   // which know which command ran.
   deleteRendering(placementId: string) { return this.raw.deleteRendering(placementId) }
+  removeEmptyRow(placementId: string) { return this.raw.removeEmptyRow(placementId) }
+  restoreRemovedRow(row: RemovedRow) { return this.raw.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). A paste

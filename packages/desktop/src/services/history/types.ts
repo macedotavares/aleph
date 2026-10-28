@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange } from '@aleph/shared'
+import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, GraphPosition, DateRepeatChange, RemovedRow } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -50,6 +50,9 @@ export type Command =
       blockType?: string | null
     }
   | { kind: 'trashBlock'; blockId: string }
+  // An empty row the caret left, gone for good (it held nothing for the
+  // Trash to keep): undo makes it again as it was; redo takes it again.
+  | { kind: 'removeEmptyRow'; removed: RemovedRow }
   // A block brought back from the Trash view (TV1): undo puts it back in the trash.
   | { kind: 'restoreFromTrash'; blockId: string }
   | {
@@ -249,9 +252,10 @@ export type Command =
       newRefBlockId: string
       newLabel: string
     }
-  // ConvertToClone: trashes the container block and adds a placement of the
-  // referenced block. Inverse:
-  //   restoreBlock(containerBlockId)
+  // ConvertToClone: takes the container block away and adds a placement of
+  // the referenced block. Inverse:
+  //   restoreRemovedRow(removed), or restoreBlock(containerBlockId) when it
+  //     went to the trash
   //   if newPlacementWasCreated: removePlacement(newPlacementId)
   // The Library entry follows by the filing rule (O7).
   | {
@@ -261,6 +265,13 @@ export type Command =
       referencedBlockId: string
       newPlacementId: string
       newPlacementWasCreated: boolean
+      /**
+       * The container as it was, when it went for good: a row that held
+       * nothing but its link (your answer of 2026-10-28). Null when it went
+       * to the trash; left out until the main process answers an edit made
+       * at the key.
+       */
+      removed?: RemovedRow | null
     }
   | {
       kind: 'linkUnlinkedMention'

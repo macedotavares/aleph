@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -168,7 +168,7 @@ export interface LocalDataService {
     referencedBlockId: string,
     /** A reference placement unless false; the undo of a wrapper says which the place was. */
     asReference?: boolean,
-  ): Promise<BlockWithPlacement>
+  ): Promise<ConvertedToClone>
   reifyPlacementToWrapper(placementId: string): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
   addTag(blockId: string, tag: string): Promise<AddedTag>
@@ -250,6 +250,10 @@ export interface LocalDataService {
   removePlacement(placementId: string): Promise<void>
   /** Delete one rendering: detach it, or trash the node when it was the last place. */
   deleteRendering(placementId: string): Promise<DeletedRendering>
+  /** An empty row the caret left: gone for good when it holds nothing, otherwise as a Delete takes it. */
+  removeEmptyRow(placementId: string): Promise<RemovedEmptyRow>
+  /** A row taken away for good, made again as it was: an undo's. */
+  restoreRemovedRow(row: RemovedRow): Promise<void>
   /** Delete a top-level Library row, leaving plain text where it was used. */
   dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode>
   undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
@@ -535,6 +539,8 @@ class ElectronLocalDataService implements LocalDataService {
   trashBlock(blockId: string) { return ipc.trashBlock(blockId) }
   removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
   deleteRendering(placementId: string) { return ipc.deleteRendering(placementId) }
+  removeEmptyRow(placementId: string) { return ipc.removeEmptyRow(placementId) }
+  restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string) { return ipc.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return ipc.undissolveLibraryNode(receipt) }
   copyRows(request: CopyRowsRequest) { return ipc.copyRowsSync(request) }

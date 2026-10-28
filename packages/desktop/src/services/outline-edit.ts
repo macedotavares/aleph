@@ -67,10 +67,13 @@ export function editAtKey(made: AtKey): boolean {
   for (const op of edit.ops) if (op.kind === 'text') historyStore.rebaseText(op.blockId, op.content)
   send(edit, seq, made.bellBlockId ?? made.primaryBlockId, (answer) => {
     // What only the main process knew goes into the step: a tick's mapped
-    // fields as they were (T9), which its undo puts back.
+    // fields as they were (T9), and a wrapper gone for good as it was,
+    // which their undo puts back.
     answer.receipts.forEach((receipt, i) => {
       const command = step?.commands[i]
-      if (receipt !== null && command?.kind === 'setTaskState' && receipt.fields.length > 0) command.fields = receipt.fields
+      if (receipt === null) return
+      if (command?.kind === 'setTaskState' && 'fields' in receipt && receipt.fields.length > 0) command.fields = receipt.fields
+      if (command?.kind === 'convertToClone' && 'placement' in receipt) command.removed = receipt
     })
   }, () => {
     if (step !== null) historyStore.dropStep(step)

@@ -271,6 +271,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
     },
   },
   delete_rendering: placed('placementId'),
+  remove_empty_row: placed('placementId'),
   dissolve_library_node: on('blockId'),
   undissolve_library_node: RECEIPT,
   paste_rows: { target: (_x, r) => madeRows(r) },
@@ -294,6 +295,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- trash ----------------------------------------------------------------
   trash_block: on('blockId'),
   restore_block: on('blockId'),
+  restore_removed_row: { target: x => ({ block: str(field(field(x['row'], 'block'), 'id')) }) },
   delete_for_good: about(x => ({ ids: x['ids'] })),
   empty_trash: about(() => ({})),
   is_block_trashed: READ,

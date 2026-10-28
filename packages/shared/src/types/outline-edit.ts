@@ -6,7 +6,7 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
 
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {
@@ -125,7 +125,8 @@ export interface NoteOp {
 /**
  * A wrapper left with no rows of its own back to a clone of its node
  * (`convertToClone`): a placement of the node, `newPlacementId`, made at
- * `at` in the wrapper's slot, and the wrapper to the trash. The window shows
+ * `at` in the wrapper's slot, and the wrapper gone for good, or to the trash
+ * when it holds more than its link (`RemovedRow`). The window shows
  * the node's row as the main process read it ahead (`preview_outline_edit`).
  */
 export interface UnwrapOp {
@@ -142,10 +143,10 @@ export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp 
 /**
  * What the main process answers an edit with: for each op, in order, what
  * its undo needs that only the main process knows (a tick's mapped fields,
- * T9), or null.
+ * T9; an unwrapped wrapper gone for good), or null.
  */
 export interface OutlineEditAnswer {
-  receipts: Array<TaskStateChange | null>
+  receipts: Array<TaskStateChange | RemovedRow | null>
 }
 
 /** One gesture's ops, applied in order and as one. */

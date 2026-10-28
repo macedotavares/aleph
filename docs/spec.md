@@ -1919,9 +1919,11 @@ drawer of its own (written outside Aleph, or by an older build) turns at
 load, through the same checks, when nothing else is on it and nothing links
 to it; the save after the load writes it as a placement line. Such a row stands for its node: hoisting it opens the node's page, and a
 hoist before the row loses focus converts it then, as the blur would. It stays a row holding the link when the target is a
-calendar day, the row has a note or children, it is a task, its parent
-already holds the node, it sits at the Library's top level, or it sits under
-Properties.
+calendar day, the row has a note, a tag, a field or children, it is a task,
+its parent already holds the node, it sits at the Library's top level, or it
+sits under Properties. The row the clone replaces goes for good, and leaves
+nothing in the Trash; an undo makes it again as it was. One something links
+to goes to the trash, where an undo finds it (2026-10-28).
 
 ### 7.3 Leaving the Library
 
@@ -2051,7 +2053,11 @@ clone reaches its other places.
 
 A deleted block goes to the trash, a table in the index, and leaves the org
 file at the next write for the trash file, `.aleph/trash.org`. Recovery is
-undo, and the Trash. A link to a trashed node is struck through in subdued
+undo, and the Trash. The Trash holds what you deleted: a row Aleph takes
+away by itself as it tidies the outline (a lone mention swapped for its
+clone, an empty row the caret leaves, an emptied wrapper folded back) goes
+for good when it holds nothing more, and its undo makes it again (§7.2,
+§8.2; your answer of 2026-10-28). A link to a trashed node is struck through in subdued
 ink and goes nowhere.
 
 **The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section
@@ -2127,8 +2133,10 @@ empty to begin with, and has no tags, no children, no note and no other
 rendering. It goes through the same rule as a delete, so a node that lives
 on elsewhere only loses that placement. Rows with children, tags or a note
 stay, and so do search nodes and anchors; a top-level Library row goes only
-when it is an orphan. Backspace on an empty row removes it the same way and
-puts the caret at the end of the row above. A property value left empty
+when it is an orphan. An empty row that holds nothing else and has one place
+goes for good, and leaves nothing in the Trash; an undo makes it again
+(2026-10-28). Backspace on an empty row removes it as a delete does, to the
+trash, and puts the caret at the end of the row above. A property value left empty
 removes the value.
 
 A blank row a step created and nobody used goes with that step's undo, so
@@ -2753,7 +2761,8 @@ way no frame shows a row in two places, in none, or its text twice
 5. This block's children move to the end of the row above's, which opens to
    show them, in the frame the rows close up; the two notes join with a
    blank line.
-6. This block goes to the trash. An emptied wrapper folds back into a clone.
+6. This block goes to the trash. An emptied wrapper folds back into a clone,
+   the wrapper gone for good (§8.1).
 7. One undo step.
 
 Delete at the end of a row merges the next visible row into it, the mirror of

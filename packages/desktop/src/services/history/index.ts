@@ -18,6 +18,7 @@ export {
   setRawForRecord,
   recordMovePlacement,
   recordDeleteRendering,
+  recordRemoveEmptyRow,
   recordDissolveLibraryNode,
   recordDeleteTag,
   recordReplaceTag,

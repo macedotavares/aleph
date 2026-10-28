@@ -109,6 +109,10 @@ export function touchedBy(commands: readonly Command[]): Touched {
         placements.add(c.containerPlacementId)
         placements.add(c.newPlacementId)
         break
+      case 'removeEmptyRow':
+        blocks.add(c.removed.block.id)
+        placements.add(c.removed.placement.id)
+        break
       case 'reifyPlacementToWrapper':
         placements.add(c.placementId)
         blocks.add(c.wrapperBlockId)

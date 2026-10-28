@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import type { BlockWithPlacement, CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineEditAnswer, OutlineOp, ReifyOp, RestoreOp, TaskOp, TaskStateChange, TextOp, TrashOp, UnwrapOp } from '@aleph/shared'
+import type { BlockWithPlacement, CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineEditAnswer, OutlineOp, ReifyOp, RemovedRow, RestoreOp, TaskOp, TaskStateChange, TextOp, TrashOp, UnwrapOp } from '@aleph/shared'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
@@ -44,8 +44,9 @@ export function previewOutlineEdit(ctx: Ctx, edit: OutlineEdit, parentIds: Array
 }
 
 /** One op, written; what its undo needs that only the main process knows, or null. */
-function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | null {
+function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | RemovedRow | null {
   if (op.kind === 'task') return applyTask(ctx, op)
+  if (op.kind === 'unwrap') return applyUnwrap(ctx, op)
   applyWrite(ctx, op)
   return null
 }
@@ -61,7 +62,7 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   return change
 }
 
-function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp>): void {
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp>): void {
   switch (op.kind) {
     case 'move':
       return applyMove(ctx, op)
@@ -77,12 +78,11 @@ function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp>): void {
       return applyNote(ctx, op)
     case 'restore':
       return applyRestore(ctx, op)
-    case 'unwrap':
-      return applyUnwrap(ctx, op)
   }
 }
 
-function applyUnwrap(ctx: Ctx, op: UnwrapOp): void {
+/** The wrapper back to a clone of its node; the wrapper as it was when it went for good, which its undo makes again. */
+function applyUnwrap(ctx: Ctx, op: UnwrapOp): RemovedRow | null {
   const at = ctx.db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck().get(op.placementId) as string | undefined
   const left = ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(op.wrapperId) as number
   if (at !== op.wrapperId || left > 0) throw AppError.invalidInput(`The wrapper changed since the edit was made: ${op.placementId}`)
@@ -90,6 +90,7 @@ function applyUnwrap(ctx: Ctx, op: UnwrapOp): void {
   if (made.placement.id !== op.newPlacementId || made.block.id !== op.canonicalId) {
     throw AppError.invalidInput(`The wrapper became another clone than the edit made: ${op.placementId}`)
   }
+  return made.removed
 }
 
 function applyRestore(ctx: Ctx, op: RestoreOp): void {

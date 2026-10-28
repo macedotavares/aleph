@@ -788,6 +788,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':
       return cmd.containerBlockId
+    case 'removeEmptyRow':
+      return cmd.removed.block.id
     case 'reifyPlacementToWrapper':
       return cmd.wrapperBlockId
   }
@@ -1161,8 +1163,10 @@ async function applyCommand(
     }
     case 'convertToClone': {
       if (dir === 'undo') {
-        // Restore the trashed container, then peel off the placements we created.
-        await svc.restoreBlock(cmd.containerBlockId)
+        // The container made again as it was, or brought back from the
+        // trash, then the placements we created peeled off.
+        if (cmd.removed != null) await svc.restoreRemovedRow(cmd.removed)
+        else await svc.restoreBlock(cmd.containerBlockId)
         if (cmd.newPlacementWasCreated) {
           try { await svc.removePlacement(cmd.newPlacementId) } catch {}
         }
@@ -1171,6 +1175,16 @@ async function applyCommand(
         // one; the next undo peels off whichever it is.
         const result = await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId)
         cmd.newPlacementId = result.placement.id
+        cmd.removed = result.removed
+      }
+      return
+    }
+    case 'removeEmptyRow': {
+      if (dir === 'undo') {
+        await svc.restoreRemovedRow(cmd.removed)
+      } else {
+        // Taken again; should it hold more by now, it goes as a Delete does.
+        await svc.removeEmptyRow(cmd.removed.placement.id)
       }
       return
     }

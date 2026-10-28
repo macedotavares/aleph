@@ -730,6 +730,27 @@ export type DeletedRendering =
   | { kind: 'detached'; isReference: boolean; unpinned: { placementId: string; position: string } | null }
   | { kind: 'trashed' }
 
+/**
+ * A row Aleph took away for good as it tidied the outline: one swapped for
+ * the node its one link names (`convertToClone`), or an empty row the caret
+ * left. Such a row holds its text and its one place, and nothing else, so it
+ * leaves nothing for the Trash to keep; this is all an undo needs to make it
+ * again as it was (your answer of 2026-10-28: the Trash lists what you
+ * deleted).
+ */
+export interface RemovedRow {
+  block: { id: string; content: string; type: ContentKind | null; createdAt: number; updatedAt: number }
+  placement: { id: string; parentId: string | null; position: string; createdAt: number; isReference: boolean }
+}
+
+/** A row swapped for its node: the node's new placement, and the row when it went for good (null: it went to the trash). */
+export interface ConvertedToClone extends BlockWithPlacement {
+  removed: RemovedRow | null
+}
+
+/** What taking an empty row away did: the row gone for good, or a delete as `DeletedRendering` says. */
+export type RemovedEmptyRow = { kind: 'removed'; row: RemovedRow } | DeletedRendering
+
 /** What deleting a Library row would touch: the counts its warning gives. */
 export interface LibraryNodeUsage {
   /** Places outside the Library, each left with a plain copy. */

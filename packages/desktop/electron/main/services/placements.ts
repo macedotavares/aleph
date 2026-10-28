@@ -29,11 +29,14 @@ import type {
   BlockWithPlacement,
   ChildPlace,
   ClonedInEntry,
+  ContentKind,
+  ConvertedToClone,
   InverseRelation,
   ListWindow,
   Placement,
   PropertyReferenceGroup,
   ReferenceEntry,
+  RemovedRow,
   RowFacts,
   UnlinkedMentions,
 } from '@aleph/shared'
@@ -1143,6 +1146,17 @@ export function cloneTarget(
   if (containerTask !== undefined && containerTask[0] !== null) {
     throw AppError.invalidInput('a task stays a block of its own')
   }
+  // And so does a row with a tag or a field: "#colega @Anwar" carries more
+  // than its link, which the conversion would take away with the row.
+  const containerCarries = pluckGet<number>(
+    ctx,
+    'SELECT EXISTS (SELECT 1 FROM block_tags WHERE block_id = ?) OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = ?)',
+    containerBlockId,
+    containerBlockId,
+  )
+  if (containerCarries === 1) {
+    throw AppError.invalidInput('a row with a tag or a field stays a block of its own')
+  }
 
   // 1e. A mention of the row's own ancestor, the parent it sits under
   // included, would place that block inside itself: cut off from every
@@ -1213,6 +1227,66 @@ export function keepingOwnWrappers<T>(ctx: Ctx, fn: () => T): T {
   }
 }
 
+/**
+ * The row at a placement, when it holds nothing but its text and that one
+ * place: no note, task, tag, field, view, query, other names or clipping,
+ * no row under it and no other place, and nothing links to it or names it
+ * in a field. Such a row leaves nothing for the Trash to keep when Aleph
+ * takes it away as it tidies the outline; anything more goes to the trash.
+ */
+const BARE_ROW_SQL = `
+  SELECT b.id, b.content, b.type, b.created_at, b.updated_at, p.parent_id, p.position, p.created_at, p.is_reference
+    FROM placements p JOIN blocks b ON b.id = p.block_id
+   WHERE p.id = ?
+     AND b.kind IS NULL AND b.template_tag IS NULL AND b.template_source_id IS NULL
+     AND b.note = '' AND b.task_state IS NULL AND b.closed_at IS NULL AND b.planning IS NULL
+     AND b.code_header IS NULL AND b.aliases IS NULL AND b.last_repeat IS NULL
+     AND b.clip_place IS NULL AND b.clip_document IS NULL
+     AND b.id NOT IN (SELECT block_id FROM trash)
+     AND NOT EXISTS (SELECT 1 FROM placements o WHERE o.block_id = b.id AND o.id != p.id)
+     AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_views WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_search_queries WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_trails WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM asset_widths WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM property_definitions WHERE id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_links WHERE target = b.id)`
+
+export function bareRow(ctx: Ctx, placementId: string): RemovedRow | null {
+  const row = statement(ctx.db, BARE_ROW_SQL, { raw: true }).get(placementId) as
+    | [string, string, ContentKind | null, number, number, string | null, string, number, number]
+    | undefined
+  if (row === undefined) return null
+  return {
+    block: { id: row[0], content: row[1], type: row[2], createdAt: row[3], updatedAt: row[4] },
+    placement: { id: placementId, parentId: row[5], position: row[6], createdAt: row[7], isReference: row[8] !== 0 },
+  }
+}
+
+/** A row `bareRow` read, gone for good: its place, then the row. */
+export function removeForGood(ctx: Ctx, row: RemovedRow): void {
+  statement(ctx.db, 'DELETE FROM placements WHERE id = ?').run(row.placement.id)
+  statement(ctx.db, 'DELETE FROM blocks WHERE id = ?').run(row.block.id)
+  ctx.requestOrgSync()
+}
+
+/** A row taken away for good, made again as it was, in its place: its undo. */
+export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
+  const { block, placement } = row
+  if (pluckGet(ctx, 'SELECT 1 FROM blocks WHERE id = ?', block.id) !== undefined) {
+    throw AppError.invalidInput(`The row is here already: ${block.id}`)
+  }
+  statement(ctx.db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+    .run(block.id, block.content, block.type, block.createdAt, block.updatedAt)
+  statement(ctx.db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(placement.id, block.id, placement.parentId, placement.position, placement.createdAt, placement.isReference ? 1 : 0)
+  ctx.requestOrgSync()
+}
+
 export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
@@ -1224,7 +1298,7 @@ export function convertToClone(
   asReference?: boolean,
   /** The new placement's id and its time, when the window made them (P4). */
   given: { placementId?: string; at?: number } = {},
-): BlockWithPlacement {
+): ConvertedToClone {
   const now = given.at ?? nowMs()
 
   // 1. Read the container placement to get parent_id, position, and container block_id.
@@ -1239,7 +1313,7 @@ export function convertToClone(
   const parentId = containerRow[0]
   const position = containerRow[1]
   const containerBlockId = containerRow[2]
-  // The container goes to the trash below, every place of it with it: one
+  // The container goes below, every place of it with it: one
   // that stands elsewhere too (a wrapper cloned, a row made one link) stays
   // as it is, where this row's gesture would change those places as well.
   if (placesOutsideLibrary(ctx.db, containerBlockId, livenessOf(ctx.db), containerPlacementId, false) > 0) {
@@ -1267,10 +1341,17 @@ export function convertToClone(
   const resolvedCreatedAt = now
   const resolvedIsReference = asReference
 
-  // 3. Trash the container block.
-  ctx.db
-    .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
-    .run(containerBlockId, now)
+  // 3. The container goes: for good when it holds nothing but its link and
+  // this place, so the Trash lists only what you deleted (your answer of
+  // 2026-10-28); to the trash otherwise, where an undo finds it.
+  const removed = bareRow(ctx, containerPlacementId)
+  if (removed !== null) {
+    removeForGood(ctx, removed)
+  } else {
+    ctx.db
+      .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+      .run(containerBlockId, now)
+  }
   // A clone of a definition landing in a tag's `Fields` binds it.
   if (parentId !== null) reconcileTagFields(ctx, parentId)
   // A new place: the rule files the block when it now has two.
@@ -1329,6 +1410,7 @@ export function convertToClone(
     isClone: isClonePlacement(ctx, newPlacementId),
     tags: [],
     ancestors: [],
+    removed,
   }
 }
 

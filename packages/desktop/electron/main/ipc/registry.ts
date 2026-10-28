@@ -40,7 +40,7 @@ import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as dateValues from '../services/date-values.js'
 import * as taskRepeat from '../services/task-repeat.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
-import { deleteRendering } from '../services/delete-rendering.js'
+import { deleteRendering, removeEmptyRow } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
 import * as globalSearch from '../services/global-search.js'
 import * as codeBlocks from '../services/code-blocks.js'
@@ -223,6 +223,7 @@ export const HANDLERS: Record<string, Handler> = {
   preview_outline_edit: (c, x) => outlineEdit.previewOutlineEdit(c, a(x, 'edit'), a(x, 'parentIds')),
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
+  remove_empty_row: (c, x) => removeEmptyRow(c, a(x, 'placementId')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
   undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). The copy is
@@ -262,6 +263,7 @@ export const HANDLERS: Record<string, Handler> = {
   // --- trash ----------------------------------------------------------------
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
   restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
+  restore_removed_row: (c, x) => placements.restoreRemovedRow(c, a(x, 'row')),
   // The Trash view (TV1): what the trash holds, from the index (EA4).
   read_trash_windows: (c, x) => trashView.readTrashWindows(c, a(x, 'windows')),
   delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),

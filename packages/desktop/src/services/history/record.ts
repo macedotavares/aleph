@@ -78,6 +78,22 @@ export async function recordDeleteRendering(
   await pushDeletedRendering(placementId, blockId, parentId, position, done)
 }
 
+/**
+ * An empty row the caret left, taken away, and its inverse recorded: gone
+ * for good when it holds nothing, so the Trash keeps no blank row (your
+ * answer of 2026-10-28); otherwise as a Delete takes it.
+ */
+export async function recordRemoveEmptyRow(
+  placementId: string,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+): Promise<void> {
+  const done = await svc().removeEmptyRow(placementId)
+  if (done.kind === 'removed') historyStore.run({ kind: 'removeEmptyRow', removed: done.row }, blockId)
+  else await pushDeletedRendering(placementId, blockId, parentId, position, done)
+}
+
 /** The command a Delete that already ran leaves, as one step. */
 async function pushDeletedRendering(
   placementId: string,
@@ -356,6 +372,7 @@ export async function recordConvertToClone(
     referencedBlockId,
     newPlacementId: result.placement.id,
     newPlacementWasCreated: true,
+    removed: result.removed,
   }, containerBlockId)
   return result.placement.id
 }

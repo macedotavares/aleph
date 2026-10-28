@@ -131,11 +131,17 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
   ctx.requestOrgSync()
 }
 
+/**
+ * Whether `blockId` is no live block: in the trash, or gone for good, as a
+ * row Aleph took away as it tidied the outline is (`removeForGood`). A row
+ * an undo or a redo takes away that way blurs on its way out, and its blur
+ * must see it gone.
+ */
 export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
   const trashed =
     (ctx.db
-      .prepare('SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)')
+      .prepare('SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?) OR NOT EXISTS(SELECT 1 FROM blocks WHERE id = ?)')
       .pluck()
-      .get(blockId) as number | undefined) ?? 0
+      .get(blockId, blockId) as number | undefined) ?? 0
   return trashed !== 0
 }

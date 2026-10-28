@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, EntriesWindowRead, ListWindow, ClearedTemplateMark, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -821,6 +821,16 @@ export async function deleteRendering(placementId: string): Promise<DeletedRende
   return invoke<DeletedRendering>('delete_rendering', { placementId })
 }
 
+/** An empty row the caret left: gone for good when it holds nothing, otherwise as a Delete takes it. */
+export async function removeEmptyRow(placementId: string): Promise<RemovedEmptyRow> {
+  return invoke<RemovedEmptyRow>('remove_empty_row', { placementId })
+}
+
+/** A row taken away for good, made again as it was: an undo's. */
+export async function restoreRemovedRow(row: RemovedRow): Promise<void> {
+  return invoke<void>('restore_removed_row', { row })
+}
+
 /** Delete a Library row, leaving plain text where it was used. */
 export async function dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode> {
   return invoke<DissolvedLibraryNode>('dissolve_library_node', { blockId })
@@ -915,8 +925,8 @@ export async function convertToClone(
   containerPlacementId: string,
   referencedBlockId: string,
   asReference?: boolean,
-): Promise<BlockWithPlacement> {
-  return invoke<BlockWithPlacement>('convert_to_clone', { containerPlacementId, referencedBlockId, asReference })
+): Promise<ConvertedToClone> {
+  return invoke<ConvertedToClone>('convert_to_clone', { containerPlacementId, referencedBlockId, asReference })
 }
 
 export async function reifyPlacementToWrapper(
