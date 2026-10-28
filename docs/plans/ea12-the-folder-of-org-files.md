@@ -137,4 +137,57 @@ At a million blocks:
 
 ### iCloud Drive
 
-To come.
+A test folder in your iCloud Drive, files of 0.8 to 2.5 KB in 256
+directories, on this Mac's connection; stopped at 50,000 at your word of
+2026-10-28, and deleted (6.4 s locally).
+
+| | 10,000 files | 50,000 files |
+|---|---|---|
+| The first upload | 15 min, about 11 files a second | 49,000 in about an hour; the last 722 still pending 50 min later |
+| iCloud's processes meanwhile | about 1.4 cores | about 1.4 cores, a tenth of a core through the tail |
+| A one-file edit reaching the cloud, at rest | 3.9 to 8.1 s | 6.1 s with the tail pending |
+
+With the folder empty, the same edit took 3.2 to 4.0 s. iCloud takes a
+fresh edit ahead of its backlog, so a save never waits behind a bulk upload.
+A month file's edit reached the cloud in 4.4 to 8.5 s at 3.3 MB and 4.1 to
+9.4 s at 9.3 MB: on this connection a save of a few MB costs nothing a page's
+doesn't.
+
+At a million blocks, per page's 310,000 files would take iCloud six hours
+or more to upload at that pace, on conversion and on every new device, with
+a tail it leaves pending; by month's 250 files take seconds.
+
+### The open's change check, from macOS's file events
+
+An open can ask macOS which files under the folder changed since the last
+event it saw (FSEvents, the history of a disk's file events). Reading every
+file's size and time costs per file. Against the 30,946 page files, after
+five edits:
+
+| Closed for | The answer |
+|---|---|
+| A moment | 0.01 s |
+| A day of this Mac's use | 1.4 to 2.2 s |
+| A week | 11 s |
+
+The answer's cost grows with everything the disk did meanwhile, whatever the
+workspace's size. Reading every file's size and time took 0.56 s for the
+30,946, about 2 to 6 s at 310,000; by month's 250 files take 0.06 s.
+
+## The choice
+
+| At a million blocks | By month | A file per page |
+|---|---|---|
+| Files | about 250 after ten years | about 310,000 |
+| A save writes | 3 to 10 MB | a few KB |
+| A save reaching iCloud | 4 to 9 s | 4 to 8 s |
+| First upload (conversion, a new device) | seconds | six hours or more, a tail left pending |
+| History, a commit adds | 1.3 to 3.4 MB, 0.1 to 0.2 s | 28 KB, 0.15 s |
+| An open's change check | 0.06 s | 2 to 6 s, or 0.01 to 11 s from file events |
+| Emacs finds every id (once) | about 80 s | about 150 s |
+| Emacs opens what you want | a month, 0.2 to 0.4 s | a page, 0.03 s |
+
+**Recommended: by month.** Its costs stay where a month of work puts them,
+at every size. Per page's lighter saves buy nothing in iCloud: a save takes
+the same 4 to 9 s in both. Its file count costs hours at a conversion and on
+a new Mac, and seconds at an open after a day away.
