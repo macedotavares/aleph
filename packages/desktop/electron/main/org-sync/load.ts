@@ -206,53 +206,15 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       insertAnchor.run(id, ANCHOR_LABELS[id] ?? '', parsedAnchorCreated.get(id) ?? anchorFallback, now)
     }
 
-    const propDefIdByBlock = loadPropertyDefinitions(db, blocks, now)
-    loadTagProperties(db, blocks, now, held)
-
-    // Preload for the property-restoration loop, which would otherwise be N+1.
-    // A definition in the trash names no field: the writer keys its rows by
-    // their own names, so a load keeps no reference into the trash (EA4).
-    const propDefIds = new Set(
-      (db.prepare('SELECT id FROM property_definitions WHERE id NOT IN (SELECT block_id FROM trash)').all() as Array<{ id: string }>).map(
-        r => r.id,
-      ),
-    )
-    const propDefNames = new Map<string, string>(
-      (
-        db
-          .prepare(
-            'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
-              'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
-          )
-          .all() as Array<{ id: string; content: string }>
-      ).map(r => [r.id, r.content]),
-    )
-    const propSlugToIds = new Map<string, string[]>()
-    for (const [id, name] of propDefNames) {
-      const slug = slugifyPropertyName(name)
-      if (slug === null) continue
-      const list = propSlugToIds.get(slug)
-      if (list) list.push(id)
-      else propSlugToIds.set(slug, [id])
-    }
-    const tagPropSet = new Set(
-      (
-        db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{
-          tag: string
-          property_id: string
-        }>
-      ).map(r => `${r.tag}|${r.property_id}`),
-    )
+    const definitions = readDefinitions(blocks)
+    writeDefinitions(db, definitions, now)
+    writeBindings(db, readBindings(blocks, held), now)
 
     const pendingExtends: PendingExtends[] = []
-    const pendingTagTasks: PropLookups['pendingTagTasks'] = []
+    const pendingTagTasks: TreeLookups['pendingTagTasks'] = []
     const pendingChildren: PendingChildren[] = []
-    loadBlockTree(db, blocks, now, {
-      propDefIds,
-      propDefNames,
-      propSlugToIds,
-      tagPropSet,
-      propDefIdByBlock,
+    writeTree(db, readTree(blocks, definitionIds(definitions)), now, {
+      ...readFieldLookups(db),
       pendingExtends,
       pendingTagTasks,
       pendingChildren,
@@ -293,35 +255,35 @@ function tableExists(db: Database, name: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// The three walks, each read whole before it writes (EA11)
+// ---------------------------------------------------------------------------
+//
+// Each walk reads the parsed headings into what it would write, touching no
+// table, then writes it. A load writes everything it read. A reload by
+// heading (./reload.ts) reads the text before and after an edit, compares
+// the two, and writes what differs through the same writers, so the two
+// can't read a heading differently.
+
+// ---------------------------------------------------------------------------
 // Pass 1 — property definitions, from the Properties anchor's direct children
 // ---------------------------------------------------------------------------
 
-/**
- * Load the definitions themselves and report which id each heading got.
- *
- * The returned map is keyed by the parsed heading OBJECT, so pass 3 can adopt
- * exactly the id used here rather than re-deriving it. A definition with no
- * `:ID:` gets a fresh uuid, and re-deriving would mint a second one — leaving
- * the definition's options parented to a block that does not exist.
- */
-function loadPropertyDefinitions(
-  db: Database,
-  blocks: OrgBlock[],
-  now: number,
-): Map<OrgBlock, string> {
-  const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?) ' +
-      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, note = excluded.note, updated_at = excluded.updated_at',
-  )
-  const insertPlacement = db.prepare(
-    'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  const insertDef = db.prepare(
-    'INSERT OR REPLACE INTO property_definitions ' +
-      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, part_of, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  )
+/** A definition heading, with the id and the place pass 1 gives it. */
+export interface DefinitionHeading {
+  heading: OrgBlock
+  /**
+   * The heading's id, or a fresh one. Pass 3 adopts exactly this id, keyed
+   * by the heading object, rather than re-deriving it: a definition with no
+   * `:ID:` would otherwise get a second one, leaving its options parented to
+   * a block that does not exist.
+   */
+  id: string
+  position: string
+}
 
-  const defIdByBlock = new Map<OrgBlock, string>()
+/** The definitions: the Properties anchor's direct children. */
+export function readDefinitions(blocks: readonly OrgBlock[]): DefinitionHeading[] {
+  const out: DefinitionHeading[] = []
   let propertiesLevel: number | null = null
   // Counts across the WHOLE file, and is not reset by a second Properties
   // section — matching the original.
@@ -342,8 +304,39 @@ function loadPropertyDefinitions(
     // Deeper descendants are skipped but do NOT close the section.
     if (block.level !== propertiesLevel + 1) continue
 
-    const defId = block.id ?? randomUUID()
+    out.push({ heading: block, id: block.id ?? randomUUID(), position: indexToKey(positionCounter) })
+    positionCounter += 1
+  }
+  return out
+}
+
+/** Definition heading -> the id pass 1 gave it, for the tree walk. */
+export function definitionIds(definitions: readonly DefinitionHeading[]): Map<OrgBlock, string> {
+  return new Map(definitions.map(d => [d.heading, d.id]))
+}
+
+/** Write each definition: its block, its place under the anchor, and its row. */
+export function writeDefinitions(db: Database, definitions: readonly DefinitionHeading[], now: number, scope: TreeScope = EVERYTHING): void {
+  const insertBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, note = excluded.note, updated_at = excluded.updated_at',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const insertDef = db.prepare(
+    'INSERT OR REPLACE INTO property_definitions ' +
+      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, part_of, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+
+  const places = scope.places(PROPERTIES_BLOCK_ID)
+  for (const { heading: block, id: defId, position } of definitions) {
+    const own = scope.own(defId)
     const createdAt = block.createdAt ?? now
+    const updatedAt = block.updatedAt ?? createdAt
+    if (own) insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
+    if (places) insertPlacement.run(scope.placementId(defId, PROPERTIES_BLOCK_ID), defId, PROPERTIES_BLOCK_ID, position, now)
+    if (!own) continue
     // Absent :TYPE: means text; absent :MULTI: means TRUE. Note the asymmetry:
     // a present :MULTI: is true only for the literal string "true". A type
     // this build doesn't know (a typo in Emacs) is kept as written, and the
@@ -357,28 +350,24 @@ function loadPropertyDefinitions(
     // the one that accepts what the user types.
     const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
     const suggestSaved = block.propSuggest ?? true
-
-    const updatedAt = block.updatedAt ?? createdAt
-    insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
-    insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
     // Its default (FD4), as the drawer holds it.
     insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, block.propInverse, block.propPartOf ? 1 : 0, createdAt, updatedAt)
-    defIdByBlock.set(block, defId)
-    positionCounter += 1
   }
-
-  return defIdByBlock
 }
 
 // ---------------------------------------------------------------------------
 // Pass 2 — tag -> property bindings, in four accepted encodings
 // ---------------------------------------------------------------------------
 
-function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashed: ReadonlySet<string>): void {
-  const insertTagProp = db.prepare(
-    'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
-  )
-  const requiredByTag: Array<[string, string]> = []
+/** The tags' bindings, by the tag's name, in each tag's order. */
+export interface TagBindings {
+  bindings: Array<{ tag: string; propertyId: string; position: number }>
+  /** A tag's `:REQUIRED:` entries, each a field's drawer key. */
+  required: Array<[string, string]>
+}
+
+export function readBindings(blocks: readonly OrgBlock[], trashed: ReadonlySet<string>): TagBindings {
+  const read: TagBindings = { bindings: [], required: [] }
   let tagsLevel: number | null = null
   let currentTag: string | null = null
   let position = 0
@@ -416,7 +405,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashe
         position = 0
         // `:REQUIRED:` rides on the container: the flag is per-(tag,
         // property), and the binding row below has no drawer to carry it.
-        for (const id of block.requiredIds) requiredByTag.push([currentTag, id])
+        for (const id of block.requiredIds) read.required.push([currentTag, id])
         continue
       }
       inFields = false
@@ -428,11 +417,22 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashe
     if (inFields && block.level === tagsLevel + 3 && currentTag !== null) {
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null && !trashed.has(sole.uuid)) {
-        insertTagProp.run(currentTag, sole.uuid, position, now)
+        read.bindings.push({ tag: currentTag, propertyId: sole.uuid, position })
         position += 1
       }
     }
     // Deeper levels are ignored.
+  }
+  return read
+}
+
+/** Write the bindings, of the tags `only` names when given (a reload's). */
+export function writeBindings(db: Database, read: TagBindings, now: number, only?: ReadonlySet<string>): void {
+  const insertTagProp = db.prepare(
+    'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
+  )
+  for (const b of read.bindings) {
+    if (only === undefined || only.has(b.tag)) insertTagProp.run(b.tag, b.propertyId, b.position, now)
   }
 
   // Applied after the walk: the rows have to exist before they can be
@@ -449,7 +449,8 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashe
   const setRequired = db.prepare(
     'UPDATE tag_properties SET required = 1 WHERE tag = ? AND property_id = ?',
   )
-  for (const [tag, entry] of requiredByTag) {
+  for (const [tag, entry] of read.required) {
+    if (only !== undefined && !only.has(tag)) continue
     const id = resolveDrawerKey(entry, defIds, slugToIds)
     if (id !== null) setRequired.run(tag, id)
   }
@@ -459,13 +460,15 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number, trashe
 // Pass 3 — the block tree
 // ---------------------------------------------------------------------------
 
-interface PropLookups {
+/** What resolves a drawer key to a field, read from the definitions and bindings. */
+export interface FieldLookups {
   propDefIds: Set<string>
   propDefNames: Map<string, string>
   propSlugToIds: Map<string, string[]>
   tagPropSet: Set<string>
-  /** Definition heading -> the id pass 1 gave it. See {@link loadPropertyDefinitions}. */
-  propDefIdByBlock: Map<OrgBlock, string>
+}
+
+interface TreeLookups extends FieldLookups {
   /**
    * Filled by the tree pass: each tag heading's `:EXTENDS:` names, in file
    * order, for the repair passes to resolve once every tag is in.
@@ -477,53 +480,80 @@ interface PropLookups {
   pendingChildren: PendingChildren[]
 }
 
-function loadBlockTree(
-  db: Database,
-  blocks: OrgBlock[],
-  now: number,
-  lookups: PropLookups,
-): void {
-  const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
-      'ON CONFLICT(id) DO UPDATE SET ' +
-      'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
-      'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
-      'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
-      'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
-      'updated_at = excluded.updated_at',
+/**
+ * The definitions and the bindings, as a drawer key resolves against them.
+ * Read once for the tree pass, which would otherwise be N+1. A definition in
+ * the trash names no field: the writer keys its rows by their own names, so a
+ * load keeps no reference into the trash (EA4).
+ */
+export function readFieldLookups(db: Database): FieldLookups {
+  const propDefIds = new Set(
+    (db.prepare('SELECT id FROM property_definitions WHERE id NOT IN (SELECT block_id FROM trash)').all() as Array<{ id: string }>).map(
+      r => r.id,
+    ),
   )
-  const insertSearchQuery = db.prepare(
-    'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
+  const propDefNames = new Map<string, string>(
+    (
+      db
+        .prepare(
+          'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
+            'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
+        )
+        .all() as Array<{ id: string; content: string }>
+    ).map(r => [r.id, r.content]),
   )
-  const insertTag = db.prepare(
-    'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
+  const propSlugToIds = new Map<string, string[]>()
+  for (const [id, name] of propDefNames) {
+    const slug = slugifyPropertyName(name)
+    if (slug === null) continue
+    const list = propSlugToIds.get(slug)
+    if (list) list.push(id)
+    else propSlugToIds.set(slug, [id])
+  }
+  const tagPropSet = new Set(
+    (
+      db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{
+        tag: string
+        property_id: string
+      }>
+    ).map(r => `${r.tag}|${r.property_id}`),
   )
-  const insertPlacement = db.prepare(
-    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  const insertClonePlacement = db.prepare(
-    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
-  )
-  const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
-  const insertTagClippings = db.prepare('INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
-  const insertProp = db.prepare(
-    'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-  )
-  const findProp = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
-  const hasFieldRow = db.prepare('SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
-  const insertHidden = db.prepare(
-    'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
-  )
-  const insertValueBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-  )
-  const insertValue = db.prepare(
-    'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
-  )
+  return { propDefIds, propDefNames, propSlugToIds, tagPropSet }
+}
 
+/** A heading of the tree pass, as it will be written. */
+export interface TreeBlock {
+  kind: 'block'
+  /** The heading's id, or a fresh one: a heading with none, or a copy of one already read. */
+  id: string
+  minted: boolean
+  heading: OrgBlock
+  /** Null at the top level. */
+  parentId: string | null
+  /** Its place under its parent; null at the top level, and for a value's heading, which has none. */
+  position: string | null
+  /** A value's heading (FD5): the value's block, with no place in the outline. */
+  valueHeading: boolean
+  /** Its own date when it is a year, month or day of the calendar. */
+  ownDate: number | null
+  /** The date of the calendar block above it, for a row the file gives no :CREATED:. */
+  dateAbove: number | null
+}
+
+/** A placement line: another block's place under the heading above. */
+export interface TreeLink {
+  kind: 'link'
+  target: string
+  parentId: string
+  position: string
+  reference: boolean
+}
+
+export type TreeStep = TreeBlock | TreeLink
+
+/** Every heading of the tree pass, in file order, as it will be written. */
+export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMap<OrgBlock, string>): TreeStep[] {
+  const steps: TreeStep[] = []
   const parentStack: Array<[number, string]> = []
   const siblingIndex = new Map<string, number>()
   let skipChildrenLevel: number | null = null
@@ -572,7 +602,7 @@ function loadBlockTree(
     }
     return calendarDate.get(blockId) ?? null
   }
-  const dateAbove = (): number | null => {
+  const dateAboveStack = (): number | null => {
     for (let i = parentStack.length - 1; i >= 0; i--) {
       const date = calendarDate.get(parentStack[i]![1])
       if (date !== undefined) return date
@@ -597,7 +627,7 @@ function loadBlockTree(
     // it a second placement and make the serializer treat it as a clone. It
     // still goes on the parent stack, so its options find their parent.
     if (propertiesSubtreeLevel !== null && block.level === propertiesSubtreeLevel + 1) {
-      const defId = lookups.propDefIdByBlock.get(block)
+      const defId = definitionIdOf.get(block)
       while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
         parentStack.pop()
       }
@@ -638,14 +668,7 @@ function loadBlockTree(
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null) {
         if (parentId !== null) {
-          insertClonePlacement.run(
-            randomUUID(),
-            sole.uuid,
-            parentId,
-            nextPosition(parentId),
-            now,
-            sole.isReference ? 1 : 0,
-          )
+          steps.push({ kind: 'link', target: sole.uuid, parentId, position: nextPosition(parentId), reference: sole.isReference })
         }
         // Not pushed onto the parent stack: a clone link has no children.
         // At level 1 there is no parent, so the heading produces nothing.
@@ -655,78 +678,164 @@ function loadBlockTree(
 
     // A heading with no :ID: (typed in Emacs) gets a fresh one, which the
     // next save writes.
-    const blockId = block.id !== null && !seenIds.has(block.id) ? block.id : randomUUID()
+    const minted = block.id === null || seenIds.has(block.id)
+    const blockId = minted ? randomUUID() : block.id!
     seenIds.add(blockId)
     const ownDate = calendarDateOf(blockId, parentId, block.content)
-    const blockCreatedAt = block.createdAt ?? ownDate ?? dateAbove() ?? now
-    const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
 
     // A value's heading (FD5, docs/plans/fields.md): the value's block, named
     // by its holder's drawer line, with no place in the outline; its
     // children are its own. The kind is the file's alone.
-    const isValueHeading = block.kind === VALUE_HEADING_KIND && parentId !== null
-    insertBlock.run(
-      blockId,
-      block.content,
-      isValueHeading ? null : block.kind,
-      block.templateTag,
-      block.templateSourceId,
-      block.note,
-      block.task,
-      // A done time belongs to a done task (O8b): one left on anything else
-      // (Emacs unticked it and kept the line, say) is not kept.
-      block.task === 'done' ? block.closedAt : null,
-      block.planning,
-      block.lastRepeat,
-      // A code block's header (C3); the parser reads one under no other kind.
-      block.codeHeader,
-      // A clipping's place (MD2); the parser reads one under no other kind.
-      block.clipPlace,
-      // The PDF it came from, or the document the heading names (MD2b).
-      block.clipDocument,
-      // Its other names (docs/plans/other-names.md). A tag's name is schema
-      // and a calendar block's its date: theirs are dropped, and the next
-      // save leaves them out.
-      parentId === TAGS_BLOCK_ID || ownDate !== null
-        ? null
-        : namesColumn(normalizeNames(block.aliases, blockLabel(block.content, block.kind))),
-      blockCreatedAt,
-      blockUpdatedAt,
-    )
+    const valueHeading = block.kind === VALUE_HEADING_KIND && parentId !== null
+    steps.push({
+      kind: 'block',
+      id: blockId,
+      minted,
+      heading: block,
+      parentId,
+      position: parentId !== null && !valueHeading ? nextPosition(parentId) : null,
+      valueHeading,
+      ownDate,
+      dateAbove: dateAboveStack(),
+    })
 
-    if (block.kind === 'search' && block.queryJson !== null) {
-      insertSearchQuery.run(blockId, block.queryJson, now)
+    parentStack.push([block.level, blockId])
+
+    // The Properties anchor's direct children are owned by pass 1; the walk
+    // enters the subtree anyway to pick up the options below them.
+    if (isPropertiesAnchor) propertiesSubtreeLevel = block.level
+  }
+  return steps
+}
+
+/**
+ * Which of a tree's rows a write makes: a heading's own rows (its block,
+ * query, trail, tags, a tag's settings, its fields, hidden fields and view)
+ * and the places under a parent. A load writes all of them.
+ */
+export interface TreeScope {
+  own(id: string): boolean
+  places(parentId: string): boolean
+  /** The id a place takes: a load mints one, a reload keeps the one it had (LR1). */
+  placementId(blockId: string, parentId: string): string
+}
+
+const EVERYTHING: TreeScope = { own: () => true, places: () => true, placementId: () => randomUUID() }
+
+export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
+  const insertBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET ' +
+      'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
+      'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
+      'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
+      'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
+      'updated_at = excluded.updated_at',
+  )
+  const insertSearchQuery = db.prepare(
+    'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
+  )
+  const insertTag = db.prepare(
+    'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const insertClonePlacement = db.prepare(
+    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+  const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
+  const insertTagClippings = db.prepare('INSERT OR IGNORE INTO tag_clippings (tag_id) VALUES (?)')
+  const insertProp = db.prepare(
+    'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+  const findProp = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
+  const hasFieldRow = db.prepare('SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
+  const insertHidden = db.prepare(
+    'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
+  )
+  const insertValueBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  )
+  const insertValue = db.prepare(
+    'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+  )
+
+  for (const step of steps) {
+    if (step.kind === 'link') {
+      if (scope.places(step.parentId)) {
+        insertClonePlacement.run(scope.placementId(step.target, step.parentId), step.target, step.parentId, step.position, now, step.reference ? 1 : 0)
+      }
+      continue
     }
-    // A trail's question (TQ3), from its drawer.
-    if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, now)
+    const { id: blockId, heading: block, parentId } = step
+    const own = scope.own(blockId)
+    const blockCreatedAt = block.createdAt ?? step.ownDate ?? step.dateAbove ?? now
+    const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
 
-    for (const tag of block.tags) insertTag.run(blockId, tag, now)
+    if (own) {
+      insertBlock.run(
+        blockId,
+        block.content,
+        step.valueHeading ? null : block.kind,
+        block.templateTag,
+        block.templateSourceId,
+        block.note,
+        block.task,
+        // A done time belongs to a done task (O8b): one left on anything else
+        // (Emacs unticked it and kept the line, say) is not kept.
+        block.task === 'done' ? block.closedAt : null,
+        block.planning,
+        block.lastRepeat,
+        // A code block's header (C3); the parser reads one under no other kind.
+        block.codeHeader,
+        // A clipping's place (MD2); the parser reads one under no other kind.
+        block.clipPlace,
+        // The PDF it came from, or the document the heading names (MD2b).
+        block.clipDocument,
+        // Its other names (docs/plans/other-names.md). A tag's name is schema
+        // and a calendar block's its date: theirs are dropped, and the next
+        // save leaves them out.
+        parentId === TAGS_BLOCK_ID || step.ownDate !== null
+          ? null
+          : namesColumn(normalizeNames(block.aliases, blockLabel(block.content, block.kind))),
+        blockCreatedAt,
+        blockUpdatedAt,
+      )
 
-    if (parentId !== null && !isValueHeading) {
-      insertPlacement.run(randomUUID(), blockId, parentId, nextPosition(parentId), now)
+      if (block.kind === 'search' && block.queryJson !== null) {
+        insertSearchQuery.run(blockId, block.queryJson, now)
+      }
+      // A trail's question (TQ3), from its drawer.
+      if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, now)
+
+      for (const tag of block.tags) insertTag.run(blockId, tag, now)
+    }
+
+    if (step.position !== null && parentId !== null && scope.places(parentId)) {
+      insertPlacement.run(scope.placementId(blockId, parentId), blockId, parentId, step.position, now)
+    }
+    if (!own) continue
+
+    if (parentId !== null && !step.valueHeading && parentId === TAGS_BLOCK_ID) {
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
       // under Tags when it is one of the twelve names. Anything else reads as
       // unset, and the repair pass assigns one the next save writes.
-      if (parentId === TAGS_BLOCK_ID && isTagColorName(block.color)) {
-        insertTagColor.run(blockId, block.color)
-      }
+      if (isTagColorName(block.color)) insertTagColor.run(blockId, block.color)
       // The tags it extends (docs/plans/t7-tag-inheritance.md), kept on a
       // block directly under Tags and resolved once every tag is read.
-      if (parentId === TAGS_BLOCK_ID && block.extends.length > 0) {
-        lookups.pendingExtends.push({ tagId: blockId, names: block.extends })
-      }
+      if (block.extends.length > 0) lookups.pendingExtends.push({ tagId: blockId, names: block.extends })
       // Its task setting (docs/plans/t9-tag-driven-tasks.md), kept on a
       // block directly under Tags.
-      if (parentId === TAGS_BLOCK_ID && block.tagTask !== null) {
-        lookups.pendingTagTasks.push({ tagId: blockId, task: block.tagTask })
-      }
+      if (block.tagTask !== null) lookups.pendingTagTasks.push({ tagId: blockId, task: block.tagTask })
       // Whether it joins every new clipping (Settings › PDFs), kept on a
       // block directly under Tags.
-      if (parentId === TAGS_BLOCK_ID && block.tagClippings) insertTagClippings.run(blockId)
+      if (block.tagClippings) insertTagClippings.run(blockId)
       // The tag its blocks' new children take, by name, resolved after.
-      if (parentId === TAGS_BLOCK_ID && block.tagChildren !== null) {
-        lookups.pendingChildren.push({ tagId: blockId, name: block.tagChildren })
-      }
+      if (block.tagChildren !== null) lookups.pendingChildren.push({ tagId: blockId, name: block.tagChildren })
     }
 
     // Group drawer values by key: Aleph writes one line per value, and a
@@ -813,12 +922,6 @@ function loadBlockTree(
     // names no definition is dropped, and the rest of the view stays.
     const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
     if (view !== null) writeViewRow(db, blockId, view, now)
-
-    parentStack.push([block.level, blockId])
-
-    // The Properties anchor's direct children are owned by pass 1; the walk
-    // enters the subtree anyway to pick up the options below them.
-    if (isPropertiesAnchor) propertiesSubtreeLevel = block.level
   }
 }
 
@@ -1002,7 +1105,7 @@ function runRepairPasses(
   held: ReadonlySet<string>,
   opts: LoadOptions,
   pendingExtends: PendingExtends[],
-  pendingTagTasks: PropLookups['pendingTagTasks'],
+  pendingTagTasks: TreeLookups['pendingTagTasks'],
   pendingChildren: PendingChildren[],
 ): void {
   // 1. The org file is the source of truth: a heading that came back overrides
