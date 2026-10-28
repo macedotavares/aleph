@@ -229,6 +229,15 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   and meaning clauses its vectors changed. A document that reads something
   new joins `reachOf`, and `indexer.test.ts`'s walk and rule tests, which
   hold every pass to a whole one; what it writes joins `DOCUMENTS_VERSION`.
+  Every place a search is typed matches by one rule, `@aleph/shared`'s
+  `search-words.ts` (S5, `docs/plans/s5-one-search.md`), and reads one
+  full-text index, `search_words`, which its triggers feed with each row's
+  words as the rule cuts them (`db/search-words.ts`): a new search calls the
+  rule and the queries of `services/search-match.ts`, and a list held in
+  memory ranks by `rankByWords`. `db/search-words.test.ts` holds the index to
+  the rule after each write of a walk; a change to how a row's text is cut
+  goes through `db/search-words.ts`, and a short search reads the newest rows
+  it lists (`services/newest-walk.ts`), never every match.
   A row's gesture lands at its key first (P4, `docs/plans/p4-instant-row-move.md`):
   the window computes its edit from the lists it shows (the rules in
   `@aleph/shared`'s `outline-edits.ts`), lands it in the key's commit

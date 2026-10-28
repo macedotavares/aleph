@@ -7,8 +7,8 @@ every place a search is typed calls, each keeping its scope
 of 2026-10-27 (backlog, Search), whose quick fix (d50db4bd) it replaces.
 Size M–L. Two migrations.
 
-**Status: planned 2026-10-27**, measured the same day. Decide first
-answered the same evening, each as recommended.
+**Status: shipped 2026-10-27** (As built and Measured at the end). Decide first answered the same evening, each as
+recommended.
 
 ## The problem
 
@@ -408,3 +408,80 @@ the first and third options.
 
 **Recommended and answered: listed below, Enter alone never picks one.**
 You see the row you probably meant, and Enter keeps today's meaning.
+
+## As built (2026-10-27)
+
+Commits 0f92208e (the rule), 3e6de3e0 (the index, v18), 79d10fae,
+2a1f9b20 and 426f3801 (the readers moved), b0917b88 (the old indexes gone,
+v19), 867c3cbd (a short search bounded), f7b5250e and 4ed1280f (the near
+rows and the marks), d8781d2a (the lists held in memory).
+
+- **The rule** is `@aleph/shared`'s `search-words.ts`: `searchWords` cuts a
+  text, `typedWords` cuts a query with each word's forms (`wordVariants`:
+  plurals and singulars by the marks' table read both ways, and S1's 75
+  respellings), `matchesWords` and `wordMatchOf` match and rank,
+  `rankByWords` ranks a list held in memory, `editsOf` gives a typo's
+  neighbours, `matchRanges` draws the marks. `fixtures/search-words.json`
+  holds its cases for the phone.
+- **A name written as code stays one word.** Split at its capitals, the
+  plan's way, "createpl" no longer found `createPlacement`; whole, "createpl"
+  finds it by its start, and "placement" inside it when a list has room.
+- **The index** feeds folded words to FTS5 through `db/search-words.ts`
+  (`aleph_search_text`, `_names`, `_note`), with `unicode61` splitting them at
+  the spaces alone. The dictionary is `fts5vocab` by column (`col`), so a
+  picker reads its own columns' words.
+- **The queries** are `services/search-match.ts`'s: the match, a run of the
+  words in order, the start of the text, the words in order whole, a typo's
+  neighbours (`nearQuery`, each of `editsOf` looked up, the most used first),
+  the words holding a typed one (`insideQuery`, the dictionary read with a
+  GLOB).
+- **A short search** walks the rows newest first when the index lists more
+  than EA5's cap (`services/newest-walk.ts`), the pickers' calendar days and
+  values left out of the rows a page took; `picker-hits.test.ts` holds the
+  walk to the list.
+- **The near rows** carry `BlockWithPlacement.near`. Move to…, the node
+  clause, Connect…, the @ menu, the selection's link menu, a clause's
+  values, a select's choices and the palette list them under "Close to what
+  you typed" (`lib/near-rows.ts`), the keyboard on the first row found as
+  typed or on none. The tag pickers, a field's names and suggestions, a
+  value field's options, "This node" and the / menu, where Enter takes the
+  first row unasked or goes back to the row, take the match alone. The
+  Graph's search takes them only when nothing matched.
+- **Found on the way**: a time clause's test failed late in the evening for
+  three days after the clocks went back (beb52dea); the statement scans'
+  test exempted the old indexes by their `_fts` suffix, and now exempts the
+  one.
+- **End to end**: the full suite on a build of d8781d2a failed two specs.
+  `property-value-pills.spec.ts` expected "do" to find "Todo" in a field's
+  options, letters inside a word: it now finds Doing alone, by the rule, and
+  the spec says so. `bullet-click.spec.ts`'s "twice hoists, and Back finds
+  the row open as it was" failed 2 of 9 runs and passed 6 of 6 alone, a
+  frame of the reopened row at height 0; S5 touches neither the bullet nor
+  the row's motion, and the backlog holds it as a flaky spec.
+- **Not built**: a version for the rule kept with the index. Until EA11 a
+  new build rebuilds the index at its first open (P1), so a change to the
+  rule fills the table again; EA11, which keeps the index across builds,
+  takes the rule's version with it.
+
+## Measured (2026-10-27)
+
+On copies of the EA9 probe's indexes, as built, by the planning's scratch
+scripts. Medians. The open includes the two migrations, which fill the
+table: 90 ms, 371 ms, 720 ms and 1.5 s at the four sizes.
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| A picker, "p" (203 ms at 100k before) | 3.4 ms | 8.8 ms | 9.2 ms | 10.5 ms |
+| a picker, "lusomra", 20 rows under the label | 3.5 ms | 5.2 ms | 6.5 ms | 9.0 ms |
+| a picker, "sofie", Marta under the label | 3.2 ms | 4.5 ms | 5.0 ms | 7.5 ms |
+| a picker, "banco" | 5.0 ms | 1.7 ms | 2.7 ms | 4.1 ms |
+| Cmd+F, no meaning, "reuniao" (13.6 ms at 100k before) | 2.2 ms | 6.0 ms | 9.6 ms | 12.1 ms |
+| Cmd+F, no meaning, "de" (111 ms before) | 7.3 ms | 14.5 ms | 18.1 ms | 29.0 ms |
+| Cmd+F, no meaning, "lusomra" | 3.3 ms | 4.6 ms | 5.1 ms | 6.4 ms |
+| A typed letter's index upkeep, median | 0.09 ms | 0.09 ms | 0.09 ms | 0.09 ms |
+
+Every search measured stays under a third of the 100 ms a delay starts to
+feel slow at, at 100k. What still grows is Cmd+F's "de": the names it
+lists first read 400 rows, each through the check that leaves the Date and
+Number values out. The picker's "lusomra" lists 20 rows under the label at
+every size, Lusomar's 23 at 6k and 441 at 100k, under the cap.

@@ -83,6 +83,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E16 | Every row the caret settles in reads the whole graph's membership (✅ fixed 2026-10-24) | 11–23 ms, 176 KB sent | 44–70 ms, 724 KB | 75–126 ms, 1.4 MB | 158–248 ms, 2.8 MB; 0.01–0.03 ms a block since | every row the caret settles in: the arrows, Enter, Tab, a paste, a delete, Cmd+F |
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
 | E18 | A list past 32,764 rows can't be read | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit | every open of such a list, every delete of a tag on that many rows |
+| E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -764,6 +765,42 @@ node's own list reaches it at 32,765 rows. **Fix** (EA10's first step,
 §1): the ids as one JSON parameter (`json_each`), as most statements have
 since EA5, and a list read by window, which never holds that many. **Test**:
 a list of 33,000 rows opens, and a tag on 33,000 rows is deleted.
+
+### E19 — A short search lists every match before keeping 40 *(high)*
+
+Found 2026-10-27 while planning S5
+([`plans/s5-one-search.md`](./plans/s5-one-search.md)). One or two letters
+in a picker (Move to…, the @ menu, a field's suggestions) listed every row
+holding a word that starts so, with the rows that left out the calendar and
+the Date and Number values, then sorted them to keep the 40 newest: "p"
+matched 55,077 rows at 100k. Cmd+F ranked every match of "de" by relevance
+to keep 400. Both grow with the workspace; a one-letter search at a million
+blocks would cost about two seconds.
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| A picker, "p", before | 6.9 ms | 70 ms | 90 ms | 203 ms |
+| a picker, "a", before | 7.8 ms | 37 ms | 84 ms | 197 ms |
+| Cmd+F's text, "de", before | 7.4 ms | 25 ms | 54 ms | 111 ms |
+| A picker, "p", since | 3.4 ms | 8.8 ms | 9.2 ms | 10.5 ms |
+| a picker, "a", since (before the near rows) | 2.5 ms | 6.4 ms | 10 ms | 15 ms |
+| Cmd+F's text, "de", since | 7.3 ms | 14.5 ms | 18.1 ms | 29.0 ms |
+
+**Fix** (S5, step 6): each kind of row a picker draws is read from the
+index's list while it holds fewer rows than a walk would read (EA5's
+`lookupCap`), and else by walking the rows newest first, each tested in
+code by the search rule (`services/newest-walk.ts`); the calendar and the
+values are left out of the rows a walk's page took, asked of those alone
+(the values' check costs 9 µs a row, and two thirds of the grown 100k's
+newest rows are values). Cmd+F's tiers do the same, the walk taking the 48
+its list ranks. One- and two-letter beginnings have entries of their own in
+the index, so the names a short search lists first take 0.14 ms at every
+size. **Test**: `picker-hits.test.ts` holds the walk and the list to the
+same 40, in the same order, for 17 queries.
+
+**✅ Fixed 2026-10-27** (867c3cbd, S5). What still grows: Cmd+F's "de"
+(7 ms to 29 ms), its names read 400 rows the values' check reads; under the
+100 ms a delay starts to feel slow at every size measured.
 
 ## Measured and fine
 

@@ -1556,9 +1556,15 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   this node"). In the `:QUERY:` JSON they are `"this"` and
   `"this-parent"` where an id would be; with no such block the clause
   matches nothing.
-- **Text**: "contains" matches every word as a prefix; "contains exactly"
-  matches the phrase. Both read the block's text and the note under it
-  (2026-10-10; notes were left out before, while Cmd+F's Matches read them).
+- **Text**: "contains" matches every word typed as the start of a word, or
+  one of its forms (a plural, a singular, a 1990 respelling), in any order;
+  "contains exactly" the words in that order, each whole. Both read the
+  block's text as it shows, its other names and the note under it
+  (2026-10-10; notes were left out before, while Cmd+F's Matches read them),
+  accents and case aside, by the search rule (§13.5, S5), and neither takes
+  a typo or a word inside another, so a saved search lists the same rows
+  tomorrow. Since S5 the words can sit in the text and the note both, and
+  "contains exactly ana" no longer finds "Mariana".
 - **Meaning** (S4): the blocks closest in meaning to a text, from the
   semantic index (§13.6), whatever their words or language. The clause
   names its window — "the N closest", default 25 — and the window lands
@@ -2922,12 +2928,14 @@ Rows make room under the pointer only in U3's live drag (phase 1).
 **The @ menu** opens when the text before the caret has an `@`. Its query is
 the text after that `@`.
 
-- **Search**: every word typed, each a prefix, anywhere in a block's text
-  and in any order (2026-10-27: as one phrase, "pedido da marta" missed a
-  row whose "Marta Miranda" is a link), or a word of one of a node's other
-  names (case and accents aside), or a substring of a tag name; the block
-  named what was typed first, then newest
-  edit first, 20 results, clones folded into their node, the trashed left
+- **Search**: by the search rule (§13.5, S5): every word typed starts a
+  word of a block's text as it shows (a link by its label) or of one of its
+  other names, in any order, accents and case aside, a plural, a singular
+  or a spelling from before or after the 1990 agreement finding its other
+  form (2026-10-27: as one phrase, "pedido da marta" missed a row whose
+  "Marta Miranda" is a link), or a word of a tag's name; no note. The block
+  named what was typed first, then those whose text starts with it, then
+  newest edit first, 20 results, clones folded into their node, the trashed left
   out, and so are the calendar's years, months and days and the Date and
   Number fields' values (2026-10-14 and 15: a weekday or a digit matched
   them). It waits 150 ms after a key. Each result shows its title, tags
@@ -2939,7 +2947,13 @@ the text after that `@`.
   nothing is typed, named "Untitled"), then the results, or "No results". A
   node an other name matched lists its own row, then a row per such name,
   the main name beside it in faint ink; that row's pick is labelled with the
-  name. A node whose own name matches too lists its own row alone.
+  name. A node whose own name matches too lists its own row alone. With
+  room left, the rows what was typed may have meant follow under "Close to
+  what you typed" (S5, your answer of 2026-10-27): a typed word that starts
+  no word finds the words one edit from it ("@lusomra" lists Lusomar), and
+  a typed word every row holds also finds the words holding it inside. While
+  only those show, Create stays highlighted, so "@Sofie" and Enter create
+  Sofie though Marta is one edit away; ↓ reaches them.
 - **A date in words**: a query that is a date and nothing else, in English
   or Portuguese ("next friday", "tomorrow", "amanhã", "próxima sexta", "25
   dez"), puts that day first, labelled as a date mention is; picking it
@@ -2956,14 +2970,16 @@ the text after that `@`.
   pill's fixed label.
 - `#` typed right after a lone mention tags the mentioned node.
 
-Not built: fuzzy matching and weighting tagged nodes (phase 1, S3), and
-`@alice@` search across workspaces (phase 5).
+Not built: weighting tagged nodes, and `@alice@` search across workspaces
+(phase 5). A typo's neighbours came with S5 (2026-10-27).
 
 **The # menu** opens on the last `#` before the caret, after any `@`.
 
-- **Search**: the tags under Tags and any tag in use, by substring
-  and case-insensitive, a typed space matching `_`; alphabetical. A bare `#`
-  lists every tag.
+- **Search**: the tags under Tags and any tag in use, by the search rule's
+  match alone (S5): every typed word starts a word of the name, accents and
+  case aside, a `_` read as a space; named exactly and named from what was
+  typed first, then alphabetical. No typo's neighbours: Enter applies the
+  first. A bare `#` lists every tag.
 - **The list**: "+ Create #name" first when the name is new, then "#name"
   items shown with spaces, or "No tags yet".
 - **Keys**: the first match is highlighted, or Create when there is none;
@@ -3110,9 +3126,10 @@ Groups, each a disclosure with a count, in order:
    they leave this list.
 5. **Used by tags**, on a definition: the tags whose `Fields` bind it.
    **Extended by**, on a tag: the tags that extend it.
-6. **Unlinked mentions**, collapsed by default: whole-word matches of the
-   node's text or one of its other names in blocks that don't link to it
-   yet, each with "Link this", which links the first name the row holds
+6. **Unlinked mentions**, collapsed by default: the node's text or one of
+   its other names, its words whole and in order, in the text of blocks that
+   don't link to it yet, as they show (a link read as its label; the one
+   full-text index, S5), each with "Link this", which links the first name the row holds
    (the longer where two start at one place) with its words as written.
    A tag and a definition have none: their names are schema.
 
@@ -3638,17 +3655,39 @@ under the title's morph. Tokens, primitives and the motion language are in
 
 ### 13.5 Global Search
 
+**The search rule** (S5, 2026-10-27, `docs/plans/s5-one-search.md`) is
+what every place a search is typed calls, from one module of
+`@aleph/shared` (`search-words.ts`) and one full-text index
+(`search_words`, §18.2). A row's words are what it shows, cut into words of
+letters and digits: a link by its label, its address left out; emphasis
+and code marks gone; a code block's whole code; its other names; Chinese,
+Japanese and Thai cut by the system's word breaker. Each word folds:
+accents and case off. A row matches when each word typed starts one of its
+words, in any order, or is one of its forms: a plural, a singular, or the
+spelling from before or after the 1990 agreement ("projeto" finds
+"projecto", S1's fold). The pickers and unlinked mentions read the text and
+the other names; Cmd+F, Connect… and search nodes the note too. A list
+orders the rows named exactly what was typed, then those named from it,
+then those holding the words in that order, then the rest. A list with
+room left takes, after them, the rows a typed word's typo finds (the words
+one edit from one that starts no word, in the index's dictionary of words)
+and the rows holding a typed word inside a longer word ("banco" in
+Multibanco). A one- or two-letter search reads the newest rows it lists,
+never every match (E19). The lists held in memory (a field's names, a
+select's choices, a clause's values, the palette, the Graph's search) rank
+by the same functions.
+
 Cmd+F opens a search over the workspace ("Search blocks…"), ahead of the
 browser's find, with one list under the box (S3, one list since
 2026-10-14). It merges two searches:
 
-- **The text**: blocks whose text or note holds what is typed: the phrase
-  first, and nodes one of whose other names holds it, then every word
-  somewhere, then blocks holding most of its trigrams, so a typo still
-  finds ("lusomra" finds Lusomar). Accents don't count. Two letters take a
-  prefix search. A tag whose name holds the query lists what carries it.
-  It reads an index of its own (trigrams over text and note, V31), so the
-  pickers and unlinked mentions keep theirs and never match inside a note.
+- **The text**: by the rule, over a block's text, its other names and its
+  note: the blocks named exactly what was typed, then those holding its
+  words in that order, those one of whose other names holds them, the
+  carriers of a tag whose name does, those holding every word; then, with
+  room left, what a typo may have meant ("lusomra" finds Lusomar) and the
+  words holding a typed one. A tier the index lists in more rows than a walk
+  reads takes its rows newest first.
 - **The meaning**: the blocks the semantic index finds closest (§13.6),
   once the query has three characters.
 
@@ -3664,20 +3703,21 @@ further by a query of two words or more found whole in them, in their own
 text most (since 2026-10-16); between two that score the same, a tagged one
 first; up to 10, anything far below the best left out. Under three
 characters, or with no index, the text alone after the names. While the index fills, a line
-above the list says how far it has got. Each result marks the words it
-shares with the query, and the query found whole as one run, its short
-words included; a result listed for its name marks as much of it as was
-typed ("Noe" in Noemi Sandoval).
+above the list says how far it has got. Each result marks what the rule
+found: as much of each word as was typed ("Noe" in Noemi Sandoval, "Reuni"
+in Reuniões), the query found whole as one run, its short words included, a
+plural or a respelling whole, the word a typo was read as whole.
 
 The arrow keys move through the list. Enter opens a result:
 it hoists to its block, or opens a tag's page. Opened while a row is being
 edited, the box offers Cmd+Enter (or Cmd+click), which inserts a link to the
 result at the caret, as an @-mention does; undo takes it out. Results leave
 out the trash, each shows its tags and path, and clones fold into their
-node. A result's title marks the words it shares with the query, accents,
-case and a plural aside ("reuniões" marks for "reunião"); one found by
-meaning alone marks none. The @-mention, node and value pickers keep the
-prefix search.
+node. A result's title marks what the rule found, as above; one found by
+meaning alone marks none. The @-mention, node and value pickers search by
+the same rule, keyword only (2026-09-30), and list what a typo may have
+meant under "Close to what you typed", where Enter alone never picks it
+(S5, your answer of 2026-10-27).
 
 ### 13.6 Semantic Search (phase 1, S1–S4)
 
@@ -4067,7 +4107,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `tag_properties` | `tag`, `property_id`, `position`, `required`: derived from each tag's `Fields` |
 | `block_search_queries` | a search node's query JSON |
 | `block_views` | a list's view: its sort, its group's field, whether it hides done tasks (V1) |
-| `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
+| `search_words` | the one full-text index (S5, v18): FTS5 holding no copy of the text, each row's words as the search rule cuts them in three columns (text as it shows, other names, note), with entries for one- and two-letter beginnings; kept by triggers that call `aleph_search_text`, `aleph_search_names` and `aleph_search_note` (at rest through a load, which fills it, and a template broadcast, which indexes its rows in bulk). `search_dictionary`, `fts5vocab` over it, lists its words by column, for a typo's neighbours and a word held inside another |
 | `block_links` | every link a block's text, a value's text and a search node's query name, by target: `[[id:]]`, `[[ref:]]`, `[[file:]]` and the query's names, with whether the text is that one link whole (a stand-in, a file node); kept by triggers that call `aleph_links` and `aleph_query_targets`, which every connection that writes the index registers. Who links to a block is a lookup in it (EA5) |
 | `org_preamble` | the lines before the first heading |
 | `trash` | trashed block IDs and when, and for a row held with a trashed block, that block (`root_id`); their rows stay across opens, and a rebuild loads them from `.aleph/trash.org` (EA4, §8.1) |

@@ -2246,3 +2246,55 @@ relations past a block and the queries by meaning kept by change, run
 whole when a write changes what they read of their block, or a pass the
 pool of their text. A typed word's re-tests take 5.4 ms at 100k, and a
 pause runs only the clock's queries whole.
+
+## Phase 1, S5 — one search (✅ shipped 2026-10-27)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **S5 between EA10 and EA11** (added 2026-10-27, at the author's word):
+  one full-text index and one way of matching, wherever a search is typed
+  ([S5](../roadmap.md#s--semantic-search)), so search behaves the same everywhere and
+  each write keeps one index. Three indexes had grown, each kept on every
+  write, with four ways of matching: on 2026-10-27, "pedido da marta"
+  found nothing in Move to…, and Cmd+F and a search node's "contains"
+  found it. A quick fix for the pickers shipped first, the same day; S5
+  replaces it.
+
+And from its stage list, under semantic search:
+
+5. **S5 — One search** (M–L, added 2026-10-27, at the author's word). One
+   full-text index, which replaces the three kept today (`blocks_fts`,
+   `notes_fts`, `search_fts`), over each block's text as it shows (a link
+   by its label, its address left out) and its note. One way of matching,
+   which every place a search is typed calls, each keeping its scope: the
+   pickers and unlinked mentions read the text; Cmd+F and search nodes read
+   the note too; Cmd+F alone adds meaning (the pickers stay keyword only,
+   2026-09-30). The phone's search (M6) takes the same rule. Decide first,
+   with the four sizes measured: the index's kind (trigrams, words, or
+   words with a dictionary of them for a typo); whether a picker finds a
+   row by its note; whether the pickers forgive a typo. Its first case is
+   the Move to… bug of 2026-10-27 (Search), whose quick fix it replaces.
+   Planned and measured in
+   [`plans/s5-one-search.md`](../plans/s5-one-search.md); **your answers,
+   2026-10-27**, each as recommended: one index of words with their
+   dictionary, which finds typos and words inside words when a list has
+   room; the pickers read the text and other names; a picker lists rows
+   found by a typo under a label, and Enter alone never picks one.
+
+What shipped (`docs/plans/s5-one-search.md`, As built and Measured): one
+full-text index, `search_words` (v18; the three old ones dropped in v19),
+each row's words as the search rule cuts them, in three columns (text as it
+shows, other names, note), with entries for one- and two-letter beginnings,
+24 MB at 100k where the three took 68 MB. The rule, in `@aleph/shared`'s
+`search-words.ts`: each typed word starts a word of the row, or is one of
+its forms (a plural, a singular, a 1990 respelling, S1's fold built at
+last), in any order, accents and case aside; named exactly, named from it,
+the words in order, then the rest; with room, a typo's neighbours from the
+index's dictionary and the words holding a typed one. Every place a search
+is typed calls it: Cmd+F, Connect…, the pickers, a field's suggestions,
+the tag pickers, a search node's "contains" and "contains exactly",
+unlinked mentions, and the lists held in memory (field names, choices, a
+clause's values, the palette, the Graph). A picker lists what a typo may
+have meant under "Close to what you typed", and Enter alone never picks it.
+A short search reads the newest rows it lists (E19): a picker's "p" 10.5 ms
+at 100k, 203 ms before; Cmd+F's "de" 29 ms, 111 ms before.
