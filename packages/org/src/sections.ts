@@ -65,6 +65,9 @@ export function scanSections(text: string): Sections {
   const places = new Map<string, string[]>()
   const childrenOf = new Map<string, string[]>()
   const lines = text.split('\n')
+  // The text's last newline ends its last line: no line follows it, so
+  // what is appended after the last heading leaves that heading as it was.
+  if (lines[lines.length - 1] === '') lines.pop()
   // The open headings above the line: their level and the id their children
   // go under. A heading with no id passes its children to its own parent.
   const stack: Array<{ level: number; id: string }> = []

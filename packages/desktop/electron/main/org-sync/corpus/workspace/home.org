@@ -1,0 +1,119 @@
+#+TITLE: Corpus
+#+STARTUP: overview
+
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:SHOW: path, field status
+:END:
+#+title: Home
+* [[id:fd000000-0000-4000-a000-000000000001][Project]]
+* Ana
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000004
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:ALIASES: "Ana Lima" AL
+:END:
+* [[id:fd000000-0000-4000-a000-000000000006][Write the thing]]
+* A new row
+:PROPERTIES:
+:ID: 10b58839-ab20-4c6b-9fe2-d279e3fdcc4c
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+* [[id:fd000000-0000-4000-a000-000000000003][A detail]]
+* [[id:a117222f-87b5-41f6-8daa-9a2adccfee0d][Meeting]]
+* [[id:0959b861-36ed-4b1a-98e8-d20b13e76a51][def f():]]
+* 
+:PROPERTIES:
+:ID: 0e5104ef-2bf4-438a-a8b4-ce47b5648512
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: quote
+:END:
+#+begin_quote
+A quoted line
+#+end_quote
+* Everything about Ana
+:PROPERTIES:
+:ID: 2a66179b-00ba-4e09-a7d8-a968ef418988
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: search
+:QUERY: {"filter":{"kind":"text","text":"ana","exact":false}}
+:END:
+* [[file:assets/paper.pdf][paper.pdf]]
+:PROPERTIES:
+:ID: 20224c57-9f74-46d3-8f1e-78b5ec99f298
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+** 
+:PROPERTIES:
+:ID: e002f0f9-3971-41fa-9729-dcef77c13257
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: quote
+:NOTER_PAGE: 1
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+#+begin_quote
+From page one.
+#+end_quote
+** 
+:PROPERTIES:
+:ID: 958a97eb-c1f6-43c4-8b88-5ba86bda62c1
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: quote
+:NOTER_PAGE: (3 . 0.4213)
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+#+begin_quote
+From page three.
+#+end_quote
+* [[id:3d1caf21-20fc-4e93-b4d0-671bb0f8cd7c][Pasted task]]
+* [[id:e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6][new Ana and Ghost]]
+* Typed in Emacs, no drawer
+** and its child, no drawer either
+* Emacs row with a tag  :emacstag:
+* [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+** under a wrapper of Ana
+* A row with a loose key
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000001
+:mood: sunny
+:hora: <2026-10-01 Thu>
+:END:
+* TODO An Emacs task
+SCHEDULED: <2026-10-30 Fri>
+* Ana, copied in Emacs
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000004
+:END:
+** under the copy
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000003
+:END:
+* [[ref:06509364-478c-4427-9795-da0c30ef6206][13]]
+* Leftover copy
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000002
+:TEMPLATE_TAG: task
+:END:
+* [[id:fd000000-0000-4000-a000-000000000003][A detail]]
+* Points at [[id:22222222-0000-4000-a000-000000000001][nobody]]
+* [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000006
+:END:
+* A note typed in Emacs
+With its body, written by hand.
+* TODO Disagrees  :task:
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000005
+:status: [[id:fc000000-0000-4000-a000-000000000003][Done]]
+:END:

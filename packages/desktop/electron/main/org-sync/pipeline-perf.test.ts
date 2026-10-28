@@ -10,7 +10,7 @@
 // targeted the Rust port.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -28,9 +28,9 @@ import type { Ctx } from '../services/context.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
-import { serializeWorkspace, writeOrgText } from './sync.js'
+import { serializeWorkspace } from './sync.js'
+import { saveFolder, writeFolderText } from './test-support.js'
 import { OrgWriter } from './org-writer.js'
-import { recordOrgFile } from '../org-file-state.js'
 import { updateBlock } from '../services/blocks.js'
 import { listSemanticDocuments } from '../services/semantic-documents.js'
 
@@ -243,11 +243,11 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
   it(`an open that keeps the index costs a small share of a load: ${SCALE} tagged blocks`, () => {
     const root = mkdtempSync(join(tmpdir(), 'aleph-perf-kept-'))
     try {
-      const org = join(root, 'w.org')
-      writeFileSync(org, taggedOrg(SCALE))
+      const folder = join(root, 'w')
+      writeFolderText(folder, taggedOrg(SCALE))
       const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'perf' }
       const open = () => {
-        const opened = openWorkspaceIndex(join(root, 'index'), org, opts)
+        const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
         if (!opened.ok) throw opened.error
         opened.db.close()
         return opened
@@ -291,15 +291,15 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
   it(`a save after a one-row edit costs a small share of a full one: ${SCALE} tagged blocks`, () => {
     const root = mkdtempSync(join(tmpdir(), 'aleph-perf-save-'))
     try {
-      const org = join(root, 'w.org')
+      const folder = join(root, 'w')
+      mkdirSync(folder)
       const result = withDb((db) => {
         loadWorkspace(db, taggedOrg(SCALE))
         const writer = new OrgWriter(db)
         writer.install()
         const save = () => {
           const out = writer.render()
-          writeOrgText(org, out.text)
-          recordOrgFile(db, out.text, out.written, 'perf', Date.now(), out.unwritten)
+          saveFolder(db, folder, join(root, 'index'), out, 'perf')
           return out
         }
         const cold = time(save)

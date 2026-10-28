@@ -11,11 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { DAYS_BLOCK_ID, PHONE_CAPTURES_DIR, type CaptureDraft, type PhoneCapture } from '@aleph/shared'
 import { GRAPH_CHANGED_CHANNEL } from './ipc/graph-changed.js'
 import { readOrgFileState } from './org-file-state.js'
 import { updateBlock } from './services/blocks.js'
 import { getChildren } from './services/placements.js'
+import { workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 const sent = vi.hoisted(() => [] as Array<{ channel: string; payload: unknown }>)
@@ -64,8 +66,8 @@ let errors: string[] = []
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-phone-captures-'))
   mkdirSync(join(root, 'workspace', PHONE_CAPTURES_DIR), { recursive: true })
-  org = join(root, 'workspace', 'notes.org')
-  writeFileSync(org, ORG)
+  writeFolderText(join(root, 'workspace'), ORG)
+  org = join(root, 'workspace', 'home.org')
   sent.length = 0
   errors = []
   vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
@@ -116,7 +118,8 @@ const rowsOf = (s: WorkspaceSession, parentId: string) => getChildren(ctxOf(s), 
 /** A calendar row's id, by its heading, read without making it. */
 const idOf = (s: WorkspaceSession, heading: string) =>
   ctxOf(s).db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(heading) as string
-const orgText = () => readFileSync(org, 'utf8')
+/** What a load of the folder reads: its files joined. */
+const orgText = () => readFolderText(join(root, 'workspace'))
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 async function until(check: () => boolean, ms = 4000): Promise<void> {
   const end = Date.now() + ms
@@ -150,9 +153,10 @@ describe('the phone’s captures', () => {
 
   it('deletes a file only once the save that carries its capture is written', async () => {
     const s = await started()
-    // A folder where the save writes its temporary file: every save fails.
-    const blocker = join(root, 'workspace', 'notes.org.tmp')
-    mkdirSync(blocker)
+    // A file where a save stages its texts, in app data: every save fails.
+    const blocker = join(root, 'app', 'workspaces', workspaceKey(join(root, 'workspace')), 'org-write')
+    rmSync(blocker, { recursive: true, force: true })
+    writeFileSync(blocker, '')
     const path = put(`${FIRST}.json`, capture(FIRST, '2026-10-18', 'Kept until saved', SUNDAY))
     await until(() => contentOf(s, FIRST) === 'Kept until saved')
     await sleep(600)
@@ -219,7 +223,7 @@ describe('the phone’s captures', () => {
   it('keeps a capture, an edit Aleph holds unsaved and an edit made outside Aleph, all three', async () => {
     const s = await started()
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
-    writeFileSync(org, orgText().replace('Another note', 'Another note, from Emacs'))
+    writeFileSync(org, readFileSync(org, 'utf8').replace('Another note', 'Another note, from Emacs'))
     const path = put(`${FIRST}.json`, capture(FIRST, '2026-10-18', 'Captured meanwhile', SUNDAY))
     await until(() => {
       const text = orgText()

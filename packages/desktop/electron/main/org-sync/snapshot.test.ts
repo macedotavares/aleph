@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
-import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from '../org-file-state.js'
+import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
+import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import {
   addPropertyValue,
@@ -36,7 +37,12 @@ import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot, searchResults, SnapshotWriter, withResults } from './snapshot.js'
-import { writeOrgText } from './sync.js'
+import { joinFolder } from '@aleph/org'
+import { saveFolder, writeFolderText } from './test-support.js'
+
+/** The hash of the folder's files as they stand: what the index records of them. */
+const folderHashOf = (folder: string) =>
+  folderHash(new Map([...readOrgTexts(folder, listOrgFiles(folder).keys())].map(([path, text]) => [path, { blob: blobId(text) }])))
 import { renderTrash } from './trash-render.js'
 import { unwrittenBeside, writeTrashFile } from '../workspace-trash.js'
 
@@ -93,8 +99,9 @@ const SOURCE =
 
 const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
 
-function openIndex(dir: string, org: string): Database {
-  const opened = openWorkspaceIndex(dir, org, opts)
+/** The index in `dir` of the workspace folder `folder`. */
+function openIndex(dir: string, folder: string): Database {
+  const opened = openWorkspaceIndex(dir, folder, opts)
   if (!opened.ok) throw opened.error
   return opened.db
 }
@@ -184,9 +191,8 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
   })
 
   it('over clones, references, the Library, days, fields, a view, a search node and runs', async () => {
-    const org = join(root, 'w.org')
-    writeFileSync(org, SOURCE)
-    const db = openIndex(join(root, 'live'), org)
+    writeFolderText(root, SOURCE)
+    const db = openIndex(join(root, 'live'), root)
     const writer = new OrgWriter(db)
     writer.install()
     const copies = new WorkspaceCopies(db, root)
@@ -239,20 +245,19 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       const out = writer.render()
       const trash = renderTrash(db, out.written)
       writeTrashFile(db, root, trash)
-      writeOrgText(org, out.text)
-      recordOrgFile(db, out.text, out.written, 'b', Date.now(), unwrittenBeside(db, out.unwritten, trash))
+      saveFolder(db, root, join(root, 'live'), { ...out, unwritten: unwrittenBeside(db, out.unwritten, trash) })
       const live = await snapshotOf(ctx, writer.currentData())
 
-      fresh = openIndex(join(root, 'fresh'), org)
+      fresh = openIndex(join(root, 'fresh'), root)
       const rebuilt = await snapshotOf({ db: fresh, requestOrgSync: () => {} })
-      expectSame(live, rebuilt, out.text)
+      expectSame(live, rebuilt, joinFolder(out.files).text)
       // The fixture the phone's tests decode (packages/mobile, ContractTests.swift):
       // written again with `ALEPH_WRITE_FIXTURES=1` when the contract changes.
       if (process.env['ALEPH_WRITE_FIXTURES'] === '1') {
         writeFileSync(new URL('../../../../shared/fixtures/snapshot.json', import.meta.url), JSON.stringify(live, null, 2) + '\n')
       }
 
-      expect(live.orgSha256).toBe(hashText(out.text))
+      expect(live.orgSha256).toBe(readOrgFileState(db)!.sha256)
       expect(live.resultsSha256).toBe(live.orgSha256)
       const n = live.nodes
       // Runs, only where the text has markup.
@@ -350,7 +355,6 @@ async function after(ms: number): Promise<void> {
 
 describe('the snapshot’s cadence', () => {
   let root: string
-  let org: string
   let db: Database
   let writer: OrgWriter
   let ctx: Ctx
@@ -364,18 +368,15 @@ describe('the snapshot’s cadence', () => {
   /** An edit, saved as the session saves it. */
   const edit = (text: string) => {
     updateBlock(ctx, STEP, text, null)
-    const out = writer.render()
-    writeOrgText(org, out.text)
-    recordOrgFile(db, out.text, out.written, 'b', Date.now(), out.unwritten)
+    saveFolder(db, root, join(root, 'index'), writer.render())
   }
 
   beforeEach(() => {
     vi.useFakeTimers(FAKED)
     vi.setSystemTime(new Date(2026, 9, 20, 9, 0, 0))
     root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-cadence-'))
-    org = join(root, 'w.org')
-    writeFileSync(org, WITH_SEARCH)
-    db = openIndex(join(root, 'index'), org)
+    writeFolderText(root, WITH_SEARCH)
+    db = openIndex(join(root, 'index'), root)
     writer = new OrgWriter(db)
     writer.install()
     ctx = { db, requestOrgSync: () => {} }
@@ -654,8 +655,8 @@ describe('a session’s snapshot', () => {
 
   it('is written at open, after a save’s quiet, and at quit, and never after', async () => {
     const folder = join(root, 'workspace')
-    const org = join(folder, 'notes.org')
-    writeFileSync(org, WITH_SEARCH)
+    writeFolderText(folder, WITH_SEARCH)
+    const org = join(folder, 'home.org')
     const file = join(folder, '.aleph', 'snapshot.json')
     const written = () => JSON.parse(readFileSync(file, 'utf8')) as GraphSnapshot
     const s = createWorkspaceSession(join(root, 'app'), 'build-1')
@@ -681,15 +682,15 @@ describe('a session’s snapshot', () => {
     session = null
     const quit = written()
     expect(quit.nodes[STEP]!.title).toBe('Typed before quitting')
-    expect(quit.orgSha256).toBe(hashText(readFileSync(org, 'utf8')))
+    expect(quit.orgSha256).toBe(folderHashOf(folder))
     await after(120_000)
     expect(written().writtenAt).toBe(quit.writtenAt)
   })
 
   it('at quit, waits for its searches on the quit’s save, then closes', async () => {
     const folder = join(root, 'workspace')
-    const org = join(folder, 'notes.org')
-    writeFileSync(org, WITH_SEARCH)
+    writeFolderText(folder, WITH_SEARCH)
+    const org = join(folder, 'home.org')
     const file = join(folder, '.aleph', 'snapshot.json')
     const written = () => JSON.parse(readFileSync(file, 'utf8')) as GraphSnapshot
     const s = createWorkspaceSession(join(root, 'app'), 'build-1')
@@ -710,7 +711,7 @@ describe('a session’s snapshot', () => {
     expect(quit.nodes[WRITE]!.tags).toBeUndefined()
     expect(quit.nodes[SEARCH]!.results).toBeUndefined()
     expect(quit.resultsSha256).toBe(quit.orgSha256)
-    expect(quit.orgSha256).toBe(hashText(readFileSync(org, 'utf8')))
+    expect(quit.orgSha256).toBe(folderHashOf(folder))
     expect(s.getCtx()).toBeNull()
   })
 })

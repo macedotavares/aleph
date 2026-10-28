@@ -11,13 +11,15 @@ import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { formatOrgTimestamp } from '@aleph/org'
 import { loadWorkspace } from './org-sync/load.js'
-import { hashText, markIndexDirty, readOrgFileState } from './org-file-state.js'
+import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState } from './org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
 import { reloadByHeading } from './org-sync/reload.js'
 import type { Ctx } from './services/context.js'
 import { createBlock, getOrCreateDate, updateBlock } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 import { WorkspaceCopies } from './workspace-files.js'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
+import type { FolderChanges, FolderTexts } from './workspace-folder.js'
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -56,12 +58,15 @@ const ORG = `* Root
 :END:
 `
 
+/**
+ * A workspace folder written from ORG, and its index's folder: `org` is its
+ * home.org, where the rows live (EA12a).
+ */
 function withDirs<T>(fn: (dir: string, org: string) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-open-workspace-'))
   try {
-    const org = join(root, 'notes.org')
-    writeFileSync(org, ORG)
-    return fn(join(root, 'index'), org)
+    writeFolderText(join(root, 'workspace'), ORG)
+    return fn(join(root, 'index'), join(root, 'workspace', 'home.org'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -82,7 +87,7 @@ function options(extra: Partial<OpenOptions> = {}): OpenOptions & { loads: () =>
 }
 
 function open(dir: string, org: string, opts: OpenOptions): { db: Database; path: string } {
-  const opened = openWorkspaceIndex(dir, org, opts)
+  const opened = openWorkspaceIndex(dir, dirname(org), opts)
   if (!opened.ok) throw opened.error
   return opened
 }
@@ -101,11 +106,21 @@ const putCopy = (org: string, name: string, value: unknown) => {
   mkdirSync(join(dirname(org), '.aleph'), { recursive: true })
   writeFileSync(join(dirname(org), '.aleph', name), `${JSON.stringify(value)}\n`)
 }
-/** The files a session's save and quit write: the org file, the trash file first, and the copies. */
+/** The files a session's save and quit write: the org files, the trash file first, and the copies. */
 const save = (db: Database, org: string, now?: number) => {
-  writeWorkspaceFiles(db, org, 'load:1', now)
+  writeWorkspaceFiles(db, dirname(org), indexOf(org), 'load:1', now ?? Date.now(), readOrgFileRecords(db), false)
   new WorkspaceCopies(db, dirname(org)).flushLayout(now)
 }
+/** The index folder beside the workspace `org` lives in. */
+const indexOf = (org: string) => join(dirname(dirname(org)), 'index')
+/** What a load of the folder reads: its files joined. */
+const text = (org: string) => readFolderText(dirname(org))
+/** A history that notes each version asked of it, its writer and its texts. */
+const noting = (into: (writer: string, text: string) => void): NonNullable<OpenOptions['history']> => ({
+  record: (changes: FolderChanges, writer) => into(writer, [...changes.values()].join('')),
+  recordAll: (files: FolderTexts, writer) => into(writer, [...files.values()].join('')),
+  catchUp: () => {},
+})
 /** `id` to the trash, as a session's delete puts it, gone at `at`. */
 const trashIt = (db: Database, id: string, at: number) => {
   trashBlock(marking(db), id)
@@ -143,13 +158,13 @@ describe('opening a workspace', () => {
   it('opens the index as it was when the file is as Aleph wrote it', () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
-      const before = readFileSync(org, 'utf8')
+      const before = text(org)
       const opts = options()
       const { db, path } = open(dir, org, opts)
       expect(path).toBe('kept')
       expect(opts.loads()).toBe(0)
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
-      expect(readFileSync(org, 'utf8')).toBe(before)
+      expect(text(org)).toBe(before)
       db.close()
     })
   })
@@ -211,7 +226,7 @@ describe('opening a workspace', () => {
       const { db, path } = open(dir, org, opts)
       expect(path).toBe('recovered')
       expect(opts.loads()).toBe(0)
-      expect(readFileSync(org, 'utf8')).toContain('Typed a second before the crash')
+      expect(text(org)).toContain('Typed a second before the crash')
       expect(readOrgFileState(db)?.dirty).toBe(false)
       db.close()
     })
@@ -224,7 +239,7 @@ describe('opening a workspace', () => {
       first.close()
       writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
       const recorded: Array<[string, string]> = []
-      const { db, path } = open(dir, org, options({ history: { record: (text, writer) => recorded.push([writer, text]) } }))
+      const { db, path } = open(dir, org, options({ history: noting((writer, t) => recorded.push([writer, t])) }))
       expect(path).toBe('rebuilt')
       expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
       // Aleph's version, then the file as found: no question, nothing aside.
@@ -241,11 +256,11 @@ describe('opening a workspace', () => {
       open(dir, org, options()).db.close()
       writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
       const recorded: string[] = []
-      const { db, path } = open(dir, org, options({ history: { record: (_text, writer) => recorded.push(writer) } }))
+      const { db, path } = open(dir, org, options({ history: noting(writer => recorded.push(writer)) }))
       expect(path).toBe('rebuilt')
       expect(recorded).toEqual(['outside'])
       expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
-      expect(readOrgFileState(db)?.sha256).toBe(hashText(readFileSync(org, 'utf8')))
+      expect(readOrgFileRecords(db).get('home.org')?.blob).toBe(blobId(readFileSync(org, 'utf8')))
       db.close()
     })
   })
@@ -253,11 +268,11 @@ describe('opening a workspace', () => {
   it('loads the text it is given in place of the file’s, and writes the file only then', () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
-      const merged = readFileSync(org, 'utf8').replace('A note worth keeping', 'Merged in Aleph')
+      const merged = text(org).replace('A note worth keeping', 'Merged in Aleph')
       const { db, path } = open(dir, org, options({ rebuild: true, content: merged }))
       expect(path).toBe('rebuilt')
       expect(contentOf(db, NOTE)).toBe('Merged in Aleph')
-      expect(readFileSync(org, 'utf8')).toContain('Merged in Aleph')
+      expect(text(org)).toContain('Merged in Aleph')
       db.close()
     })
   })
@@ -296,7 +311,7 @@ describe('opening a workspace', () => {
       const written = getOrCreateDate(marking(first), 2026, 10, 22)
       createBlock(marking(first), 'Lunch', null, written.dayId, 'a0')
       save(first, org)
-      expect(readFileSync(org, 'utf8')).not.toContain('2026-10-23 Friday')
+      expect(text(org)).not.toContain('2026-10-23 Friday')
       first.close()
 
       // A launch: the open settles what the file leaves out, and keeps the day.
@@ -345,7 +360,7 @@ describe('opening a workspace', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       trashIt(first, NOTE, MINUTE * 7)
-      writeWorkspaceFiles(first, org, 'load:1')
+      save(first, org)
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
       first.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 300, 0)").run(NOTE)
       first.close()
@@ -381,7 +396,7 @@ describe('opening a workspace', () => {
       const first = open(dir, org, options()).db
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
       trashIt(first, ROW_A, MINUTE * 7)
-      writeWorkspaceFiles(first, org, 'load:1')
+      save(first, org)
       // As an index from before the baseline reads: its tables, version 0.
       first.pragma('user_version = 0')
       first.close()
@@ -411,7 +426,7 @@ describe('opening a workspace', () => {
         "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES ('pl-child-1', 'child-1', ?, 'a0', 0)",
       ).run(NOTE)
       trashBlock(ctx, NOTE)
-      writeWorkspaceFiles(first, org, 'load:1')
+      save(first, org)
       first.close()
 
       const { db, path } = open(dir, org, options())
@@ -424,7 +439,7 @@ describe('opening a workspace', () => {
         { block_id: 'child-1', root_id: NOTE },
       ])
       expect(db.prepare('SELECT COUNT(*) FROM org_unwritten').pluck().get()).toBe(0)
-      expect(readFileSync(org, 'utf8')).not.toContain(NOTE)
+      expect(text(org)).not.toContain(NOTE)
       expect(trashText(org)).toContain(':ID: child-1')
       // A rebuild from the two files holds the same.
       const again = open(dir, org, options({ rebuild: true })).db
@@ -437,15 +452,15 @@ describe('opening a workspace', () => {
   it("stops, and leaves the file and the old index alone, when the file won't load", () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
-      const written = readFileSync(org, 'utf8')
-      const opened = openWorkspaceIndex(dir, org, options({
+      const written = text(org)
+      const opened = openWorkspaceIndex(dir, dirname(org), options({
         rebuild: true,
         load: () => {
           throw new Error('the parser tripped')
         },
       }))
       expect(opened.ok).toBe(false)
-      expect(readFileSync(org, 'utf8')).toBe(written)
+      expect(text(org)).toBe(written)
       expect(existsSync(join(dir, `${DB_FILENAME}.new`))).toBe(false)
       const { db, path } = open(dir, org, options())
       expect(path).toBe('kept')
@@ -456,7 +471,7 @@ describe('opening a workspace', () => {
 
   it('stops when the file itself can’t be read', () => {
     withDirs((dir, org) => {
-      expect(openWorkspaceIndex(dir, `${org}.gone`, options()).ok).toBe(false)
+      expect(openWorkspaceIndex(dir, `${dirname(org)}.gone`, options()).ok).toBe(false)
     })
   })
 })
@@ -479,7 +494,7 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
         { block_id: ROW_B, trashed_at: MINUTE * 8 },
       ])
       expect(trashText(org)).toContain(`:ID: ${ROW_B}`)
-      expect(readFileSync(org, 'utf8')).not.toContain(ROW_B)
+      expect(text(org)).not.toContain(ROW_B)
       db.close()
     })
   })
@@ -599,8 +614,8 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
   it('loads the trash text it is given in place of the folder’s, as a reload does', () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
-      const text = readFileSync(org, 'utf8').replace(/\*\*\* Row A\n:PROPERTIES:\n[^]*?:END:\n/u, '')
-      const { db } = open(dir, org, options({ rebuild: true, content: text, trash: entry(ROW_A, MINUTE * 3, 'Row A') }))
+      const joined = text(org).replace(/\*\*\* Row A\n:PROPERTIES:\n[^]*?:END:\n/u, '')
+      const { db } = open(dir, org, options({ rebuild: true, content: joined, trash: entry(ROW_A, MINUTE * 3, 'Row A') }))
       expect(trashOf(db)).toEqual([{ block_id: ROW_A, trashed_at: MINUTE * 3 }])
       expect(trashText(org)).toContain(`:ID: ${ROW_A}`)
       db.close()
@@ -618,7 +633,7 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       expect(positionsOf(rebuilt)).toEqual([{ node_id: NOTE, x: 30, y: 40 }])
       rebuilt.close()
       putCopy(org, 'graph-positions.json', { [NOTE]: [50, 60] })
-      const merged = readFileSync(org, 'utf8').replace('A note worth keeping', 'Merged in Aleph')
+      const merged = text(org).replace('A note worth keeping', 'Merged in Aleph')
       const reloaded = open(dir, org, options({ rebuild: true, content: merged })).db
       expect(positionsOf(reloaded)).toEqual([{ node_id: NOTE, x: 50, y: 60 }])
       reloaded.close()

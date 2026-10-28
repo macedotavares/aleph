@@ -10,6 +10,7 @@ import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { saveGraphPositions } from './services/graph.js'
 import { trashBlock } from './services/trash.js'
+import { writeFolderText } from './org-sync/test-support.js'
 import { WorkspaceCopies } from './workspace-files.js'
 import { pruneWorkspaceIndexes, workspaceIndexDir, workspaceKey } from './workspace-index.js'
 
@@ -33,15 +34,14 @@ describe('a workspace’s index folder', () => {
     })
   })
 
-  it('names its folder and file in plain text', () => {
+  it('names its folder in plain text', () => {
     withRoot(root => {
       const ws = join(root, 'Notes')
       mkdirSync(ws)
-      writeFileSync(join(ws, 'Notes.org'), '')
-      const dir = workspaceIndexDir(join(root, 'data'), ws, join(ws, 'Notes.org'))
+      writeFileSync(join(ws, 'home.org'), '')
+      const dir = workspaceIndexDir(join(root, 'data'), ws)
       const note = JSON.parse(readFileSync(join(dir, 'workspace.json'), 'utf8'))
       expect(note.dir).toContain('Notes')
-      expect(note.path).toContain('Notes.org')
     })
   })
 
@@ -50,8 +50,8 @@ describe('a workspace’s index folder', () => {
       const data = join(root, 'data')
       const a = join(root, 'a')
       const b = join(root, 'b')
-      const dirA = workspaceIndexDir(data, a, join(a, 'a.org'))
-      const dirB = workspaceIndexDir(data, b, join(b, 'b.org'))
+      const dirA = workspaceIndexDir(data, a)
+      const dirB = workspaceIndexDir(data, b)
       pruneWorkspaceIndexes(data, [a])
       expect(existsSync(dirA)).toBe(true)
       expect(existsSync(dirB)).toBe(false)
@@ -67,10 +67,9 @@ describe('a workspace’s index folder', () => {
         `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-20 Tue 09:00]\n:END:\n`
       const data = join(root, 'data')
       const ws = join(root, 'Notes')
-      const org = join(ws, 'Notes.org')
       mkdirSync(ws)
-      writeFileSync(
-        org,
+      writeFolderText(
+        ws,
         h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
           h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
           h(3, 'A note', NOTE) +
@@ -78,7 +77,7 @@ describe('a workspace’s index folder', () => {
       )
       const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
       const open = () => {
-        const opened = openWorkspaceIndex(workspaceIndexDir(data, ws, org), org, opts)
+        const opened = openWorkspaceIndex(workspaceIndexDir(data, ws), ws, opts)
         if (!opened.ok) throw opened.error
         return opened
       }
@@ -89,7 +88,7 @@ describe('a workspace’s index folder', () => {
       setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
       saveGraphPositions(ctx, [{ nodeId: KEPT, x: 1, y: 2 }])
       trashBlock(ctx, NOTE)
-      writeWorkspaceFiles(first, org, 'b')
+      writeWorkspaceFiles(first, ws, workspaceIndexDir(data, ws), 'b', Date.now(), new Map(), true)
       copies.close()
       first.close()
 

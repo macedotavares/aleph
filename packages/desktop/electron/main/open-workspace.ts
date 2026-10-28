@@ -32,7 +32,7 @@ import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { existsSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { joinFolder, namedByLayout } from '@aleph/org'
+import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
 import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import {
   compactUnwritten,
@@ -183,11 +183,15 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   } catch (error) {
     return { ok: false, error }
   }
+  // A workspace folder holds its home.org: without it nothing is loaded, or written.
+  if (!listing.has(HOME_FILE)) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
   left = [...listing.keys()].filter(p => !namedByLayout(p)).sort()
   // The folder's copies, read once for the open's rules (V2), and its trash (EA4).
   const settled = readCopies(folder, now())
   let trashFile = readTrashFile(folder)
 
+  /** The files as found went into the history once, before anything writes them. */
+  let foundRecorded = false
   let kept: Database | null = null
   // An index at a version this build doesn't read is rebuilt, with what a
   // load can't rebuild read straight off its tables.
@@ -236,6 +240,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
           opts.history?.record(ours, 'aleph')
         }
         opts.history?.record(changed, 'outside')
+        foundRecorded = true
         // A clean index this load built takes them by heading (EA11): from
         // what Aleph last wrote, which it holds, to the files, and writes back
         // what the passes changed. Otherwise it is built again, below.
@@ -308,7 +313,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // A history read in from the folder's bundle holds no word of what Aleph
   // last wrote here: files that differ from its last version changed
   // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md).
-  opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
+  if (!foundRecorded) opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
   const local = (kept === null ? stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   // The trash the rebuild loads, read off the old index before it closes
   // when it is to join another writer's file, or stand for a missing one.

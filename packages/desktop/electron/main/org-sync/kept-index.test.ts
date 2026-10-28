@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { markIndexDirty } from '../org-file-state.js'
+import { markIndexDirty, readOrgFileRecords } from '../org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type LaunchPath } from '../open-workspace.js'
 import {
   addPropertyValue,
@@ -49,6 +49,7 @@ import { deleteForGood } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { loadWorkspace } from './load.js'
+import { corpusText, writeFolderText } from './test-support.js'
 import { renderWorkspace, serializeWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 import { loadFiles } from './load-files.js'
@@ -117,20 +118,21 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
 } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
   const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
+  // The workspace folder, written from `source` (EA12a).
+  const folder = join(root, 'w')
   const open = (dir: string) => {
-    const opened = openWorkspaceIndex(dir, org, opts)
+    const opened = openWorkspaceIndex(dir, folder, opts)
     if (!opened.ok) throw opened.error
     return opened
   }
-  const org = join(root, 'w.org')
   try {
-    writeFileSync(org, source)
+    writeFolderText(folder, source)
     for (const act of acts) {
       const db = open(join(root, 'kept')).db
-      const copies = new WorkspaceCopies(db, root)
+      const copies = new WorkspaceCopies(db, folder)
       copies.install()
       act({ db, requestOrgSync: () => markIndexDirty(db) })
-      writeWorkspaceFiles(db, org, 'b')
+      writeWorkspaceFiles(db, folder, join(root, 'kept'), 'b', Date.now(), readOrgFileRecords(db), false)
       copies.close()
       db.close()
     }
@@ -607,7 +609,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   // again.
   it('loaded again and again, a tagged row in the trash keeps one copy of its template', () => {
     const corpus = join(import.meta.dirname, 'corpus')
-    let files = { text: readFileSync(join(corpus, 'workspace.org'), 'utf8'), trash: readFileSync(join(corpus, 'trash.org'), 'utf8') }
+    let files = { text: corpusText(), trash: readFileSync(join(corpus, 'trash.org'), 'utf8') }
     const GONE = '44444444-0000-4000-a000-000000000001'
     const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
     try {

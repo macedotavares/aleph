@@ -120,6 +120,7 @@ function ensureSeedPlacements(db: Database): void {
   const findAnywhere = db.prepare(
     'SELECT id FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1',
   )
+  const setPosition = db.prepare('UPDATE placements SET position = ? WHERE id = ? AND position != ?')
 
   for (const [blockId, parentId, position] of CHILD_ANCHORS) {
     insertBlock.run(blockId, ANCHOR_LABELS[blockId] ?? '', now, now)
@@ -129,6 +130,10 @@ function ensureSeedPlacements(db: Database): void {
       const misplaced = findAnywhere.get(blockId) as { id: string } | undefined
       if (misplaced !== undefined) movePlacement.run(parentId, position, misplaced.id)
       else insertPlacement.run(randomUUID(), blockId, parentId, position, now)
+    } else {
+      // At its own key: the folder of org files writes each anchor in a file
+      // of its own, read in one order (EA12a), which these keys hold.
+      setPosition.run(position, here.id, position)
     }
     dropElsewhere.run(blockId, parentId)
   }

@@ -2,8 +2,9 @@
 //
 // A kept index stands across builds while the load's version holds, so a
 // change to what a load builds must raise it (`load-version.ts`). This loads
-// a fixed pair of files, `corpus/workspace.org` and `corpus/trash.org`, every
-// kind of heading Aleph writes and the shapes an edit in Emacs leaves, and
+// a fixed workspace, the folder `corpus/workspace/` (EA12a) and
+// `corpus/trash.org`, every kind of heading Aleph writes and the shapes an
+// edit in Emacs leaves, and
 // compares a digest of every table with the one recorded here for the
 // version. When it fails, raise LOAD_VERSION and record the digest it prints.
 
@@ -16,8 +17,10 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { LOAD_VERSION } from './load-version.js'
+import { joinFolder } from '@aleph/org'
+import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 
-const RECORDED = { version: 3, digest: '858f8992344f99ae' }
+const RECORDED = { version: 3, digest: '871caf44afa9f8a1' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
@@ -63,7 +66,9 @@ function tables(db: Database, known: ReadonlySet<string>, from: number, to: numb
 describe('the load version', () => {
   it('holds while what a load of the corpus builds holds', () => {
     const corpus = join(import.meta.dirname, 'corpus')
-    const text = readFileSync(join(corpus, 'workspace.org'), 'utf8')
+    const folder = join(corpus, 'workspace')
+    const files = readOrgTexts(folder, listOrgFiles(folder).keys())
+    const text = joinFolder(files).text
     const trash = readFileSync(join(corpus, 'trash.org'), 'utf8')
     const known = new Set([...text.matchAll(UUID), ...trash.matchAll(UUID)].map(m => m[0]))
     const dir = mkdtempSync(join(tmpdir(), 'aleph-load-version-'))

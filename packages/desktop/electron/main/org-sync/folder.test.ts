@@ -12,6 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { firstRunOrg } from '../first-run.js'
 import { loadFiles } from './load-files.js'
 import { loadSerializeData } from './serialize-data.js'
+import { corpusText } from './test-support.js'
 
 const corpus = (name: string) => readFileSync(join(__dirname, 'corpus', name), 'utf8')
 
@@ -49,7 +50,7 @@ function sameText(got: string, want: string, what: string): void {
 
 describe('the folder', () => {
   const cases: Array<[string, () => { text: string; trash: string }]> = [
-    ['the load version’s corpus', () => ({ text: corpus('workspace.org'), trash: corpus('trash.org') })],
+    ['the load version’s corpus', () => ({ text: corpusText(), trash: corpus('trash.org') })],
     ['the first run', () => ({ text: firstRunOrg(new Date(2026, 9, 28)), trash: '' })],
   ]
   // A copy of a real workspace, checked by hand: `ALEPH_FOLDER_CHECK=<file>`.

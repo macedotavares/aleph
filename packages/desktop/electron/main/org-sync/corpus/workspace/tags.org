@@ -1,0 +1,89 @@
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000004
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+#+title: Tags
+* task
+:PROPERTIES:
+:ID: fa000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: teal
+:CHILDREN: snippet
+:TASK: on
+:TASK_FIELD: [[id:fb000000-0000-4000-a000-000000000001][status]]
+:TASK_DONE: [[id:fc000000-0000-4000-a000-000000000003][Done]]
+:TASK_TODO: [[id:fc000000-0000-4000-a000-000000000001][Todo]]
+:END:
+** Fields
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:KIND: fields
+:END:
+*** [[ref:fb000000-0000-4000-a000-000000000001][status]]
+*** [[ref:ccb5f4d8-57b0-46bf-aafa-0a8304ffd6cb][rating]]
+** Template
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000003
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:KIND: template
+:END:
+*** Checklist
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000009
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+* event
+:PROPERTIES:
+:ID: 06e4dfaf-686b-4476-b242-87106d1a1980
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: magenta
+:EXTENDS: fresh_tag
+:END:
+** Fields
+:PROPERTIES:
+:ID: 838680b1-71e9-49f1-b43c-aafdca8bf2aa
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: fields
+:END:
+*** [[ref:8f3c3653-1558-4869-9cd5-85c05f07ccdc][hora]]
+* snippet
+:PROPERTIES:
+:ID: 43004ae6-0508-4755-8608-afc155128fa8
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: red
+:CLIPPINGS: on
+:END:
+** Fields
+:PROPERTIES:
+:ID: 532d126d-d49b-46c2-8a62-8e15a2dfd71b
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: fields
+:END:
+* fresh_tag
+:PROPERTIES:
+:ID: 594db995-c5fa-4047-9ed1-d799ec72c389
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: maroon
+:END:
+** Fields
+:PROPERTIES:
+:ID: 23ad5f0c-a0b8-4597-912c-23d2fab1d4ab
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: fields
+:END:
+*** [[ref:ccb5f4d8-57b0-46bf-aafa-0a8304ffd6cb][rating]]
+** A loose row typed under the tag
+* typed_tag
+** a template row typed under it

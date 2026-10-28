@@ -17,7 +17,7 @@ import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { reloadByHeading, type WorkspaceTexts } from './reload.js'
 import { renderWorkspace } from './sync.js'
-import { graphDiff, graphOf } from './test-support.js'
+import { corpusText, graphDiff, graphOf } from './test-support.js'
 import { renderTrash } from './trash-render.js'
 import { syncTagTemplate } from '../services/blocks.js'
 
@@ -26,7 +26,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 const ANCHOR = /^00000000-0000-0000-0000-0000000000/u
 
 const corpus: WorkspaceTexts = {
-  text: readFileSync(join(import.meta.dirname, 'corpus', 'workspace.org'), 'utf8'),
+  text: corpusText(),
   trash: readFileSync(join(import.meta.dirname, 'corpus', 'trash.org'), 'utf8'),
 }
 

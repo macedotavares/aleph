@@ -13,7 +13,7 @@ import { openDatabase } from './db/index.js'
 import { readOrgFileState } from './org-file-state.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
-import { graphDiff, graphOf } from './org-sync/test-support.js'
+import { graphDiff, graphOf, readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
 import { createBlock, updateBlock } from './services/blocks.js'
 import { positionAfterLast } from './services/positions.js'
@@ -33,14 +33,17 @@ ${drawer(NOTE)}*** Another note
 ${drawer('aa000000-0000-4000-a000-000000000002')}`
 
 let root: string
-let org: string
+/** The workspace folder, and its home.org, where these rows live. */
+let folder: string
+let home: string
 let session: WorkspaceSession | null = null
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-rebuild-behind-'))
-  mkdirSync(join(root, 'workspace'), { recursive: true })
-  org = join(root, 'workspace', 'notes.org')
-  writeFileSync(org, ORG)
+  folder = join(root, 'workspace')
+  mkdirSync(folder, { recursive: true })
+  writeFolderText(folder, ORG)
+  home = join(folder, 'home.org')
 })
 
 afterEach(() => {
@@ -49,8 +52,8 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-const status = () => ({ path: org, dir: join(root, 'workspace'), status: 'ready' as const })
-const indexDir = () => workspaceIndexDir(join(root, 'app'), join(root, 'workspace'), org)
+const status = () => ({ path: home, dir: folder, status: 'ready' as const })
+const indexDir = () => workspaceIndexDir(join(root, 'app'), folder)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 /** A workspace whose index another version of the load built. */
@@ -106,7 +109,7 @@ describe('the rebuild behind the window', () => {
     const content = (id: string) => ctx().db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
     expect(content(NOTE)).toBe('Typed while it built')
     expect(content(row)).toBe('A row made just before the swap')
-    const file = readFileSync(org, 'utf8')
+    const file = readFolderText(folder)
     expect(file).toContain('Typed while it built')
     expect(file).toContain('A row made just before the swap')
     // The swapped index holds what a load of the files builds.
@@ -127,7 +130,7 @@ describe('the rebuild behind the window', () => {
     session = s
     s.open(status())
     await sleep(250)
-    writeFileSync(org, readFileSync(org, 'utf8').replace('Another note', 'Edited in Emacs while it built'))
+    writeFileSync(home, readFileSync(home, 'utf8').replace('Another note', 'Edited in Emacs while it built'))
     const content = (id: string) => s.getCtx()!.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
     for (let i = 0; i < 200 && content('aa000000-0000-4000-a000-000000000002') !== 'Edited in Emacs while it built'; i++) await sleep(25)
     expect(content('aa000000-0000-4000-a000-000000000002')).toBe('Edited in Emacs while it built')
@@ -152,6 +155,6 @@ describe('the rebuild behind the window', () => {
     } finally {
       db.close()
     }
-    expect(readFileSync(org, 'utf8')).toContain('Typed before the quit')
+    expect(readFolderText(folder)).toContain('Typed before the quit')
   })
 })

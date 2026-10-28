@@ -12,6 +12,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { splitText } from '@aleph/org'
+import { writeFolderText } from '../org-sync/test-support.js'
 import { updateBlock } from '../services/blocks.js'
 import { workspaceKey } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
@@ -47,8 +49,9 @@ let session: WorkspaceSession | null = null
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-session-history-'))
   mkdirSync(join(root, 'workspace'), { recursive: true })
-  org = join(root, 'workspace', 'notes.org')
-  writeFileSync(org, ORG)
+  writeFolderText(join(root, 'workspace'), ORG)
+  // Home's file, where the note lives (EA12a).
+  org = join(root, 'workspace', 'home.org')
 })
 
 afterEach(() => {
@@ -62,7 +65,7 @@ const folder = () => join(root, 'workspace')
 
 function start(dir = folder()): WorkspaceSession {
   const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, GIT)
-  s.open({ path: join(dir, 'notes.org'), dir, status: 'ready' })
+  s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
   session = s
   return s
 }
@@ -78,7 +81,8 @@ function subjects(): string[] {
 }
 /** Each version, newest first. */
 const versions = (dir = folder()) => createGit(GIT, repo(dir)).runSync(['log', '--format=%H %s', 'main'])
-const headText = () => createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:notes.org'])
+/** Home's file at HEAD. */
+const headText = () => createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:home.org'])
 const main = () => createGit(GIT, repo()).runSync(['rev-parse', 'main']).trim()
 /** The refs in the folder's copy of the history, HEAD left out. */
 const copied = () =>
@@ -104,7 +108,7 @@ describe('a session’s history', () => {
     // A file Aleph didn't write is rewritten at its first open (times, anchors).
     expect(subjects()).toHaveLength(2)
     expect(subjects()[1]).toBe('History starts')
-    expect(createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:notes.org'])).toBe(ORG)
+    expect(createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:home.org'])).toBe(splitText(ORG).get('home.org'))
     expect(headText()).toBe(readFileSync(org, 'utf8'))
     s.close()
     const again = start()
@@ -211,7 +215,7 @@ describe('a session’s history', () => {
     vi.useFakeTimers()
     const s = start()
     await settled(s)
-    writeFileSync(org, `${readFileSync(org, 'utf8')}*** Appended in Emacs\n`)
+    writeFileSync(org, `${readFileSync(org, 'utf8')}* Appended in Emacs\n`)
     updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
     await vi.advanceTimersByTimeAsync(1_500)
     await settled(s)
@@ -241,8 +245,9 @@ describe('a session’s history', () => {
     expect(filed).toMatch(/^Captured on the phone: \d+ blocks$/)
     expect(typed).toBe('1 block changed')
     expect(createGit(GIT, repo()).runSync(['log', '-1', '--format=%B', 'main'])).toContain('Writer: phone')
-    expect(headText()).toContain(`:ID: ${CAPTURE}\n`)
-    const earlier = createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:notes.org'])
+    // Filed under its day, in its month's file.
+    expect(createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:calendar/2026-10.org'])).toContain(`:ID: ${CAPTURE}\n`)
+    const earlier = createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:home.org'])
     expect(earlier).toContain('Typed just before the capture came')
     expect(earlier).not.toContain('Captured on the train')
   })
@@ -274,8 +279,8 @@ describe('the folder’s copy of the history', () => {
     updateBlock(s.getCtx()!, NOTE, 'Typed before the switch', null)
     const other = join(root, 'other')
     mkdirSync(other)
-    writeFileSync(join(other, 'notes.org'), ORG)
-    s.open({ path: join(other, 'notes.org'), dir: other, status: 'ready' })
+    writeFolderText(other, ORG)
+    s.open({ path: join(other, 'home.org'), dir: other, status: 'ready' })
     expect(headText()).toContain('Typed before the switch')
     expect(copied()).toEqual([`${main()} refs/heads/main`])
     // The one opened has none until its own close.

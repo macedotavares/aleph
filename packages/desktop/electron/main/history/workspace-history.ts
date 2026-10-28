@@ -311,6 +311,8 @@ export class WorkspaceHistory {
    */
   catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void {
     if (this.closed || blobs.size === 0) return
+    // What was asked before goes first: the files as an open found them.
+    this.drainSync()
     let tree: Tree
     try {
       const head = this.git.runSync(['for-each-ref', '--format=%(objectname)', BRANCH]).trim()

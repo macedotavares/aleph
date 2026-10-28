@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { writeFolderText } from './org-sync/test-support.js'
 import { fileURLToPath } from 'node:url'
 import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { readOrgFileState } from './org-file-state.js'
@@ -45,7 +46,7 @@ let session: WorkspaceSession | null = null
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-nothing-for-nothing-'))
   mkdirSync(join(root, 'workspace'), { recursive: true })
-  writeFileSync(join(root, 'workspace', 'notes.org'), ORG)
+  writeFolderText(join(root, 'workspace'), ORG)
   vi.useFakeTimers()
   // Today is the workspace's day, so the open finds it.
   vi.setSystemTime(new Date(2026, 9, 8, 9, 0, 5))
@@ -60,7 +61,7 @@ afterEach(() => {
 })
 
 const folder = () => join(root, 'workspace')
-const orgPath = () => join(folder(), 'notes.org')
+const orgPath = () => join(folder(), 'home.org')
 
 function start(): WorkspaceSession {
   const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, GIT)

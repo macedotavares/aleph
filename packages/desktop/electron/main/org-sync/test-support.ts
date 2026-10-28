@@ -38,6 +38,11 @@ export function throughFolder(text: string): string {
   return joinFolder(splitText(text)).text
 }
 
+/** The load version's corpus (`corpus/workspace/`, EA12a), as the one text a load of it reads. */
+export function corpusText(): string {
+  return readFolderText(join(import.meta.dirname, 'corpus', 'workspace'))
+}
+
 /** The one text a load of `folder` reads: its files, joined. */
 export function readFolderText(folder: string): string {
   return joinFolder(readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))).text

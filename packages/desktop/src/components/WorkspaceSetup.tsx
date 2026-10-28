@@ -75,23 +75,10 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
               </span>
             </button>
           )}
-          {isAmbiguous && status.dir !== null && (
-            <button
-              className="workspace-setup-btn workspace-setup-btn--primary"
-              onClick={() => void switchTo(status.dir!)}
-              disabled={busy}
-            >
-              <Icon name="arrow_counterclockwise" size={24} />
-              <span>
-                <span className="workspace-setup-btn-title">Try again</span>
-                <span className="workspace-setup-btn-sub">Once the folder holds one .org file</span>
-              </span>
-            </button>
-          )}
           <>
               <button
                 className={
-                  canRetry || isAmbiguous
+                  canRetry
                     ? 'workspace-setup-btn'
                     : 'workspace-setup-btn workspace-setup-btn--primary'
                 }

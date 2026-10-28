@@ -1,0 +1,49 @@
+* Meeting  :event:
+:PROPERTIES:
+:ID: a117222f-87b5-41f6-8daa-9a2adccfee0d
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:hora: <2026-09-24 Thu 14:00-15:30>
+:rating: 5
+:END:
+*   :snippet:
+:PROPERTIES:
+:ID: 0959b861-36ed-4b1a-98e8-d20b13e76a51
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: code
+:END:
+#+begin_src python :results output
+def f():
+    return "[[id:fd000000-0000-4000-a000-000000000004][Ana]]"
+
+#+end_src
+* TODO Pasted task  :task:
+:PROPERTIES:
+:ID: 3d1caf21-20fc-4e93-b4d0-671bb0f8cd7c
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:status: [[id:fc000000-0000-4000-a000-000000000001][Todo]]
+:END:
+** Checklist
+:PROPERTIES:
+:ID: 26de4f43-c6ff-4e91-a7e4-fed28416de26
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:TEMPLATE_TAG: task
+:TEMPLATE_SOURCE: fe000000-0000-4000-a000-000000000009
+:END:
+** under it
+:PROPERTIES:
+:ID: 60067f49-1941-45b6-aa13-dd8894186ea8
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+* [[id:fb000000-0000-4000-a000-000000000001][status]]
+* [[id:06509364-478c-4427-9795-da0c30ef6206][2026-09-13 Sunday]]
+* new [[id:fd000000-0000-4000-a000-000000000004][Ana]] and Ghost  :fresh_tag:
+:PROPERTIES:
+:ID: e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:

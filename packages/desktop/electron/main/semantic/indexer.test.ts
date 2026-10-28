@@ -271,10 +271,14 @@ describe('a pass by change', () => {
       0,
       3,
     ],
-    // A year, its rows a month and a day.
+    // A year, its rows a month and a day. No gesture places a row there
+    // (EA12a): an edit made in Emacs does, which a reload writes so.
     [
       'a block moved under the Calendar: every row under it',
-      (ctx, db, at) => movePlacement(ctx, placementOf(db, at.recipe, HOME_W), DAYS_BLOCK_ID, positionAfterLast(db, DAYS_BLOCK_ID)),
+      (_ctx, db, at) =>
+        db
+          .prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
+          .run(DAYS_BLOCK_ID, positionAfterLast(db, DAYS_BLOCK_ID), placementOf(db, at.recipe, HOME_W)),
       0,
       3,
     ],

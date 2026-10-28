@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
@@ -234,11 +235,11 @@ describe('in a session', () => {
     }
   }
   const ws = () => join(root, 'workspace')
-  const org = () => join(ws(), 'notes.org')
+  const org = () => join(ws(), 'home.org')
   const copyIn = (name: string) => JSON.parse(readFileSync(join(ws(), '.aleph', name), 'utf8')) as unknown
   function start(): WorkspaceSession {
     mkdirSync(ws(), { recursive: true })
-    if (!existsSync(org())) writeFileSync(org(), ORG)
+    if (!existsSync(org())) writeFolderText(ws(), ORG)
     const s = createWorkspaceSession(join(root, 'app'), 'build-1')
     s.open({ path: org(), dir: ws(), status: 'ready' })
     session = s

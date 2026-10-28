@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import type { WorkspaceReload } from '@aleph/shared'
 import { readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -27,6 +28,8 @@ ${drawer(NOTE)}*** Another note
 ${drawer(OTHER)}`
 
 let root: string
+/** The workspace folder, and its home.org, where these rows live (EA12a). */
+let folder: string
 let org: string
 let session: WorkspaceSession | null = null
 let heard: WorkspaceReload[] = []
@@ -34,8 +37,9 @@ let heard: WorkspaceReload[] = []
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-live-reload-'))
   mkdirSync(join(root, 'workspace'), { recursive: true })
-  org = join(root, 'workspace', 'notes.org')
-  writeFileSync(org, ORG)
+  folder = join(root, 'workspace')
+  writeFolderText(folder, ORG)
+  org = join(folder, 'home.org')
   heard = []
 })
 
@@ -47,7 +51,7 @@ afterEach(() => {
 
 function start(): WorkspaceSession {
   const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, r => heard.push(r))
-  s.open({ path: org, dir: join(root, 'workspace'), status: 'ready' })
+  s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   return s
 }
@@ -82,8 +86,8 @@ describe('live reload', () => {
     await until(() => heard.length > 0)
     expect(contentOf(s, NOTE)).toBe('Edited in Emacs')
     expect(heard[0]).toMatchObject({ changed: [NOTE], headings: 1, conflicts: 0 })
-    // The index renders what the file holds, as a load of it would.
-    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFileSync(org, 'utf8'))
+    // The index renders what the files hold, as a load of them would.
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
   })
 
@@ -108,13 +112,13 @@ describe('live reload', () => {
     const s = await started()
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
     // Claude appends a heading while the save waits.
-    appendFileSync(org, '*** Appended by Claude\n')
+    appendFileSync(org, '* Appended by Claude\n')
     await until(() => heard.length > 0)
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph')
     expect(contentsOf(s)).toContain('Appended by Claude')
     const text = readFileSync(org, 'utf8')
-    expect(text).toContain('*** Typed in Aleph\n')
-    expect(text).toMatch(/\*\*\* Appended by Claude\n:PROPERTIES:\n:ID: /)
+    expect(text).toContain('* Typed in Aleph\n')
+    expect(text).toMatch(/^\* Appended by Claude\n:PROPERTIES:\n:ID: /m)
     expect(heard[0]!.conflicts).toBe(0)
     // Nothing more waits: the merge was the save.
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
@@ -134,7 +138,7 @@ describe('live reload', () => {
 
   it('waits for a file still being written, and loads it once whole', async () => {
     const s = await started()
-    appendFileSync(org, '*** Half wr')
+    appendFileSync(org, '* Half wr')
     await sleep(500)
     expect(heard).toHaveLength(0)
     appendFileSync(org, 'itten\n')

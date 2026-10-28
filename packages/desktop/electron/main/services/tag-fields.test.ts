@@ -10,10 +10,11 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
-import { markIndexDirty, recordOrgFile } from '../org-file-state.js'
+import { markIndexDirty } from '../org-file-state.js'
 import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { serializeWorkspace, syncWorkspace } from '../org-sync/sync.js'
+import { renderFolder, serializeWorkspace } from '../org-sync/sync.js'
+import { saveFolder, writeFolderText } from '../org-sync/test-support.js'
 import {
   addPropertyValue,
   addTag,
@@ -91,19 +92,18 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
  */
 function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-open-'))
-  const org = join(root, 'w.org')
+  const folder = join(root, 'w')
   const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'b' }
   const open = () => {
-    const opened = openWorkspaceIndex(join(root, 'index'), org, opts)
+    const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
     if (!opened.ok) throw opened.error
     return opened
   }
   try {
-    writeFileSync(org, SOURCE)
+    writeFolderText(folder, SOURCE)
     const first = open().db
     act({ db: first, requestOrgSync: () => markIndexDirty(first) })
-    const { text, written } = syncWorkspace(first, org)
-    recordOrgFile(first, text, written, 'b')
+    saveFolder(first, folder, join(root, 'index'), renderFolder(first))
     first.close()
     const again = open()
     try {

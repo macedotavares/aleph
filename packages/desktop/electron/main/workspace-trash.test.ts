@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { formatOrgTimestamp } from '@aleph/org'
@@ -175,11 +176,11 @@ describe('in a session', () => {
     }
   }
   const ws = () => join(root, 'workspace')
-  const org = () => join(ws(), 'notes.org')
+  const org = () => join(ws(), 'home.org')
   const trashIn = () => join(ws(), '.aleph', TRASH_FILE)
   function start(): WorkspaceSession {
     mkdirSync(ws(), { recursive: true })
-    if (!existsSync(org())) writeFileSync(org(), ORG)
+    if (!existsSync(org())) writeFolderText(ws(), ORG)
     const s = createWorkspaceSession(join(root, 'app'), 'build-1')
     s.open({ path: org(), dir: ws(), status: 'ready' })
     session = s
@@ -189,7 +190,7 @@ describe('in a session', () => {
   it('writes the trash file with the save that trashed, before the org file', async () => {
     const s = start()
     trashBlock(s.getCtx()!, A)
-    await until(() => existsSync(trashIn()) && !readFileSync(org(), 'utf8').includes(A))
+    await until(() => existsSync(trashIn()) && !readFolderText(ws()).includes(A))
     expect(readFileSync(trashIn(), 'utf8')).toContain(`:ID: ${A}`)
   })
 
@@ -197,7 +198,7 @@ describe('in a session', () => {
     const s = start()
     await sleep(250)
     // As `pnpm backlog` trashes B: the trash file first, then the org file without it.
-    const before = readFileSync(org(), 'utf8')
+    const before = readFolderText(ws())
     const without = before.replace(/^\*\*\* B\n:PROPERTIES:\n[\s\S]*?:END:\n/m, '')
     expect(without).not.toBe(before)
     mkdirSync(join(ws(), '.aleph'), { recursive: true })
@@ -216,11 +217,11 @@ describe('in a session', () => {
     const ctx = s.getCtx()!
     trashBlock(ctx, A)
     // Before the save a second later, an edit outside Aleph to B.
-    writeFileSync(org(), readFileSync(org(), 'utf8').replace('*** B\n', '*** B, edited in Emacs\n'))
+    writeFileSync(org(), readFileSync(org(), 'utf8').replace('* B\n', '* B, edited in Emacs\n'))
     await until(() => s.getCtx()!.db.prepare("SELECT 1 FROM blocks WHERE content = 'B, edited in Emacs'").get() !== undefined)
     await until(() => existsSync(trashIn()) && readFileSync(trashIn(), 'utf8').includes(`:ID: ${A}`))
     expect(readTrashWindows(s.getCtx()!, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([A])
-    expect(readFileSync(org(), 'utf8')).not.toContain(`:ID: ${A}`)
+    expect(readFolderText(ws())).not.toContain(`:ID: ${A}`)
   })
 
   it('an idle check writes a trash file that lags the index', () => {

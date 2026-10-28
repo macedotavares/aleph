@@ -1,0 +1,20 @@
+:PROPERTIES:
+:ID: 5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+#+title: 2026-09 September
+* 2026-09-13 Sunday
+:PROPERTIES:
+:ID: 06509364-478c-4427-9795-da0c30ef6206
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+** Something happened
+:PROPERTIES:
+:ID: a69e8c93-2712-4c3b-8c0b-ac77f081d20b
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+* 2026-09-01 Tuesday
+** First of the month, typed in Emacs

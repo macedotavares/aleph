@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readFolderText, writeFolderText } from '../org-sync/test-support.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock, getBlockProperties } from './blocks.js'
 import { countBlockMentions, createPlacement, getBlockReferences, getChildren } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
@@ -39,8 +40,8 @@ let session: WorkspaceSession | null = null
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-trash-view-'))
   mkdirSync(join(root, 'workspace'), { recursive: true })
-  org = join(root, 'workspace', 'notes.org')
-  writeFileSync(org, ORG)
+  writeFolderText(join(root, 'workspace'), ORG)
+  org = join(root, 'workspace', 'home.org')
 })
 
 afterEach(() => {
@@ -72,7 +73,7 @@ describe('the Trash view', () => {
     let s = start()
     trashBlock(s.getCtx()!, NOTE)
     s.flush()
-    expect(readFileSync(org, 'utf8')).not.toContain(NOTE)
+    expect(readFolderText(join(root, 'workspace'))).not.toContain(NOTE)
     expect(readFileSync(trashFile(), 'utf8')).toContain(`:ID: ${NOTE}`)
     s = relaunch()
     const ctx = s.getCtx()!
@@ -91,7 +92,7 @@ describe('the Trash view', () => {
     expect(ctx.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'trash'").pluck().get()).not.toMatch(/REFERENCES/)
     restoreBlock(ctx, NOTE)
     s.flush()
-    const text = readFileSync(org, 'utf8')
+    const text = readFolderText(join(root, 'workspace'))
     expect(text).toContain(`:ID: ${NOTE}`)
     expect(text).toContain(`:ID: ${CHILD}`)
     expect(text.indexOf(NOTE)).toBeLessThan(text.indexOf(OTHER))
@@ -155,7 +156,7 @@ describe('the Trash view', () => {
     expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(holder.block.id)).toBeUndefined()
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
     s.flush()
-    expect(readFileSync(org, 'utf8')).toContain(`:ID: ${CHILD}`)
+    expect(readFolderText(join(root, 'workspace'))).toContain(`:ID: ${CHILD}`)
   })
 
   it('Empty trash keeps them too after a relaunch, the place it held kept as a placement line', () => {
@@ -175,7 +176,7 @@ describe('the Trash view', () => {
     expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows).toEqual([])
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
     s.flush()
-    const text = readFileSync(org, 'utf8')
+    const text = readFolderText(join(root, 'workspace'))
     expect(text).toContain(`:ID: ${NOTE}`)
     expect(text).toContain(`:ID: ${CHILD}`)
   })
@@ -198,7 +199,7 @@ describe('the Trash view', () => {
     emptyTrash(ctx)
     s.flush()
     expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows).toEqual([])
-    const text = readFileSync(org, 'utf8')
+    const text = readFolderText(join(root, 'workspace'))
     expect(text).toContain(`:ID: ${NOTE}`)
     expect(text).toContain(`:ID: ${CHILD}`)
     expect(text).not.toContain(`:ID: ${OTHER}`)
@@ -292,7 +293,7 @@ describe('the Trash view', () => {
     expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.entry.block.content)).toEqual(['gone'])
     expect(bound()).toEqual(['kept'])
     expect(kept()).toEqual(['Ana'])
-    expect(readFileSync(org, 'utf8')).toContain(`:ID: ${field.id}`)
+    expect(readFolderText(join(root, 'workspace'))).toContain(`:ID: ${field.id}`)
   })
 
   // A row inside a trashed block is the trash's: a search, References and a
