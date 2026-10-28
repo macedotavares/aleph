@@ -33,7 +33,7 @@ async function typeInNewHomeRow(page: Page, text: string) {
   await page.keyboard.press('Escape')
 }
 
-test('a relaunch opens the kept index, and an outside edit rebuilds it', async () => {
+test('a relaunch opens the kept index, and takes an outside edit by heading', async () => {
   const ws = await launchWith(ORG)
   try {
     await typeInNewHomeRow(ws.page, 'typed before the relaunch')
@@ -50,7 +50,8 @@ test('a relaunch opens the kept index, and an outside edit rebuilds it', async (
     const again = await ws.relaunch()
     await gotoSection(again, 'Home')
     await expect(rowText(again, 'Alpha, edited in Emacs')).toHaveCount(1)
-    expect(ws.lastOpen()).toBe('rebuilt')
+    // By heading, from what the kept index holds (EA11).
+    expect(ws.lastOpen()).toBe('reloaded')
   } finally {
     await ws.close()
   }
