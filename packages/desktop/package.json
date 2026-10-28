@@ -28,6 +28,7 @@
     "crdt-measure": "tsx audit/crdt/measure.ts",
     "backlog": "tsx scripts/backlog.ts",
     "grow-workspace": "tsx scripts/grow-workspace.ts",
+    "convert-to-folder": "tsx scripts/convert-to-folder.ts",
     "kernel": "tsx scripts/assemble-kernel.ts",
     "related-eval": "tsx scripts/related-eval.ts",
     "trail-eval": "tsx scripts/trail-eval.ts",
