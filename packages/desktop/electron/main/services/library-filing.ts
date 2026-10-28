@@ -431,11 +431,27 @@ export function reconcileAllLibraryFiling(db: Database): void {
         'id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1) OR ' +
         'id IN (SELECT block_id FROM placements WHERE parent_id = ?) OR ' +
         "id IN (SELECT target FROM block_links WHERE kind = 'id' AND source_kind = 'block' AND sole = 1) OR " +
-        'id NOT IN (SELECT block_id FROM placements))',
+        'id NOT IN (SELECT block_id FROM placements)) ' +
+        // In the order the load made them, the file's: a reload files what it
+        // touched in that order too (EA11), and both append alike.
+        'ORDER BY rowid',
     )
     .pluck()
     .all(LIBRARY_BLOCK_ID) as string[]
   for (const id of candidates) reconcileOne(db, id, live)
+}
+
+/**
+ * The load's pass over `blockIds` alone, in the order given: a reload's
+ * (EA11, ../org-sync/reload.ts), over the blocks its writes touched, in the
+ * order a load of the file makes them.
+ */
+export function reconcileFilingInOrder(db: Database, blockIds: readonly string[]): void {
+  const live = livenessOf(db)
+  // Library placements are "filed under", never references.
+  const filedUnder = statement(db, 'UPDATE placements SET is_reference = 0 WHERE parent_id = ? AND block_id = ? AND is_reference != 0')
+  for (const id of blockIds) filedUnder.run(LIBRARY_BLOCK_ID, id)
+  for (const id of blockIds) reconcileOne(db, id, live)
 }
 
 /**

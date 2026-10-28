@@ -125,6 +125,15 @@ export function broadcastTemplate(
 ): void {
   const source = readSource(db, sourceParent)
   if (source.length === 0 || targets.length === 0) return
+  // A block in the trash keeps its copies as they went: the trash holds
+  // them, so they read as missing, and each broadcast (each load) made
+  // them again (found by EA11's reload test, 2026-10-28).
+  const trashed = new Set(
+    statement(db, 'SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))', { pluck: true }).all(
+      JSON.stringify(targets),
+    ) as string[],
+  )
+  if (trashed.size > 0) targets = targets.filter(id => !trashed.has(id))
 
   const blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]> = []
   const placements: Array<[id: string, blockId: string, parentId: string, position: string]> = []

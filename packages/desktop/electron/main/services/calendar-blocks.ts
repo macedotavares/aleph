@@ -91,10 +91,17 @@ export function isCalendarBlock(db: Database, blockId: string): boolean {
  * Safe to run blind: a calendar block is one by virtue of its placement under
  * Calendar, so it always keeps that one.
  */
-export function dropCalendarBlocksFromLibrary(db: Database): void {
-  db.prepare(
-    `${CALENDAR_BLOCKS_CTE}DELETE FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM cal)`,
-  ).run(DAYS_BLOCK_ID, LIBRARY_BLOCK_ID)
+export function dropCalendarBlocksFromLibrary(db: Database, among?: readonly string[]): void {
+  if (among === undefined) {
+    db.prepare(
+      `${CALENDAR_BLOCKS_CTE}DELETE FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM cal)`,
+    ).run(DAYS_BLOCK_ID, LIBRARY_BLOCK_ID)
+    return
+  }
+  // A reload's (EA11): the blocks it touched, each walked up from.
+  const drop = db.prepare('DELETE FROM placements WHERE parent_id = ? AND block_id = ?')
+  const filed = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?').pluck()
+  for (const id of among) if (filed.get(LIBRARY_BLOCK_ID, id) !== undefined && isCalendarBlock(db, id)) drop.run(LIBRARY_BLOCK_ID, id)
 }
 
 // Date order (docs/plans/emacs-org-file.md, change 6): a new year, month or
@@ -175,10 +182,10 @@ export function calendarPosition(db: Database, parentId: string, depth: number, 
  * so a row that is not a date keeps its own. Run on every load; a calendar
  * already in order is left alone.
  */
-export function sortCalendar(db: Database): void {
+export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: string; depth: number }>): void {
   const setPosition = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
   const blockOf = db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck()
-  const sortLevel = (parentId: string, depth: number): void => {
+  const sortLevel = (parentId: string, depth: number, deep: boolean): void => {
     const rows = calendarRows(db, parentId)
     const slots = rows.flatMap((r, i) => (calendarOrder(depth, r.content) === null ? [] : [i]))
     const dated = slots.map(i => rows[i]!)
@@ -189,11 +196,16 @@ export function sortCalendar(db: Database): void {
       const slot = rows[slots[k]!]!
       if (row.id !== slot.id) setPosition.run(slot.position, row.id)
     })
-    if (depth < 3) {
-      for (const row of sorted) sortLevel(blockOf.get(row.id) as string, depth + 1)
+    if (deep && depth < 3) {
+      for (const row of sorted) sortLevel(blockOf.get(row.id) as string, depth + 1, true)
     }
   }
-  sortLevel(DAYS_BLOCK_ID, 1)
+  // A reload's (EA11): the calendar's lists it wrote, each at its depth, alone.
+  if (only !== undefined) {
+    for (const { parentId, depth } of only) sortLevel(parentId, depth, false)
+    return
+  }
+  sortLevel(DAYS_BLOCK_ID, 1, true)
 }
 
 // --- ids kept through a rebuild ------------------------------------------------

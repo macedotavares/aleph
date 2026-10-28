@@ -8,7 +8,8 @@
 import type { Database } from 'better-sqlite3'
 import { formatDateValue, parseOrgDate } from '@aleph/shared'
 
-export function settleDateValues(db: Database): void {
+export function settleDateValues(db: Database, among?: readonly string[]): void {
+  // A reload's (EA11): the values of the blocks it touched.
   const rows = db
     .prepare(
       `SELECT bpv.id AS id, bpv.value AS value, vb.content AS content,
@@ -17,9 +18,10 @@ export function settleDateValues(db: Database): void {
          JOIN block_properties bp ON bp.id = bpv.property_id
          JOIN property_definitions pd ON pd.id = bp.property_id
          LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
-        WHERE pd.type = 'date' AND bpv.ref_block_id IS NOT NULL`,
+        WHERE pd.type = 'date' AND bpv.ref_block_id IS NOT NULL` +
+        (among === undefined ? '' : ' AND bp.block_id IN (SELECT value FROM json_each(?))'),
     )
-    .all() as Array<{ id: string; value: string; content: string | null; placed: number }>
+    .all(...(among === undefined ? [] : [JSON.stringify(among)])) as Array<{ id: string; value: string; content: string | null; placed: number }>
   const setValue = db.prepare('UPDATE block_property_values SET value = ? WHERE id = ?')
   for (const r of rows) {
     if (r.placed > 0 || r.content === null) continue

@@ -13,6 +13,10 @@ import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
+import { loadBroadcast } from './org-sync/load-files.js'
+import { reloadByHeading } from './org-sync/reload.js'
+import { renderWorkspace } from './org-sync/sync.js'
+import { renderTrash } from './org-sync/trash-render.js'
 import { listFileNodes } from './services/asset-links.js'
 import { planning } from './services/candidates.js'
 import { addTag, getReferenceCount, readTaggedWindow, removeTag, searchBlocks } from './services/blocks.js'
@@ -53,9 +57,9 @@ const ROWS = 400
  * other, rows that are one link whole (stand-ins), tagged rows with a field's
  * values, a node held as a value, a file link and a search node.
  */
-function source(): string {
+function source(count = ROWS): string {
   let rows = ''
-  for (let n = 1; n <= ROWS; n++) {
+  for (let n = 1; n <= count; n++) {
     const tags = n % 4 === 0 ? '  :task:' : ''
     // Row 1 is the partner of 14 rows, Row 2 of 26: the field's 40 holders.
     const partner = n % 30 === 3 ? 1 : 2
@@ -79,8 +83,9 @@ function source(): string {
   )
 }
 
-/** Every statement run, once each, with the arguments of its first run. */
+/** Every statement run, once each, with the arguments of its first run, and how many runs. */
 const ran = new Map<string, { db: Database; args: unknown[] }>()
+let runs = 0
 let recording = false
 
 function record(): void {
@@ -92,6 +97,7 @@ function record(): void {
   for (const method of ['run', 'get', 'all', 'iterate']) {
     const original = proto[method]!
     proto[method] = function (this: Statement, ...args: unknown[]) {
+      if (recording) runs++
       if (recording && !ran.has(this.source)) ran.set(this.source, { db: this.database, args })
       return original.apply(this, args)
     }
@@ -364,4 +370,74 @@ describe("the statements a gesture's services run", () => {
       expect(scans).toEqual([])
     })
   }
+
+  // A reload by heading (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md):
+  // an edit made outside Aleph, taken by heading, reads no table whole, and
+  // runs as many statements in a workspace ten times the size.
+  /** Row `n`'s lines in a rendered text: its heading, and its subtree's end. */
+  const at = (lines: string[], n: number) => {
+    const head = lines.indexOf(`:ID: ${id(n)}`) - 2
+    const level = /^\*+/.exec(lines[head]!)![0].length
+    let end = head + 1
+    while (end < lines.length && !(/^\*+ /.test(lines[end]!) && /^\*+/.exec(lines[end]!)![0].length <= level)) end++
+    return { head, end }
+  }
+  const edit = (change: (lines: string[]) => void) => (text: string) => {
+    const lines = text.split('\n')
+    change(lines)
+    return lines.join('\n')
+  }
+  const reloads: Array<[string, (text: string) => string]> = [
+    ['a word typed into a row', edit((l) => { l[at(l, 251).head] += ' edited' })],
+    ['a row added', edit((l) => { l.splice(at(l, 251).end, 0, '*** A row typed in Emacs') })],
+    ['a tag on a row', edit((l) => { l[at(l, 252).head] += '  :task:' })],
+    ['a row moved', edit((l) => {
+      const { head, end } = at(l, 251)
+      const cut = l.splice(head, end - head)
+      l.splice(at(l, 253).end, 0, ...cut)
+    })],
+  ]
+  /** Reload `change` by heading in `db`, recorded: the statements run. */
+  const reload = (db: Database, change: (text: string) => string): number => {
+    const { text, written } = renderWorkspace(db)
+    const before = { text, trash: renderTrash(db, written).text }
+    const after = { text: change(text), trash: before.trash }
+    expect(after.text).not.toBe(text)
+    ran.clear()
+    runs = 0
+    recording = true
+    try {
+      expect(reloadByHeading(db, before, after, { syncTagTemplate: loadBroadcast })).toMatchObject({ ok: true })
+    } finally {
+      recording = false
+    }
+    return runs
+  }
+  for (const [name, change] of reloads) {
+    it(`a reload by heading of ${name} reads no table whole`, () => {
+      reload(ctx.db, change)
+      expect(ran.size).toBeGreaterThan(0)
+      const scans = [...ran].flatMap(([sql, { db, args }]) =>
+        wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+      )
+      expect(scans).toEqual([])
+    })
+  }
+  it('a reload by heading runs as many statements at ten times the size', () => {
+    const counts = [ROWS, ROWS * 10].map((size) => {
+      const at = mkdtempSync(join(tmpdir(), 'aleph-scans-size-'))
+      try {
+        const db = openDatabase(at)
+        try {
+          loadWorkspace(db, source(size))
+          return reloads.map(([, change]) => reload(db, change))
+        } finally {
+          db.close()
+        }
+      } finally {
+        rmSync(at, { recursive: true, force: true })
+      }
+    })
+    expect(counts[1]).toEqual(counts[0])
+  })
 })

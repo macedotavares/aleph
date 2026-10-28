@@ -312,11 +312,18 @@ them.
 on the workspace folder notices an edit made to the file outside Aleph
 while it runs (Emacs, `git pull`, a sync service, Claude), by the file's
 size and time and then its hash, 300 ms after the last change; the size
-and time are also read every 5 s. With nothing pending, the index is
-built again from the file in place, with no question and no window reload
-(218 ms for `showoff.org`): every window reads again what it shows,
-keeping its tabs, caret, scroll and selection, since the placements keep
-their ids. With an edit Aleph hasn't saved yet (the second before a
+and time are also read every 5 s. With nothing pending, the index takes
+the file in place, with no question and no window reload, by heading
+(since 2026-10-28, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`):
+the text the index holds and the file are read by the load's own walks
+and compared heading by heading, and only the headings and child lists
+that read differently are written, with the load's repair passes over
+what they touched. The writes go through the session's triggers, so every
+window reads again what the change set names, keeping its tabs, caret,
+scroll and selection, since the placements keep their ids; the save right
+after writes back what the passes changed. A text it can't take so (an
+anchor's heading gone) builds the index again from the file, as every
+reload did before. With an edit Aleph hasn't saved yet (the second before a
 save), the two merge by heading first: base the text Aleph last wrote,
 ours the index, theirs the file. Each side's change to a heading's own
 lines or its child list lands; a heading changed on both sides keeps

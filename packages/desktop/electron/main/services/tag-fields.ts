@@ -129,9 +129,13 @@ const BOUND_ROWS_SQL =
  * that skips the load (`settleFieldSources`). Rows already right are left
  * alone, so the writer's triggers see nothing.
  */
-export function settleStoredSources(db: Database): void {
-  db.prepare(`UPDATE block_properties SET source = 'tag' WHERE source != 'tag' AND id IN (${BOUND_ROWS_SQL})`).run()
+export function settleStoredSources(db: Database, among?: readonly string[]): void {
+  // A reload's (EA11): the rows of the blocks it touched.
+  const only = among === undefined ? '' : ' AND block_id IN (SELECT value FROM json_each(@among))'
+  const params = among === undefined ? {} : { among: JSON.stringify(among) }
+  const bound = among === undefined ? BOUND_ROWS_SQL : `${BOUND_ROWS_SQL} WHERE bp.block_id IN (SELECT value FROM json_each(@among))`
+  db.prepare(`UPDATE block_properties SET source = 'tag' WHERE source != 'tag'${only} AND id IN (${bound})`).run(params)
   db.prepare(
-    `UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc' AND id NOT IN (${BOUND_ROWS_SQL})`,
-  ).run()
+    `UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc'${only} AND id NOT IN (${bound})`,
+  ).run(params)
 }

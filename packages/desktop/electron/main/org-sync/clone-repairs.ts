@@ -27,17 +27,32 @@ import { cloneTarget } from '../services/placements.js'
  * pin, or a Library entry: the day's row there becomes a block of its own
  * whose text is the day's link, labelled as a date mention is.
  */
-export function convertDayClonesToLinks(db: Database): void {
-  const days = db
-    .prepare(
-      `SELECT d.block_id AS day, d.parent_id AS month, dd.content AS heading
-         FROM placements y
-         JOIN placements m ON m.parent_id = y.block_id
-         JOIN placements d ON d.parent_id = m.block_id
-         JOIN blocks dd ON dd.id = d.block_id
-        WHERE y.parent_id = ?`,
-    )
-    .all(DAYS_BLOCK_ID) as Array<{ day: string; month: string; heading: string }>
+export function convertDayClonesToLinks(db: Database, among?: readonly string[]): void {
+  // A reload's (EA11): the days among the blocks it touched, walked up from.
+  const days = (
+    among === undefined
+      ? db
+          .prepare(
+            `SELECT d.block_id AS day, d.parent_id AS month, dd.content AS heading
+               FROM placements y
+               JOIN placements m ON m.parent_id = y.block_id
+               JOIN placements d ON d.parent_id = m.block_id
+               JOIN blocks dd ON dd.id = d.block_id
+              WHERE y.parent_id = ?`,
+          )
+          .all(DAYS_BLOCK_ID)
+      : db
+          .prepare(
+            `SELECT d.block_id AS day, d.parent_id AS month, dd.content AS heading
+               FROM json_each(?) j
+               JOIN placements d ON d.block_id = j.value
+               JOIN placements m ON m.block_id = d.parent_id
+               JOIN placements y ON y.block_id = m.parent_id
+               JOIN blocks dd ON dd.id = d.block_id
+              WHERE y.parent_id = ?`,
+          )
+          .all(JSON.stringify(among), DAYS_BLOCK_ID)
+  ) as Array<{ day: string; month: string; heading: string }>
   if (days.length === 0) return
   const elsewhere = db.prepare(
     `SELECT id, created_at FROM placements
@@ -72,14 +87,17 @@ export function convertDayClonesToLinks(db: Database): void {
  * whole text is the link, so the block holds nothing the placement doesn't.
  * Nothing pointing at it keeps a link elsewhere from coming back empty.
  */
-export function convertSoleLinkWrappers(db: Database): void {
+export function convertSoleLinkWrappers(db: Database, among?: readonly string[]): void {
+  // A reload's (EA11): the blocks it touched.
   const candidates = db
     .prepare(
       `SELECT b.id AS id, b.content AS content, p.id AS placement, p.parent_id AS parent
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          JOIN blocks parent ON parent.id = p.parent_id
-        WHERE b.id IN (SELECT source_id FROM block_links WHERE source_kind = 'block' AND sole = 1 AND kind IN ('id', 'ref'))
+        WHERE b.id IN (SELECT source_id FROM block_links WHERE source_kind = 'block' AND sole = 1 AND kind IN ('id', 'ref'))` +
+        (among === undefined ? '' : ' AND b.id IN (SELECT value FROM json_each(@among))') +
+        `
           AND b.kind IS NULL AND parent.kind IS NULL
           AND b.note = '' AND b.task_state IS NULL AND b.planning IS NULL
           AND b.template_tag IS NULL AND b.template_source_id IS NULL
@@ -93,7 +111,7 @@ export function convertSoleLinkWrappers(db: Database): void {
           AND NOT EXISTS (SELECT 1 FROM block_views w WHERE w.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.ref_block_id = b.id)`,
     )
-    .all() as Array<{ id: string; content: string; placement: string; parent: string }>
+    .all(among === undefined ? {} : { among: JSON.stringify(among) }) as Array<{ id: string; content: string; placement: string; parent: string }>
   if (candidates.length === 0) return
   // Something else naming the block: a link in any text, a saved search, a
   // tag's task setting (the links table, EA5).

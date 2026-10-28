@@ -1,0 +1,447 @@
+// The reload by heading (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md):
+// over random edits made outside Aleph, it leaves the index holding what a
+// full load of the new text builds.
+//
+// Each case loads the corpus (`corpus/`), takes the files a save writes as
+// the text the index holds, edits that text as Emacs or a script would, then
+// reloads one index by heading and loads a fresh one, and compares the two.
+// A heading the edit gave no id gets a fresh one in each, so the comparison
+// reads such an id by where it sits and what it says.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { openDatabase } from '../db/index.js'
+import { loadFiles } from './load-files.js'
+import { reloadByHeading, type WorkspaceTexts } from './reload.js'
+import { renderWorkspace } from './sync.js'
+import { graphDiff, graphOf } from './test-support.js'
+import { renderTrash } from './trash-render.js'
+import { syncTagTemplate } from '../services/blocks.js'
+
+const NOW = Date.UTC(2026, 9, 28, 12)
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
+const ANCHOR = /^00000000-0000-0000-0000-0000000000/u
+
+const corpus: WorkspaceTexts = {
+  text: readFileSync(join(import.meta.dirname, 'corpus', 'workspace.org'), 'utf8'),
+  trash: readFileSync(join(import.meta.dirname, 'corpus', 'trash.org'), 'utf8'),
+}
+
+/** A seeded generator, so a failing case can be run again. */
+function rng(seed: number): () => number {
+  let x = seed * 2654435761 + 1
+  return () => {
+    x = (x ^ (x << 13)) >>> 0
+    x = (x ^ (x >>> 17)) >>> 0
+    x = (x ^ (x << 5)) >>> 0
+    return x / 4294967296
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Edits to the text, as an editor outside Aleph makes them
+// ---------------------------------------------------------------------------
+
+interface Heading {
+  /** Its line. */
+  at: number
+  /** The line after its subtree. */
+  end: number
+  level: number
+  id: string | null
+  /** Its title, the stars and the tags left out. */
+  title: string
+  tags: string[]
+}
+
+const DRAWER_ID = /^:ID:\s+(\S+)\s*$/u
+
+function headings(lines: readonly string[]): Heading[] {
+  const out: Heading[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\*+) (.*)$/u.exec(lines[i]!)
+    if (m === null) continue
+    let id: string | null = null
+    if (lines[i + 1] === ':PROPERTIES:' || /^(SCHEDULED|DEADLINE|CLOSED):/u.test(lines[i + 1] ?? '')) {
+      for (let j = i + 1; j < lines.length && !/^\*+ /u.test(lines[j]!) && lines[j] !== ':END:'; j++) {
+        const d = DRAWER_ID.exec(lines[j]!)
+        if (d) id = d[1]!
+      }
+    }
+    const t = /^(.*?)(?:\s+:([\w@#%:]+):)?\s*$/u.exec(m[2]!)!
+    out.push({ at: i, end: lines.length, level: m[1]!.length, id, title: t[1]!, tags: t[2] ? t[2].split(':').filter(Boolean) : [] })
+  }
+  for (let i = 0; i < out.length; i++) {
+    const next = out.slice(i + 1).find(h => h.level <= out[i]!.level)
+    out[i]!.end = next?.at ?? lines.length
+  }
+  return out
+}
+
+/** An edit to the org file's lines, and to the trash file's, which another writer's trash and restore change. */
+type Edit = (lines: string[], pick: <T>(xs: readonly T[]) => T, n: number, trash: string[]) => string | null
+
+const isAnchor = (h: Heading) => h.id !== null && ANCHOR.test(h.id)
+const below = (lines: string[], root: string) => {
+  const hs = headings(lines)
+  const r = hs.find(h => h.id === root)
+  return r === undefined ? [] : hs.filter(h => h.at > r.at && h.at < r.end)
+}
+const HOME = '00000000-0000-0000-0000-000000000008'
+const TAGS = '00000000-0000-0000-0000-000000000004'
+const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const CALENDAR = '00000000-0000-0000-0000-000000000003'
+
+const headingLine = (h: Heading, title: string, tags: string[]) =>
+  `${'*'.repeat(h.level)} ${title}${tags.length > 0 ? `  :${tags.join(':')}:` : ''}`
+
+/** Rows a page holds: under Home, the Library and the calendar's days. */
+const rows = (lines: string[]) =>
+  [...below(lines, HOME), ...below(lines, LIBRARY), ...below(lines, CALENDAR).filter(h => h.level > 5)].filter(h => !isAnchor(h))
+
+const EDITS: Record<string, Edit> = {
+  retitle(lines, pick, n) {
+    const h = pick(headings(lines).filter(h => h.id !== null && !isAnchor(h)))
+    lines[h.at] = headingLine(h, `${h.title} edited ${n}`, h.tags)
+    return `retitle ${h.id}`
+  },
+  addSibling(lines, pick, n) {
+    const h = pick(rows(lines))
+    const withId = n % 2 === 0
+    const text = [`${'*'.repeat(h.level)} Added ${n}`, ...(withId ? [':PROPERTIES:', `:ID: 33333333-0000-4000-a000-${String(n).padStart(12, '0')}`, ':END:'] : [])]
+    lines.splice(h.end, 0, ...text)
+    return `add after ${h.title}${withId ? ' with an id' : ''}`
+  },
+  addChild(lines, pick, n) {
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    let at = h.at + 1
+    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} Child ${n}`)
+    return `add under ${h.title}`
+  },
+  remove(lines, pick) {
+    const h = pick(rows(lines))
+    lines.splice(h.at, h.end - h.at)
+    return `remove ${h.title}`
+  },
+  move(lines, pick) {
+    const hs = rows(lines)
+    const h = pick(hs)
+    const target = pick(hs.filter(t => t.at < h.at || t.at >= h.end))
+    const cut = lines.slice(h.at, h.end).map(l => (/^\*+ /u.test(l) ? l.replace(/^\*+/u, s => '*'.repeat(s.length - h.level + target.level + 1)) : l))
+    // Into the target, as its last child; the lines after it shift once it goes.
+    const at = target.end
+    if (at > h.at) {
+      lines.splice(at, 0, ...cut)
+      lines.splice(h.at, h.end - h.at)
+    } else {
+      lines.splice(h.at, h.end - h.at)
+      lines.splice(at, 0, ...cut)
+    }
+    return `move ${h.title} under ${target.title}`
+  },
+  copy(lines, pick) {
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    lines.splice(h.end, 0, ...lines.slice(h.at, h.end))
+    return `copy ${h.title} with its ids`
+  },
+  tag(lines, pick) {
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    const tag = pick(['task', 'event', 'snippet', 'brand_new'])
+    if (h.tags.includes(tag)) return null
+    lines[h.at] = headingLine(h, h.title, [...h.tags, tag])
+    return `tag ${h.title} #${tag}`
+  },
+  untag(lines, pick) {
+    const h = pick(rows(lines).filter(h => h.tags.length > 0))
+    lines[h.at] = headingLine(h, h.title, h.tags.slice(1))
+    return `untag ${h.title}`
+  },
+  value(lines, pick, n) {
+    const h = pick(rows(lines).filter(h => h.id !== null && lines[h.at + 1] === ':PROPERTIES:'))
+    const line = pick([
+      ':status: [[id:fc000000-0000-4000-a000-000000000001][Todo]]',
+      ':status: [[id:fc000000-0000-4000-a000-000000000003][Done]]',
+      `:mood: calm ${n}`,
+      ':rating: 4',
+      ':hora: <2026-11-02 Mon>',
+    ])
+    const end = lines.indexOf(':END:', h.at)
+    const key = line.split(' ')[0]!
+    const was = lines.slice(h.at + 1, end).findIndex(l => l.startsWith(`${key} `))
+    if (was >= 0) lines[h.at + 1 + was] = line
+    else lines.splice(end, 0, line)
+    return `${h.title} ${line}`
+  },
+  note(lines, pick, n) {
+    const h = pick(rows(lines).filter(h => h.id !== null && lines[h.at + 1] === ':PROPERTIES:'))
+    lines.splice(lines.indexOf(':END:', h.at) + 1, 0, `A line typed in Emacs, ${n}.`)
+    return `note on ${h.title}`
+  },
+  link(lines, pick) {
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    const target = pick(headings(lines).filter(t => t.id !== null && !isAnchor(t) && t.id !== h.id))
+    let at = h.at + 1
+    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
+    return `place ${target.title} under ${h.title}`
+  },
+  unlink(lines, pick) {
+    const h = pick(headings(lines).filter(h => h.id === null && /^\[\[(id|ref):[^\]]+\]\[[^\]]*\]\]$/u.test(h.title) && h.end === h.at + 1))
+    lines.splice(h.at, 1)
+    return `remove the line placing ${h.title}`
+  },
+  task(lines, pick) {
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    const m = /^(TODO|DONE) (.*)$/u.exec(h.title)
+    const title = m === null ? `TODO ${h.title}` : m[1] === 'TODO' ? `DONE ${m[2]}` : m[2]!
+    lines[h.at] = headingLine(h, title, h.tags)
+    return `task ${title}`
+  },
+  renameField(lines, pick, n) {
+    const h = pick(below(lines, PROPERTIES).filter(h => h.level === 3))
+    lines[h.at] = headingLine(h, `${h.title}${n % 3}`, h.tags)
+    return `rename the field ${h.title}`
+  },
+  renameTag(lines, pick, n) {
+    const h = pick(below(lines, TAGS).filter(h => h.level === 3))
+    lines[h.at] = headingLine(h, `${h.title}_${n % 3}`, [])
+    return `rename the tag ${h.title}`
+  },
+  bind(lines, pick) {
+    const fields = pick(below(lines, TAGS).filter(h => h.level === 4 && h.title === 'Fields'))
+    const def = pick(below(lines, PROPERTIES).filter(h => h.level === 3 && h.id !== null))
+    lines.splice(fields.end, 0, `***** [[ref:${def.id}][${def.title}]]`)
+    return `bind ${def.title}`
+  },
+  templateRow(lines, pick, n) {
+    const t = pick(below(lines, TAGS).filter(h => h.level === 4 && h.title === 'Template'))
+    lines.splice(t.end, 0, `***** Template row ${n}`)
+    return 'a template row'
+  },
+  day(lines, pick, n) {
+    const month = pick(below(lines, CALENDAR).filter(h => h.level === 4))
+    const m = /^(\d{4})-(\d{2})/u.exec(month.title)
+    if (m === null) return null
+    const d = 1 + (n % 27)
+    const date = new Date(Number(m[1]), Number(m[2]) - 1, d)
+    const name = date.toLocaleDateString('en-US', { weekday: 'long' })
+    lines.splice(month.end, 0, `***** ${m[1]}-${m[2]}-${String(d).padStart(2, '0')} ${name}`, `****** On that day, ${n}`)
+    return `a day typed in ${month.title}`
+  },
+  trashRow(lines, pick, n, trash) {
+    // Another writer's trash: the subtree leaves the org file for the trash file.
+    const hs = headings(lines)
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    const parent = [...hs].reverse().find(p => p.at < h.at && p.level < h.level)
+    if (parent === undefined || parent.id === null) return null
+    const prev = [...hs].reverse().find(p => p.at < h.at && p.level === h.level && p.at > parent.at)
+    const cut = lines.splice(h.at, h.end - h.at).map(l => (/^\*+ /u.test(l) ? l.slice(h.level - 1) : l))
+    const end = cut.indexOf(':END:')
+    if (end === -1) return null
+    const minute = 10 + (n % 40)
+    const from = `:TRASHED_FROM: [[id:${parent.id}][${parent.title}]]${prev?.id ? ` after [[id:${prev.id}][${prev.title}]]` : ''}`
+    cut.splice(end, 0, `:TRASHED: [2026-10-28 Wed 11:${minute}]`, from)
+    trash.splice(trash.length - (trash.at(-1) === '' ? 1 : 0), 0, ...cut)
+    return `trash ${h.title}`
+  },
+  restoreRow(lines, pick, _n, trash) {
+    // Another writer's restore: the entry goes back to the org file, under Home.
+    const entries = headings(trash).filter(h => h.level === 1)
+    const e = pick(entries)
+    const cut = trash.splice(e.at, e.end - e.at).filter(l => !l.startsWith(':TRASHED'))
+    const home = headings(lines).find(h => h.id === HOME)!
+    lines.splice(home.end, 0, ...cut.map(l => (/^\*+ /u.test(l) ? `**${l}` : l)))
+    return `restore ${e.title}`
+  },
+  forgetRow(_lines, pick, _n, trash) {
+    // Another writer's delete for good: the entry leaves the trash file.
+    const e = pick(headings(trash).filter(h => h.level === 1))
+    trash.splice(e.at, e.end - e.at)
+    return `delete ${e.title} for good`
+  },
+}
+function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: WorkspaceTexts; done: string[] } {
+  const r = rng(seed)
+  const pick = <T,>(xs: readonly T[]): T => {
+    if (xs.length === 0) throw new Error('nothing to pick')
+    return xs[Math.floor(r() * xs.length)]!
+  }
+  const lines = texts.text.split('\n')
+  const trash = texts.trash.split('\n')
+  const done: string[] = []
+  const names = Object.keys(EDITS)
+  for (let tries = 0; done.length < count && tries < count * 10; tries++) {
+    const name = pick(names)
+    const copy = [...lines]
+    const trashCopy = [...trash]
+    try {
+      const what = EDITS[name]!(copy, pick, seed * 100 + tries, trashCopy)
+      if (what === null) continue
+      lines.splice(0, lines.length, ...copy)
+      trash.splice(0, trash.length, ...trashCopy)
+      done.push(what)
+    } catch {
+      // Nothing to pick for this edit here.
+    }
+  }
+  return { texts: { text: lines.join('\n'), trash: trash.join('\n') }, done }
+}
+
+// ---------------------------------------------------------------------------
+// Two indexes, compared
+// ---------------------------------------------------------------------------
+
+/**
+ * Each id a load minted (a heading with none, a copy's, a whole-line value's
+ * block) read by where it sits and what it says, so two loads compare.
+ */
+function canonical(db: Database, known: ReadonlySet<string>): (text: string) => string {
+  const memo = new Map<string, string>()
+  const block = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+  const parents = db.prepare(
+    "SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id = '00000000-0000-0000-0000-000000000002', is_reference, rowid",
+  ).pluck()
+  const name = (id: string, depth = 0): string => {
+    if (known.has(id) || depth > 20) return id
+    const had = memo.get(id)
+    if (had !== undefined) return had
+    // Escaped as a JSON string's insides: the name lands in one.
+    const content = JSON.stringify((block.get(id) as string | undefined) ?? '?').slice(1, -1)
+    const parent = parents.get(id) as string | undefined
+    const out = `<${content}${parent === undefined ? '' : ` under ${name(parent, depth + 1)}`}>`
+    memo.set(id, out)
+    return out
+  }
+  return text => text.replace(UUID, id => name(id))
+}
+
+function graphText(db: Database, known: ReadonlySet<string>) {
+  const g = graphOf(db)
+  const c = canonical(db, known)
+  const named = JSON.parse(c(JSON.stringify(g))) as Record<string, unknown>
+  // Sorted again by the names: a list sorted by id sorts by them now. A
+  // parent's children and a block's values keep their order among themselves.
+  const by = (cut: string) => (x: unknown) => (typeof x === 'string' ? x.split(cut)[0]! : JSON.stringify(x))
+  const sorts: Record<string, (x: unknown) => string> = { children: by(' > '), values: by(' = '), listed: () => '' }
+  const search = named['search'] as Record<string, string[]>
+  for (const words of Object.keys(search)) search[words] = [...search[words]!].sort()
+  for (const [key, value] of Object.entries(named)) {
+    if (!Array.isArray(value)) continue
+    const keyOf = sorts[key] ?? ((x: unknown) => (typeof x === 'string' ? x : JSON.stringify(x)))
+    named[key] = value.map((x, i) => ({ x, i, k: keyOf(x) })).sort((p, q) => (p.k < q.k ? -1 : p.k > q.k ? 1 : p.i - q.i)).map(e => e.x)
+  }
+  return named as typeof g
+}
+
+const load = (texts: WorkspaceTexts, dir: string): Database => {
+  const db = openDatabase(dir)
+  loadFiles(db, texts.text, texts.trash, NOW)
+  return db
+}
+
+const saved = (db: Database): WorkspaceTexts => {
+  const { text, written } = renderWorkspace(db)
+  return { text, trash: renderTrash(db, written).text }
+}
+
+/**
+ * Load the corpus, take the files a save writes as the text the index holds,
+ * make `change` to them, reload by heading and load afresh: what differs, or
+ * why the reload refused.
+ */
+function compare(change: (before: WorkspaceTexts) => WorkspaceTexts): string {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
+  try {
+    const first = load(corpus, join(root, 'first'))
+    const before = saved(first)
+    first.close()
+    // The index holds what a load of the saved text builds (P1).
+    const kept = load(before, join(root, 'kept'))
+    const after = change(before)
+    try {
+      const reloaded = reloadByHeading(kept, before, after, {
+        syncTagTemplate: (dd, tag, at) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+        now: NOW,
+      })
+      if (!reloaded.ok) return `refused: ${reloaded.reason}`
+      const fresh = load(after, join(root, 'fresh'))
+      try {
+        const known = new Set([...after.text.matchAll(UUID), ...after.trash.matchAll(UUID)].map(m => m[0]))
+        const k = graphText(kept, known)
+        const f = graphText(fresh, known)
+        const diff = graphDiff(k, f)
+        if (!diff.includes('file: ')) return diff
+        // The first lines the two files differ at.
+        const kl = k.file.split('\n')
+        const fl = f.file.split('\n')
+        const at = kl.findIndex((l, i) => l !== fl[i])
+        return `${diff}\n  reloaded: ${kl.slice(Math.max(0, at - 3), at + 4).join('\n            ')}\n  loaded:   ${fl.slice(Math.max(0, at - 3), at + 4).join('\n            ')}`
+      } finally {
+        fresh.close()
+      }
+    } finally {
+      kept.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+describe('a reload by heading builds what a full load of the new text builds', () => {
+  it('from the text Aleph wrote to the corpus as typed, with the shapes Emacs leaves', () => {
+    expect(compare(() => corpus)).toBe('')
+  })
+
+  for (const name of Object.keys(EDITS)) {
+    it(`after one edit: ${name}`, () => {
+      const failures: string[] = []
+      const applied: string[] = []
+      for (let seed = 1; seed <= 6; seed++) {
+        let what: string | null = null
+        const diff = compare(before => {
+          const r = rng(seed)
+          const pick = <T,>(xs: readonly T[]): T => {
+            if (xs.length === 0) throw new Error('nothing to pick')
+            return xs[Math.floor(r() * xs.length)]!
+          }
+          const lines = before.text.split('\n')
+          const trash = before.trash.split('\n')
+          try {
+            what = EDITS[name]!(lines, pick, seed, trash)
+          } catch {
+            what = null
+          }
+          return { text: lines.join('\n'), trash: trash.join('\n') }
+        })
+        if (what !== null) applied.push(what)
+        if (what !== null && diff !== '') failures.push(`seed ${seed}, ${what}:\n${diff}`)
+      }
+      // An edit that found nothing to change proves nothing.
+      expect(applied.length).toBeGreaterThan(0)
+      expect(failures.slice(0, 2).join('\n\n')).toBe('')
+    }, 60_000)
+  }
+
+  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand.
+  it('after random edits, a few at a time', () => {
+    const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
+    const most = Number(process.env['RELOAD_EDITS'] ?? 4)
+    const failures: string[] = []
+    for (let seed = 1; seed <= seeds; seed++) {
+      let done: string[] = []
+      const diff = compare(before => {
+        const edited = edit(before, seed, 1 + (seed % most))
+        done = edited.done
+        return edited.texts
+      })
+      if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
+      if (process.env['RELOAD_SHOW'] === String(seed)) compare(before => { const e = edit(before, seed, 1 + (seed % most)).texts; writeFileSync(join(tmpdir(), 'aleph-reload-before.org'), before.text); writeFileSync(join(tmpdir(), 'aleph-reload-after.org'), e.text); return e })
+    }
+    expect(`${failures.length} of ${seeds} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds} differ\n`)
+  }, 600_000)
+})

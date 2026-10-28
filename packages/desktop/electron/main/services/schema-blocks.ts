@@ -51,15 +51,24 @@ export function isSchemaBlock(db: Database, blockId: string): boolean {
  * only placement was the Library one would otherwise vanish from the tree, and
  * the serializer writes what is reachable from Root.
  */
-export function dropSchemaBlocksFromLibrary(db: Database): void {
+export function dropSchemaBlocksFromLibrary(db: Database, among?: readonly string[]): void {
+  // A reload's (EA11): the blocks it touched.
   const candidates = (
-    db
-      .prepare(
-        'SELECT p.block_id AS block_id FROM placements p ' +
-          'WHERE p.parent_id = ? ' +
-          '  AND p.block_id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1)',
-      )
-      .all(LIBRARY_BLOCK_ID) as Array<{ block_id: string }>
+    among === undefined
+      ? (db
+          .prepare(
+            'SELECT p.block_id AS block_id FROM placements p ' +
+              'WHERE p.parent_id = ? ' +
+              '  AND p.block_id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1)',
+          )
+          .all(LIBRARY_BLOCK_ID) as Array<{ block_id: string }>)
+      : (db
+          .prepare(
+            'SELECT p.block_id AS block_id FROM placements p ' +
+              'WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?)) ' +
+              '  AND (SELECT COUNT(*) FROM placements q WHERE q.block_id = p.block_id) > 1',
+          )
+          .all(LIBRARY_BLOCK_ID, JSON.stringify(among)) as Array<{ block_id: string }>)
   ).map(r => r.block_id)
 
   if (candidates.length === 0) return

@@ -291,7 +291,7 @@ export function resolveTagForTemplateBlock(
  * counterpart to `cascadeTrashTemplateCopies`: when the user authors new
  * template content, every existing tagged block picks it up automatically.
  */
-export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
+export function syncTagTemplate(ctx: Ctx, tag: string, now: number, targets?: readonly string[]): void {
   const { db } = ctx
   const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
   // The SOURCE is the tag's `Template` container, and ONLY that.
@@ -311,7 +311,8 @@ export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
   if (sourceParent === null) return
   // A tag's Template reaches the blocks of every tag that extends it too
   // (T7): their copies are marked with this tag, the one they came from.
-  db.transaction(() => broadcastTemplate(db, tag, sourceParent, blocksAtOrBelow(db, tag), now))()
+  // `targets`, a reload's (EA11): the blocks it touched that carry the tag.
+  db.transaction(() => broadcastTemplate(db, tag, sourceParent, targets === undefined ? blocksAtOrBelow(db, tag) : [...targets], now))()
 }
 
 /** A tag block's `Fields` or `Template` container, if it has one yet. */

@@ -739,8 +739,8 @@ const reloadListeners = new Set<(reload: WorkspaceReload) => void>()
 /**
  * The index reloaded from a file changed outside Aleph (LR1,
  * docs/plans/live-reload.md): the window keeps its tabs, caret, scroll and
- * selection, and reads again everything it shows, as the reload's change
- * set says (EA6: it names everything until EA11 reloads by heading); the
+ * selection, and reads again what the reload's change set names (EA11: what
+ * the reload by heading wrote; everything when it built the index again); the
  * editors not being typed in take their new text, and the undo steps that
  * named a changed block are marked, so an undo never reverts an edit made
  * outside.

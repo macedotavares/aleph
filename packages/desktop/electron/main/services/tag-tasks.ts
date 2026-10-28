@@ -438,12 +438,16 @@ export function anyTagTask(db: Database): boolean {
  * makes a task (#colega alone, or a tag whose tasks are off) is kept, the
  * file's keywords being the truth (your answer, 2026-10-13).
  */
-export function reconcileTaskFieldsAtLoad(db: Database, now: number): void {
+export function reconcileTaskFieldsAtLoad(db: Database, now: number, among?: readonly string[]): void {
   if (db.prepare('SELECT 1 FROM tag_tasks LIMIT 1').get() === undefined) return
+  // A reload's (EA11): the blocks it touched.
   const tasks = db
-    .prepare('SELECT DISTINCT b.id FROM blocks b JOIN block_tags bt ON bt.block_id = b.id WHERE b.task_state IS NOT NULL')
+    .prepare(
+      'SELECT DISTINCT b.id FROM blocks b JOIN block_tags bt ON bt.block_id = b.id WHERE b.task_state IS NOT NULL' +
+        (among === undefined ? '' : ' AND b.id IN (SELECT value FROM json_each(?))'),
+    )
     .pluck()
-    .all() as string[]
+    .all(...(among === undefined ? [] : [JSON.stringify(among)])) as string[]
   const made = tasks.filter(id => blockTaskRule(db, id).makesTask)
   reconcileBoxes(db, new Map(made.map(id => [id, true])), now)
 }

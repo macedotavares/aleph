@@ -29,9 +29,18 @@ export const APP = process.env['E2E_APP'] ?? resolve(
 // holds every change set against a diff of the tables (EA6,
 // docs/plans/ea6-every-write-says-what-it-changed.md); a name one missed
 // goes in `change-set-misses.log`, and what a window showed unlike a fresh
-// read once a landing settled in `window-change-misses.log`. Any of them
-// fails the spec when the workspace closes.
-const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_VERIFY_CHANGES: '1' } as Record<string, string>
+// read once a landing settled in `window-change-misses.log`.
+// `ALEPH_VERIFY_RELOAD` loads the files afresh after every reload by heading
+// (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md); a difference
+// goes in `reload-divergence.log`. Any of them fails the spec when the
+// workspace closes.
+const BACKGROUND_ENV = {
+  ...process.env,
+  ALEPH_BACKGROUND: '1',
+  ALEPH_VERIFY_ORG_WRITES: '1',
+  ALEPH_VERIFY_CHANGES: '1',
+  ALEPH_VERIFY_RELOAD: '1',
+} as Record<string, string>
 
 /** What the checks found, read before the index folder goes. */
 function divergences(userData: string): string {
@@ -46,7 +55,8 @@ function divergences(userData: string): string {
   return (
     found('org-write-divergence.log', 'a save differed from a full render') +
     found('change-set-misses.log', 'a change set missed what a write changed') +
-    found('window-change-misses.log', 'a window showed what a fresh read did not')
+    found('window-change-misses.log', 'a window showed what a fresh read did not') +
+    found('reload-divergence.log', 'a reload by heading differed from a load of the files')
   )
 }
 

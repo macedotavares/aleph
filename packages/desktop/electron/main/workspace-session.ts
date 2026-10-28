@@ -14,13 +14,14 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, readFileSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { appendFileSync, readFileSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { auditScope } from './audit.js'
 import { basename, dirname, join } from 'node:path'
 import { changedSections, mergeOrg, scanSections } from '@aleph/org'
 import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from './db/index.js'
-import { loadFiles } from './org-sync/load-files.js'
+import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
+import { reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
 import { OrgWriter } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
@@ -383,6 +384,8 @@ export function createWorkspaceSession(
     })
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
+    // And every reload by heading against a fresh load (EA11).
+    const verifyingReloads = process.env['ALEPH_VERIFY_RELOAD'] === '1'
     let dirty = false
     let timer: NodeJS.Timeout | null = null
     let idleTimer: NodeJS.Timeout | null = null
@@ -570,7 +573,14 @@ export function createWorkspaceSession(
      * Aleph last wrote, ours a full render, theirs the file, and the merge
      * loads; a heading changed on both sides keeps Aleph's text, the file's
      * beside it as a copy. The history keeps the file's version, then the
-     * one Aleph writes back. The windows hear it and read again.
+     * one Aleph writes back.
+     *
+     * The index takes it by heading (EA11,
+     * docs/plans/ea11-a-reload-that-takes-what-changed.md): what differs
+     * between the text it holds and the new one is written through the
+     * session's triggers, so the windows hear a change set naming what
+     * changed, and the save after it writes back what the load's passes
+     * changed. A text it can't take so builds the index again.
      *
      * `final` loads a file that doesn't end its last line, which otherwise
      * waits for the next quiet stretch as a write still in progress.
@@ -592,8 +602,11 @@ export function createWorkspaceSession(
       let content = theirs
       let conflicts = 0
       let ours: ReadonlySet<string> | null = null
+      /** The texts the index holds: the merge's `ours` when Aleph holds an unsaved edit. */
+      let held: WorkspaceTexts | null = null
       if (pending) {
         const full = renderWorkspace(db)
+        held = { text: full.text, trash: renderTrash(db, full.written).text }
         const merged = mergeOrg(base, full.text, theirs, {
           newId: randomUUID,
           conflictNote: conflictNote(new Date()),
@@ -609,6 +622,41 @@ export function createWorkspaceSession(
         history.commitPending()
         history.record(theirs, 'outside')
       }
+
+      // By heading, in place.
+      let byHeading: Reloaded
+      try {
+        byHeading = reloadByHeading(db, held ?? { text: base, trash: heldTrash() }, { text: content, trash }, { syncTagTemplate: loadBroadcast })
+      } catch (err) {
+        byHeading = { ok: false, reason: err instanceof Error ? (err.stack ?? err.message) : String(err) }
+      }
+      if (byHeading.ok) {
+        // The file holds theirs: the save compares with it, and writes the
+        // merge and what the passes changed, or nothing.
+        if (timer !== null) clearTimeout(timer)
+        timer = null
+        lastWritten = theirs
+        stamp = stampOf(orgPath)
+        trashHeld.settle()
+        save()
+        history?.commitPending()
+        // The phone's snapshot and the semantic index follow the file, as
+        // they follow a save (M2, EA9).
+        snapshots.saved()
+        semantic?.saved()
+        scheduleIdleCheck()
+        if (verifyingReloads) verifyReload()
+        console.log(
+          `[org] reloaded from the file by heading in ${Math.round(performance.now() - start)} ms` +
+            ` (${byHeading.headings} headings and ${byHeading.lists} lists written, ${sections.blocks.size} headings changed outside` +
+            `${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+        )
+        onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts })
+        // The windows hear what the writes changed, as for any write.
+        notifyGraphChanged()
+        return 'reloaded'
+      }
+      console.error(`[org] the reload by heading refused the file (${byHeading.reason}); the index is built again`)
 
       // The index is built again from the text, beside the old one, which
       // must be closed first; a text that won't load leaves it as it was.
@@ -688,9 +736,7 @@ export function createWorkspaceSession(
           ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
       )
       onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts })
-      // The index was built whole: its change set names everything, until
-      // EA11 reloads by heading (docs/plans/ea6-every-write-says-what-it-changed.md,
-      // question 1).
+      // The index was built whole: its change set names everything.
       sendEverything()
       // The phone's snapshot follows the file, as it follows a save (M2).
       snapshots.saved()
@@ -708,6 +754,53 @@ export function createWorkspaceSession(
       const own = () => renderTrash(db, ours ?? renderWorkspace(db).written)
       if (ours !== null && trashFileStands(record, found)) return own().text
       return trashToLoad(found, record, own)
+    }
+
+    /**
+     * The trash file's text the index holds: the folder's, when it is the one
+     * this Mac last wrote, or a render of the index's.
+     */
+    const heldTrash = (): string => {
+      const found = readTrashFile(dirname(orgPath))
+      if (found.kind === 'text' && trashFileStands(trashRecord(db), found)) return found.text
+      return renderTrash(db, renderWorkspace(db).written).text
+    }
+
+    /**
+     * The e2e harness's check (`ALEPH_VERIFY_RELOAD`): after a reload by
+     * heading and its save, a fresh index of the files holds what the session's
+     * does. A difference is written down where it can be found.
+     */
+    const verifyReload = () => {
+      const scratch = join(dir, 'reload-check')
+      try {
+        rmSync(scratch, { recursive: true, force: true })
+        const fresh = openDatabase(scratch)
+        try {
+          const found = readTrashFile(dirname(orgPath))
+          loadFiles(fresh, readFileSync(orgPath, 'utf8'), found.kind === 'text' ? found.text : '')
+          const ours = renderWorkspace(db)
+          const theirs = renderWorkspace(fresh)
+          const oursTrash = renderTrash(db, ours.written).text
+          const theirsTrash = renderTrash(fresh, theirs.written).text
+          if (ours.text !== theirs.text || oursTrash !== theirsTrash) {
+            const a = ours.text.split('\n')
+            const b = theirs.text.split('\n')
+            const at = a.findIndex((line, i) => line !== b[i])
+            const report =
+              `${new Date().toISOString()} a reload by heading differs from a load of the files` +
+              (at === -1 ? ' in the trash\n' : ` at line ${at + 1}\n  reloaded: ${a.slice(Math.max(0, at - 2), at + 3).join('\n            ')}\n  loaded:   ${b.slice(Math.max(0, at - 2), at + 3).join('\n            ')}\n`)
+            console.error(`[org] ${report}`)
+            appendFileSync(join(dir, 'reload-divergence.log'), report)
+          }
+        } finally {
+          fresh.close()
+        }
+      } catch (err) {
+        console.error('[org] the reload check failed:', err)
+      } finally {
+        rmSync(scratch, { recursive: true, force: true })
+      }
     }
 
     /** A save, or the reload that takes its edit when the file changed outside Aleph. */

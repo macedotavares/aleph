@@ -1,11 +1,20 @@
-// Helpers for tests that read the org file Aleph writes.
+// Helpers for tests that read the org file Aleph writes, and compare two
+// indexes of it.
 
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { parseOrgDate } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
+import { searchBlocks } from '../services/blocks.js'
+import { readCalendarBlocks } from '../services/calendar-blocks.js'
+import type { Ctx } from '../services/context.js'
+import { settleCounts } from '../services/kept-counts.js'
+import { readTrashWindows } from '../services/trash-view.js'
 import { loadWorkspace } from './load.js'
-import { serializeWorkspace } from './sync.js'
+import { renderWorkspace, serializeWorkspace } from './sync.js'
+import { renderTrash } from './trash-render.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
 
@@ -23,4 +32,153 @@ export function reserialize(text: string): string {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/**
+ * The graph as the index holds it, without ids and times a load mints: what
+ * two indexes of the same files hold alike (P1's kept index, EA11's reload).
+ */
+export function graphOf(db: Database) {
+  const all = <T>(sql: string) => db.prepare(sql).all() as T[]
+  // A Date value's block holds its stamp and is written as the stamp alone,
+  // so a rebuild gives it a new id, as it gives a line holding pills one
+  // (docs/plans/datetime.md, DT1). Such a block reads as its stamp.
+  const stamps = new Set(
+    all<{ id: string; content: string }>(
+      'SELECT id, content FROM blocks WHERE id NOT IN (SELECT block_id FROM placements)',
+    )
+      .filter(b => parseOrgDate(b.content) !== null)
+      .map(b => b.id),
+  )
+  // A year, month or day the file leaves out is the index's own, kept with
+  // its id through opens and rebuilds (`keepCalendarBlocks`), as a
+  // placement's id is: a fresh index of the files has none.
+  const files = renderWorkspace(db)
+  const ownDays = new Set(readCalendarBlocks(db).map(c => c.id).filter(id => !files.written.has(id)))
+  const blocks = all<Record<string, unknown>>(
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document FROM blocks ORDER BY id',
+  )
+    .filter(b => !ownDays.has(b.id as string))
+    .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  // Ties broken by insertion, as the writer breaks them: seeding an anchor
+  // the file lacks can give it a position another row already has.
+  const children = all<{ parent_id: string; block_id: string; is_reference: number }>(
+    'SELECT parent_id, block_id, is_reference FROM placements ORDER BY parent_id, position, rowid',
+  )
+    .filter(r => !ownDays.has(r.block_id))
+    .map(r => `${r.parent_id} > ${r.block_id}${r.is_reference === 1 ? ' (ref)' : ''}`)
+  const tags = all<{ block_id: string; tag: string }>('SELECT block_id, tag FROM block_tags ORDER BY 1, 2').map(
+    r => `${r.block_id} #${r.tag}`,
+  )
+  const properties = all<{ block_id: string; key: string; property_id: string | null; source: string }>(
+    'SELECT block_id, key, property_id, source FROM block_properties ORDER BY 1, 2, 3',
+  ).map(r => `${r.block_id} ${r.key} ${r.property_id ?? '-'} ${r.source}`)
+  const values = all<{ block_id: string; value: string; ref_block_id: string | null }>(
+    'SELECT bp.block_id, v.value, v.ref_block_id FROM block_property_values v ' +
+      'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, v.position, 2',
+  ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id === null ? '-' : stamps.has(r.ref_block_id) ? 'a stamp' : r.ref_block_id}`)
+  const hidden = all<{ block_id: string; property_id: string }>(
+    'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
+  ).map(r => `${r.block_id} hides ${r.property_id}`)
+  // The trash whole, to the minute the trash file keeps when each went
+  // (EA4), and positions and widths: a fresh index reads them from the
+  // folder (V2).
+  const trash = all<{ block_id: string; trashed_at: number; root_id: string | null }>(
+    'SELECT block_id, trashed_at, root_id FROM trash ORDER BY 1',
+  ).map(r => `${r.block_id} at ${Math.floor(r.trashed_at / 60_000)}${r.root_id === null ? '' : ` with ${r.root_id}`}`)
+  const positions = all<{ node_id: string; x: number; y: number }>(
+    'SELECT node_id, x, y FROM graph_node_positions ORDER BY 1',
+  ).map(r => `${r.node_id} [${r.x}, ${r.y}]`)
+  const widths = all<{ block_id: string; path: string; width: number }>(
+    'SELECT block_id, path, width FROM asset_widths ORDER BY 1, 2',
+  ).map(r => `${r.block_id} ${r.path} ${r.width}`)
+  // A trail's question (TQ3), as its drawer names it.
+  const trails = all<Record<string, unknown>>(
+    'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
+  )
+  // A search node's question, as its drawer's `:QUERY:` names it.
+  const queries = all<Record<string, unknown>>('SELECT block_id, query_json FROM block_search_queries ORDER BY 1')
+  // The links every text holds (EA5), a value's by its holder: a load gives
+  // a value row a new id.
+  const links = all<{ source_kind: string; source_id: string; holder: string | null; kind: string; target: string; sole: number }>(
+    `SELECT l.source_kind, l.source_id, bp.block_id AS holder, l.kind, l.target, l.sole FROM block_links l
+       LEFT JOIN block_property_values v ON l.source_kind = 'value' AND v.id = l.source_id
+       LEFT JOIN block_properties bp ON bp.id = v.property_id`,
+  )
+    .map(r => {
+      const source = r.source_kind === 'value' ? `a value of ${r.holder}` : `${r.source_kind} ${stamps.has(r.source_id) ? 'a stamp' : r.source_id}`
+      return `${source}: ${r.kind} ${r.target}${r.sole === 1 ? ' (sole)' : ''}`
+    })
+    .sort()
+  // A list's view (V1), as the file names it.
+  const views = all<Record<string, unknown>>(
+    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ORDER BY 1',
+  )
+  const settings = [
+    ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_tasks ORDER BY 1'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_clippings ORDER BY 1'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_children ORDER BY 1'),
+    ...all<Record<string, unknown>>(
+      'SELECT id, type, multi, values_mode, suggest_saved FROM property_definitions ORDER BY 1',
+    ),
+  ]
+  // The counts search and the Tags page read (EA8), settled as a read
+  // settles them.
+  settleCounts(db)
+  const carriers = all<{ tag: string; count: number }>('SELECT tag, count FROM tag_carriers ORDER BY 1').map(r => `${r.tag} ${r.count}`)
+  const places = all<{ block_id: string; places: number; filed: number }>('SELECT block_id, places, filed FROM block_places ORDER BY 1')
+    .filter(r => !ownDays.has(r.block_id))
+    .map(r => `${r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
+  return {
+    carriers,
+    places,
+    file: files.text,
+    trashFile: renderTrash(db, files.written).text,
+    listed: readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids.join(' ')),
+    blocks,
+    children,
+    tags,
+    properties,
+    values,
+    hidden,
+    views,
+    trails,
+    queries,
+    links,
+    trash,
+    positions,
+    widths,
+    settings,
+    search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
+  }
+}
+
+export type Graph = ReturnType<typeof graphOf>
+
+/** Each part of two graphs, with only what differs spelled out; empty when they hold alike. */
+export function graphDiff(kept: Graph, rebuilt: Graph): string {
+  const lines = (v: unknown): string[] =>
+    Array.isArray(v) ? v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))) : [JSON.stringify(v)]
+  const diffs: string[] = []
+  for (const key of Object.keys(rebuilt) as Array<keyof typeof rebuilt>) {
+    if (key === 'file' || key === 'trashFile') {
+      if (kept[key] !== rebuilt[key]) diffs.push(`${key}: the two indexes write different text`)
+      continue
+    }
+    const k = lines(kept[key])
+    const r = lines(rebuilt[key])
+    const onlyKept = k.filter(x => !r.includes(x))
+    const onlyRebuilt = r.filter(x => !k.includes(x))
+    if (onlyKept.length === 0 && onlyRebuilt.length === 0 && k.join() !== r.join()) {
+      diffs.push(`${key}, in another order:\n  kept: ${k.join('\n        ')}\n  rebuilt: ${r.join('\n           ')}`)
+    } else if (onlyKept.length > 0 || onlyRebuilt.length > 0) {
+      diffs.push(`${key}:\n  only kept: ${onlyKept.join('\n             ')}\n  only rebuilt: ${onlyRebuilt.join('\n                ')}`)
+    }
+  }
+  return diffs.join('\n')
 }

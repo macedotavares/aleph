@@ -12,6 +12,7 @@ import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { TRAIL_KIND, generateKeyBetween, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
+import { statement } from '../db/statements.js'
 import {
   extractInlineLinks,
   graftTrash,
@@ -278,7 +279,8 @@ export interface DefinitionHeading {
    * a block that does not exist.
    */
   id: string
-  position: string
+  /** Its place among the definitions, in file order: the position a load gives it is this index's key. */
+  slot: number
 }
 
 /** The definitions: the Properties anchor's direct children. */
@@ -304,7 +306,7 @@ export function readDefinitions(blocks: readonly OrgBlock[]): DefinitionHeading[
     // Deeper descendants are skipped but do NOT close the section.
     if (block.level !== propertiesLevel + 1) continue
 
-    out.push({ heading: block, id: block.id ?? randomUUID(), position: indexToKey(positionCounter) })
+    out.push({ heading: block, id: block.id ?? randomUUID(), slot: positionCounter })
     positionCounter += 1
   }
   return out
@@ -329,13 +331,13 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
       '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, part_of, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
 
-  const places = scope.places(PROPERTIES_BLOCK_ID)
-  for (const { heading: block, id: defId, position } of definitions) {
+  for (const { heading: block, id: defId, slot } of definitions) {
     const own = scope.own(defId)
     const createdAt = block.createdAt ?? now
     const updatedAt = block.updatedAt ?? createdAt
     if (own) insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
-    if (places) insertPlacement.run(scope.placementId(defId, PROPERTIES_BLOCK_ID), defId, PROPERTIES_BLOCK_ID, position, now)
+    const position = scope.place(PROPERTIES_BLOCK_ID, slot)
+    if (position !== null) insertPlacement.run(scope.placementId(defId, PROPERTIES_BLOCK_ID), defId, PROPERTIES_BLOCK_ID, position, now)
     if (!own) continue
     // Absent :TYPE: means text; absent :MULTI: means TRUE. Note the asymmetry:
     // a present :MULTI: is true only for the literal string "true". A type
@@ -468,7 +470,7 @@ export interface FieldLookups {
   tagPropSet: Set<string>
 }
 
-interface TreeLookups extends FieldLookups {
+export interface TreeLookups extends FieldLookups {
   /**
    * Filled by the tree pass: each tag heading's `:EXTENDS:` names, in file
    * order, for the repair passes to resolve once every tag is in.
@@ -530,8 +532,12 @@ export interface TreeBlock {
   heading: OrgBlock
   /** Null at the top level. */
   parentId: string | null
-  /** Its place under its parent; null at the top level, and for a value's heading, which has none. */
-  position: string | null
+  /**
+   * Its place among its parent's children, in file order; null at the top
+   * level, and for a value's heading, which has none. The position a load
+   * gives it is this index's key.
+   */
+  slot: number | null
   /** A value's heading (FD5): the value's block, with no place in the outline. */
   valueHeading: boolean
   /** Its own date when it is a year, month or day of the calendar. */
@@ -545,7 +551,7 @@ export interface TreeLink {
   kind: 'link'
   target: string
   parentId: string
-  position: string
+  slot: number
   reference: boolean
 }
 
@@ -565,10 +571,10 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
   // of which only this pass knows how to load.
   let propertiesSubtreeLevel: number | null = null
 
-  const nextPosition = (parentId: string): string => {
+  const nextSlot = (parentId: string): number => {
     const idx = siblingIndex.get(parentId) ?? 0
     siblingIndex.set(parentId, idx + 1)
-    return indexToKey(idx)
+    return idx
   }
 
   // Every row keeps its :ID: (docs/plans/row-ids-and-times.md), so a second
@@ -668,7 +674,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null) {
         if (parentId !== null) {
-          steps.push({ kind: 'link', target: sole.uuid, parentId, position: nextPosition(parentId), reference: sole.isReference })
+          steps.push({ kind: 'link', target: sole.uuid, parentId, slot: nextSlot(parentId), reference: sole.isReference })
         }
         // Not pushed onto the parent stack: a clone link has no children.
         // At level 1 there is no parent, so the heading produces nothing.
@@ -693,7 +699,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
       minted,
       heading: block,
       parentId,
-      position: parentId !== null && !valueHeading ? nextPosition(parentId) : null,
+      slot: parentId !== null && !valueHeading ? nextSlot(parentId) : null,
       valueHeading,
       ownDate,
       dateAbove: dateAboveStack(),
@@ -715,12 +721,13 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
  */
 export interface TreeScope {
   own(id: string): boolean
-  places(parentId: string): boolean
+  /** The position of the `slot`th place under a parent, or null to leave it as it is. */
+  place(parentId: string, slot: number): string | null
   /** The id a place takes: a load mints one, a reload keeps the one it had (LR1). */
   placementId(blockId: string, parentId: string): string
 }
 
-const EVERYTHING: TreeScope = { own: () => true, places: () => true, placementId: () => randomUUID() }
+const EVERYTHING: TreeScope = { own: () => true, place: (_parent, slot) => indexToKey(slot), placementId: () => randomUUID() }
 
 export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
   const insertBlock = db.prepare(
@@ -766,8 +773,9 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
 
   for (const step of steps) {
     if (step.kind === 'link') {
-      if (scope.places(step.parentId)) {
-        insertClonePlacement.run(scope.placementId(step.target, step.parentId), step.target, step.parentId, step.position, now, step.reference ? 1 : 0)
+      const position = scope.place(step.parentId, step.slot)
+      if (position !== null) {
+        insertClonePlacement.run(scope.placementId(step.target, step.parentId), step.target, step.parentId, position, now, step.reference ? 1 : 0)
       }
       continue
     }
@@ -815,12 +823,11 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
       for (const tag of block.tags) insertTag.run(blockId, tag, now)
     }
 
-    if (step.position !== null && parentId !== null && scope.places(parentId)) {
-      insertPlacement.run(scope.placementId(blockId, parentId), blockId, parentId, step.position, now)
-    }
+    const position = step.slot !== null && parentId !== null ? scope.place(parentId, step.slot) : null
+    if (position !== null) insertPlacement.run(scope.placementId(blockId, parentId!), blockId, parentId!, position, now)
     if (!own) continue
 
-    if (parentId !== null && !step.valueHeading && parentId === TAGS_BLOCK_ID) {
+    if (step.slot !== null && parentId === TAGS_BLOCK_ID) {
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
       // under Tags when it is one of the twelve names. Anything else reads as
       // unset, and the repair pass assigns one the next save writes.
@@ -935,15 +942,15 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
  * identifies each container: by name would mean a typo in Emacs destroys a
  * tag's schema, by position would mean a reorder does.
  */
-function ensureTagContainers(db: Database, now: number): void {
+export function ensureTagContainers(db: Database, now: number, among?: readonly string[]): void {
   const tagBlocks = db
     .prepare(
       'SELECT p.block_id AS id, b.content AS name FROM placements p ' +
         'JOIN blocks b ON b.id = p.block_id ' +
-        'WHERE p.parent_id = ? AND b.content != \'\' ' +
-        'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+        'WHERE p.parent_id = @tags AND b.content != \'\' ' +
+        `AND b.id NOT IN (SELECT block_id FROM trash)${amongIds(among, 'p.block_id')} ORDER BY p.position ASC`,
     )
-    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+    .all({ tags: TAGS_BLOCK_ID, ...amongParam(among) }) as Array<{ id: string; name: string }>
   if (tagBlocks.length === 0) return
 
   const findContainer = db.prepare(
@@ -1031,6 +1038,28 @@ function ensureTagContainers(db: Database, now: number): void {
  * the kept index ends where a rebuild of that file would. Returns the blocks
  * it gave a Library entry.
  */
+/**
+ * A row for a block something names with no heading: its label, and a
+ * Library entry when a text links it (pass 5). False when it has one.
+ */
+export function makeStub(db: Database, uuid: string, label: string, withLibrary: boolean, now: number): boolean {
+  // Per block: prepared once (`db/statements.ts`).
+  if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(uuid) !== undefined) return false
+  statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(uuid, label, now, now)
+  if (withLibrary) {
+    // After every Library entry, as a valid key: `z` plus four uuid
+    // characters, which this used, is one fractional-indexing refuses.
+    statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      randomUUID(),
+      uuid,
+      LIBRARY_BLOCK_ID,
+      positionAfterLast(db, LIBRARY_BLOCK_ID),
+      now,
+    )
+  }
+  return true
+}
+
 export function settleUnheadedBlocks(db: Database, now: number, trashedSet: ReadonlySet<string>): string[] {
   const filed: string[] = []
   // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
@@ -1061,23 +1090,7 @@ export function settleUnheadedBlocks(db: Database, now: number, trashedSet: Read
       if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
     }
 
-    const exists = db.prepare('SELECT COUNT(*) AS n FROM blocks WHERE id = ?')
-    const insertStub = db.prepare(
-      'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-    )
-    const insertPlacement = db.prepare(
-      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-    )
-    const createStub = (uuid: string, label: string, withLibrary: boolean): boolean => {
-      if ((exists.get(uuid) as { n: number }).n > 0) return false
-      insertStub.run(uuid, label, now, now)
-      if (withLibrary) {
-        // After every Library entry, as a valid key: `z` plus four uuid
-        // characters, which this used, is one fractional-indexing refuses.
-        insertPlacement.run(randomUUID(), uuid, LIBRARY_BLOCK_ID, positionAfterLast(db, LIBRARY_BLOCK_ID), now)
-      }
-      return true
-    }
+    const createStub = (uuid: string, label: string, withLibrary: boolean): boolean => makeStub(db, uuid, label, withLibrary, now)
 
     for (const [uuid, label] of contentLinked) {
       const library = !trashedSet.has(uuid)
@@ -1098,7 +1111,61 @@ export function settleUnheadedBlocks(db: Database, now: number, trashedSet: Read
   return filed
 }
 
-function runRepairPasses(
+/**
+ * The passes below take `among`, a reload's (./reload.ts): the blocks, or
+ * the parents, its writes touched. Without it they run over the workspace,
+ * as a load runs them.
+ */
+const amongIds = (among: readonly string[] | undefined, column: string): string =>
+  among === undefined ? '' : ` AND ${column} IN (SELECT value FROM json_each(@among))`
+const amongParam = (among: readonly string[] | undefined): { among?: string } =>
+  among === undefined ? {} : { among: JSON.stringify(among) }
+
+/** Each tag's task setting, as the tree read it (pass 1b). */
+export function writeTagTasks(db: Database, pending: TreeLookups['pendingTagTasks']): void {
+  const insert = db.prepare(
+    'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)',
+  )
+  const idOf = (raw: string | null) => (raw === null ? null : (parseOrgLink(raw.trim())?.uuid ?? null))
+  for (const { tagId, task } of pending) {
+    if (task.mode !== 'on' && task.mode !== 'off') continue
+    insert.run(tagId, task.mode, idOf(task.field), idOf(task.done), idOf(task.todo))
+  }
+}
+
+/** Pass 2: a template mark with no source is a leftover. */
+export function clearOrphanTemplateMarks(db: Database, among?: readonly string[]): void {
+  db.prepare(
+    `UPDATE blocks SET template_tag = NULL WHERE template_tag IS NOT NULL AND template_source_id IS NULL${amongIds(among, 'id')}`,
+  ).run(amongParam(among))
+}
+
+/** Pass 3: an empty template copy nothing was built on goes to the trash. */
+export function trashTemplateGhosts(db: Database, now: number, among?: readonly string[]): void {
+  db.prepare(
+    'INSERT OR REPLACE INTO trash (block_id, trashed_at) ' +
+      'SELECT b.id, @now FROM blocks b ' +
+      "WHERE b.template_tag IS NOT NULL AND b.content = '' AND b.note = '' AND b.task_state IS NULL " +
+      '  AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      '  AND (SELECT COUNT(*) FROM placements WHERE block_id = b.id) = 1 ' +
+      '  AND NOT EXISTS (' +
+      '    SELECT 1 FROM placements cp JOIN blocks cb ON cb.id = cp.block_id ' +
+      '    WHERE cp.parent_id = b.id AND cb.id NOT IN (SELECT block_id FROM trash)) ' +
+      '  AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)' +
+      amongIds(among, 'b.id'),
+  ).run({ now, ...amongParam(among) })
+}
+
+/** Pass 10: a block twice under one parent keeps its earliest place; `among` names parents. */
+export function collapseDuplicatePlacements(db: Database, among?: readonly string[]): void {
+  db.prepare(
+    'DELETE FROM placements WHERE id IN (' +
+      `SELECT id FROM placements WHERE true${amongIds(among, 'parent_id')} AND rowid NOT IN (` +
+      `SELECT MIN(rowid) FROM placements WHERE true${amongIds(among, 'parent_id')} GROUP BY block_id, parent_id))`,
+  ).run(amongParam(among))
+}
+
+export function runRepairPasses(
   db: Database,
   now: number,
   trashedSet: Set<string>,
@@ -1127,38 +1194,17 @@ function runRepairPasses(
   // 1b. Each tag's task setting (T9): the mode word, and the field and its
   //     two options by the ids their links carry. A mode other than `on`
   //     or `off` reads as none.
-  {
-    const insert = db.prepare(
-      'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)',
-    )
-    const idOf = (raw: string | null) => (raw === null ? null : (parseOrgLink(raw.trim())?.uuid ?? null))
-    for (const { tagId, task } of pendingTagTasks) {
-      if (task.mode !== 'on' && task.mode !== 'off') continue
-      insert.run(tagId, task.mode, idOf(task.field), idOf(task.done), idOf(task.todo))
-    }
-  }
+  writeTagTasks(db, pendingTagTasks)
 
   // 2. Self-heal orphan template copies. A block with a template_tag but no
   //    source is a leftover; clearing the tag makes it ordinary content again
   //    and unblocks re-seeding if the user re-applies the tag.
-  db.prepare(
-    'UPDATE blocks SET template_tag = NULL WHERE template_tag IS NOT NULL AND template_source_id IS NULL',
-  ).run()
+  clearOrphanTemplateMarks(db)
 
   // 3. Trash empty template ghosts. DESTRUCTIVE, so the gates matter: the copy
   //    must have no children, no note, no checkbox, exactly one placement, and no inbound
   //    property value. Those preserve anything the user actually built on.
-  db.prepare(
-    'INSERT OR REPLACE INTO trash (block_id, trashed_at) ' +
-      'SELECT b.id, ? FROM blocks b ' +
-      "WHERE b.template_tag IS NOT NULL AND b.content = '' AND b.note = '' AND b.task_state IS NULL " +
-      '  AND b.id NOT IN (SELECT block_id FROM trash) ' +
-      '  AND (SELECT COUNT(*) FROM placements WHERE block_id = b.id) = 1 ' +
-      '  AND NOT EXISTS (' +
-      '    SELECT 1 FROM placements cp JOIN blocks cb ON cb.id = cp.block_id ' +
-      '    WHERE cp.parent_id = b.id AND cb.id NOT IN (SELECT block_id FROM trash)) ' +
-      '  AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)',
-  ).run(now)
+  trashTemplateGhosts(db, now)
 
   // 3b. Every tag's `Fields`, and a heading typed under a tag in Emacs into
   //     its `Template` (`ensureTagContainers`). MUST run before the template
@@ -1210,11 +1256,7 @@ function runRepairPasses(
   // 10. Collapse duplicate (block_id, parent_id) placements. A block cannot be
   //     a child of the same parent twice; duplicates make it render twice and
   //     trip React's duplicate-key warning. Keep the earliest row.
-  db.prepare(
-    'DELETE FROM placements WHERE id IN (' +
-      'SELECT id FROM placements WHERE rowid NOT IN (' +
-      'SELECT MIN(rowid) FROM placements GROUP BY block_id, parent_id))',
-  ).run()
+  collapseDuplicatePlacements(db)
 
   // 11. The FTS rebuild happens after COMMIT, in the caller.
 

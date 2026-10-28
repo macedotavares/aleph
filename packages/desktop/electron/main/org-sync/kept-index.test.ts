@@ -7,7 +7,7 @@
 // its `trash.org` (EA4).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -26,7 +26,6 @@ import {
   hideBlockField,
   removePropertyValue,
   removeTag,
-  searchBlocks,
   setBlockNote,
   setTaskState,
   updateBlock,
@@ -39,21 +38,22 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
 import { copyRows } from '../services/rows-clipboard.js'
-import { CODE_KIND, QUOTE_KIND, parseOrgDate, type PasteReceipt } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, type PasteReceipt } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { saveGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
-import { readCalendarBlocks } from '../services/calendar-blocks.js'
-import { settleCounts } from '../services/kept-counts.js'
-import { deleteForGood, readTrashWindows } from '../services/trash-view.js'
+import { deleteForGood } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace, serializeWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
+import { loadFiles } from './load-files.js'
+import { openDatabase } from '../db/index.js'
+import { graphDiff, graphOf, type Graph } from './test-support.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -96,127 +96,6 @@ const SOURCE =
   h(5, 'Todo', TODO) +
   h(5, 'Done', DONE)
 
-/** The graph as the index holds it, without ids and times a load mints. */
-function snapshot(db: Database) {
-  const all = <T>(sql: string) => db.prepare(sql).all() as T[]
-  // A Date value's block holds its stamp and is written as the stamp alone,
-  // so a rebuild gives it a new id, as it gives a line holding pills one
-  // (docs/plans/datetime.md, DT1). Such a block reads as its stamp.
-  const stamps = new Set(
-    all<{ id: string; content: string }>(
-      'SELECT id, content FROM blocks WHERE id NOT IN (SELECT block_id FROM placements)',
-    )
-      .filter(b => parseOrgDate(b.content) !== null)
-      .map(b => b.id),
-  )
-  // A year, month or day the file leaves out is the index's own, kept with
-  // its id through opens and rebuilds (`keepCalendarBlocks`), as a
-  // placement's id is: a fresh index of the files has none.
-  const files = renderWorkspace(db)
-  const ownDays = new Set(readCalendarBlocks(db).map(c => c.id).filter(id => !files.written.has(id)))
-  const blocks = all<Record<string, unknown>>(
-    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document FROM blocks ORDER BY id',
-  )
-    .filter(b => !ownDays.has(b.id as string))
-    .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
-    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
-  // Ties broken by insertion, as the writer breaks them: seeding an anchor
-  // the file lacks can give it a position another row already has.
-  const children = all<{ parent_id: string; block_id: string; is_reference: number }>(
-    'SELECT parent_id, block_id, is_reference FROM placements ORDER BY parent_id, position, rowid',
-  )
-    .filter(r => !ownDays.has(r.block_id))
-    .map(r => `${r.parent_id} > ${r.block_id}${r.is_reference === 1 ? ' (ref)' : ''}`)
-  const tags = all<{ block_id: string; tag: string }>('SELECT block_id, tag FROM block_tags ORDER BY 1, 2').map(
-    r => `${r.block_id} #${r.tag}`,
-  )
-  const properties = all<{ block_id: string; key: string; property_id: string | null; source: string }>(
-    'SELECT block_id, key, property_id, source FROM block_properties ORDER BY 1, 2, 3',
-  ).map(r => `${r.block_id} ${r.key} ${r.property_id ?? '-'} ${r.source}`)
-  const values = all<{ block_id: string; value: string; ref_block_id: string | null }>(
-    'SELECT bp.block_id, v.value, v.ref_block_id FROM block_property_values v ' +
-      'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, v.position, 2',
-  ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id === null ? '-' : stamps.has(r.ref_block_id) ? 'a stamp' : r.ref_block_id}`)
-  const hidden = all<{ block_id: string; property_id: string }>(
-    'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
-  ).map(r => `${r.block_id} hides ${r.property_id}`)
-  // The trash whole, to the minute the trash file keeps when each went
-  // (EA4), and positions and widths: a fresh index reads them from the
-  // folder (V2).
-  const trash = all<{ block_id: string; trashed_at: number; root_id: string | null }>(
-    'SELECT block_id, trashed_at, root_id FROM trash ORDER BY 1',
-  ).map(r => `${r.block_id} at ${Math.floor(r.trashed_at / 60_000)}${r.root_id === null ? '' : ` with ${r.root_id}`}`)
-  const positions = all<{ node_id: string; x: number; y: number }>(
-    'SELECT node_id, x, y FROM graph_node_positions ORDER BY 1',
-  ).map(r => `${r.node_id} [${r.x}, ${r.y}]`)
-  const widths = all<{ block_id: string; path: string; width: number }>(
-    'SELECT block_id, path, width FROM asset_widths ORDER BY 1, 2',
-  ).map(r => `${r.block_id} ${r.path} ${r.width}`)
-  // A trail's question (TQ3), as its drawer names it.
-  const trails = all<Record<string, unknown>>(
-    'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
-  )
-  // A search node's question, as its drawer's `:QUERY:` names it.
-  const queries = all<Record<string, unknown>>('SELECT block_id, query_json FROM block_search_queries ORDER BY 1')
-  // The links every text holds (EA5), a value's by its holder: a load gives
-  // a value row a new id.
-  const links = all<{ source_kind: string; source_id: string; holder: string | null; kind: string; target: string; sole: number }>(
-    `SELECT l.source_kind, l.source_id, bp.block_id AS holder, l.kind, l.target, l.sole FROM block_links l
-       LEFT JOIN block_property_values v ON l.source_kind = 'value' AND v.id = l.source_id
-       LEFT JOIN block_properties bp ON bp.id = v.property_id`,
-  )
-    .map(r => {
-      const source = r.source_kind === 'value' ? `a value of ${r.holder}` : `${r.source_kind} ${stamps.has(r.source_id) ? 'a stamp' : r.source_id}`
-      return `${source}: ${r.kind} ${r.target}${r.sole === 1 ? ' (sole)' : ''}`
-    })
-    .sort()
-  // A list's view (V1), as the file names it.
-  const views = all<Record<string, unknown>>(
-    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ORDER BY 1',
-  )
-  const settings = [
-    ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
-    ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
-    ...all<Record<string, unknown>>('SELECT * FROM tag_tasks ORDER BY 1'),
-    ...all<Record<string, unknown>>('SELECT * FROM tag_clippings ORDER BY 1'),
-    ...all<Record<string, unknown>>('SELECT * FROM tag_children ORDER BY 1'),
-    ...all<Record<string, unknown>>(
-      'SELECT id, type, multi, values_mode, suggest_saved FROM property_definitions ORDER BY 1',
-    ),
-  ]
-  // The counts search and the Tags page read (EA8), settled as a read
-  // settles them.
-  settleCounts(db)
-  const carriers = all<{ tag: string; count: number }>('SELECT tag, count FROM tag_carriers ORDER BY 1').map(r => `${r.tag} ${r.count}`)
-  const places = all<{ block_id: string; places: number; filed: number }>('SELECT block_id, places, filed FROM block_places ORDER BY 1')
-    .filter(r => !ownDays.has(r.block_id))
-    .map(r => `${r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
-  const ctx: Ctx = { db, requestOrgSync: () => {} }
-  const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
-  return {
-    carriers,
-    places,
-    file: files.text,
-    trashFile: renderTrash(db, files.written).text,
-    listed: readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids.join(' ')),
-    blocks,
-    children,
-    tags,
-    properties,
-    values,
-    hidden,
-    views,
-    trails,
-    queries,
-    links,
-    trash,
-    positions,
-    widths,
-    settings,
-    search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
-  }
-}
-
 /**
  * `act` on a first open, the file written as the flusher writes it, and the
  * folder's copies as the session writes them; then the kept index and a
@@ -224,8 +103,8 @@ function snapshot(db: Database) {
  */
 function session(...acts: Array<(ctx: Ctx) => void>): {
   path: LaunchPath
-  kept: ReturnType<typeof snapshot>
-  rebuilt: ReturnType<typeof snapshot>
+  kept: Graph
+  rebuilt: Graph
 } {
   return sessionOf(SOURCE, ...acts)
 }
@@ -233,8 +112,8 @@ function session(...acts: Array<(ctx: Ctx) => void>): {
 /** `session`, from another first file. */
 function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
   path: LaunchPath
-  kept: ReturnType<typeof snapshot>
-  rebuilt: ReturnType<typeof snapshot>
+  kept: Graph
+  rebuilt: Graph
 } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
   const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
@@ -257,10 +136,10 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
     }
 
     const again = open(join(root, 'kept'))
-    const kept = snapshot(again.db)
+    const kept = graphOf(again.db)
     again.db.close()
     const fresh = open(join(root, 'rebuilt')).db
-    const rebuilt = snapshot(fresh)
+    const rebuilt = graphOf(fresh)
     fresh.close()
     return { path: again.path, kept, rebuilt }
   } finally {
@@ -269,26 +148,8 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
 }
 
 /** Each part of the two snapshots, with only what differs spelled out. */
-function expectSame(kept: ReturnType<typeof snapshot>, rebuilt: ReturnType<typeof snapshot>): void {
-  const lines = (v: unknown): string[] =>
-    Array.isArray(v) ? v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))) : [JSON.stringify(v)]
-  const diffs: string[] = []
-  for (const key of Object.keys(rebuilt) as Array<keyof typeof rebuilt>) {
-    if (key === 'file' || key === 'trashFile') {
-      if (kept[key] !== rebuilt[key]) diffs.push(`${key}: the two indexes write different text`)
-      continue
-    }
-    const k = lines(kept[key])
-    const r = lines(rebuilt[key])
-    const onlyKept = k.filter(x => !r.includes(x))
-    const onlyRebuilt = r.filter(x => !k.includes(x))
-    if (onlyKept.length === 0 && onlyRebuilt.length === 0 && k.join() !== r.join()) {
-      diffs.push(`${key}, in another order:\n  kept: ${k.join('\n        ')}\n  rebuilt: ${r.join('\n           ')}`)
-    } else if (onlyKept.length > 0 || onlyRebuilt.length > 0) {
-      diffs.push(`${key}:\n  only kept: ${onlyKept.join('\n             ')}\n  only rebuilt: ${onlyRebuilt.join('\n                ')}`)
-    }
-  }
-  expect(diffs.join('\n')).toBe('')
+function expectSame(kept: Graph, rebuilt: Graph): void {
+  expect(graphDiff(kept, rebuilt)).toBe('')
 }
 
 const placementOf = (ctx: Ctx, blockId: string, parentId: string) =>
@@ -739,6 +600,32 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(entries.sort()).toEqual([PROJECT, DETAIL].sort())
     expect(kept.trash.find(t => t.startsWith(STEP))).toContain(`with ${PROJECT}`)
     expect(kept.listed).toEqual([PROJECT])
+  })
+
+  // Found by EA11's reload test (2026-10-28): the broadcast read a trashed
+  // row's copies as missing, the trash holding them, and each load made them
+  // again.
+  it('loaded again and again, a tagged row in the trash keeps one copy of its template', () => {
+    const corpus = join(import.meta.dirname, 'corpus')
+    let files = { text: readFileSync(join(corpus, 'workspace.org'), 'utf8'), trash: readFileSync(join(corpus, 'trash.org'), 'utf8') }
+    const GONE = '44444444-0000-4000-a000-000000000001'
+    const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
+    try {
+      for (let i = 0; i < 3; i++) {
+        const db = openDatabase(join(root, String(i)))
+        loadFiles(db, files.text, files.trash)
+        const copies = db
+          .prepare("SELECT COUNT(*) FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.template_tag = 'task'")
+          .pluck()
+          .get(GONE)
+        expect(copies, `load ${i + 1}`).toBe(1)
+        const out = renderWorkspace(db)
+        files = { text: out.text, trash: renderTrash(db, out.written).text }
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('after a tag is deleted: rebuilt once, then kept, the tag in the trash with its colour', () => {

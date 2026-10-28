@@ -17,7 +17,7 @@ import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { LOAD_VERSION } from './load-version.js'
 
-const RECORDED = { version: 1, digest: '8425dabdd267a061' }
+const RECORDED = { version: 2, digest: 'ca17876bc3102223' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

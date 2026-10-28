@@ -253,7 +253,10 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   a commit that changes what a load builds from a given file raises `LOAD_VERSION`, and
   `load-version.test.ts` fails until it does, for what its corpus holds. A
   file changed outside Aleph is never written over (LR1, `docs/plans/live-reload.md`):
-  a watch on the folder reloads it in place, merged by heading with an edit Aleph holds
+  a watch on the folder reloads it in place, by heading (EA11, `org-sync/reload.ts`: the
+  load's walks read both texts, and only what reads differently is written, through the
+  session's triggers; `reload.test.ts` holds it to a full load over random edits, so a
+  heading shape or pass the load gains joins its edits), merged by heading with an edit Aleph holds
   unsaved, a heading changed on both sides keeping Aleph's text with the file's beside
   it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
   block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
