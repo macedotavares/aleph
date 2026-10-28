@@ -4047,11 +4047,16 @@ span.file-chip-thumb {
   color: var(--ink);
 }
 
+/* Pinned's and Recent's rows stand as far apart as the outline's: the body
+   line, 2px above and below it (the row's `--row-text-pad`) and a 1px gap.
+   A fixed height, since the row's bullet (28px) stands taller than its line
+   and hangs over its edges, as in the outline. */
 .sidebar-pinned-node {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  height: calc(var(--type-body-size) * var(--type-body-leading) + 2 * var(--space-1));
+  margin-bottom: 1px;
   font-size: var(--type-body-size);
   color: color-mix(in srgb, var(--ink) 78%, transparent);
   padding-right: 8px;

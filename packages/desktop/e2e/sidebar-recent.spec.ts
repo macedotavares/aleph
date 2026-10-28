@@ -1,7 +1,8 @@
 // The sidebar's Recent and Settings › Sidebar (TASKS.md, Sidebar, your
 // answers of 2026-10-18): the last nodes opened, the page in view
 // included, the latest first, sections' anchors and days left out; how
-// many it lists, and which list shows.
+// many it lists, and which list shows; their rows stand as the outline's
+// do (your Inbox, 2026-10-28).
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -48,6 +49,28 @@ test('Recent lists the nodes opened last, the latest first, and its rows open th
     // The page before leaves as the new one comes: one title once it has.
     await expect(page.locator('.hoist-title')).toHaveText(['Bravo'])
     await expect.poll(() => recent(page)).toEqual(['Bravo', 'Charlie', 'Alpha'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Pinned\'s and Recent\'s rows stand as far apart as the outline\'s', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    for (const name of ['Alpha', 'Bravo']) await open(page, name)
+    await expect.poll(() => recent(page)).toEqual(['Bravo', 'Alpha'])
+    await gotoSection(page, 'Home')
+    while (await page.locator('.hoist-title').count() > 0) {
+      await page.keyboard.press('Meta+Shift+.')
+      await page.waitForTimeout(150)
+    }
+    // The distance from one row's top to the next's, for two one-line rows.
+    const pitch = (rows: ReturnType<Page['locator']>) => rows.evaluateAll((els) => els[1]!.getBoundingClientRect().top - els[0]!.getBoundingClientRect().top)
+    const outline = await pitch(page.locator('.outliner .outline-item-row'))
+    expect(outline).toBeGreaterThan(24)
+    // Pinned's rows are the same row (`.sidebar-pinned-node`).
+    expect(await pitch(section(page, 'Recent').locator('.sidebar-pinned-node'))).toBeCloseTo(outline, 0)
   } finally {
     await ws.close()
   }
