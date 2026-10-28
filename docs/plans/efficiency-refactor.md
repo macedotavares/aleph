@@ -344,7 +344,12 @@ Put with the measurements they need when their stage is planned:
   first: iCloud with that many files, Emacs's id scan across them, git's
   trees per commit, and the open's change detection. Any shape keeps a
   directory to a bounded number of entries, since git rewrites a directory's
-  whole tree at each commit.
+  whole tree at each commit. **Your answer, 2026-10-28, after EA12's
+  measurements: by month**, the Calendar and the Library split by month
+  (a page by the month it was made), Home, Tags, Properties and Favorites
+  whole ([`ea12-the-folder-of-org-files.md`](./ea12-the-folder-of-org-files.md),
+  The choice); fixed buckets dropped, a file per page measured and passed
+  over.
 - **Vectors shared between Macs** (EA9): a second Mac reading the first's
   vectors through the folder skips its own first build. Your answer,
   2026-10-26: each Mac builds its own until EA13, which carries them with

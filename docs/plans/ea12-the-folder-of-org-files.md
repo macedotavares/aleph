@@ -8,9 +8,9 @@ to the refactor's questions 6 (keep Org) and 7 (the drawer trimmed). Size
 XL; the plan splits it once the layout is settled: the writer and the open,
 History, then what reads the folder.
 
-**Status: begun 2026-10-28.** Decide first is open: what one file holds,
-measured first. This plan holds the question and its measurements; the
-build's sections follow the answer.
+**Status: begun 2026-10-28.** Decide first answered the same day, after
+the measurements: **by month** (The choice, at the end). The build's
+sections follow.
 
 ## The problem
 
@@ -191,3 +191,7 @@ workspace's size. Reading every file's size and time took 0.56 s for the
 at every size. Per page's lighter saves buy nothing in iCloud: a save takes
 the same 4 to 9 s in both. Its file count costs hours at a conversion and on
 a new Mac, and seconds at an open after a day away.
+
+**Your answer, 2026-10-28: by month.** `calendar/2026-10.org` for a month
+of days, `library/2026-10.org` for the pages made that month, and
+`home.org`, `tags.org`, `properties.org` and `favorites.org` whole.
