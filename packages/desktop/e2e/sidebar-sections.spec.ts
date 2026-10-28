@@ -3,6 +3,8 @@
 // is, the chevron at the head's right under the pointer, as a Mac
 // sidebar's; folded stays folded across a reload, a view state of this Mac;
 // folding keeps the rows, so their halos aren't drawn anew (2026-10-16).
+// The workspace and the sections stay put while the lists under them scroll
+// (your Inbox, 2026-10-28).
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -106,6 +108,35 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
     await fold.click()
     expect(between(await sampled)).toBeGreaterThan(2)
     await expect(page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the sections stay put while Pinned and Recent scroll under them', async () => {
+  // Sixty pinned pages, more than the window holds.
+  const ids = Array.from({ length: 60 }, (_, i) => `ss000000-0000-4000-b000-${String(i).padStart(12, '0')}`)
+  const org = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}${ids.map((id, i) => `*** Page ${i}\n${drawer(id)}`).join('')}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:${id}][Page ${i}]]\n`).join('')}`
+  const ws = await launchWith(org)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const lists = page.locator('.sidebar-lists')
+    await expect(page.locator('.sidebar-pinned-node')).toHaveCount(60)
+    const home = page.locator('.sidebar-sections .sidebar-item', { hasText: 'Home' })
+    const before = (await home.boundingBox())!.y
+    const scrolled = await lists.evaluate((el) => {
+      el.scrollTop = 400
+      return { top: el.scrollTop, overflows: el.scrollHeight > el.clientHeight }
+    })
+    expect(scrolled).toEqual({ top: 400, overflows: true })
+    await page.waitForTimeout(100)
+    expect((await home.boundingBox())!.y).toBe(before)
+    // The whole sidebar never scrolls; its lists do.
+    expect(await page.locator('.sidebar-sections').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
   } finally {
     await ws.close()
   }

@@ -3837,15 +3837,31 @@ span.file-chip-thumb {
   margin-right: -16px;
 }
 
+/* The workspace and the sections stay put at the sidebar's top; the lists
+   under them, Pinned and Recent, scroll (D110). */
 .sidebar-sections {
+  flex: none;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* The scrolling and its edge fades are `.overlay-scroll`'s (D87). The first
+   list's space above it stands outside the box, so rows scrolled under keep
+   it clear of the sections. */
+.sidebar-lists {
   flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  margin-top: 14px;
   overflow-x: hidden;
   padding: 0 8px 16px;
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+.sidebar-lists > .sidebar-section:first-child {
+  margin-top: 0;
 }
 
 .sidebar-section-label {

@@ -310,6 +310,10 @@ function Sidebar({
             </button>
           )
         })}
+      </div>
+      {/* The lists scroll under the sections, which stay put (your Inbox,
+          2026-10-28), faded at an edge their rows pass (D110). */}
+      <div className="sidebar-lists overlay-scroll">
         <SidebarLists />
       </div>
       <SidebarFolded />
