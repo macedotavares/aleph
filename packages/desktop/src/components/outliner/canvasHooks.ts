@@ -314,6 +314,13 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
             // this gesture.
             return
           }
+          // Past the text's start or end, on its row's line, it is still
+          // the text being selected: a drag from mid-row toward its start
+          // runs off the text's left edge on its way. Only a drag into
+          // another row is a sweep of rows (your Inbox, 2026-10-28). The
+          // title's line is its own.
+          const band = (originEditor.closest('.outline-item-row') ?? originEditor).getBoundingClientRect()
+          if (e.clientY >= band.top && e.clientY <= band.bottom) return
           promoteToMarquee()
         }
       }

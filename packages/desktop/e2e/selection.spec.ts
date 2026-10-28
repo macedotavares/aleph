@@ -329,3 +329,54 @@ ${def(PEOPLE)}`)
     await ws.close()
   }
 })
+
+// A text drag runs past its row's start or end and stays a text selection;
+// one into another row sweeps rows (your Inbox of 2026-10-28, with two
+// recordings: a drag from a title's end, and one from mid-row, leftward).
+const PAGE = `${HEAD}*** A page title
+**** Selecting some words here
+**** The next row
+`
+
+test("a text drag past its line's start stays the text's, and one into the next row sweeps rows", async () => {
+  const ws = await launchWith(PAGE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'A page title').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['A page title'])
+    const selection = () => page.evaluate(() => window.getSelection()?.toString() ?? '')
+
+    // From mid-row toward its start, past the text's left edge, on its line.
+    const words = (await text(page, 'Selecting some words here').boundingBox())!
+    const y = words.y + words.height / 2
+    await page.mouse.move(words.x + words.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(words.x - 40, y, { steps: 12 })
+    await page.mouse.up()
+    expect(await selected(page)).toEqual([])
+    const fromRow = await selection()
+    expect(fromRow.length).toBeGreaterThan(3)
+    expect('Selecting some words here'.startsWith(fromRow), fromRow).toBe(true)
+
+    // The title from its end, past its left edge: the whole title.
+    const title = (await page.locator('.hoist-title [contenteditable="true"], .hoist-title[contenteditable="true"]').first().boundingBox())!
+    const ty = title.y + title.height / 2
+    await page.mouse.move(title.x + title.width - 2, ty)
+    await page.mouse.down()
+    await page.mouse.move(title.x - 60, ty, { steps: 12 })
+    await page.mouse.up()
+    expect(await selected(page)).toEqual([])
+    expect(await selection()).toBe('A page title')
+
+    // Into the next row: the rows, as before.
+    const next = (await text(page, 'The next row').boundingBox())!
+    await page.mouse.move(words.x + words.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(next.x + 10, next.y + next.height / 2, { steps: 12 })
+    await page.mouse.up()
+    expect(await selected(page)).toEqual(['Selecting some words here', 'The next row'])
+  } finally {
+    await ws.close()
+  }
+})

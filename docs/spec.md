@@ -2605,7 +2605,7 @@ Ctrl+click is a right-click.
 | Cmd+A | Select the row's text; each press after that widens the selection a step: the row's siblings, their parent, the parent's siblings, and so on up to every row of the page, References and the Properties table left out, rows a window leaves out included. In the continuous calendar the ladder stops at the day the caret is in. A selected row paints with its open children. An empty row starts at the siblings; with rows selected, the steps start from them and keep them; with nothing focused or selected, every row at once (in the continuous calendar, nothing). On a pill, the first press selects the pill. The Edit menu's Select All carries it, since the menu takes the key on macOS. |
 | Shift+click | Select the range from the anchor, across levels. |
 | Cmd+click | Add or remove a row. |
-| Drag from empty space, or out of a row's text | A marquee; Cmd+drag adds one. |
+| Drag from empty space, or from a row's text into another row | A marquee; Cmd+drag adds one. A drag past the text's start or end, on its line, stays a text selection. |
 | ↑ / ↓ / Enter | End the selection; the caret returns to the row it started from. |
 | Escape, or a plain click | Clear the selection. |
 
@@ -2893,8 +2893,10 @@ Selecting rows and editing text are separate modes: while rows are selected
 there is no caret, and the caret coming back into a row ends the selection.
 
 **By keyboard**, Shift+↑/↓ runs out of text and on into rows (§11.4). **By
-mouse**, a drag from empty space or out of a row's text draws a marquee after
-4 px, scrolling at the view's edges; Cmd+click toggles a row; Shift+click
+mouse**, a drag from empty space, or from a row's text into another row,
+draws a marquee after 4 px, scrolling at the view's edges; a drag that runs
+past the text's start or end on its own line, the row's or the title's,
+stays a text selection (2026-10-28); Cmd+click toggles a row; Shift+click
 takes the range from the anchor; Cmd+drag adds a marquee. A Cmd or Shift
 click on a link, a tag, a bullet or a button keeps that element's own
 meaning. Escape or a plain click clears, and a hoist or a section switch
