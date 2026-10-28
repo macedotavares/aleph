@@ -31,7 +31,9 @@ test('a day Aleph makes is headed as Org datetree heads it, and reads as Aleph l
   try {
     await gotoSection(page, 'Calendar')
     const title = page.locator('.section-title')
-    await expect(title).toHaveText(`Today, ${formatDayLabel(d, MONTH_NAMES[m - 1]!, y)}`)
+    await expect(title).toHaveText(formatDayLabel(d, MONTH_NAMES[m - 1]!, y))
+    // The date alone, its marker beside it (D109).
+    await expect(page.locator('.section-title-wrapper .today-marker')).toHaveText('Today')
     // An empty day is not written; a row in it is.
     await page.locator('.outline-item-add-row').first().click()
     await page.locator('.block-editor-input:focus').waitFor()
@@ -61,7 +63,7 @@ test('a day Emacs filed in Portuguese opens as today, and keeps its words', asyn
   const { page } = ws
   try {
     await gotoSection(page, 'Calendar')
-    await expect(page.locator('.section-title')).toHaveText(`Today, ${formatDayLabel(d, MONTH_NAMES[m - 1]!, y)}`)
+    await expect(page.locator('.section-title')).toHaveText(formatDayLabel(d, MONTH_NAMES[m - 1]!, y))
     await expect(page.locator('.block-editor-input', { hasText: 'Captured in Emacs' })).toBeVisible()
     // Saved once more, the file holds one month and one day, as Emacs wrote them.
     await page.locator('.block-editor-input', { hasText: 'Captured in Emacs' }).click()

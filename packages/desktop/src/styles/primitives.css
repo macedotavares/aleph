@@ -361,6 +361,15 @@
   background: var(--accent-wash);
 }
 
+/* Marker tone: a chip that marks a state, today's beside its date (D109).
+   The accent's ink and edge on no fill, which no tag chip wears; no hover,
+   since it does nothing. */
+.chip--marker {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
    Empty state  (design-system D2)
    ────────────────────────────────────────────────────────────────────────── */

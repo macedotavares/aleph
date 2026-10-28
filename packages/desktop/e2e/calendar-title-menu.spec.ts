@@ -24,7 +24,8 @@ test('the day\'s title and the month\'s take the row\'s menu, with the entries a
     // Calendar opens on today's page.
     await gotoSection(page, 'Calendar')
     const title = page.locator('.section-title')
-    await expect(title).toContainText('Today')
+    const marker = page.locator('.section-title-wrapper .today-marker')
+    await expect(marker).toBeVisible()
     await title.click({ button: 'right' })
     const menu = page.locator('.block-context-menu')
     await expect(menu).toBeVisible()
@@ -40,7 +41,7 @@ test('the day\'s title and the month\'s take the row\'s menu, with the entries a
 
     // Up to the month: its title has the menu too.
     await page.locator('.breadcrumb-bar .crumb').nth(-1).click()
-    await expect(title).not.toContainText('Today')
+    await expect(marker).toHaveCount(0)
     await title.click({ button: 'right' })
     await expect(menu).toBeVisible()
     const month = await labels(page)

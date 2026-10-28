@@ -223,7 +223,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${year(today)}${sameMonth ? '' 
   const ws = await launchWith(CAL)
   try {
     const { page } = ws
-    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayLabel(today)}`)
+    await expect(page.locator('.section-title')).toHaveText(dayLabel(today))
     // A row made now: no version before this one holds it.
     await page.locator('.outline-item-add-row').last().click()
     await page.keyboard.type('made now')
@@ -253,7 +253,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${year(today)}${sameMonth ? '' 
       await page.waitForTimeout(400)
     }
     await page.locator('.breadcrumb-bar button.crumb').last().click()
-    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayLabel(today)}`)
+    await expect(page.locator('.section-title')).toHaveText(dayLabel(today))
     const nav = (label: string) => page.locator('.calendar-nav .calendar-nav-btn', { hasText: label })
     await expect(nav('Next day')).toBeDisabled()
     await expect(nav('Today')).toBeDisabled()

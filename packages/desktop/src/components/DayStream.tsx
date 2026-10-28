@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay } from '@aleph/shared'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
@@ -31,6 +31,7 @@ import {
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { TodayMarker } from './TodayMarker.js'
 import { OutlineItem } from './OutlineItem.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
@@ -121,11 +122,21 @@ function headingLine(scroller: HTMLElement): number {
   return scroller.getBoundingClientRect().top + scrollPadding(scroller)
 }
 
-/** A day's name as its heading shows it: "Today, Friday, 16 October" on today. */
-function dayName(iso: string, content: string | null, today: boolean): string {
+/** A heading's line: the day's name, and on today the marker beside it. */
+function DayHeadingLine({ today, children }: { today: boolean; children: ReactNode }) {
+  if (!today) return <>{children}</>
+  return (
+    <span className="day-heading-line">
+      {children}
+      <TodayMarker />
+    </span>
+  )
+}
+
+/** A day's name as its heading shows it, "Friday, 16 October"; today's takes a marker beside it (`DayHeadingLine`). */
+function dayName(iso: string, content: string | null): string {
   const [y, m, d] = dateParts(iso)
-  const name = (content === null ? null : calendarLabel('day', content)) ?? formatDayLabel(d, MONTH_NAMES[m - 1]!, y)
-  return today ? `Today, ${name}` : name
+  return (content === null ? null : calendarLabel('day', content)) ?? formatDayLabel(d, MONTH_NAMES[m - 1]!, y)
 }
 
 interface DayStreamProps {
@@ -624,7 +635,7 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
   const index = items.findIndex((i) => i.block.id === day.blockId)
   const item = index < 0 ? undefined : items[index]
   const ancestorIds = useMemo(() => [DAYS_BLOCK_ID, day.yearId, day.monthId], [day.yearId, day.monthId])
-  const name = dayName(day.iso, item?.block.content ?? null, today)
+  const name = dayName(day.iso, item?.block.content ?? null)
   // A click on the day's name brings its heading under the trail: a day is
   // shown in the list, wherever it is reached from.
   const overrides = useMemo(() => ({
@@ -636,11 +647,13 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
     task: false,
     referenceCount: false,
     contentCell: (
-      <button type="button" className="day-heading-label" onClick={() => onOpen(day.iso)}>
-        {name}
-      </button>
+      <DayHeadingLine today={today}>
+        <button type="button" className="day-heading-label" onClick={() => onOpen(day.iso)}>
+          {name}
+        </button>
+      </DayHeadingLine>
     ),
-  }), [name, onOpen, day.iso])
+  }), [name, onOpen, day.iso, today])
   const foot = useMemo(
     () => <DayFoot day={day} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} />,
     [day, onHoist, onNavigateAbsolute],
@@ -649,7 +662,7 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
   if (item === undefined) {
     return (
       <div className="day-stream-day is-loading">
-        <div className="day-heading-label">{name}</div>
+        <DayHeadingLine today={today}><div className="day-heading-label">{name}</div></DayHeadingLine>
       </div>
     )
   }
@@ -733,7 +746,7 @@ const EmptyDay = memo(function EmptyDay({ iso, today, refresh }: EmptyDayProps) 
   const add = useCallback(() => type(''), [type])
   return (
     <div className="day-stream-day is-empty">
-      <div className="day-heading-label">{dayName(iso, null, today)}</div>
+      <DayHeadingLine today={today}><div className="day-heading-label">{dayName(iso, null)}</div></DayHeadingLine>
       {/* Its click holds the keys already (`add`): no `makesRow`. */}
       <AddBlockRow onAdd={add} onType={type} arrowStop stopKey={emptyDayKey(iso)} />
     </div>

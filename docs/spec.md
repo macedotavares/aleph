@@ -1463,10 +1463,12 @@ tags, values, or a link to it.
   grows into the past as it nears its end. A past version (H2) keeps the
   day's page. Select All covers the day the caret is in, every row of it,
   and no other day; with no caret it selects nothing (§11.4, Cmd+A).
-- **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
-  and "Today, Friday, 25 September" for today. A row, a crumb or a tab reads
-  "2026", "September", "Friday, 25 September": Aleph's labels, from the
-  heading's date.
+- **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September".
+  Today's reads as its date too, with a marker beside it, "Today" in the
+  accent and outlined, on its page and on its heading in the continuous
+  Calendar (2026-10-28; "Today, Friday, 25 September" until then). A row, a
+  crumb or a tab reads "2026", "September", "Friday, 25 September": Aleph's
+  labels, from the heading's date.
 - **Moving about**: "Previous day", "Today" and "Next day" on a day, and a
   month picker ("Pick a date") with each day's count of items. The sidebar's
   "Go to Today" shows when you are elsewhere.

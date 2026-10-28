@@ -96,7 +96,7 @@ async function continuous(page: Page) {
   await page.reload()
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
   await expect(page.locator('.day-stream')).toBeVisible()
-  await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+  await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
 }
 
 test('the setting turns the Calendar into one list of days, newest first, today at the line', async () => {
@@ -104,23 +104,27 @@ test('the setting turns the Calendar into one list of days, newest first, today 
   const { page } = ws
   try {
     // Paged, as before: today's own page.
-    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayName(0)}`)
+    await expect(page.locator('.section-title')).toHaveText(dayName(0))
     await page.keyboard.press('Meta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toBeVisible()
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     // The workspace's, kept in its folder (docs/plans/v2-self-contained-workspace.md).
     await expect.poll(() => settingsFile(ws.dir)).toEqual({ calendar: { continuous: true } })
     // Tomorrow above today, yesterday below, each day's rows under its heading.
     const names = await headings(page)
-    const at = names.indexOf(`Today, ${dayName(0)}`)
+    const at = names.indexOf(dayName(0))
     expect(names[at - 1]).toBe(dayName(1))
     expect(names[at + 1]).toBe(dayName(-1))
     const today = page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(0) }) })
     await expect(today.locator('.block-editor-input')).toHaveText(['today one', 'today two'])
+    // Today's heading is its date, its marker beside it, and no other day's has one (D109).
+    await expect(today.locator('.day-heading-label').first()).toHaveText(dayName(0))
+    await expect(today.locator('.today-marker')).toHaveText('Today')
+    await expect(page.locator('.day-stream .today-marker')).toHaveCount(1)
     // A day with nothing written shows its heading, muted, and a + row.
     await expect(page.locator('.day-stream-day.is-empty .day-heading-label', { hasText: dayName(-2) })).toBeVisible()
 
@@ -130,7 +134,7 @@ test('the setting turns the Calendar into one list of days, newest first, today 
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
     await expect(page.locator('.day-stream')).toHaveCount(0)
-    await expect(page.locator('.section-title')).toHaveText(`Today, ${dayName(0)}`)
+    await expect(page.locator('.section-title')).toHaveText(dayName(0))
     await expect.poll(() => settingsFile(ws.dir)).toEqual({})
   } finally {
     await ws.close()
@@ -190,7 +194,7 @@ test('Previous day, Next day and Today move the day at the line, and the trail n
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 6000 })
     await expect.poll(() => dayAtLine(page)).not.toBe(dayName(1))
     await press(page, 'Today')
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     // Into today's rows, its heading gone under the trail: the trail names the day.
     await page.waitForTimeout(600)
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 110 })
@@ -275,7 +279,7 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
     // A crumb: a row's page, then the day above it.
     await press(page, 'Today')
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     await page.locator('.block-editor-input', { hasText: 'yesterday one' }).click()
     await page.keyboard.press('Meta+Period')
     await expect(page.locator('.hoist-title')).toHaveText('yesterday one')
@@ -288,7 +292,7 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-5))
     // A link in a row of the list: the list moves to the day.
     await press(page, 'Today')
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     await page.locator('.day-stream .block-editor-input', { hasText: 'back to' }).first()
       .locator(`.inline-link[data-link-id="${YESTERDAY}"]`).click()
     await expect(page.locator('.day-stream')).toBeVisible()
@@ -296,7 +300,7 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     // And to another day than the one the view names.
     await press(page, 'Today')
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     await page.locator('.day-stream .block-editor-input', { hasText: 'further to' }).first()
       .locator(`.inline-link[data-link-id="${FIVE}"]`).click()
     await expect(page.locator('.day-stream')).toBeVisible()
@@ -414,7 +418,7 @@ test('turned on from a day’s page, the list opens on that day; the sidebar’s
     await expect(page.locator('.day-stream')).toHaveCount(0)
     await page.locator('.sidebar-item-label', { hasText: 'Calendar' }).first().click()
     await expect(page.locator('.day-stream')).toBeVisible()
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
   } finally {
     await ws.close()
   }
@@ -474,7 +478,7 @@ test('back from the Graph, the Calendar opens on today', async () => {
     await expect(page.locator('.graph-view')).toBeVisible()
     await page.locator('.sidebar-item-label', { hasText: 'Calendar' }).first().click()
     await expect(page.locator('.day-stream')).toBeVisible()
-    await expect.poll(() => dayAtLine(page)).toBe(`Today, ${dayName(0)}`)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
   } finally {
     await ws.close()
   }

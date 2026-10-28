@@ -113,7 +113,7 @@ test("today's page, a day with no rows, keeps its day through a reload", async (
   const org = join(ws.dir, 'workspace.org')
   try {
     const title = page.locator('.section-title')
-    await expect(title).toHaveText(/^Today, /)
+    await expect(page.locator('.section-title-wrapper .today-marker')).toBeVisible()
     const today = await title.textContent()
     writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Written by Claude\n*** Second row\n'))
     await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')

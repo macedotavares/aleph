@@ -43,9 +43,11 @@ test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () =>
     const { page } = ws
     await gotoSection(page, 'Calendar')
     const day = page.locator('.app-main .section-title')
-    await expect(day).toHaveText(/^Today, /)
+    // Today's page has its marker beside the date (D109).
+    const marker = page.locator('.app-main .section-title-wrapper .today-marker')
+    await expect(marker).toBeVisible()
     await page.locator('.calendar-nav-btn', { hasText: 'Previous day' }).click()
-    await expect(day).not.toHaveText(/^Today, /)
+    await expect(marker).toHaveCount(0)
     const yesterday = await day.textContent()
 
     await page.keyboard.press('Meta+1')
@@ -58,7 +60,7 @@ test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () =>
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
     await page.keyboard.press('Meta+Shift+Digit2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
-    await expect(day).toHaveText(/^Today, /)
+    await expect(marker).toBeVisible()
     // On today, the sidebar's "Go to Today" goes, though today's day was
     // made after the app opened (this workspace had none).
     await expect(page.locator('[aria-label="Go to Today"]')).toHaveCount(0)

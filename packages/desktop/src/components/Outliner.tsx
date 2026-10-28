@@ -53,6 +53,7 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { PageViewButton } from './PageViewButton.js'
+import { TodayMarker } from './TodayMarker.js'
 import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
 import { HOLD_PAST_VIEW, READ_PAST_VIEW, WINDOW_FROM } from '../lib/row-window.js'
 import { indexed, indexOf, isWhole, rowAt, runAt } from '../lib/held-list.js'
@@ -1433,7 +1434,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     titleText = month === null ? hoistedBlock.content : `${MONTH_NAMES[month.m - 1]} ${month.y}`
   } else if (calendarDepth === 3) {
     const formatted = calendarLabel('day', hoistedBlock.content) ?? hoistedBlock.content
-    titleText = isViewingToday ? `Today, ${formatted}` : formatted
+    // The date alone; a marker beside it says it is today (`TodayMarker`).
+    titleText = formatted
   } else {
     titleText = 'Calendar'
   }
@@ -1448,8 +1450,9 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           page shows its list: the View button, and the view's chip above
           the list (PageViewLine), as a hoisted page has them (V1; TASKS.md,
           2026-10-11). */}
-      <div className="section-title-wrapper">
+      <div className={`section-title-wrapper${isViewingToday ? ' is-today' : ''}`}>
         <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
+        {isViewingToday && <TodayMarker />}
         {isDay && (
           <PageViewButton blockId={hoistedBlockId} view={hoistedBlock?.view} />
         )}

@@ -4199,6 +4199,18 @@ span.file-chip-thumb {
   margin-bottom: 16px;
 }
 
+/* Today's page: its title, and the marker beside it on the title's line
+   (D109). The View button stays where it stands, at the line's right. */
+.section-title-wrapper.is-today {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.today-marker {
+  flex: none;
+}
+
 /* The buttons are the shared button (`primitives.css`), its states with it. */
 .calendar-nav-today {
   font-weight: var(--weight-medium);
@@ -6056,6 +6068,19 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .outline-item.is-day-heading > .outline-item-children::after,
 .outline-item.is-day-heading > .outline-item-row::after {
   display: none;
+}
+
+/* Today's heading: its name, and the marker beside it (D109). The line
+   takes the space the name keeps under it. */
+.day-heading-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.day-heading-line > .day-heading-label {
+  margin-bottom: 0;
 }
 
 .day-heading-label {
