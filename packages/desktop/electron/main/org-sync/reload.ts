@@ -244,6 +244,9 @@ export function reloadByHeading(
   } = {},
 ): Reloaded {
   const now = opts.now ?? Date.now()
+  // The same texts: nothing to read. A rebuild behind the window whose
+  // files nothing wrote while it built catches up so (§2).
+  if (before.text === after.text && before.trash === after.trash) return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
   const b = read(before)
   const a = read(after)
 
