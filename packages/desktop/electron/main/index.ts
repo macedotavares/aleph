@@ -26,6 +26,7 @@ import {
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { startSearchRuns } from './services/search-runs.js'
+import { startRebuildWorker } from './rebuild-behind.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './activity-attention.js'
@@ -293,6 +294,8 @@ function bootstrap(): void {
   // The search thread's code sits beside the main process's (EA8).
   const startSearch: StartSearchRuns = (indexPath) =>
     startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
+  // And the rebuild behind the window (EA11).
+  const startRebuild = startRebuildWorker(path.join(__dirname, 'rebuild-worker.js'))
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
@@ -301,6 +304,7 @@ function bootstrap(): void {
     preferences,
     gitPath,
     startSearch,
+    startRebuild,
   )
   session = current
 

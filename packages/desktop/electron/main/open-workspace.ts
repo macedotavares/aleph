@@ -43,6 +43,7 @@ import {
   forgetFile,
   readCopies,
   readRecords,
+  recordFile,
   reconcileKept,
   seedCopies,
   settleCopies,
@@ -62,22 +63,46 @@ import {
 /**
  * How the open went. `kept`: the index as it was. `recovered`: the open
  * wrote the index to the file, because it held an edit the file lacked
- * (Aleph stopped before its last write). `rebuilt`: the index was built
- * again from the file.
+ * (Aleph stopped before its last write). `reloaded`: the index took the file
+ * changed while Aleph was closed by heading (EA11). `rebuilt`: the index was
+ * built again from the file.
  */
-export type LaunchPath = 'kept' | 'recovered' | 'rebuilt'
+export type LaunchPath = 'kept' | 'recovered' | 'reloaded' | 'rebuilt'
 
 export type OpenedWorkspace =
-  | { ok: true; db: Database; path: LaunchPath; ms: number }
+  | {
+      ok: true
+      db: Database
+      path: LaunchPath
+      ms: number
+      /**
+       * The load's version that built the index, when it is another one
+       * (`behind`): the index serves, and is rebuilt behind the window
+       * (EA11, §2). Its saves record this one until then.
+       */
+      builtBy?: string
+    }
   | { ok: false; error: unknown }
 
 export interface OpenOptions {
   /** Load the org file's text, and the trash file's (EA4). */
   load: (db: Database, content: string, trash: string) => void
+  /**
+   * Bring an index from the files it holds to others, by heading (EA11,
+   * `org-sync/reload.ts`): a file changed while Aleph was closed. Without it,
+   * the index is built again.
+   */
+  reload?: (db: Database, before: { text: string; trash: string }, after: { text: string; trash: string }) => { ok: boolean }
   /** The load's version (`LOAD_STAMP`): an index another version built is rebuilt. */
   loadVersion: string
   /** Rebuild whatever the record says: the Rebuild Index command, and a reload (LR1). */
   rebuild?: boolean
+  /**
+   * An index another version of the load built opens as it is, for the
+   * caller to rebuild behind the window (EA11, §2); without it, it is
+   * rebuilt here.
+   */
+  behind?: boolean
   /**
    * The text to load in place of the file's: a reload's merge of the file
    * with what Aleph held unsaved (LR1, docs/plans/live-reload.md). The file
@@ -103,11 +128,12 @@ export interface OpenOptions {
 export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptions): OpenedWorkspace {
   const start = performance.now()
   const now = opts.now ?? Date.now
-  const done = (db: Database, path: LaunchPath): OpenedWorkspace => ({
+  const done = (db: Database, path: LaunchPath, builtBy?: string): OpenedWorkspace => ({
     ok: true,
     db,
     path,
     ms: Math.round(performance.now() - start),
+    ...(builtBy === undefined ? {} : { builtBy }),
   })
 
   let content: string
@@ -150,9 +176,13 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
 
   if (kept !== null && opts.rebuild !== true) {
     try {
-      const state = readOrgFileState(kept)
-      const matches = state !== null && state.sha256 === hashText(content)
+      let state = readOrgFileState(kept)
+      let matches = state !== null && state.sha256 === hashText(content)
       let path: LaunchPath = 'kept'
+      // Another version of the load built it: it serves, when the caller
+      // rebuilds behind the window, and what the open writes says so.
+      const serves = state !== null && (state.loadVersion === opts.loadVersion || opts.behind === true)
+      const version = state?.loadVersion ?? opts.loadVersion
       if (state !== null && !matches) {
         // The file changed outside Aleph since Aleph last wrote it, while
         // Aleph was closed: it loads, and the history keeps it as an edit
@@ -163,13 +193,28 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
         // hash.
         if (state.dirty) opts.history?.record(serializeWorkspace(kept), 'aleph')
         recordFound('outside')
+        // A clean index this load built takes it by heading (EA11): from what
+        // it holds, rendered, to the files, and writes back what the passes
+        // changed. Otherwise it is built again, below.
+        if (opts.reload !== undefined && !state.dirty && serves) {
+          const held = renderWorkspace(kept)
+          const before = { text: held.text, trash: renderTrash(kept, held.written).text }
+          const trash = trashToLoad(trashFile, trashRecord(kept), () => ownTrash(kept!))
+          if (opts.reload(kept, before, { text: content, trash }).ok) {
+            content = writeWorkspaceFiles(kept, orgPath, version, now(), folder, trashFile)
+            trashFile = readTrashFile(folder)
+            state = readOrgFileState(kept)
+            matches = true
+            path = 'reloaded'
+          }
+        }
       }
       recordFound('aleph')
       if (state !== null && matches) {
         // The index holds an edit the file lacks, and nothing else has
         // written the file since Aleph did: writing the index loses nothing.
         if (state.dirty) {
-          content = writeWorkspaceFiles(kept, orgPath, opts.loadVersion, now(), folder)
+          content = writeWorkspaceFiles(kept, orgPath, version, now(), folder)
           trashFile = readTrashFile(folder)
           path = 'recovered'
         }
@@ -177,11 +222,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
         // another writer changed is loaded, joined by this Mac's newer
         // entries. A row naming a definition or a tag in the trash is one no
         // load keeps: the index is rebuilt, once.
-        if (
-          state.loadVersion === opts.loadVersion &&
-          trashFileStands(trashRecord(kept), trashFile) &&
-          !namesTrashedSchema(kept)
-        ) {
+        if (serves && trashFileStands(trashRecord(kept), trashFile) && !namesTrashedSchema(kept)) {
           // A year, month or day the file leaves out stays, with its id: a
           // page, an undo step or Recent may name it (`keepCalendarBlocks`).
           const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
@@ -190,7 +231,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             settleTrails(kept)
             settleSearchQueries(kept)
             if (compactUnwritten(kept, unwritten, now()).length > 0) {
-              content = writeWorkspaceFiles(kept, orgPath, opts.loadVersion, now(), folder)
+              content = writeWorkspaceFiles(kept, orgPath, version, now(), folder)
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
@@ -205,7 +246,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             // The folder's copies, reconciled in place.
             reconcileKept(kept, copies)
             settleCopies(kept, folder, copies, now())
-            return done(kept, path)
+            return done(kept, path, version === opts.loadVersion ? undefined : version)
           }
         }
       }
@@ -282,7 +323,7 @@ export function writeWorkspaceFiles(
 /** What a load can't rebuild: the graph's node positions and image rows'
  *  resized widths (A2), with the record of the folder's files (V2, EA4);
  *  and the placements' ids, which a load mints afresh. */
-interface LocalState extends LocalCopies {
+export interface LocalState extends LocalCopies {
   /**
    * The windows key each row by its placement's id, and so do a row's
    * collapse state and the undo steps: a rebuild that kept them would
@@ -300,9 +341,9 @@ interface LocalState extends LocalCopies {
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], records: new Map(), placements: [], calendar: [] }
+export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], records: new Map(), placements: [], calendar: [] }
 
-function readLocalState(db: Database): LocalState | null {
+export function readLocalState(db: Database): LocalState | null {
   try {
     return {
       positions: db
@@ -349,19 +390,19 @@ function keepPlacementIds(db: Database, placements: LocalState['placements']): v
 }
 
 /**
- * Load `content` into a fresh index beside the old one, then give it the old
- * one's name. Filling an empty index takes half as long as emptying a full
- * one and filling it again. The old index must be closed.
+ * Load `content` into a fresh index named `name` in `dir`, carrying what a
+ * load can't rebuild (`local`), and close it: a rebuild's first half, which
+ * the background rebuild runs on a worker (EA11, `../rebuild-worker.ts`).
  */
-function rebuildInto(
+export function buildIndex(
   dir: string,
+  name: string,
   content: string,
   load: (db: Database, content: string) => void,
   local: LocalState,
-): Database {
-  const fresh = `${DB_FILENAME}.new`
-  removeIndex(dir, fresh)
-  const db = openDatabase(dir, fresh)
+): void {
+  removeIndex(dir, name)
+  const db = openDatabase(dir, name)
   try {
     // Positions and widths name blocks the load has not made yet.
     db.pragma('foreign_keys = OFF')
@@ -386,15 +427,64 @@ function rebuildInto(
     } catch {
       // Already closed.
     }
-    removeIndex(dir, fresh)
+    removeIndex(dir, name)
     throw err
   }
+}
+
+/**
+ * What a load can't rebuild, carried from the index `from` into `db`, one
+ * built from the files: graph positions, image widths, the record of the
+ * folder's files and the calendar's own days, as `from` holds them now. The
+ * rebuild behind the window's swap (EA11, §2); the places' ids came with the
+ * build, and its catch-up took the rest.
+ */
+export function carryLocalState(db: Database, from: Database): void {
+  const positions = from.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions']
+  const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
+  const records = readRecords(from)
+  const calendar = readCalendarBlocks(from)
+  db.pragma('foreign_keys = OFF')
+  try {
+    db.transaction(() => {
+      db.prepare('DELETE FROM graph_node_positions').run()
+      const position = db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)')
+      for (const r of positions) position.run(r.node_id, r.x, r.y, r.updated_at)
+      db.prepare('DELETE FROM asset_widths').run()
+      const width = db.prepare('INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)')
+      for (const r of widths) width.run(r.block_id, r.path, r.width, r.updated_at)
+      for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
+    })()
+  } finally {
+    db.pragma('foreign_keys = ON')
+  }
+  keepCalendarBlocks(db, calendar)
+}
+
+/** Give the index `name` in `dir` the index's own name, the old one gone; it must be closed. */
+export function replaceIndex(dir: string, name: string): void {
   removeIndex(dir)
-  const from = indexFiles(fresh)
+  const from = indexFiles(name)
   const to = indexFiles(DB_FILENAME)
   for (let i = 0; i < from.length; i++) {
     const src = join(dir, from[i]!)
     if (existsSync(src)) renameSync(src, join(dir, to[i]!))
   }
+}
+
+/**
+ * Load `content` into a fresh index beside the old one, then give it the old
+ * one's name. Filling an empty index takes half as long as emptying a full
+ * one and filling it again. The old index must be closed.
+ */
+function rebuildInto(
+  dir: string,
+  content: string,
+  load: (db: Database, content: string) => void,
+  local: LocalState,
+): Database {
+  const fresh = `${DB_FILENAME}.new`
+  buildIndex(dir, fresh, content, load, local)
+  replaceIndex(dir, fresh)
   return openDatabase(dir)
 }

@@ -19,7 +19,7 @@ import { auditScope } from './audit.js'
 import { basename, dirname, join } from 'node:path'
 import { changedSections, mergeOrg, scanSections } from '@aleph/org'
 import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
-import { DB_FILENAME, openDatabase } from './db/index.js'
+import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
 import { OrgWriter } from './org-sync/org-writer.js'
@@ -33,7 +33,8 @@ import { SearchKeeper } from './services/search-kept.js'
 import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
-import { openWorkspaceIndex } from './open-workspace.js'
+import { carryLocalState, openWorkspaceIndex, replaceIndex } from './open-workspace.js'
+import type { RebuildBehind, StartRebuild } from './rebuild-behind.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { hashText, leftOut, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
 import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
@@ -181,6 +182,11 @@ export function createWorkspaceSession(
   gitPath: string | null = null,
   /** The search thread; without it the main process runs every search (tests). */
   startSearchRuns?: StartSearchRuns,
+  /**
+   * The rebuild behind the window (EA11, §2); without it, an index another
+   * version of the load built is rebuilt at the open.
+   */
+  startRebuild?: StartRebuild,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -222,7 +228,9 @@ export function createWorkspaceSession(
     }
     const opened = openWorkspaceIndex(dir, orgPath, {
       load,
+      reload: (d, before, after) => reloadByHeading(d, before, after, { syncTagTemplate: loadBroadcast }),
       loadVersion: LOAD_STAMP,
+      behind: startRebuild !== undefined,
       rebuild: request.rebuild === true,
       ...(history === null ? {} : { history }),
     })
@@ -253,6 +261,11 @@ export function createWorkspaceSession(
     }
 
     let db = opened.db
+    /**
+     * The load's version that built the index, which every save records: this
+     * build's, or another until the rebuild behind the window swaps (EA11).
+     */
+    let indexLoad = opened.builtBy ?? LOAD_STAMP
     /** The text Aleph last wrote to the file: a reload's merge base (LR1). */
     let lastWritten = ''
     try {
@@ -275,7 +288,8 @@ export function createWorkspaceSession(
       startSemantic?.({
         indexPath: join(dir, DB_FILENAME),
         vectorsPath: join(dir, 'vectors.db'),
-        rebuilt: opened.path === 'rebuilt',
+        // A reload by heading at the open told it nothing: each is checked.
+        rebuilt: opened.path === 'rebuilt' || opened.path === 'reloaded',
         // A pass's end names the Related lists and the search nodes by
         // meaning it could have changed, with the index's status (EA9).
         onPassed: (related, queries) => {
@@ -427,7 +441,7 @@ export function createWorkspaceSession(
     const commit = (text: string, written: Set<string>, trash: RenderedTrash, unwritten: readonly string[], by: HistoryWriter = 'aleph') => {
       trashFile.write(trash)
       writeOrgText(orgPath, text)
-      recordOrgFile(db, text, written, LOAD_STAMP, Date.now(), unwritten)
+      recordOrgFile(db, text, written, indexLoad, Date.now(), unwritten)
       // The phone's captures the file now holds leave their files, and not before (M2).
       captures.written()
       stamp = stampOf(orgPath)
@@ -513,7 +527,7 @@ export function createWorkspaceSession(
         // docs/efficiency-audit.md). The index is recorded as matching the
         // file, and the trash file follows the index.
         trashFile.write(trash)
-        recordOrgFile(db, text, written, LOAD_STAMP, Date.now(), unwritten)
+        recordOrgFile(db, text, written, indexLoad, Date.now(), unwritten)
         captures.written()
         dirty = false
         if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
@@ -660,59 +674,26 @@ export function createWorkspaceSession(
 
       // The index is built again from the text, beside the old one, which
       // must be closed first; a text that won't load leaves it as it was.
-      cancel()
-      writer.uninstall()
-      changes.uninstall()
-      trashHeld.uninstall()
-      // Positions and widths still waiting reach their files, which the
-      // reload then reconciles.
-      copies.close()
-      db.close()
+      releaseIndex()
       const opened = openWorkspaceIndex(dir, orgPath, { load, loadVersion: LOAD_STAMP, rebuild: true, trash, ...(pending ? { content } : {}) })
       if (!opened.ok) {
         console.error('[org] the file changed outside Aleph and would not load; the index stays as it was:', opened.error)
         try {
-          db = openDatabase(dir)
+          takeIndex(openDatabase(dir))
         } catch (err) {
           console.error('[org] the index failed to reopen; nothing more is written this session:', err)
           stopped = true
           return 'failed'
         }
-        writer = new OrgWriter(db)
-        writer.install()
-        changes = new ChangeSets(db, changesLog)
-        changes.install()
-        setChangeSource(keeping(changes))
-        searches.clear()
-        lists.clear()
-        snapshots.searchesChanged('all')
-        copies = new WorkspaceCopies(db, dirname(orgPath))
-        copies.install()
-        trashFile = new TrashFile(db, dirname(orgPath))
-        trashHeld = new TrashHeldWatch(db)
-        trashHeld.install()
-        if (current !== null) current.ctx = { ...current.ctx, db }
         startWatching()
         armMidnight()
         // The edit Aleph held is still in the index; a save waits for the
         // next change to the file, and quit merges it then.
         return 'failed'
       }
-      db = opened.db
-      writer = new OrgWriter(db)
-      writer.install()
-      changes = new ChangeSets(db, changesLog)
-      changes.install()
-      setChangeSource(keeping(changes))
-      searches.clear()
-      lists.clear()
-      snapshots.searchesChanged('all')
-      copies = new WorkspaceCopies(db, dirname(orgPath))
-      copies.install()
-      trashFile = new TrashFile(db, dirname(orgPath))
-      trashHeld = new TrashHeldWatch(db)
-      trashHeld.install()
-      if (current !== null) current.ctx = { ...current.ctx, db }
+      takeIndex(opened.db)
+      // Built by this build's load: nothing is left to rebuild behind.
+      indexLoad = LOAD_STAMP
       dirty = false
       cutAtSave = false
       stamp = stampOf(orgPath)
@@ -754,6 +735,131 @@ export function createWorkspaceSession(
       const own = () => renderTrash(db, ours ?? renderWorkspace(db).written)
       if (ours !== null && trashFileStands(record, found)) return own().text
       return trashToLoad(found, record, own)
+    }
+
+    /** Let go of the index: its timers, triggers, copies' writes and connection. */
+    const releaseIndex = () => {
+      cancel()
+      writer.uninstall()
+      changes.uninstall()
+      trashHeld.uninstall()
+      // Positions and widths still waiting reach their files.
+      copies.close()
+      db.close()
+    }
+
+    /** Take `next` as the index: the session's triggers, keepers and copies on it. */
+    const takeIndex = (next: Database) => {
+      db = next
+      writer = new OrgWriter(db)
+      writer.install()
+      changes = new ChangeSets(db, changesLog)
+      changes.install()
+      setChangeSource(keeping(changes))
+      searches.clear()
+      lists.clear()
+      snapshots.searchesChanged('all')
+      copies = new WorkspaceCopies(db, dirname(orgPath))
+      copies.install()
+      trashFile = new TrashFile(db, dirname(orgPath))
+      trashHeld = new TrashHeldWatch(db)
+      trashHeld.install()
+      if (current !== null) current.ctx = { ...current.ctx, db }
+    }
+
+    /**
+     * Another version of the load built the index (EA11, §2): it serves, and
+     * a worker builds a fresh one from the files as they read now. Once it is
+     * done, `swapBehind` brings it up to the files and swaps it in.
+     */
+    let behind: RebuildBehind | null = null
+    const rebuildBehind = () => {
+      if (startRebuild === undefined || stopped) return
+      const files = { text: lastWritten, trash: heldTrash() }
+      const started = performance.now()
+      console.log(`[startup] the index was built by ${indexLoad}; building it again behind the window for ${LOAD_STAMP}`)
+      const job = startRebuild({ dir, name: `${DB_FILENAME}.behind`, ...files })
+      behind = job
+      void job.done.then(result => {
+        if (behind !== job) return
+        behind = null
+        if (stopped || indexLoad === LOAD_STAMP) return removeIndex(dir, `${DB_FILENAME}.behind`)
+        if (!result.ok) {
+          console.error('[org] the rebuild behind the window failed; the index serves as it is, and the next open tries again:', result.error)
+          return removeIndex(dir, `${DB_FILENAME}.behind`)
+        }
+        auditScope('rebuild-behind', () => swapBehind(files, started))
+      })
+    }
+
+    /**
+     * The fresh index takes what the session wrote while it was built, by
+     * heading, each place keeping the id the kept index gave it, and what a
+     * load can't rebuild that changed meanwhile; then it takes the kept
+     * one's place, and every window reads everything again.
+     */
+    const swapBehind = (files: WorkspaceTexts, started: number) => {
+      const name = `${DB_FILENAME}.behind`
+      // What the session holds reaches the files first.
+      if (timer !== null) {
+        clearTimeout(timer)
+        timer = null
+        saveOrMerge()
+      } else if (dirty) {
+        saveOrMerge()
+      }
+      if (stopped) return removeIndex(dir, name)
+      const swapStart = performance.now()
+      let fresh: Database
+      try {
+        fresh = openDatabase(dir, name)
+      } catch (err) {
+        console.error('[org] the index built behind the window would not open; the index serves as it is:', err)
+        return removeIndex(dir, name)
+      }
+      try {
+        const liveId = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+        const caught = reloadByHeading(fresh, files, { text: lastWritten, trash: heldTrash() }, {
+          syncTagTemplate: loadBroadcast,
+          placementId: (blockId, parentId) => liveId.get(blockId, parentId) as string | undefined,
+        })
+        if (!caught.ok) throw new Error(caught.reason)
+        carryLocalState(fresh, db)
+        fresh.close()
+      } catch (err) {
+        try {
+          fresh.close()
+        } catch {
+          // Already closed.
+        }
+        console.error('[org] the index built behind the window could not catch up; the index serves as it is:', err)
+        return removeIndex(dir, name)
+      }
+      releaseIndex()
+      replaceIndex(dir, name)
+      try {
+        takeIndex(openDatabase(dir))
+      } catch (err) {
+        console.error('[org] the index failed to open after the swap; nothing more is written this session:', err)
+        stopped = true
+        return
+      }
+      indexLoad = LOAD_STAMP
+      // What the new load's passes changed reaches the files, and the record
+      // names this load from here.
+      save()
+      history?.commitPending()
+      semantic?.reopened()
+      searchRuns?.reopened()
+      startWatching()
+      armMidnight()
+      scheduleIdleCheck()
+      console.log(
+        `[org] the index built behind the window took over: ${Math.round(swapStart - started)} ms to build, ` +
+          `${Math.round(performance.now() - swapStart)} ms to catch up and swap`,
+      )
+      sendEverything()
+      snapshots.saved()
     }
 
     /**
@@ -854,6 +960,9 @@ export function createWorkspaceSession(
       later = new Set()
       if (midnightTimer !== null) clearTimeout(midnightTimer)
       midnightTimer = null
+      // A build behind the window, made moot by a rebuild, a switch or a quit.
+      behind?.stop()
+      behind = null
     }
 
     // The folder, since a sync service or an editor often replaces the file
@@ -1024,6 +1133,7 @@ export function createWorkspaceSession(
     }
     startWatching()
     armMidnight()
+    if (indexLoad !== LOAD_STAMP) rebuildBehind()
     // A snapshot of another file than the one the index holds (an edit made
     // while Aleph was closed) is written again.
     void snapshots.opened()

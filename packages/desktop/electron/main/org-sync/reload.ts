@@ -230,7 +230,14 @@ export function reloadByHeading(
   db: Database,
   before: WorkspaceTexts,
   after: WorkspaceTexts,
-  opts: Pick<LoadOptions, 'syncTagTemplate'> & { now?: number } = {},
+  opts: Pick<LoadOptions, 'syncTagTemplate'> & {
+    now?: number
+    /**
+     * The id a place written anew takes when another index holds it: the
+     * rebuild behind the window's catch-up takes the kept index's (§2).
+     */
+    placementId?: (blockId: string, parentId: string) => string | undefined
+  } = {},
 ): Reloaded {
   const now = opts.now ?? Date.now()
   const b = read(before)
@@ -410,7 +417,7 @@ export function reloadByHeading(
         place: (parent, slot) => keys.get(parent)?.get(slot) ?? null,
         placementId: (blockId, parentId) => {
           const key = `${blockId} ${parentId}`
-          const id = kept.get(key)
+          const id = opts.placementId?.(blockId, parentId) ?? kept.get(key)
           if (id === undefined) return randomUUID()
           kept.delete(key)
           return id

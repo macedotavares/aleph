@@ -22,12 +22,14 @@ export default defineConfig({
       // The semantic index's worker is a second entry: a utility process
       // runs it (docs/plans/s2-semantic-index.md). The search thread is a
       // third, a worker thread of the main process
-      // (docs/plans/ea8-search-kept-current.md, §5).
+      // (docs/plans/ea8-search-kept-current.md, §5), and the rebuild behind
+      // the window a fourth (docs/plans/ea11-a-reload-that-takes-what-changed.md, §2).
       lib: {
         entry: {
           index: 'electron/main/index.ts',
           'semantic-worker': 'electron/main/semantic/worker.ts',
           'search-worker': 'electron/main/search-worker.ts',
+          'rebuild-worker': 'electron/main/rebuild-worker.ts',
         },
       },
     },

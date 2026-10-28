@@ -1,0 +1,157 @@
+// The rebuild behind the window (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md,
+// §2): an index another version of the load built opens as it is, serves
+// the session, and is replaced by one built from the files, with what the
+// session wrote meanwhile; a quit before the swap leaves it, for the next
+// open to try again.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import Sqlite from 'better-sqlite3'
+import { openDatabase } from './db/index.js'
+import { readOrgFileState } from './org-file-state.js'
+import { loadFiles } from './org-sync/load-files.js'
+import { LOAD_STAMP } from './org-sync/load-version.js'
+import { graphDiff, graphOf } from './org-sync/test-support.js'
+import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
+import { createBlock, updateBlock } from './services/blocks.js'
+import { positionAfterLast } from './services/positions.js'
+import { workspaceIndexDir } from './workspace-index.js'
+import { readTrashFile } from './workspace-trash.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const NOTE = 'aa000000-0000-4000-a000-000000000001'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-05 Mon 09:00]\n:END:\n`
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** A note worth keeping
+${drawer(NOTE)}*** Another note
+${drawer('aa000000-0000-4000-a000-000000000002')}`
+
+let root: string
+let org: string
+let session: WorkspaceSession | null = null
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-rebuild-behind-'))
+  mkdirSync(join(root, 'workspace'), { recursive: true })
+  org = join(root, 'workspace', 'notes.org')
+  writeFileSync(org, ORG)
+})
+
+afterEach(() => {
+  session?.close()
+  session = null
+  rmSync(root, { recursive: true, force: true })
+})
+
+const status = () => ({ path: org, dir: join(root, 'workspace'), status: 'ready' as const })
+const indexDir = () => workspaceIndexDir(join(root, 'app'), join(root, 'workspace'), org)
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+/** A workspace whose index another version of the load built. */
+function builtByAnotherLoad(): void {
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+  s.open(status())
+  s.close()
+  const db = new Sqlite(join(indexDir(), 'index.db'))
+  db.prepare("UPDATE org_file_state SET build = 'load:0'").run()
+  db.close()
+}
+
+/** A build behind the window that waits for `go` before it runs. */
+function heldBuild(): { start: (job: RebuildJob) => RebuildBehind; go: () => void; started: () => boolean } {
+  let release: () => void = () => {}
+  let began = false
+  const gate = new Promise<void>(r => (release = r))
+  return {
+    start: job => {
+      began = true
+      const inner = { stop: () => {} }
+      const done = gate.then(() => {
+        const run = rebuildHere(job)
+        inner.stop = run.stop
+        return run.done
+      })
+      return { done, stop: () => inner.stop() }
+    },
+    go: () => release(),
+    started: () => began,
+  }
+}
+
+describe('the rebuild behind the window', () => {
+  it('serves the kept index, then swaps in one built from the files with what was written meanwhile', async () => {
+    builtByAnotherLoad()
+    const build = heldBuild()
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+    session = s
+    s.open(status())
+    expect(build.started()).toBe(true)
+    const ctx = () => s.getCtx()!
+    // The kept index serves: no rebuild at the open, its record still the old load's.
+    expect(readOrgFileState(ctx().db)?.loadVersion).toBe('load:0')
+    // Written while the fresh index builds: one saved, one still pending at the swap.
+    updateBlock(ctx(), NOTE, 'Typed while it built', null)
+    await sleep(1300)
+    expect(readOrgFileState(ctx().db)?.loadVersion).toBe('load:0')
+    const row = createBlock(ctx(), 'A row made just before the swap', null, HOME, positionAfterLast(ctx().db, HOME)).block.id
+    build.go()
+    for (let i = 0; i < 200 && readOrgFileState(ctx().db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
+    expect(readOrgFileState(ctx().db)?.loadVersion).toBe(LOAD_STAMP)
+    const content = (id: string) => ctx().db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+    expect(content(NOTE)).toBe('Typed while it built')
+    expect(content(row)).toBe('A row made just before the swap')
+    const file = readFileSync(org, 'utf8')
+    expect(file).toContain('Typed while it built')
+    expect(file).toContain('A row made just before the swap')
+    // The swapped index holds what a load of the files builds.
+    const fresh = openDatabase(join(root, 'fresh'))
+    try {
+      const trash = readTrashFile(join(root, 'workspace'))
+      loadFiles(fresh, file, trash.kind === 'text' ? trash.text : '')
+      expect(graphDiff(graphOf(ctx().db), graphOf(fresh))).toBe('')
+    } finally {
+      fresh.close()
+    }
+  })
+
+  it('carries an edit made outside Aleph while it built, which the kept index took by heading', async () => {
+    builtByAnotherLoad()
+    const build = heldBuild()
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+    session = s
+    s.open(status())
+    await sleep(250)
+    writeFileSync(org, readFileSync(org, 'utf8').replace('Another note', 'Edited in Emacs while it built'))
+    const content = (id: string) => s.getCtx()!.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+    for (let i = 0; i < 200 && content('aa000000-0000-4000-a000-000000000002') !== 'Edited in Emacs while it built'; i++) await sleep(25)
+    expect(content('aa000000-0000-4000-a000-000000000002')).toBe('Edited in Emacs while it built')
+    build.go()
+    for (let i = 0; i < 200 && readOrgFileState(s.getCtx()!.db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
+    expect(readOrgFileState(s.getCtx()!.db)?.loadVersion).toBe(LOAD_STAMP)
+    expect(content('aa000000-0000-4000-a000-000000000002')).toBe('Edited in Emacs while it built')
+  })
+
+  it('leaves the kept index, still the old load\'s, when the session ends before the swap', async () => {
+    builtByAnotherLoad()
+    const build = heldBuild()
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
+    s.open(status())
+    updateBlock(s.getCtx()!, NOTE, 'Typed before the quit', null)
+    s.close()
+    build.go()
+    await sleep(50)
+    const db = new Sqlite(join(indexDir(), 'index.db'), { readonly: true })
+    try {
+      expect(readOrgFileState(db)?.loadVersion).toBe('load:0')
+    } finally {
+      db.close()
+    }
+    expect(readFileSync(org, 'utf8')).toContain('Typed before the quit')
+  })
+})

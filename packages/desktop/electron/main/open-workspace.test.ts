@@ -13,6 +13,7 @@ import { formatOrgTimestamp } from '@aleph/org'
 import { loadWorkspace } from './org-sync/load.js'
 import { hashText, markIndexDirty, readOrgFileState } from './org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
+import { reloadByHeading } from './org-sync/reload.js'
 import type { Ctx } from './services/context.js'
 import { createBlock, getOrCreateDate, updateBlock } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
@@ -161,6 +162,41 @@ describe('opening a workspace', () => {
       const { db, path } = open(dir, org, opts)
       expect(path).toBe('rebuilt')
       expect(opts.loads()).toBe(1)
+      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
+      db.close()
+    })
+  })
+
+  // EA11 (docs/plans/ea11-a-reload-that-takes-what-changed.md): by heading,
+  // from what the kept index holds to the file, with no load.
+  it('takes a file changed outside Aleph by heading, when it can', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const opts = options({ reload: (db, before, after) => reloadByHeading(db, before, after) })
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('reloaded')
+      expect(opts.loads()).toBe(0)
+      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
+      // And opens as it is after, the record naming the file.
+      db.close()
+      const again = options()
+      const kept = open(dir, org, again)
+      expect(kept.path).toBe('kept')
+      expect(again.loads()).toBe(0)
+      kept.db.close()
+    })
+  })
+
+  it('builds the index again when Aleph stopped before its last write and the file changed', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
+      first.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const opts = options({ reload: (db, before, after) => reloadByHeading(db, before, after) })
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('rebuilt')
       expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
       db.close()
     })
