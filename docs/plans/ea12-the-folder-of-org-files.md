@@ -40,7 +40,9 @@ conversion, which merges the branch.
   every line.
 - **Tests**: every unit test on the folder (desktop 2,168, shared 212, org
   224); the writer's 2,000-step walk holds each save's files joined into
-  the text the index renders whole.
+  the text the index renders whole. The full e2e suite on the branch's
+  build: 752 of 754, the two left (the continuous calendar's and the
+  section fade's "Today" label) failing the same way on main's build.
 
 **Settled in the build**, each to check:
 
@@ -69,8 +71,8 @@ conversion, which merges the branch.
 every file's last-written copy, as EA11 read the whole text); the idle
 check rendering only the files saved since; the toast naming a file the
 layout leaves out; `pnpm efficiency`; the spec's file chapters and
-`workspace-vault.md`; the full e2e suite; then the conversion of showoff,
-at your word, with the merge.
+`workspace-vault.md`; then the conversion of showoff, at your word, with
+the merge.
 
 ## The problem
 
