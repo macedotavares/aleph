@@ -48,19 +48,19 @@ import { readDrawerView } from '../services/views.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import {
+  clearOrphanTemplateMarks,
+  collapseDuplicatePlacements,
   definitionIds,
+  ensureTagContainers,
+  makeStub,
   readBindings,
   readDefinitions,
   readFieldLookups,
   readTree,
-  clearOrphanTemplateMarks,
-  collapseDuplicatePlacements,
-  ensureTagContainers,
-  makeStub,
   trashTemplateGhosts,
   writeBindings,
-  writeTagTasks,
   writeDefinitions,
+  writeTagTasks,
   writeTree,
   type DefinitionHeading,
   type FieldLookups,
@@ -328,7 +328,8 @@ export function reloadByHeading(
       }
 
       // The trash's entries, as the trash file and the org file give them.
-      for (const id of b.trashed.keys()) if (!a.trashed.has(id)) db.prepare('DELETE FROM trash WHERE block_id = ?').run(id)
+      const unseed = db.prepare('DELETE FROM trash WHERE block_id = ?')
+      for (const id of b.trashed.keys()) if (!a.trashed.has(id)) unseed.run(id)
       const seed = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
       for (const [id, at] of [...a.trashed].reverse()) if (b.trashed.get(id) !== at) seed.run(id, at)
 
@@ -341,22 +342,22 @@ export function reloadByHeading(
       const dropFields = db.prepare('DELETE FROM block_properties WHERE block_id = ?')
       const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
       const drops = OWN_TABLES.map(([table, column]) => db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`))
-      const named = (id: string) => a.byId.has(id) || a.defs.has(id) || b.byId.has(id) || b.defs.has(id)
+      const isHeading = (id: string) => a.byId.has(id) || a.defs.has(id) || b.byId.has(id) || b.defs.has(id)
       const dropped = new Set<string>()
       // What a heading read anew named before: the passes look at those too.
       const linksOf = db.prepare("SELECT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
       const tagsOf = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck()
-      const named_ = new Set<string>()
-      const tagsBefore_ = new Set<string>()
+      const namedBefore = new Set<string>()
+      const carriedBefore = new Set<string>()
       const dropOwn = (id: string) => {
         if (dropped.has(id)) return
         dropped.add(id)
-        for (const t of linksOf.all(id) as string[]) named_.add(t)
-        for (const t of tagsOf.all(id) as string[]) tagsBefore_.add(t)
+        for (const t of linksOf.all(id) as string[]) namedBefore.add(t)
+        for (const t of tagsOf.all(id) as string[]) carriedBefore.add(t)
         // A whole-line value's block is the load's own, made again with the value.
         for (const ref of valuesOf.all(id) as Array<string | null>) {
-          if (ref !== null) named_.add(ref)
-          if (ref !== null && !named(ref) && unplaced.get(ref) === 1) dropBlock.run(ref)
+          if (ref !== null) namedBefore.add(ref)
+          if (ref !== null && !isHeading(ref) && unplaced.get(ref) === 1) dropBlock.run(ref)
         }
         dropValues.run(id)
         dropFields.run(id)
@@ -381,11 +382,11 @@ export function reloadByHeading(
       const dropPlace = db.prepare('DELETE FROM placements WHERE id = ?')
       for (const parent of lists) {
         const was = b.entries.get(parent) ?? []
-        const now_ = a.entries.get(parent) ?? []
+        const is = a.entries.get(parent) ?? []
         let start = 0
         let end = 0
-        while (start < was.length && start < now_.length && was[start]!.key === now_[start]!.key) start++
-        while (end < was.length - start && end < now_.length - start && was[was.length - 1 - end]!.key === now_[now_.length - 1 - end]!.key) end++
+        while (start < was.length && start < is.length && was[start]!.key === is[start]!.key) start++
+        while (end < was.length - start && end < is.length - start && was[was.length - 1 - end]!.key === is[is.length - 1 - end]!.key) end++
         // The rows the index holds for the text's neighbours and middle, each
         // found by its block: a block is under a parent once.
         let between: string[] | null = null
@@ -397,7 +398,7 @@ export function reloadByHeading(
           const rows = was.slice(start, was.length - end).map(e => ({ block: e.block, row: row(e.block) }))
           if (lo !== undefined && hi !== undefined && rows.every(r => r.row !== undefined)) {
             try {
-              between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, now_.length - start - end)
+              between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, is.length - start - end)
               middle = rows.map(r => ({ id: r.row!.id, block: r.block }))
             } catch {
               between = null
@@ -416,9 +417,9 @@ export function reloadByHeading(
           dropPlace.run(r.id)
         }
         const at = new Map<number, string>()
-        for (let slot = start; slot < now_.length - end; slot++) {
+        for (let slot = start; slot < is.length - end; slot++) {
           at.set(slot, between === null ? indexToKey(slot) : between[slot - start]!)
-          placed.add(now_[slot]!.block)
+          placed.add(is[slot]!.block)
         }
         keys.set(parent, at)
       }
@@ -491,8 +492,8 @@ export function reloadByHeading(
         lists,
         placed,
         tags,
-        named: named_,
-        tagsBefore: tagsBefore_,
+        named: namedBefore,
+        tagsBefore: carriedBefore,
         trashMoved: new Set([...a.trashed.keys(), ...b.trashed.keys()].filter(id => a.trashed.get(id) !== b.trashed.get(id))),
         lookups,
       })
