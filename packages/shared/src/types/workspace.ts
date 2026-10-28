@@ -18,13 +18,9 @@ export type WorkspaceStatusKind =
   | 'not_configured'
   | 'in_use'
   | 'unreadable'
-  /** The workspace folder holds several root `.org` files, which only a
-   *  change made outside Aleph produces. Setup names them; one file per
-   *  workspace is the model. */
-  | 'ambiguous'
 
 export interface WorkspaceStatus {
-  /** The workspace's org file, when one is identified. */
+  /** The workspace's `home.org`, when its folder holds one (EA12a). */
   path: string | null
   /** The workspace folder (null before adoption and on first run). */
   dir: string | null

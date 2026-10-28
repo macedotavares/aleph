@@ -119,6 +119,26 @@ export function scanSections(text: string): Sections {
   return { byId, places }
 }
 
+/**
+ * One of the folder's files (EA12a, ./folder.ts) scanned as `scanSections`
+ * scans the one text: the node its top's drawer names (`node`) owns the
+ * top's lines and the file's level-1 headings. A file with no such drawer, a
+ * Library month, gives its headings to `parent`.
+ */
+export function scanFile(text: string, parent: string): { sections: Sections; node: string } {
+  const at = text.search(/^\*+(?: |[^\S\n]*$)/mu)
+  const top = at === -1 ? text : text.slice(0, at)
+  const body = at === -1 ? '' : text.slice(at)
+  const drawer = /^:PROPERTIES:\n(?:.*\n)*?\s*:ID:\s+(\S+)\s*\n/mu.exec(top)
+  const node = drawer?.[1] ?? parent
+  const scan = scanSections(body)
+  const kids = scan.byId.get(FILE_ROOT)?.children ?? []
+  scan.byId.delete(FILE_ROOT)
+  scan.byId.set(node, { own: drawer === null ? '' : top, children: kids })
+  for (const [id, parents] of scan.places) scan.places.set(id, parents.map(p => (p === FILE_ROOT ? node : p)))
+  return { sections: scan, node }
+}
+
 export interface Changes {
   /** Blocks whose own lines or child list changed, or that came or went. */
   blocks: Set<string>

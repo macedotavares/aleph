@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GHOST_PREFIX } from '@aleph/shared'
+import { splitText } from '@aleph/org'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getChildren } from '../services/placements.js'
 import { VersionIndexes } from './version-indexes.js'
@@ -37,9 +38,9 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('a version opened for reading', () => {
   it('reads the page as it was, with the removed row back as a ghost, and marks', async () => {
-    const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, fileName: 'notes.org', build: 'b' })!
-    history.record(BEFORE, 'aleph')
-    history.record(AFTER, 'aleph')
+    const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' })!
+    history.record(splitText(BEFORE), 'aleph')
+    history.record(splitText(AFTER), 'aleph')
     await history.settled()
     const [newest] = await history.versionsOf(PAGE)
     const versions = new VersionIndexes(history, (db, text) => loadWorkspace(db, text), 'w')

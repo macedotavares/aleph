@@ -53,7 +53,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
-import { calendarDayDate, isCalendarBlock } from './calendar-blocks.js'
+import { assertNotIntoCalendar, calendarDayDate, isCalendarBlock } from './calendar-blocks.js'
 import { DATE_COVERS_DAY_SQL } from './date-values.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
@@ -851,6 +851,7 @@ export function createPlacement(
     parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId as string)
   if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
   assertNotIntoLibrary(null, parentId)
+  assertNotIntoCalendar(ctx.db, parentId)
   // A clone dropped into its own subtree would place the block inside
   // itself, as a move or a mention there would (both refuse it): cut off
   // from every root, and a cycle every walk down the tree has to survive.
@@ -988,6 +989,8 @@ export function movePlacement(
     throw AppError.invalidInput('A block cannot move inside itself.')
   }
   if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
+  // Rows go in a day, never straight under the Calendar, a year or a month.
+  assertNotIntoCalendar(ctx.db, newParentId)
   // The Library keeps its pages in the order they were made (EA12): a page
   // goes back where it was when that keeps the order, else to its
   // creation's place, and none is moved within it.

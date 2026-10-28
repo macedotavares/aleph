@@ -1,5 +1,6 @@
-// The writer between the index and the org file, kept for the session (P2,
-// docs/plans/p2-saves-write-what-changed.md).
+// The writer between the index and the folder of org files, kept for the
+// session (P2, docs/plans/p2-saves-write-what-changed.md; the folder since
+// EA12a, docs/plans/ea12-the-folder-of-org-files.md).
 //
 // A save used to read the whole index and build the whole text: 0.5–1 s on
 // the main process at 100,000 blocks. The writer keeps the serializer's input
@@ -18,7 +19,7 @@
 // save and tells no window (E5, docs/efficiency-audit.md).
 
 import type { Database, Statement } from 'better-sqlite3'
-import { serialize, type OwnLinesCache, type SerializeData } from '@aleph/org'
+import { serializeFolder, type OwnLinesCache, type SerializeData } from '@aleph/org'
 import { holdsRows, isAnchor } from '../org-file-state.js'
 import { SerializeModel } from './serialize-data.js'
 
@@ -54,7 +55,7 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ],
   ['property_definitions', r => [[`${r}.id`, CHANGES]]],
   // Read in full every save, but a tag's settings also say whether a tag
-  // block the file leaves out holds rows (`recordOrgFile`).
+  // block the files leave out holds rows (`recordOrgFiles`).
   ['tag_colors', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_extends', r => [[`${r}.tag_id`, CHANGES], [`${r}.parent_id`, CHANGES]]],
   ['tag_tasks', r => [[`${r}.tag_id`, CHANGES]]],
@@ -114,10 +115,11 @@ export interface Touched {
 
 /** What a render produced, and how. */
 export interface RenderedOrg {
-  text: string
-  /** Every block the text carries (`serialize`'s `written`). */
+  /** Each file's text, by its path in the folder (`serializeFolder`). */
+  files: Map<string, string>
+  /** Every block the files carry (`serializeFolder`'s `written`). */
   written: Set<string>
-  /** The blocks the text leaves out that still hold rows, for `recordOrgFile`. */
+  /** The blocks the files leave out that still hold rows, for `recordOrgFiles`. */
   unwritten: string[]
   /** Why everything was read, or null for a save that read what changed. */
   full: string | null
@@ -235,14 +237,14 @@ export class OrgWriter {
     return this.refresh().model.data
   }
 
-  /** The text the file should hold now. */
+  /** The texts the folder's files should hold now. */
   render(): RenderedOrg {
     const { model, full, read, lists } = this.refresh()
     const db = this.db
 
     this.cache.rendered = 0
     const written = new Set<string>()
-    const text = serialize(model.data, written, this.cache)
+    const files = serializeFolder(model.data, written, this.cache)
 
     const unwritten: string[] = []
     let ask: ((id: string) => boolean) | null = null
@@ -259,7 +261,7 @@ export class OrgWriter {
 
     const touched = { blocks: [...this.touched.blocks], parents: [...this.touched.parents], globals: this.touched.globals }
     this.touched = { blocks: new Set(), parents: new Set(), globals: false }
-    return { text, written, unwritten, full, read, lists, rendered: this.cache.rendered, touched }
+    return { files, written, unwritten, full, read, lists, rendered: this.cache.rendered, touched }
   }
 
   /** Bring the model up to the index: what the writes since the last call touched, or all of it. */

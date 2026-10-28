@@ -1,7 +1,10 @@
 // P2's guarantee (docs/plans/p2-saves-write-what-changed.md): a save that
-// reads only what changed writes the text a full render writes. Each case
-// drives the services, then renders through the writer and in full, and
-// holds the two equal; a seeded random walk then mixes the same operations.
+// reads only what changed writes the files a full render writes (by file
+// since EA12a, docs/plans/ea12-the-folder-of-org-files.md), and the files
+// join into the one text the index renders whole: a load of them builds
+// what the index holds, the order of every list included. Each case drives
+// the services, then renders through the writer and in full, and holds them
+// equal; a seeded random walk then mixes the same operations.
 // The cases and the walk are shared with the change sets' test
 // (`test-support/writer-workspace.ts`).
 
@@ -27,31 +30,49 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
+import { HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize } from '@aleph/org'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
-import { serializeWorkspace } from './sync.js'
+import { loadSerializeData } from './serialize-data.js'
+import { renderFolder } from './sync.js'
+import { throughFolder } from './test-support.js'
+
+/** `got` against `want`, line by line, failing where they part. */
+function same(label: string, got: string, want: string): void {
+  if (got === want) return
+  const a = got.split('\n')
+  const b = want.split('\n')
+  const at = a.findIndex((line, i) => line !== b[i])
+  expect.fail(
+    `${label} at line ${at + 1}\n` +
+      `  saved: ${a.slice(Math.max(0, at - 2), at + 3).join('\n         ')}\n` +
+      `  full:  ${b.slice(Math.max(0, at - 2), at + 3).join('\n         ')}`,
+  )
+}
+
+/** The index as one text, Root as the join makes it from Home's creation. */
+function whole(db: Parameters<typeof loadSerializeData>[0]): string {
+  const data = loadSerializeData(db)
+  const created = data.blocks.get(HOME_BLOCK_ID)![1]
+  const blocks = new Map(data.blocks)
+  blocks.set(ROOT_BLOCK_ID, ['Root', created, created])
+  return serialize({ ...data, blocks })
+}
 
 async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
   const db = openDatabase(dir)
   try {
-    loadWorkspace(db, SOURCE)
+    loadWorkspace(db, throughFolder(SOURCE))
     const writer = new OrgWriter(db)
     writer.install()
     expect(writer.render().full).not.toBeNull()
     const check = (label: string) => {
       const saved = writer.render()
-      const full = serializeWorkspace(db)
-      if (saved.text !== full) {
-        const a = saved.text.split('\n')
-        const b = full.split('\n')
-        const at = a.findIndex((line, i) => line !== b[i])
-        expect.fail(
-          `${label}: the save differs from a full render at line ${at + 1}\n` +
-            `  saved: ${a.slice(Math.max(0, at - 2), at + 3).join('\n         ')}\n` +
-            `  full:  ${b.slice(Math.max(0, at - 2), at + 3).join('\n         ')}`,
-        )
-      }
+      const full = renderFolder(db)
+      expect([...saved.files.keys()].sort(), label).toEqual([...full.files.keys()].sort())
+      for (const [path, text] of full.files) same(`${label}: the save of ${path} differs from a full render`, saved.files.get(path)!, text)
+      same(`${label}: the files join into another text than the index's`, joinFolder(saved.files).text, whole(db))
     }
     // A copy of rows reads the writer's own model, as the session's does.
     await fn({ db, requestOrgSync: () => {}, serializeData: () => writer.currentData() }, check)
@@ -79,7 +100,7 @@ describe('a tag change writes what it touches (P3)', () => {
       writer.render()
       addTagProperty(ctx, 'task', DIRECTOR)
       const saved = writer.render()
-      expect(saved.text).toBe(serializeWorkspace(db))
+      expect(saved.files).toEqual(renderFolder(db).files)
       // The definition's heading and its new line in Fields. Before P3 each
       // of the seven blocks carrying #task took an empty row and rendered.
       expect(saved.rendered).toBeLessThanOrEqual(3)
@@ -116,7 +137,7 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
       getOrCreateDate(ctx, 2026, 10, 1)
       expect(asked).toBe(1)
       expect(writer.changed()).toBe(true)
-      expect(writer.render().text).toBe(serializeWorkspace(db))
+      expect(writer.render().files).toEqual(renderFolder(db).files)
       expect(writer.changed()).toBe(false)
       // A column changed is a change, as before.
       updateBlock(ctx, STEP, 'A step, retold', null)
@@ -125,10 +146,10 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
       // The tables read whole name no block, and still stale the file.
       db.prepare('UPDATE tag_properties SET required = 1 - required WHERE tag = ?').run('task')
       expect(writer.changed()).toBe(true)
-      expect(writer.render().text).toBe(serializeWorkspace(db))
+      expect(writer.render().files).toEqual(renderFolder(db).files)
       db.prepare('INSERT OR REPLACE INTO org_preamble (id, text) VALUES (1, ?)').run('#+TITLE: Notes')
       expect(writer.changed()).toBe(true)
-      expect(writer.render().text).toBe(serializeWorkspace(db))
+      expect(writer.render().files).toEqual(renderFolder(db).files)
       expect(writer.changed()).toBe(false)
       writer.uninstall()
     } finally {

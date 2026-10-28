@@ -21,16 +21,21 @@ import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundlePath, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
+import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 
 const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:END:\n`
-const V1 = `* Root\n${drawer('root')}** Home\n${drawer('home')}*** Ana\n${drawer('ana')}*** Rui\n${drawer('rui')}`
+const V1 = `* Root\n${drawer(ROOT)}** Home\n${drawer(HOME)}*** Ana\n${drawer('ana')}*** Rui\n${drawer('rui')}`
 const V2 = V1.replace('*** Ana\n', '*** Ana Silva\n')
 
 let root: string
 let clock: number
-const opts = (dir: string): HistoryOptions => ({ gitPath: GIT, dir, fileName: 'Notes.org', build: 'b1', now: () => clock })
+const opts = (dir: string): HistoryOptions => ({ gitPath: GIT, dir, build: 'b1', now: () => clock })
+/** A text cut into the folder's files (EA12a): what a save hands History. */
+const files = (text: string) => splitText(text)
+/** Home's file, where these texts' rows live. */
+const homeOf = (text: string) => splitText(text).get('home.org')
 const log = (dir: string) => createGit(GIT, join(dir, HISTORY_REPO)).runSync(['log', '--format=%s|%b%x1e', 'main'])
 const commits = (dir: string) => log(dir).split('\x1e').map(s => s.trim()).filter(s => s !== '')
 
@@ -43,24 +48,24 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 describe('a workspace’s history', () => {
   it('starts with the file as it is, then names what each version changed', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     clock += 60_000
-    h.saved(V2)
+    h.saved(files(V2))
     h.commitPending()
     await h.settled()
     const [second, first] = commits(root)
     expect(first).toMatch(/^History starts\|Writer: aleph\nBuild: b1$/)
     expect(second).toContain('1 block changed|Writer: aleph')
     expect(second).toContain('Blocks: ana')
-    expect(second).toMatch(/Pages: (home root|root home)/)
+    expect(second).toMatch(new RegExp(`Pages: (${HOME} ${ROOT}|${ROOT} ${HOME})`))
   })
 
   it('makes no version for a text HEAD already holds', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
-    h.recordSync(V1, 'aleph')
+    h.recordSync(files(V1), 'aleph')
     expect(commits(root)).toHaveLength(1)
   })
 
@@ -71,17 +76,17 @@ describe('a workspace’s history', () => {
     const real = dirname(GIT)
     writeFileSync(noting, `#!/bin/sh\necho "$1" >> "${asked}"\nGIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"\n`, { mode: 0o755 })
     const h = WorkspaceHistory.open({ ...opts(root), gitPath: noting })!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
     writeFileSync(asked, '')
     // Every open hands History the file as it found it.
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
-    h.recordSync(V1, 'aleph')
+    h.recordSync(files(V1), 'aleph')
     expect(readFileSync(asked, 'utf8').split('\n')).not.toContain('hash-object')
     expect(commits(root)).toHaveLength(1)
     // A text HEAD lacks is hashed and committed, as before.
-    h.record(V2, 'aleph')
+    h.record(files(V2), 'aleph')
     await h.settled()
     expect(readFileSync(asked, 'utf8').split('\n')).toContain('hash-object')
     expect(commits(root)).toHaveLength(2)
@@ -89,9 +94,9 @@ describe('a workspace’s history', () => {
 
   it('keeps the order commits were asked for, and names an outside edit', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
-    h.record(V2, 'outside')
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
+    h.record(files(V2), 'outside')
+    h.record(files(V1), 'aleph')
     await h.settled()
     const subjects = commits(root).map(c => c.split('|')[0])
     expect(subjects).toEqual(['1 block changed', 'An edit outside Aleph: 1 block', 'History starts'])
@@ -99,8 +104,8 @@ describe('a workspace’s history', () => {
 
   it('names a filing of the phone’s captures, and reads its writer back (M2)', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
-    h.record(`${V1}*** Captured on the way\n${drawer('capture')}`, 'phone')
+    h.record(files(V1), 'aleph')
+    h.record(files(`${V1}*** Captured on the way\n${drawer('capture')}`), 'phone')
     await h.settled()
     expect(commits(root)[0]).toMatch(/^Captured on the phone: \d+ blocks\|Writer: phone\n[\s\S]*Blocks: .*\bcapture\b/)
     const [filed, first] = await h.versionsOf('capture')
@@ -110,47 +115,47 @@ describe('a workspace’s history', () => {
 
   it('commits at close while the process waits, after the background ones', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
-    h.saved(V2)
+    h.saved(files(V2))
     h.close()
     expect(commits(root)[0]).toContain('Blocks: ana')
     // Closed, it takes no more.
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
     expect(commits(root)).toHaveLength(2)
   })
 
   it('reads a node’s versions back, newest first, with the first version', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     clock += 60_000
-    h.record(V2, 'aleph')
+    h.record(files(V2), 'aleph')
     clock += 60_000
-    h.record(V2.replace('*** Rui\n', '*** Rui Costa\n'), 'aleph')
+    h.record(files(V2.replace('*** Rui\n', '*** Rui Costa\n')), 'aleph')
     await h.settled()
     const ana = await h.versionsOf('ana')
     expect(ana.map(v => v.blocks)).toEqual([['ana'], null])
     expect(ana[0]!.at).toBe(clock - 60_000)
     // Home's page changed in both, below it.
-    const home = await h.versionsOf('home')
+    const home = await h.versionsOf(HOME)
     expect(home).toHaveLength(3)
-    expect(home[0]!.pages).toContain('home')
+    expect(home[0]!.pages).toContain(HOME)
     expect(await h.textAt(ana[0]!.commit)).toBe(V2)
     // Many at once, each as its own read gives it, and an unknown id the
     // first version alone.
-    const many = await h.versionsOfMany(['ana', 'home', 'nobody'])
+    const many = await h.versionsOfMany(['ana', HOME, 'nobody'])
     expect(many.get('ana')).toEqual(ana)
-    expect(many.get('home')).toEqual(home)
+    expect(many.get(HOME)).toEqual(home)
     expect(many.get('nobody')!.map(v => v.blocks)).toEqual([null])
   })
 
   it('remembers the pending text, and how long it has waited', () => {
     const h = WorkspaceHistory.open(opts(root))!
     expect(h.pendingFor()).toBe(0)
-    h.saved(V1)
+    h.saved(files(V1))
     clock += 5_000
-    h.saved(V2)
+    h.saved(files(V2))
     expect(h.pendingFor()).toBe(5_000)
   })
 
@@ -159,7 +164,7 @@ describe('a workspace’s history', () => {
     let text = V1
     for (let i = 0; i < 22; i++) {
       text = text.replace('*** Rui', `*** Rui ${i}`)
-      h.record(text, 'aleph')
+      h.record(files(text), 'aleph')
     }
     await h.settled()
     const counts = createGit(GIT, join(root, HISTORY_REPO)).runSync(['count-objects', '-v'])
@@ -169,7 +174,7 @@ describe('a workspace’s history', () => {
 
   it('commits in git’s own time while the snapshot’s queries hold the event loop (E1)', async () => {
     const h = WorkspaceHistory.open(opts(root))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
     // About the file at 25,000 blocks: 10 MB.
     const big = V1 + 'A line of a long note, as a workspace of many blocks holds.\n'.repeat(170_000)
@@ -187,14 +192,14 @@ describe('a workspace’s history', () => {
       }
     })()
     const start = Date.now()
-    h.record(big, 'aleph')
+    h.record(files(big), 'aleph')
     await h.settled()
     const took = Date.now() - start
     busy = false
     await queries
     // Through a pipe, a chunk a turn of the loop: seconds.
     expect(took).toBeLessThan(2_000)
-    expect(createGit(GIT, join(root, HISTORY_REPO)).runSync(['cat-file', 'blob', 'main:Notes.org'])).toBe(big)
+    expect(createGit(GIT, join(root, HISTORY_REPO)).runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(big))
     // The text's file goes once git has it.
     expect(readdirSync(root).filter(f => f.endsWith('.org'))).toEqual([])
   })
@@ -208,7 +213,7 @@ describe('surviving the recents', () => {
     writeFileSync(join(dir, 'index.db'), '')
     writeFileSync(join(dir, 'workspace.json'), '{}')
     const h = WorkspaceHistory.open(opts(dir))!
-    h.recordSync(V1, 'aleph')
+    h.recordSync(files(V1), 'aleph')
     const bare = join(data, 'workspaces', workspaceKey(join(root, 'NoHistory')))
     mkdirSync(bare, { recursive: true })
     pruneWorkspaceIndexes(data, [])
@@ -251,11 +256,11 @@ describe('the folder’s copy of the history', () => {
     const h = WorkspaceHistory.open(carried('a'))!
     // No copy yet: the history starts here.
     expect(h.fromBundle).toBe(false)
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
-    h.saved(V2)
+    h.saved(files(V2))
     h.close()
-    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:Notes.org'])).toBe(V2)
+    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(V2))
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
     // No lock and no temporary file, in the folder or in app data.
     expect(readdirSync(join(folder, '.aleph'))).toEqual(['history.bundle'])
@@ -264,9 +269,9 @@ describe('the folder’s copy of the history', () => {
 
   it('rebuilds a repo with the same versions and texts', async () => {
     const h = WorkspaceHistory.open(carried('a'))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     clock += 60_000
-    h.record(V2, 'outside')
+    h.record(files(V2), 'outside')
     await h.settled()
     h.close()
     // A new Mac, or the folder moved: a key with no repo.
@@ -283,14 +288,14 @@ describe('the folder’s copy of the history', () => {
 
   it('is not written again while the refs are the ones last bundled', async () => {
     const first = WorkspaceHistory.open(carried('a'))!
-    first.record(V1, 'aleph')
+    first.record(files(V1), 'aleph')
     await first.settled()
     first.close()
     const written = statSync(historyBundlePath(folder))
     const again = WorkspaceHistory.open(carried('a'))!
     expect(again.fromBundle).toBe(false)
     // HEAD's text: no version, and nothing new to copy.
-    again.record(V1, 'aleph')
+    again.record(files(V1), 'aleph')
     again.bundle()
     await again.settled()
     again.close()
@@ -300,14 +305,14 @@ describe('the folder’s copy of the history', () => {
 
   it('moves the branch forward to a copy that went on from it', async () => {
     const h = WorkspaceHistory.open(carried('a'))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
     h.close()
     // This Mac's repo, as it was before the other Mac went on.
     cpSync(join(root, 'a', HISTORY_REPO), join(root, 'b', HISTORY_REPO), { recursive: true })
     const other = WorkspaceHistory.open(carried('a'))!
     clock += 60_000
-    other.record(V2, 'aleph')
+    other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
     const behind = WorkspaceHistory.open(carried('b'))!
@@ -320,13 +325,13 @@ describe('the folder’s copy of the history', () => {
   it('keeps a line that diverged under a ref of its own, and the next copy carries it', async () => {
     // Another Mac's history, in the folder's copy.
     const other = WorkspaceHistory.open(carried('a'))!
-    other.record(V1, 'aleph')
+    other.record(files(V1), 'aleph')
     await other.settled()
     other.close()
     // This Mac started a history of its own before the copy had arrived.
     mkdirSync(join(root, 'b'))
     const mine = WorkspaceHistory.open(opts(join(root, 'b')))!
-    mine.record(V2, 'aleph')
+    mine.record(files(V2), 'aleph')
     await mine.settled()
     mine.close()
     const [ours, theirs] = [mainOf('b'), mainOf('a')]
@@ -344,13 +349,13 @@ describe('the folder’s copy of the history', () => {
 
   it('reads in a copy another Mac wrote while it was open, before writing its own', async () => {
     const mine = WorkspaceHistory.open(carried('a'))!
-    mine.record(V1, 'aleph')
+    mine.record(files(V1), 'aleph')
     await mine.settled()
     // Meanwhile another Mac writes the folder's copy, from a history of its own.
     const elsewhere = join(root, 'Elsewhere')
     mkdirSync(elsewhere)
     const other = WorkspaceHistory.open(carried('b', elsewhere))!
-    other.record(V2, 'aleph')
+    other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
     mkdirSync(join(folder, '.aleph'))
@@ -365,7 +370,7 @@ describe('the folder’s copy of the history', () => {
     const path = historyBundlePath(folder)
     writeFileSync(path, 'not a bundle\n')
     const h = WorkspaceHistory.open(carried('a'))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     await h.settled()
     h.bundle()
     await h.settled()
@@ -375,7 +380,7 @@ describe('the folder’s copy of the history', () => {
     const elsewhere = join(root, 'Elsewhere')
     mkdirSync(elsewhere)
     const other = WorkspaceHistory.open(carried('b', elsewhere))!
-    other.record(V2, 'aleph')
+    other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
     const whole = readFileSync(historyBundlePath(elsewhere))
@@ -383,7 +388,7 @@ describe('the folder’s copy of the history', () => {
     writeFileSync(path, cut)
     const fresh = WorkspaceHistory.open(carried('c'))!
     expect(fresh.fromBundle).toBe(false)
-    fresh.record(V1, 'aleph')
+    fresh.record(files(V1), 'aleph')
     await fresh.settled()
     fresh.close()
     expect(readFileSync(path).equals(cut)).toBe(true)
@@ -393,16 +398,16 @@ describe('the folder’s copy of the history', () => {
 
   it('writes in the background after the commits asked for, and close’s copy stands', async () => {
     const h = WorkspaceHistory.open(carried('a'))!
-    h.record(V1, 'aleph')
+    h.record(files(V1), 'aleph')
     h.bundle()
     await h.settled()
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
     // Asked for, then overtaken by close, which commits the last text first.
-    h.record(V2, 'aleph')
+    h.record(files(V2), 'aleph')
     h.bundle()
     h.close()
     await h.settled()
-    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:Notes.org'])).toBe(V2)
+    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(V2))
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
     expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
   })

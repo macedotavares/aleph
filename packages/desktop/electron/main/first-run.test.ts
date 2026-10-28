@@ -2,14 +2,15 @@
 // renders whole, loads under Home and today, and survives Aleph's own write.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, HOME_BLOCK_ID, ZWSP, findCodeSpans } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
-import { syncWorkspace } from './org-sync/sync.js'
+import { renderFolder } from './org-sync/sync.js'
+import { readFolderText, saveFolder } from './org-sync/test-support.js'
 import { firstRunOrg } from './first-run.js'
 
 const TODAY = new Date(2026, 9, 12, 9, 30)
@@ -23,13 +24,14 @@ function withDir<T>(fn: (dir: string) => T): T {
   }
 }
 
-/** Load `text` into a fresh index in `dir`, write it back, and return what was written. */
+/** Load `text` into a fresh index in `dir`, write it back as a folder, and return what a load of it reads. */
 function loadAndWrite(dir: string, name: string, text: string): { db: Database; written: string } {
   const db = openDatabase(dir, `${name}.sqlite`)
   loadWorkspace(db, text)
-  const orgPath = join(dir, `${name}.org`)
-  syncWorkspace(db, orgPath)
-  return { db, written: readFileSync(orgPath, 'utf8') }
+  const folder = join(dir, name)
+  mkdirSync(folder)
+  saveFolder(db, folder, join(dir, `${name}-index`), renderFolder(db))
+  return { db, written: readFolderText(folder) }
 }
 
 function children(db: Database, parentId: string): Array<{ id: string; content: string }> {

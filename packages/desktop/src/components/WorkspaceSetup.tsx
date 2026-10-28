@@ -14,7 +14,6 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
   const isMissing = status.status === 'missing'
   const isInUse = status.status === 'in_use'
   const isUnreadable = status.status === 'unreadable'
-  const isAmbiguous = status.status === 'ambiguous'
   const canRetry = (isInUse || isUnreadable) && status.dir !== null
   // The missing workspace is already named in the text above the list.
   const others = recents.filter(r => !r.current)
@@ -30,9 +29,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
               ? 'Workspace already open'
               : isUnreadable
                 ? 'Couldn’t read the workspace'
-                : isAmbiguous
-                  ? 'Several .org files in one workspace'
-                  : 'Welcome to Aleph'}
+                : 'Welcome to Aleph'}
         </h1>
         <p className="workspace-setup-sub">
           {isMissing ? (
@@ -48,22 +45,16 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
           ) : isUnreadable ? (
             <>
               Aleph couldn’t read the workspace at <code>{place}</code>, and
-              left the file exactly as it was. The details are in
+              left its files exactly as they were. The details are in
               startup-error.log, in Aleph’s data folder.
-            </>
-          ) : isAmbiguous ? (
-            <>
-              The workspace folder <code>{place}</code> holds several{' '}
-              <code>.org</code> files, and a workspace holds one. Move the
-              others out, or give each file its own folder, then open it
-              again.
             </>
           ) : (
             <>
-              Your workspace is a folder Aleph manages: your notes in a single{' '}
-              <code>.org</code> file, with their attachments beside it. Put it
-              anywhere on your disk, including a synced folder like iCloud or
-              Dropbox.
+              Your workspace is a folder Aleph manages: your notes in{' '}
+              <code>.org</code> files, Home’s and a file for each month of the
+              Calendar and the Library, with their attachments beside them. Put
+              it anywhere on your disk, including a synced folder like iCloud
+              or Dropbox.
             </>
           )}
         </p>

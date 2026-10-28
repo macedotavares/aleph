@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto'
 import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
+import { AppError } from './context.js'
 
 /**
  * The ids of every year, month and day, which no search lists (search.ts, and
@@ -137,6 +138,29 @@ function calendarRows(db: Database, parentId: string): CalendarRow[] {
         'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position ASC',
     )
     .all(parentId) as CalendarRow[]
+}
+
+/**
+ * Refuse a row placed straight under the Calendar, a year or a month: rows
+ * go in a day. The calendar's own commands place its years, months and
+ * days, and the folder of org files writes each year and month in a file of
+ * its own (EA12a, docs/plans/ea12-the-folder-of-org-files.md), so nothing
+ * else stands between them.
+ */
+export function assertNotIntoCalendar(db: Database, parentId: string | null): void {
+  if (parentId === null) return
+  if (parentId === DAYS_BLOCK_ID) {
+    throw AppError.invalidInput('Cannot place rows directly under Calendar. Use the calendar to navigate to a day.')
+  }
+  const depth = statement(
+    db,
+    'SELECT CASE WHEN EXISTS (SELECT 1 FROM placements WHERE block_id = @parent AND parent_id = @days) THEN 1 ' +
+      'WHEN EXISTS (SELECT 1 FROM placements p1 JOIN placements p2 ON p2.block_id = p1.parent_id WHERE p1.block_id = @parent AND p2.parent_id = @days) THEN 2 ' +
+      'ELSE 0 END',
+    { pluck: true },
+  ).get({ parent: parentId, days: DAYS_BLOCK_ID }) as number
+  if (depth === 1) throw AppError.invalidInput('Cannot place rows directly under a calendar year. Navigate to a specific day.')
+  if (depth === 2) throw AppError.invalidInput('Cannot place rows directly under a calendar month. Navigate to a specific day.')
 }
 
 /**

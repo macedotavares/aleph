@@ -1,11 +1,11 @@
-// One writer per org file on this machine.
+// One writer per workspace folder on this machine.
 //
 // Electron's single-instance lock is per user-data directory, and a dev build
 // and the packaged app keep different ones, so two copies of Aleph could open
 // the same workspace and overwrite each other's edits. This lock is keyed by
-// the org file's real path instead. It lives in the system's temp directory,
-// never beside the file: a lock in a synced folder would travel to another
-// machine and lock it out.
+// the workspace folder's real path instead. It lives in the system's temp
+// directory, never in the folder: a lock in a synced folder would travel to
+// another machine and lock it out.
 //
 // The lock file holds the owner's pid. A lock whose pid is gone (a crash, or
 // `app.exit`, which skips the quit handlers) is stale and taken over.
@@ -21,12 +21,12 @@ export type WorkspaceLock =
   | { held: true; release: () => void }
   | { held: false; ownerPid: number }
 
-function lockFileFor(orgPath: string, lockDir: string): string {
-  let real = orgPath
+function lockFileFor(folder: string, lockDir: string): string {
+  let real = folder
   try {
-    real = realpathSync.native(orgPath)
+    real = realpathSync.native(folder)
   } catch {
-    // A file that can't be resolved is keyed by the path as given.
+    // A folder that can't be resolved is keyed by the path as given.
   }
   const key = createHash('sha256').update(real).digest('hex').slice(0, 32)
   return join(lockDir, `${key}.lock`)
@@ -51,9 +51,9 @@ function readOwner(file: string): number {
   }
 }
 
-export function acquireWorkspaceLock(orgPath: string, lockDir = DEFAULT_LOCK_DIR): WorkspaceLock {
+export function acquireWorkspaceLock(folder: string, lockDir = DEFAULT_LOCK_DIR): WorkspaceLock {
   mkdirSync(lockDir, { recursive: true })
-  const file = lockFileFor(orgPath, lockDir)
+  const file = lockFileFor(folder, lockDir)
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const fd = openSync(file, 'wx')

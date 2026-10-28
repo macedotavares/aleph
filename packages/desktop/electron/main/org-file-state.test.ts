@@ -1,5 +1,5 @@
-// What the index records about the org file (P1,
-// docs/plans/p1-index-outlives-launch.md).
+// What the index records about the folder's org files (P1,
+// docs/plans/p1-index-outlives-launch.md; by file since EA12a).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -8,8 +8,8 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
-import { renderWorkspace } from './org-sync/sync.js'
-import { hashText, markIndexDirty, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
+import { renderFolder } from './org-sync/sync.js'
+import { blobId, folderHash, markIndexDirty, readOrgFileRecords, readOrgFileState, recordOrgFiles, unwrittenBlocks } from './org-file-state.js'
 import { getOrCreateDate } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 
@@ -41,19 +41,24 @@ function withDb<T>(fn: (db: Database) => T): T {
   }
 }
 
+/** The index's files recorded as written, each a size and a time of its own. */
 const record = (db: Database) => {
-  const { text, written } = renderWorkspace(db)
-  recordOrgFile(db, text, written, 'b', 1000)
-  return text
+  const { files, written } = renderFolder(db)
+  const wrote = new Map([...files].map(([path, text], i) => [path, { blob: blobId(text), size: Buffer.byteLength(text), mtimeMs: i }]))
+  recordOrgFiles(db, wrote, [], written, 'b', 1000)
+  return files
 }
 
-describe('the record of the org file', () => {
-  it('holds the hash and size of what was written, and a clean index', () => {
+describe('the record of the org files', () => {
+  it('holds each file’s blob, size and time, the folder’s hash, and a clean index', () => {
     withDb(db => {
-      const text = record(db)
+      const files = record(db)
+      const records = readOrgFileRecords(db)
+      expect([...records.keys()].sort()).toEqual([...files.keys()].sort())
+      for (const [path, text] of files) expect(records.get(path)!.blob).toBe(blobId(text))
       expect(readOrgFileState(db)).toEqual({
-        sha256: hashText(text),
-        size: Buffer.byteLength(text),
+        sha256: folderHash(records),
+        size: [...files.values()].reduce((n, text) => n + Buffer.byteLength(text), 0),
         writtenAt: 1000,
         dirty: false,
         loadVersion: 'b',

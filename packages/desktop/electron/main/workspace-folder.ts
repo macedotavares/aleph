@@ -1,0 +1,274 @@
+// The workspace's org files on disk (EA12a,
+// docs/plans/ea12-the-folder-of-org-files.md, §2).
+//
+// A load reads the files the layout names (`@aleph/org`'s `folder.ts`):
+// `home.org` and the other anchors' at the folder's root, the years and
+// months in `calendar/`, the Library's months in `library/`. A listing reads
+// the `.org` files in those three places, each with its size and time and
+// no text: an open, and the session's watch, compare them with what the
+// index recorded and read only the files that differ.
+//
+// A write lands each new text by a rename. The text is written first in
+// app data, on the same disk, so nothing temporary sits in the synced
+// folder; a write of several files writes the list of its renames there
+// first, and an open that finds the list finishes them
+// (`finishOrgWrite`), so a save of several files lands whole.
+//
+// Each write also keeps a copy of what it wrote in app data beside the
+// index (`LastWritten`): a file changed outside Aleph is read against it,
+// as the base of a merge with an edit Aleph holds unsaved and as what the
+// index held of that file, so no open reads the folder to have it.
+
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
+import { blobId, type OrgFileRecord } from './org-file-state.js'
+
+/** The folder's texts, by each file's path inside it. */
+export type FolderTexts = ReadonlyMap<string, string>
+
+/** A write's changes: a text for each file written, null for each removed. */
+export type FolderChanges = ReadonlyMap<string, string | null>
+
+/** A file's size and time, which say it changed without reading it. */
+export interface OrgFileStamp {
+  size: number
+  mtimeMs: number
+}
+
+/** The places a load reads files from: the folder's root, and the two folders the layout writes in. */
+const PLACES = ['', CALENDAR_DIR, LIBRARY_DIR] as const
+
+/** The `.org` files at the root of `dir` and in its `calendar/` and `library/`, each with its size and time. */
+export function listOrgFiles(dir: string): Map<string, OrgFileStamp> {
+  const out = new Map<string, OrgFileStamp>()
+  for (const place of PLACES) {
+    let entries
+    try {
+      entries = readdirSync(join(dir, place), { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const e of entries) {
+      if (!e.isFile() || e.name.startsWith('.') || !e.name.toLowerCase().endsWith('.org')) continue
+      const path = place === '' ? e.name : `${place}/${e.name}`
+      const stat = statSync(join(dir, path), { throwIfNoEntry: false })
+      if (stat !== undefined) out.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })
+    }
+  }
+  return out
+}
+
+/** The texts of `paths`, read from the folder. */
+export function readOrgTexts(dir: string, paths: Iterable<string>): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const path of paths) out.set(path, readFileSync(join(dir, path), 'utf8'))
+  return out
+}
+
+/**
+ * The files whose text differs from what the index recorded, read: a text
+ * for each one changed or added, null for each gone. A file whose size and
+ * time are as recorded is not read; one read whose blob is the recorded one
+ * is no change, and `same` hears its new size and time, so a sync service
+ * that only touched it is read once. `only` keeps the files a load reads.
+ */
+export function changedFiles(
+  dir: string,
+  records: ReadonlyMap<string, OrgFileRecord>,
+  only: (path: string) => boolean,
+  listing: ReadonlyMap<string, OrgFileStamp> = listOrgFiles(dir),
+  same?: (path: string, record: OrgFileRecord) => void,
+): Map<string, string | null> {
+  const changed = new Map<string, string | null>()
+  for (const [path, stamp] of listing) {
+    if (!only(path)) continue
+    const r = records.get(path)
+    if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
+    let text: string
+    try {
+      text = readFileSync(join(dir, path), 'utf8')
+    } catch {
+      // Gone between the listing and the read.
+      if (r !== undefined) changed.set(path, null)
+      continue
+    }
+    const blob = blobId(text)
+    if (r === undefined || blob !== r.blob) changed.set(path, text)
+    else same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
+  }
+  for (const path of records.keys()) if (!listing.has(path)) changed.set(path, null)
+  return changed
+}
+
+/** `texts` with `changes` laid over them. */
+export function withChanges(texts: FolderTexts, changes: FolderChanges): Map<string, string> {
+  const out = new Map(texts)
+  for (const [path, text] of changes) {
+    if (text === null) out.delete(path)
+    else out.set(path, text)
+  }
+  return out
+}
+
+/** The list of a write's renames, in app data beside the texts it places. */
+const LIST = 'renames.json'
+
+type Step = { from: string; to: string } | { remove: string }
+
+/**
+ * Write `changes` into the folder `dir`: each text through a file in
+ * `staging` (in app data, made if new) and a rename, each null by removing
+ * the file. Returns what each written file holds, as the index records it.
+ */
+export function writeOrgFiles(dir: string, staging: string, changes: FolderChanges): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
+  const wrote = new Map<string, OrgFileRecord>()
+  const gone: string[] = []
+  if (changes.size === 0) return { wrote, gone }
+  if (!existsSync(dir)) throw new Error(`The workspace folder is gone: ${dir}`)
+  mkdirSync(staging, { recursive: true })
+  const steps: Step[] = []
+  let n = 0
+  for (const [path, text] of changes) {
+    if (text === null) {
+      steps.push({ remove: path })
+      continue
+    }
+    const from = join(staging, `${n++}.org`)
+    writeFileSync(from, text, 'utf8')
+    steps.push({ from, to: path })
+  }
+  // Several land as one: the list first, which an open finishes.
+  const several = steps.length > 1
+  if (several) writeFileSync(join(staging, LIST), JSON.stringify({ dir, steps }))
+  runSteps(dir, steps)
+  if (several) rmSync(join(staging, LIST), { force: true })
+  for (const [path, text] of changes) {
+    if (text === null) {
+      gone.push(path)
+      continue
+    }
+    wrote.set(path, recordOf(dir, path, text))
+  }
+  return { wrote, gone }
+}
+
+/** What the file at `path` holds once `text` is written there, as the index records it. */
+export function recordOf(dir: string, path: string, text: string): OrgFileRecord {
+  const stat = statSync(join(dir, path))
+  return { blob: blobId(text), size: stat.size, mtimeMs: stat.mtimeMs }
+}
+
+/** Each step of a write, in order; one done already (its text gone from app data) is passed. */
+function runSteps(dir: string, steps: readonly Step[]): void {
+  for (const step of steps) {
+    if ('remove' in step) {
+      rmSync(join(dir, step.remove), { force: true })
+      continue
+    }
+    if (!existsSync(step.from)) continue
+    const to = join(dir, step.to)
+    // Never the workspace folder itself: only the layout's own folders.
+    if (dirname(to) !== dir && !existsSync(dirname(to))) mkdirSync(dirname(to))
+    try {
+      renameSync(step.from, to)
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err
+      // App data on another disk: a copy beside the file, renamed over it.
+      const copy = `${to}.aleph-tmp`
+      try {
+        copyFileSync(step.from, copy)
+        renameSync(copy, to)
+        rmSync(step.from, { force: true })
+      } finally {
+        rmSync(copy, { force: true })
+      }
+    }
+  }
+}
+
+/**
+ * Finish a write of several files that stopped between its renames, when
+ * one did: at an open, before the folder is read. True when one did.
+ */
+export function finishOrgWrite(dir: string, staging: string): boolean {
+  const list = join(staging, LIST)
+  if (!existsSync(list)) return false
+  try {
+    const { dir: was, steps } = JSON.parse(readFileSync(list, 'utf8')) as { dir: string; steps: Step[] }
+    // A list another folder left lands nowhere.
+    if (was === dir) runSteps(dir, steps)
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
+  return true
+}
+
+/**
+ * What Aleph last wrote to each of the folder's files, kept in app data
+ * beside the index, by the file's path: written with every write, and read
+ * when a file changed outside Aleph.
+ */
+export class LastWritten {
+  constructor(private readonly root: string) {}
+
+  /** Keep what a write put in the folder: a text for each file written, null for each removed. */
+  write(changes: FolderChanges): void {
+    for (const [path, text] of changes) {
+      const at = join(this.root, path)
+      if (text === null) {
+        rmSync(at, { force: true })
+        continue
+      }
+      mkdirSync(dirname(at), { recursive: true })
+      writeFileSync(at, text, 'utf8')
+    }
+  }
+
+  /** What Aleph last wrote to `path`; null when it holds none. */
+  read(path: string): string | null {
+    try {
+      return readFileSync(join(this.root, path), 'utf8')
+    } catch {
+      return null
+    }
+  }
+
+  /** What Aleph last wrote to each of `paths` it holds. */
+  readAll(paths: Iterable<string>): Map<string, string> {
+    const out = new Map<string, string>()
+    for (const path of paths) {
+      const text = this.read(path)
+      if (text !== null) out.set(path, text)
+    }
+    return out
+  }
+
+  /** Whether it holds a copy of `path`. */
+  has(path: string): boolean {
+    return existsSync(join(this.root, path))
+  }
+
+  /** A copy of the folder's file at `path`, as it stands: one Aleph wrote, unchanged since. */
+  copyFrom(dir: string, path: string): void {
+    const at = join(this.root, path)
+    mkdirSync(dirname(at), { recursive: true })
+    copyFileSync(join(dir, path), at)
+  }
+
+  /** Keep `files` alone: every other copy goes. */
+  replaceAll(files: FolderTexts): void {
+    rmSync(this.root, { recursive: true, force: true })
+    this.write(files)
+  }
+}
+
+/** Where the index keeps what Aleph last wrote to each file (`LastWritten`). */
+export function lastWrittenDir(indexDir: string): string {
+  return join(indexDir, 'written')
+}
+
+/** Where a write of several files keeps its texts and its list, in the index's folder. */
+export function orgWriteStaging(indexDir: string): string {
+  return join(indexDir, 'org-write')
+}

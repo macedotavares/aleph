@@ -65,6 +65,6 @@ export {
   unescapeOrgLabel,
   walkLink,
 } from './links.js'
-export { changedSections, FILE_ROOT, scanSections, type Changes, type Section, type Sections } from './sections.js'
+export { changedSections, FILE_ROOT, scanFile, scanSections, type Changes, type Section, type Sections } from './sections.js'
 export { versionPage } from './version-page.js'
 export { mergeOrg, mergeSequence, type MergeOptions, type MergeResult } from './merge.js'

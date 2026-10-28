@@ -1,16 +1,20 @@
-// A workspace's history: every version of its org file, kept in a git repo
-// of Aleph's own (H1, docs/plans/history.md), with a copy the workspace
+// A workspace's history: every version of its folder of org files, kept in
+// a git repo of Aleph's own (H1, docs/plans/history.md; by file since EA12a,
+// docs/plans/ea12-the-folder-of-org-files.md), with a copy the workspace
 // folder carries (V2, docs/plans/v2-self-contained-workspace.md).
 //
-//   <userData>/workspaces/<key>/history.git   bare, one branch, one file per tree
+//   <userData>/workspaces/<key>/history.git   bare, one branch, the folder's files per tree
 //   <folder>/.aleph/history.bundle            a git bundle of every ref in it
 //
-// Aleph commits the text it holds in memory through git's plumbing
-// (`hash-object`, `mktree`, `commit-tree`, `update-ref`), so git never reads
-// or writes the workspace folder. A text whose blob is HEAD's makes no
-// commit. Each commit's message names its writer, the build, the blocks
-// whose own lines or child list changed (`Blocks:`) and every page above
-// them (`Pages:`), so a node's versions are one `git log --grep`.
+// Aleph commits the texts it wrote through git's plumbing (`hash-object`,
+// `mktree`, `commit-tree`, `update-ref`), so git never reads or writes the
+// workspace folder. A commit takes HEAD's tree and the files that changed
+// since: it hashes those alone, and makes again the trees above them
+// (`calendar/`'s, `library/`'s, the root's). Files whose blobs are HEAD's
+// make no commit. Each commit's message names its writer, the build, the
+// blocks whose own lines or child list changed (`Blocks:`) and every page
+// above them (`Pages:`), read from the changed files, so a node's versions
+// are one `git log --grep`.
 //
 // Commits during the session run in child processes, one at a time, in the
 // order they were asked for; at quit and at a switch every one still waiting
@@ -31,12 +35,22 @@
 // are the ones last bundled, and while the folder's bundle holds versions
 // the repo couldn't read in: writing over it would lose them.
 
-import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
-import { changedSections, scanSections, type Sections } from '@aleph/org'
+import {
+  CALENDAR_DIR,
+  DAYS_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  LIBRARY_DIR,
+  ROOT_BLOCK_ID,
+  changedSections,
+  joinFolder,
+  scanFile,
+} from '@aleph/org'
+import { blobId } from '../org-file-state.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
+import type { FolderChanges, FolderTexts } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
 
 export const HISTORY_REPO = 'history.git'
@@ -50,11 +64,11 @@ const KEPT = 'refs/kept/'
  */
 const BUILD = { background: 'history-background.bundle', close: 'history-close.bundle' }
 /**
- * Where a commit's text waits for `hash-object`, in app data, one a driver
- * as the bundle's builds: a background commit still running when close
- * commits reads its own text.
+ * Where a commit's texts wait for `hash-object`, in app data, one folder a
+ * driver as the bundle's builds: a background commit still running when
+ * close commits reads its own texts.
  */
-const TEXT = { background: 'history-background.org', close: 'history-close.org' }
+const TEXT = { background: 'history-background', close: 'history-close' }
 
 import type { HistoryWriter } from '@aleph/shared'
 export type { HistoryWriter }
@@ -69,8 +83,6 @@ export interface HistoryOptions {
   gitPath: string
   /** The workspace's index folder in app data; the repo is `history.git` in it. */
   dir: string
-  /** The org file's name: the one file each version holds. */
-  fileName: string
   /** This build (`buildStamp`), named in every commit. */
   build: string
   /**
@@ -106,15 +118,23 @@ interface GitCall {
   date?: number
 }
 
+/** A version's files: each one's blob, by its path in the folder. */
+type Tree = Map<string, string>
+
 interface Committed {
   commit: string
-  blob: string
-  scan: Sections
+  tree: Tree
 }
+
+/**
+ * What a commit takes: the files that changed since HEAD (a text, or null
+ * for one gone), or the whole folder (`all`), whatever HEAD holds.
+ */
+type Asked = { changes: FolderChanges } | { all: FolderTexts }
 
 /** A commit asked for and not done yet. */
 interface Waiting {
-  text: string
+  asked: Asked
   writer: HistoryWriter
   at: number
   done: boolean
@@ -147,11 +167,6 @@ function message(writer: HistoryWriter, build: string, first: boolean, blocks: S
   return `${lines.join('\n')}\n`
 }
 
-/** A text's blob id, as `git hash-object` names it in the repo's SHA-1. */
-function blobId(text: string): string {
-  return createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
-}
-
 /** Read a commit's message back into its writer and lists. */
 export function parseEntry(commit: string, at: number, body: string): HistoryEntry {
   const field = (name: string) => {
@@ -177,8 +192,8 @@ export class WorkspaceHistory {
   private chain: Promise<void> = Promise.resolve()
   /** Those not done yet, which close commits while the process waits. */
   private waiting: Waiting[] = []
-  /** The last text a save wrote, not committed yet. */
-  private pending: string | null = null
+  /** What the saves wrote since the last commit, file by file. */
+  private pending: Map<string, string | null> | null = null
   private pendingSince: number | null = null
   private closed = false
   /** The folder's bundle as last read in or written; null until its versions are read in. */
@@ -226,9 +241,11 @@ export class WorkspaceHistory {
     return history
   }
 
-  /** The text a save wrote. It is committed at the next commit point. */
-  saved(text: string): void {
-    this.pending = text
+  /** What a save wrote, file by file. It is committed at the next commit point. */
+  saved(changes: FolderChanges): void {
+    if (changes.size === 0) return
+    this.pending ??= new Map()
+    for (const [path, text] of changes) this.pending.set(path, text)
     this.pendingSince ??= this.now()
   }
 
@@ -237,22 +254,31 @@ export class WorkspaceHistory {
     return this.pendingSince === null ? 0 : this.now() - this.pendingSince
   }
 
-  /** Commit the pending text, in the background. */
+  /** Commit what the saves wrote, in the background. */
   commitPending(): void {
-    const text = this.takePending()
-    if (text !== null) this.record(text, 'aleph')
+    const changes = this.takePending()
+    if (changes !== null) this.record(changes, 'aleph')
   }
 
-  /** Commit `text` as `writer`, in the background, after what was asked before. */
-  record(text: string, writer: HistoryWriter): void {
+  /** Commit the files that changed, as `writer`, in the background, after what was asked before. */
+  record(changes: FolderChanges, writer: HistoryWriter): void {
+    this.ask({ changes }, writer)
+  }
+
+  /** Commit the whole folder as `writer`, whatever HEAD holds: an open's, which read every file. */
+  recordAll(files: FolderTexts, writer: HistoryWriter): void {
+    this.ask({ all: files }, writer)
+  }
+
+  private ask(asked: Asked, writer: HistoryWriter): void {
     if (this.closed) return
-    const item: Waiting = { text, writer, at: this.now(), done: false }
+    const item: Waiting = { asked, writer, at: this.now(), done: false }
     this.waiting.push(item)
     this.chain = this.chain
       .then(() => auditScope('history-commit', async () => {
         if (this.closed || item.done) return
         try {
-          const made = await this.drive(this.plan(text, writer, item.at, join(this.opts.dir, TEXT.background)))
+          const made = await this.drive(this.plan(asked, writer, item.at, join(this.opts.dir, TEXT.background)))
           if (made !== null) await this.upkeep()
         } finally {
           item.done = true
@@ -266,21 +292,46 @@ export class WorkspaceHistory {
   }
 
   /**
-   * Commit `text` as `writer` now, holding the process: at quit and at a
-   * switch, and for an outside edit settled then. A background commit still
-   * running is left to lose its race.
+   * Commit the files that changed as `writer` now, holding the process: at
+   * quit and at a switch, and for an outside edit settled then. A background
+   * commit still running is left to lose its race.
    */
-  recordSync(text: string, writer: HistoryWriter, at = this.now()): void {
+  recordSync(changes: FolderChanges, writer: HistoryWriter, at = this.now()): void {
     if (this.closed) return
     // What was asked before goes first.
     this.drainSync()
-    this.commitSync(text, writer, at)
+    this.commitSync({ changes }, writer, at)
   }
 
-  private commitSync(text: string, writer: HistoryWriter, at: number): void {
+  /**
+   * At an open: what Aleph last wrote, when HEAD lacks it (a crash before
+   * its commit), committed now, holding the process. `blobs` names each
+   * file the index recorded; `read` gives the texts of the files HEAD holds
+   * otherwise.
+   */
+  catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void {
+    if (this.closed || blobs.size === 0) return
+    let tree: Tree
+    try {
+      const head = this.git.runSync(['for-each-ref', '--format=%(objectname)', BRANCH]).trim()
+      tree = head === '' ? new Map() : parseTree(this.git.runSync(['ls-tree', '-r', '-z', head]))
+    } catch (err) {
+      console.error('[history] HEAD could not be read; the files are not checked against it:', err)
+      return
+    }
+    const differ = [...blobs].filter(([path, blob]) => tree.get(path) !== blob).map(([path]) => path)
+    const gone = [...tree.keys()].filter(path => !blobs.has(path))
+    if (differ.length === 0 && gone.length === 0) return
+    const texts = read(differ)
+    const changes = new Map<string, string | null>([...texts, ...gone.map(path => [path, null] as const)])
+    if (tree.size === 0) this.commitSync({ all: texts }, 'aleph', this.now())
+    else this.commitSync({ changes }, 'aleph', this.now())
+  }
+
+  private commitSync(asked: Asked, writer: HistoryWriter, at: number): void {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        this.driveSync(this.plan(text, writer, at, join(this.opts.dir, TEXT.close)))
+        this.driveSync(this.plan(asked, writer, at, join(this.opts.dir, TEXT.close)))
         return
       } catch (err) {
         // A background commit moved the branch first: plan again from it.
@@ -294,8 +345,8 @@ export class WorkspaceHistory {
   flushSync(): void {
     if (this.closed) return
     this.drainSync()
-    const text = this.takePending()
-    if (text !== null) this.commitSync(text, 'aleph', this.now())
+    const changes = this.takePending()
+    if (changes !== null) this.commitSync({ changes }, 'aleph', this.now())
   }
 
   /** Write the folder's bundle in the background, after the commits asked for so far. */
@@ -345,7 +396,7 @@ export class WorkspaceHistory {
     for (const item of waiting) {
       if (item.done) continue
       item.done = true
-      this.commitSync(item.text, item.writer, item.at)
+      this.commitSync(item.asked, item.writer, item.at)
     }
   }
 
@@ -392,15 +443,16 @@ export class WorkspaceHistory {
     return this.rootPromise
   }
 
-  /** The file's text at `commit`. */
+  /** The folder's files at `commit`, by their paths. */
+  async filesAt(commit: string): Promise<Map<string, string>> {
+    const tree = parseTree(await this.git.run(['ls-tree', '-r', '-z', commit]))
+    const texts = parseBatch(await this.git.run(['cat-file', '--batch'], `${[...tree.values()].join('\n')}\n`))
+    return new Map([...tree].map(([path, blob]) => [path, texts.get(blob) ?? '']))
+  }
+
+  /** The one text a load of the files at `commit` reads (`joinFolder`). */
   async textAt(commit: string): Promise<string> {
-    return this.git.run(['cat-file', 'blob', `${commit}:${this.opts.fileName}`]).catch(async () => {
-      // A version from before the file was renamed holds it under its old name.
-      const tree = await this.git.run(['ls-tree', commit])
-      const blob = /blob ([0-9a-f]{40})\t/.exec(tree)?.[1]
-      if (blob === undefined) throw new Error(`no file in ${commit}`)
-      return this.git.run(['cat-file', 'blob', blob])
-    })
+    return joinFolder(await this.filesAt(commit)).text
   }
 
   /** The version before `commit`, or null for the first. */
@@ -414,63 +466,127 @@ export class WorkspaceHistory {
     return this.chain
   }
 
-  private takePending(): string | null {
-    const text = this.pending
+  private takePending(): Map<string, string | null> | null {
+    const changes = this.pending
     this.pending = null
     this.pendingSince = null
-    return text
+    return changes
   }
 
   /**
    * One commit, as the git commands it takes. Driven in the background or
-   * holding the process; the answers are git's output. Returns null when the
-   * text is HEAD's already.
+   * holding the process; the answers are git's output. Returns null when
+   * every file's blob is HEAD's already.
    *
-   * git reads the text from `textFile`. Fed through a pipe, it waited on the
-   * event loop for each chunk, behind the snapshot's queries: 147 s at
-   * 100,000 blocks for git's 0.4 s (E1, docs/efficiency-audit.md).
+   * git reads each text from a file in `textDir`. Fed through a pipe, a
+   * text waited on the event loop for each chunk, behind the snapshot's
+   * queries: 147 s at 100,000 blocks for git's 0.4 s (E1,
+   * docs/efficiency-audit.md).
    */
-  private *plan(text: string, writer: HistoryWriter, at: number, textFile: string): Generator<GitCall, Committed | null, string> {
-    // The blob's id, worked out here: a text HEAD holds already, as at every
-    // open, is neither written nor handed to git.
-    const id = blobId(text)
+  private *plan(asked: Asked, writer: HistoryWriter, at: number, textDir: string): Generator<GitCall, Committed | null, string> {
     const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
-    let before: Sections | null = null
-    let headBlob: string | undefined
-    if (head !== '') {
-      if (this.head?.commit === head) {
-        headBlob = this.head.blob
-        if (headBlob === id) return null
-        before = this.head.scan
-      } else {
-        const listing = yield { args: ['ls-tree', head] }
-        headBlob = /blob ([0-9a-f]{40})\t/.exec(listing)?.[1]
-        if (headBlob === id) {
-          this.head = { commit: head, blob: id, scan: scanSections(text) }
-          return null
-        }
-        before = scanSections(headBlob === undefined ? '' : yield { args: ['cat-file', 'blob', headBlob] })
+    let before: Tree = new Map()
+    if (head !== '') before = this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
+    // The texts this commit writes: each whose blob HEAD lacks.
+    const texts = new Map<string, string>()
+    const after: Tree = new Map('all' in asked ? [] : before)
+    for (const [path, text] of 'all' in asked ? asked.all : asked.changes) {
+      if (text === null) {
+        after.delete(path)
+        continue
+      }
+      const blob = blobId(text)
+      after.set(path, blob)
+      if (before.get(path) !== blob) texts.set(path, text)
+    }
+    if (sameTree(before, after)) {
+      this.head = { commit: head, tree: before }
+      return null
+    }
+    // The new blobs, in one call.
+    if (texts.size > 0) {
+      mkdirSync(textDir, { recursive: true })
+      const files = [...texts.keys()].map((_, i) => join(textDir, `${i}.org`))
+      try {
+        ;[...texts.values()].forEach((text, i) => writeFileSync(files[i]!, text))
+        yield { args: ['hash-object', '-w', '--no-filters', '--', ...files] }
+      } finally {
+        rmSync(textDir, { recursive: true, force: true })
       }
     }
-    writeFileSync(textFile, text)
-    let blob: string
-    try {
-      blob = (yield { args: ['hash-object', '-w', '--no-filters', '--', textFile] }).trim()
-    } finally {
-      rmSync(textFile, { force: true })
+    // The trees: each folder's, then the root's.
+    const root = new Map<string, string>()
+    const folders = new Map<string, Map<string, string>>()
+    for (const [path, blob] of after) {
+      const slash = path.indexOf('/')
+      if (slash === -1) root.set(path, `100644 blob ${blob}\t${path}`)
+      else {
+        const folder = path.slice(0, slash)
+        let entries = folders.get(folder)
+        if (entries === undefined) folders.set(folder, (entries = new Map()))
+        entries.set(path.slice(slash + 1), `100644 blob ${blob}\t${path.slice(slash + 1)}`)
+      }
     }
-    if (blob === headBlob) return null
-    const after = scanSections(text)
-    const changes = before === null ? { blocks: new Set<string>(), pages: new Set<string>() } : changedSections(before, after)
-    const tree = (yield { args: ['mktree'], input: `100644 blob ${blob}\t${this.opts.fileName}\n` }).trim()
-    const msg = message(writer, this.opts.build, head === '', changes.blocks, changes.pages)
+    for (const [folder, entries] of folders) {
+      const tree = (yield { args: ['mktree'], input: `${[...entries.values()].join('\n')}\n` }).trim()
+      root.set(folder, `040000 tree ${tree}\t${folder}`)
+    }
+    const tree = (yield { args: ['mktree'], input: `${[...root.values()].join('\n')}\n` }).trim()
+    // What changed, file by file, read from the texts before and after.
+    const blocks = new Set<string>()
+    const pages = new Set<string>()
+    if (head !== '') {
+      const changed = [...new Set([...before.keys(), ...after.keys()])].filter(path => before.get(path) !== after.get(path))
+      const old = changed.filter(path => before.has(path))
+      const was = old.length === 0 ? new Map<string, string>() : parseBatch(yield { args: ['cat-file', '--batch'], input: `${old.map(p => before.get(p)).join('\n')}\n` })
+      for (const path of changed) {
+        const parent = path.startsWith(`${LIBRARY_DIR}/`) ? LIBRARY_BLOCK_ID : ''
+        const a = scanFile(before.has(path) ? (was.get(before.get(path)!) ?? '') : '', parent)
+        const b = scanFile(texts.get(path) ?? '', parent)
+        const c = changedSections(a.sections, b.sections)
+        for (const id of c.blocks) blocks.add(id)
+        for (const id of c.pages) pages.add(id)
+        if (c.blocks.size === 0 && c.pages.size === 0) continue
+        // Above the file's node, the nodes of the files above it.
+        const node = b.node !== '' ? b.node : a.node
+        if (node !== '') pages.add(node)
+        for (const id of yield* this.above(path, after, texts)) pages.add(id)
+      }
+      pages.delete('')
+    }
+    const msg = message(writer, this.opts.build, head === '', blocks, pages)
     const commit = (
       yield { args: ['commit-tree', tree, ...(head === '' ? [] : ['-p', head]), '-F', '-'], input: msg, date: at }
     ).trim()
     yield { args: ['update-ref', BRANCH, commit, head === '' ? NO_COMMIT : head] }
-    const done = { commit, blob, scan: after }
+    const done = { commit, tree: after }
     this.head = done
     return done
+  }
+
+  /** The node of each blob read for it, by the blob: a month's year, found from its file. */
+  private readonly nodes = new Map<string, string>()
+
+  /**
+   * The nodes above the file at `path`'s own, by the layout: Root above an
+   * anchor's, the Calendar above a year's, and a month's year, read from its
+   * file in the tree.
+   */
+  private *above(path: string, tree: Tree, texts: ReadonlyMap<string, string>): Generator<GitCall, string[], string> {
+    if (!path.includes('/')) return [ROOT_BLOCK_ID]
+    if (path.startsWith(`${LIBRARY_DIR}/`)) return [ROOT_BLOCK_ID]
+    const month = /^calendar\/(\d{4})-\d{2}\.org$/u.exec(path)
+    if (month === null) return [DAYS_BLOCK_ID, ROOT_BLOCK_ID]
+    const yearPath = `${CALENDAR_DIR}/${month[1]}.org`
+    const blob = tree.get(yearPath)
+    if (blob === undefined) return [DAYS_BLOCK_ID, ROOT_BLOCK_ID]
+    let year = this.nodes.get(blob)
+    if (year === undefined) {
+      const text = texts.get(yearPath) ?? (yield { args: ['cat-file', 'blob', blob] })
+      year = scanFile(text, '').node
+      this.nodes.set(blob, year)
+    }
+    return [year, DAYS_BLOCK_ID, ROOT_BLOCK_ID]
   }
 
   /**
@@ -650,4 +766,38 @@ function moveInto(from: string, to: string): void {
       rmSync(copy, { force: true })
     }
   }
+}
+
+/** `ls-tree -r -z`'s listing as each file's blob, by its path. */
+function parseTree(out: string): Tree {
+  const tree: Tree = new Map()
+  for (const entry of out.split('\0')) {
+    const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/su.exec(entry)
+    if (m !== null) tree.set(m[2]!, m[1]!)
+  }
+  return tree
+}
+
+/** `cat-file --batch`'s answer as each blob's text, by its id: each header names its size in bytes. */
+function parseBatch(out: string): Map<string, string> {
+  const bytes = Buffer.from(out, 'utf8')
+  const texts = new Map<string, string>()
+  let at = 0
+  while (at < bytes.length) {
+    const eol = bytes.indexOf(10, at)
+    if (eol === -1) break
+    const [id, type, size] = bytes.toString('utf8', at, eol).split(' ')
+    at = eol + 1
+    if (type !== 'blob' || size === undefined) continue
+    const end = at + Number(size)
+    texts.set(id!, bytes.toString('utf8', at, end))
+    at = end + 1
+  }
+  return texts
+}
+
+function sameTree(a: Tree, b: Tree): boolean {
+  if (a.size !== b.size) return false
+  for (const [path, blob] of a) if (b.get(path) !== blob) return false
+  return true
 }

@@ -19,7 +19,7 @@ import { getBlockReferences } from '../services/placements.js'
 import { executeSearchQuery } from '../services/search.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
-import { serializeWorkspace } from './sync.js'
+import { renderFolder, serializeWorkspace } from './sync.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -128,7 +128,7 @@ describe('a pick', () => {
       writer.install()
       try {
         writer.render()
-        const check = (label: string) => expect(writer.render().text, label).toBe(serializeWorkspace(ctx.db))
+        const check = (label: string) => expect(writer.render().files, label).toEqual(renderFolder(ctx.db).files)
         setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-10-08T22:00/2026-10-09T01:00')
         check('a range across midnight')
         setDatePropertyValue(ctx, valueOf(ctx, CALL).id, '2026-10-09T09:00')
@@ -159,7 +159,7 @@ describe('a repeat set in Aleph (DT4)', () => {
       writer.install()
       try {
         writer.render()
-        const check = (label: string) => expect(writer.render().text, label).toBe(serializeWorkspace(ctx.db))
+        const check = (label: string) => expect(writer.render().files, label).toEqual(renderFolder(ctx.db).files)
         const meeting = valueOf(ctx, MEETING)
         expect(meeting.repeat).toBeUndefined()
         expect(valueOf(ctx, CALL).repeat).toBe('+1w')

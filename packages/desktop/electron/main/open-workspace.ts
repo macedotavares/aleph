@@ -1,29 +1,38 @@
-// Opening a workspace: its index, caught up with its org file (P1,
-// docs/plans/p1-index-outlives-launch.md).
+// Opening a workspace: its index, caught up with its folder of org files
+// (P1, docs/plans/p1-index-outlives-launch.md; by file since EA12a,
+// docs/plans/ea12-the-folder-of-org-files.md).
 //
-// The index records the text Aleph last wrote to the file
-// (`org-file-state.ts`). When the file still holds that text, and a load of
-// this build's version built the index (`org-sync/load-version.ts`, EA11),
-// the index already says everything the file says: it opens as it is, with
-// no load and no write. Otherwise it is rebuilt from the
-// file, into a fresh index that then takes the old one's name.
+// The index records what Aleph last wrote to each file (`org-file-state.ts`).
+// The open lists the folder's files with their sizes and times: when every
+// one is as recorded, and a load of this build's version built the index
+// (`org-sync/load-version.ts`, EA11), the index already says everything the
+// files say, and it opens as it is, with no file read and no write. A file
+// whose size or time differs is read, and one whose text still has its
+// recorded blob is no change. Otherwise the index takes the files by heading
+// (EA11), from what Aleph last wrote to each (`LastWritten`) to the files as
+// found, or is rebuilt from them, into a fresh index that then takes the old
+// one's name.
 //
-// An index that won't open is rebuilt. A file that won't load is left alone:
+// An index that won't open is rebuilt. Files that won't load are left alone:
 // nothing is written after a failed load, because writing an index that does
-// not hold the file would replace the user's notes. The old index stays as it
-// was, too.
+// not hold the files would replace the user's notes. The old index stays as
+// it was, too.
 //
-// What a load of the org file can't rebuild has a copy in the workspace
-// folder's `.aleph/`: graph positions and image widths (V2,
+// A write of several files that stopped between its renames is finished
+// first (`workspace-folder.ts`).
+//
+// What a load of the files can't rebuild has a copy in the workspace folder's
+// `.aleph/`: graph positions and image widths (V2,
 // docs/plans/v2-self-contained-workspace.md), reconciled by the rules in
 // `workspace-files.ts`, a kept index in place, a rebuild by seeding the
 // result before its load; and the trash, as Org in `trash.org`, which a
-// rebuild loads with the org file (EA4, `workspace-trash.ts`).
+// rebuild loads with the org files (EA4, `workspace-trash.ts`).
 
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
-import { existsSync, readFileSync, renameSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, renameSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { joinFolder, namedByLayout } from '@aleph/org'
 import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import {
   compactUnwritten,
@@ -33,11 +42,18 @@ import {
   settleSearchQueries,
   settleTrails,
 } from './org-sync/compact.js'
-import { renderWorkspace, serializeWorkspace, writeOrgText } from './org-sync/sync.js'
+import { renderFolder } from './org-sync/sync.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
-import { hashText, leftOut, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
+import {
+  blobId,
+  leftOut,
+  readOrgFileRecords,
+  readOrgFileState,
+  recordOrgFiles,
+  unwrittenBlocks,
+} from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
 import {
   forgetFile,
@@ -59,13 +75,27 @@ import {
   unwrittenBeside,
   writeTrashFile,
 } from './workspace-trash.js'
+import {
+  LastWritten,
+  changedFiles,
+  finishOrgWrite,
+  lastWrittenDir,
+  listOrgFiles,
+  orgWriteStaging,
+  readOrgTexts,
+  recordOf,
+  withChanges,
+  writeOrgFiles,
+  type FolderChanges,
+  type FolderTexts,
+} from './workspace-folder.js'
 
 /**
  * How the open went. `kept`: the index as it was. `recovered`: the open
- * wrote the index to the file, because it held an edit the file lacked
- * (Aleph stopped before its last write). `reloaded`: the index took the file
- * changed while Aleph was closed by heading (EA11). `rebuilt`: the index was
- * built again from the file.
+ * wrote the index to the files, because it held an edit the files lacked
+ * (Aleph stopped before its last write). `reloaded`: the index took the
+ * files changed while Aleph was closed by heading (EA11). `rebuilt`: the
+ * index was built again from the files.
  */
 export type LaunchPath = 'kept' | 'recovered' | 'reloaded' | 'rebuilt'
 
@@ -81,15 +111,17 @@ export type OpenedWorkspace =
        * (EA11, §2). Its saves record this one until then.
        */
       builtBy?: string
+      /** The files the layout doesn't name, which the load leaves out (`joinFolder`). */
+      leftOut: string[]
     }
   | { ok: false; error: unknown }
 
 export interface OpenOptions {
-  /** Load the org file's text, and the trash file's (EA4). */
+  /** Load the folder's files, joined (`joinFolder`), and the trash file's text (EA4). */
   load: (db: Database, content: string, trash: string) => void
   /**
    * Bring an index from the files it holds to others, by heading (EA11,
-   * `org-sync/reload.ts`): a file changed while Aleph was closed. Without it,
+   * `org-sync/reload.ts`): files changed while Aleph was closed. Without it,
    * the index is built again.
    */
   reload?: (db: Database, before: { text: string; trash: string }, after: { text: string; trash: string }) => { ok: boolean }
@@ -104,57 +136,57 @@ export interface OpenOptions {
    */
   behind?: boolean
   /**
-   * The text to load in place of the file's: a reload's merge of the file
-   * with what Aleph held unsaved (LR1, docs/plans/live-reload.md). The file
-   * is written only once it has loaded.
+   * The text to load in place of the files' joined: a reload's merge of the
+   * files with what Aleph held unsaved (LR1, docs/plans/live-reload.md). The
+   * files are written only once it has loaded.
    */
   content?: string
   /** The trash file's text to load in place of the folder's: a reload's, with the session's trash (EA4). */
   trash?: string
   /**
-   * The workspace's history (H1, docs/plans/history.md): the file as found is
-   * committed before the open writes it, and after an edit made outside
-   * Aleph, Aleph's version first when the index held one the file lacks.
+   * The workspace's history (H1, docs/plans/history.md): Aleph's last write
+   * is committed when it lacks it, then the files as found, before the open
+   * writes them; after an edit made outside Aleph, Aleph's version first when
+   * the index held one the files lack.
    */
   history?: {
-    record(text: string, writer: HistoryWriter): void
+    record(changes: FolderChanges, writer: HistoryWriter): void
+    recordAll(files: FolderTexts, writer: HistoryWriter): void
+    catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void
     /** Its last version came from the folder's bundle (V2): it was written elsewhere. */
     readonly fromBundle?: boolean
   }
   now?: () => number
 }
 
-/** Open the index in `dir` for the org file at `orgPath`. */
-export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptions): OpenedWorkspace {
+/** Open the index in `dir` for the workspace folder `folder`. */
+export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOptions): OpenedWorkspace {
   const start = performance.now()
   const now = opts.now ?? Date.now
+  const staging = orgWriteStaging(dir)
+  const copies = new LastWritten(lastWrittenDir(dir))
+  let left: string[] = []
   const done = (db: Database, path: LaunchPath, builtBy?: string): OpenedWorkspace => ({
     ok: true,
     db,
     path,
     ms: Math.round(performance.now() - start),
     ...(builtBy === undefined ? {} : { builtBy }),
+    leftOut: left,
   })
 
-  let content: string
+  let listing: ReturnType<typeof listOrgFiles>
   try {
-    content = opts.content ?? readFileSync(orgPath, 'utf8')
+    // A save of several files cut short lands first.
+    if (finishOrgWrite(folder, staging)) console.log('[startup] a save of several files was cut short; its renames are finished')
+    listing = listOrgFiles(folder)
   } catch (error) {
     return { ok: false, error }
   }
+  left = [...listing.keys()].filter(p => !namedByLayout(p)).sort()
   // The folder's copies, read once for the open's rules (V2), and its trash (EA4).
-  const folder = dirname(orgPath)
-  const copies = readCopies(folder, now())
+  const settled = readCopies(folder, now())
   let trashFile = readTrashFile(folder)
-
-  // The file as found goes into the history once, before anything writes it.
-  const found = content
-  let recorded = false
-  const recordFound = (writer: HistoryWriter) => {
-    if (recorded) return
-    recorded = true
-    opts.history?.record(found, writer)
-  }
 
   let kept: Database | null = null
   // An index at a version this build doesn't read is rebuilt, with what a
@@ -165,7 +197,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
       kept = openDatabase(dir)
     } catch (err) {
       if (err instanceof IndexVersionMismatch) {
-        console.info(`[startup] ${err.message}; building it again from the file`)
+        console.info(`[startup] ${err.message}; building it again from the files`)
         stale = readStaleLocalState(join(dir, DB_FILENAME))
       } else {
         console.error('[startup] the index failed to open; building it again:', err)
@@ -174,34 +206,46 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
     }
   }
 
-  if (kept !== null && opts.rebuild !== true) {
+  if (kept !== null && opts.rebuild !== true && opts.content === undefined) {
     try {
       let state = readOrgFileState(kept)
-      let matches = state !== null && state.sha256 === hashText(content)
+      const records = readOrgFileRecords(kept)
+      // The files whose text differs from what the index recorded, read.
+      const changed = changedFiles(folder, records, namedByLayout, listing)
+      // What Aleph last wrote to each file, kept beside the index: a file
+      // still as Aleph wrote it gives its copy when the copy is missing.
+      for (const path of records.keys()) if (!changed.has(path) && !copies.has(path)) copies.copyFrom(folder, path)
+      // The history has Aleph's last write before anything after it.
+      opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), paths => copies.readAll(paths))
+      let matches = state !== null && records.size > 0 && changed.size === 0
       let path: LaunchPath = 'kept'
       // Another version of the load built it: it serves, when the caller
       // rebuilds behind the window, and what the open writes says so.
       const serves = state !== null && (state.loadVersion === opts.loadVersion || opts.behind === true)
       const version = state?.loadVersion ?? opts.loadVersion
-      if (state !== null && !matches) {
-        // The file changed outside Aleph since Aleph last wrote it, while
-        // Aleph was closed: it loads, and the history keeps it as an edit
-        // made outside (LR1, Miguel's answer of 2026-10-19). An index holding an
-        // edit the file lacks (Aleph stopped within a second of it) has its
-        // version kept in the history first: the merge a running Aleph makes
-        // needs the text Aleph last wrote, which the index keeps only as a
-        // hash.
-        if (state.dirty) opts.history?.record(serializeWorkspace(kept), 'aleph')
-        recordFound('outside')
-        // A clean index this load built takes it by heading (EA11): from what
-        // it holds, rendered, to the files, and writes back what the passes
-        // changed. Otherwise it is built again, below.
+      if (state !== null && records.size > 0 && !matches) {
+        // The files changed outside Aleph since Aleph last wrote them, while
+        // Aleph was closed: they load, and the history keeps them as an edit
+        // made outside (LR1, Miguel's answer of 2026-10-19). An index holding
+        // an edit the files lack (Aleph stopped within a second of it) has its
+        // version kept in the history first.
+        if (state.dirty) {
+          const held = renderFolder(kept).files
+          const ours = new Map<string, string | null>([...held].filter(([p, text]) => records.get(p)?.blob !== blobId(text)))
+          for (const p of records.keys()) if (!held.has(p)) ours.set(p, null)
+          opts.history?.record(ours, 'aleph')
+        }
+        opts.history?.record(changed, 'outside')
+        // A clean index this load built takes them by heading (EA11): from
+        // what Aleph last wrote, which it holds, to the files, and writes back
+        // what the passes changed. Otherwise it is built again, below.
         if (opts.reload !== undefined && !state.dirty && serves) {
-          const held = renderWorkspace(kept)
-          const before = { text: held.text, trash: renderTrash(kept, held.written).text }
+          const last = copies.readAll(records.keys())
+          const found = withChanges(last, changed)
+          const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
           const trash = trashToLoad(trashFile, trashRecord(kept), () => ownTrash(kept!))
-          if (opts.reload(kept, before, { text: content, trash }).ok) {
-            content = writeWorkspaceFiles(kept, orgPath, version, now(), folder, trashFile)
+          if (opts.reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
+            writeWorkspaceFiles(kept, folder, dir, version, now(), found, true, trashFile)
             trashFile = readTrashFile(folder)
             state = readOrgFileState(kept)
             matches = true
@@ -209,12 +253,11 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
           }
         }
       }
-      recordFound('aleph')
       if (state !== null && matches) {
-        // The index holds an edit the file lacks, and nothing else has
-        // written the file since Aleph did: writing the index loses nothing.
+        // The index holds an edit the files lack, and nothing else has
+        // written them since Aleph did: writing the index loses nothing.
         if (state.dirty) {
-          content = writeWorkspaceFiles(kept, orgPath, version, now(), folder)
+          writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false)
           trashFile = readTrashFile(folder)
           path = 'recovered'
         }
@@ -223,7 +266,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
         // entries. A row naming a definition or a tag in the trash is one no
         // load keeps: the index is rebuilt, once.
         if (serves && trashFileStands(trashRecord(kept), trashFile) && !namesTrashedSchema(kept)) {
-          // A year, month or day the file leaves out stays, with its id: a
+          // A year, month or day the files leave out stays, with its id: a
           // page, an undo step or Recent may name it (`keepCalendarBlocks`).
           const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
           if (!needsRebuild(kept, unwritten)) {
@@ -231,7 +274,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             settleTrails(kept)
             settleSearchQueries(kept)
             if (compactUnwritten(kept, unwritten, now()).length > 0) {
-              content = writeWorkspaceFiles(kept, orgPath, version, now(), folder)
+              writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false)
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
@@ -241,24 +284,31 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             // again from the index; its record says nothing of it now.
             if (trashFile.kind !== 'text') {
               forgetFile(kept, TRASH_FILE)
-              if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderWorkspace(kept).written), now())
+              if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), now())
             }
             // The folder's copies, reconciled in place.
-            reconcileKept(kept, copies)
-            settleCopies(kept, folder, copies, now())
+            reconcileKept(kept, settled)
+            settleCopies(kept, folder, settled, now())
             return done(kept, path, version === opts.loadVersion ? undefined : version)
           }
         }
       }
     } catch (err) {
-      console.error('[startup] the index failed to catch up with the file; building it again:', err)
+      console.error('[startup] the index failed to catch up with the files; building it again:', err)
     }
   }
 
+  // Every file is read: a rebuild loads them all.
+  let found: Map<string, string>
+  try {
+    found = readOrgTexts(folder, [...listing.keys()].filter(namedByLayout))
+  } catch (error) {
+    return { ok: false, error }
+  }
   // A history read in from the folder's bundle holds no word of what Aleph
-  // last wrote here: a file that differs from its last version changed
+  // last wrote here: files that differ from its last version changed
   // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md).
-  recordFound(opts.history?.fromBundle === true ? 'outside' : 'aleph')
+  opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
   const local = (kept === null ? stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   // The trash the rebuild loads, read off the old index before it closes
   // when it is to join another writer's file, or stand for a missing one.
@@ -271,25 +321,30 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
 
   let db: Database
   try {
-    db = rebuildInto(dir, content, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, copies) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, settled) })
   } catch (error) {
     return { ok: false, error }
   }
   // What the repair passes changed reaches the files, and the record starts.
   // A write that fails leaves no record, so the next open rebuilds again.
   try {
-    writeWorkspaceFiles(db, orgPath, opts.loadVersion, now(), folder, trashFile)
+    writeWorkspaceFiles(db, folder, dir, opts.loadVersion, now(), found, true, trashFile)
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
-  settleCopies(db, folder, copies, now())
+  settleCopies(db, folder, settled, now())
   return done(db, 'rebuilt')
+}
+
+/** The records as the blobs the folder holds, for `writeWorkspaceFiles` to compare. */
+function blobs(records: ReturnType<typeof readOrgFileRecords>): Map<string, { blob: string }> {
+  return new Map([...records].map(([path, r]) => [path, { blob: r.blob }]))
 }
 
 /** The trash of an index about to be rebuilt; an index that can't render it gives none. */
 function ownTrash(db: Database): ReturnType<typeof renderTrash> {
   try {
-    return renderTrash(db, renderWorkspace(db).written)
+    return renderTrash(db, renderFolder(db).written)
   } catch (err) {
     console.error('[startup] the old index’s trash could not be read; the folder’s stands:', err)
     return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), entries: [] }
@@ -297,27 +352,46 @@ function ownTrash(db: Database): ReturnType<typeof renderTrash> {
 }
 
 /**
- * Write the index to the org file, and its trash to the trash file first,
- * and record what each holds: the open's write, which a session's save
- * matches (`OrgWriter`, `TrashFile`). `found` is the trash file the open
- * read, which it may write over: the open loaded it.
+ * Write the index to the folder's files, and its trash to the trash file
+ * first, and record what each holds: the open's write, which a session's
+ * save matches (`OrgWriter`, `TrashFile`). `onDisk` is what the folder
+ * holds now, as texts the open read or as the blobs the index recorded:
+ * only a file whose text differs is written, and a file the layout names
+ * that the index no longer writes is removed. `whole` keeps every file's
+ * text as what Aleph last wrote (`LastWritten`); otherwise the files
+ * written. `found` is the trash file the open read, which it may write
+ * over: the open loaded it.
  */
 export function writeWorkspaceFiles(
   db: Database,
-  orgPath: string,
+  folder: string,
+  indexDir: string,
   loadVersion: string,
-  now: number = Date.now(),
-  folder: string = dirname(orgPath),
+  now: number,
+  onDisk: ReadonlyMap<string, string | { blob: string }>,
+  whole: boolean,
   found?: FoundText,
-): string {
-  const { text, written } = renderWorkspace(db)
+): void {
+  const { files, written } = renderFolder(db)
   const trash = renderTrash(db, written)
   if (!writeTrashFile(db, folder, trash, now, found?.kind === 'text' ? found.sha256 : undefined)) {
     console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph while it opened: left as it is, for the next open to join`)
   }
-  writeOrgText(orgPath, text)
-  recordOrgFile(db, text, written, loadVersion, now, unwrittenBeside(db, leftOut(db, written), trash))
-  return text
+  const blob = (v: string | { blob: string }) => (typeof v === 'string' ? blobId(v) : v.blob)
+  const changes = new Map<string, string | null>()
+  for (const [path, text] of files) {
+    const was = onDisk.get(path)
+    if (was === undefined || blob(was) !== blobId(text)) changes.set(path, text)
+  }
+  for (const path of onDisk.keys()) if (!files.has(path) && namedByLayout(path)) changes.set(path, null)
+  const { wrote, gone } = writeOrgFiles(folder, orgWriteStaging(indexDir), changes)
+  // Every file the index writes is recorded, the ones it left as they were too.
+  for (const [path, text] of files) if (!wrote.has(path)) wrote.set(path, recordOf(folder, path, text))
+  const stale = [...readOrgFileRecords(db).keys()].filter(path => !files.has(path))
+  recordOrgFiles(db, wrote, [...gone, ...stale], written, loadVersion, now, unwrittenBeside(db, leftOut(db, written), trash))
+  const copies = new LastWritten(lastWrittenDir(indexDir))
+  if (whole) copies.replaceAll(files)
+  else copies.write(changes)
 }
 
 /** What a load can't rebuild: the graph's node positions and image rows'

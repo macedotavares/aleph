@@ -1,9 +1,10 @@
 // Workspace resolution and the commands that change it.
 //
-// A workspace is a folder Aleph manages (docs/plans/workspace-vault.md):
-// one `.org` file at its root — the source of truth — plus whatever Aleph
-// puts beside it (`assets/`, and more as features need them). The folder is
-// the unit the user places, moves, backs up and syncs; every path here
+// A workspace is a folder Aleph manages (docs/plans/workspace-vault.md): its
+// org files — the source of truth, `home.org` at its root and the files the
+// layout names beside it (EA12a, docs/plans/ea12-the-folder-of-org-files.md)
+// — plus whatever Aleph puts beside them (`assets/`, `.aleph/`). The folder
+// is the unit the user places, moves, backs up and syncs; every path here
 // speaks folders.
 
 import { dialog, shell } from 'electron'
@@ -12,12 +13,12 @@ import { workspaceName } from '@aleph/shared'
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { HOME_FILE, splitText } from '@aleph/org'
 import { loadConfig, saveConfig } from './config.js'
 import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
@@ -27,25 +28,18 @@ import { seedWorkspaceSettings } from './workspace-settings.js'
 
 export type { WorkspaceStatus, WorkspaceStatusKind } from '@aleph/shared'
 
-/** The names of the `.org` files at the folder's root. */
-export function orgFilesIn(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true })
-    .filter(e => e.isFile() && e.name.toLowerCase().endsWith('.org'))
-    .map(e => e.name)
-    .sort()
+/** Whether `dir` is a workspace folder: one holding `home.org`. */
+function holdsHome(dir: string): boolean {
+  return statSync(join(dir, HOME_FILE), { throwIfNoEntry: false })?.isFile() === true
 }
 
 /**
- * The status opening `dir` as a workspace would get: `ready` with its one
- * root `.org` file, `missing` when the folder or the file is gone, or
- * `ambiguous` when the folder holds several — which only a change made
- * outside Aleph produces, since Aleph writes one.
+ * The status opening `dir` as a workspace would get: `ready` with its
+ * `home.org`, or `missing` when the folder or the file is gone.
  */
 export function statusForDir(dir: string): WorkspaceStatus {
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return { path: null, dir, status: 'missing' }
-  const files = orgFilesIn(dir)
-  if (files.length === 1) return { path: join(dir, files[0]!), dir, status: 'ready' }
-  return { path: null, dir, status: files.length === 0 ? 'missing' : 'ambiguous' }
+  if (!existsSync(dir) || !statSync(dir).isDirectory() || !holdsHome(dir)) return { path: null, dir, status: 'missing' }
+  return { path: join(dir, HOME_FILE), dir, status: 'ready' }
 }
 
 /**
@@ -142,15 +136,9 @@ export function openWorkspaceDir(
 ): void {
   if (!existsSync(dir)) throw AppError.invalidInput(`Path does not exist: ${dir}`)
   if (!statSync(dir).isDirectory()) throw AppError.invalidInput(`Not a folder: ${dir}`)
-  const files = orgFilesIn(dir)
-  if (files.length === 0) {
+  if (!holdsHome(dir)) {
     throw AppError.invalidInput(
-      'This folder holds no .org file. A workspace is a folder Aleph made — use "Create new workspace" to start one.',
-    )
-  }
-  if (files.length > 1) {
-    throw AppError.invalidInput(
-      `A workspace folder holds one .org file; this one has ${files.length} (${files.join(', ')}). Move the others out, or give each its own folder.`,
+      `This folder holds no ${HOME_FILE}. A workspace is a folder Aleph made — use "Create new workspace" to start one.`,
     )
   }
   startSettings(dir, from)
@@ -159,9 +147,9 @@ export function openWorkspaceDir(
 }
 
 /**
- * Create an empty workspace: the folder at `target`, with `<name>.org`
- * inside, named after it, and the settings of the workspace open now,
- * `from`, but its name and emoji.
+ * Create an empty workspace: the folder at `target`, with its `home.org`,
+ * and the settings of the workspace open now, `from`, but its name and
+ * emoji.
  */
 export function createWorkspace(
   appDataDir: string,
@@ -182,11 +170,15 @@ export function createWorkspace(
   if (existsSync(target)) throw AppError.invalidInput(`Already exists: ${target}`)
 
   // The first workspace on this Mac, the one the Welcome screen makes, starts
-  // with tips (`first-run.ts`). Any other starts empty. Either way the open
-  // seeds the anchors and writes the file whole.
+  // with tips (`first-run.ts`), cut into the folder's files. Any other starts
+  // with an empty `home.org`. Either way the open seeds the anchors and
+  // writes every file whole.
   const content = isFirstRun(appDataDir) ? firstRunOrg() : ''
   mkdirSync(target)
-  writeFileSync(join(target, `${workspaceName(name)}.org`), content, 'utf8')
+  for (const [path, text] of splitText(content)) {
+    mkdirSync(dirname(join(target, path)), { recursive: true })
+    writeFileSync(join(target, path), text, 'utf8')
+  }
   startSettings(target, from)
   recordWorkspace(appDataDir, target)
   switchTo(target)

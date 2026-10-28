@@ -83,7 +83,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, assertNotIntoCalendar, calendarBlockSql, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf } from './library-filing.js'
@@ -1578,42 +1578,9 @@ export function createBlock(
   // The Library files itself: new rows go to Home (./library-filing.ts).
   assertNotIntoLibrary(null, requestedParentId)
 
-  // Reject direct children under calendar-managed blocks.
-  // Only calendar commands (getOrCreateToday) may create year/month/day blocks.
-  // Users may only create children under day blocks.
-  if (requestedParentId !== null) {
-    if (requestedParentId === DAYS_BLOCK_ID) {
-      throw AppError.invalidInput(
-        'Cannot create blocks directly under Calendar. Use the calendar to navigate to a day.',
-      )
-    }
-    // Check if parent is a year or month block (child or grandchild of Calendar)
-    const isYear =
-      (scalar<number>(
-        db,
-        'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
-        [requestedParentId, DAYS_BLOCK_ID],
-      ) ?? 0) > 0
-    if (isYear) {
-      throw AppError.invalidInput(
-        'Cannot create blocks directly under a calendar year. Navigate to a specific day.',
-      )
-    }
-    // Check if parent is a month block (grandchild of Calendar)
-    const isMonth =
-      (scalar<number>(
-        db,
-        'SELECT COUNT(*) FROM placements p1 ' +
-          'JOIN placements p2 ON p2.block_id = p1.parent_id ' +
-          'WHERE p1.block_id = ? AND p2.parent_id = ?',
-        [requestedParentId, DAYS_BLOCK_ID],
-      ) ?? 0) > 0
-    if (isMonth) {
-      throw AppError.invalidInput(
-        'Cannot create blocks directly under a calendar month. Navigate to a specific day.',
-      )
-    }
-  }
+  // Only the calendar's commands (getOrCreateToday) make years, months and
+  // days: a row goes in a day.
+  assertNotIntoCalendar(db, requestedParentId)
 
   // A row created directly under a tag goes into its Template (C2,
   // ./tag-containers.ts): no row is typed on a tag.
@@ -1710,6 +1677,13 @@ export function updateBlock(
 ): Block {
   const { db } = ctx
   const now = at ?? nowMs()
+
+  // A year's, a month's or a day's heading is its date: the calendar names
+  // it, and the folder of org files writes each year and month in a file
+  // named for it (EA12a).
+  if (isCalendarBlock(db, id) && scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [id]) !== rawContent) {
+    throw AppError.invalidInput('A date’s heading is the calendar’s own.')
+  }
 
   // A code block's content is its code, as typed (C3): nothing in it is a
   // link, so nothing is canonicalised and no sole link is trimmed.

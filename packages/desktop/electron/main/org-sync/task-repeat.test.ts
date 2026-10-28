@@ -12,7 +12,7 @@ import type { Ctx } from '../services/context.js'
 import { undoRepeat } from '../services/task-repeat.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
-import { serializeWorkspace } from './sync.js'
+import { renderFolder, serializeWorkspace } from './sync.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const WEEKLY = 'fd000000-0000-4000-a000-000000000001'
@@ -79,7 +79,7 @@ describe('a tick on a repeating task', () => {
         writer.render()
         for (const id of [WEEKLY, CATCH_UP, WATER, MONTHLY, HOURLY]) {
           expect(setTaskState(ctx, id, 'done').repeat).not.toBeNull()
-          expect(writer.render().text, id).toBe(serializeWorkspace(ctx.db))
+          expect(writer.render().files, id).toEqual(renderFolder(ctx.db).files)
         }
       } finally {
         writer.uninstall()

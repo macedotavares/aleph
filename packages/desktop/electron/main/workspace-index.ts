@@ -2,11 +2,12 @@
 // docs/plans/p1-index-outlives-launch.md).
 //
 //   <userData>/workspaces/<key>/index.db       the index
-//   <userData>/workspaces/<key>/workspace.json the workspace folder and its org file, to trace a key
-//   <userData>/workspaces/<key>/unsaved-*.org  an index's edits a file changed under
+//   <userData>/workspaces/<key>/workspace.json the workspace folder, to trace a key
 //   <userData>/workspaces/<key>/last-open.json how the last open went: kept, recovered or rebuilt
+//   <userData>/workspaces/<key>/written/       what Aleph last wrote to each org file (EA12a)
+//   <userData>/workspaces/<key>/org-write/     a save of several files on its way (EA12a)
 //   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
-//   <userData>/workspaces/<key>/history.git    every version of the org file (H1, docs/plans/history.md),
+//   <userData>/workspaces/<key>/history.git    every version of the org files (H1, docs/plans/history.md),
 //                                              copied whole into the folder's `.aleph/history.bundle` (V2)
 //   <userData>/workspaces/<key>/capture-draft.json  quick capture's draft until it lands (docs/plans/capture-draft.md)
 //
@@ -32,17 +33,11 @@ export function workspaceKey(workspaceDir: string): string {
 }
 
 /** The workspace's index folder, made if it is new. */
-export function workspaceIndexDir(appDataDir: string, workspaceDir: string, orgPath: string): string {
+export function workspaceIndexDir(appDataDir: string, workspaceDir: string): string {
   const dir = join(appDataDir, WORKSPACES_DIR, workspaceKey(workspaceDir))
   mkdirSync(dir, { recursive: true })
   const note = join(dir, 'workspace.json')
-  if (!existsSync(note)) {
-    writeFileSync(
-      note,
-      `${JSON.stringify({ dir: canonicalPath(workspaceDir), path: canonicalPath(orgPath) }, null, 2)}\n`,
-      'utf8',
-    )
-  }
+  if (!existsSync(note)) writeFileSync(note, `${JSON.stringify({ dir: canonicalPath(workspaceDir) }, null, 2)}\n`, 'utf8')
   return dir
 }
 

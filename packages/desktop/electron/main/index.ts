@@ -452,7 +452,7 @@ void app.whenReady().then(() => {
     draftFile: () => {
       const open = session?.getStatus()
       if (open === undefined || open.status !== 'ready' || open.path === null) return null
-      return path.join(workspaceIndexDir(app.getPath('userData'), open.dir ?? open.path, open.path), 'capture-draft.json')
+      return path.join(workspaceIndexDir(app.getPath('userData'), open.dir ?? path.dirname(open.path)), 'capture-draft.json')
     },
     windowOptions: { webPreferences: WEB_PREFERENCES },
     load: loadRenderer,

@@ -1,11 +1,14 @@
-// Helpers for tests that read the org file Aleph writes, and compare two
-// indexes of it.
+// Helpers for tests that read the org files Aleph writes, and compare two
+// indexes of them.
 
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import { joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { parseOrgDate } from '@aleph/shared'
+import { readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
+import { listOrgFiles, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
 import { searchBlocks } from '../services/blocks.js'
 import { readCalendarBlocks } from '../services/calendar-blocks.js'
@@ -17,6 +20,47 @@ import { renderWorkspace, serializeWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
+
+/** `text`, one text in the writer's shape, written into `folder` as its files (EA12a). */
+export function writeFolderText(folder: string, text: string): void {
+  for (const [path, file] of splitText(text)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true })
+    writeFileSync(join(folder, path), file, 'utf8')
+  }
+}
+
+/**
+ * `text` as a load reads it once it is a folder (EA12a): cut into the files
+ * and joined again, Root's anchors in their files' order and Root made from
+ * Home's creation.
+ */
+export function throughFolder(text: string): string {
+  return joinFolder(splitText(text)).text
+}
+
+/** The one text a load of `folder` reads: its files, joined. */
+export function readFolderText(folder: string): string {
+  return joinFolder(readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))).text
+}
+
+/**
+ * A render's files saved into `folder` and recorded, as a session's save
+ * does: every file written, the ones the render left out removed. `indexDir`
+ * holds a save's staging.
+ */
+export function saveFolder(
+  db: Database,
+  folder: string,
+  indexDir: string,
+  out: { files: ReadonlyMap<string, string>; written: ReadonlySet<string>; unwritten?: readonly string[] },
+  loadVersion = 'b',
+  now = Date.now(),
+): void {
+  const changes = new Map<string, string | null>(out.files)
+  for (const path of readOrgFileRecords(db).keys()) if (!out.files.has(path)) changes.set(path, null)
+  const { wrote, gone } = writeOrgFiles(folder, orgWriteStaging(indexDir), changes)
+  recordOrgFiles(db, wrote, gone, out.written, loadVersion, now, out.unwritten)
+}
 
 /** Load `text` into a fresh index and write it back. */
 export function reserialize(text: string): string {
