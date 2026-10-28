@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { textInk } from './ink.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -71,7 +72,15 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     // The row's fields: Created reads the block's own time.
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
     await row.locator('.outline-item-bullet').first().click()
-    await expect(page.locator(`.property-field-system[data-field-property-id="${MADE}"]`)).toContainText('9 October')
+    const made = page.locator(`.property-field-system[data-field-property-id="${MADE}"]`)
+    await expect(made).toContainText('9 October')
+    // Read only, it stands on its name's baseline (your Inbox of 2026-10-27,
+    // "the date is too high": 2.33px above it). Read from the pixels.
+    const line = page.locator('.property-table-row', { has: made })
+    await page.waitForTimeout(300)
+    const name = await textInk(page, line.locator('.property-table-key'), 'criad')
+    const date = await textInk(page, made, '9')
+    expect(Math.abs(name.bottom - date.bottom), `the date ${(name.bottom - date.bottom).toFixed(2)}px above its name's baseline`).toBeLessThanOrEqual(0.75)
 
     // Undo takes the tag and the values its defaults wrote.
     await page.keyboard.press('Meta+z')

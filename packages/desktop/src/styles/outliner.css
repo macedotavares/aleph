@@ -6295,9 +6295,16 @@ button.day-heading-label:hover {
 
 /* A system field's value (FD4): the block's own time, read only, in the
    value column's text. */
+/* A time Aleph sets (Block created, Task done), read only: on the row's
+   line as the field's name beside it, the body line with the row's 2px
+   above and below. Inline, its padding moved nothing, and its baseline
+   stood 2.33px above the name's (measured from the pixels, 2026-10-28). */
 .property-field-system-time {
+  display: block;
   color: var(--ink-muted);
-  padding: 2px 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  padding: var(--space-1) 0;
 }
 
 /* A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
