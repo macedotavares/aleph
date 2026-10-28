@@ -930,7 +930,9 @@
   cursor: pointer;
 }
 
-.app-menu-item:hover,
+/* A row that opens nothing (the switcher's open workspace, a missing one)
+   keeps its look under the pointer, at the rule's weight. */
+.app-menu-item:hover:where(:not([aria-disabled='true'])),
 .crumb-menu .crumb:hover {
   background: var(--menu-hover);
 }
