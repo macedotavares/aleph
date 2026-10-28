@@ -163,11 +163,14 @@ ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
   }
 })
 
-// A field no tag gives any more keeps its value, its name marked with the
-// trash icon, which stands centred on the row's line with the field's bullet
-// (your note of 2026-10-28: it sat 4.75px above it). Read from the pixels.
-test("a deleted tag's field is marked by the trash icon, centred with its bullet", async () => {
-  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+// A field no tag gives any more keeps its value, the trash icon after its
+// name, centred on the row's line with the field's bullet, and its bullet and
+// name in the column of the other fields' (your note of 2026-10-28: the icon
+// stood 4.75px above the bullet, before it, and pushed the name 21px right;
+// your answer the same day: after the name). Read from the pixels.
+test("a deleted tag's field is marked after its name, on its line, its name in the fields' column", async () => {
+  // A second field, given by no tag, for the column.
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG.replace(':status: [[id:', ':notes: true\n:status: [[id:'))
   const { page } = ws
   try {
     await gotoSection(page, 'Tags')
@@ -176,12 +179,21 @@ test("a deleted tag's field is marked by the trash icon, centred with its bullet
     await page.waitForTimeout(900)
     await gotoSection(page, 'Library')
     await row(page, 'Write the thing').locator('.outline-item-bullet').first().dblclick()
-    const icon = page.locator('.property-table-key-trashed').first()
-    await expect(icon).toBeVisible()
+    const marked = page.locator('.property-table-row', { has: page.locator('.property-table-key-trashed') })
+    const other = page.locator('.property-table-row', { hasNot: page.locator('.property-table-key-trashed') }).first()
+    await expect(marked).toHaveCount(1)
     await page.waitForTimeout(400)
-    const bullet = page.locator('.property-table-key .outline-item-bullet').first()
-    const off = centreBelow(await elementInk(page, icon, 1), await elementInk(page, bullet, 1))
+    const bullet = await elementInk(page, marked.locator('.property-table-key .outline-item-bullet').first(), 1)
+    const icon = await elementInk(page, marked.locator('.property-table-key-trashed'), 1)
+    const name = await elementInk(page, marked.locator('.property-table-key .clone-pill').first(), 1)
+    const off = centreBelow(icon, bullet)
     expect(Math.abs(off), `the icon ${off.toFixed(2)}px below the bullet's middle`).toBeLessThanOrEqual(0.75)
+    // After the name, close to it.
+    expect(icon.left).toBeGreaterThan(name.right)
+    expect(icon.left - name.right).toBeLessThan(16)
+    // The name in the column of the other field's (their bullets' glyphs differ by type).
+    const nameStart = (r: typeof marked) => r.locator('.property-table-key .block-title-cell').first().evaluate((el) => el.getBoundingClientRect().left)
+    expect(Math.abs((await nameStart(marked)) - (await nameStart(other))), 'the names\' column').toBeLessThanOrEqual(0.75)
   } finally {
     await ws.close()
   }

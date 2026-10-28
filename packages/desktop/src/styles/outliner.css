@@ -4692,14 +4692,27 @@ span.file-chip-thumb {
   align-items: baseline;
 }
 
-/* Centred on the row's first line, as its bullet is: the row's text pad and
-   half its line, less half the 16px icon. A 1px nudge set it 4.75px above
-   the bullet (measured from the pixels, 2026-10-28; `e2e/ink.ts`). */
+/* After the field's name (your answer, 2026-10-28), centred on the row's
+   first line as its bullet is: the row's `--row-first-line-center` less half
+   the 16px icon. A 1px nudge at the cell's start set it 4.75px above the
+   bullet and pushed the name 21px out of its column (measured from the
+   pixels; `e2e/ink.ts`). */
 .property-table-key-trashed {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  margin-top: calc(var(--row-first-line-center, calc(var(--space-1) + var(--type-body-size) * var(--type-body-leading) / 2)) - 8px);
+  margin-left: var(--space-3);
   font-size: var(--type-body-size);
   line-height: var(--leading-none);
   color: var(--color-error-text);
-  margin-top: calc(var(--space-1) + var(--type-body-size) * var(--type-body-leading) / 2 - 8px);
+}
+
+/* The row the mark follows takes its name's width, so the mark stands after
+   the name; the row's own slot comes after its title cell, which stretches. */
+.property-table-key .outline-item-row:has(> .property-table-key-trashed) > .block-title-cell,
+.property-table-key .outline-item-row:has(> .property-table-key-trashed) > .block-title-cell > .pill-widget {
+  flex: 0 1 auto;
 }
 
 .property-table {

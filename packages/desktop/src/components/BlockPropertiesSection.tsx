@@ -182,16 +182,6 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                     className="property-table-key"
                     ref={(el) => { if (el) nameCells.current.set(p.id, el); else nameCells.current.delete(p.id) }}
                   >
-                    {p.source === 'trashed' && (
-                      <span
-                        className="property-table-key-trashed"
-                        role="img"
-                        aria-label="No tag gives this field any more"
-                        title="No tag gives this field any more"
-                      >
-                        <Icon name="delete" size={16} />
-                      </span>
-                    )}
                     {defBlock ? (
                       // Property name renders as the property-def block in
                       // read-only clone-pill mode — same bullet + chip + row
@@ -249,11 +239,17 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                           label: `Add to #${displayTagName(tag)} fields`,
                           onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },
                         }))}
+                        // After the name, so the bullets and names keep their
+                        // columns (your answer, 2026-10-28).
+                        rowExtrasAppend={p.source === 'trashed' ? <TrashedFieldMark /> : undefined}
                       /></HiddenRows>
                     ) : propertyId === null ? (
                       <AdhocKeyCell keyName={p.key} tags={tags} />
                     ) : (
-                      <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
+                      <span className="property-table-key-name">
+                        {formatPropertyName(p.key)}
+                        {p.source === 'trashed' && <TrashedFieldMark />}
+                      </span>
                     )}
                   </div>
                   <div
@@ -281,5 +277,19 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
           </div>}
       </CollapsibleBody>
     </div>
+  )
+}
+
+/** A field no tag of its row gives any more: a mark after its name. */
+function TrashedFieldMark() {
+  return (
+    <span
+      className="property-table-key-trashed"
+      role="img"
+      aria-label="No tag gives this field any more"
+      title="No tag gives this field any more"
+    >
+      <Icon name="delete" size={16} />
+    </span>
   )
 }
