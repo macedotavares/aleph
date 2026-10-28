@@ -88,3 +88,26 @@ export async function elementInk(page: Page, el: Locator, pad = 2): Promise<Ink>
 
 /** How far `a`'s middle stands below `b`'s, in CSS px. */
 export const centreBelow = (a: Ink, b: Ink): number => (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2
+
+/**
+ * The largest difference, in any channel of any pixel, between two
+ * screenshots of the same size: 0 to 255. A layer of its own (a mask, a
+ * filter) moves a pixel by a step or two, which no one sees.
+ */
+export async function pixelsDiffer(page: Page, a: Buffer, b: Buffer): Promise<number> {
+  return page.evaluate(async ([x, y]) => {
+    const decode = async (b64: string) => {
+      const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const g = canvas.getContext('2d')!
+      g.drawImage(bitmap, 0, 0)
+      return g.getImageData(0, 0, bitmap.width, bitmap.height).data
+    }
+    const [da, db] = [await decode(x), await decode(y)]
+    if (da.length !== db.length) return 255
+    let max = 0
+    for (let i = 0; i < da.length; i++) max = Math.max(max, Math.abs(da[i]! - db[i]!))
+    return max
+  }, [a.toString('base64'), b.toString('base64')] as const)
+}

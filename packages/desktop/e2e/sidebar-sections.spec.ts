@@ -8,6 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { inkIn, pixelsDiffer } from './ink.js'
 
 const STAMP = '[2026-10-16 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -113,7 +114,7 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
   }
 })
 
-test('the sections stay put while Pinned and Recent scroll under them', async () => {
+test('the sections stay put while Pinned and Recent scroll under them, their heads at the top', async () => {
   // Sixty pinned pages, more than the window holds.
   const ids = Array.from({ length: 60 }, (_, i) => `ss000000-0000-4000-b000-${String(i).padStart(12, '0')}`)
   const org = `* Root
@@ -137,6 +138,27 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
     expect((await home.boundingBox())!.y).toBe(before)
     // The whole sidebar never scrolls; its lists do.
     expect(await page.locator('.sidebar-sections').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+
+    // Pinned's head stays at the lists' top while its rows scroll, and they
+    // fade out before they reach it (D112).
+    const head = page.locator('.sidebar-lists .sidebar-section-head').first()
+    const listsTop = (await lists.boundingBox())!.y
+    expect(Math.abs((await head.boundingBox())!.y - listsTop)).toBeLessThanOrEqual(1)
+    // Its rows fade out before they reach it: none draws under the head.
+    const headBox = (await head.boundingBox())!
+    const under = await inkIn(page, { x: headBox.x + headBox.width * 0.55, y: headBox.y, width: headBox.width * 0.4, height: headBox.height })
+    expect(under, 'ink under the head, right of its title').toBeNull()
+    // At rest the first row draws whole: its ink as with no mask at all.
+    await lists.evaluate((el) => { el.scrollTop = 0 })
+    await page.waitForTimeout(200)
+    const first = page.locator('.sidebar-pinned-node').first()
+    const masked = await first.evaluate((el) => el.closest('.sidebar-section-body')!.getAnimations().length)
+    expect(masked).toBeGreaterThan(0)
+    const clip = (await first.boundingBox())!
+    const atRest = await page.screenshot({ clip })
+    await page.addStyleTag({ content: '.sidebar-lists .sidebar-section-body { mask-image: none !important; }' })
+    await page.waitForTimeout(200)
+    expect(await pixelsDiffer(page, atRest, await page.screenshot({ clip })), 'the first row at rest, against no mask').toBeLessThanOrEqual(4)
   } finally {
     await ws.close()
   }

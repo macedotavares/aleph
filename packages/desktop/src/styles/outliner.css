@@ -3847,9 +3847,15 @@ span.file-chip-thumb {
   gap: 1px;
 }
 
-/* The scrolling and its edge fades are `.overlay-scroll`'s (D87). The first
-   list's space above it stands outside the box, so rows scrolled under keep
-   it clear of the sections. */
+/* The scrolling and its bottom fade are `.overlay-scroll`'s (D87). Its top
+   fade would fade a stuck head too, so at the top the heads' band takes
+   its place (D112). The first list's space above it stands outside the
+   box, so rows scrolled under keep it clear of the sections. Both classes,
+   since primitives.css loads after this file. */
+.sidebar-lists.overlay-scroll {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-bottom)), transparent 100%);
+}
+
 .sidebar-lists {
   flex: 1;
   margin-top: 14px;
@@ -4036,6 +4042,46 @@ span.file-chip-thumb {
   font: inherit;
   text-align: left;
   cursor: default;
+}
+
+/* A list's head stays at the top of the lists while its rows scroll, and
+   the next list's head pushes it off, each sticking inside its own section
+   (D112). Its rows fade out before they reach it: each list's rows are
+   masked from their top down to the head's bottom edge, the cut following
+   the scroll (a view timeline over the rows, inset by the head), with a
+   `--space-6` fade under it, as the lists' bottom edge fades. A band of
+   glass under the head showed the rows through it: a blur inside the
+   sidebar's own glass doesn't reach them (2026-10-28). */
+.sidebar-lists {
+  /* The head: its 12px title on the body's leading, and 4px under it. */
+  --sidebar-head-height: calc(var(--type-caption-size) * var(--type-body-leading) + 4px);
+}
+
+.sidebar-lists .sidebar-section-stick {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+@property --rows-cut {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.sidebar-lists .sidebar-section-body {
+  view-timeline: --sidebar-rows block;
+  view-timeline-inset: var(--sidebar-head-height) 0;
+  /* The fade grows with the cut, so rows at rest under their head draw whole. */
+  mask-image: linear-gradient(to bottom, transparent var(--rows-cut), #000 calc(var(--rows-cut) + min(var(--rows-cut), var(--space-6))));
+  animation: sidebar-rows-cut linear both;
+  animation-timeline: --sidebar-rows;
+  animation-range: exit-crossing;
+}
+
+@keyframes sidebar-rows-cut {
+  from { --rows-cut: 0%; }
+  to { --rows-cut: 100%; }
 }
 
 .sidebar-section-title {

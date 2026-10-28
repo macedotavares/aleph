@@ -5,7 +5,9 @@ import { Icon } from './Icon.js'
 // A section of the sidebar under its main ones (Pinned, and what comes),
 // which folds: its title stays where it is, and a chevron at the head's
 // right shows under the pointer, as a Mac sidebar's (your answer,
-// 2026-10-16). Folded or open is a view state, kept on this Mac.
+// 2026-10-16). Folded or open is a view state, kept on this Mac. Its head
+// stays at the top of the lists while its rows scroll under it, on a band of
+// the window's glass once it is stuck (your Inbox, 2026-10-28; D112).
 
 const foldedKey = (id: string) => `aleph:sidebar-section-folded:${id}`
 
@@ -32,19 +34,21 @@ export function SidebarSection({ id, title, children }: { id: string; title: str
   }
   return (
     <div className="sidebar-section">
-      <button
-        type="button"
-        className="sidebar-section-head"
-        aria-expanded={!folded}
-        title={folded ? `Show ${title}` : `Hide ${title}`}
-        onClick={toggle}
-        onMouseDown={(e) => e.preventDefault()}
-      >
-        <span className="sidebar-section-title">{title}</span>
-        <span className="sidebar-section-chevron">
-          <Icon name={folded ? 'chevron_right' : 'chevron_down'} size={12} />
-        </span>
-      </button>
+      <div className="sidebar-section-stick">
+        <button
+          type="button"
+          className="sidebar-section-head"
+          aria-expanded={!folded}
+          title={folded ? `Show ${title}` : `Hide ${title}`}
+          onClick={toggle}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <span className="sidebar-section-title">{title}</span>
+          <span className="sidebar-section-chevron">
+            <Icon name={folded ? 'chevron_right' : 'chevron_down'} size={12} />
+          </span>
+        </button>
+      </div>
       {/* It folds on the disclosure's tween (motion rule 2), and folded, the
           rows stay mounted: mounted again they would read their state anew,
           and their bullets' halos came in late. */}
