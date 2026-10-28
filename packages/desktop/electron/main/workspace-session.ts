@@ -630,7 +630,6 @@ export function createWorkspaceSession(
         ours = full.written
       }
       const trash = trashForReload(ours)
-      const sections = changedSections(scanSections(base), scanSections(theirs))
       if (history !== null) {
         // Aleph's last save first, then the file as found.
         history.commitPending()
@@ -662,15 +661,16 @@ export function createWorkspaceSession(
         if (verifyingReloads) verifyReload()
         console.log(
           `[org] reloaded from the file by heading in ${Math.round(performance.now() - start)} ms` +
-            ` (${byHeading.headings} headings and ${byHeading.lists} lists written, ${sections.blocks.size} headings changed outside` +
+            ` (${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
             `${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
         )
-        onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts })
+        onReload({ changed: byHeading.changed, headings: byHeading.outside, conflicts })
         // The windows hear what the writes changed, as for any write.
         notifyGraphChanged()
         return 'reloaded'
       }
       console.error(`[org] the reload by heading refused the file (${byHeading.reason}); the index is built again`)
+      const sections = changedSections(scanSections(base), scanSections(theirs))
 
       // The index is built again from the text, beside the old one, which
       // must be closed first; a text that won't load leaves it as it was.

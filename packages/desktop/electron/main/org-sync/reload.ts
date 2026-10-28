@@ -85,6 +85,10 @@ export type Reloaded =
       headings: number
       /** Parents whose places were written again. */
       lists: number
+      /** The blocks whose own rows were written, came or went: the editors showing one take its text. */
+      changed: string[]
+      /** The headings that read differently in the text: what the toast counts. */
+      outside: number
     }
   | { ok: false; reason: string }
 
@@ -276,6 +280,9 @@ export function reloadByHeading(
   for (const [parent, entries] of a.lists) if (b.lists.get(parent) !== entries) lists.add(parent)
   for (const parent of b.lists.keys()) if (!a.lists.has(parent)) lists.add(parent)
 
+  // What the text changed itself, before what a rename reaches.
+  const outside = new Set([...own, ...went, ...lists])
+
   const tagsBefore = bindingsByTag(b.bindings)
   const tagsAfter = bindingsByTag(a.bindings)
   const tags = new Set<string>()
@@ -303,7 +310,7 @@ export function reloadByHeading(
   const preamble = parsePreamble(after.text)
 
   if (own.size === 0 && went.size === 0 && lists.size === 0 && tags.size === 0 && !trashChanged && preamble === parsePreamble(before.text)) {
-    return { ok: true, headings: 0, lists: 0 }
+    return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
   }
 
   db.pragma('foreign_keys = OFF')
@@ -490,7 +497,7 @@ export function reloadByHeading(
   } finally {
     db.pragma('foreign_keys = ON')
   }
-  return { ok: true, headings: own.size + went.size, lists: lists.size }
+  return { ok: true, headings: own.size + went.size, lists: lists.size, changed: [...own, ...went], outside: outside.size }
 }
 
 /** What a reload wrote, for the passes after it. */
