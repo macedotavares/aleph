@@ -427,6 +427,34 @@ describe('a reload by heading builds what a full load of the new text builds', (
     }, 60_000)
   }
 
+  // The toast counts the headings the text changed, as the line scan of
+  // LR1 did: a heading with no id is its parent's change.
+  it('counts what the text changed as the toast says it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
+    try {
+      const first = load(corpus, join(root, 'first'))
+      const before = saved(first)
+      first.close()
+      const count = (change: (text: string) => string, dir: string) => {
+        const db = load(before, join(root, dir))
+        try {
+          const r = reloadByHeading(db, before, { text: change(before.text), trash: before.trash }, { now: NOW })
+          return r.ok ? r.outside : -1
+        } finally {
+          db.close()
+        }
+      }
+      const home = before.text.indexOf(`:ID: ${HOME}\n`)
+      const after = before.text.indexOf(':END:\n', home) + ':END:\n'.length
+      const insert = (lines: string) => (t: string) => `${t.slice(0, after)}${lines}${t.slice(after)}`
+      expect(count(insert('*** Typed in Emacs\n'), 'no-id')).toBe(1)
+      expect(count(insert(`*** Typed with an id\n:PROPERTIES:\n:ID: 55555555-0000-4000-a000-000000000001\n:END:\n`), 'id')).toBe(2)
+      expect(count(t => t.replace('*** A new row\n', '*** A new row, edited\n'), 'retitle')).toBe(1)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand.
   it('after random edits, a few at a time', () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)

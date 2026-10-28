@@ -283,8 +283,9 @@ export function reloadByHeading(
   for (const [parent, entries] of a.lists) if (b.lists.get(parent) !== entries) lists.add(parent)
   for (const parent of b.lists.keys()) if (!a.lists.has(parent)) lists.add(parent)
 
-  // What the text changed itself, before what a rename reaches.
-  const outside = new Set([...own, ...went, ...lists])
+  // What the text changed itself, before what a rename reaches, as the
+  // toast counts it: a heading typed with no id is its parent's change.
+  const outside = new Set([...[...own].filter(id => a.byId.get(id)?.minted !== true), ...went, ...lists])
 
   const tagsBefore = bindingsByTag(b.bindings)
   const tagsAfter = bindingsByTag(a.bindings)
