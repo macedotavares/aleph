@@ -27,6 +27,7 @@ import { reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/
 import { OrgWriter } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
+import { renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
@@ -53,6 +54,7 @@ import {
   changedFiles,
   lastWrittenDir,
   listOrgFiles,
+  listedByFolder,
   orgWriteStaging,
   readOrgTexts,
   recordOf,
@@ -76,7 +78,7 @@ import { PhoneCaptures } from './phone-captures.js'
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
 
-/** How long after a save, with no write since, a full render checks it. */
+/** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
 const IDLE_CHECK_MS = 30_000
 
 /**
@@ -136,6 +138,13 @@ const WATCH_POLL_MS = 5000
 /** Hears the index reloaded from the file. Given by the app, which tells the windows. */
 export type ReloadListener = (reload: WorkspaceReload) => void
 
+/**
+ * Hears the files in the folder that the layout doesn't name, which the load
+ * leaves out (EA12a): `home 2.org`, iCloud's conflict copy. Given by the app,
+ * which tells the windows; true when a window heard them.
+ */
+export type LeftOutListener = (files: string[]) => boolean
+
 /** The first line of the copy a conflict keeps beside Aleph's block (LR1, question 3). */
 function conflictNote(now: Date): string {
   const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -164,6 +173,11 @@ export interface WorkspaceSession {
    * the e2e harness to fail the spec on.
    */
   reportWindowMiss(text: string): void
+  /**
+   * The files the load left out that no window has heard of yet, each once a
+   * session: a window asks as it starts, since the open's come before it.
+   */
+  takeLeftOut(): string[]
 }
 
 interface OpenWorkspace {
@@ -216,9 +230,23 @@ export function createWorkspaceSession(
    * version of the load built is rebuilt at the open.
    */
   startRebuild?: StartRebuild,
+  /** Hears the files the load leaves out; the app tells the windows. */
+  onLeftOut: LeftOutListener = () => false,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
+  /** The files left out that a window has heard of, or will: each is told once a session. */
+  let toldLeftOut = new Set<string>()
+  /** The ones no window has heard of yet, for the next to ask (`takeLeftOut`). */
+  let pendingLeftOut: string[] = []
+
+  /** Tell the files in `paths` the layout doesn't name that no window has heard of. */
+  const noticeLeftOut = (paths: Iterable<string>) => {
+    const fresh = [...paths].filter(p => !namedByLayout(p) && !toldLeftOut.has(p)).sort()
+    if (fresh.length === 0) return
+    for (const p of fresh) toldLeftOut.add(p)
+    if (!onLeftOut(fresh)) pendingLeftOut.push(...fresh)
+  }
 
   // The trash file's text rides along (EA4); a past version, read for
   // History, has none.
@@ -227,6 +255,8 @@ export function createWorkspaceSession(
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
     close()
     status = next
+    toldLeftOut = new Set()
+    pendingLeftOut = []
     if (next.status !== 'ready' || next.path === null) return
     const homePath = next.path
     // The workspace folder (docs/plans/workspace-vault.md), its files the
@@ -286,6 +316,7 @@ export function createWorkspaceSession(
     // and this is how a launch on the user's machine says which path it took.
     console.log(`[startup] ${folder}: index ${opened.path} in ${opened.ms} ms`)
     if (opened.leftOut.length > 0) console.log(`[startup] left out of the load, which the layout doesn't name: ${opened.leftOut.join(', ')}`)
+    noticeLeftOut(opened.leftOut)
     try {
       writeFileSync(
         join(dir, 'last-open.json'),
@@ -307,6 +338,10 @@ export function createWorkspaceSession(
      * session's first save, which compares with the blobs the index recorded.
      */
     let lastRendered: Map<string, string> | null = null
+    /** The files the saves and reloads wrote since the idle check last ran: the ones it renders (EA12a). */
+    let savedSince = new Set<string>()
+    /** Every block the files carried at the last save: what the trash file's places are read against. */
+    let carried: ReadonlySet<string> | null = null
     // What the open wrote (a rebuild's rewrite, a recovery) is a version
     // of its own, after the files as found.
     history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
@@ -472,6 +507,8 @@ export function createWorkspaceSession(
       const { wrote, gone } = writeOrgFiles(folder, staging, changes)
       recordOrgFiles(db, wrote, gone, written, indexLoad, Date.now(), unwritten)
       last.write(changes)
+      for (const path of changes.keys()) savedSince.add(path)
+      carried = written
       // The phone's captures the files now hold leave their files, and not before (M2).
       captures.written()
       dirty = false
@@ -575,6 +612,7 @@ export function createWorkspaceSession(
         // files, and the trash file follows the index.
         trashFile.write(trash)
         recordOrgFiles(db, new Map(), [], written, indexLoad, Date.now(), unwritten)
+        carried = written
         captures.written()
         dirty = false
         if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
@@ -592,6 +630,29 @@ export function createWorkspaceSession(
       console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} in ${Math.round(performance.now() - start)} ms (${how})`)
     }
 
+    /**
+     * The idle check (EA12a): the files the saves wrote since it last ran,
+     * each rendered alone from the index (`renderFiles`), whole and without
+     * the writer's model, compared with what each was given; and the trash
+     * file rendered afresh. A file apart, or files a render alone can't
+     * scope, take the full render, which writes what it finds.
+     */
+    const checkSaved = () => {
+      const paths = [...savedSince]
+      savedSince = new Set()
+      if (carried !== null) trashFile.check(carried)
+      if (paths.length === 0) return
+      const alone = renderFiles(db, paths)
+      if (alone === null) return checkFull()
+      const records = readOrgFileRecords(db)
+      const apart = paths.filter(path => {
+        const text = alone.get(path) ?? null
+        const record = records.get(path)
+        return text === null ? record !== undefined : record?.blob !== blobId(text)
+      })
+      if (apart.length > 0) checkFull()
+    }
+
     /** A full render, compared with what each file was last given; the trash file's too. */
     const checkFull = () => {
       const full = renderFolder(db)
@@ -604,6 +665,8 @@ export function createWorkspaceSession(
       for (const [path, text] of changes) divergence(path, last.read(path) ?? '', text ?? '')
       commit(changes, full.written, trash, unwrittenBeside(db, leftOut(db, full.written), trash))
       lastRendered = full.files
+      // Written whole just now: nothing is left to check.
+      savedSince = new Set()
     }
 
     /**
@@ -611,8 +674,8 @@ export function createWorkspaceSession(
      * for each one changed or new, null for each gone. A file only touched
      * is recorded again, and read no more.
      */
-    const outside = (): Map<string, string | null> =>
-      changedFiles(folder, readOrgFileRecords(db), namedByLayout, listOrgFiles(folder), (path, r) => recordFound(db, new Map([[path, r]]), []))
+    const outside = (listing = listOrgFiles(folder)): Map<string, string | null> =>
+      changedFiles(folder, readOrgFileRecords(db), namedByLayout, listing, (path, r) => recordFound(db, new Map([[path, r]]), []))
 
     const scheduleIdleCheck = () => {
       if (idleTimer !== null) clearTimeout(idleTimer)
@@ -624,7 +687,7 @@ export function createWorkspaceSession(
         if (dirty || stopped || timer !== null) return
         if (outside().size > 0) return
         try {
-          checkFull()
+          checkSaved()
         } catch (err) {
           console.error('[org] the idle check failed:', err)
         }
@@ -653,9 +716,9 @@ export function createWorkspaceSession(
      * `final` loads a file that doesn't end its last line, which otherwise
      * waits for the next quiet stretch as a write still in progress.
      */
-    const reloadFromFile = (final: boolean): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
+    const reloadFromFile = (final: boolean, listing?: ReturnType<typeof listOrgFiles>): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
       if (stopped || !db.open) return 'unchanged'
-      const changed = outside()
+      const changed = outside(listing)
       if (changed.size === 0) return 'unchanged'
       // Gone, or between a sync service's delete and its write.
       if (changed.has('home.org') && changed.get('home.org') === null) return 'missing'
@@ -707,6 +770,8 @@ export function createWorkspaceSession(
         for (const [path, text] of changed) if (text !== null) found.set(path, recordOf(folder, path, text))
         recordFound(db, found, [...changed].filter(([, text]) => text === null).map(([path]) => path))
         last.write(changed)
+        // The idle check renders them as the index now holds them.
+        for (const path of changed.keys()) savedSince.add(path)
         lastRendered = null
         trashHeld.settle()
         save()
@@ -1029,7 +1094,9 @@ export function createWorkspaceSession(
       captures.start()
       try {
         watcher = watch(folder, { recursive: true }, (_event, file) => {
-          if (file !== null && !namedByLayout(file)) return
+          // A file the layout doesn't name is read for its name alone: the
+          // window hears of one the load leaves out.
+          if (file !== null && !namedByLayout(file) && !listedByFolder(file)) return
           watchSoon(0)
         })
         watcher.on('error', err => console.error('[org] the watch on the workspace folder failed:', err))
@@ -1041,7 +1108,9 @@ export function createWorkspaceSession(
         captures.poll()
         if (watchTimer !== null || stopped || !db.open) return
         const records = readOrgFileRecords(db)
-        const listing = [...listOrgFiles(folder)].filter(([path]) => namedByLayout(path))
+        const found = listOrgFiles(folder)
+        noticeLeftOut(found.keys())
+        const listing = [...found].filter(([path]) => namedByLayout(path))
         const moved = listing.length !== records.size || listing.some(([path, stamp]) => records.get(path)?.size !== stamp.size || records.get(path)?.mtimeMs !== stamp.mtimeMs)
         if (moved) watchSoon(0)
       }), WATCH_POLL_MS)
@@ -1053,7 +1122,9 @@ export function createWorkspaceSession(
         watchTimer = null
         if (current?.ctx.db !== db || stopped) return
         try {
-          const result = reloadFromFile(waited >= WATCH_WAITS)
+          const listing = listOrgFiles(folder)
+          noticeLeftOut(listing.keys())
+          const result = reloadFromFile(waited >= WATCH_WAITS, listing)
           if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
         } catch (err) {
           console.error('[org] the reload from the file failed:', err)
@@ -1147,14 +1218,15 @@ export function createWorkspaceSession(
         dirty = false
         return
       }
-      if (dirty) save()
-      // Nothing marked, and still the index and the files are compared: a
-      // write path that forgot to signal, or a save that missed a heading,
-      // would otherwise stay out of the files. Left alone when they agree, so
-      // a quit does not touch the files, and when a file changed outside
-      // Aleph with nothing pending: the next open loads it.
+      // A write path that forgot to signal still left its rows in the
+      // writer's record: the save takes them, or finds nothing to write.
+      if (dirty || writer.changed()) save()
+      // And the files the saves wrote are checked, as the idle check does.
+      // Left alone when they agree, so a quit does not touch the files, and
+      // when a file changed outside Aleph with nothing pending: the next
+      // open loads it.
       if (outside().size > 0) return
-      checkFull()
+      checkSaved()
     }
 
     current = {
@@ -1274,6 +1346,11 @@ export function createWorkspaceSession(
     reportWindowMiss: (text: string) => {
       const log = current?.windowMisses ?? null
       if (log !== null) appendFileSync(log, text.endsWith('\n') ? text : `${text}\n`)
+    },
+    takeLeftOut: () => {
+      const files = pendingLeftOut
+      pendingLeftOut = []
+      return files
     },
   }
 }

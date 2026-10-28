@@ -161,6 +161,26 @@ interface Globals {
   preamble: string
 }
 
+/**
+ * What `SerializeModel.loadFiles` reads (`./file-scope.ts`): the blocks the
+ * files carry, and what their text reads from them.
+ */
+export interface FileScope {
+  /** Every block the files write, as a heading or a placement line, and the values they hold. */
+  blocks: ReadonlySet<string>
+  /** The blocks whose child lists the files write or read. */
+  parents: ReadonlySet<string>
+  /** Each parent of those blocks' places that the writer's walk reaches. */
+  reachable: ReadonlySet<string>
+  /** The values that keep children written under each holder (FD5), as a full read places them. */
+  valueHeadings: ReadonlyMap<string, readonly string[]>
+}
+
+/** The live definitions the writer declares, by id: what a scope of the Properties file walks (`./file-scope.ts`). */
+export function liveDefinitionIds(db: Database): string[] {
+  return readPropertyDefs(db, 'live').map(d => d.id)
+}
+
 /** What a patch changed: the blocks whose placements render again. */
 export interface PatchResult {
   dirty: Set<string>
@@ -304,6 +324,97 @@ export class SerializeModel {
     for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
       model.setDrawer(holder)
     }
+    return model
+  }
+
+  /**
+   * The blocks of a few of the folder's files alone (`./file-scope.ts`, the
+   * idle check, EA12a), with what their text reads from elsewhere taken
+   * from the index exactly: the parents their places reach Root through, a
+   * value's links and holders, a day's links. What a full read derives
+   * from every block, it reads for these.
+   */
+  static loadFiles(db: Database, scope: FileScope): SerializeModel {
+    const model = new SerializeModel()
+    model.setGlobals(readGlobals(db))
+    fillScope(db, SCOPE, scope.blocks)
+    fillScope(db, SCOPE_PARENTS, scope.parents)
+    for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+      model.ids.add(id)
+    }
+    for (const id of db.prepare(`SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+      model.trashed.add(id)
+    }
+    model.readBlocks(db, true, new Set())
+    model.readChildren(db, new Set(scope.parents))
+    for (const id of model.placementsOf.keys()) model.setCanonical(id, scope.reachable)
+    for (const id of model.defIds) model.setCanonical(id, scope.reachable)
+
+    // Who links to each block, across the index: what `ownLine` and the
+    // calendar's pruning read.
+    const ids = JSON.stringify([...scope.blocks])
+    const content = new Set(
+      db
+        .prepare(
+          "SELECT DISTINCT l.target FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target IN (SELECT value FROM json_each(?)) " +
+            "AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
+        )
+        .pluck()
+        .all(ids, CODE_KIND) as string[],
+    )
+    const query = new Set<string>()
+    for (const r of db
+      .prepare(
+        "SELECT l.target, q.query_json FROM block_links l JOIN block_search_queries q ON q.block_id = l.source_id " +
+          "WHERE l.target IN (SELECT value FROM json_each(?)) AND l.source_kind = 'query'",
+      )
+      .all(ids) as Array<{ target: string; query_json: string }>) {
+      const named = new Set<string>()
+      collectQueryTargets(r.query_json, named)
+      if (named.has(r.target)) query.add(r.target)
+    }
+    const trail = new Set<string>()
+    for (const r of db
+      .prepare(
+        'SELECT from_id, to_id FROM block_trails WHERE from_id IN (SELECT value FROM json_each(?)) OR to_id IN (SELECT value FROM json_each(?))',
+      )
+      .all(ids, ids) as Array<{ from_id: string | null; to_id: string | null }>) {
+      if (r.from_id !== null) trail.add(r.from_id)
+      if (r.to_id !== null) trail.add(r.to_id)
+    }
+    const values = new Map(
+      (db
+        .prepare(
+          'SELECT ref_block_id AS id, COUNT(*) AS n FROM block_property_values WHERE ref_block_id IN (SELECT value FROM json_each(?)) GROUP BY ref_block_id',
+        )
+        .all(ids) as Array<{ id: string; n: number }>).map(r => [r.id, r.n]),
+    )
+    const sources = new Set(
+      db
+        .prepare(
+          'SELECT DISTINCT template_source_id FROM blocks WHERE template_source_id IN (SELECT value FROM json_each(?)) ' +
+            'AND id NOT IN (SELECT block_id FROM trash)',
+        )
+        .pluck()
+        .all(ids) as string[],
+    )
+    const exactly = (counts: Map<string, number>, id: string, n: number) => {
+      if (n > 0) counts.set(id, n)
+      else counts.delete(id)
+    }
+    for (const id of scope.blocks) {
+      exactly(model.contentCount, id, content.has(id) ? 1 : 0)
+      exactly(model.queryCount, id, query.has(id) ? 1 : 0)
+      exactly(model.trailCount, id, trail.has(id) ? 1 : 0)
+      exactly(model.valueCount, id, values.get(id) ?? 0)
+      exactly(model.sourceCount, id, sources.has(id) ? 1 : 0)
+      model.syncLinked(id)
+    }
+
+    for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
+      model.setDrawer(holder)
+    }
+    model.data.valueHeadings = new Map([...scope.valueHeadings].map(([holder, refs]) => [holder, [...refs].sort()]))
     return model
   }
 
@@ -821,7 +932,7 @@ export class SerializeModel {
    * the earliest-rowid rule, a definition whose Properties row was removed
    * would be written in full twice, with the same :ID:.
    */
-  private setCanonical(id: string, reachable: Set<string> | null): void {
+  private setCanonical(id: string, reachable: ReadonlySet<string> | null): void {
     const map = this.data.clonedCanonical
     if (this.defIds.has(id)) {
       map.set(id, PROPERTIES_BLOCK_ID)

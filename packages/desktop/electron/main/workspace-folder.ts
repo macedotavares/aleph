@@ -39,6 +39,16 @@ export interface OrgFileStamp {
 /** The places a load reads files from: the folder's root, and the two folders the layout writes in. */
 const PLACES = ['', CALENDAR_DIR, LIBRARY_DIR] as const
 
+/** Whether a name is one a listing reads: an `.org` file, not hidden. */
+const orgName = (name: string) => !name.startsWith('.') && name.toLowerCase().endsWith('.org')
+
+/** Whether `path`, inside the folder, is a file `listOrgFiles` would list: what a watch reads the names of. */
+export function listedByFolder(path: string): boolean {
+  const at = path.lastIndexOf('/')
+  const place = at === -1 ? '' : path.slice(0, at)
+  return (PLACES as readonly string[]).includes(place) && orgName(path.slice(at + 1))
+}
+
 /** The `.org` files at the root of `dir` and in its `calendar/` and `library/`, each with its size and time. */
 export function listOrgFiles(dir: string): Map<string, OrgFileStamp> {
   const out = new Map<string, OrgFileStamp>()
@@ -50,7 +60,7 @@ export function listOrgFiles(dir: string): Map<string, OrgFileStamp> {
       continue
     }
     for (const e of entries) {
-      if (!e.isFile() || e.name.startsWith('.') || !e.name.toLowerCase().endsWith('.org')) continue
+      if (!e.isFile() || !orgName(e.name)) continue
       const path = place === '' ? e.name : `${place}/${e.name}`
       const stat = statSync(join(dir, path), { throwIfNoEntry: false })
       if (stat !== undefined) out.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })

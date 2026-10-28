@@ -30,6 +30,7 @@ import { formatOrgTimestamp } from './timestamp.js'
 import {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
@@ -594,6 +595,68 @@ export function serializeFolder(
   if (data.preamble !== '') home.unshift(data.preamble)
   for (const child of strays) writeBlock(child, 1, home, data, ROOT_BLOCK_ID, null, written, cache, folder)
   return new Map([...folder.files].map(([path, parts]) => [path, parts.join('')]))
+}
+
+/**
+ * One of the folder's files to render alone (`serializeFiles`): an anchor's,
+ * a year's or a month's, by the node it is named for, or a Library month's,
+ * by its pages in the Library's order.
+ */
+export type FileRequest =
+  | { path: string; kind: 'anchor'; nodeId: string }
+  | { path: string; kind: 'year'; nodeId: string; year: number }
+  | { path: string; kind: 'month'; nodeId: string; yearId: string }
+  | { path: string; kind: 'library'; pages: readonly string[] }
+
+/**
+ * Files of the folder, each rendered alone as `serializeFolder` writes it,
+ * or null when it writes none: the idle check's (EA12a), from a model that
+ * holds the files' blocks and little else. The walk is `serializeFolder`'s;
+ * a node that starts another file is left to that file, and what lands in
+ * files not asked for is dropped.
+ */
+export function serializeFiles(data: SerializeData, requests: readonly FileRequest[]): Map<string, string | null> {
+  const out = new Map<string, string | null>()
+  const written = new Set<string>()
+  for (const request of requests) {
+    const folder: FolderSink = { files: new Map(), years: new Map() }
+    if (request.kind === 'library') {
+      if (request.pages.length === 0) {
+        out.set(request.path, null)
+        continue
+      }
+      const parts = folderFile(folder, request.path)
+      for (const page of request.pages) writeBlock(page, 1, parts, data, LIBRARY_BLOCK_ID, null, written, undefined, folder)
+    } else if (request.kind === 'anchor') {
+      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, data, written, undefined, folder)
+      if (request.nodeId === HOME_BLOCK_ID) {
+        // What Root holds beside its anchors, and the preamble, as `serializeFolder` places them.
+        const home = folderFile(folder, request.path)
+        if (data.preamble !== '') home.unshift(data.preamble)
+        const anchors = new Set<string>()
+        for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
+          const path = ANCHOR_FILE.get(child)
+          if (path !== undefined && !anchors.has(path)) anchors.add(path)
+          else writeBlock(child, 1, home, data, ROOT_BLOCK_ID, null, written, undefined, folder)
+        }
+      }
+    } else if (request.kind === 'year') {
+      if (isEmptyCalendarSubtree(request.nodeId, 1, data)) {
+        out.set(request.path, null)
+        continue
+      }
+      folder.years.set(request.nodeId, request.year)
+      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, data, written, undefined, folder)
+    } else {
+      if (isEmptyCalendarSubtree(request.nodeId, 2, data)) {
+        out.set(request.path, null)
+        continue
+      }
+      writeNodeFile(request.nodeId, request.yearId, request.path, 2, data, written, undefined, folder)
+    }
+    out.set(request.path, folder.files.get(request.path)?.join('') ?? null)
+  }
+  return out
 }
 
 /** A copied row at the top of a subtree (docs/plans/rows-on-the-clipboard.md). */

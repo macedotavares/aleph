@@ -98,6 +98,8 @@ declare global {
       reportChangeMiss?(text: string): Promise<void>
       onGraphChanged(callback: (change: ChangeSet) => void): () => void
       onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
+      onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
+      takeLeftOutFiles?(): Promise<string[]>
       onNewTab(callback: () => void): () => void
       onOpenBlock(callback: (blockId: string) => void): () => void
       takeOpenUrl(): Promise<string | null>
@@ -319,6 +321,19 @@ export function onGraphChanged(callback: (change: ChangeSet) => void): () => voi
  */
 export function onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void {
   return window.aleph?.onWorkspaceReloaded?.(callback) ?? (() => {})
+}
+
+/**
+ * Hear the files in the folder the load leaves out (EA12a): the ones no
+ * window had heard of as this one started, then each new one. Returns the
+ * unsubscribe; a no-op with no bridge.
+ */
+export function onWorkspaceLeftOut(callback: (files: string[]) => void): () => void {
+  const off = window.aleph?.onWorkspaceLeftOut?.(callback) ?? (() => {})
+  void window.aleph?.takeLeftOutFiles?.().then(files => {
+    if (files.length > 0) callback(files)
+  })
+  return off
 }
 
 /** Tabs and windows (W1, docs/plans/tabs-and-windows.md); no-ops under test, with no bridge. */

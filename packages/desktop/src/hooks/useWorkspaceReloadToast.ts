@@ -10,7 +10,17 @@ export function reloadToastText(reload: WorkspaceReload): string {
   return conflicts === 0 ? updated : `${updated}, ${conflicts} kept beside yours`
 }
 
-/** Says each reload from the file in the window's toast, once the window has read again. */
+/** The toast's words for files in the folder the load leaves out (EA12a): each named, up to three. */
+export function leftOutToastText(files: readonly string[]): string {
+  const named = files.length <= 3 ? files.join(', ') : `${files.slice(0, 2).join(', ')} and ${files.length - 2} more`
+  return `Left out of the workspace: ${named}`
+}
+
+/**
+ * Says each reload from the file in the window's toast, once the window has
+ * read again; and each file the load leaves out, once a session.
+ */
 export function useWorkspaceReloadToast(): void {
   useEffect(() => localDataService.onWorkspaceReloaded(reload => showToast(reloadToastText(reload))), [])
+  useEffect(() => localDataService.onWorkspaceLeftOut(files => showToast(leftOutToastText(files))), [])
 }

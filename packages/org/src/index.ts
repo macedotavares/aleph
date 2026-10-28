@@ -1,6 +1,6 @@
 export { parse, parsePreamble } from './parse.js'
 export { formatAliases, parseAliases } from './aliases.js'
-export { serialize, serializeFolder, serializeSubtree, serializeTrash, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
+export { serialize, serializeFiles, serializeFolder, serializeSubtree, serializeTrash, type FileRequest, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
 export {
   ANCHOR_FILE,
   ANCHOR_FILES,

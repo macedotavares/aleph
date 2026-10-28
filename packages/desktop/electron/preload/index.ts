@@ -56,6 +56,18 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:workspace-reloaded', listener)
   },
 
+  /**
+   * Hear the files in the folder the load leaves out (EA12a,
+   * `main/workspace-session.ts`). Returns the unsubscribe.
+   */
+  onWorkspaceLeftOut(callback: (files: string[]) => void): () => void {
+    const listener = (_e: unknown, files: string[]) => callback(files)
+    ipcRenderer.on('aleph:workspace-left-out', listener)
+    return () => ipcRenderer.removeListener('aleph:workspace-left-out', listener)
+  },
+  /** The files left out that no window has heard of yet: the open's, before any window started. */
+  takeLeftOutFiles: (): Promise<string[]> => ipcRenderer.invoke('aleph:take_left_out_files'),
+
   /** Tabs and windows (W1): the app menu's New Tab and Close Tab, this window's id, closing it. */
   onNewTab(callback: () => void): () => void {
     const listener = () => callback()

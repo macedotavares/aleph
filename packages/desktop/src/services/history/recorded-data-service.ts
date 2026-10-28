@@ -124,6 +124,7 @@ export class RecordedLocalDataService implements LocalDataService {
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return this.raw.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
+  onWorkspaceLeftOut(callback: (files: string[]) => void) { return this.raw.onWorkspaceLeftOut(callback) }
   /** Restore from the Trash view (TV1): one undo step. */
   async restoreFromTrash(blockId: string) {
     await this.raw.restoreBlock(blockId)

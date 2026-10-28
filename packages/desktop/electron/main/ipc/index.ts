@@ -52,6 +52,8 @@ export interface IpcDeps {
   getCtx: () => Ctx | null
   appDataDir: string
   getWorkspaceStatus: () => WorkspaceStatus
+  /** The files the load left out that no window has heard of yet (EA12a). */
+  takeLeftOut?: () => string[]
   /** The open workspace's folder; null while none is open. */
   getWorkspaceDir: () => string | null
   getOrgPath: () => string
@@ -240,6 +242,7 @@ export function registerIpc(deps: IpcDeps): void {
 
   ipcMain.handle('aleph:get_org_path', () => deps.getOrgPath())
   ipcMain.handle('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
+  ipcMain.handle('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
   ipcMain.handle('aleph:open_workspace_dir', (_e, dir: string) =>
     openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()),

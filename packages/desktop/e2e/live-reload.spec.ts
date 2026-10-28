@@ -4,7 +4,7 @@
 // survives with its caret; the toast says what came in; and an undo never
 // reverts the edit made outside.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
@@ -148,6 +148,28 @@ test('a page whose node an edit outside deleted moves up its path', async () => 
     await expect(page.locator('.toast')).toHaveText(/^Updated from the file/)
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(editorOf(page, FIRST)).toHaveText('First row')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A file the folder's layout doesn't name (EA12a): iCloud's conflict copy,
+// a file put there by hand. The load leaves it out, and the toast names it
+// once, as it comes and at the next launch's open.
+test('a file the layout doesn’t name is left out, and the toast names it', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    writeFileSync(join(ws.dir, 'home 2.org'), '* A copy iCloud kept\n')
+    await expect(page.locator('.toast')).toHaveText('Left out of the workspace: home 2.org')
+    await expect(page.locator('.block-editor-input', { hasText: /^A copy iCloud kept$/ })).toHaveCount(0)
+    await expect(page.locator('.toast')).toHaveCount(0, { timeout: 6000 })
+    // Named once a session: the next launch's open names it again, with the one added since.
+    mkdirSync(join(ws.dir, 'library'), { recursive: true })
+    writeFileSync(join(ws.dir, 'library', 'by hand.org'), '* Put here by hand\n')
+    const next = await ws.relaunch()
+    await expect(next.locator('.toast')).toHaveText('Left out of the workspace: home 2.org, library/by hand.org')
   } finally {
     await ws.close()
   }

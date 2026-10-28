@@ -35,6 +35,7 @@ import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
 import { renderFolder } from './sync.js'
+import { renderFiles } from './file-scope.js'
 import { throughFolder } from './test-support.js'
 
 /** `got` against `want`, line by line, failing where they part. */
@@ -59,6 +60,9 @@ function whole(db: Parameters<typeof loadSerializeData>[0]): string {
   return serialize({ ...data, blocks })
 }
 
+/** How often each file rendered alone (`renderFiles`, the idle check's) found a shape it can't scope. */
+const unscoped = { checks: 0, whole: 0 }
+
 async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
   const db = openDatabase(dir)
@@ -67,12 +71,26 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     const writer = new OrgWriter(db)
     writer.install()
     expect(writer.render().full).not.toBeNull()
+    // Every file a render has written, so one the index no longer writes is asked for too.
+    const seen = new Set<string>()
     const check = (label: string) => {
       const saved = writer.render()
       const full = renderFolder(db)
       expect([...saved.files.keys()].sort(), label).toEqual([...full.files.keys()].sort())
       for (const [path, text] of full.files) same(`${label}: the save of ${path} differs from a full render`, saved.files.get(path)!, text)
       same(`${label}: the files join into another text than the index's`, joinFolder(saved.files).text, whole(db))
+      // And each file rendered alone, as the idle check renders it (EA12a).
+      for (const path of full.files.keys()) seen.add(path)
+      // One at a time: what a file reads from the others comes from the index.
+      for (const path of seen) {
+        const alone = renderFiles(db, [path])
+        unscoped.checks++
+        if (alone === null) {
+          unscoped.whole++
+          continue
+        }
+        same(`${label}: ${path} rendered alone differs from a full render`, alone.get(path) ?? '(no file)', full.files.get(path) ?? '(no file)')
+      }
     }
     // A copy of rows reads the writer's own model, as the session's does.
     await fn({ db, requestOrgSync: () => {}, serializeData: () => writer.currentData() }, check)
@@ -176,6 +194,8 @@ describe('a random walk over the same operations', () => {
         check(`step ${at.n}`)
       }
       expect(clipboardSteps()).toBeGreaterThan(100)
+      // The idle check rendered the files alone nearly always.
+      expect(unscoped.whole).toBeLessThan(unscoped.checks / 20)
       // And the links table kept through all of it, as a parse of every text reads them (EA5).
       const links = linkRows(ctx.db)
       expect(links.table).toEqual(links.texts)

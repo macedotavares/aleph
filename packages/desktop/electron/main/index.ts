@@ -5,7 +5,7 @@
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
-import { WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
+import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -18,6 +18,7 @@ import { resolveAssetPath } from './services/assets.js'
 import { pathToFileURL } from 'node:url'
 import {
   createWorkspaceSession,
+  type LeftOutListener,
   type ReloadListener,
   type StartSearchRuns,
   type StartSemanticIndex,
@@ -244,6 +245,20 @@ const tellWindowsReloaded: ReloadListener = (reload) => {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(WORKSPACE_RELOADED_CHANNEL, reload)
 }
 
+/**
+ * Files in the folder the load leaves out (EA12a): every window that has
+ * loaded says so in its toast. With none, the next window asks as it starts.
+ */
+const tellWindowsLeftOut: LeftOutListener = (files) => {
+  let told = false
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.webContents.isLoading()) continue
+    win.webContents.send(WORKSPACE_LEFT_OUT_CHANNEL, files)
+    told = true
+  }
+  return told
+}
+
 function bootstrap(): void {
   const appDataDir = app.getPath('userData')
 
@@ -305,6 +320,7 @@ function bootstrap(): void {
     gitPath,
     startSearch,
     startRebuild,
+    tellWindowsLeftOut,
   )
   session = current
 
@@ -313,6 +329,7 @@ function bootstrap(): void {
     appDataDir,
     preferences,
     getWorkspaceStatus: () => current.getStatus(),
+    takeLeftOut: () => current.takeLeftOut(),
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),

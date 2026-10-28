@@ -27,6 +27,9 @@ export const GRAPH_CHANGED_CHANNEL = 'aleph:graph-changed'
 /** The index reloaded from the file (LR1); the preload listens on the same name. */
 export const WORKSPACE_RELOADED_CHANNEL = 'aleph:workspace-reloaded'
 
+/** Files in the folder the load leaves out (EA12a); the preload listens on the same name. */
+export const WORKSPACE_LEFT_OUT_CHANNEL = 'aleph:workspace-left-out'
+
 /** The session's record of what its writes changed: the one open now. */
 export interface ChangeSource {
   drain(): ChangeSetBody | null

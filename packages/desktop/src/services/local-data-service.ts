@@ -285,6 +285,12 @@ export interface LocalDataService {
    * this window has read again what it shows. Returns the unsubscribe.
    */
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void
+  /**
+   * Hear the files in the folder the load leaves out (EA12a): the ones no
+   * window had heard of as this one started, then each new one. Returns the
+   * unsubscribe.
+   */
+  onWorkspaceLeftOut(callback: (files: string[]) => void): () => void
   /** Restore from the Trash view: one undo step where history records. */
   restoreFromTrash(blockId: string): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
@@ -558,6 +564,7 @@ class ElectronLocalDataService implements LocalDataService {
     reloadListeners.add(callback)
     return () => { reloadListeners.delete(callback) }
   }
+  onWorkspaceLeftOut(callback: (files: string[]) => void) { return ipc.onWorkspaceLeftOut(callback) }
   restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
   deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
   emptyTrash() { return ipc.emptyTrash() }
