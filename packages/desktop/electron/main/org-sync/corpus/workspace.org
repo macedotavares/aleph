@@ -1,0 +1,456 @@
+#+TITLE: Corpus
+#+STARTUP: overview
+
+* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+** Home
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:SHOW: path, field status
+:END:
+*** [[id:fd000000-0000-4000-a000-000000000001][Project]]
+*** Ana
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000004
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:ALIASES: "Ana Lima" AL
+:END:
+*** [[id:fd000000-0000-4000-a000-000000000006][Write the thing]]
+*** A new row
+:PROPERTIES:
+:ID: 10b58839-ab20-4c6b-9fe2-d279e3fdcc4c
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+*** [[id:fd000000-0000-4000-a000-000000000003][A detail]]
+*** [[id:a117222f-87b5-41f6-8daa-9a2adccfee0d][Meeting]]
+*** [[id:0959b861-36ed-4b1a-98e8-d20b13e76a51][def f():]]
+*** 
+:PROPERTIES:
+:ID: 0e5104ef-2bf4-438a-a8b4-ce47b5648512
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: quote
+:END:
+#+begin_quote
+A quoted line
+#+end_quote
+*** Everything about Ana
+:PROPERTIES:
+:ID: 2a66179b-00ba-4e09-a7d8-a968ef418988
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: search
+:QUERY: {"filter":{"kind":"text","text":"ana","exact":false}}
+:END:
+*** [[file:assets/paper.pdf][paper.pdf]]
+:PROPERTIES:
+:ID: 20224c57-9f74-46d3-8f1e-78b5ec99f298
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+**** 
+:PROPERTIES:
+:ID: e002f0f9-3971-41fa-9729-dcef77c13257
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: quote
+:NOTER_PAGE: 1
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+#+begin_quote
+From page one.
+#+end_quote
+**** 
+:PROPERTIES:
+:ID: 958a97eb-c1f6-43c4-8b88-5ba86bda62c1
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: quote
+:NOTER_PAGE: (3 . 0.4213)
+:NOTER_DOCUMENT: assets/paper.pdf
+:END:
+#+begin_quote
+From page three.
+#+end_quote
+*** [[id:3d1caf21-20fc-4e93-b4d0-671bb0f8cd7c][Pasted task]]
+*** [[id:e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6][new Ana and Ghost]]
+*** Typed in Emacs, no drawer
+**** and its child, no drawer either
+*** Emacs row with a tag  :emacstag:
+*** [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+**** under a wrapper of Ana
+*** A row with a loose key
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000001
+:mood: sunny
+:hora: <2026-10-01 Thu>
+:END:
+*** TODO An Emacs task
+SCHEDULED: <2026-10-30 Fri>
+*** Ana, copied in Emacs
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000004
+:END:
+**** under the copy
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000003
+:END:
+*** [[ref:06509364-478c-4427-9795-da0c30ef6206][13]]
+*** Leftover copy
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000002
+:TEMPLATE_TAG: task
+:END:
+*** [[id:fd000000-0000-4000-a000-000000000003][A detail]]
+*** Points at [[id:22222222-0000-4000-a000-000000000001][nobody]]
+*** [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000006
+:END:
+*** A note typed in Emacs
+With its body, written by hand.
+*** TODO Disagrees  :task:
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000005
+:status: [[id:fc000000-0000-4000-a000-000000000003][Done]]
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+*** DONE Write the thing  :task:
+CLOSED: [2026-10-28 Wed 09:52]
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000006
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:HIDDEN: rating
+:status: [[id:fc000000-0000-4000-a000-000000000003][Done]]
+:END:
+*** DONE Project  :task:
+CLOSED: [2026-10-28 Wed 09:52]
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:SORT: field rating desc
+:GROUP: field status
+:FILTER: hide-done
+:status: [[id:fc000000-0000-4000-a000-000000000003][Done]]
+:END:
+Why this matters.
+**** Checklist
+:PROPERTIES:
+:ID: cc0a9662-2f84-4691-9ea2-9d7a0a91adf4
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:TEMPLATE_TAG: task
+:TEMPLATE_SOURCE: fe000000-0000-4000-a000-000000000009
+:END:
+**** 
+:PROPERTIES:
+:ID: 11111111-0000-4000-a000-000000000004
+:TEMPLATE_TAG: task
+:TEMPLATE_SOURCE: fe000000-0000-4000-a000-000000000009
+:END:
+**** A first step
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000002
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+***** [[id:fd000000-0000-4000-a000-000000000003][A detail]]
+*** A detail
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000003
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+*** Meeting  :event:
+:PROPERTIES:
+:ID: a117222f-87b5-41f6-8daa-9a2adccfee0d
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:hora: <2026-09-24 Thu 14:00-15:30>
+:rating: 5
+:END:
+***   :snippet:
+:PROPERTIES:
+:ID: 0959b861-36ed-4b1a-98e8-d20b13e76a51
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: code
+:END:
+#+begin_src python :results output
+def f():
+    return "[[id:fd000000-0000-4000-a000-000000000004][Ana]]"
+
+#+end_src
+*** TODO Pasted task  :task:
+:PROPERTIES:
+:ID: 3d1caf21-20fc-4e93-b4d0-671bb0f8cd7c
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:status: [[id:fc000000-0000-4000-a000-000000000001][Todo]]
+:END:
+**** Checklist
+:PROPERTIES:
+:ID: 26de4f43-c6ff-4e91-a7e4-fed28416de26
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:TEMPLATE_TAG: task
+:TEMPLATE_SOURCE: fe000000-0000-4000-a000-000000000009
+:END:
+**** under it
+:PROPERTIES:
+:ID: 60067f49-1941-45b6-aa13-dd8894186ea8
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+*** [[id:fb000000-0000-4000-a000-000000000001][status]]
+*** [[id:06509364-478c-4427-9795-da0c30ef6206][2026-09-13 Sunday]]
+*** new [[id:fd000000-0000-4000-a000-000000000004][Ana]] and Ghost  :fresh_tag:
+:PROPERTIES:
+:ID: e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+** Tags
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000004
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+*** task
+:PROPERTIES:
+:ID: fa000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: teal
+:CHILDREN: snippet
+:TASK: on
+:TASK_FIELD: [[id:fb000000-0000-4000-a000-000000000001][status]]
+:TASK_DONE: [[id:fc000000-0000-4000-a000-000000000003][Done]]
+:TASK_TODO: [[id:fc000000-0000-4000-a000-000000000001][Todo]]
+:END:
+**** Fields
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:KIND: fields
+:END:
+***** [[ref:fb000000-0000-4000-a000-000000000001][status]]
+***** [[ref:ccb5f4d8-57b0-46bf-aafa-0a8304ffd6cb][rating]]
+**** Template
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000003
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:KIND: template
+:END:
+***** Checklist
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000009
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+*** event
+:PROPERTIES:
+:ID: 06e4dfaf-686b-4476-b242-87106d1a1980
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: magenta
+:EXTENDS: fresh_tag
+:END:
+**** Fields
+:PROPERTIES:
+:ID: 838680b1-71e9-49f1-b43c-aafdca8bf2aa
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: fields
+:END:
+***** [[ref:8f3c3653-1558-4869-9cd5-85c05f07ccdc][hora]]
+*** snippet
+:PROPERTIES:
+:ID: 43004ae6-0508-4755-8608-afc155128fa8
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: red
+:CLIPPINGS: on
+:END:
+**** Fields
+:PROPERTIES:
+:ID: 532d126d-d49b-46c2-8a62-8e15a2dfd71b
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: fields
+:END:
+*** fresh_tag
+:PROPERTIES:
+:ID: 594db995-c5fa-4047-9ed1-d799ec72c389
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:COLOR: maroon
+:END:
+**** Fields
+:PROPERTIES:
+:ID: 23ad5f0c-a0b8-4597-912c-23d2fab1d4ab
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: fields
+:END:
+***** [[ref:ccb5f4d8-57b0-46bf-aafa-0a8304ffd6cb][rating]]
+**** A loose row typed under the tag
+*** typed_tag
+**** a template row typed under it
+** Calendar
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000003
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+*** 2026
+:PROPERTIES:
+:ID: e9c2b4d8-f86d-4139-892a-e924727d0d18
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+**** 2026-09 September
+:PROPERTIES:
+:ID: 5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+***** 2026-09-13 Sunday
+:PROPERTIES:
+:ID: 06509364-478c-4427-9795-da0c30ef6206
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+****** Something happened
+:PROPERTIES:
+:ID: a69e8c93-2712-4c3b-8c0b-ac77f081d20b
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+***** 2026-09-01 Tuesday
+****** First of the month, typed in Emacs
+**** 2026-10 October
+:PROPERTIES:
+:ID: 35b80e89-81be-4c80-961f-4cc962778f90
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+***** 2026-10-02 Friday
+:PROPERTIES:
+:ID: 29eadfa1-ec88-4610-9699-8c163b7b22ce
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+****** Met [[id:fd000000-0000-4000-a000-000000000004][Ana]] again
+:PROPERTIES:
+:ID: 80954b06-0e0c-4b6c-ba7e-4bb8b074da97
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+***** 2026-10-28 Wednesday
+:PROPERTIES:
+:ID: b32008f4-e65b-4c3b-94c6-8807014a0a6d
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+****** Lunch with Ana → Ana
+:PROPERTIES:
+:ID: d641b38f-5e2f-47dc-aafc-32c2c6a12c2f
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:KIND: trail
+:FROM: [[id:fd000000-0000-4000-a000-000000000005][Lunch with Ana]]
+:TO: [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+:END:
+******* from → [[id:fd000000-0000-4000-a000-000000000005][Lunch with Ana]]
+:PROPERTIES:
+:ID: 8a2b0b35-1f89-4482-a317-a45a93573af0
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+******* mentions → [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+:PROPERTIES:
+:ID: 30322c70-0bdf-4027-b182-3a8aac6b63f2
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+** Properties
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000005
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+*** status
+:PROPERTIES:
+:ID: fb000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:TYPE: text
+:MULTI: false
+:VALUES: fixed
+:END:
+**** Options
+:PROPERTIES:
+:ID: fe000000-0000-4000-a000-000000000002
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:KIND: options
+:END:
+***** Todo
+:PROPERTIES:
+:ID: fc000000-0000-4000-a000-000000000001
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+***** Done
+:PROPERTIES:
+:ID: fc000000-0000-4000-a000-000000000003
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-09-30 Wed 12:00]
+:END:
+****** under a value
+:PROPERTIES:
+:ID: 026e389e-30a3-4965-96be-4c74bf70f10f
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:
+*** rating
+:PROPERTIES:
+:ID: ccb5f4d8-57b0-46bf-aafa-0a8304ffd6cb
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:TYPE: number
+:MULTI: false
+:END:
+*** hora
+:PROPERTIES:
+:ID: 8f3c3653-1558-4869-9cd5-85c05f07ccdc
+:CREATED: [2026-10-28 Wed 09:52]
+:UPDATED: [2026-10-28 Wed 09:52]
+:TYPE: date
+:MULTI: true
+:END:
+** Favorites
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000006
+:CREATED: [2026-09-30 Wed 12:00]
+:UPDATED: [2026-10-28 Wed 09:52]
+:END:

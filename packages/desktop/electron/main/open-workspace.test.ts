@@ -74,7 +74,7 @@ function options(extra: Partial<OpenOptions> = {}): OpenOptions & { loads: () =>
       loads += 1
       loadWorkspace(db, content, { trash })
     },
-    build: 'build-1',
+    loadVersion: 'load:1',
     loads: () => loads,
     ...extra,
   }
@@ -102,7 +102,7 @@ const putCopy = (org: string, name: string, value: unknown) => {
 }
 /** The files a session's save and quit write: the org file, the trash file first, and the copies. */
 const save = (db: Database, org: string, now?: number) => {
-  writeWorkspaceFiles(db, org, 'build-1', now)
+  writeWorkspaceFiles(db, org, 'load:1', now)
   new WorkspaceCopies(db, dirname(org)).flushLayout(now)
 }
 /** `id` to the trash, as a session's delete puts it, gone at `at`. */
@@ -134,7 +134,7 @@ describe('opening a workspace', () => {
       expect(path).toBe('rebuilt')
       expect(opts.loads()).toBe(1)
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
-      expect(readOrgFileState(db)).toMatchObject({ dirty: false, build: 'build-1' })
+      expect(readOrgFileState(db)).toMatchObject({ dirty: false, loadVersion: 'load:1' })
       db.close()
     })
   })
@@ -226,17 +226,17 @@ describe('opening a workspace', () => {
     })
   })
 
-  it('rebuilds an index another build loaded, after writing what it held', () => {
+  it('rebuilds an index another version of the load built, after writing what it held', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
       first.close()
-      const opts = options({ build: 'build-2' })
+      const opts = options({ loadVersion: 'load:2' })
       const { db, path } = open(dir, org, opts)
       expect(path).toBe('rebuilt')
       expect(opts.loads()).toBe(1)
       expect(contentOf(db, NOTE)).toBe('Typed a second before the crash')
-      expect(readOrgFileState(db)?.build).toBe('build-2')
+      expect(readOrgFileState(db)?.loadVersion).toBe('load:2')
       db.close()
     })
   })
@@ -309,7 +309,7 @@ describe('opening a workspace', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       trashIt(first, NOTE, MINUTE * 7)
-      writeWorkspaceFiles(first, org, 'build-1')
+      writeWorkspaceFiles(first, org, 'load:1')
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
       first.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 300, 0)").run(NOTE)
       first.close()
@@ -345,7 +345,7 @@ describe('opening a workspace', () => {
       const first = open(dir, org, options()).db
       first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
       trashIt(first, ROW_A, MINUTE * 7)
-      writeWorkspaceFiles(first, org, 'build-1')
+      writeWorkspaceFiles(first, org, 'load:1')
       // As an index from before the baseline reads: its tables, version 0.
       first.pragma('user_version = 0')
       first.close()
@@ -375,7 +375,7 @@ describe('opening a workspace', () => {
         "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES ('pl-child-1', 'child-1', ?, 'a0', 0)",
       ).run(NOTE)
       trashBlock(ctx, NOTE)
-      writeWorkspaceFiles(first, org, 'build-1')
+      writeWorkspaceFiles(first, org, 'load:1')
       first.close()
 
       const { db, path } = open(dir, org, options())

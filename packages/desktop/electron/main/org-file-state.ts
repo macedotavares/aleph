@@ -2,9 +2,10 @@
 // docs/plans/p1-index-outlives-launch.md).
 //
 // The index outlives the launch, so every write records the text it put in
-// the file: its hash, its size, when, and the build that wrote it. A launch
-// that finds the file with that hash, from that build, opens the index with
-// no load (`open-workspace.ts`). `dirty` says the index has changed since,
+// the file: its hash, its size, when, and the load's version that built the
+// index (`org-sync/load-version.ts`, EA11). A launch that finds the file with
+// that hash, and the same version, opens the index with no load
+// (`open-workspace.ts`). `dirty` says the index has changed since,
 // which after a crash means it holds an edit the file lacks.
 //
 // Each write also records the blocks it left out of the files that still
@@ -24,7 +25,8 @@ export interface OrgFileState {
   size: number
   writtenAt: number
   dirty: boolean
-  build: string
+  /** The load's version that built the index (`LOAD_STAMP`), in the column `build`. */
+  loadVersion: string
 }
 
 export function hashText(text: string): string {
@@ -36,7 +38,7 @@ export function readOrgFileState(db: Database): OrgFileState | null {
     .prepare('SELECT sha256, size, written_at, dirty, build FROM org_file_state WHERE id = 1')
     .get() as { sha256: string; size: number; written_at: number; dirty: number; build: string } | undefined
   if (row === undefined) return null
-  return { sha256: row.sha256, size: row.size, writtenAt: row.written_at, dirty: row.dirty !== 0, build: row.build }
+  return { sha256: row.sha256, size: row.size, writtenAt: row.written_at, dirty: row.dirty !== 0, loadVersion: row.build }
 }
 
 /**
@@ -49,7 +51,7 @@ export function recordOrgFile(
   db: Database,
   text: string,
   written: ReadonlySet<string>,
-  build: string,
+  loadVersion: string,
   now: number = Date.now(),
   /** What the text leaves out, when the caller worked it out (P2's writer). */
   unwritten?: readonly string[],
@@ -60,7 +62,7 @@ export function recordOrgFile(
       'INSERT INTO org_file_state (id, sha256, size, written_at, dirty, build) VALUES (1, ?, ?, ?, 0, ?) ' +
         'ON CONFLICT(id) DO UPDATE SET sha256 = excluded.sha256, size = excluded.size, ' +
         'written_at = excluded.written_at, dirty = 0, build = excluded.build',
-    ).run(hashText(text), Buffer.byteLength(text, 'utf8'), now, build)
+    ).run(hashText(text), Buffer.byteLength(text, 'utf8'), now, loadVersion)
     db.prepare('DELETE FROM org_unwritten').run()
     const insert = db.prepare('INSERT INTO org_unwritten (block_id) VALUES (?)')
     for (const id of unwritten) insert.run(id)
@@ -127,10 +129,10 @@ export function holdsRows(db: Database): (id: string) => boolean {
 let stamp: string | null = null
 
 /**
- * The build, as the hash of the main process's bundle: the loader, the
- * parser, the services and the migrations are all in it (`packages/org` and
- * `packages/shared` are bundled in). An index another build loaded is
- * rebuilt once, so a new or fixed repair pass reaches every workspace.
+ * The build, as the hash of the main process's bundle (`packages/org` and
+ * `packages/shared` are bundled in), which History names in each version.
+ * The index records the load's version instead (`org-sync/load-version.ts`,
+ * EA11): until then an index another build loaded was rebuilt.
  */
 export function buildStamp(): string {
   if (stamp === null) {

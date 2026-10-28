@@ -54,7 +54,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { flattenOrgLabel, scanSections } from '@aleph/org'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, type BlockView, type SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
-import { loadWorkspace } from '../electron/main/org-sync/load.js'
+import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import {
@@ -69,7 +69,6 @@ import {
   removeTag,
   setBlockNote,
   setTaskState,
-  syncTagTemplate,
   updateBlock,
   updatePropertyDefinition,
 } from '../electron/main/services/blocks.js'
@@ -119,11 +118,7 @@ interface Files {
   trash: string
 }
 
-const load = (db: Db, files: Files) =>
-  loadWorkspace(db, files.text, {
-    syncTagTemplate: (dd, tag, now) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
-    trash: files.trash,
-  })
+const load = (db: Db, files: Files) => loadFiles(db, files.text, files.trash)
 
 /** The two files as Aleph writes the index. */
 function render(db: Db): Files {

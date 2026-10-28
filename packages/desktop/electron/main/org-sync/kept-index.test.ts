@@ -237,7 +237,7 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
   rebuilt: ReturnType<typeof snapshot>
 } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
-  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), build: 'b' }
+  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
   const open = (dir: string) => {
     const opened = openWorkspaceIndex(dir, org, opts)
     if (!opened.ok) throw opened.error

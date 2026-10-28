@@ -56,7 +56,7 @@ describe('the record of the org file', () => {
         size: Buffer.byteLength(text),
         writtenAt: 1000,
         dirty: false,
-        build: 'b',
+        loadVersion: 'b',
       })
     })
   })

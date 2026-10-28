@@ -92,7 +92,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
 function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-open-'))
   const org = join(root, 'w.org')
-  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'b' }
   const open = () => {
     const opened = openWorkspaceIndex(join(root, 'index'), org, opts)
     if (!opened.ok) throw opened.error

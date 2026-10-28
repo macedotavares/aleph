@@ -286,7 +286,7 @@ the hash and size of the text it wrote, when, and the build that wrote it,
 with the blocks it left out of the file (`docs/plans/p1-index-outlives-launch.md`).
 At launch Aleph hashes the file:
 
-- **As Aleph wrote it**, from this build: the index opens as it is, with no
+- **As Aleph wrote it**, by this build's load: the index opens as it is, with no
   load and no write (59 ms at 100,000 blocks, where a load takes 11.5 s).
   What the last write left out, a trashed block with what hung only under
   it or an empty calendar day, is dropped the way a load would drop it, and
@@ -297,13 +297,16 @@ At launch Aleph hashes the file:
   made outside (LR1, since 2026-10-19; an alert asked from 2026-10-05). An
   index that also held an edit the file lacks has its version recorded in
   History first.
-- **From another build, or with no record**: the index is rebuilt from the
-  file into a fresh one, which then takes the old one's place, and the file
-  is written back.
+- **Built by another version of the load, or with no record**: the index is
+  rebuilt from the file into a fresh one, which then takes the old one's
+  place, and the file is written back. The load's version is raised by a
+  change to what a load builds (EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`);
+  until 2026-10-28 every new build rebuilt.
 - **File → Rebuild Index** rebuilds it on request.
 
-Since the load's repair passes run on a rebuild alone, a new build rebuilds
-every workspace once, so a new or fixed pass reaches each of them.
+Since the load's repair passes run on a rebuild alone, a new version of the
+load rebuilds every workspace once, so a new or fixed pass reaches each of
+them.
 
 **Live reload** (LR1, 2026-10-19, `docs/plans/live-reload.md`). A watch
 on the workspace folder notices an edit made to the file outside Aleph
@@ -4122,8 +4125,9 @@ is made from it whole. Its version is SQLite's `user_version`, the baseline
 `electron/main/db/migrations/index.ts`, forward-only. An index at a version
 the build can't upgrade (one from before the baseline, or from a newer
 build) is rebuilt from the file and the trash file, keeping graph positions
-and image widths. A kept index is rebuilt by any new build, so a migration never
-has to carry the index's derived rows forward.
+and image widths. A kept index outlives a new build whose load builds what the
+last one did (EA11), so a migration carries the index's rows forward, or raises
+the load's version.
 
 ### 18.3 Special Block IDs
 

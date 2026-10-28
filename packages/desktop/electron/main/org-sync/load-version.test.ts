@@ -1,0 +1,93 @@
+// The load version's guard (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md, §2).
+//
+// A kept index stands across builds while the load's version holds, so a
+// change to what a load builds must raise it (`load-version.ts`). This loads
+// a fixed pair of files, `corpus/workspace.org` and `corpus/trash.org`, every
+// kind of heading Aleph writes and the shapes an edit in Emacs leaves, and
+// compares a digest of every table with the one recorded here for the
+// version. When it fails, raise LOAD_VERSION and record the digest it prints.
+
+import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { openDatabase } from '../db/index.js'
+import { loadFiles } from './load-files.js'
+import { LOAD_VERSION } from './load-version.js'
+
+const RECORDED = { version: 1, digest: '8425dabdd267a061' }
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
+
+/** A time as the file writes one, in local time, so the digest holds in any zone. */
+function wallClock(ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+/**
+ * Every table's rows, each as JSON: the ids a load mints (a placement's, a
+ * value's, a block's for a heading with none) as one word, the load's clock
+ * as another, and every other time as the wall clock the file wrote.
+ */
+function tables(db: Database, known: ReadonlySet<string>, from: number, to: number): Record<string, string[]> {
+  const virtual = new Set(
+    (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'").pluck().all() as string[]),
+  )
+  const shadow = (name: string) => [...virtual].some(v => name.startsWith(`${v}_`))
+  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all() as string[])
+    .filter(n => !virtual.has(n) && !shadow(n))
+  const out: Record<string, string[]> = {}
+  for (const name of names) {
+    const rows = db.prepare(`SELECT * FROM "${name}"`).all() as Array<Record<string, unknown>>
+    out[name] = rows
+      .map(row =>
+        JSON.stringify(
+          Object.fromEntries(
+            Object.entries(row).map(([k, v]) => {
+              if (typeof v === 'string') return [k, v.replace(UUID, id => (known.has(id) ? id : '<minted>'))]
+              if (typeof v === 'number' && v >= 1e12) return [k, v >= from && v <= to ? '<now>' : wallClock(v)]
+              return [k, v]
+            }),
+          ),
+        ),
+      )
+      .sort()
+  }
+  return out
+}
+
+describe('the load version', () => {
+  it('holds while what a load of the corpus builds holds', () => {
+    const corpus = join(import.meta.dirname, 'corpus')
+    const text = readFileSync(join(corpus, 'workspace.org'), 'utf8')
+    const trash = readFileSync(join(corpus, 'trash.org'), 'utf8')
+    const known = new Set([...text.matchAll(UUID), ...trash.matchAll(UUID)].map(m => m[0]))
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-load-version-'))
+    try {
+      const db = openDatabase(dir)
+      const from = Date.now() - 60_000
+      try {
+        loadFiles(db, text, trash, Date.now())
+        const all = tables(db, known, from, Date.now() + 60_000)
+        // A load that builds nothing would hold any version.
+        expect(all['blocks']!.length).toBeGreaterThan(50)
+        const digest = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16)
+        const counts = Object.entries(all).filter(([, rows]) => rows.length > 0).map(([t, rows]) => `${t} ${rows.length}`)
+        expect(
+          { version: LOAD_VERSION, digest },
+          `what a load of corpus/ builds is not what version ${RECORDED.version} recorded: raise LOAD_VERSION in ` +
+            `load-version.ts and record { version: ${RECORDED.version + 1}, digest: '${digest}' } here.\n` +
+            `Rows: ${counts.join(', ')}`,
+        ).toEqual(RECORDED)
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

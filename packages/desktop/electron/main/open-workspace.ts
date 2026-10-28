@@ -2,9 +2,10 @@
 // docs/plans/p1-index-outlives-launch.md).
 //
 // The index records the text Aleph last wrote to the file
-// (`org-file-state.ts`). When the file still holds that text, and this build
-// loaded the index, the index already says everything the file says: it
-// opens as it is, with no load and no write. Otherwise it is rebuilt from the
+// (`org-file-state.ts`). When the file still holds that text, and a load of
+// this build's version built the index (`org-sync/load-version.ts`, EA11),
+// the index already says everything the file says: it opens as it is, with
+// no load and no write. Otherwise it is rebuilt from the
 // file, into a fresh index that then takes the old one's name.
 //
 // An index that won't open is rebuilt. A file that won't load is left alone:
@@ -73,8 +74,8 @@ export type OpenedWorkspace =
 export interface OpenOptions {
   /** Load the org file's text, and the trash file's (EA4). */
   load: (db: Database, content: string, trash: string) => void
-  /** This build (`buildStamp`): an index another build loaded is rebuilt. */
-  build: string
+  /** The load's version (`LOAD_STAMP`): an index another version built is rebuilt. */
+  loadVersion: string
   /** Rebuild whatever the record says: the Rebuild Index command, and a reload (LR1). */
   rebuild?: boolean
   /**
@@ -168,7 +169,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
         // The index holds an edit the file lacks, and nothing else has
         // written the file since Aleph did: writing the index loses nothing.
         if (state.dirty) {
-          content = writeWorkspaceFiles(kept, orgPath, opts.build, now(), folder)
+          content = writeWorkspaceFiles(kept, orgPath, opts.loadVersion, now(), folder)
           trashFile = readTrashFile(folder)
           path = 'recovered'
         }
@@ -177,7 +178,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
         // entries. A row naming a definition or a tag in the trash is one no
         // load keeps: the index is rebuilt, once.
         if (
-          state.build === opts.build &&
+          state.loadVersion === opts.loadVersion &&
           trashFileStands(trashRecord(kept), trashFile) &&
           !namesTrashedSchema(kept)
         ) {
@@ -189,7 +190,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             settleTrails(kept)
             settleSearchQueries(kept)
             if (compactUnwritten(kept, unwritten, now()).length > 0) {
-              content = writeWorkspaceFiles(kept, orgPath, opts.build, now(), folder)
+              content = writeWorkspaceFiles(kept, orgPath, opts.loadVersion, now(), folder)
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
@@ -236,7 +237,7 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   // What the repair passes changed reaches the files, and the record starts.
   // A write that fails leaves no record, so the next open rebuilds again.
   try {
-    writeWorkspaceFiles(db, orgPath, opts.build, now(), folder, trashFile)
+    writeWorkspaceFiles(db, orgPath, opts.loadVersion, now(), folder, trashFile)
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
@@ -263,7 +264,7 @@ function ownTrash(db: Database): ReturnType<typeof renderTrash> {
 export function writeWorkspaceFiles(
   db: Database,
   orgPath: string,
-  build: string,
+  loadVersion: string,
   now: number = Date.now(),
   folder: string = dirname(orgPath),
   found?: FoundText,
@@ -274,7 +275,7 @@ export function writeWorkspaceFiles(
     console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph while it opened: left as it is, for the next open to join`)
   }
   writeOrgText(orgPath, text)
-  recordOrgFile(db, text, written, build, now, unwrittenBeside(db, leftOut(db, written), trash))
+  recordOrgFile(db, text, written, loadVersion, now, unwrittenBeside(db, leftOut(db, written), trash))
   return text
 }
 

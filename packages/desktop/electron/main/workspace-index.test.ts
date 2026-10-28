@@ -76,7 +76,7 @@ describe('a workspace’s index folder', () => {
           h(3, 'A note', NOTE) +
           h(3, 'Another', KEPT),
       )
-      const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), build: 'b' }
+      const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
       const open = () => {
         const opened = openWorkspaceIndex(workspaceIndexDir(data, ws, org), org, opts)
         if (!opened.ok) throw opened.error

@@ -91,7 +91,7 @@ const SOURCE =
   h(5, 'Done', DONE) +
   h(2, 'Favorites', FAVORITES)
 
-const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), build: 'b' }
+const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
 
 function openIndex(dir: string, org: string): Database {
   const opened = openWorkspaceIndex(dir, org, opts)

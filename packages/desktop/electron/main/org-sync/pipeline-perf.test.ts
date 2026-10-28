@@ -245,7 +245,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     try {
       const org = join(root, 'w.org')
       writeFileSync(org, taggedOrg(SCALE))
-      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'perf' }
+      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'perf' }
       const open = () => {
         const opened = openWorkspaceIndex(join(root, 'index'), org, opts)
         if (!opened.ok) throw opened.error

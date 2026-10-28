@@ -20,11 +20,10 @@ import { basename, dirname, join } from 'node:path'
 import { changedSections, mergeOrg, scanSections } from '@aleph/org'
 import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from './db/index.js'
-import { loadWorkspace } from './org-sync/load.js'
+import { loadFiles } from './org-sync/load-files.js'
 import { OrgWriter } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderWorkspace, writeOrgText } from './org-sync/sync.js'
-import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
@@ -34,6 +33,7 @@ import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
+import { LOAD_STAMP } from './org-sync/load-version.js'
 import { hashText, leftOut, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
 import { changedOutside, stampOf, type FileStamp } from './outside-edit.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
@@ -169,6 +169,7 @@ interface OpenWorkspace {
 
 export function createWorkspaceSession(
   appDataDir: string,
+  /** This build (`buildStamp`), which History names in each version. */
   build: string,
   startSemantic?: StartSemanticIndex,
   /** Hears each reload from the file; the app tells the windows. */
@@ -185,14 +186,7 @@ export function createWorkspaceSession(
 
   // The trash file's text rides along (EA4); a past version, read for
   // History, has none.
-  const load = (db: Database, content: string, trash?: string) =>
-    loadWorkspace(db, content, {
-      // The template broadcast runs inside the load, so signalling the
-      // flusher from it would be redundant: the open writes the file
-      // straight after.
-      syncTagTemplate: (dd, tag, now) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
-      ...(trash === undefined ? {} : { trash }),
-    })
+  const load = (db: Database, content: string, trash?: string) => loadFiles(db, content, trash)
 
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
     close()
@@ -227,7 +221,7 @@ export function createWorkspaceSession(
     }
     const opened = openWorkspaceIndex(dir, orgPath, {
       load,
-      build,
+      loadVersion: LOAD_STAMP,
       rebuild: request.rebuild === true,
       ...(history === null ? {} : { history }),
     })
@@ -265,7 +259,7 @@ export function createWorkspaceSession(
     } catch (err) {
       console.error('[org] the opened file could not be read:', err)
     }
-    // What the open wrote (a new build's rewrite, a recovery) is a version
+    // What the open wrote (a rebuild's rewrite, a recovery) is a version
     // of its own, after the file as found.
     if (history !== null && lastWritten !== '') {
       history.saved(lastWritten)
@@ -430,7 +424,7 @@ export function createWorkspaceSession(
     const commit = (text: string, written: Set<string>, trash: RenderedTrash, unwritten: readonly string[], by: HistoryWriter = 'aleph') => {
       trashFile.write(trash)
       writeOrgText(orgPath, text)
-      recordOrgFile(db, text, written, build, Date.now(), unwritten)
+      recordOrgFile(db, text, written, LOAD_STAMP, Date.now(), unwritten)
       // The phone's captures the file now holds leave their files, and not before (M2).
       captures.written()
       stamp = stampOf(orgPath)
@@ -516,7 +510,7 @@ export function createWorkspaceSession(
         // docs/efficiency-audit.md). The index is recorded as matching the
         // file, and the trash file follows the index.
         trashFile.write(trash)
-        recordOrgFile(db, text, written, build, Date.now(), unwritten)
+        recordOrgFile(db, text, written, LOAD_STAMP, Date.now(), unwritten)
         captures.written()
         dirty = false
         if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
@@ -626,7 +620,7 @@ export function createWorkspaceSession(
       // reload then reconciles.
       copies.close()
       db.close()
-      const opened = openWorkspaceIndex(dir, orgPath, { load, build, rebuild: true, trash, ...(pending ? { content } : {}) })
+      const opened = openWorkspaceIndex(dir, orgPath, { load, loadVersion: LOAD_STAMP, rebuild: true, trash, ...(pending ? { content } : {}) })
       if (!opened.ok) {
         console.error('[org] the file changed outside Aleph and would not load; the index stays as it was:', opened.error)
         try {
