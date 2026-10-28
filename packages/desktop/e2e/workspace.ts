@@ -6,6 +6,7 @@
 // whatever it likes. The packaged binary is used on purpose — it is the
 // artifact the user actually runs, native module and all.
 
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -590,4 +591,17 @@ export function fileHolding(dir: string, id: string): string {
   const found = [...workspaceFiles(dir)].find(([, text]) => text.includes(`:ID: ${id}\n`))
   if (found === undefined) throw new Error(`no org file in ${dir} holds ${id}`)
   return join(dir, found[0])
+}
+
+/**
+ * The hash the index records of the folder (`org-file-state.ts`'s
+ * `folderHash`): each file's path and git blob id, in the paths' order. The
+ * phone's snapshot names it as `orgSha256`.
+ */
+export function workspaceHash(dir: string): string {
+  const blob = (text: string) => createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
+  const files = workspaceFiles(dir)
+  const hash = createHash('sha256')
+  for (const path of [...files.keys()].sort()) hash.update(`${path} ${blob(files.get(path)!)}\n`)
+  return hash.digest('hex')
 }

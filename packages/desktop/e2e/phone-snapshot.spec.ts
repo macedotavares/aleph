@@ -5,13 +5,12 @@
 // text comes as runs, a list's rows in the window's order, and a search node
 // with its results: the phone never reads the org file.
 
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { SNAPSHOT_FILE, type GraphSnapshot } from '@aleph/shared'
-import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { gotoSection, launchWith, workspaceText, workspaceHash } from './workspace.js'
 
 const STAMP = '[2026-10-20 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -38,7 +37,6 @@ function readSnapshot(dir: string): GraphSnapshot | null {
 }
 
 const orgText = (dir: string) => workspaceText(dir)
-const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
 const titles = (dir: string) => Object.values(readSnapshot(dir)?.nodes ?? {}).map(n => n.title)
 
 async function typeInNewHomeRow(page: Page, text: string) {
@@ -54,7 +52,7 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
   const ws = await launchWith(ORG)
   try {
     // At open: none in the folder, so one follows, naming the file the index holds.
-    await expect.poll(() => readSnapshot(ws.dir)?.orgSha256 ?? null, { timeout: 20_000 }).toBe(sha256(orgText(ws.dir)))
+    await expect.poll(() => readSnapshot(ws.dir)?.orgSha256 ?? null, { timeout: 20_000 }).toBe(workspaceHash(ws.dir))
     const opened = readSnapshot(ws.dir)!
     expect(opened.resultsSha256).toBe(opened.orgSha256)
     expect(opened.roots.home).toBe(HOME)
@@ -76,7 +74,7 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
     await typeInNewHomeRow(ws.page, 'typed for the phone')
     await expect.poll(() => orgText(ws.dir)).toContain('typed for the phone')
     await expect.poll(() => titles(ws.dir), { timeout: 20_000 }).toContain('typed for the phone')
-    expect(readSnapshot(ws.dir)!.orgSha256).toBe(sha256(orgText(ws.dir)))
+    expect(readSnapshot(ws.dir)!.orgSha256).toBe(workspaceHash(ws.dir))
 
     // Typed just before quitting: the quit's own save, and its snapshot.
     await typeInNewHomeRow(ws.page, 'typed before quitting')
@@ -85,7 +83,7 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
     await ws.app.close()
     const quit = readSnapshot(ws.dir)!
     expect(quit.nodes[HOME]!.rows!.map(r => quit.nodes[r.id]!.title)).toContain('typed before quitting')
-    expect(quit.orgSha256).toBe(sha256(orgText(ws.dir)))
+    expect(quit.orgSha256).toBe(workspaceHash(ws.dir))
     // Its searches ran again on the quit's file (the author's answer of 2026-10-21).
     expect(quit.resultsSha256).toBe(quit.orgSha256)
     expect(quit.nodes[SEARCH]).toMatchObject({ results: [IDEA] })

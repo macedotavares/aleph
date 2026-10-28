@@ -6,7 +6,7 @@
 // chip and can be listed alone.
 
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
@@ -74,7 +74,8 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
   try {
     await expect(page.locator('.sidebar-sections .sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph'])
     // The workspace goes by its name, without the extension.
-    await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText('workspace')
+    // The workspace's name is its folder's (EA12a).
+    await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText(basename(ws.dir))
     await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
     await gotoSection(page, 'Library')
     await expect(page.locator('.section-title')).toHaveText('Library')
@@ -183,7 +184,8 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveText('Orphans')
     await panel.locator('.segmented-option', { hasText: 'All' }).click()
     await page.waitForTimeout(400)
-    expect(await libraryRows(page)).toEqual(['Lonely', 'Ada', 'Dune'])
+    // In the order they were made (EA12a): Lonely has no :CREATED:, so the load dates it now.
+    expect(await libraryRows(page)).toEqual(['Ada', 'Dune', 'Lonely'])
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveCount(0)
 
     // Clear, on the panel or beside the chip, lists all of it again.
@@ -191,7 +193,7 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await page.keyboard.press('Escape')
     await page.locator('.hoist-title-view .view-chip-clear').click()
     await page.waitForTimeout(400)
-    expect(await libraryRows(page)).toEqual(['Lonely', 'Ada', 'Dune'])
+    expect(await libraryRows(page)).toEqual(['Ada', 'Dune', 'Lonely'])
     await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
   } finally {
     await ws.close()

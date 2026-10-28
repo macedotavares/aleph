@@ -917,7 +917,8 @@ export default function App() {
     return <WorkspaceSetup status={workspaceStatus} />
   }
 
-  return <AppShell workspacePath={workspaceStatus.path} />
+  // The workspace is its folder (EA12a): its name is the folder's.
+  return <AppShell workspacePath={workspaceStatus.dir ?? workspaceStatus.path} />
 }
 
 function AppShell({ workspacePath }: { workspacePath: string | null }) {

@@ -58,7 +58,10 @@ export function WorkspaceSettingsSection() {
   const emojiInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    void getWorkspaceStatus().then((s) => setFolder(s.path === null ? '' : workspaceName(s.path)))
+    void getWorkspaceStatus().then((s) => {
+      const place = s.dir ?? s.path
+      setFolder(place === null ? '' : workspaceName(place))
+    })
   }, [])
   useEffect(() => setDraft(settings.name ?? ''), [settings.name])
 
